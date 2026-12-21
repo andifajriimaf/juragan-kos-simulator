@@ -4,6 +4,11 @@
 
 import type { GameState } from '../../types.ts';
 import { computeRoomRent, formatRp } from '../../data/data.ts';
+import {
+  computeRemainingCycleDue,
+  getContractPeriodLabel,
+  getContractPeriodShort,
+} from '../../game/economy/rentContracts.ts';
 import { getRoomBlock } from '../../game/economy/roomRent.ts';
 import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
 import { DAYS_PER_SEASON, getSeasonForDay, type SeasonId } from '../../game/core/seasons.ts';
@@ -128,6 +133,11 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
       roomId: number;
       name: string;
       rent: number;
+      /** Sisa yang masih harus dibayar setelah cicilan yang sudah masuk. */
+      remaining: number;
+      partialPaid: number;
+      periodShort: string;
+      periodLabel: string;
       status: string;
       remain: number;
       lateDays: number;
@@ -137,14 +147,20 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
     if (!r.tenant) return;
     const t = r.tenant;
     const billDay = t.nextBillDay ?? st.day;
+    // Kalender memakai bulan 30 hari; tanggal tagih dipetakan ke tanggal bulan berjalan.
     const d = ((billDay - 1) % 30) + 1;
     const rent = t.agreedRent || computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme, getRoomBlock(r));
+    const partialPaid = Math.max(0, t.partialRentPaid ?? 0);
     const arr = dueByDate.get(d) || [];
     arr.push({
       roomIdx,
       roomId: r.id,
       name: t.name,
       rent,
+      remaining: computeRemainingCycleDue(rent, partialPaid),
+      partialPaid,
+      periodShort: getContractPeriodShort(t.contractType),
+      periodLabel: getContractPeriodLabel(t.contractType),
       status: t.rentStatus,
       remain: billDay - st.day,
       lateDays: Math.max(1, t.missedPayments ?? 1),
@@ -231,8 +247,13 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
           <div class="cal-detail-item due">
             <div class="cal-detail-top">
               <strong>Tagihan Kamar ${item.roomId} · ${item.name}</strong>
-              <span class="cal-pill due">${formatRp(item.rent)}</span>
+              <span class="cal-pill due">${formatRp(item.remaining)}/${item.periodShort}</span>
             </div>
+            ${
+              item.partialPaid > 0
+                ? `<div class="cal-detail-desc">Sisa ${formatRp(item.remaining)} dari ${formatRp(item.rent)} · cicilan ${formatRp(item.partialPaid)} sudah masuk.</div>`
+                : ''
+            }
             <div class="cal-detail-foot">
               <span>${
                 item.status === 'late'
@@ -240,7 +261,7 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
                   : item.status === 'due' || item.remain <= 0
                     ? 'Jatuh tempo hari ini'
                     : `Jatuh tempo ${item.remain} hari lagi`
-              }</span>
+              } · ${item.periodLabel}</span>
               <button type="button" class="cal-remind-btn" data-cal-remind="${item.roomIdx}">Ingatkan WA</button>
             </div>
           </div>
@@ -260,6 +281,9 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
         </div>
       </div>
       <div class="phone-scroll-body">
+        <div class="cal-schedule-note" style="margin:0 0 7px;padding:6px 9px;border-radius:9px;background:#f0f9ff;border:1px solid #bae6fd;font-size:10.5px;line-height:1.35;color:#0c4a6e;">
+          📅 Bulan kalender 30 hari · siklus sewa standar 10 hari (mingguan 5 hari · 3 bulan 30 hari). Tanggal tagih berulang sesuai kontrak penyewa.
+        </div>
         <div class="cal-legend">
           <span><i class="cal-mark-due"></i> Tagihan Sewa</span>
           <span><i class="cal-mark-event"></i> Event Kos</span>

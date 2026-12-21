@@ -73,6 +73,11 @@ import {
   canBuyToolUpgrade,
   isToolUpgradeOwned,
 } from '../../game/core/automationUpgrades.ts';
+import {
+  estimateGlobalUpgradePayback,
+  formatPaybackCompact,
+  FULL_OCCUPANCY_NOTE,
+} from '../../game/economy/renovationPayback.ts';
 
 export type MarketBankTxCategory = 'sewa' | 'perbaikan' | 'usaha' | 'belanja' | 'lainnya';
 
@@ -803,6 +808,7 @@ export function openMarketDecorMaterialShopModal(host: MarketShopModalHost): voi
               <span class="pill-tag" style="margin-left:4px;">Stok: ${owned ? '1' : '0'}</span>
             </div>
             <div style="font-size:11.5px;color:#57534e;">${upg.description}</div>
+            <div style="font-size:10.5px;color:#0f766e;margin-top:2px;">${formatPaybackCompact(estimateGlobalUpgradePayback(st, uid))}</div>
           </div>
           <button type="button" class="${owned ? 'btn-secondary' : 'btn-success'}" data-mkt-buy-upg="${uid}" ${canBuy ? '' : 'disabled'} style="padding:6px 10px;font-size:12px;white-space:nowrap;">
             ${owned ? 'Aktif ✓' : formatRupiah(upg.price)}
@@ -875,6 +881,9 @@ export function openMarketDecorMaterialShopModal(host: MarketShopModalHost): voi
         Dekor, tanaman, cat, tema, & renovasi (0% ongkir)! Saldo: <b>${formatRupiah(st.money)}</b>
       </p>
       ${renderMarketAffordableToggleHtml(affordableOnly)}
+    </div>
+    <div style="font-size:10.5px;line-height:1.35;padding:6px 9px;border-radius:9px;background:#f8fafc;border:1px solid #e2e8f0;color:#475569;margin-bottom:8px;">
+      ↩ Estimasi balik modal dari kenaikan sewa aktual — ${FULL_OCCUPANCY_NOTE}
     </div>
     <div style="display:flex;flex-direction:column;gap:8px;">
       ${allDecorHtml}

@@ -17,6 +17,7 @@ import { computeEffectiveRoomRent, getRoomBlock } from '../../game/economy/roomR
 import { getAccreditationRentCapBonus } from '../../game/core/accreditation.ts';
 import {
   buildRentContractOptions,
+  getContractPeriodShort,
   nextContractBillDay,
   type RentContractOption,
 } from '../../game/economy/rentContracts.ts';
@@ -500,12 +501,19 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
           };
 
           const contractOptions = buildRentContractOptions(finalRent, st.day);
-          const contractChoices: DialogueChoice[] = contractOptions.map((opt) => ({
-            label: `${opt.label} — Cair +${formatRupiah(opt.upfrontPayment)}`,
-            sublabel: opt.description,
-            tone: opt.type === 'quarterly' ? 'primary' : opt.type === 'weekly' ? 'default' : 'success',
-            onSelect: () => finalizeMoveIn(opt),
-          }));
+          const contractChoices: DialogueChoice[] = contractOptions.map((opt) => {
+            const periodShort = getContractPeriodShort(opt.type);
+            const cashNote =
+              opt.type === 'quarterly'
+                ? `kas cair sekaligus ${formatRupiah(opt.upfrontPayment)} untuk 30 hari`
+                : `kas di muka ${formatRupiah(opt.upfrontPayment)} berulang tiap ${opt.cycleDays} hari`;
+            return {
+              label: `${opt.label} — ekuiv. ${formatRupiah(opt.equivalent10Day)}/10 hr · ${formatRupiah(opt.total30Day)}/30 hr`,
+              sublabel: `${formatRupiah(opt.cycleRent)}/${periodShort} · ${cashNote} · ${opt.description}`,
+              tone: opt.type === 'quarterly' ? 'primary' : opt.type === 'weekly' ? 'default' : 'success',
+              onSelect: () => finalizeMoveIn(opt),
+            };
+          });
           contractChoices.push({
             label: '← Kembali pilih kamar',
             onSelect: () => host.openProspectiveModal('rooms', rentMultiplier),

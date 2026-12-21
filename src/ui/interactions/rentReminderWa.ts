@@ -2,7 +2,7 @@ import { sfx } from '../../audio';
 import { computeRoomRent, formatRp as formatRupiah } from '../../data/data';
 import { finalizeBillingCycleForTenant } from '../../game/economy/rentUpgrade';
 import { getRoomBlock } from '../../game/economy/roomRent';
-import { nextContractBillDay } from '../../game/economy/rentContracts';
+import { nextContractBillDay, computeRemainingCycleDue, getContractPeriodText } from '../../game/economy/rentContracts';
 import { ensureStoryProgress } from '../../story/story';
 import type { GameState } from '../../types';
 import type { JuraganPhoneUI } from '../phone/JuraganPhoneUI';
@@ -36,6 +36,8 @@ export function sendRentReminderWaAction(host: RentReminderWaHost, roomIndex: nu
   const rent =
     t.agreedRent ||
     computeRoomRent(room.furniture, room.wallPaint, host.state.upgrades.fasad_mewah, host.state.kosTheme, getRoomBlock(room));
+  const periodText = getContractPeriodText(t.contractType);
+  const owed = computeRemainingCycleDue(rent, t.partialRentPaid);
   const timeLabel = `${String(Math.floor(host.state.timeOfDay) % 24).padStart(2, '0')}.${String(
     Math.floor((host.state.timeOfDay % 1) * 60)
   ).padStart(2, '0')}`;
@@ -56,7 +58,7 @@ export function sendRentReminderWaAction(host: RentReminderWaHost, roomIndex: nu
         avatarUrl: host.portraitImageForTenant(t),
         day: host.state.day,
         timeLabel,
-        replyText: `Halo ${t.name}, sewa Kamar ${room.id} (${formatRupiah(rent)}) sudah menunggak. Mohon segera transfer ya.`,
+        replyText: `Halo ${t.name}, sewa Kamar ${room.id} (${formatRupiah(owed)}/${periodText}) sudah menunggak. Mohon segera transfer ya.`,
         text: `Maaf banget Juragan 🙏 gaji baru cair sebentar lagi — tolong tagih ulang lewat WA ini ya, langsung saya transfer!`,
         read: true,
         isReminder: true,
@@ -68,7 +70,6 @@ export function sendRentReminderWaAction(host: RentReminderWaHost, roomIndex: nu
       return;
     }
 
-    const owed = Math.max(0, rent - (t.partialRentPaid ?? 0));
     const lateFee = wasLate ? 25_000 : 0;
     const totalPaid = owed + lateFee;
     host.state.money += totalPaid;
@@ -102,7 +103,7 @@ export function sendRentReminderWaAction(host: RentReminderWaHost, roomIndex: nu
       timeLabel,
       replyText: wasLate
         ? `Halo ${t.name}, penagihan ulang tunggakan sewa Kamar ${room.id} sebesar ${formatRupiah(totalPaid)} (termasuk denda keterlambatan) ya.`
-        : `Halo ${t.name}, pengingat tagihan kos bulanan Kamar ${room.id} sebesar ${formatRupiah(rent)} ya.`,
+        : `Halo ${t.name}, pengingat tagihan kos Kamar ${room.id} sebesar ${formatRupiah(owed)}/${periodText} ya.`,
       text: cycleRes.movedOut
         ? `Siap Juragan! Barusan sudah saya transfer ${formatRupiah(totalPaid)} untuk siklus terakhir. Saya pamit pindah hari ini ya, makasih selama ini 🙏`
         : cycleRes.promotedRent
@@ -133,8 +134,8 @@ export function sendRentReminderWaAction(host: RentReminderWaHost, roomIndex: nu
     avatarUrl: host.portraitImageForTenant(t),
     day: host.state.day,
     timeLabel,
-    text: `Siap Juragan! Catatan jadwal sewa berikutnya Kamar ${room.id} (${formatRupiah(rent)}/10 hari) sudah saya simpan.`,
-    replyText: `Halo ${t.name}, pengingat ramah jadwal tagihan kos Kamar ${room.id} sebesar ${formatRupiah(rent)} untuk jatuh tempo berikutnya ya.`,
+    text: `Siap Juragan! Catatan jadwal sewa berikutnya Kamar ${room.id} (${formatRupiah(rent)}/${periodText}) sudah saya simpan.`,
+    replyText: `Halo ${t.name}, pengingat ramah jadwal tagihan kos Kamar ${room.id} sebesar ${formatRupiah(rent)}/${periodText} untuk jatuh tempo berikutnya ya.`,
     read: true,
     isReminder: true,
   });

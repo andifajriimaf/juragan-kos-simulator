@@ -10,6 +10,14 @@ import { getStaffSalary } from '../../game/economy/staffSalary.ts';
 
 import { escapeHtml } from '../html.ts';
 import { renderFinanceBody } from './financeTab.ts';
+import { buildCashRecoveryPlan, type CashRecoveryPlan } from '../../game/economy/cashRecoveryPlan.ts';
+import {
+  getActiveInvestmentGoal,
+  getCompletedInvestmentGoals,
+  isInvestmentGoalCompleted,
+  LATE_GAME_INVESTMENT_CATALOG,
+  LATE_GAME_INVESTMENT_IDS,
+} from '../../game/economy/lateGameInvestment.ts';
 
 export type BankSubTab = 'ringkasan' | 'keuangan' | 'pinjaman' | 'mutasi';
 
@@ -49,7 +57,10 @@ export function renderBankTab(st: GameState, view: BankTabView): string {
       : null;
   const txHtml = renderBankTxList(history, st.day);
   const loanCardHtml = renderBankLoanCard(st, view, loanBal, loanSource, unpaidStaffArrears, criticalLeft, risk, tier, occRooms);
-  const ctx: BankTabContentCtx = { st, view, sewaIn, usahaIn, totalOut, netProfit, estMonthlyTotal, acCount, fanCount, estElec, estWater, mb, estStaff, tier, loanCardHtml, txHtml, history, risk };
+  const recoveryPlan = buildCashRecoveryPlan(st);
+  const recoveryCardHtml = recoveryPlan.active ? renderRecoveryPlanCard(recoveryPlan) : '';
+  const investmentCardHtml = renderInvestmentGoalCard(st);
+  const ctx: BankTabContentCtx = { st, view, sewaIn, usahaIn, totalOut, netProfit, estMonthlyTotal, acCount, fanCount, estElec, estWater, mb, estStaff, tier, loanCardHtml, recoveryCardHtml, investmentCardHtml, txHtml, history, risk };
   const bankTabContent = renderBankTabContent(ctx);
   return `
       <div class="phone-app-header bank-header">
@@ -89,13 +100,17 @@ interface BankTabContentCtx {
 
   tier: ReturnType<typeof getRatingTierInfo>;
   loanCardHtml: string;
+  /** Rencana penyelamatan kas saat saldo minus (kosong bila saldo aman). */
+  recoveryCardHtml: string;
+  /** Kartu target investasi akhir permainan (opsional). */
+  investmentCardHtml: string;
   txHtml: string;
   history: NonNullable<GameState['bankHistory']>;
   risk: GameState['risk'];
 }
 
 function renderBankTabContent(ctx: BankTabContentCtx): string {
-  const { st, view, sewaIn, usahaIn, totalOut, netProfit, estMonthlyTotal, acCount, fanCount, estElec, estWater, mb, estStaff, tier, loanCardHtml, txHtml, history } = ctx;
+  const { st, view, sewaIn, usahaIn, totalOut, netProfit, estMonthlyTotal, acCount, fanCount, estElec, estWater, mb, estStaff, tier, loanCardHtml, recoveryCardHtml, investmentCardHtml, txHtml, history } = ctx;
   return     view.bankTab === 'keuangan'
       ? renderFinanceBody(st)
       : view.bankTab === 'ringkasan'
@@ -138,10 +153,11 @@ function renderBankTabContent(ctx: BankTabContentCtx): string {
               Iuran RT: <b>${formatRp(mb.rtAndTrashFee)}</b>${estStaff > 0 ? ` · Staf: <b>${formatRp(estStaff)}</b>` : ''} · PBB/thn: <b>${formatRp(mb.annualPbbTax)}</b>
             </div>
           </div>
-
+          ${investmentCardHtml}
         `
       : view.bankTab === 'pinjaman'
       ? `
+          ${recoveryCardHtml}
           ${loanCardHtml}
           <div class="bill-card bank-section-card" style="border-left:4px solid ${tier.badgeColor};">
             <div class="cal-detail-top">
@@ -261,5 +277,112 @@ function renderBankLoanCard(st: GameState, view: BankTabView, loanBal: number, l
         }
       </div>
     `;;
+}
+
+/** Kartu rencana penyelamatan kas saat saldo minus (tiket fd159ad7). */
+function renderRecoveryPlanCard(plan: CashRecoveryPlan): string {
+  const rows = plan.options
+    .map((o) => {
+      const tag = o.recommended
+        ? '<span style="margin-left:4px;padding:1px 5px;border-radius:999px;background:#16a34a;color:#fff;font-size:9px;font-weight:700;">Disarankan</span>'
+        : '';
+      return `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:8px;background:${o.available ? '#ffffff' : '#f8fafc'};border:1px solid ${o.recommended ? '#86efac' : '#e2e8f0'};margin-top:5px;${o.available ? '' : 'opacity:0.72;'}">
+          <div style="min-width:0;font-size:11px;line-height:1.3;color:#1e293b;">
+            <b>${escapeHtml(o.title)}</b>${tag}<br/>
+            <span style="font-size:10px;color:${o.available ? '#475569' : '#b45309'};">${escapeHtml(o.available ? o.effectLabel : (o.reason ?? o.effectLabel))}</span>
+          </div>
+          <span style="font-size:11px;font-weight:800;color:${o.available ? '#15803d' : '#94a3b8'};white-space:nowrap;">${o.available ? `+${formatRp(o.cash)}` : '—'}</span>
+        </div>
+      `;
+    })
+    .join('');
+  return `
+    <div class="bill-card bank-section-card" style="background:#fff7ed;border-color:#fdba74;">
+      <div class="phone-detail-row bank-section-head">
+        <strong>🛟 Rencana Penyelamatan Kas</strong>
+        <span class="bank-section-amt">${plan.daysLeft !== null ? `${plan.daysLeft} hari lagi` : 'Saldo minus'}</span>
+      </div>
+      <div class="cal-detail-desc bank-section-desc">${escapeHtml(plan.headline)}</div>
+      ${rows}
+      <div class="cal-detail-desc" style="margin-top:5px;font-size:10px;color:#64748b;">Opsi tak tersedia ditandai alasannya. Sewa harian hanya −0,04★; pinjaman menambah utang & bunga 30 hari.</div>
+    </div>
+  `;
+}
+
+/** Kartu target investasi akhir permainan yang opsional (tiket b7067e3b). */
+function renderInvestmentGoalCard(st: GameState): string {
+  const active = getActiveInvestmentGoal(st);
+  const completed = getCompletedInvestmentGoals(st);
+  const completedRows = completed
+    .map(
+      (spec) => `
+        <div style="margin-top:5px;padding:6px 8px;border-radius:8px;background:#f0fdf4;border:1px solid #86efac;font-size:10.5px;color:#166534;line-height:1.3;">
+          ✓ <b>${spec.icon} ${escapeHtml(spec.name)}</b> selesai · ${escapeHtml(spec.benefitLabel)}
+        </div>
+      `
+    )
+    .join('');
+
+  if (active) {
+    const { spec, saved, progressPct } = active;
+    const remaining = Math.max(0, spec.target - saved);
+    const quickAmounts = new Set<number>();
+    quickAmounts.add(Math.min(remaining, spec.minDeposit));
+    quickAmounts.add(
+      Math.min(remaining, Math.max(spec.minDeposit, Math.round((spec.target * 0.25) / 10_000) * 10_000))
+    );
+    quickAmounts.add(remaining);
+    const depositBtns = [...quickAmounts]
+      .filter((amt) => amt > 0)
+      .map((amt) => {
+        const canPay = st.testMode || st.money >= amt;
+        return `<button type="button" data-invest-deposit="${amt}" class="phone-shop-btn ${canPay ? 'buy' : 'locked'}" style="flex:1;font-size:10.5px;padding:5px 6px;" ${canPay ? '' : 'disabled'}>Setor ${formatRp(amt)}</button>`;
+      })
+      .join('');
+    return `
+      <div class="bill-card bank-section-card" style="background:#f0f9ff;border-color:#7dd3fc;">
+        <div class="phone-detail-row bank-section-head">
+          <strong>🎯 Target Investasi Akhir (Opsional)</strong>
+          <span class="bank-section-amt">${formatRp(saved)}/${formatRp(spec.target)}</span>
+        </div>
+        <div class="cal-detail-desc bank-section-desc" style="font-weight:700;color:#0c4a6e;">${spec.icon} ${escapeHtml(spec.name)} · progres ${progressPct}%</div>
+        <div style="margin-top:5px;height:8px;border-radius:999px;background:#e0f2fe;overflow:hidden;">
+          <div style="width:${progressPct}%;height:100%;background:linear-gradient(90deg,#0ea5e9,#2563eb);"></div>
+        </div>
+        <div class="cal-detail-desc bank-section-desc">Sisa target <b>${formatRp(remaining)}</b> · manfaat: ${escapeHtml(spec.benefitLabel)}</div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;">${depositBtns}</div>
+        <button type="button" data-invest-cancel="1" class="phone-shop-btn" style="width:100%;margin-top:5px;background:#e2e8f0;color:#334155;font-size:10.5px;">Batalkan Target (kembalikan ${formatRp(saved)})</button>
+        <div class="cal-detail-desc" style="margin-top:4px;font-size:10px;color:#64748b;">Setor bertahap kapan saja — tidak wajib. ${escapeHtml(spec.description)}</div>
+        ${completedRows}
+      </div>
+    `;
+  }
+
+  const optionRows = LATE_GAME_INVESTMENT_IDS.filter((id) => !isInvestmentGoalCompleted(st, id))
+    .map((id) => {
+      const spec = LATE_GAME_INVESTMENT_CATALOG[id];
+      return `
+        <div style="margin-top:6px;padding:7px 8px;border-radius:9px;background:#ffffff;border:1px solid #bae6fd;">
+          <div style="font-size:11.5px;font-weight:800;color:#0c4a6e;">${spec.icon} ${escapeHtml(spec.name)} <span style="font-weight:700;color:#0f766e;">· ${formatRp(spec.target)}</span></div>
+          <div style="font-size:10px;line-height:1.35;color:#475569;">${escapeHtml(spec.description)}</div>
+          <div style="font-size:10px;line-height:1.35;color:#166534;font-weight:700;">${escapeHtml(spec.benefitLabel)}</div>
+          <button type="button" data-invest-goal="${spec.id}" class="phone-shop-btn buy" style="width:100%;margin-top:5px;font-size:10.5px;padding:5px 6px;">Pilih Target</button>
+        </div>
+      `;
+    })
+    .join('');
+
+  return `
+    <div class="bill-card bank-section-card" style="background:#f0f9ff;border-color:#7dd3fc;">
+      <div class="phone-detail-row bank-section-head">
+        <strong>🎯 Target Investasi Akhir (Opsional)</strong>
+        <span class="bank-section-amt">${completed.length}/${LATE_GAME_INVESTMENT_IDS.length} selesai</span>
+      </div>
+      <div class="cal-detail-desc bank-section-desc">Target jangka panjang untuk kas berlebih. Tidak wajib &amp; tidak ada penalti bila memilih menyimpan uang.</div>
+      ${completedRows}
+      ${optionRows || '<div class="cal-detail-desc" style="margin-top:6px;color:#166534;font-weight:700;">✓ Semua target investasi sudah selesai!</div>'}
+    </div>
+  `;
 }
 

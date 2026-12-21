@@ -7,6 +7,11 @@ import type { GameState, WhatsAppMessage } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
 import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
 import { computeMiddleCounterRent } from '../../game/economy/rentUpgrade.ts';
+import {
+  computeRemainingCycleDue,
+  getContractPeriodLabel,
+  getContractPeriodText,
+} from '../../game/economy/rentContracts.ts';
 import { escapeHtml } from '../html.ts';
 import { makeUniqueNpcAvatar } from '../dialogue/npcAvatar.ts';
 
@@ -386,10 +391,11 @@ function buildWaThreadActionCards(
     const middleRent = computeMiddleCounterRent(rentNego.offerRent, rentNego.proposedRent);
     const canCounterMiddle = round < 2 && middleRent > rentNego.offerRent && middleRent < rentNego.proposedRent;
     const roundBadge = round >= 2 ? ' (Ronde 2/2 · Tawaran Terakhir)' : '';
+    const periodText = getContractPeriodText(room.tenant?.contractType);
     actionHtml += `
         <div class="wa-action-card">
           <div class="wa-action-title">Nego Kenaikan Sewa Kamar ${room.id}${roundBadge}</div>
-          <div class="wa-action-sub">Tarif baru: <b>${formatRp(rentNego.proposedRent)}</b> · Tawaran ${escapeHtml(senderName)}: <b>${formatRp(rentNego.offerRent)}</b>/10 hari (berlaku tagihan depan).</div>
+          <div class="wa-action-sub">Tarif baru: <b>${formatRp(rentNego.proposedRent)}</b> · Tawaran ${escapeHtml(senderName)}: <b>${formatRp(rentNego.offerRent)}</b>/${periodText} (berlaku tagihan depan · ${getContractPeriodLabel(room.tenant?.contractType)}).</div>
           <div style="display:flex;flex-direction:column;gap:5px;margin-top:6px;">
             <button data-wa-action="rent-nego-accept" data-wa-room="${roomIndex}" class="btn-success">
               Kasih Harga Nego (${formatRp(rentNego.offerRent)}) · +6% Kepuasan
@@ -412,6 +418,15 @@ function buildWaThreadActionCards(
     const isLate = room.tenant.rentStatus === 'late';
     const lateLimit = ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays;
     const lateDays = Math.min(Math.max(1, room.tenant.missedPayments ?? 1), lateLimit);
+    const cycleRent = room.tenant.agreedRent ?? 0;
+    const partialPaid = Math.max(0, room.tenant.partialRentPaid ?? 0);
+    const remainingDue = computeRemainingCycleDue(cycleRent, partialPaid);
+    const periodText = getContractPeriodText(room.tenant.contractType);
+    const periodLabel = getContractPeriodLabel(room.tenant.contractType);
+    const remainingNote =
+      partialPaid > 0
+        ? `Sisa ${formatRp(remainingDue)} dari ${formatRp(cycleRent)} (cicilan ${formatRp(partialPaid)} sudah masuk) · `
+        : `Tagihan ${formatRp(remainingDue)}/${periodText} · `;
     actionHtml += `
         <div class="wa-action-card">
           <div class="wa-action-title">${
@@ -419,7 +434,7 @@ function buildWaThreadActionCards(
               ? `Kamar ${room.id} · Sewa Menunggak ${lateDays}/${lateLimit} hari!`
               : `Kamar ${room.id} · Sewa Jatuh Tempo`
           }</div>
-          <div class="wa-action-sub">${
+          <div class="wa-action-sub">${remainingNote}${periodLabel} · ${
             isLate
               ? typeof room.tenant.politePayDay === 'number'
                 ? `Sudah janji bayar Hari ${room.tenant.politePayDay}. Kalau tidak ditepati, ${escapeHtml(room.tenant.name)} langsung dipersilakan keluar (batas nunggak ${lateLimit} hari).`

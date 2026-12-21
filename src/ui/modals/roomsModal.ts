@@ -13,7 +13,11 @@ import {
   getRoomBlock,
   performBulkRoomMaintenance,
 } from '../../game/economy/roomRent.ts';
-import { getContractShortLabel } from '../../game/economy/rentContracts.ts';
+import {
+  computeRemainingCycleDue,
+  getContractPeriodShort,
+  getContractShortLabel,
+} from '../../game/economy/rentContracts.ts';
 import { getRoomChemistrySummary } from '../../game/tenant/neighborChemistry.ts';
 import { applyManualCustomRentDelta, applyRoomUpgradeRentAdjustment } from '../../game/economy/rentUpgrade.ts';
 import { getAccreditationRentCapBonus } from '../../game/core/accreditation.ts';
@@ -288,6 +292,15 @@ export function renderRoomCardHtml(
       r.tenant && r.tenant.contractType && r.tenant.contractType !== 'monthly'
         ? `<span class="pill-tag" style="background:#eff6ff;color:#1d4ed8;">${getContractShortLabel(r.tenant.contractType)}</span>`
         : '';
+    const tenant = r.tenant;
+    const cycleRent = tenant ? tenant.agreedRent || rent : rent;
+    const partialPaid = Math.max(0, tenant?.partialRentPaid ?? 0);
+    const remainingDue = computeRemainingCycleDue(cycleRent, partialPaid);
+    const periodShort = getContractPeriodShort(tenant?.contractType);
+    const rentLabel =
+      partialPaid > 0
+        ? `${formatRupiah(remainingDue)}/${periodShort} <span style="font-size:10px;color:#b45309;">(sisa dari ${formatRupiah(cycleRent)})</span>`
+        : `${formatRupiah(cycleRent)}/${periodShort}`;
 
     const statusBadge = r.tenant
       ? r.tenant.rentStatus === 'late'
@@ -333,7 +346,7 @@ export function renderRoomCardHtml(
         <div class="card-row${focused ? ' room-card-focus' : ''}" style="flex-direction:column; align-items:stretch;" id="${roomCardDomId(r.id)}" data-room-card="${r.id}">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
             <h3>Kamar ${r.id} <span class="pill-tag">${floorTag}</span> ${classBadge} ${contractTag} ${statusBadge}</h3>
-            <strong style="color:#15803d;">${formatRupiah(rent)}/10 hari</strong>
+            <strong style="color:#15803d;">${rentLabel}</strong>
           </div>
           ${chemHtml}
           <p style="font-size:12.5px; color:#57534e; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
