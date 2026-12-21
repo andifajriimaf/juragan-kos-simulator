@@ -7,8 +7,8 @@ export function buildPakRtPrologueText(playerName: string): string {
   const name = playerName.trim() || 'Juragan';
   return (
     `"Wah, akhirnya datang juga! Selamat datang di RT 04, ${name}! Saya Pak RT Hendra. ` +
-    `Almarhum orang tuamu menitipkan kosan 3 kamar Blok A ini untukmu — sekarang memang masih terbengkalai, ` +
-    `tapi pelan-pelan dibersihkan, diisi penghuni, lalu direnovasi sampai Lantai 2 & Blok B pasti ramai lagi! ` +
+    `Almarhum orang tuamu menitipkan kosan 3 kamar Blok A ini — masih terbengkalai, ` +
+    `tapi pelan-pelan bisa dirapikan, diisi penghuni, sampai buka Lantai 2 & Blok B! ` +
     `Sebelum mulai, mau kasih nama apa buat kosan ini?"`
   );
 }
@@ -17,9 +17,9 @@ export function buildPakRtNameReactionText(chosenName: string, playerName: strin
   const kos = chosenName.trim() || 'Kos Berkah';
   const name = playerName.trim() || 'Juragan';
   return (
-    `"Wah, '${kos}'! Nama yang adem dan bawa hoki, ${name}! Papan namanya sudah langsung terpasang di gerbang. ` +
-    `Oh iya, di seberang trotoar kiri ada Lahan Kiri peninggalan orang tuamu: ada Kebun KosKita buat tanam-panen sayur, ` +
-    `Danau Mancing (yang bisa membeku jadi es pas musim salju!), plus Kotak Kirim buat setor hasil panen & ikan tiap ganti hari."`
+    `"Wah, '${kos}'! Nama yang adem, ${name}! Papan namanya sudah terpasang di gerbang. ` +
+    `Di seberang ada Lahan Kiri: Kebun KosKita, Danau Mancing (membeku jadi salju pas musim dingin!), ` +
+    `& Kotak Kirim hasil panen. Nanti kalau ramai, buka juga Warung Pecel Bu Dewi, Laundry Kiloan, atau Kios Teras!"`
   );
 }
 
@@ -35,7 +35,8 @@ export function buildPakRtVillageTourText(chosenName: string): string {
 export function buildIntroClosingMonologueText(kosName: string): string {
   const kos = kosName.trim() || 'Kos Berkah';
   return (
-    `"Resmi jadi Juragan ${kos}! Yuk mulai dari yang paling dekat: sapu halaman, cabut rumput liar, ` +
-    `dan perbaiki lampu Kamar 103 supaya siap menyambut anak kos pertama — setelah itu sempatkan tengok kebun & danau di Lahan Kiri juga!"`
+    `"Resmi jadi Juragan ${kos}! Mulai dari yang dekat: sapu halaman, perbaiki lampu Kamar 103, ` +
+    `lalu sambut anak kos pertama. Rajin sapa warga, beri bingkisan, & ikuti Festival 4 Musim ` +
+    `biar Heart Events makin akrab. Semangat!"`
   );
 }

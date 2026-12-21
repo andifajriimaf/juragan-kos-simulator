@@ -7,6 +7,7 @@ import { clearCheckpoint, stripLegacyCheckpoint, writeCheckpoint, type Checkpoin
 import { DIFFICULTY_PRESETS, isDifficultyId, type DifficultyId } from '../core/difficulty.ts';
 import { applyVersionedSaveMigrations, CURRENT_SAVE_VERSION, detectSaveVersion } from './saveMigration.ts';
 import { isPlausibleGameState, unwrapStateJson } from './saveManager.ts';
+import { ONBOARDING_GUIDE_KEYS } from '../core/onboardingGuide.ts';
 
 const DEFAULT_PLAYER_APPEARANCE: PlayerAppearance = {
   name: 'Pemilik Pria',
@@ -30,6 +31,7 @@ export const GUIDE_STORAGE_KEYS = [
   'juragan_kos_phone_tour_v1',
   'juragan_kos_shop_guide_v1',
   'juragan_kos_wa_guide_v1',
+  ...ONBOARDING_GUIDE_KEYS,
 ] as const;
 
 /** Hapus seluruh save utama, backup, checkpoint bab, dan penanda panduan sekaligus. */

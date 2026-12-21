@@ -205,10 +205,35 @@ import {
   buildIntroClosingMonologueText,
   buildPakRtNameReactionText,
   buildPakRtPrologueText,
-  buildPakRtVillageTourText,
 } from './story/introDialogues';
 import type { StarterTraitId } from './types';
 import { HUD_TOUR_STEPS, renderHudTourCard } from './ui/help/hudTour';
+import {
+  defaultGuideStorage,
+  getFirstTenantTutorialStage,
+  hasCompletedPhoneTour,
+  hasFirstTenant,
+  isTutorialRewardClaimed,
+  markDebtGuideSeen,
+  markFeatureGuideSeen,
+  markRentCycleGuideSeen,
+  nextPendingFeatureGuide,
+  readyRoomIds,
+  setFirstTenantTutorialStage,
+  shouldShowDebtGuide,
+  shouldShowRentCycleGuide,
+  shouldStartFirstTenantTutorial,
+  claimTutorialReward,
+} from './game/core/onboardingGuide';
+import {
+  removePrologueSkipButton,
+  renderFirstTenantGuideCard,
+  showDebtGuideModal,
+  showFeatureGuideModal,
+  showPrologueSkipButton,
+  showRentCycleGuideModal,
+  type OnboardingGuideHost,
+} from './ui/help/onboardingGuideUI';
 import { pauseMenuText } from './ui/modals/pauseMenu';
 import { syncReturnToTitleDom } from './ui/titleScreen';
 import { playIntroReveal } from './ui/introReveal';
@@ -445,6 +470,12 @@ class JuraganKosGame {
   private introCamElapsed = 0;
   private introCinDoneCb: (() => void) | null = null;
   private firstProspectScheduled = false;
+  /** Langkah kartu tutorial penghuni pertama yang sedang tampil (null = tidak tampil). */
+  private onboardingGuideCardStage: 'greet' | 'place' | null = null;
+  /** Langkah kartu tutorial yang sudah ditutup pemain (tidak tampil ulang sampai langkah berubah). */
+  private onboardingGuideDismissedStage: 'greet' | 'place' | null = null;
+  /** Timer cek panduan onboarding (tiap 0,5 dtk, bukan tiap frame). */
+  private onboardingGuideCheckTimer = 0;
   private elapsed = 0;
   // Resolusi render sengaja tetap (tanpa penurunan pixel ratio dinamis — AGENTS.md §4.4).
   private basePixelRatio = 1;
@@ -3130,6 +3161,12 @@ class JuraganKosGame {
 
 
   private openProspectiveModal(stage: 'chat' | 'rooms' = 'chat', rentMultiplier = 1.0) {
+    // Tutorial penghuni pertama: wawancara dimulai → lanjut ke langkah penempatan kamar.
+    const guideStorage = defaultGuideStorage();
+    if (guideStorage && getFirstTenantTutorialStage(guideStorage) === 'greet') {
+      setFirstTenantTutorialStage(guideStorage, 'place');
+      this.onboardingGuideDismissedStage = null;
+    }
     openProspectiveModal(this.prospectiveModalHost(), stage, rentMultiplier);
   }
 
@@ -4816,6 +4853,23 @@ class JuraganKosGame {
         },
       ],
     });
+    // Pemain bisa langsung lompat ke tutorial HUD tanpa menunggu seluruh dialog pembuka.
+    showPrologueSkipButton(() => this.skipPrologueFlow());
+  }
+
+  /** Lewati seluruh dialog pembuka Hari 1 → langsung mulai tur HUD. */
+  private skipPrologueFlow() {
+    if (!this.state.kosName) this.state.kosName = 'Kos Berkah';
+    ensureStoryProgress(this.state).prologueSeen = true;
+    this.pakRtIntroLocked = false;
+    document.body.classList.remove('cutscene-locked');
+    this.closeModal();
+    this.controls.setEnabled(true);
+    this.world.sendPakRtAway(() => {
+      /* Pak RT berjalan keluar di belakang layar */
+    });
+    this.save();
+    this.startHudOnboardingTour();
   }
 
   private openKosNameIntroModal(pakRtPortrait: QuaterniusCharOptions) {
@@ -4876,31 +4930,9 @@ class JuraganKosGame {
       text: buildPakRtNameReactionText(chosenName, this.state.player.name),
       choices: [
         {
-          label: 'Ceritakan juga soal usaha & warga RT 04, Pak!',
-          sublabel: 'Info singkat Warung Bu Dewi, Laundry, Heart Events, & Festival 4 Musim',
-          tone: 'primary',
-          onSelect: () => {
-            sfx.playClick();
-            this.openRpgDialogue({
-              speakerName: 'Pak RT Hendra',
-              speakerRole: 'Ketua RT 04 · Kehidupan Kampung',
-              portrait: pakRtPortrait,
-              text: buildPakRtVillageTourText(chosenName),
-              choices: [
-                {
-                  label: 'Terima kasih banyak Pak RT! Hati-hati di jalan!',
-                  sublabel: 'Pak RT berpamitan keluar gerbang',
-                  tone: 'success',
-                  onSelect: finishPakRtIntro,
-                },
-              ],
-            });
-          },
-        },
-        {
-          label: 'Siap Pak RT, langsung mulai bersih-bersih!',
-          sublabel: 'Lewati info singkat & langsung mulai Hari 1',
-          tone: 'default',
+          label: 'Terima kasih Pak RT! Siap mulai bersih-bersih!',
+          sublabel: 'Langsung mulai Hari 1 & lanjut ke panduan HUD',
+          tone: 'success',
           onSelect: finishPakRtIntro,
         },
       ],
@@ -5108,6 +5140,7 @@ class JuraganKosGame {
             this.pakRtIntroLocked = false;
             document.body.classList.remove('cutscene-locked');
             this.closeModal();
+            removePrologueSkipButton();
             this.controls.setEnabled(true);
             this.world.playPlayerGesture('celebrate', 1.0);
             this.showChapterBanner('BAB 1', 'WARISAN KOS TERBENGKALAI');
@@ -5134,6 +5167,7 @@ class JuraganKosGame {
         // ignore
       }
     }
+    removePrologueSkipButton();
     const steps = HUD_TOUR_STEPS;
 
     let idx = 0;
@@ -5150,7 +5184,7 @@ class JuraganKosGame {
     document.body.appendChild(backdrop);
     this.controls.setEnabled(false);
 
-    const finish = () => {
+    const finish = (completed: boolean) => {
       clearHighlight();
       backdrop.remove();
       this.controls.setEnabled(true);
@@ -5159,6 +5193,7 @@ class JuraganKosGame {
       } catch {
         // ignore
       }
+      if (completed) this.maybeAwardTutorialReward();
       if (
         (this.state.story?.claimedChapters?.length ?? 0) === 0 &&
         (this.state.trashSpots.some((t) => t.active) || this.state.rooms.some((r) => r.lampBroken))
@@ -5179,11 +5214,11 @@ class JuraganKosGame {
       backdrop.innerHTML = renderHudTourCard(s, idx, steps.length);
       document.getElementById('hud-tour-skip')?.addEventListener('click', () => {
         sfx.playClick();
-        finish();
+        finish(false);
       });
       document.getElementById('hud-tour-next')?.addEventListener('click', () => {
         sfx.playClick();
-        if (isLast) finish();
+        if (isLast) finish(true);
         else {
           idx++;
           renderStep();
@@ -5192,6 +5227,160 @@ class JuraganKosGame {
     };
 
     renderStep();
+  }
+
+  /** Hadiah kecil sekali saja ketika pemain menuntaskan tur HUD/HP (UX-12). */
+  private maybeAwardTutorialReward(): void {
+    const storage = defaultGuideStorage();
+    if (!storage || isTutorialRewardClaimed(storage)) return;
+    const res = claimTutorialReward(this.state, storage);
+    if (!res.granted) return;
+    this.logBankTx('Hadiah Menyelesaikan Tutorial', res.money, 'lainnya');
+    sfx.playCash();
+    this.world.playPlayerGesture('celebrate', 1.0);
+    this.world.spawnPlayerFeedback('sparkle');
+    this.toast(`🎁 Hadiah tutorial: +${formatRupiah(res.money)} & +${res.energy}⚡ Energi!`, 'ok');
+    this.updateHUD();
+    this.save();
+  }
+
+  /** Host modal panduan onboarding (penjelasan sewa/utang & fitur baru terbuka). */
+  private onboardingGuideModalHost(): OnboardingGuideHost {
+    return {
+      openModal: (title, html) => this.openModal(title, html),
+      closeModal: () => this.closeModal(),
+      openPhone: (tab) => this.openPhone(tab),
+      openSideBusinessModal: () => this.openSideBusinessModal(),
+    };
+  }
+
+  /** UI lain (modal/dialog/HP/foto/tur HUD) sedang terbuka? */
+  private onboardingUiBusy(): boolean {
+    return (
+      this.modalOpen ||
+      this.dialogue.visible ||
+      this.phone.visible ||
+      this.photoModeActive ||
+      this.titleScreenFrozen ||
+      this.pakRtIntroLocked ||
+      this.introCinActive ||
+      this.zoneTransitioning ||
+      this.isSleepingWalk ||
+      document.getElementById('hud-tour-backdrop') !== null
+    );
+  }
+
+  /** Transisi tahap tutorial penghuni pertama (idle → greet → place → done). */
+  private syncFirstTenantTutorial(
+    storage: NonNullable<ReturnType<typeof defaultGuideStorage>>
+  ): void {
+    const stage = getFirstTenantTutorialStage(storage);
+    if (shouldStartFirstTenantTutorial(this.state, stage)) {
+      setFirstTenantTutorialStage(storage, 'greet');
+      this.onboardingGuideDismissedStage = null;
+      return;
+    }
+    if (stage === 'greet' || stage === 'place') {
+      if (hasFirstTenant(this.state)) {
+        setFirstTenantTutorialStage(storage, 'done');
+        this.removeOnboardingGuideCard();
+      } else if (!this.state.prospectiveTenant) {
+        setFirstTenantTutorialStage(storage, 'idle');
+        this.removeOnboardingGuideCard();
+      }
+    }
+  }
+
+  /** Tampilkan kartu spotlight tutorial penghuni pertama (tanpa memblokir kontrol). */
+  private syncFirstTenantTutorialCard(stage: 'greet' | 'place'): void {
+    if (this.onboardingGuideDismissedStage === stage) {
+      if (this.onboardingGuideCardStage) this.removeOnboardingGuideCard();
+      return;
+    }
+    if (
+      this.onboardingGuideCardStage === stage &&
+      document.getElementById('onboarding-guide-backdrop')
+    ) {
+      return;
+    }
+    this.removeOnboardingGuideCard();
+    this.onboardingGuideCardStage = stage;
+    const backdrop = document.createElement('div');
+    backdrop.id = 'onboarding-guide-backdrop';
+    backdrop.innerHTML = renderFirstTenantGuideCard(stage, readyRoomIds(this.state));
+    document.body.appendChild(backdrop);
+    this.elHudObjective?.classList.add('hud-tour-highlight');
+    document.getElementById('btn-onboarding-guide-skip')?.addEventListener('click', () => {
+      sfx.playClick();
+      const storage = defaultGuideStorage();
+      if (storage) setFirstTenantTutorialStage(storage, 'done');
+      this.onboardingGuideDismissedStage = null;
+      this.removeOnboardingGuideCard();
+    });
+    document.getElementById('btn-onboarding-guide-next')?.addEventListener('click', () => {
+      sfx.playClick();
+      this.onboardingGuideDismissedStage = stage;
+      if (stage === 'place') {
+        const storage = defaultGuideStorage();
+        if (storage) setFirstTenantTutorialStage(storage, 'done');
+      }
+      this.removeOnboardingGuideCard();
+    });
+  }
+
+  /** Hapus kartu tutorial penghuni pertama & lepas sorotan HUD. */
+  private removeOnboardingGuideCard(): void {
+    document.getElementById('onboarding-guide-backdrop')?.remove();
+    this.elHudObjective?.classList.remove('hud-tour-highlight');
+    this.onboardingGuideCardStage = null;
+  }
+
+  /** Cek berkala (tiap 0,5 dtk): tutorial, penjelasan sewa/utang, & fitur baru terbuka. */
+  private maybeShowOnboardingGuide(): void {
+    if (!this.started || this.disposed) return;
+    const storage = defaultGuideStorage();
+    if (!storage) return;
+
+    // Tur HP selesai (bukan dilewati) → beri hadiah tutorial sekali saja.
+    if (!isTutorialRewardClaimed(storage) && hasCompletedPhoneTour(storage)) {
+      this.maybeAwardTutorialReward();
+    }
+
+    this.syncFirstTenantTutorial(storage);
+
+    if (this.onboardingUiBusy()) {
+      if (this.onboardingGuideCardStage) this.removeOnboardingGuideCard();
+      return;
+    }
+    const firstStage = getFirstTenantTutorialStage(storage);
+    if (firstStage === 'greet' || firstStage === 'place') {
+      this.syncFirstTenantTutorialCard(firstStage);
+    } else if (this.onboardingGuideCardStage) {
+      this.removeOnboardingGuideCard();
+    }
+
+    // Modal penjelasan hanya saat kartu tutorial tidak sedang tampil.
+    if (this.onboardingGuideCardStage) return;
+    if (shouldShowRentCycleGuide(this.state, storage)) {
+      markRentCycleGuideSeen(storage);
+      showRentCycleGuideModal(this.onboardingGuideModalHost());
+      return;
+    }
+    if (shouldShowDebtGuide(this.state, 'minus', storage)) {
+      markDebtGuideSeen(storage, 'minus');
+      showDebtGuideModal(this.onboardingGuideModalHost(), 'minus');
+      return;
+    }
+    if (shouldShowDebtGuide(this.state, 'loan', storage)) {
+      markDebtGuideSeen(storage, 'loan');
+      showDebtGuideModal(this.onboardingGuideModalHost(), 'loan');
+      return;
+    }
+    const feature = nextPendingFeatureGuide(this.state, storage);
+    if (feature) {
+      markFeatureGuideSeen(storage, feature.id);
+      showFeatureGuideModal(this.onboardingGuideModalHost(), feature);
+    }
   }
 
   private openPauseMenu() {
@@ -5711,6 +5900,11 @@ class JuraganKosGame {
       this.tickHourChangeEvents(prevHour, curHour);
       this.tickOjolTimeout();
       this.maybePreloadNextZone(dt);
+      this.onboardingGuideCheckTimer -= dt;
+      if (this.onboardingGuideCheckTimer <= 0) {
+        this.onboardingGuideCheckTimer = 0.5;
+        this.maybeShowOnboardingGuide();
+      }
 
       if (curHour !== prevHour || Math.floor(this.elapsed * 2) !== Math.floor((this.elapsed - dt) * 2)) {
         this.updateHUD();
