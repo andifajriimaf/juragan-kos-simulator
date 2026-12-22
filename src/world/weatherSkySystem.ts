@@ -35,6 +35,8 @@ export interface WeatherSkyHost {
   readonly fillLight: THREE.DirectionalLight;
   readonly porchLights: THREE.PointLight[];
   readonly streetLight: THREE.PointLight;
+  /** Titik cahaya tiang lampu jalan seberang (mengikuti intensitas lampu jalan utama). */
+  readonly streetLamps: readonly THREE.PointLight[];
   readonly nightLampHalos: NightLampHalos;
   readonly cozyWindowMats: THREE.MeshStandardMaterial[];
   readonly tvWindowMats?: THREE.MeshStandardMaterial[];
@@ -391,6 +393,11 @@ export class WeatherSkySystem {
     const streetIntensity = lampOn ? nightLampIntensity * 1.4 : 0;
     if (host.streetLight.intensity !== streetIntensity) {
       host.streetLight.intensity = streetIntensity;
+    }
+    // Tiang lampu seberang jalan memakai intensitas yang sama; jumlahnya sedikit (1 di HP).
+    for (let i = 0; i < host.streetLamps.length; i++) {
+      const sl = host.streetLamps[i];
+      if (sl.intensity !== streetIntensity) sl.intensity = streetIntensity;
     }
     host.nightLampHalos.set(light.haloOpacity, lampOn);
   }

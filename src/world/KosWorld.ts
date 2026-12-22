@@ -662,6 +662,8 @@ export class KosWorld {
   private mobileRoomLight: THREE.PointLight | null = null;
   private mobileBathLight: THREE.PointLight | null = null;
   private streetLight: THREE.PointLight;
+  /** Titik cahaya tiang lampu seberang jalan (diisi modul streetLamps). */
+  private streetLamps: THREE.PointLight[] = [];
   private shadowDirty = true;
   private lastShadowSunX = -999;
   private lastShadowSunY = -999;
@@ -897,7 +899,7 @@ export class KosWorld {
     this.streetLight = new THREE.PointLight(0xffcf77, 0, 24, 1);
     this.streetLight.position.set(-7.2, 4.25, 7.26);
     this.scene.add(this.streetLight);
-    this.nightLampHalos.add(this.scene, -7.2, 4.35, 7.26, 2.35);
+    // Halo tiang lampu jalan (termasuk yang di seberang) didaftarkan modul streetLamps.
 
     // Player root group; populated via setPlayerAppearance()
     this.playerRoot.position.set(0, 0, 2.8);
@@ -1736,6 +1738,9 @@ export class KosWorld {
       set neighborRoofRunoff(v) { self.neighborRoofRunoff = v; },
       porchBulbMats: this.porchBulbMats,
       porchLights: this.porchLights,
+      streetLamps: this.streetLamps,
+      nightLampHalos: this.nightLampHalos,
+      isMobileGpu: this.isMobileGpu,
       cozyWindowMats: this.cozyWindowMats,
       tvWindowMats: this.tvWindowMats,
       addRainWetExt: (mat) => self.addRainWetExt(mat),
@@ -3851,6 +3856,7 @@ export class KosWorld {
       get fillLight() { return self.fillLight; },
       get porchLights() { return self.porchLights; },
       get streetLight() { return self.streetLight; },
+      get streetLamps() { return self.streetLamps; },
       get nightLampHalos() { return self.nightLampHalos; },
       get cozyWindowMats() { return self.cozyWindowMats; },
       get tvWindowMats() { return self.tvWindowMats; },

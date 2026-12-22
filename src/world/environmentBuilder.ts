@@ -24,6 +24,16 @@ import {
   createNeighborRoofRunoffRefs,
   type NeighborRoofRunoffRefs,
 } from './roofRunoff';
+import {
+  ACROSS_LAMP_XS,
+  ACROSS_LAMP_Z,
+  buildStreetLamps,
+  KOS_SIDE_LAMP_XS,
+  KOS_SIDE_LAMP_Z,
+  STREET_LAMP_BULB_COLOR,
+  STREET_LAMP_EMISSIVE_COLOR,
+} from './streetLamps';
+import type { NightLampHalos } from './nightLampHalos';
 
 export interface EnvironmentBuilderHost {
   readonly scene: THREE.Scene;
@@ -39,6 +49,11 @@ export interface EnvironmentBuilderHost {
   neighborRoofRunoff?: NeighborRoofRunoffRefs | null;
   porchBulbMats?: THREE.MeshStandardMaterial[];
   porchLights?: THREE.PointLight[];
+  /** Titik cahaya tambahan tiang lampu seberang jalan (diisi modul streetLamps). */
+  streetLamps?: THREE.PointLight[];
+  /** Halo hangat di sekitar bola lampu jalan saat malam. */
+  nightLampHalos?: NightLampHalos | null;
+  isMobileGpu?: boolean;
   cozyWindowMats?: THREE.MeshStandardMaterial[];
   tvWindowMats?: THREE.MeshStandardMaterial[];
   addRainWetExt?(mat: THREE.Material | null | undefined): void;
@@ -904,48 +919,41 @@ function buildPerimeterTreesAndLamp(host: EnvironmentBuilderHost): void {
     host.addFluffyTree(tx, tz, 0.95 + Math.random() * 0.35);
   }
 
-  // Street lamp post — tiang besi galvanis: logam sikat, metalness baja, kusam kena cuaca
+  // Tiang lampu jalan — tiang besi galvanis: logam sikat, metalness baja, kusam kena cuaca.
+  // Semua tiang (sisi kos & seberang jalan) dibangun di modul streetLamps dengan lengan + bola
+  // lampu yang menyala bersama lampu teras saat gelap.
   const poleMat = new THREE.MeshStandardMaterial({
     color: 0x334155,
     roughness: 0.4,
     metalness: 0.72,
     map: getPropTexture('brushedSteel'),
   });
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 4.6, 14), poleMat);
-  pole.position.set(-7.2, 2.3, 6.22);
-  pole.castShadow = true;
-  host.scene.add(pole);
-  // Bayangan kontak lembut di kaki tiang lampu jalan.
-  addPropContactShadow(host.scene, -7.2, 6.22, 0.5);
-  host.colliders.push({ minX: -7.38, maxX: -7.02, minZ: 6.04, maxZ: 6.4, floor: 1 });
-  // Lengan horizontal menyambung langsung dari puncak tiang (-7.2, 6.22) ke arah jalan (+Z)
-  host.addBox(0.1, 0.1, 1.15, -7.2, 4.55, 6.76, poleMat);
-  host.addBox(0.32, 0.08, 0.42, -7.2, 4.54, 7.26, poleMat);
-  const lampGlobe = new THREE.Mesh(
-    new THREE.SphereGeometry(0.22, 16, 12),
-    new THREE.MeshStandardMaterial({
-      color: 0xfef08a,
-      emissive: 0xfde047,
-      emissiveIntensity: 0.45,
-      roughness: 0.2,
-    })
-  );
-  lampGlobe.position.set(-7.2, 4.38, 7.26);
-  host.scene.add(lampGlobe);
-
-  // Tiang PLN/PJU pendukung di sisi timur & seberang + kabel udara PLN melengkung (THREE.Line, 0 castShadow)
-  const auxPoles: readonly [number, number][] = [
-    [-20.5, 6.22],
-    [8.2, 6.22],
-    [22.0, 6.22],
-  ];
-  const auxPoleGeo = new THREE.CylinderGeometry(0.075, 0.105, 4.6, 10);
-  for (const [px, pz] of auxPoles) {
-    const auxPole = new THREE.Mesh(auxPoleGeo, poleMat);
-    auxPole.position.set(px, 2.3, pz);
-    host.scene.add(auxPole);
-    host.addBox(0.46, 0.07, 0.07, px, 4.35, pz, poleMat, host.scene, false, false);
+  const lampBulbMat = new THREE.MeshStandardMaterial({
+    color: STREET_LAMP_BULB_COLOR,
+    emissive: STREET_LAMP_EMISSIVE_COLOR,
+    emissiveIntensity: 0,
+    roughness: 0.2,
+  });
+  lampBulbMat.userData.mutable = true;
+  host.porchBulbMats?.push(lampBulbMat);
+  buildStreetLamps({
+    scene: host.scene,
+    colliders: host.colliders,
+    poleMat,
+    bulbMat: lampBulbMat,
+    halos: host.nightLampHalos,
+    lights: host.streetLamps ?? [],
+    isMobileGpu: host.isMobileGpu === true,
+  });
+  // Bayangan kontak lembut di kaki setiap tiang sisi kos supaya tidak terlihat melayang.
+  for (const lx of KOS_SIDE_LAMP_XS) {
+    addPropContactShadow(host.scene, lx, KOS_SIDE_LAMP_Z, 0.5);
   }
+  for (const lx of ACROSS_LAMP_XS) {
+    addPropContactShadow(host.scene, lx, ACROSS_LAMP_Z, 0.5);
+  }
+
+  // Kabel udara PLN melengkung di antara tiang sisi kos (THREE.Line, 0 castShadow)
   const cableMat = new THREE.LineBasicMaterial({ color: 0x1e293b });
   const poleChainXs = [-20.5, -7.2, 8.2, 22.0];
   for (let ci = 0; ci < poleChainXs.length - 1; ci++) {
