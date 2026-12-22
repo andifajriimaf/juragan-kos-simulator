@@ -7,6 +7,7 @@ import {
   pushNotification,
   recentHistory,
   reopenNotification,
+  resetNotificationCenter,
   tickNotificationCenter,
   TOAST_VISIBLE_MS,
   type NotificationCenter,
@@ -1531,6 +1532,21 @@ class JuraganKosGame {
     if (wasHidden) this.refreshNotifHistoryUi(nowMs);
   }
 
+  /** Reset riwayat & antrean notifikasi saat mulai game baru, muat slot, impor, atau reset Hari 1. */
+  private resetNotificationHistory() {
+    resetNotificationCenter(this._notifications);
+    this._notifOut.length = 0;
+    this._notifHistoryBtn?.remove();
+    this._notifHistoryBtn = null;
+    this._notifHistoryPanel?.remove();
+    this._notifHistoryPanel = null;
+    this._notifBannerEl?.classList.add('hidden');
+    this._notifBannerUntil = 0;
+    this.elToastContainer.replaceChildren();
+    this._dailyAlertDay = -1;
+    this._dailyAlertKeys.clear();
+  }
+
   /** Peringatan harian sekali per hari: tagihan besok, saldo kurang, furnitur, penghuni keluar. */
   private checkDailyAlerts() {
     if (!this.started) return;
@@ -2368,6 +2384,7 @@ class JuraganKosGame {
       setPakRtIntroLocked: (value) => {
         this.pakRtIntroLocked = value;
       },
+      resetNotifications: () => this.resetNotificationHistory(),
       openCharacterCreator: (appearance, isEdit, onConfirm, kosName, onCancel) =>
         this.creator.open(appearance, isEdit, onConfirm, kosName, onCancel),
     };
@@ -3660,6 +3677,7 @@ class JuraganKosGame {
         this.controls.teleportTo(0, 0, 2.2, Math.PI);
         this.state = next;
         this.hasExistingSave = true;
+        this.resetNotificationHistory();
       },
       applyPlayerAndKosNameToWorld: () => {
         this.world.setPlayerAppearance(this.state.player);
@@ -4316,6 +4334,7 @@ class JuraganKosGame {
   applyLoadedSave(state: GameState) {
     this.state = state;
     this.hasExistingSave = true;
+    this.resetNotificationHistory();
     this.world.setPlayerAppearance(this.state.player);
     this.world.setKosName(this.state.kosName || 'Kos Berkah');
     this.syncAndSave();
@@ -4513,6 +4532,7 @@ class JuraganKosGame {
       ensureStoryProgress(fresh).mbahDarmiRecipeUnlocked = true;
       this.state = fresh;
       clearCheckpoint(checkpointStorage);
+      this.resetNotificationHistory();
       this.toast('Mulai baru dengan bonus 1 Resep Warung Rahasia sudah terbuka!');
       this.closeModal();
       this.syncAndSave();

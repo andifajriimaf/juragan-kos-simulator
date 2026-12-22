@@ -53,6 +53,18 @@ export function createNotificationCenter(): NotificationCenter {
   };
 }
 
+/** Kosongkan antrean, aktif, & riwayat notifikasi saat mulai run baru atau memuat save lain. */
+export function resetNotificationCenter(center: NotificationCenter): void {
+  center.nextId = 1;
+  center.queue.length = 0;
+  center.active.length = 0;
+  center.history.length = 0;
+  center.lastMsg = '';
+  center.lastMsgAt = -1e9;
+  center.lastShownAt = -1e9;
+  center.lastIncomeAt = -1e9;
+}
+
 function rememberHistory(center: NotificationCenter, entry: NotificationEntry): void {
   center.history.unshift(entry);
   while (center.history.length > HISTORY_LIMIT) center.history.pop();

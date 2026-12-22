@@ -41,6 +41,8 @@ export interface TitleScreenBindingsHost {
   worldSyncState(state: GameState): void;
   setSleepingWalk(value: boolean): void;
   setPakRtIntroLocked(value: boolean): void;
+  /** Kosongkan riwayat notifikasi HUD saat mulai run baru atau memuat slot. */
+  resetNotifications(): void;
 
   openCharacterCreator(
     appearance: PlayerAppearance,
@@ -150,10 +152,12 @@ export function bindTitleScreenButtons(host: TitleScreenBindingsHost): void {
       host.setPakRtIntroLocked(false);
       host.setSleepingWalk(false);
       document.body.classList.remove('cutscene-locked');
+      host.resetNotifications();
       host.worldResetTransientActors();
       host.worldSetKosName(kosName);
       host.worldSyncState(freshState);
     },
+    resetNotifications: () => host.resetNotifications(),
     setKosName: (kosName) => host.worldSetKosName(kosName),
     setPlayerAppearance: (appearance) => host.worldSetPlayerAppearance(appearance),
     updateHUD: () => host.updateHUD(),

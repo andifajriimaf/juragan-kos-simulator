@@ -36,6 +36,8 @@ export interface TitleScreenHost {
   syncAndSave(): void;
   ensureRoomsAligned(): void;
   resetTransientWorldForNewGame(kosName: string, state: GameState): void;
+  /** Kosongkan riwayat notifikasi HUD saat mulai run baru atau memuat slot. */
+  resetNotifications(): void;
   setKosName(kosName: string): void;
   setPlayerAppearance(appearance: PlayerAppearance): Promise<void>;
   updateHUD(): void;
@@ -119,6 +121,7 @@ export function openTitleSlotPickerModal(host: TitleScreenHost): void {
         storage.setItem(SAVE_KEY, JSON.stringify(parsed));
         const loaded = loadState();
         if (!loaded) throw new Error('invalid');
+        host.resetNotifications();
         host.setState(loaded);
         host.setHasExistingSave(true);
         host.ensureRoomsAligned();
