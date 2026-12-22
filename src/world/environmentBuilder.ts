@@ -14,6 +14,7 @@ import {
 } from './stylized';
 import { getPropTexture } from './propTextures';
 import { addPropContactShadow } from './buildingContactShadows';
+import { buildGangAlleyDressing, KOS_SIDE_ALLEY_DRESSING } from './gangAlleyDressing';
 import {
   attachNeighborCanopySnowCap,
   attachNeighborRoofSnowCap,
@@ -597,79 +598,9 @@ function buildLahanUsahaAlley(host: EnvironmentBuilderHost): void {
   host.scene.add(alleyLight);
   host.porchLights?.push(alleyLight);
 
-  // Tepian batu kali & semak rendah di kiri-kanan gang agar tidak tampak seperti kotak kaku
-  const stoneMats = [
-    host.mat(0x78716c, 0.92),
-    host.mat(0x8c857b, 0.9),
-    host.mat(0x645e57, 0.93),
-  ];
-  const stoneGeo = new THREE.BoxGeometry(0.24, 0.11, 0.44);
-  stoneGeo.userData.shared = true;
-  for (let i = 0; i < 18; i++) {
-    const sz = 5.4 - i * 0.68;
-    const matL = stoneMats[i % stoneMats.length];
-    const matR = stoneMats[(i + 1) % stoneMats.length];
-    const sL = new THREE.Mesh(stoneGeo, matL);
-    sL.position.set(alleyCenterX - 1.5, 0.055, sz);
-    sL.rotation.y = ((i % 3) - 1) * 0.08;
-    sL.receiveShadow = true;
-    host.scene.add(sL);
+  // Tepian batu, semak, pagar bambu, & semak belakang: builder bersama dengan gang Pasar.
+  buildGangAlleyDressing(host, KOS_SIDE_ALLEY_DRESSING);
 
-    const sR = new THREE.Mesh(stoneGeo, matR);
-    sR.position.set(alleyCenterX + 1.5, 0.055, sz - 0.14);
-    sR.rotation.y = (((i + 1) % 3) - 1) * 0.08;
-    sR.receiveShadow = true;
-    host.scene.add(sR);
-  }
-
-  const shrubMats = [host.mat(0x3f7d38, 0.88), host.mat(0x4f9442, 0.86)];
-  const shrubGeo = new THREE.SphereGeometry(0.32, 7, 6);
-  shrubGeo.userData.shared = true;
-  const shrubCoords: readonly [number, number, number][] = [
-    [alleyCenterX - 1.72, 4.6, 0.95],
-    [alleyCenterX - 1.68, 1.1, 1.08],
-    [alleyCenterX - 1.74, -1.4, 0.9],
-    [alleyCenterX - 1.68, -4.3, 1.12],
-    [alleyCenterX + 1.72, 4.1, 1.0],
-    [alleyCenterX + 1.68, 0.6, 0.92],
-    [alleyCenterX + 1.74, -2.3, 1.05],
-    [alleyCenterX + 1.68, -4.6, 0.95],
-  ];
-  for (let i = 0; i < shrubCoords.length; i++) {
-    const [sx, sz, sc] = shrubCoords[i];
-    const bush = new THREE.Mesh(shrubGeo, shrubMats[i % shrubMats.length]);
-    bush.position.set(sx, 0.2 * sc, sz);
-    bush.scale.set(1.15 * sc, 0.72 * sc, 1.05 * sc);
-    bush.receiveShadow = true;
-    host.scene.add(bush);
-  }
-
-  // Latar pagar bambu & pepohonan rimbun di balik gapura (Z = -6.8) agar ujung gang terasa menyambung ke kebun
-  const bambooMat = host.mat(0x9a8453, 0.84, getPropTexture('wood'));
-  const bambooTieMat = host.mat(0x5c4628, 0.88);
-  const bambooFence = new THREE.Group();
-  bambooFence.position.set(alleyCenterX, 0, -6.95);
-  const slatGeo = new THREE.CylinderGeometry(0.055, 0.062, 1.65, 6);
-  slatGeo.userData.shared = true;
-  for (let i = -11; i <= 11; i++) {
-    const slat = new THREE.Mesh(slatGeo, bambooMat);
-    const jitterH = ((Math.abs(i) * 3) % 4) * 0.05;
-    slat.position.set(i * 0.21, 0.82 + jitterH * 0.5, 0);
-    slat.scale.y = 1 + jitterH * 0.35;
-    slat.receiveShadow = true;
-    bambooFence.add(slat);
-  }
-  host.addBox(4.9, 0.08, 0.09, 0, 0.55, 0.06, bambooTieMat, bambooFence, false, false);
-  host.addBox(4.9, 0.08, 0.09, 0, 1.25, 0.06, bambooTieMat, bambooFence, false, false);
-  host.scene.add(bambooFence);
-
-  for (let i = -2; i <= 2; i++) {
-    const backBush = new THREE.Mesh(shrubGeo, shrubMats[Math.abs(i) % shrubMats.length]);
-    backBush.position.set(alleyCenterX + i * 1.05, 0.32, -7.45);
-    backBush.scale.set(1.6, 1.05, 1.3);
-    backBush.receiveShadow = true;
-    host.scene.add(backBush);
-  }
   host.addFluffyTree(alleyCenterX - 2.1, -8.35, 0.92);
   host.addFluffyTree(alleyCenterX + 0.05, -8.95, 1.05);
   host.addFluffyTree(alleyCenterX + 2.15, -8.25, 0.9);

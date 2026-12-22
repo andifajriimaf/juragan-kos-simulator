@@ -108,3 +108,29 @@ test('bentuk toko pasar lebih menarik: lantai atas, lis, jendela, & talang untuk
   assert.match(marketScene, /const roof = this\.addBox\(7\.9, 0\.28, 4\.9, 0, 5\.5, 0\.1, roofMat/);
   assert.match(marketScene, /snowCap\.position\.set\(cx, 5\.7, cz \+ 0\.1\)/);
 });
+
+test('gang Pasar memakai hiasan, pagar bambu, pohon, & lampu yang sama dengan gang samping kos', () => {
+  const dressing = readFileSync(resolve('src/world/gangAlleyDressing.ts'), 'utf8');
+  const envBuilder = readFileSync(resolve('src/world/environmentBuilder.ts'), 'utf8');
+
+  // Satu builder hiasan gang dipakai bersama: tepian batu, semak, pagar bambu, semak belakang, & pohon.
+  assert.match(dressing, /export function buildGangAlleyDressing\(/);
+  assert.match(dressing, /export function buildGangAlleyBackTrees\(/);
+  assert.match(dressing, /BACK_FENCE_Z = -6\.95/);
+  assert.match(dressing, /KOS_SIDE_ALLEY_DRESSING/);
+  assert.match(dressing, /MARKET_ALLEY_DRESSING/);
+  assert.match(envBuilder, /buildGangAlleyDressing\(host, KOS_SIDE_ALLEY_DRESSING\)/);
+  assert.match(marketScene, /buildGangAlleyDressing\(decorHost, MARKET_ALLEY_DRESSING\)/);
+  assert.match(marketScene, /buildGangAlleyBackTrees\(this\.scene, cx, this\.treeLeafMats\)/);
+
+  // Jalan kerikil diteruskan sampai belakang gapura (bukan berhenti di depan gapura).
+  assert.match(marketScene, /this\.addBox\(2\.9, 0\.03, 10\.9, 0, 0\.03, -1\.35, gravelMat, g, false, true\)/);
+
+  // Lampu gang ikut material & jadwal lampu PJU (bukan material redup statis tanpa titik cahaya).
+  assert.match(marketScene, /for \(const lz of \[2\.6, -2\.6\]\)/);
+  assert.match(
+    marketScene,
+    /this\.addBox\(0\.24, 0\.28, 0\.24, -1\.32, 2\.35, lz, this\.lampBulbMat, g, false, false\)/
+  );
+  assert.match(marketScene, /this\.nightPointLights\.push\(alleyLight\)/);
+});
