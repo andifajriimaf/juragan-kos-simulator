@@ -1,0 +1,82 @@
+import '../src/ui/phone/hub.css';
+import '../src/style.css';
+import { JuraganPhoneUI } from '../src/ui/phone/JuraganPhoneUI.ts';
+import '../src/ui/settings/accessibility.css';
+import { createInitialState } from '../src/game/save/saveState.ts';
+import { initCapacitorLifecycle } from '../src/native/capacitorLifecycle.ts';
+
+const required = 'wa calendar billing rooms tugas peta bank laporan cuaca shop renovasi staf rival usaha panduan theme notices'.split(' ');
+const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+function check(value, message) {
+  if (!value) throw new Error(message);
+}
+
+window.testPhone = async (large, expectedWidth, expectedHeight) => {
+  document.body.classList.toggle('text-scale-besar', large);
+  const st = createInitialState('normal');
+  st.whatsappMessages = [{ id: 'qa', senderName: 'Pak RT Hendra', senderRole: 'Pak RT',
+    roomId: 101, roomIndex: 0, day: 1, text: 'Uji navigasi pesan', timeLabel: '07.30', avatarUrl: '' }];
+  let closed = 0;
+  const phone = new JuraganPhoneUI({ onMarkWaRead() {}, onClose() { closed++; } });
+  const body = document.getElementById('phone-screen-body');
+  let back;
+  const lifecycle = await initCapacitorLifecycle({
+    dialogueVisible: false, modalOpen: false,
+    get phoneVisible() { return phone.visible; },
+    closePhone: () => phone.navigateBack(),
+    openExitConfirmModal: () => { throw new Error('Back keluar dari game'); },
+  }, {
+    forceActive: true,
+    bridge: {
+      async lockLandscape() {},
+      async addAppStateChangeListener() { return { remove() {} }; },
+      async addBackButtonListener(callback) {
+        back = callback;
+        return { remove() { back = null; } };
+      },
+    },
+  });
+  try {
+    phone.open(st);
+    await document.fonts.ready;
+    await frame();
+    check(innerWidth === expectedWidth && innerHeight === expectedHeight, 'Ukuran viewport berbeda');
+    const scale = getComputedStyle(document.body).getPropertyValue('--ui-text-scale');
+    check(Number(scale) === (large ? 1.15 : 1), 'Skala teks tidak diterapkan');
+    const buttons = [...body.querySelectorAll('.phone-app-icon[data-app], .hp-tools [data-app]')];
+    const ids = new Set(buttons.map(b => b.dataset.app));
+    for (const id of required) check(ids.has(id), 'Aplikasi hilang: ' + id);
+    for (const label of body.querySelectorAll('.phone-app-label')) {
+      check(label.clientWidth && label.scrollWidth <= label.clientWidth + 1 && label.scrollHeight <= label.clientHeight + 1, 'Label terpotong: ' + label.innerText);
+    }
+    for (const id of ids) {
+      const button = body.querySelector(`.phone-app-icon[data-app="${id}"], .hp-tools [data-app="${id}"]`);
+      check(button?.offsetWidth && button.offsetHeight, 'Ikon tersembunyi: ' + id);
+      button.scrollIntoView({ block: 'center' });
+      button.click();
+      await frame();
+      check(phone.activeTab === id && !body.querySelector('.phone-app-grid') &&
+        body.innerText.trim().length >= 10, 'Layar gagal dibuka: ' + id);
+      document.getElementById('phone-nav-back').click();
+      check(phone.visible && phone.activeTab === 'home', 'Gagal kembali: ' + id);
+    }
+    for (const tab of ['tema_kos', 'keuangan']) {
+      phone.open(st, tab);
+      check(body.innerText.trim().length >= 10 && !body.querySelector('.phone-app-grid'), 'Tab kosong: ' + tab);
+      document.getElementById('phone-home-bar').click();
+    }
+    body.querySelector('.phone-app-icon[data-app="wa"]').click();
+    body.querySelector('[data-mid]').click();
+    check(body.querySelector('#wa-thread-scroll'), 'Percakapan WA tidak terbuka');
+    back();
+    check(body.querySelector('[data-mid]') && !phone.activeWaMsgId, 'Back WA gagal');
+    back();
+    check(phone.activeTab === 'home' && phone.visible, 'Back beranda gagal');
+    back();
+    check(!phone.visible && closed === 1, 'HP tidak tertutup tepat sekali');
+    return { count: ids.size };
+  } finally {
+    await lifecycle.dispose();
+    phone.dispose();
+  }
+};

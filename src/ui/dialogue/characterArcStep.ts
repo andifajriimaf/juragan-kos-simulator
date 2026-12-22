@@ -100,7 +100,7 @@ export function openCharacterArcStepDialog(
     if (isContract6) {
       host.state.money += sariContractTotal;
       host.state.totalEarned += sariContractTotal;
-      host.logBankTx(`Kontrak 6 Bulan ${def.name} (${sariDays} hari)`, sariContractTotal, 'sewa');
+      host.logBankTx(`Perpanjangan ${def.name} (${sariDays} hari)`, sariContractTotal, 'sewa');
       t.nextBillDay = Math.max(t.nextBillDay ?? host.state.day, host.state.day) + sariDays;
       t.rentStatus = 'paid';
       // Kontrak baru melunasi tunggakan: reset hitungan nunggak + janji tempo, kalau tidak
@@ -170,7 +170,7 @@ export function openCharacterArcStepDialog(
     }
     sfx.playCash();
     const outcomeMsg = isContract6
-      ? `Arc Sari SELESAI! Kontrak 6 bulan lunas +${formatRupiah(sariContractTotal)} & jatuh tempo maju +${sariDays} hari!`
+      ? `Arc Sari SELESAI! Kontrak lunas +${formatRupiah(sariContractTotal)} & jatuh tempo maju +${sariDays} hari!`
       : opt.outcomeText;
     const outcomeTone = isB && 'failsArc' in opt && opt.failsArc ? 'danger' : 'ok';
     host.toast(outcomeMsg + arcChoiceEffectNote(opt), outcomeTone);
