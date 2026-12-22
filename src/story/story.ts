@@ -77,6 +77,8 @@ export function ensureStoryProgress(state: GameState): StoryProgress {
   state.story.alumni ??= [];
   state.story.missionDoneLatch ??= [];
   state.story.claimedEndgameGoals ??= [];
+  state.story.recentDramaKinds ??= [];
+  state.story.tenantDecisionLog ??= [];
   return state.story;
 }
 

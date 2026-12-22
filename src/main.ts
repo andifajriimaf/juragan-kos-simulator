@@ -181,6 +181,7 @@ import { CHARACTER_ARCS } from './story/arcs';
 import { ENDING_CATALOG, getEndingSummary, recordEndingIfNeeded } from './story/endings';
 import { latchActiveChapterMissions } from './game/core/missionProgress';
 import { claimEndgameGoal } from './game/core/endgameGoals';
+import { recordTenantDecision } from './game/tenant/tenantLoyalty';
 import { applyRatingDelta, BILLING_CYCLE_DAYS, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, hasSuppliesInStock, nextRentBillDay, politePayDelayDays } from './data/economyConfig';
 import { decideRentDay } from './game/economy/rentDay';
 import { getTenantPetWarmReaction } from './game/tenant/yardPetHarmony';
@@ -2665,6 +2666,8 @@ class JuraganKosGame {
     this.logBankTx(`Perbaikan Kamar ${room.id} (${c.kind.replace('_', ' ')})`, -c.repairCost, 'perbaikan');
     c.resolved = true;
     ensureStoryProgress(this.state).complaintsResolvedCount += 1;
+    // P4-30: keluhan yang benar-benar dibereskan menaikkan loyalitas jangka panjang.
+    recordTenantDecision(this.state, room.id, t, 'selesaikan_keluhan');
     const wa = (this.state.whatsappMessages || []).find((m) => m.complaintId === c.id);
     // Balasan pilihan Juragan di WhatsApp tidak boleh ditimpa saat keluhan diselesaikan.
     if (wa && !wa.replyText) wa.replyText = 'Oke siap, tukang langsung saya kirim buat perbaiki sekarang ya!';
@@ -2686,6 +2689,8 @@ class JuraganKosGame {
     if (!t || !c || c.resolved) return;
     c.resolved = true;
     ensureStoryProgress(this.state).complaintsResolvedCount += 1;
+    // P4-30: permintaan yang dipenuhi juga menaikkan loyalitas penghuni.
+    recordTenantDecision(this.state, room.id, t, 'selesaikan_keluhan');
     // Tarif baru selalu diselaraskan ke siklus kontrak penyewa (mingguan 5 / standar 10 / 3 bulan 30 hari)
     // supaya perbandingan dengan agreedRent/pendingRent tidak mencampur satuan.
     const newRentStandard = computeRoomEffectiveRentForState(this.state, room);

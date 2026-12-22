@@ -5,6 +5,7 @@ import {
   getContractPeriodText,
 } from '../../../game/economy/rentContracts.ts';
 import { TRAIT_LABELS } from '../../../story/traits.ts';
+import { describeTenantLoyaltyLine } from '../../../game/tenant/tenantLoyalty.ts';
 import type { Tenant } from './context.ts';
 
 /** Kalimat pembuka penghuni dan baris info kamar (sewa, sifat, kepuasan, aktivitas). */
@@ -45,5 +46,7 @@ export function tenantGreeting(st: GameState, room: RoomState, t: Tenant, rent: 
   const remainingDue = computeRemainingCycleDue(rent, partialPaid);
   const partialNote = partialPaid > 0 ? ` (sisa ${formatRupiah(remainingDue)})` : '';
   let metaHtml = `<b>Kamar ${room.id}</b> &bull; Sewa <b>${formatRupiah(rent)}/${periodText}</b>${partialNote} &bull; Sifat: <b style="color:${traitInfo.color};">${traitInfo.label}</b> &bull; Kepuasan: <b>${sat}%</b> &bull; ${actText}`;
+  // P4-29: loyalitas penghuni (dari kepuasan, lama tinggal, hubungan & keputusan Juragan).
+  metaHtml += `<br/><b style="color:#0f766e;">${describeTenantLoyaltyLine(st, room.id, t)}</b>`;
   return { text, metaHtml };
 }

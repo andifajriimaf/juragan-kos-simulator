@@ -275,6 +275,8 @@ export interface TenantData {
   referredByName?: string;
   /** #38 Tanggal ulang tahun penghuni (1..30 pada kalender RT 04). */
   birthdayDate?: number;
+  /** P4-30: loyalitas penghuni 0..100 (opsional agar save lama tetap kompatibel). */
+  loyalty?: number;
 }
 
 export interface RoomState {
@@ -425,6 +427,16 @@ export interface StoryProgress {
   missionDoneLatch?: string[];
   /** P4-21/22: ID target akhir (setelah fasilitas lengkap & pasca level maksimal) yang sudah diklaim. */
   claimedEndgameGoals?: string[];
+  /** P4-25: riwayat jenis drama terakhir agar drama yang sama tidak berulang dalam waktu dekat. */
+  recentDramaKinds?: { kind: string; day: number }[];
+  /** P4-30: catatan keputusan Juragan terhadap penghuni (efek jangka panjang loyalitas). */
+  tenantDecisionLog?: {
+    tenantName: string;
+    roomId: number;
+    kind: string;
+    day: number;
+    loyaltyDelta: number;
+  }[];
   completedSideStories: string[];
   complaintsResolvedCount: number;
   rentsCollectedCount: number;

@@ -1,5 +1,6 @@
 import type { GameState } from '../../types.ts';
 import { formatRp, FURNITURE_CATALOG, roomHasBed } from '../../data/data.ts';
+import { computeTenantLoyalty, describeMoveOutReason, loyaltyPatienceBonus } from '../tenant/tenantLoyalty.ts';
 
 export const BASIC_BED_PRICE = FURNITURE_CATALOG.find((c) => c.id === 'kasur')?.price ?? 350_000;
 
@@ -150,6 +151,8 @@ export interface ZeroSatisfactionMoveOutResult {
 /**
  * Jika kepuasan penghuni non-arc kritis (<= 5%) selama 3 hari berturut-turut,
  * penghuni pamit pindah karena tidak betah & meninggalkan ulasan ★1 di CariKos.
+ * P4-29: penghuni yang loyal (kepuasan tinggi, lama tinggal, sering dibantu) diberi
+ * tambahan hari sabar sebelum benar-benar pamit.
  */
 export function evaluateZeroSatisfactionMoveOut(
   st: GameState,
@@ -172,9 +175,12 @@ export function evaluateZeroSatisfactionMoveOut(
 
   if (sat <= ZERO_SATISFACTION_THRESHOLD) {
     t.zeroSatisfactionDays = (t.zeroSatisfactionDays ?? 0) + 1;
-    if (t.zeroSatisfactionDays >= ZERO_SATISFACTION_LEAVE_DAYS) {
+    const loyalty = computeTenantLoyalty(st, room.id, t);
+    const patienceDays = ZERO_SATISFACTION_LEAVE_DAYS + loyaltyPatienceBonus(loyalty);
+    if (t.zeroSatisfactionDays >= patienceDays) {
       const tenantName = t.name;
       const roomId = room.id;
+      const texts = describeMoveOutReason('kepuasan_anjlok', tenantName, roomId);
       room.tenant = null;
       if (st.story?.tenantRoster) {
         delete st.story.tenantRoster[String(roomId)];
@@ -183,9 +189,9 @@ export function evaluateZeroSatisfactionMoveOut(
         movedOut: true,
         tenantName,
         roomId,
-        waText: `Maaf Juragan, saya sudah 3 hari nggak nyaman banget di Kamar ${roomId}. Hari ini saya pamit pindah cari kos lain ya 🙏`,
-        eventText: `😞 ${tenantName} (Kamar ${roomId}) pindah karena kepuasan anjlok 3 hari berturut-turut & menulis ulasan ★1 di CariKos!`,
-        reviewText: `Keluhan & kenyamanan di Kamar ${roomId} kurang diperhatikan, akhirnya saya pindah cari kos lain.`,
+        waText: texts.waText,
+        eventText: texts.eventText,
+        reviewText: texts.reviewText,
       };
     }
   }
