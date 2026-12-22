@@ -10,6 +10,7 @@ export interface WorldInputBindingsHost {
   readonly modalOpen: boolean;
   readonly dialogueVisible: boolean;
   readonly pakRtIntroLocked: boolean;
+  readonly hudTourActive: boolean;
   readonly photoModeActive: boolean;
   readonly currentTarget: InteractableInfo | null;
   readonly elTouchInteract: HTMLElement;
@@ -154,6 +155,8 @@ export function bindKeyboardShortcuts(host: WorldInputBindingsHost): void {
     'keydown',
     (e) => {
       if (!host.started || host.pakRtIntroLocked) return;
+      // Panduan Awal: HUD hanya disorot, semua shortcut HUD ditahan sampai tur selesai.
+      if (host.hudTourActive) return;
       if (host.photoModeActive) {
         // Saat Mode Foto hanya Esc yang aktif (kamera bebas pakai drag + WASD/Q/E).
         if (e.code === 'Escape') {

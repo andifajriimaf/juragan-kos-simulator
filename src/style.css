@@ -7897,6 +7897,11 @@ body.reduce-motion .phone-device.phone-rot-to-port {
   border-radius: 14px;
   transition: box-shadow 0.2s ease;
 }
+/* Selama Panduan Awal, HUD hanya disorot. Tombol baru boleh dipakai setelah semua step selesai. */
+body.hud-tour-active :is(#hud-topbar, #hud-left-stack, #hud-right-stack, #hud-dock, #camera-panel, #btn-phone, #btn-hud-show, #touch-sprint-btn, #touch-interact-btn, #hud-target-info),
+body.hud-tour-active :is(#hud-topbar, #hud-left-stack, #hud-right-stack, #hud-dock, #camera-panel, #btn-phone, #btn-hud-show, #touch-sprint-btn, #touch-interact-btn, #hud-target-info) * {
+  pointer-events: none !important;
+}
 #hud-tour-backdrop {
   position: fixed;
   inset: 0;

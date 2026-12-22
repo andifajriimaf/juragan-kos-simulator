@@ -2483,6 +2483,9 @@ class JuraganKosGame {
       get pakRtIntroLocked() {
         return self.pakRtIntroLocked;
       },
+      get hudTourActive() {
+        return document.getElementById('hud-tour-backdrop') !== null;
+      },
       get photoModeActive() {
         return self.photoModeActive;
       },
@@ -5406,11 +5409,13 @@ class JuraganKosGame {
     const backdrop = document.createElement('div');
     backdrop.id = 'hud-tour-backdrop';
     document.body.appendChild(backdrop);
+    document.body.classList.add('hud-tour-active');
     this.controls.setEnabled(false);
 
     const finish = (completed: boolean) => {
       clearHighlight();
       backdrop.remove();
+      document.body.classList.remove('hud-tour-active');
       this.controls.setEnabled(true);
       try {
         localStorage.setItem('juragan_kos_hud_tour_v2', '1');
