@@ -128,6 +128,8 @@ export interface EconomySimulationOptions {
   /** A-2: ikut simulasikan pendapatan usaha sampingan (opsional; default tidak). */
   readonly sideBusinesses?: SimSideBusinessOptions;
   readonly seed?: number;
+  /** E-39: hari snapshot laporan khusus (default `LONG_REPORT_DAYS`). */
+  readonly reportDays?: readonly number[];
 }
 
 interface SimTenant {
@@ -223,6 +225,7 @@ export function simulateEconomy(options: EconomySimulationOptions): EconomySimul
   const difficulty = options.difficulty;
   const playStyle = options.playStyle;
   const days = Math.max(1, Math.floor(options.days ?? 365));
+  const reportDays = options.reportDays ?? LONG_REPORT_DAYS;
   const seed = options.seed ?? 20261212;
   const rng = createSeededRandom(seed);
   const preset = DIFFICULTY_PRESETS[difficulty];
@@ -518,7 +521,7 @@ export function simulateEconomy(options: EconomySimulationOptions): EconomySimul
     summary.rating = rating;
     summary.rentPotential10Day = potential;
 
-    if ((LONG_REPORT_DAYS as readonly number[]).includes(day)) {
+    if (reportDays.includes(day)) {
       reports.push(copyReport(summary));
     }
   }
