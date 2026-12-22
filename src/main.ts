@@ -467,7 +467,10 @@ class JuraganKosGame {
   private tenantPetRatingDay = -1;
   private readonly kosPortalMarkers: PortalFloorMarker[] = [];
   private leftLotPortalMarker: PortalFloorMarker | null = null;
+  private leftLotWestPortalMarker: PortalFloorMarker | null = null;
   private marketPortalMarker: PortalFloorMarker | null = null;
+  /** Penanda asal masuk Pasar dari gapura barat Lahan Kiri, agar gapura gang kembali ke gapura yang sama. */
+  private marketEnteredFromWestGate = false;
   private sideZoneIdleCheckTimer = 0;
   private elZoneFade: HTMLDivElement | null = null;
   private modalOpen = false;
@@ -6283,6 +6286,9 @@ class JuraganKosGame {
       if (this.leftLotPortalMarker) {
         pulsePortalFloorMarker(this.leftLotPortalMarker, this.elapsed);
       }
+      if (this.leftLotWestPortalMarker) {
+        pulsePortalFloorMarker(this.leftLotWestPortalMarker, this.elapsed);
+      }
       if (!photoModeNow) {
         this.sideZoneOcclusion.update(
           this.leftLotZone.scene,
@@ -6340,7 +6346,9 @@ class JuraganKosGame {
     );
     if (autoZoneTarget) {
       if (this.activeZone === 'left_lot' && autoZoneTarget === 'market') {
-        this.transitionToZone('market', 'market_gang');
+        // Gapura barat (x ≈ -12) masuk lewat gang kecil; gapura Gang Pasar utara memakai spawn lama.
+        const fromWestGate = this.controls.playerPos.x < -8;
+        this.transitionToZone('market', fromWestGate ? 'market_gang_west' : 'market_gang');
       } else if (this.activeZone === 'market' && autoZoneTarget === 'left_lot') {
         this.transitionToZone('left_lot', 'lake_top');
       } else {
@@ -7045,6 +7053,7 @@ class JuraganKosGame {
       this.leftLotZone.dispose();
       this.leftLotZone = null;
       this.leftLotPortalMarker = null;
+      this.leftLotWestPortalMarker = null;
       this.sideZoneDisposer.clear('left_lot');
     }
     if (
@@ -7089,6 +7098,8 @@ class JuraganKosGame {
       this.leftLotZone = new LeftLotZone();
       this.leftLotPortalMarker = createPortalFloorMarker(12.15, 0.05, 6.25, Math.PI / 2, 0xfbbf24);
       this.leftLotZone.scene.add(this.leftLotPortalMarker.group);
+      this.leftLotWestPortalMarker = createPortalFloorMarker(-12.15, 0.05, 9.35, -Math.PI / 2, 0x38bdf8);
+      this.leftLotZone.scene.add(this.leftLotWestPortalMarker.group);
       this.leftLotZone.onLightningThunder = (distance, pan) => {
         sfx.playThunder(distance, pan);
       };
@@ -7123,6 +7134,7 @@ class JuraganKosGame {
       this.controls.playerPos.set(-10.2, 0, 4.4);
       this.controls.charFacingYaw = 0;
     }
+    this.marketEnteredFromWestGate = false;
     this.portalWalkthrough.armSpawnCooldown();
     this.controls.syncCameraImmediate();
     this.currentTarget = null;
@@ -7261,7 +7273,7 @@ class JuraganKosGame {
     }
   }
 
-  private transitionToZone(target: 'kos' | 'left_lot' | 'market', spawn: 'default' | 'lake_top' | 'market_gang' = 'default'): void {
+  private transitionToZone(target: 'kos' | 'left_lot' | 'market', spawn: 'default' | 'lake_top' | 'market_gang' | 'market_gang_west' = 'default'): void {
     if (this.zoneTransitioning || this.activeZone === target) return;
     const prevZone = this.activeZone;
     this.zoneTransitioning = true;
@@ -7291,6 +7303,8 @@ class JuraganKosGame {
           this.leftLotZone = new LeftLotZone();
           this.leftLotPortalMarker = createPortalFloorMarker(12.15, 0.05, 6.25, Math.PI / 2, 0xfbbf24);
           this.leftLotZone.scene.add(this.leftLotPortalMarker.group);
+          this.leftLotWestPortalMarker = createPortalFloorMarker(-12.15, 0.05, 9.35, -Math.PI / 2, 0x38bdf8);
+          this.leftLotZone.scene.add(this.leftLotWestPortalMarker.group);
           this.leftLotZone.onLightningThunder = (distance, pan) => {
             sfx.playThunder(distance, pan);
           };
@@ -7316,9 +7330,16 @@ class JuraganKosGame {
         this.controls.playerPos.set(11.4, 0, 6.25);
         this.controls.charFacingYaw = -Math.PI / 2;
         if (spawn === 'lake_top') {
-          // Mendarat di kebun bagian atas, tepat di depan gapura Gang Pasar, menghadap danau.
-          this.controls.playerPos.set(-1.8, 0, -4.4);
-          this.controls.charFacingYaw = 0;
+          if (this.marketEnteredFromWestGate) {
+            // Kembali dari gang kecil pasar lewat gapura barat → mendarat di depan gapura barat Lahan Kiri.
+            this.marketEnteredFromWestGate = false;
+            this.controls.playerPos.set(-10.6, 0, 7.8);
+            this.controls.charFacingYaw = Math.PI / 2;
+          } else {
+            // Mendarat di kebun bagian atas, tepat di depan gapura Gang Pasar, menghadap danau.
+            this.controls.playerPos.set(-1.8, 0, -4.4);
+            this.controls.charFacingYaw = 0;
+          }
         }
         this.toast('🌱 Kebun & Danau KosKita — siap tanam & panen!', 'ok');
       } else if (target === 'market') {
@@ -7342,14 +7363,17 @@ class JuraganKosGame {
         this.controls.customGroundY = null;
         this.controls.playerPos.set(-18.8, 0, 6.1);
         this.controls.charFacingYaw = Math.PI / 2;
-        if (spawn === 'market_gang') {
-          // Dari kebun: muncul di ujung gang Pasar (belakang toko), menghadap jalan pasar.
-          this.controls.playerPos.set(-10.4, 0, -4.4);
+        this.marketEnteredFromWestGate = false;
+        if (spawn === 'market_gang' || spawn === 'market_gang_west') {
+          // Muncul di mulut gang kecil pasar (di luar kotak portal balik), menghadap jalan pasar.
+          this.controls.playerPos.set(-10.4, 0, -3.2);
           this.controls.charFacingYaw = 0;
+          this.marketEnteredFromWestGate = spawn === 'market_gang_west';
         }
         this.toast('🏪 Pasar Kampung RT 04 — 7 ruko belanja buka tanpa ongkir!', 'ok');
       } else {
         this.activeZone = 'kos';
+        this.marketEnteredFromWestGate = false;
         this.world.scene.add(this.world.playerRoot);
         this.controls.customWalkBounds = null;
         this.controls.customGroundY = null;

@@ -47,11 +47,37 @@ test('gang kecil di antara dua toko awal menembus ke Kebun & Danau, dan sebalikn
   // Kedua arah memakai titik mendarat khusus, bukan spawn default.
   assert.match(interactions, /case 'zone_portal_left_top': \{[\s\S]*?transitionToZone\('left_lot', 'lake_top'\)/);
   assert.match(interactions, /case 'zone_portal_market_in': \{[\s\S]*?transitionToZone\('market', 'market_gang'\)/);
-  assert.match(main, /spawn: 'default' \| 'lake_top' \| 'market_gang' = 'default'/);
+  assert.match(main, /spawn: 'default' \| 'lake_top' \| 'market_gang' \| 'market_gang_west' = 'default'/);
   assert.match(main, /spawn === 'lake_top'/);
   assert.match(main, /spawn === 'market_gang'/);
-  assert.match(main, /activeZone === 'left_lot' && autoZoneTarget === 'market'[\s\S]*?transitionToZone\('market', 'market_gang'\)/);
+  assert.match(main, /activeZone === 'left_lot' && autoZoneTarget === 'market'[\s\S]*?transitionToZone\('market', fromWestGate \? 'market_gang_west' : 'market_gang'\)/);
   assert.match(main, /activeZone === 'market' && autoZoneTarget === 'left_lot'[\s\S]*?transitionToZone\('left_lot', 'lake_top'\)/);
+});
+
+test('jalan barat Lahan Kiri dibuka dengan gapura "← PASAR" dan menembus ke gang kecil Pasar RT 04', () => {
+  // Pagar penutup lama dihapus, diganti gapura kayu beratap genteng kembar gapura KOSKITA.
+  assert.doesNotMatch(leftLot, /Pagar kayu penutup ujung gang kiri/);
+  assert.match(leftLot, /const lx = -13\.5;/);
+  assert.match(leftLot, /ctx\.fillText\('←  PASAR', w \/ 2, 74\)/);
+  assert.match(leftLot, /this\.addBox\(0\.12, 0\.68, 1\.85, 0\.18, 2\.35, 9\.35, pasarSignMat/);
+  assert.match(leftLot, /id: 'zone_portal_market_west'/);
+  assert.match(leftLot, /kind: 'zone_portal_market_west'/);
+  assert.match(leftLot, /label: '← Pasar Kampung RT 04 \(lewat Gang Kecil\)'/);
+  // Batas jalan mencakup mulut gapura barat; salju menutup atap gapura baru.
+  assert.match(leftLot, /minX: -12\.8,/);
+  assert.match(leftLot, /pasarRidgeSnow\.position\.set\(-13\.5, 3\.55, 7\.8\)/);
+
+  // Interaksi memakai spawn gang kecil, dan walkthrough otomatis mengenali gapura barat.
+  assert.match(interactions, /case 'zone_portal_market_west': \{[\s\S]*?transitionToZone\('market', 'market_gang_west'\)/);
+  const walkthrough = readFileSync(resolve('src/world/zonePortalWalkthrough.ts'), 'utf8');
+  assert.match(walkthrough, /id: 'left_lot_west_to_market'/);
+  assert.match(walkthrough, /minX: -13\.0,[\s\S]*?maxX: -11\.8,[\s\S]*?minZ: 5\.0,[\s\S]*?maxZ: 10\.6,/);
+
+  // Muncul di gang kecil pasar; saat pulang lewat gapura gang, kembali ke gapura barat Lahan Kiri.
+  assert.match(main, /spawn === 'market_gang_west'\)[\s\S]*?this\.controls\.playerPos\.set\(-10\.4, 0, -3\.2\)/);
+  assert.match(main, /this\.marketEnteredFromWestGate = spawn === 'market_gang_west'/);
+  assert.match(main, /if \(this\.marketEnteredFromWestGate\) \{[\s\S]*?this\.controls\.playerPos\.set\(-10\.6, 0, 7\.8\)/);
+  assert.match(main, /createPortalFloorMarker\(-12\.15, 0\.05, 9\.35, -Math\.PI \/ 2, 0x38bdf8\)/);
 });
 
 test('gapura & jalan gang Pasar sama persis dengan gang samping kos', () => {

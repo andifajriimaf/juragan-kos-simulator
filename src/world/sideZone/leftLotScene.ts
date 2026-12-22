@@ -68,7 +68,7 @@ export class LeftLotZone {
   /** Guntur lembut dipicu setelah kilatan petir saat hujan (jarak 0..1 & pan -0.7..0.7). */
   public onLightningThunder: ((distance: number, pan: number) => void) | null = null;
   public readonly walkBounds: ZoneWalkBounds = {
-    minX: -12.6,
+    minX: -12.8,
     maxX: 12.8,
     minZ: -8.6,
     maxZ: 17.1,
@@ -494,16 +494,55 @@ export class LeftLotZone {
     this.scene.add(trigger);
     this.interactables.push(trigger);
 
-    // Pagar kayu penutup ujung gang kiri (x = -13.5)
+    // Gapura kayu kampung di ujung kiri gang menuju Pasar Kampung RT 04 (x = -13.5).
+    // Dicerminkan 180° dari gapura "KOSKITA →" supaya bentuk, tiang, atap genteng, & papan arahnya identik.
     const lx = -13.5;
     const lg = new THREE.Group();
     lg.position.set(lx, 0, 0);
-    for (const pz of [5.1, 7.8, 10.5]) {
-      this.addBox(0.16, 1.05, 0.16, 0, 0.52, pz, woodPostMat, lg, true, true);
-    }
-    this.addBox(0.1, 0.12, 5.5, 0, 0.78, 7.8, woodBeamMat, lg, true, true);
-    this.addBox(0.1, 0.12, 5.5, 0, 0.42, 7.8, woodBeamMat, lg, true, true);
+    this.addBox(0.22, 3.1, 0.22, 0, 1.55, 4.95, woodPostMat, lg, true, true);
+    this.addBox(0.22, 3.1, 0.22, 0, 1.55, 10.65, woodPostMat, lg, true, true);
+    this.addBox(0.26, 0.22, 6.2, 0, 3.05, 7.8, woodBeamMat, lg, true, true);
+    // Atap genteng kampung di atas gapura (ikut kilau basah saat hujan & tutup salju saat salju)
+    const pasarRoofSouth = this.addBox(0.86, 0.09, 6.55, 0.36, 3.3, 7.8, this.roofMat, lg, true, true);
+    pasarRoofSouth.rotation.z = -0.3;
+    const pasarRoofNorth = this.addBox(0.86, 0.09, 6.55, -0.36, 3.3, 7.8, this.roofMat, lg, true, true);
+    pasarRoofNorth.rotation.z = 0.3;
+    this.addBox(0.18, 0.12, 6.6, 0, 3.45, 7.8, this.roofMat, lg, true, true);
+
+    // Papan penunjuk arah "← PASAR" menghadap Lahan Kiri (gaya sama persis dengan papan "KOSKITA →")
+    const pasarSignTex = makeCanvasTexture(320, 120, (ctx, w, h) => {
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, '#451a03');
+      grad.addColorStop(1, '#6b3410');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(6, 6, w - 12, h - 12);
+      ctx.fillStyle = '#fef3c7';
+      ctx.font = 'bold 36px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('←  PASAR', w / 2, 74);
+    });
+    const pasarSignMat = new THREE.MeshStandardMaterial({ map: pasarSignTex, roughness: 0.65 });
+    this.addBox(0.12, 0.68, 1.85, 0.18, 2.35, 9.35, pasarSignMat, lg, false, false);
+    // Bingkai kayu tipis di sekeliling papan arah (lebih tebal 1 cm agar tidak z-fighting dengan papan)
+    this.addBox(0.14, 0.07, 2.05, 0.18, 2.72, 9.35, woodBeamMat, lg, false, false);
+    this.addBox(0.14, 0.07, 2.05, 0.18, 1.98, 9.35, woodBeamMat, lg, false, false);
+    this.addBox(0.14, 0.81, 0.07, 0.18, 2.35, 8.37, woodBeamMat, lg, false, false);
+    this.addBox(0.14, 0.81, 0.07, 0.18, 2.35, 10.33, woodBeamMat, lg, false, false);
     this.scene.add(lg);
+
+    // Trigger interaktif menuju Pasar Kampung RT 04 lewat gang kecilnya
+    const pasarTrigger = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.3, 5.4), triggerMat);
+    pasarTrigger.position.set(lx + 1.25, 1.15, 7.8);
+    tagInteractable(pasarTrigger, {
+      id: 'zone_portal_market_west',
+      kind: 'zone_portal_market_west',
+      label: '← Pasar Kampung RT 04 (lewat Gang Kecil)',
+    });
+    this.scene.add(pasarTrigger);
+    this.interactables.push(pasarTrigger);
   }
 
   /** Tutup salju lembut di genteng gapura & atap papan nama (nol z-fighting, fade halus). */
@@ -525,6 +564,17 @@ export class LeftLotZone {
     gateRidgeSnow.position.set(13.5, 3.55, 7.8);
     gateRidgeSnow.receiveShadow = true;
     this.roofSnowCaps.add(gateRidgeSnow);
+
+    // Salju di kedua lereng genteng gapura Pasar (x = -13.5, z = 7.8, cermin gapura KOSKITA)
+    const pasarSnowA = this.addBox(0.84, 0.06, 6.48, -13.5 - 0.38, 3.375, 7.8, snowMat, this.roofSnowCaps, false, true);
+    pasarSnowA.rotation.z = 0.3;
+    const pasarSnowB = this.addBox(0.84, 0.06, 6.48, -13.5 + 0.38, 3.375, 7.8, snowMat, this.roofSnowCaps, false, true);
+    pasarSnowB.rotation.z = -0.3;
+    const pasarRidgeSnow = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 6.4, 4, 8), snowMat);
+    pasarRidgeSnow.rotation.x = Math.PI / 2;
+    pasarRidgeSnow.position.set(-13.5, 3.55, 7.8);
+    pasarRidgeSnow.receiveShadow = true;
+    this.roofSnowCaps.add(pasarRidgeSnow);
 
     // Salju di atap genteng papan nama "LAHAN KIRI" (x = 3.85, z = 3.85)
     const signFrontSnow = this.addBox(2.24, 0.055, 0.4, 3.85, 1.97, 3.85 + 0.19, snowMat, this.roofSnowCaps, false, true);
