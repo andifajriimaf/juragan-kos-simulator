@@ -25,7 +25,8 @@ import {
   renderHudActivity,
   type HudActivityElements,
 } from '../src/ui/hud/activityProgress.ts';
-import { fillActiveLaundryActivity } from '../src/game/core/laundryActivity.ts';
+import { fillActiveLaundryActivity, isPlayerInsideLaundryZone } from '../src/game/core/laundryActivity.ts';
+import { LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from '../src/world/laundryBounds.ts';
 import { renderHomeTab } from '../src/ui/phone/homeTab.ts';
 import type { GameState, InteractableInfo } from '../src/types.ts';
 
@@ -370,6 +371,21 @@ test('fillActiveLaundryActivity melaporkan mesin cuci & pengering yang sedang ja
   const idle = { ...st, laundry: { machines: [{ status: 'done', customerId: null, customerName: '', clothesCount: 0, progress: 1 }] } } as unknown as GameState;
   fillActiveLaundryActivity(idle, out);
   assert.equal(out.active, false);
+});
+
+test('bar aktivitas mesin Laundry hanya tampil saat pemain berada di dalam ruang Laundry', () => {
+  assert.equal(isPlayerInsideLaundryZone('kos', LAUNDRY_LOT.centerX, LAUNDRY_LOT.centerZ, true), true);
+  assert.equal(isPlayerInsideLaundryZone('kos', 7.45, 1.65, true), false); // kolam tengah halaman
+  assert.equal(isPlayerInsideLaundryZone('kos', LAUNDRY_LOT.centerX, LAUNDRY_LOT.centerZ, false), false);
+  assert.equal(isPlayerInsideLaundryZone('left_lot', LAUNDRY_LOT.centerX, LAUNDRY_LOT.centerZ, true), false);
+  assert.equal(isPlayerInsideLaundryZone('kos', LAUNDRY_BASIC_LOT.centerX, LAUNDRY_BASIC_LOT.centerZ, false), true);
+  assert.equal(isPlayerInsideLaundryZone('kos', LAUNDRY_BASIC_LOT.centerX, LAUNDRY_BASIC_LOT.centerZ, true), false);
+
+  const mainSrc = readFileSync(resolve('src/main.ts'), 'utf8');
+  assert.ok(mainSrc.includes('isPlayerInsideLaundryZone('));
+  assert.ok(mainSrc.includes('fillActiveLaundryActivity(this.state, snap)'));
+  const flowsSrc = readFileSync(resolve('src/ui/interactions/laundryUiFlows.ts'), 'utf8');
+  assert.ok(flowsSrc.includes("host.activeZone === 'kos'"));
 });
 
 test('UX-56: ikon HP Juragan dikelompokkan per fungsi tanpa menghilangkan aplikasi', () => {

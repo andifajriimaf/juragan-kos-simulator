@@ -227,7 +227,7 @@ import {
 import { notifyDoorPackageWaAction } from './ui/interactions/doorPackageWa';
 import { openCharacterArcStepDialog } from './ui/dialogue/characterArcStep';
 import { tickLaundrySystem, type LaundryTickHost } from './game/laundryTick';
-import { fillActiveLaundryActivity } from './game/core/laundryActivity';
+import { fillActiveLaundryActivity, isPlayerInsideLaundryZone } from './game/core/laundryActivity';
 import type { HelpTab } from './ui/help/helpContent';
 import { renderSettingsModalHtml, type SettingsTab } from './ui/settings/settingsContent';
 import { escapeHtml } from './ui/html';
@@ -3783,6 +3783,7 @@ class JuraganKosGame {
       this._laundryUiFlowsHost = {
         get state() { return self.state; },
         get started() { return self.started; },
+        get activeZone() { return self.activeZone; },
         get modalOpen() { return self.modalOpen; },
         get phoneVisible() { return self.phone.visible; },
         get playerPos() { return self.controls.playerPos; },
@@ -7162,7 +7163,19 @@ class JuraganKosGame {
       snap.active = false;
     } else {
       readTimedActivity(nowMs, snap);
-      if (!snap.active) fillActiveLaundryActivity(this.state, snap);
+      if (!snap.active) {
+        const p = this.controls.playerPos;
+        if (
+          isPlayerInsideLaundryZone(
+            this.activeZone,
+            p.x,
+            p.z,
+            Boolean(this.state.upgrades.laundry_mewah)
+          )
+        ) {
+          fillActiveLaundryActivity(this.state, snap);
+        }
+      }
     }
     renderHudActivity(els, this._activityCache, snap);
   }
