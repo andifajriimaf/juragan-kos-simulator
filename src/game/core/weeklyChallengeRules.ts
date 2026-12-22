@@ -115,29 +115,101 @@ export function pickWeeklyChallengeDef(day: number): WeeklyChallengeDef {
   return WEEKLY_CHALLENGE_POOL[(week - 1) % WEEKLY_CHALLENGE_POOL.length];
 }
 
+function getPoolDef(kind: WeeklyChallengeState['kind']): WeeklyChallengeDef {
+  for (let i = 0; i < WEEKLY_CHALLENGE_POOL.length; i++) {
+    if (WEEKLY_CHALLENGE_POOL[i].kind === kind) return WEEKLY_CHALLENGE_POOL[i];
+  }
+  return WEEKLY_CHALLENGE_POOL[0];
+}
+
+export interface WeeklyChallengeDynamicPick {
+  readonly def: WeeklyChallengeDef;
+  readonly dynamic: boolean;
+  readonly reason: string;
+}
+
+type WeeklyDynamicState = Pick<GameState, 'day' | 'story' | 'testMode'> &
+  Partial<Pick<GameState, 'rooms'>>;
+
+/**
+ * B-18: pilih tantangan mingguan yang dinamis mengikuti kondisi kos —
+ * penghuni menunggak → tagih sewa; keluhan/kepuasan rendah → bersihkan & perbaiki;
+ * drama baru → damaikan. Bila kondisi kos biasa, pakai rotasi mingguan.
+ */
+export function pickDynamicWeeklyChallengeDef(
+  state: WeeklyDynamicState
+): WeeklyChallengeDynamicPick {
+  let lateCount = 0;
+  let openComplaints = 0;
+  let lowSatisfaction = 0;
+  for (const room of state.rooms ?? []) {
+    const t = room.tenant;
+    if (!t) continue;
+    if (t.rentStatus === 'late' || (t.missedPayments ?? 0) > 0) lateCount += 1;
+    if (t.complaint && !t.complaint.resolved) openComplaints += 1;
+    if ((t.satisfaction ?? 72) < 60) lowSatisfaction += 1;
+  }
+  const day = Math.max(1, Math.floor(Number.isFinite(state.day) ? state.day : 1));
+  const recentDrama = (state.story?.recentDramaKinds ?? []).filter(
+    (d) => day - d.day <= 10
+  ).length;
+
+  if (lateCount >= 1) {
+    return {
+      def: getPoolDef('collect_rent'),
+      dynamic: true,
+      reason: `${lateCount} penghuni menunggak — fokus tagih sewa tepat waktu.`,
+    };
+  }
+  if (openComplaints + lowSatisfaction >= 2) {
+    return {
+      def: getPoolDef('repair_or_clean'),
+      dynamic: true,
+      reason: `${openComplaints} keluhan & ${lowSatisfaction} penghuni kurang puas — fokus perbaiki & bersihkan.`,
+    };
+  }
+  if (recentDrama >= 1) {
+    return {
+      def: getPoolDef('resolve_drama'),
+      dynamic: true,
+      reason: `${recentDrama} drama baru — fokus damaikan penghuni.`,
+    };
+  }
+  return {
+    def: pickWeeklyChallengeDef(state.day),
+    dynamic: false,
+    reason: `Rotasi mingguan #${getWeeklyChallengeWeek(state.day)}.`,
+  };
+}
+
 /** Bangun state tantangan mingguan baru yang sudah diskalakan sesuai level pemain. */
 export function buildWeeklyChallengeState(
-  state: Pick<GameState, 'day' | 'story' | 'testMode'>,
-  def: WeeklyChallengeDef = pickWeeklyChallengeDef(state.day)
+  state: WeeklyDynamicState,
+  def?: WeeklyChallengeDef
 ): WeeklyChallengeState {
+  const picked: WeeklyChallengeDynamicPick = def
+    ? { def, dynamic: false, reason: 'Pilihan manual.' }
+    : pickDynamicWeeklyChallengeDef(state);
+  const chosen = picked.def;
   const week = getWeeklyChallengeWeek(state.day);
   const scaling = getWeeklyChallengeScaling(state);
-  const target = Math.max(def.target, Math.ceil(def.target * scaling.targetMultiplier));
+  const target = Math.max(chosen.target, Math.ceil(chosen.target * scaling.targetMultiplier));
   const rewardMoney = Math.max(
     1_000,
-    Math.round((def.rewardMoney * scaling.rewardMultiplier) / 500) * 500
+    Math.round((chosen.rewardMoney * scaling.rewardMultiplier) / 500) * 500
   );
-  return {
+  const base: WeeklyChallengeState = {
     week,
-    kind: def.kind,
-    title: def.title,
+    kind: chosen.kind,
+    title: picked.dynamic ? `⚡ ${chosen.title}` : chosen.title,
     target,
     progress: 0,
     rewardMoney,
-    rewardRating: def.rewardRating,
-    rewardLabel: `Rp ${formatThousands(rewardMoney)} + ${formatRating(def.rewardRating)}★`,
+    rewardRating: chosen.rewardRating,
+    rewardLabel: `Rp ${formatThousands(rewardMoney)} + ${formatRating(chosen.rewardRating)}★`,
     claimed: false,
   };
+  return picked.dynamic ? { ...base, dynamic: true, dynamicReason: picked.reason } : base;
 }
 
 /**
@@ -145,7 +217,8 @@ export function buildWeeklyChallengeState(
  * Dipanggil saat ganti hari & sebelum merekam progres.
  */
 export function ensureWeeklyChallengeState(
-  state: Pick<GameState, 'day' | 'story' | 'testMode' | 'weeklyChallenge'>
+  state: Pick<GameState, 'day' | 'story' | 'testMode' | 'weeklyChallenge'> &
+    Partial<Pick<GameState, 'rooms'>>
 ): WeeklyChallengeState {
   const week = getWeeklyChallengeWeek(state.day);
   if (!state.weeklyChallenge || state.weeklyChallenge.week !== week) {
@@ -215,5 +288,61 @@ export function evaluateWeeklyChallengeLateGame(
     verdict,
     summary,
     advice,
+  };
+}
+
+// ── B-18: evaluasi tantangan mingguan dinamis ────────────────────────────────
+
+export type WeeklyChallengeDynamismVerdict = 'dinamis' | 'perlu_pembaruan' | 'rotasi';
+
+export interface WeeklyChallengeDynamismReport {
+  readonly suggestion: WeeklyChallengeDynamicPick;
+  readonly currentKind: WeeklyChallengeState['kind'] | null;
+  readonly currentDynamic: boolean;
+  readonly verdict: WeeklyChallengeDynamismVerdict;
+  readonly summary: string;
+  readonly advice: string;
+  readonly key: string;
+}
+
+/**
+ * B-18: bandingkan tantangan mingguan aktif dengan kondisi kos sekarang.
+ * Tantangan dinamis dipilih dari kondisi nyata (tunggakan, keluhan, drama),
+ * bukan hanya rotasi mingguan.
+ */
+export function evaluateWeeklyChallengeDynamism(state: GameState): WeeklyChallengeDynamismReport {
+  const week = getWeeklyChallengeWeek(state.day);
+  const suggestion = pickDynamicWeeklyChallengeDef(state);
+  const current = state.weeklyChallenge ?? null;
+  const currentKind = current ? current.kind : null;
+  const currentDynamic = Boolean(current?.dynamic);
+  const sameWeek = Boolean(current && current.week === week);
+  let verdict: WeeklyChallengeDynamismVerdict = 'rotasi';
+  if (sameWeek && current && current.kind === suggestion.def.kind && suggestion.dynamic) {
+    verdict = 'dinamis';
+  } else if (
+    suggestion.dynamic &&
+    (!sameWeek || !current || current.kind !== suggestion.def.kind)
+  ) {
+    verdict = 'perlu_pembaruan';
+  }
+  const currentText = current
+    ? `aktif: ${current.title} (${current.progress}/${current.target})${currentDynamic ? ' ⚡ dinamis' : ''}`
+    : 'belum ada tantangan aktif';
+  const summary = `Minggu #${week} · ${currentText} · saran: ${suggestion.def.title} (${suggestion.reason})`;
+  const advice =
+    verdict === 'dinamis'
+      ? 'Tantangan mingguan sudah dinamis mengikuti kondisi kos — selesaikan targetnya untuk hadiah.'
+      : verdict === 'perlu_pembaruan'
+        ? `Kondisi kos berubah: ${suggestion.reason} Tantangan "${suggestion.def.title}" akan dipilih pada minggu berikutnya.`
+        : 'Tantangan mingguan memakai rotasi biasa — kondisi kos belum memicu tantangan khusus.';
+  return {
+    suggestion,
+    currentKind,
+    currentDynamic,
+    verdict,
+    summary,
+    advice,
+    key: `weeklydyn:${state.day}:${week}:${suggestion.def.kind}:${suggestion.dynamic ? 1 : 0}:${currentKind ?? '-'}`,
   };
 }

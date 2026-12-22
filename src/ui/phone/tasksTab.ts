@@ -31,6 +31,10 @@ import { getActiveChapter, ensureStoryProgress } from '../../story/story.ts';
 import { escapeHtml } from '../html.ts';
 import { evaluateWeeklyChallengeLateGame } from '../../game/core/weeklyChallengeRules.ts';
 import { renderRetentionEvalCard } from './retentionAuditCard.ts';
+import {
+  renderGameplayProgressionCard,
+  renderPostTutorialCard,
+} from './gameplayProgressionCard.ts';
 
 function renderTaskHistory(st: GameState): string {
   const days = buildRecentTaskHistory(st);
@@ -220,7 +224,9 @@ export function renderTasksTab(st: GameState): string {
         <details class="hp-card"><summary>Rincian riwayat harian</summary>${history || "Selesaikan satu hari untuk melihat riwayat."}</details>
         ${renderCollectionAlbumCard(st)}
         ${renderEndgameCard(st)}
+        ${renderPostTutorialCard(st)}
         ${renderRetentionEvalCard(st)}
+        ${renderGameplayProgressionCard(st)}
       </div>
     `;
 }

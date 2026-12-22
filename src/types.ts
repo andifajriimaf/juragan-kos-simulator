@@ -418,7 +418,12 @@ export type EndgameGoalId =
   | 'legend_mewah_rooms'
   | 'legend_side_stories'
   | 'legend_hearts'
-  | 'legend_laundry_3000';
+  | 'legend_laundry_3000'
+  | 'legend_income_500'
+  | 'legend_tenants_100'
+  | 'legend_reputation_100'
+  | 'legend_accreditation_4'
+  | 'legend_branch_2';
 
 /** P4-39..P4-45: catatan random event & dunia (batas negatif harian, jeda perbaikan, keseimbangan positif/negatif). */
 export interface RandomEventTrackerState {
@@ -528,6 +533,8 @@ export interface StoryProgress {
   lastNewspaperSeasonIndex?: number;
   /** P4-39..P4-45: catatan random event & dunia (opsional agar save lama tetap kompatibel). */
   randomEvents?: RandomEventTrackerState;
+  /** B-14: hari terakhir kejadian acak kontekstual muncul (maks. 1×/hari, opsional). */
+  lastContextualEventDay?: number;
 }
 
 export interface RetentionState {
@@ -907,6 +914,10 @@ export interface WeeklyChallengeState {
   rewardRating: number;
   rewardLabel: string;
   claimed: boolean;
+  /** B-18: true bila tantangan dipilih dinamis mengikuti kondisi kos (opsional). */
+  dynamic?: boolean;
+  /** B-18: alasan pemilihan dinamis (opsional, aman untuk save lama). */
+  dynamicReason?: string;
 }
 
 export interface InteractableInfo {

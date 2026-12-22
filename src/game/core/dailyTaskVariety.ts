@@ -123,6 +123,15 @@ export const DAILY_TASK_VARIANTS: Readonly<Record<DailyTaskId, readonly DailyTas
       bonusPct: 20,
       bonusBeforeHour: 12,
     },
+    {
+      id: 'sweep_teras',
+      activity: 'sweep',
+      icon: '🧹',
+      title: 'Sapu Teras & Halaman',
+      hint: 'Sapu halaman & teras sebelum 14.00 · bonus +15% bila sebelum 13.00',
+      bonusPct: 15,
+      bonusBeforeHour: 13,
+    },
   ],
   water: [
     {
@@ -151,6 +160,15 @@ export const DAILY_TASK_VARIANTS: Readonly<Record<DailyTaskId, readonly DailyTas
       hint: 'Siram tanaman sore (≥14.00) · bonus +25% bila sebelum 18.00',
       bonusPct: 25,
       bonusBeforeHour: 18,
+    },
+    {
+      id: 'water_sejuk',
+      activity: 'water',
+      icon: '🌿',
+      title: 'Siram Segar Sore',
+      hint: 'Siram tanaman sore (≥14.00) · bonus +15% bila sebelum 17.00',
+      bonusPct: 15,
+      bonusBeforeHour: 17,
     },
   ],
   coffee: [
@@ -181,6 +199,15 @@ export const DAILY_TASK_VARIANTS: Readonly<Record<DailyTaskId, readonly DailyTas
       bonusPct: 20,
       bonusBeforeHour: 18,
     },
+    {
+      id: 'coffee_pagi',
+      activity: 'coffee',
+      icon: '☕',
+      title: 'Kopi Pagi Penghuni',
+      hint: 'Traktir kopi hangat sebelum 12.00 · bonus +25%',
+      bonusPct: 25,
+      bonusBeforeHour: 12,
+    },
   ],
   package: [
     {
@@ -209,6 +236,15 @@ export const DAILY_TASK_VARIANTS: Readonly<Record<DailyTaskId, readonly DailyTas
       hint: 'Antar paket Ojol/COD · bonus +20% bila sebelum 20.00',
       bonusPct: 20,
       bonusBeforeHour: 20,
+    },
+    {
+      id: 'package_sore',
+      activity: 'package',
+      icon: '📦',
+      title: 'Antar Paket Sore',
+      hint: 'Antar paket Ojol/COD · bonus +20% bila sebelum 19.00',
+      bonusPct: 20,
+      bonusBeforeHour: 19,
     },
   ],
 };
@@ -515,7 +551,12 @@ export function markDailyTaskChallengeClaimed(
 
 // ── P4-04: evaluasi waktu kosong saat menunggu penghuni / pelanggan ─────────
 
-export type IdleWaitKind = 'prospective_gate' | 'laundry_open' | 'prospective_window' | 'prospective_before';
+export type IdleWaitKind =
+  | 'prospective_gate'
+  | 'laundry_open'
+  | 'prospective_window'
+  | 'prospective_before'
+  | 'rent_payment';
 
 export interface IdleWaitInfo {
   readonly active: boolean;
@@ -658,6 +699,45 @@ export function evaluateIdleWait(state: DailyTaskVarietyState): IdleWaitInfo {
       detail: `Calon penghuni mulai datang besok ${PROSPECTIVE_ARRIVAL_START_HOUR}.00.${suggestionText}`,
       suggestions,
       key: `idle:tomorrow:${day}:${Math.ceil(hoursLeft * 4)}:${suggestions.length}`,
+    };
+  }
+
+  // 4) B-16: menunggu pembayaran sewa (menunggak / janji bayar / jatuh tempo ≤1 hari).
+  for (const room of state.rooms ?? []) {
+    const t = room.tenant;
+    if (!t) continue;
+    let statusText = '';
+    let daysLeft: number | null = null;
+    if (t.rentStatus === 'late' || (t.missedPayments ?? 0) > 0) {
+      statusText = 'menunggak';
+      daysLeft =
+        typeof t.politePayDay === 'number' && t.politePayDay >= day
+          ? t.politePayDay - day
+          : null;
+    } else if (t.rentStatus === 'due') {
+      statusText = 'jatuh tempo';
+      daysLeft = 0;
+    } else if (typeof t.politePayDay === 'number' && t.politePayDay >= day) {
+      statusText = 'janji bayar';
+      daysLeft = t.politePayDay - day;
+    } else if (
+      typeof t.nextBillDay === 'number' &&
+      t.nextBillDay >= day &&
+      t.nextBillDay - day <= 1
+    ) {
+      statusText = 'jatuh tempo';
+      daysLeft = t.nextBillDay - day;
+    }
+    if (!statusText) continue;
+    const remainText = daysLeft !== null ? ` · ${daysLeft} hari lagi` : '';
+    return {
+      active: true,
+      kind: 'rent_payment',
+      hoursLeft: daysLeft !== null ? daysLeft * 24 : 0,
+      title: `⏳ Menunggu pembayaran sewa ${t.name} (Kamar ${room.id})`,
+      detail: `Status ${statusText}${remainText} — sambil menunggu jangan diam saja.${suggestionText}`,
+      suggestions,
+      key: `idle:rent:${day}:${room.id}:${daysLeft ?? 0}:${suggestions.length}`,
     };
   }
 
