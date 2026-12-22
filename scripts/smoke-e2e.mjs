@@ -384,6 +384,30 @@ async function run() {
       return;
     }
 
+    // Jangan membatalkan pemuatan model/tekstur dengan berpindah halaman di tengah proses.
+    const pendingAssets = new Set();
+    let lastAssetEvent = Date.now();
+    cdp.on('Network.requestWillBeSent', ({ requestId, request }) => {
+      if (/^blob:|\.(glb|gltf|webp|png|jpe?g)(?:[?#]|$)/i.test(request.url)) {
+        pendingAssets.add(requestId);
+        lastAssetEvent = Date.now();
+      }
+    });
+    const finished = ({ requestId }) => {
+      if (pendingAssets.delete(requestId)) lastAssetEvent = Date.now();
+    };
+    cdp.on('Network.loadingFinished', finished);
+    cdp.on('Network.loadingFailed', finished);
+    const waitForAssets = async () => {
+      const deadline = Date.now() + 45000;
+      // Beri GLTFLoader kesempatan membuat tekstur blob setelah file GLB diterima.
+      await cdp.eval('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))');
+      while (pendingAssets.size || Date.now() - lastAssetEvent < 1500) {
+        if (Date.now() >= deadline) throw new Error('Aset 3D belum stabil, tersisa ' + pendingAssets.size);
+        await sleep(150);
+      }
+    };
+
     // --- CHECK 1: ?selftest=1 & WebGL Canvas ---
     console.log('[3/6] Cek ?selftest=1, WebGL glError === 0, & kanvas 3D tidak hitam...');
     // Runner CI (SwiftShader, CPU bersama) bisa butuh puluhan detik untuk membangun dunia 3D
@@ -433,6 +457,7 @@ async function run() {
 
     // --- CHECK 2: Start Game Baru → Intro → Masuk Halaman Kos Utama ---
     console.log('[4/6] Uji alur Start Game Baru → Intro → Halaman Kos utama...');
+    await waitForAssets();
     await cdp.eval(`localStorage.clear()`);
     await cdp.navigate(baseUrl);
     // Tombol Mulai sudah ada di HTML statis, jadi tunggu kanvas 3D (tanda game selesai init
@@ -575,6 +600,7 @@ async function run() {
     // Isi save dengan kondisi perwakilan: saldo, penghuni menunggak, furnitur, progres bab,
     // Laundry + usaha sampingan, fokus harian, & area Kos — lalu reload untuk membuktikan
     // seluruh data bisa dimuat kembali sampai benar-benar masuk gameplay.
+    await waitForAssets();
     const expectedSave = await cdp.eval(`(() => {
       const raw = localStorage.getItem(${JSON.stringify(SAVE_KEY)});
       if (!raw) return null;
@@ -841,6 +867,7 @@ async function run() {
     );
     console.log(`      ✓ Lanjut Main masuk gameplay (${hudAfter.dayText}, ${hudAfter.moneyText}, kamar ${hudAfter.roomsText}, ${hudAfter.zoneText}) & HP memuat penghuni/tunggakan, Bab 2, fokus, Laundry`);
 
+    await waitForAssets();
     await checkPhone(cdp);
 
     // --- FINAL GATE: 0 pageerror & 0 console.error ---
