@@ -36,9 +36,9 @@ export interface StreetLampRefs {
 const POLE_HEIGHT = 4.6;
 const POLE_CENTER_Y = POLE_HEIGHT / 2;
 const ARM_Y = 4.55;
-const GLOBE_Y = 4.38;
-const ARM_LENGTH = 1.15;
-const ARM_REACH = ARM_LENGTH + 0.26;
+/** Tinggi & jangkauan bola lampu dari tiang, dipakai juga oleh tes posisi. */
+export const STREET_LAMP_GLOBE_Y = 4.38;
+export const STREET_LAMP_ARM_REACH = 1.15 + 0.26;
 const GLOBE_RADIUS = 0.22;
 const POLE_COLLIDER_HALF = 0.19;
 
@@ -71,7 +71,7 @@ export function buildStreetLamps(host: StreetLampHost): StreetLampRefs {
   group.name = 'kos-street-lamps';
 
   const poleGeo = new THREE.CylinderGeometry(0.08, 0.11, POLE_HEIGHT, 14);
-  const armGeo = new THREE.BoxGeometry(0.1, 0.1, ARM_LENGTH);
+  const armGeo = new THREE.BoxGeometry(0.1, 0.1, 1.15);
   const bracketGeo = new THREE.BoxGeometry(0.32, 0.08, 0.42);
   const crossBarGeo = new THREE.BoxGeometry(0.46, 0.07, 0.07);
   const globeGeo = new THREE.SphereGeometry(GLOBE_RADIUS, 16, 12);
@@ -89,21 +89,20 @@ export function buildStreetLamps(host: StreetLampHost): StreetLampRefs {
       group.add(bar);
     }
 
-    const armZ = z + dir * (ARM_LENGTH / 2 + 0.02);
     const arm = new THREE.Mesh(armGeo, host.poleMat);
-    arm.position.set(x, ARM_Y, armZ);
+    arm.position.set(x, ARM_Y, z + dir * (0.575 + 0.02));
     group.add(arm);
 
     const bracket = new THREE.Mesh(bracketGeo, host.poleMat);
-    bracket.position.set(x, ARM_Y - 0.01, z + dir * ARM_REACH);
+    bracket.position.set(x, ARM_Y - 0.01, z + dir * STREET_LAMP_ARM_REACH);
     group.add(bracket);
 
     const globe = new THREE.Mesh(globeGeo, host.bulbMat);
-    globe.position.set(x, GLOBE_Y, z + dir * ARM_REACH);
+    globe.position.set(x, STREET_LAMP_GLOBE_Y, z + dir * STREET_LAMP_ARM_REACH);
     group.add(globe);
 
     // Halo hangat di sekeliling bola lampu saat malam (sprite additive, murah).
-    host.halos?.add(host.scene, x, GLOBE_Y + 0.03, z + dir * ARM_REACH, 2.1);
+    host.halos?.add(host.scene, x, STREET_LAMP_GLOBE_Y + 0.03, z + dir * STREET_LAMP_ARM_REACH, 2.1);
 
     host.colliders.push({
       minX: x - POLE_COLLIDER_HALF,
