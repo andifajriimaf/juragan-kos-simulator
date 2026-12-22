@@ -7,16 +7,18 @@
 export const ECONOMY_CONFIG = {
   /** Tagihan rutin otomatis tiap siklus 10 hari (hari ke-11, 21, 31, dst; mulai hari ke-2) */
   monthlyBills: {
-    baseElectricity: 150_000,
+    // A-1/A-3: biaya dasar diseimbangkan agar 1 kamar berbed (sewa min. Rp 250.000/siklus)
+    // tetap menutup tagihan dasar + operasional harian — pemain pasif tidak selalu bangkrut.
+    baseElectricity: 70_000,
     perAcElectricity: 75_000,
     perFanOrTvElectricity: 20_000,
-    baseWater: 50_000,
+    baseWater: 20_000,
     perOccupiedRoomWater: 25_000,
-    rtAndTrashFee: 30_000,
+    rtAndTrashFee: 20_000,
     annualPbbTax: 500_000, // Setiap 360 hari (1 tahun in-game)
     // Tagihan harian kecil dinonaktifkan saat tagihan bulanan aktif agar tidak dobel,
     // tapi tetap ada biaya operasional ringan harian untuk air/lampu umum.
-    dailyMinorOpCost: 15_000,
+    dailyMinorOpCost: 6_000,
   },
 
   /** Gaji staf per siklus 10 hari (dipotong bersama tagihan rutin). Jika saldo kurang -> mogok 1 hari */

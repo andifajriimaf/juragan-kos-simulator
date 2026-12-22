@@ -21,6 +21,11 @@ export interface InvestmentGoalSpec {
   readonly minDeposit: number;
   /** Persentase profit saat target tercapai (0.12 = +12%). */
   readonly profitPct: number;
+  /**
+   * Rasio dana yang kembali saat target selesai (default 1 + profitPct).
+   * 0 = donasi abadi (dana hangus sebagai money sink untuk pemain super kaya).
+   */
+  readonly payoutPct?: number;
   readonly ratingBonus: number;
   readonly reputationBonus: number;
   /** Bonus kepuasan untuk semua penghuni saat target tercapai. */
@@ -32,6 +37,7 @@ export interface InvestmentGoalSpec {
 export const LATE_GAME_INVESTMENT_IDS: readonly LateGameInvestmentGoalId[] = [
   'reksa_kos',
   'dana_renovasi_megah',
+  'dana_abadi_koskita',
 ];
 
 export const LATE_GAME_INVESTMENT_CATALOG: Readonly<
@@ -64,6 +70,21 @@ export const LATE_GAME_INVESTMENT_CATALOG: Readonly<
     description:
       'Dana jangka panjang untuk renovasi besar kos. Setor bertahap sampai target — opsional untuk kas berlebih.',
     benefitLabel: 'Dana kembali +15% · Rating +0,5★ · Reputasi +15 · Semua penghuni +10% kepuasan',
+  },
+  dana_abadi_koskita: {
+    id: 'dana_abadi_koskita',
+    name: 'Dana Abadi KosKita',
+    icon: '🏦',
+    target: 20_000_000,
+    minDeposit: 1_000_000,
+    profitPct: 0,
+    payoutPct: 0,
+    ratingBonus: 0.8,
+    reputationBonus: 25,
+    satisfactionBonus: 15,
+    description:
+      'A-10: wakafkan kas berlebih untuk Dana Abadi KosKita (beasiswa anak kos & koperasi warga). Donasi abadi — dana tidak kembali, tidak wajib.',
+    benefitLabel: 'Donasi abadi (dana tidak kembali) · Rating +0,8★ · Reputasi +25 · Semua penghuni +15% kepuasan',
   },
 };
 
@@ -215,8 +236,13 @@ export function depositInvestmentGoal(
     };
   }
 
-  // Target tercapai → dana kembali + profit, lalu manfaat rating/reputasi/kepuasan.
-  const payout = state.testMode ? 0 : Math.round(spec.target * (1 + spec.profitPct));
+  // Target tercapai → dana kembali + profit (atau donasi abadi bila payoutPct = 0),
+  // lalu manfaat rating/reputasi/kepuasan.
+  const payoutRatio =
+    typeof spec.payoutPct === 'number' && Number.isFinite(spec.payoutPct)
+      ? Math.max(0, spec.payoutPct)
+      : 1 + spec.profitPct;
+  const payout = state.testMode ? 0 : Math.round(spec.target * payoutRatio);
   if (payout > 0) {
     state.money += payout;
     // Seimbangkan statistik: setoran tercatat sebagai kas keluar di mutasi, jadi pencairan dicatat

@@ -304,6 +304,11 @@ function renderRecoveryPlanCard(plan: CashRecoveryPlan): string {
         <span class="bank-section-amt">${plan.daysLeft !== null ? `${plan.daysLeft} hari lagi` : 'Saldo minus'}</span>
       </div>
       <div class="cal-detail-desc bank-section-desc">${escapeHtml(plan.headline)}</div>
+      ${
+        plan.strategyNote
+          ? `<div class="cal-detail-desc" style="margin-top:4px;font-size:10.5px;color:#9a3412;font-weight:700;">${escapeHtml(plan.strategyNote)}</div>`
+          : ''
+      }
       ${rows}
       <div class="cal-detail-desc" style="margin-top:5px;font-size:10px;color:#64748b;">Opsi tak tersedia ditandai alasannya. Sewa harian hanya −0,04★; pinjaman menambah utang & bunga 30 hari.</div>
     </div>
