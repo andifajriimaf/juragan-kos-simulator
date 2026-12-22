@@ -81,6 +81,7 @@ import {
 } from '../../game/economy/lateGameInvestment.ts';
 import {
   applyRoomRentDeltaAction,
+  bulkInstallRoomStockAction,
   bulkMaintainRoomsAction,
   fixRoomLampAction,
   installFurnitureStockAction,
@@ -341,6 +342,7 @@ function phoneRoomsCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
     onRoomsRepair: (roomIdx, ft) => repairRoomFurnitureAction(actionHost, roomIdx, ft),
     onRoomsFixLamp: (roomIdx) => fixRoomLampAction(actionHost, roomIdx),
     onRoomsBulkMaintain: () => bulkMaintainRoomsAction(actionHost),
+    onRoomsBulkInstall: () => bulkInstallRoomStockAction(actionHost),
   };
 }
 

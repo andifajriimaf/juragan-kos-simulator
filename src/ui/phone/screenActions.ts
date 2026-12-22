@@ -116,6 +116,7 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
   const ctx: PhoneClickCtx = { host, st, pick, click, goHome };
   if (handlePhoneNavSection(ctx)) return;
   if (handlePhoneHomeSection(ctx)) return;
+  if (handlePhoneQuickActionsSection(ctx)) return;
   if (handlePhoneTasksSection(ctx)) return;
   if (handlePhoneReportSection(ctx)) return;
   if (handlePhoneWeatherSection(ctx)) return;
@@ -248,6 +249,40 @@ function handlePhoneHomeSection(ctx: PhoneClickCtx): boolean {
   return false;
 }
 
+function handlePhoneQuickActionsSection(ctx: PhoneClickCtx): boolean {
+  const { host, st, pick, click } = ctx;
+  // ── Aksi Cepat di Beranda HP (D-36): satu ketuk untuk aktivitas sering ──
+  const quickBtn = pick('[data-quick-action]');
+  if (!quickBtn) return false;
+  if (quickBtn.hasAttribute('disabled')) return true;
+  const id = quickBtn.dataset.quickAction;
+  if (id === 'sweep' || id === 'water' || id === 'coffee') {
+    click();
+    host.cb.onTapDailyTask?.(id);
+    return true;
+  }
+  if (id === 'chase_rent') {
+    const eligible = getEligibleBillingReminderIndices(st);
+    if (eligible.length > 0) {
+      click();
+      for (const idx of eligible) host.cb.onSendRentReminder(idx);
+    }
+    return true;
+  }
+  if (id === 'bulk_maintain') {
+    click();
+    host.cb.onRoomsBulkMaintain?.();
+    host.render();
+    return true;
+  }
+  if (id === 'buy_supplies') {
+    click();
+    host.cb.onBuySupplies('laundry');
+    return true;
+  }
+  return false;
+}
+
 function handlePhoneTasksSection(ctx: PhoneClickCtx): boolean {
   const { host, pick, click } = ctx;
   // ── Tugas Harian ──
@@ -357,6 +392,30 @@ function handlePhoneMapSection(ctx: PhoneClickCtx): boolean {
 function handlePhoneRoomsSection(ctx: PhoneClickCtx): boolean {
   const { host, st, pick, click } = ctx;
   // ── Kamar Kos (di dalam layar HP) ──
+  // D-35: aksi massal untuk semua kamar (pasang stok, tagih semua, servis semua).
+  if (pick('[data-batch-install]')) {
+    click();
+    host.cb.onRoomsBulkInstall?.();
+    host.render();
+    return true;
+  }
+  if (pick('[data-batch-remind]')) {
+    const eligible = getEligibleBillingReminderIndices(st);
+    if (eligible.length > 0) {
+      click();
+      for (const idx of eligible) host.cb.onSendRentReminder(idx);
+    }
+    return true;
+  }
+  const batchMaintainBtn = pick('[data-batch-maintain]');
+  if (batchMaintainBtn) {
+    if (!batchMaintainBtn.hasAttribute('disabled')) {
+      click();
+      host.cb.onRoomsBulkMaintain?.();
+      host.render();
+    }
+    return true;
+  }
   const filterBtn = pick('[data-room-filter]');
   if (filterBtn) {
     const next = filterBtn.dataset.roomFilter;

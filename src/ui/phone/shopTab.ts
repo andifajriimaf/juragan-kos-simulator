@@ -31,6 +31,11 @@ import {
   formatPaybackShort,
   FULL_OCCUPANCY_NOTE,
 } from '../../game/economy/renovationPayback.ts';
+import {
+  compareFurnitureUpgrade,
+  compareGlobalUpgrade,
+  comparePaintUpgrade,
+} from '../../game/economy/upgradeComparison.ts';
 import { getBagStatus } from '../../game/sideZone/bagRules.ts';
 import { computeOnlinePrice, getPendingOnlineOrderCount, hasPendingOnlineOrder } from '../../game/sideZone/marketRules.ts';
 import {
@@ -290,6 +295,7 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
                 const payback = formatPaybackCompact(
                   estimateFurniturePayback(st, activeRoom, item.id, onlineQuote.totalPrice)
                 );
+                const compareLine = compareFurnitureUpgrade(st, activeRoom, item.id).line;
                 let btnHtml = '';
                 if (stock > 0) {
                   btnHtml = `<button type="button" class="phone-shop-btn stock shop-grid-cta" data-shop-stock="${item.id}">Pasang (${stock})</button>`;
@@ -307,6 +313,7 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
                     <div class="shop-grid-name">${item.name}</div>
                     <span class="shop-grid-rent">+${formatRp(item.rentBonus * 4)}/10 hr</span>
                     <span class="shop-grid-payback" style="font-size:9.5px;line-height:1.25;color:#0f766e;text-align:center;">${payback}</span>
+                    ${compareLine ? `<span class="shop-grid-compare" style="font-size:9.5px;line-height:1.25;color:#1d4ed8;text-align:center;">${escapeHtml(compareLine)}</span>` : ''}
                     ${btnHtml}
                   </div>
                 `;
@@ -575,6 +582,7 @@ function renderShopDecorCatSection(ctx: ShopSectionCtx): string {
       const isReqPaint = p.id === requestedPaint;
       const canBuy = !isCurrent && st.money >= p.price;
       const paybackShort = formatPaybackShort(estimatePaintPayback(st, activeRoom, p.id));
+      const paintCompareLine = comparePaintUpgrade(st, activeRoom, p.id).line;
       return `
           <button class="phone-paint-chip ${isCurrent ? 'active' : ''}${isReqPaint ? ' shop-requested' : ''}" data-shop-paint="${p.id}" ${isCurrent || !canBuy ? 'disabled' : ''}>
             <span class="phone-paint-dot" style="background:${p.cssHex};"></span>
@@ -583,6 +591,7 @@ function renderShopDecorCatSection(ctx: ShopSectionCtx): string {
               <small>${isCurrent ? 'Aktif' : p.price === 0 ? 'Gratis' : formatRp(p.price)}</small>
               ${isReqPaint ? `<span class="shop-req-badge">${prospectPaint ? `Diminta Calon K.${activeRoom.id}` : `Diminta K.${activeRoom.id}`}</span>` : ''}
               <small class="phone-paint-payback" style="display:block;font-size:9px;line-height:1.2;color:#0f766e;">${paybackShort}</small>
+              ${paintCompareLine ? `<small class="phone-paint-compare" style="display:block;font-size:9px;line-height:1.2;color:#1d4ed8;">${escapeHtml(paintCompareLine)}</small>` : ''}
             </span>
           </button>
         `;
@@ -755,12 +764,14 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
       const isReqUpg = Boolean(reqRoomForUpg);
       const showLoanHint = upg.id === 'lantai_2' && !bought && !lockedByPre && !canBuy;
       const paybackLine = formatPaybackCompact(estimateGlobalUpgradePayback(st, upg.id));
+      const compareLine = compareGlobalUpgrade(st, upg.id).line;
       return `
           <div class="phone-shop-card ${bought ? 'installed' : ''}${isReqUpg ? ' shop-requested' : ''}">
             <span class="phone-renov-tag tag-${cat}">${upgBadgeLabel(cat)}</span>
             <div class="phone-shop-card-name">${upg.name}${isReqUpg && reqRoomForUpg ? ` <span class="shop-req-badge">Diminta K.${reqRoomForUpg.id}</span>` : ''}</div>
             <div class="phone-shop-card-meta">+${upg.ratingBonus.toFixed(2)} Rating</div>
             <div class="phone-shop-card-meta" style="color:#0f766e;">${paybackLine}</div>
+            ${compareLine ? `<div class="phone-shop-card-meta" style="color:#1d4ed8;">${escapeHtml(compareLine)}</div>` : ''}
             ${reqListHtml}
             <button class="phone-shop-btn ${bought ? 'done' : canBuy ? 'buy' : 'locked'}" data-shop-upg="${upg.id}" ${canBuy ? '' : 'disabled'}>
               ${btnText}

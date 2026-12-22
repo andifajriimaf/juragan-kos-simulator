@@ -1,6 +1,7 @@
 import { filterPhoneRows } from './hubFilters.ts';
 import { visitApp } from './hubData.ts';
 import { renderBusiness, renderGuide, renderNotices } from './hubViews.ts';
+import type { NotificationAction } from '../notifications/notificationActions.ts';
 import {
   FurnitureType,
   GameState,
@@ -58,7 +59,7 @@ export { makeUniqueNpcAvatar };
 
 export interface PhoneCallbacks {
   onSettings?: () => void;
-  phoneNotices?: () => readonly {level: string; message: string}[];
+  phoneNotices?: () => readonly { level: string; message: string; action?: NotificationAction | null }[];
   onResolvePaidComplaint: (roomIndex: number) => void;
   onClaimWishReward: (roomIndex: number) => void;
   onOpenShop: () => void;
@@ -109,6 +110,8 @@ export interface PhoneCallbacks {
   onRoomsRepair?: (roomIdx: number, itemId: FurnitureType) => void;
   onRoomsFixLamp?: (roomIdx: number) => void;
   onRoomsBulkMaintain?: () => void;
+  /** D-35: pasang semua stok furnitur ke kamar yang belum memilikinya sekaligus. */
+  onRoomsBulkInstall?: () => void;
   onClaimWeeklyChallenge?: () => void;
   onFulfillCommunityOrder?: () => void;
   onClaimAlbumMilestone?: (milestoneId: 'half' | 'full') => void;

@@ -2,6 +2,9 @@
 // riwayat yang bisa dibuka ulang. Murni (tanpa DOM/Three.js) & nol alokasi di
 // loop render: `tickNotificationCenter` mengisi array output yang dipakai ulang.
 
+import type { NotificationAction } from './notificationActions.ts';
+import { classifyNotificationAction } from './notificationActions.ts';
+
 export type NotificationLevel = 'sukses' | 'info' | 'peringatan' | 'mendesak' | 'kritis' | 'pencapaian';
 
 export interface NotificationEntry {
@@ -14,6 +17,8 @@ export interface NotificationEntry {
   incomeLabel?: string;
   incomeCount?: number;
   incomeTotal?: number;
+  /** D-32: tindakan terkait (aplikasi HP tujuan) untuk notifikasi penting. */
+  action?: NotificationAction;
 }
 
 export interface NotificationCenter {
@@ -81,12 +86,14 @@ export function pushNotification(
   if (message === center.lastMsg && nowMs - center.lastMsgAt < DEDUPE_WINDOW_MS) return null;
   center.lastMsg = message;
   center.lastMsgAt = nowMs;
+  const action = classifyNotificationAction(level, message);
   const entry: NotificationEntry = {
     id: center.nextId++,
     level,
     message,
     atMs: nowMs,
     shownAtMs: 0,
+    ...(action ? { action } : {}),
   };
   center.queue.push(entry);
   rememberHistory(center, entry);

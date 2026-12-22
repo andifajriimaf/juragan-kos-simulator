@@ -8,6 +8,10 @@ import { businessSummary } from './hubData.ts';
 import { PHONE_GUIDE_STEPS } from './homeTab.ts';
 import { renderSideBusinessEvalCard } from './sideBusinessEvalCard.ts';
 import { renderRandomEventEvalCard } from './randomEventEvalCard.ts';
+import {
+  classifyNotificationAction,
+  type NotificationAction,
+} from '../notifications/notificationActions.ts';
 
 function page(title: string, html: string) {
   return `<div class="phone-app-header rooms-header"><strong>${title}</strong></div>
@@ -20,11 +24,27 @@ export function renderGuide() {
       <span>${escapeHtml(step.desc)}</span></button>`).join(''));
 }
 
-export function renderNotices(rows: readonly {level: string; message: string}[]) {
-  return page('Notifikasi', `<p>Riwayat notifikasi sesi ini</p>
-    ${rows.map(n => `<div class="hp-card"><strong>${escapeHtml(n.level)}</strong>
-      <span>${escapeHtml(n.message)}</span></div>`).join('') || '<p>Belum ada kabar.</p>'}
-    <button data-app="billing">Tagihan</button> <button data-app="wa">WhatsApp</button>`);
+export function renderNotices(
+  rows: readonly { level: string; message: string; action?: NotificationAction | null }[]
+) {
+  const cards = rows
+    .map((n) => {
+      const action = n.action ?? classifyNotificationAction(n.level, n.message);
+      const actionHtml = action
+        ? action.roomId !== undefined
+          ? `<button type="button" class="phone-ops-mini-btn phone-notice-action" data-map-room="${action.roomId}">${escapeHtml(action.label)} →</button>`
+          : `<button type="button" class="phone-ops-mini-btn phone-notice-action" data-app="${escapeHtml(action.app)}">${escapeHtml(action.label)} →</button>`
+        : '';
+      return `<div class="hp-card phone-notice-card"><strong>${escapeHtml(n.level)}</strong>
+      <span>${escapeHtml(n.message)}</span>${actionHtml ? `<div class="phone-notice-actions">${actionHtml}</div>` : ''}</div>`;
+    })
+    .join('');
+  return page(
+    'Notifikasi',
+    `<p>Riwayat notifikasi sesi ini — ketuk tombol untuk langsung menuju tindakan terkait.</p>
+    ${cards || '<p>Belum ada kabar.</p>'}
+    <button data-app="billing">Tagihan</button> <button data-app="wa">WhatsApp</button>`
+  );
 }
 
 export function renderBusiness(st: GameState) {

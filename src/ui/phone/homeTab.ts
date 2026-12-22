@@ -11,6 +11,8 @@ import { ensureStoryProgress } from '../../story/story.ts';
 import { escapeHtml } from '../html.ts';
 import { getCalendarDate } from './calendarTab.ts';
 import type { PhoneTheme } from './themeTab.ts';
+import { renderQuickActionsCard } from './quickActionsCard.ts';
+import { renderActionRecommendationsCard } from './actionRecommendationsCard.ts';
 
 export interface PhoneGuideStep {
   appId: string;
@@ -217,6 +219,8 @@ export function renderHomeTab(st: GameState, view: HomeTabView): string {
         ${heroHtml}
         <div class="hp-tools"><button data-app="notices">🔔 Notifikasi</button><button id="hp-settings">⚙ Pengaturan</button></div>
         ${opsHtml}
+        ${renderQuickActionsCard(st)}
+        ${renderActionRecommendationsCard(st)}
         ${appsHtml}
         ${guideHtml}
         <div class="phone-quick-note">

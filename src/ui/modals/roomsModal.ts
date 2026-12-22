@@ -13,6 +13,7 @@ import {
   getRoomBlock,
   performBulkRoomMaintenance,
 } from '../../game/economy/roomRent.ts';
+import { planBulkStockInstall } from '../../game/economy/roomBatchManager.ts';
 import {
   computeRemainingCycleDue,
   getContractPeriodShort,
@@ -511,6 +512,36 @@ export function bulkMaintainRoomsAction(host: RoomsActionHost): void {
   host.toast(
     `🔧 Servis massal beres! ${res.repairedFurniture} barang & ${res.fixedLamps} lampu di ${res.affectedRooms} kamar kembali 100% (−${formatRupiah(res.totalCost)}).`
   );
+  host.syncAndSave();
+}
+
+/** D-35: pasang semua stok furnitur ke kamar yang belum memilikinya sekaligus (hemat klik). */
+export function bulkInstallRoomStockAction(host: RoomsActionHost): void {
+  const st = host.currentState();
+  const plan = planBulkStockInstall(st);
+  if (plan.totalItems === 0) {
+    sfx.playAlert();
+    host.toast('Tidak ada stok furnitur yang bisa dipasang sekarang.', 'warn');
+    return;
+  }
+  let installed = 0;
+  for (const step of plan.steps) {
+    const room = st.rooms[step.roomIndex];
+    if (!room || room.furniture[step.furnitureId] || (st.inventory[step.furnitureId] ?? 0) <= 0) continue;
+    st.inventory[step.furnitureId] -= 1;
+    room.furniture[step.furnitureId] = true;
+    installed += 1;
+    const item = FURNITURE_CATALOG.find((c) => c.id === step.furnitureId);
+    if (item) host.clampRating(item.ratingBonus);
+    applyRoomUpgradeRentAdjustment(st, step.roomIndex, step.name, { furnitureId: step.furnitureId });
+  }
+  if (installed === 0) {
+    sfx.playAlert();
+    host.toast('Stok furnitur habis sebelum sempat dipasang.', 'warn');
+    return;
+  }
+  sfx.playPlace();
+  host.toast(`🛠️ ${installed} stok furnitur terpasang ke ${plan.roomsTouched} kamar sekaligus!`);
   host.syncAndSave();
 }
 
