@@ -1,6 +1,6 @@
 import type { InteractableInfo, LeftLotExpansionPlotId } from '../../types.ts';
 /** Titik mendarat saat pindah zona (mis. lewat Gang Pasar ↔ Danau). */
-export type ZoneSpawnPoint = 'default' | 'lake_top' | 'market_gang';
+export type ZoneSpawnPoint = 'default' | 'lake_top' | 'market_gang' | 'market_gang_west';
 import { sfx } from '../../audio/index.ts';
 import { performBathDoorInteraction, performRoomDoorInteraction, type RoomDoorHost } from './roomDoor.ts';
 import {
@@ -144,6 +144,11 @@ export function dispatchWorldInteraction(
     case 'zone_portal_market_in': {
       // Danau bagian atas → Gang Pasar.
       host.transitionToZone('market', 'market_gang');
+      break;
+    }
+    case 'zone_portal_market_west': {
+      // Gapura barat jalan Lahan Kiri → Gang Kecil Pasar Kampung RT 04.
+      host.transitionToZone('market', 'market_gang_west');
       break;
     }
     case 'market_seed_shop': {

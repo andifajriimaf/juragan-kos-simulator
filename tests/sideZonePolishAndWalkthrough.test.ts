@@ -47,6 +47,10 @@ test('ZonePortalWalkthroughTracker menghubungkan gapura atas kebun dengan gang P
 
   const fromMarket = new ZonePortalWalkthroughTracker();
   assert.equal(fromMarket.update(PORTAL_WALKTHROUGH_DWELL_SEC, 'market', -10.4, -4.7, true), 'left_lot');
+
+  // Gapura barat jalan Lahan Kiri (← PASAR) juga menembus ke pasar lewat gang kecil.
+  const fromWestRoad = new ZonePortalWalkthroughTracker();
+  assert.equal(fromWestRoad.update(PORTAL_WALKTHROUGH_DWELL_SEC, 'left_lot', -12.25, 7.8, true), 'market');
 });
 
 test('ZonePortalWalkthroughTracker mendukung gapura Pasar RT 04 & reset dwell saat modal terbuka', () => {

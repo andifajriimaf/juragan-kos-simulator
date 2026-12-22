@@ -951,6 +951,7 @@ export interface InteractableInfo {
     | 'zone_portal_kos'
     | 'zone_portal_left_top'
     | 'zone_portal_market_in'
+    | 'zone_portal_market_west'
     | 'street_end_locked'
     | 'left_lot_garden_plot'
     | 'left_lot_fishing_spot'
