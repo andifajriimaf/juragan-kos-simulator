@@ -1,5 +1,5 @@
 // TEMPORARY DIAGNOSTIC (akan dihapus): jalankan ulang skenario tes regresi E-40
-// sambil mencetak detail error ke stderr agar terlihat di log CI.
+// dan cetak HANYA masalah (exception/NaN/aset gagal) ke stderr agar muat di tail log CI.
 import { test } from 'node:test';
 import type { GameState } from '../src/types.ts';
 import { createDefaultUpgrades, createInitialState, migrateSave } from '../src/game/save/saveState.ts';
@@ -44,13 +44,13 @@ import { buildRoomBatchOverview } from '../src/game/economy/roomBatchManager.ts'
 import { getQuickActions } from '../src/game/core/quickActions.ts';
 import { classifyNotificationAction } from '../src/ui/notifications/notificationActions.ts';
 
-function diag(msg: string): void {
-  console.error(`[DIAG-E] ${msg}`);
+function errText(err: unknown): string {
+  if (err instanceof Error) return `${err.name}: ${err.message}`;
+  return String(err);
 }
 
-function errText(err: unknown): string {
-  if (err instanceof Error) return `${err.name}: ${err.message}\n${err.stack ?? ''}`;
-  return String(err);
+function clip(text: string): string {
+  return text.replace(/\s+/g, ' ').slice(0, 180);
 }
 
 function makeMemoryStorage(): Storage {
@@ -107,146 +107,150 @@ function findNonFinitePath(value: unknown, path = 'root', depth = 0): string | n
 }
 
 test('DIAG E-40 (sementara)', () => {
-  let st: GameState | null = null;
+  const problems: string[] = [];
+  const bad = (msg: string) => problems.push(clip(msg));
+
+  const st = createInitialState('normal');
+  runUnlockAllForTesting(makeUnlockHost(st), 'all-full');
+  st.upgrades = createDefaultUpgrades(true, { laundry_mewah: true });
+  st.testMode = false;
+  st.money = 25_000_000;
+  st.rating = 5;
+  st.day = 120;
+  st.timeOfDay = 10.5;
+  st.wifiBroken = false;
+  const sp = ensureStoryProgress(st);
+  sp.prologueSeen = true;
+  sp.claimedChapters = [1, 2, 3];
+
+  // Pra-cek state
+  if (st.rooms.length !== 12) bad(`pre rooms=${st.rooms.length}`);
+  const startTenants = st.rooms.filter((r) => r.tenant).length;
+  if (startTenants !== 12) bad(`pre tenants=${startTenants}`);
+  if (!st.upgrades.laundry_mewah) bad('pre laundry_mewah=false');
+  if (!st.upgrades.lift) bad('pre lift=false');
+  if (st.sideBusiness !== 'laundry') bad(`pre sideBusiness=${st.sideBusiness}`);
+
+  // Phase 1 (save)
   try {
-    st = createInitialState('normal');
-    diag('initial state ok');
-    runUnlockAllForTesting(makeUnlockHost(st), 'all-full');
-    diag(`unlock all-full ok: rooms=${st.rooms.length} tenants=${st.rooms.filter((r) => r.tenant).length}`);
-    st.upgrades = createDefaultUpgrades(true, { laundry_mewah: true });
-    st.testMode = false;
-    st.money = 25_000_000;
-    st.rating = 5;
-    st.day = 120;
-    st.timeOfDay = 10.5;
-    st.wifiBroken = false;
-    const sp = ensureStoryProgress(st);
-    sp.prologueSeen = true;
-    sp.claimedChapters = [1, 2, 3];
-    diag(`build full-feature ok: upgrades.laundry_mewah=${st.upgrades.laundry_mewah} sideBusiness=${st.sideBusiness}`);
+    const raw = JSON.stringify(st);
+    const restored = migrateSave(raw);
+    if (!restored) bad('P1 migrateSave=null');
+    else {
+      if (restored.rooms.length !== 12) bad(`P1 restored rooms=${restored.rooms.length}`);
+      const tCount = restored.rooms.filter((r) => r.tenant).length;
+      if (tCount !== 12) bad(`P1 restored tenants=${tCount}`);
+      if (!restored.upgrades.lahan_baru) bad('P1 restored lahan_baru=false');
+      if (!restored.upgrades.lift) bad('P1 restored lift=false');
+      if (restored.money !== st.money) bad(`P1 restored money=${restored.money} vs ${st.money}`);
+      if (restored.day !== st.day) bad(`P1 restored day=${restored.day} vs ${st.day}`);
+      if (restored.sideBusiness !== 'laundry') bad(`P1 restored sideBusiness=${restored.sideBusiness}`);
+      const cc = ensureStoryProgress(restored).claimedChapters;
+      if (!cc.includes(3)) bad(`P1 claimed=${JSON.stringify(cc)}`);
+    }
+    const storage = makeMemoryStorage();
+    storage.setItem(SAVE_KEY, raw);
+    if (!saveToSlot(storage, 2, 4242, 'Regresi E-40')) bad('P1 saveToSlot=false');
+    const slots = listSaveSlots(storage);
+    if (slots[1]?.day !== st.day) bad(`P1 listSaveSlots[1]=${JSON.stringify(slots[1])}`);
+    const slotRaw = readSlot(storage, 2);
+    const fromSlot = slotRaw ? migrateSave(slotRaw) : null;
+    if (!fromSlot) bad('P1 fromSlot=null');
+    else if (fromSlot.rooms.length !== 12 || fromSlot.money !== st.money) {
+      bad(`P1 fromSlot rooms=${fromSlot.rooms.length} money=${fromSlot.money}`);
+    }
+    deleteSlot(storage, 2);
+    if (readSlot(storage, 2) !== null) bad('P1 deleteSlot gagal');
   } catch (err) {
-    diag(`BUILD THREW: ${errText(err)}`);
+    bad(`P1 THREW ${errText(err)}`);
   }
 
-  if (st) {
-    // Phase 1
+  // Phase 3 (layar HP)
+  const views = { shopCategory: 'furnitur' as const, shopRoomIdx: 0, renovasiFilter: 'all' as const, showShopGuide: false };
+  const cases: Array<[string, () => string]> = [
+    ['home', () => renderHomeTab(st, { phoneTheme: 'daylight', showPhoneGuide: false })],
+    ['rooms', () => renderRoomsTab(st)],
+    ['shop-furnitur', () => renderShopTab(st, views)],
+    ['shop-dekor', () => renderShopTab(st, { ...views, shopCategory: 'dekor_cat' })],
+    ['renovasi', () => renderRenovasiApp(st, views)],
+    ['staf', () => renderStaffApp(st)],
+    ['tema-kos', () => renderKosThemeApp(st)],
+    ['billing', () => renderBillingTab(st, 'all')],
+    ['bank', () => renderBankTab(st, { bankTab: 'ringkasan', showInstallmentForm: false })],
+    ['tugas', () => renderTasksTab(st)],
+    ['laporan', () => renderReportTab(st, { weekOffset: 0, selectedDay: null })],
+    ['kalender', () => renderCalendarTab(st, null).html],
+    ['keuangan', () => renderFinanceTab(st)],
+    ['peta', () => renderMapTab(st)],
+    ['cuaca', () => renderWeatherApp(st)],
+    ['usaha', () => renderBusiness(st)],
+    ['panduan', () => renderGuide()],
+    ['notifikasi', () => renderNotices([])],
+    ['rival', () => renderRivalTab(st, { rivalTab: 'rival', rivalAchTab: 'active' })],
+    ['wa', () => renderWhatsAppTab(st, { activeWaMsgId: null, showWaGuide: false }).html],
+    ['kartu-penghuni', () => renderTenantLifeCard(st)],
+    ['kartu-rekomendasi', () => renderActionRecommendationsCard(st)],
+    ['kartu-aksi-cepat', () => renderQuickActionsCard(st)],
+    ['kartu-semua-kamar', () => renderRoomBatchCard(st)],
+  ];
+  for (const [name, run] of cases) {
     try {
-      const raw = JSON.stringify(st);
-      diag(`JSON len=${raw.length}`);
-      const restored = migrateSave(raw);
-      diag(`migrateSave -> ${restored ? 'ok' : 'null'}`);
-      if (restored) {
-        diag(
-          `restored rooms=${restored.rooms.length} tenants=${restored.rooms.filter((r) => r.tenant).length} ` +
-            `money=${restored.money} day=${restored.day} side=${restored.sideBusiness} ` +
-            `lahan=${restored.upgrades.lahan_baru} lift=${restored.upgrades.lift} ` +
-            `claimed=${JSON.stringify(restored.story?.claimedChapters)}`
-        );
-      }
-      const storage = makeMemoryStorage();
-      storage.setItem(SAVE_KEY, raw);
-      const saved = saveToSlot(storage, 2, 4242, 'Regresi E-40');
-      diag(`saveToSlot=${saved}`);
-      const slots = listSaveSlots(storage);
-      diag(`listSaveSlots[1]=${JSON.stringify(slots[1])}`);
-      const slotRaw = readSlot(storage, 2);
-      diag(`slotRaw=${slotRaw ? 'ada(' + slotRaw.length + ')' : 'null'}`);
-      const fromSlot = slotRaw ? migrateSave(slotRaw) : null;
-      diag(`fromSlot=${fromSlot ? 'rooms=' + fromSlot.rooms.length + ' money=' + fromSlot.money : 'null'}`);
-      deleteSlot(storage, 2);
-      diag(`after delete readSlot=${readSlot(storage, 2) === null ? 'null' : 'ada'}`);
+      const html = run();
+      if (typeof html !== 'string' || html.length <= 40) bad(`P3 screen ${name} len=${typeof html === 'string' ? html.length : 'bukan string'}`);
+      const idx = html.indexOf('NaN');
+      if (idx >= 0) bad(`P3 screen ${name} NaN: "${html.slice(Math.max(0, idx - 60), idx + 25)}"`);
     } catch (err) {
-      diag(`PHASE1 THREW: ${errText(err)}`);
-    }
-
-    // Phase 3
-    const views = { shopCategory: 'furnitur' as const, shopRoomIdx: 0, renovasiFilter: 'all' as const, showShopGuide: false };
-    const cases: Array<[string, () => string]> = [
-      ['home', () => renderHomeTab(st, { phoneTheme: 'daylight', showPhoneGuide: false })],
-      ['rooms', () => renderRoomsTab(st)],
-      ['shop-furnitur', () => renderShopTab(st, views)],
-      ['shop-dekor', () => renderShopTab(st, { ...views, shopCategory: 'dekor_cat' })],
-      ['renovasi', () => renderRenovasiApp(st, views)],
-      ['staf', () => renderStaffApp(st)],
-      ['tema-kos', () => renderKosThemeApp(st)],
-      ['billing', () => renderBillingTab(st, 'all')],
-      ['bank', () => renderBankTab(st, { bankTab: 'ringkasan', showInstallmentForm: false })],
-      ['tugas', () => renderTasksTab(st)],
-      ['laporan', () => renderReportTab(st, { weekOffset: 0, selectedDay: null })],
-      ['kalender', () => renderCalendarTab(st, null).html],
-      ['keuangan', () => renderFinanceTab(st)],
-      ['peta', () => renderMapTab(st)],
-      ['cuaca', () => renderWeatherApp(st)],
-      ['usaha', () => renderBusiness(st)],
-      ['panduan', () => renderGuide()],
-      ['notifikasi', () => renderNotices([])],
-      ['rival', () => renderRivalTab(st, { rivalTab: 'rival', rivalAchTab: 'active' })],
-      ['wa', () => renderWhatsAppTab(st, { activeWaMsgId: null, showWaGuide: false }).html],
-      ['kartu-penghuni', () => renderTenantLifeCard(st)],
-      ['kartu-rekomendasi', () => renderActionRecommendationsCard(st)],
-      ['kartu-aksi-cepat', () => renderQuickActionsCard(st)],
-      ['kartu-semua-kamar', () => renderRoomBatchCard(st)],
-    ];
-    for (const [name, run] of cases) {
-      try {
-        const html = run();
-        const nanIdx = html.indexOf('NaN');
-        diag(
-          `screen ${name}: len=${html.length}${nanIdx >= 0 ? ` NaN@${nanIdx}: "${html.slice(Math.max(0, nanIdx - 70), nanIdx + 30).replace(/\s+/g, ' ')}"` : ''}`
-        );
-      } catch (err) {
-        diag(`screen ${name} THREW: ${errText(err)}`);
-      }
-    }
-
-    // Phase 5
-    const audits: Array<[string, () => unknown]> = [
-      ['A_forecast', () => forecastCashFlow(st, CASH_FORECAST_MAX_DAYS)],
-      ['A_investment', () => buildInvestmentPaybackAudit(st)],
-      ['A_recovery', () => buildCashRecoveryPlan(st)],
-      ['A_sideBusiness', () => evaluateSideBusinessEarnings(st)],
-      ['A_wealth', () => evaluateWealthUsage(st)],
-      ['B_first30', () => evaluateFirst30Minutes(st)],
-      ['B_postTutorial', () => buildPostTutorialObjectives(st)],
-      ['B_daily', () => evaluateDailyRepetition(st)],
-      ['B_contextual', () => evaluateContextualEvents(st)],
-      ['B_longTerm', () => evaluateLongTermConsequences(st)],
-      ['B_waiting', () => evaluateRentWaitingActivities(st)],
-      ['B_levelPacing', () => evaluateLevelUnlockPacing(st)],
-      ['B_lateGame', () => evaluateLateGameActivities(st)],
-      ['B_postMax', () => evaluatePostMaxAchievements(st)],
-      ['C_personality', () => evaluateTenantPersonality(st)],
-      ['C_memory', () => evaluateTenantMemory(st)],
-      ['C_stayReasons', () => evaluateTenantStayReasons(st)],
-      ['C_interactions', () => evaluateTenantInteractions(st)],
-      ['C_complaints', () => evaluateComplaintVariety(st)],
-      ['C_negotiations', () => evaluateContractNegotiations(st)],
-      ['C_drama', () => evaluateDramaVariety(st)],
-      ['C_stories', () => evaluateTenantStories(st)],
-      ['C_alumni', () => evaluateAlumniRelations(st)],
-      ['D_recommendations', () => getActionRecommendations(st)],
-      ['D_moneyReport', () => buildDayChangeMoneyReport(st, st.day)],
-      ['D_upgradeCompare', () => compareGlobalUpgrade(st, 'lantai_2')],
-      ['D_roomBatch', () => buildRoomBatchOverview(st)],
-      ['D_quickActions', () => getQuickActions(st)],
-      ['D_notificationAction', () => classifyNotificationAction('peringatan', 'Kipas Kamar 102 tinggal 35%')],
-    ];
-    for (const [name, run] of audits) {
-      try {
-        const value = run();
-        const bad = findNonFinitePath(value);
-        diag(`audit ${name}: ${bad ? 'NONFINITE ' + bad : 'ok'}`);
-      } catch (err) {
-        diag(`audit ${name} THREW: ${errText(err)}`);
-      }
-    }
-    try {
-      const overview = buildRoomBatchOverview(st);
-      diag(`overview total=${overview.total} occupied=${overview.occupied} empty=${overview.empty} needsBed=${overview.needsBed}`);
-      const money = buildDayChangeMoneyReport(st, 1);
-      diag(`moneyReport day1 txCount=${money.txCount}`);
-    } catch (err) {
-      diag(`tail THREW: ${errText(err)}`);
+      bad(`P3 screen ${name} THREW ${errText(err)}`);
     }
   }
+
+  // Phase 5 (audit A–D + cek akhir)
+  const audits: Array<[string, () => unknown]> = [
+    ['A_forecast', () => forecastCashFlow(st, CASH_FORECAST_MAX_DAYS)],
+    ['A_investment', () => buildInvestmentPaybackAudit(st)],
+    ['A_recovery', () => buildCashRecoveryPlan(st)],
+    ['A_sideBusiness', () => evaluateSideBusinessEarnings(st)],
+    ['A_wealth', () => evaluateWealthUsage(st)],
+    ['B_first30', () => evaluateFirst30Minutes(st)],
+    ['B_postTutorial', () => buildPostTutorialObjectives(st)],
+    ['B_contextual', () => evaluateContextualEvents(st)],
+    ['B_longTerm', () => evaluateLongTermConsequences(st)],
+    ['B_waiting', () => evaluateRentWaitingActivities(st)],
+    ['B_levelPacing', () => evaluateLevelUnlockPacing(st)],
+    ['B_lateGame', () => evaluateLateGameActivities(st)],
+    ['B_postMax', () => evaluatePostMaxAchievements(st)],
+    ['C_memory', () => evaluateTenantMemory(st)],
+    ['C_stayReasons', () => evaluateTenantStayReasons(st)],
+    ['D_recommendations', () => getActionRecommendations(st)],
+    ['D_moneyReport', () => buildDayChangeMoneyReport(st, st.day)],
+    ['D_upgradeCompare', () => compareGlobalUpgrade(st, 'lantai_2')],
+    ['D_roomBatch', () => buildRoomBatchOverview(st)],
+    ['D_quickActions', () => getQuickActions(st)],
+    ['D_notificationAction', () => classifyNotificationAction('peringatan', 'Kipas Kamar 102 tinggal 35%')],
+  ];
+  for (const [name, run] of audits) {
+    try {
+      const value = run();
+      if (value === null || value === undefined) bad(`P5 audit ${name} kosong`);
+      else {
+        const badPath = findNonFinitePath(value);
+        if (badPath) bad(`P5 audit ${name} NONFINITE ${badPath}`);
+      }
+    } catch (err) {
+      bad(`P5 audit ${name} THREW ${errText(err)}`);
+    }
+  }
+  try {
+    const overview = buildRoomBatchOverview(st);
+    if (overview.total !== 12 || overview.occupied !== 12 || overview.empty !== 0 || overview.needsBed !== 0) {
+      bad(`P5 overview total=${overview.total} occupied=${overview.occupied} empty=${overview.empty} needsBed=${overview.needsBed}`);
+    }
+    const money = buildDayChangeMoneyReport(st, 1);
+    if (!(money.txCount >= 1)) bad(`P5 moneyReport day1 txCount=${money.txCount}`);
+  } catch (err) {
+    bad(`P5 tail THREW ${errText(err)}`);
+  }
+
+  console.error(`[DIAG-E] PROBLEM_COUNT=${problems.length}`);
+  for (const p of problems) console.error(`[DIAG-E] ${p}`);
 });
