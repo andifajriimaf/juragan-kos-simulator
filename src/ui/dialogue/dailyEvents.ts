@@ -17,6 +17,10 @@ import {
   scaleRandomEventDelta,
   scaleRandomEventMoney,
 } from '../../game/core/randomEventRules';
+import {
+  pickContextualEvent,
+  type ContextualEventOutcome,
+} from '../../game/core/contextualEvents';
 import type { GameState } from '../../types';
 import type { NpcDialogueUI } from './NpcDialogueUI';
 import type { QuaterniusCharOptions } from '../../world/QuaterniusCharacterLoader';
@@ -56,6 +60,7 @@ export function maybeTriggerDilemmaOrWeeklyOrIncidentDialog(host: DailyEventsHos
   const risk = host.ensureRisk();
 
   if (tryWeeklyEventDialog(host, sp)) return;
+  if (tryContextualEventDialog(host, sp)) return;
   if (tryIncidentDialog(host, sp, risk)) return;
   if (tryDilemmaCardDialog(host, sp, risk)) return;
   // Fallback to existing daily drama if nothing else triggered
@@ -179,6 +184,83 @@ function tryWeeklyEventDialog(host: DailyEventsHost, sp: ReturnType<typeof ensur
     return true;
   }
   return false;
+}
+
+function applyContextualOutcome(
+  host: DailyEventsHost,
+  title: string,
+  opt: ContextualEventOutcome
+): void {
+  const money = host.state.testMode ? 0 : scaleRandomEventMoney(opt.money, host.state);
+  if (money !== 0) {
+    host.state.money += money;
+    if (money > 0) host.state.totalEarned += money;
+    host.logBankTx(title, money, 'lainnya');
+  }
+  if (opt.ratingDelta !== 0) {
+    host.clampRating(
+      scaleRandomEventDelta(opt.ratingDelta, host.state),
+      opt.ratingDelta > 0 ? 'cleanliness' : 'routine'
+    );
+  }
+  if (opt.reputationDelta !== 0) {
+    host.adjustReputation(scaleRandomEventDelta(opt.reputationDelta, host.state));
+  }
+  if (opt.satisfactionAllDelta !== 0) {
+    host.state.rooms.forEach((r) => {
+      if (r.tenant) {
+        host.adjustTenantSatisfaction(
+          r.tenant,
+          scaleRandomEventDelta(opt.satisfactionAllDelta, host.state)
+        );
+      }
+    });
+  }
+  if (opt.clearYardTrash) {
+    host.state.trashSpots.forEach((spot) => {
+      if (spot.roomIndex === null) spot.active = false;
+    });
+  }
+  sfx.playCash();
+  host.toast(opt.outcome, opt.ratingDelta < 0 || money < 0 ? 'warn' : 'ok');
+  host.syncAndSave();
+  host.closeModal();
+}
+
+/** B-14: kejadian acak kontekstual berdasarkan kondisi kos (maks. 1×/hari). */
+function tryContextualEventDialog(
+  host: DailyEventsHost,
+  sp: ReturnType<typeof ensureStoryProgress>
+): boolean {
+  const day = host.state.day;
+  if (day < 2 || sp.lastContextualEventDay === day) return false;
+  const allowNegative = canTriggerNegativeEvent(sp, day);
+  const ev = pickContextualEvent(host.state, Math.random(), allowNegative);
+  if (!ev) return false;
+  sp.lastContextualEventDay = day;
+  recordRandomEvent(sp, day, ev.polarity);
+  host.openRpgDialogue({
+    speakerName: ev.speaker,
+    speakerRole: ev.speakerRole,
+    text: ev.text,
+    metaHtml: withDifficultyNote(`<b>${ev.icon} ${ev.title}</b>`, host.state),
+    portrait: host.portraitForStreetNpc(ev.speaker),
+    choices: [
+      {
+        label: ev.optionA.label,
+        sublabel: ev.optionA.sublabel,
+        tone: 'success',
+        onSelect: () => applyContextualOutcome(host, ev.title, ev.optionA),
+      },
+      {
+        label: ev.optionB.label,
+        sublabel: ev.optionB.sublabel,
+        tone: 'primary',
+        onSelect: () => applyContextualOutcome(host, ev.title, ev.optionB),
+      },
+    ],
+  });
+  return true;
 }
 
 function tryIncidentDialog(host: DailyEventsHost, sp: ReturnType<typeof ensureStoryProgress>, risk: ReturnType<DailyEventsHost['ensureRisk']>): boolean {
