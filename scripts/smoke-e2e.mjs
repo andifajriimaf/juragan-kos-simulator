@@ -378,6 +378,12 @@ async function run() {
       }
     });
 
+    if (process.argv.includes('--benchmark')) {
+      const { benchmark } = await import('./phase2-benchmark.mjs');
+      await benchmark(cdp);
+      if (pageErrors.length || consoleErrors.length) throw new Error([...pageErrors, ...consoleErrors].join('\n'));
+      return;
+    }
     if (process.argv.includes('--phone-only')) {
       await checkPhone(cdp);
       if (pageErrors.length || consoleErrors.length) throw new Error('Error browser saat tes HP');

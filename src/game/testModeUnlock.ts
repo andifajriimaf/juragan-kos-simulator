@@ -1,3 +1,4 @@
+import { nextContractBillDay } from './economy/rentContracts';
 import {
   computeRoomRent,
   evaluateTenantRoomMatch,
@@ -41,7 +42,7 @@ function fillRoomWithDemoTenant(host: TestModeUnlockHost, room: RoomState): void
   t.matchScore = match.matchedCount;
   t.rentStatus = 'paid';
   t.missedPayments = 0;
-  t.nextBillDay = host.state.day + 30;
+  t.nextBillDay = nextContractBillDay(host.state.day, t.contractType);
   t.daysStayed = 3;
   t.activity = 'in_room';
   room.doorOpen = false;

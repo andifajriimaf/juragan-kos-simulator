@@ -47,7 +47,7 @@ test('#7 garden quick tabs summarize statuses and Siram Semua + Panen Semua ke T
   assert.deepEqual(harvested.harvestedIndices, [0, 1]);
   assert.equal(garden.plots[0].crop, null);
   assert.equal(garden.plots[1].crop, null);
-  assert.equal(garden.harvestStock?.kangkung, 2);
+  assert.equal((garden.harvestStock?.kangkung ?? 0) + (garden.goldHarvestStock?.kangkung ?? 0), 2);
 });
 
 test('#27 market shop shows Stok: X badge and Bisa Dibeli filter hides unaffordable items', () => {

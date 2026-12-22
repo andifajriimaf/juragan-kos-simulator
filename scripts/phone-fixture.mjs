@@ -12,6 +12,9 @@ function check(value, message) {
 }
 
 window.testPhone = async (large, expectedWidth, expectedHeight) => {
+  // Fixture langsung di gameplay, tanpa skrip boot yang biasanya menutup intro.
+  document.getElementById('intro-overlay')?.remove();
+  document.getElementById('start-overlay')?.classList.add('hidden');
   document.body.classList.toggle('text-scale-besar', large);
   const st = createInitialState('normal');
   st.whatsappMessages = [{ id: 'qa', senderName: 'Pak RT Hendra', senderRole: 'Pak RT',
@@ -52,8 +55,12 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
     for (const id of ids) {
       const button = body.querySelector(`.phone-app-icon[data-app="${id}"], .hp-tools [data-app="${id}"]`);
       check(button?.offsetWidth && button.offsetHeight, 'Ikon tersembunyi: ' + id);
-      button.scrollIntoView({ block: 'center' });
-      button.click();
+      button.scrollIntoView({ block: 'center', behavior: 'instant' });
+      await frame();
+      const rect = button.getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+      check(hit && button.contains(hit), 'Ikon terhalang: ' + id);
+      hit.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
       await frame();
       check(phone.activeTab === id && !body.querySelector('.phone-app-grid') &&
         body.innerText.trim().length >= 10, 'Layar gagal dibuka: ' + id);

@@ -1,3 +1,5 @@
+import { computeDailyUtilityBill } from '../src/game/economy/greenUtilities.ts';
+import { ECONOMY_CONFIG } from '../src/data/economyConfig.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -282,4 +284,11 @@ test('saldo rutin besok mencakup tunggakan dan autodebit hanya saat jatuh tempo'
   assert.ok(predictCashShortfall(st)!.shortfall > 120000);
   st.testMode = true;
   assert.equal(predictCashShortfall(st), null);
+});
+
+test('peringatan saldo memperhitungkan lampu dan kebersihan pada hari biasa', () => {
+  const st = createInitialState('normal');
+  st.day = 3;
+  st.money = computeDailyUtilityBill(st).total;
+  assert.equal(predictCashShortfall(st)?.shortfall, ECONOMY_CONFIG.monthlyBills.dailyMinorOpCost);
 });

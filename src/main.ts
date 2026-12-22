@@ -374,6 +374,7 @@ import {
 } from './ui/tenantRoomPrivacy';
 import { triggerRouterInstallFx, type RouterInstallFxHost } from './ui/routerInstallFx';
 import {
+  RenderFpsCounter,
   disposePerfOverlay,
   setPerfOverlayVisible,
   togglePerfOverlay,
@@ -523,6 +524,7 @@ class JuraganKosGame {
   private timeSpeed: 1 | 2 | 3 = 1;
   private started = false;
   private retentionWelcomePending = false;
+  private contextLost = false;
   private isBackgrounded = false;
   private titleScreenFrozen = false;
   private titleBootFramesLeft = 45;
@@ -822,17 +824,23 @@ class JuraganKosGame {
     // Protect mobile/tablet WebGL tabs from sudden context loss or silent data loss on OS tab suspend
     this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
+      this.contextLost = true;
       this.flushSaveNow();
-      this.toast('Tampilan 3D terputus sementara (RAM HP penuh) — memulihkan otomatis...', 'warn');
-    }, { signal: this.uiAbort.signal });
-    this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+      // Lepas resource lama sebelum Three memasang konteks baru (INVALID_OPERATION).
       this.world.scene.environment = null;
       if (this.leftLotZone) this.leftLotZone.scene.environment = null;
       if (this.marketZone) this.marketZone.scene.environment = null;
       this.proceduralEnv.dispose();
-      this.rebuildEnvironmentMap(true);
-      this.world.syncState(this.state);
-      this.renderer.render(this.scene(), this.camera);
+      this.postProcess?.dispose();
+      this.postProcess = null;
+      this.toast('Tampilan 3D terputus sementara — memulihkan otomatis...', 'warn');
+    }, { signal: this.uiAbort.signal });
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+      this.contextLost = false;
+      this.aaResetPending = true;
+      this.renderer.shadowMap.needsUpdate = true;
+      this.rebuildEnvironmentMap();
+      if (!document.hidden && !this.isBackgrounded) this.renderer.render(this.scene(), this.camera);
       this.toast('Tampilan 3D berhasil dipulihkan!', 'ok');
     }, { signal: this.uiAbort.signal });
     // pagehide/visibilitychange sudah ditangani sekali di bawah lewat flushSaveNow() (simpan sinkron),
@@ -918,11 +926,9 @@ class JuraganKosGame {
    * Bangun (atau bangun ulang) environment map dari warna langit, pantulan tanah, & arah
    * matahari saat ini, supaya pantulan di kayu/keramik/air/logam ikut berubah alami.
    */
-  private rebuildEnvironmentMap(force = false): void {
+  private rebuildEnvironmentMap(): void {
+    if (this.disposed || this.contextLost) return;
     try {
-      if (force) {
-        this.proceduralEnv.dispose();
-      }
       const tex = this.proceduralEnv.rebuild(this.renderer, this.world.getSkyEnv());
       this.world.scene.environment = tex ?? null;
       if (this.leftLotZone) {
@@ -1126,7 +1132,7 @@ class JuraganKosGame {
   private registerLifecycleListeners(): void {
     window.addEventListener('pagehide', (ev) => {
       this.flushSaveNow();
-      this.dialogue.dispose();
+      this.isBackgrounded = true;
       // Saat halaman masuk bfcache (`persisted`) halaman akan dipakai lagi tanpa reload,
       // jadi AudioContext & scene GPU jangan dibuang — nanti semua suara/render mati sampai reload manual.
       if (!ev.persisted) {
@@ -6213,6 +6219,8 @@ class JuraganKosGame {
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    if (this.dayPhaseFrameToken) cancelAnimationFrame(this.dayPhaseFrameToken);
+    this.dayPhaseFrameToken = 0;
     void this.capacitorLifecycle?.dispose();
     this.capacitorLifecycle = null;
     this.viewportResizeObserver?.disconnect();
@@ -6239,7 +6247,7 @@ class JuraganKosGame {
     if (this.disposed) return;
     requestAnimationFrame(this.animate);
     // Battery-saver: pause 3D rendering when tab/app is hidden; cap mobile to smooth ~36 FPS!
-    if (document.hidden) {
+    if (document.hidden || this.isBackgrounded || this.contextLost) {
       this.timer.update(now);
       return;
     }
@@ -6277,11 +6285,8 @@ class JuraganKosGame {
       this.lastRenderTime = now;
     }
     this.timer.update(now);
-    const dt = Math.min(this.timer.getDelta(), 0.05);
-    // FPS halus untuk overlay dev (EMA ringan, tanpa alokasi).
-    if (dt > 0) {
-      this.fpsSmoothed = this.fpsSmoothed * 0.9 + (1 / dt) * 0.1;
-    }
+    const frameSeconds = this.timer.getDelta();
+    const dt = Math.min(frameSeconds, 0.05);
     // Perangkat kewalahan (mis. tablet Android kelas menengah)? Kalau frame benar-benar
     // lambat sementara pemain bergerak, turunkan preset grafis otomatis SEKALI per sesi
     // (pixelRatio tidak pernah diubah dinamis — hanya preset: bayangan, partikel, jarak).
@@ -6525,6 +6530,7 @@ class JuraganKosGame {
     this.postProcess?.setStill(aaStill);
     this.maybeRefreshEnvironmentMap(dt);
     this.renderScene();
+    this.renderFps.record(frameSeconds);
     if (onTitleScreen) {
       this.titleBootFramesLeft -= 1;
       if (this.titleBootFramesLeft <= 0) {
@@ -6902,7 +6908,7 @@ class JuraganKosGame {
   private readonly bootStartedAt = performance.now();
   private bootDurationMs: number | null = null;
   private lastDayAdvanceMs: number | null = null;
-  private fpsSmoothed = 60;
+  private readonly renderFps = new RenderFpsCounter();
   /** Akumulasi detik frame lambat saat pemain bergerak (untuk turun preset otomatis sekali). */
   private slowFrameAcc = 0;
   private autoPresetDropped = false;
@@ -6929,7 +6935,7 @@ class JuraganKosGame {
     const memory = info?.memory;
     const perfMemory = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
     return {
-      fps: this.fpsSmoothed,
+      fps: this.renderFps.fps,
       calls: info?.render.calls ?? 0,
       triangles: info?.render.triangles ?? 0,
       geometries: memory?.geometries ?? 0,
@@ -7389,6 +7395,7 @@ class JuraganKosGame {
     sfx.pulseZoneCrossfade(400);
 
     window.setTimeout(() => {
+      if (this.disposed) return;
       closeLeftLotFishingOverlay();
       this.leftLotZone?.cancelGardenActionAnim(this.world.playerRoot);
       if (target === 'left_lot') {
