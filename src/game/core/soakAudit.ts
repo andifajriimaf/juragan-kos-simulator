@@ -162,7 +162,7 @@ export function analyzeSoakSamples(samples: readonly SoakSample[]): SoakVerdict 
   const shortDuration = durationMin < SOAK_MIN_MINUTES || n < SOAK_MIN_SAMPLES;
   const issues: string[] = [];
   if (!shortDuration) {
-    if (slope > SOAK_HEAP_SLOPE_WARN_MB_PER_MIN && heapGrowthMb > SOAK_HEAP_GROWTH_WARN_MB) {
+    if (slope > SOAK_HEAP_SLOPE_WARN_MB_PER_MIN || heapGrowthMb > SOAK_HEAP_GROWTH_WARN_MB) {
       issues.push(
         `Heap naik ${heapGrowthMb.toFixed(1)} MB selama ${durationMin.toFixed(0)} mnt (~${slope.toFixed(2)} MB/mnt) — dugaan kebocoran objek/listener.`
       );

@@ -34,7 +34,7 @@ function furnishRoomComplete(room: RoomState): void {
 }
 
 /** Isi kamar dengan penghuni demo (dipakai semua skenario "penuh"). */
-function fillRoomWithDemoTenant(host: TestModeUnlockHost, room: RoomState): void {
+export function fillRoomWithDemoTenant(host: Pick<TestModeUnlockHost, "state">, room: RoomState): void {
   if (room.tenant) return;
   const t = generateProspectiveTenant(true);
   const match = evaluateTenantRoomMatch(t, room);

@@ -232,3 +232,12 @@ test('E: skrip benchmark memakai audit soak & FPS (E-37/E-38) dan wiring modul t
   assert.ok(sim.includes('readonly reportDays?: readonly number[]'));
   assert.ok(sim.includes('options.reportDays ?? LONG_REPORT_DAYS'));
 });
+
+test('Batas pertumbuhan heap dan laju diperiksa terpisah', () => {
+  const slowLeak = analyzeSoakSamples(makeSoakSeries(m => ({ heapMb: 100 + m * 0.2 })));
+  assert.ok(slowLeak.heapSlopeMbPerMin < 0.35 && slowLeak.heapGrowthMb > 8);
+  assert.ok(slowLeak.leaked);
+  const rapid = analyzeSoakSamples(makeSoakSeries(m => ({ heapMb: [100, 98, 96, 104, 112, 110, 104][m / 5] }), 30));
+  assert.ok(rapid.heapGrowthMb <= 8 && rapid.heapSlopeMbPerMin > 0.35);
+  assert.ok(rapid.leaked);
+});

@@ -1,3 +1,4 @@
+import { tenantGreeting } from '../src/ui/modals/tenant/greeting.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { GameState, RoomState, TenantData } from '../src/types.ts';
@@ -383,20 +384,36 @@ test('kartu Evaluasi Penghuni & Simulasi Kehidupan tampil di HP → Kamar Kos', 
   });
   const card = renderTenantLifeCard(st);
   assert.match(card, /Evaluasi Penghuni &amp; Simulasi Kehidupan/);
-  assert.match(card, /Kepribadian &amp; rutinitas profesi \(C-21\/C-22\)/);
-  assert.match(card, /Interaksi antarpenghuni \(C-23\)/);
-  assert.match(card, /Variasi keluhan &amp; cara selesai \(C-24\)/);
-  assert.match(card, /Ingatan keputusan Juragan \(C-25\)/);
-  assert.match(card, /Alasan penghuni bertahan\/pindah \(C-26\)/);
-  assert.match(card, /Negosiasi harga &amp; perpanjangan kontrak \(C-27\)/);
-  assert.match(card, /Konflik kecil &amp; mediasi \(C-28\)/);
-  assert.match(card, /Cerita personal penghuni lama \(C-29\)/);
-  assert.match(card, /Hubungan sosial dengan alumni \(C-30\)/);
+  assert.match(card, /Kepribadian &amp; rutinitas profesi/);
+  assert.match(card, /Interaksi antarpenghuni/);
+  assert.match(card, /Variasi keluhan &amp; cara selesai/);
+  assert.match(card, /Ingatan keputusan Juragan/);
+  assert.match(card, /Alasan penghuni bertahan\/pindah/);
+  assert.match(card, /Negosiasi harga &amp; perpanjangan kontrak/);
+  assert.match(card, /Konflik kecil &amp; mediasi/);
+  assert.match(card, /Cerita personal penghuni lama/);
+  assert.match(card, /Hubungan sosial dengan alumni/);
   assert.ok(card.length > 200);
 
   const html = renderRoomsTab(st);
   assert.match(html, /class="phone-app-header rooms-header"/);
   assert.match(html, /Kamar Kos/);
   assert.match(html, /Evaluasi Penghuni &amp; Simulasi Kehidupan/);
-  assert.match(html, /C-21\/C-22/);
+  assert.doesNotMatch(html, /C-\d+/);
+});
+
+test('Sapaan mengingat keputusan selama tiga hari, masalah mendesak didahulukan', () => {
+  const st = createInitialState('normal');
+  const room = st.rooms[0];
+  const t = makeTenant({ name: 'Sari', rentStatus: 'paid' });
+  room.tenant = t;
+  room.lampBroken = false;
+  const greeting = () => tenantGreeting(st, room, t, 250_000).text;
+  recordTenantDecision(st, room.id, t, 'kasih_tempo');
+  assert.match(greeting(), /waktu tambahan/);
+  room.lampBroken = true;
+  assert.match(greeting(), /Lampu kamar/);
+  room.lampBroken = false;
+  st.day += 3;
+  assert.doesNotMatch(greeting(), /waktu tambahan/);
 });
