@@ -4,6 +4,7 @@
 
 import { maintenance } from './hubViews.ts';
 import { renderTenantLifeCard } from './tenantLifeCard.ts';
+import { renderRoomBatchCard } from './roomBatchCard.ts';
 import type { GameState } from '../../types.ts';
 import {
   buildRoomsListHtml,
@@ -52,6 +53,7 @@ export function renderRoomsTab(st: GameState, focusRoomId?: number | null): stri
             </button>
           </div>
         ${maintenance(st)}
+        ${renderRoomBatchCard(st)}
         <div class="hp-tools"><input type="search" aria-label="Cari kamar" placeholder="Nama, kamar, blok" data-hp-filter="room"><select data-hp-filter="status" aria-label="Rincian status"><option value="">Semua kondisi</option><option value="late">Menunggak</option><option value="due">Jatuh tempo saja</option><option value="broken">Rusak</option></select></div>
         <small data-hp-empty hidden>Tidak ada hasil dalam filter kamar ini.</small>
         ${bodyHtml}
