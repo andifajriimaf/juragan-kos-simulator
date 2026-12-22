@@ -1,6 +1,7 @@
+import { sariAdvance } from '../../game/economy/rentContracts';
 import { sfx } from '../../audio';
 import { computeRoomRent, formatRp as formatRupiah } from '../../data/data';
-import { type applyRatingDelta, BILLING_CYCLE_DAYS, nextRentBillDay } from '../../data/economyConfig';
+import { type applyRatingDelta, nextRentBillDay } from '../../data/economyConfig';
 import { CHARACTER_ARCS } from '../../story/arcs';
 import { ensureStoryProgress } from '../../story/story';
 import type { GameState, NamedArcId } from '../../types';
@@ -75,13 +76,16 @@ export function openCharacterArcStepDialog(
   const step = def?.steps[stepIdx];
   if (!step) return;
 
-  const roomMonthlyRent =
+  const roomCycleRent =
     t.agreedRent ||
     computeRoomRent(room.furniture, room.wallPaint, host.state.upgrades.fasad_mewah, host.state.kosTheme);
   const isSariContract6OptA = 'grantsFlag' in step.optionA && step.optionA.grantsFlag === 'sari_contract6';
-  const sariContractTotal = roomMonthlyRent * 6;
+  const { amount: sariContractTotal, days: sariDays } = sariAdvance(
+    roomCycleRent, t.agreedRent ? t.contractType : undefined
+  );
 
   const applyChoice = (opt: typeof step.optionA | typeof step.optionB, isB: boolean) => {
+    if (isSariContract6OptA && (host.state.rooms[roomIndex]?.tenant !== t || t.storyArcDone || t.storyArcFailed)) return;
     const cost = host.state.testMode ? 0 : (opt.cost ?? 0);
     if (cost > 0 && host.state.money < cost) {
       sfx.playAlert();
@@ -96,8 +100,8 @@ export function openCharacterArcStepDialog(
     if (isContract6) {
       host.state.money += sariContractTotal;
       host.state.totalEarned += sariContractTotal;
-      host.logBankTx(`Kontrak 6 Bulan ${def.name} (6× ${formatRupiah(roomMonthlyRent)})`, sariContractTotal, 'sewa');
-      t.nextBillDay = Math.max(t.nextBillDay ?? host.state.day, host.state.day) + 6 * BILLING_CYCLE_DAYS;
+      host.logBankTx(`Kontrak 6 Bulan ${def.name} (${sariDays} hari)`, sariContractTotal, 'sewa');
+      t.nextBillDay = Math.max(t.nextBillDay ?? host.state.day, host.state.day) + sariDays;
       t.rentStatus = 'paid';
       // Kontrak baru melunasi tunggakan: reset hitungan nunggak + janji tempo, kalau tidak
       // penghuni ini bisa langsung dipersilakan keluar saat telat berikutnya.
@@ -120,7 +124,6 @@ export function openCharacterArcStepDialog(
       if (opt.grantsFlag === 'mbah_recipe') sp.mbahDarmiRecipeUnlocked = true;
       if (opt.grantsFlag === 'ucok_courier') sp.ucokCourierActive = true;
       if (opt.grantsFlag === 'ucok_curfew_ok' && !isB) sp.curfewAllowedForUcok = true;
-      if (opt.grantsFlag === 'sari_contract6' && !isB) t.contractBonusMonths = 6;
       if (opt.grantsFlag === 'anggita_internet' && !isB) {
         sp.anggitaInternetActive = true;
         host.state.upgrades.wifi_pro = true;
@@ -148,7 +151,7 @@ export function openCharacterArcStepDialog(
       t.nextBillDay = (t.nextBillDay ?? nextRentBillDay(host.state.day)) + 3;
     }
     if (!isB && arcId === 'sari' && stepIdx === 1) {
-      t.agreedRent = (t.agreedRent || roomMonthlyRent) + 50_000;
+      t.agreedRent = (t.agreedRent || roomCycleRent) + 50_000;
     }
     if (isB && 'failsArc' in opt && opt.failsArc) {
       t.storyArcFailed = true;
@@ -167,7 +170,7 @@ export function openCharacterArcStepDialog(
     }
     sfx.playCash();
     const outcomeMsg = isContract6
-      ? `Arc Sari SELESAI! Kontrak 6 bulan lunas +${formatRupiah(sariContractTotal)} & jatuh tempo maju +180 hari!`
+      ? `Arc Sari SELESAI! Kontrak 6 bulan lunas +${formatRupiah(sariContractTotal)} & jatuh tempo maju +${sariDays} hari!`
       : opt.outcomeText;
     const outcomeTone = isB && 'failsArc' in opt && opt.failsArc ? 'danger' : 'ok';
     host.toast(outcomeMsg + arcChoiceEffectNote(opt), outcomeTone);
@@ -186,7 +189,7 @@ export function openCharacterArcStepDialog(
       {
         label: step.optionA.label,
         sublabel: isSariContract6OptA
-          ? `+${formatRupiah(sariContractTotal)} (6 bln lunas) · ${arcRatingLabel(step.optionA.ratingDelta)}`
+          ? `+${formatRupiah(sariContractTotal)} (${sariDays} hari lunas) · ${arcRatingLabel(step.optionA.ratingDelta)}`
           : arcChoiceSublabel(step.optionA),
         tone: 'success',
         onSelect: () => applyChoice(step.optionA, false),

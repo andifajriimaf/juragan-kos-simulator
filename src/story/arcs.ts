@@ -232,7 +232,7 @@ export const CHARACTER_ARCS: Record<NamedArcId, CharacterArcDef> = {
           `"Juragan, berkat kamar yang tenang & rapi, kerjaan saya lancar banget! Saya mau kunci kontrak 6 bulan langsung biar gak usah pindah-pindah!"`,
         optionA: {
           label: 'Setujui kontrak 6 bulan (bayar lunas di muka)!',
-          sublabel: 'Bayar lunas 6× sewa kamar sekaligus · Jatuh tempo maju +180 hari · Rating +0,25★',
+          sublabel: 'Bayar lunas untuk 6 siklus standar di muka · Rating +0,25★',
           moneyDelta: 0,
           ratingDelta: 0.25,
           satisfactionDelta: 20,

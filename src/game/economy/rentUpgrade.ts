@@ -688,3 +688,9 @@ export function finalizeBillingCycleForTenant(
   }
   return { movedOut: false, tenantName, promotedRent: null };
 }
+
+/** Selesaikan dulu tagihan lama jika tarif berubah, ada cicilan, atau penghuni akan pindah. */
+export function canRenewQuarterly(t: TenantData): boolean {
+  return t.rentStatus === 'due' && t.contractType !== 'quarterly' && !t.moveOutOnCycleEnd &&
+    (t.pendingRent ?? 0) <= 0 && (t.partialRentPaid ?? 0) <= 0;
+}

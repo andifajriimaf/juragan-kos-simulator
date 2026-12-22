@@ -6,12 +6,10 @@
 // - Gaya main: boros, hemat, pasif, dan agresif berekspansi.
 // - Laporan ekonomi hari ke-7, 30, 90, 180, 365 untuk tiap tingkat kesulitan.
 
-import type { FurnitureType } from '../../types.ts';
-import { DIFFICULTY_PRESETS, type DifficultyId } from '../core/difficulty.ts';
+import type { FurnitureType, RentContractType } from '../../types.ts';
+import { DIFFICULTY_PRESETS, scaleLateChance, type DifficultyId } from '../core/difficulty.ts';
 import {
-  BILLING_CYCLE_DAYS,
   ECONOMY_CONFIG,
-  computeBillingCycleBills,
   computeDeposit,
   getRatingTierInfo,
 } from '../../data/economyConfig.ts';
@@ -29,7 +27,10 @@ import {
   getLaundrySpawnDelayMultiplier,
   laundryPricePerItem,
 } from './laundryService.ts';
-import { isBillingDay } from './dayTick.ts';
+import { decideRentDay } from './rentDay.ts';
+import { buildRentContractOptions, nextContractBillDay } from './rentContracts.ts';
+import { DAILY_ELEC_PER_AC, DAILY_WATER_PER_OCCUPIED_ROOM } from './greenUtilities.ts';
+import { isBillingDay, kosBillMultiplier, settleBillingCycle } from './dayTick.ts';
 import { SECONDS_PER_IN_GAME_HOUR } from '../core/gameClockTick.ts';
 import { createSeededRandom, type RandomSource } from '../core/rng.ts';
 
@@ -37,7 +38,8 @@ export type SimPlayStyle = 'boros' | 'hemat' | 'pasif' | 'agresif';
 export const SIM_PLAY_STYLES: readonly SimPlayStyle[] = ['boros', 'hemat', 'pasif', 'agresif'];
 
 export const ECONOMY_REPORT_DAYS = [7, 30, 90, 180, 365] as const;
-export type EconomyReportDay = (typeof ECONOMY_REPORT_DAYS)[number];
+export const LONG_REPORT_DAYS = [...ECONOMY_REPORT_DAYS, 730, 1095] as const;
+export type EconomyReportDay = (typeof LONG_REPORT_DAYS)[number];
 
 export type ExpansionId = 'lantai_2' | 'lahan_baru' | 'blok_b_lantai_2';
 
@@ -60,7 +62,15 @@ export const PLAY_STYLE_NOTES: Readonly<Record<SimPlayStyle, string>> = {
 };
 
 export interface SimReport {
-  readonly day: EconomyReportDay;
+  readonly day: number;
+  readonly unpaidSalary: number;
+  readonly outstandingLoan: number;
+  readonly salaryPaid: number;
+  readonly loanPaid: number;
+  readonly lowestCash: number;
+  readonly recoveredCrises: number;
+  /** Proyeksi diteruskan untuk diagnosis, bukan kelanjutan game setelah bangkrut. */
+  readonly bankruptcyDay: number | null;
   readonly money: number;
   readonly totalIncome: number;
   readonly totalExpense: number;
@@ -104,18 +114,28 @@ export interface EconomySimulationOptions {
   readonly difficulty: DifficultyId;
   readonly playStyle: SimPlayStyle;
   readonly days?: number;
+  readonly contract?: RentContractType | 'mixed';
+  /** Skenario level tetap atau jadwal level eksternal, tanpa mengarang progres cerita. */
+  readonly level?: number | ((day: number) => number);
+  readonly staffSalaryPerCycle?: number;
+  readonly openingLoan?: number;
+  readonly openingCash?: number;
+  /** Cadangan kas untuk pembelian opsional setelah kasur awal. */
+  readonly reserve?: number;
+  readonly autoDebit?: boolean;
+  /** Khusus uji stres tunggakan, bukan asumsi untuk semua pemain. */
+  readonly stressArrears?: boolean;
   readonly seed?: number;
 }
 
 interface SimTenant {
-  readonly sequence: number;
   readonly rent: number;
   readonly deposit: number;
   rentStatus: 'paid' | 'late';
   nextBillDay: number;
   lateDays: number;
   readonly lateDurationDays: number;
-  readonly lateEvery: number;
+  readonly contract: RentContractType;
   readonly stayCycles: number;
   cyclesPaid: number;
 }
@@ -172,46 +192,25 @@ function nextFillDelay(rng: RandomSource): number {
   return 2 + Math.floor(rng() * 7); // pelanggan datang 2..8 hari setelah kamar siap/kosong
 }
 
-function makeTenant(sequence: number, rent: number, day: number, rng: RandomSource): SimTenant {
+function makeTenant(sequence: number, base: number, day: number, rng: RandomSource, options: EconomySimulationOptions): SimTenant {
+  const choices = buildRentContractOptions(base, day);
+  const contract = options.contract === 'mixed'
+    ? choices[(sequence - 1) % choices.length]
+    : choices.find((o) => o.type === (options.contract ?? 'monthly'))!;
   return {
-    sequence,
-    rent,
-    deposit: computeDeposit(rent),
+    contract: contract.type,
+    rent: contract.cycleRent,
+    deposit: computeDeposit(base),
     rentStatus: 'paid',
-    nextBillDay: day + BILLING_CYCLE_DAYS,
+    nextBillDay: nextContractBillDay(day, contract.type),
     lateDays: 0,
-    lateDurationDays: sequence === 1 ? 20 : 3,
-    lateEvery: 3 + Math.floor(rng() * 3), // menunggak tiap 3..5 siklus
-    stayCycles: 6 + Math.floor(rng() * 7), // tinggal 6..12 siklus lalu pindah sopan
+    lateDurationDays: options.stressArrears ? (sequence === 1 ? 20 : 3) : (rng() < 0.1 ? 20 : 3),
+    stayCycles: 6 + Math.floor(rng() * 7),
     cyclesPaid: 0,
   };
 }
 
-interface MutableReport {
-  day: EconomyReportDay;
-  money: number;
-  totalIncome: number;
-  totalExpense: number;
-  rentIncome: number;
-  billsExpense: number;
-  dailyOpExpense: number;
-  constructionSpend: number;
-  renovationSpend: number;
-  roomsTotal: number;
-  roomsOccupied: number;
-  roomsVacant: number;
-  vacantRoomNights: number;
-  tenantsMovedIn: number;
-  tenantsMovedOut: number;
-  tenantsFled: number;
-  arrearsEvents: number;
-  lateDays: number;
-  expansionsBuilt: number;
-  fasadMewah: boolean;
-  acUpgrades: number;
-  rating: number;
-  rentPotential10Day: number;
-}
+type MutableReport = { -readonly [K in keyof SimReport]: SimReport[K] };
 
 function copyReport(r: MutableReport): SimReport {
   return { ...r };
@@ -223,12 +222,13 @@ export function simulateEconomy(options: EconomySimulationOptions): EconomySimul
   const playStyle = options.playStyle;
   const days = Math.max(1, Math.floor(options.days ?? 365));
   const seed = options.seed ?? 20261212;
-  const rng = createSeededRandom(seed + 101 * (SIM_PLAY_STYLES.indexOf(playStyle) + 1));
+  const rng = createSeededRandom(seed);
   const preset = DIFFICULTY_PRESETS[difficulty];
   const billMult = preset.billMultiplier;
 
-  let money = preset.startingMoney;
-  let rating = preset.startingRating;
+  let money = options.openingCash ?? preset.startingMoney;
+  let criticalStart: number | null = null;
+  const rating = preset.startingRating;
   let fasadMewah = false;
   let acUpgrades = 0;
   let expansionsBuilt = 0;
@@ -244,7 +244,14 @@ export function simulateEconomy(options: EconomySimulationOptions): EconomySimul
   }
 
   const summary: MutableReport = {
-    day: 7,
+    day: 1,
+    lowestCash: money,
+    unpaidSalary: 0,
+    outstandingLoan: Math.max(0, options.openingLoan ?? 0),
+    salaryPaid: 0,
+    loanPaid: 0,
+    bankruptcyDay: null,
+    recoveredCrises: 0,
     money,
     totalIncome: 0,
     totalExpense: 0,
@@ -275,11 +282,11 @@ export function simulateEconomy(options: EconomySimulationOptions): EconomySimul
     const rent = roomCycleRent(room, rating, fasadMewah);
     tenantsCreated += 1;
     // Tenant masuk: bayar uang sewa siklus pertama di muka & titip deposit.
-    const t = makeTenant(tenantsCreated, rent, day, rng);
+    const t = makeTenant(tenantsCreated, rent, day, rng, options);
     room.tenant = t;
-    money += rent;
-    summary.rentIncome += rent;
-    summary.totalIncome += rent;
+    money += t.rent;
+    summary.rentIncome += t.rent;
+    summary.totalIncome += t.rent;
     summary.tenantsMovedIn += 1;
     room.fillDaysLeft = 0;
   };
@@ -301,6 +308,7 @@ export function simulateEconomy(options: EconomySimulationOptions): EconomySimul
 
   const tryBuy = (): void => {
     if (playStyle === 'pasif') return;
+    const reserve = Math.max(0, options.reserve ?? 0);
     const bedPrice = furniturePrice('kasur');
     const fasadPrice = upgradePrice('fasad_mewah');
     const acPrice = furniturePrice('ac');
@@ -320,7 +328,7 @@ export function simulateEconomy(options: EconomySimulationOptions): EconomySimul
     };
 
     const buyFasad = (buffer: number): boolean => {
-      if (fasadMewah || money < fasadPrice + buffer) return false;
+      if (fasadMewah || money < fasadPrice + Math.max(buffer, reserve)) return false;
       fasadMewah = true;
       money -= fasadPrice;
       summary.renovationSpend += fasadPrice;
@@ -330,7 +338,7 @@ export function simulateEconomy(options: EconomySimulationOptions): EconomySimul
 
     const buyAc = (buffer: number): boolean => {
       const room = rooms.find((r) => hasBed(r) && !r.furniture.ac);
-      if (!room || money < acPrice + buffer) return false;
+      if (!room || money < acPrice + Math.max(buffer, reserve)) return false;
       room.furniture.ac = true;
       acUpgrades += 1;
       money -= acPrice;
@@ -342,7 +350,7 @@ export function simulateEconomy(options: EconomySimulationOptions): EconomySimul
     const buildExpansion = (buffer: number): boolean => {
       if (!nextExpansion) return false;
       const cost = expansionTotalCost(nextExpansion.id);
-      if (money < cost.total + buffer) return false;
+      if (money < cost.total + Math.max(buffer, reserve)) return false;
       money -= cost.total;
       summary.constructionSpend += cost.build;
       summary.renovationSpend += cost.beds;
@@ -371,10 +379,7 @@ export function simulateEconomy(options: EconomySimulationOptions): EconomySimul
       return;
     }
     if (playStyle === 'hemat') {
-      if (nextExpansion && money >= expansionTotalCost(nextExpansion.id).total + 1_000_000) {
-        buildExpansion(0);
-        return;
-      }
+      if (buildExpansion(1_000_000)) return;
       buyFasad(1_000_000);
       return;
     }
@@ -385,89 +390,81 @@ export function simulateEconomy(options: EconomySimulationOptions): EconomySimul
   };
 
   for (let day = 1; day <= days; day++) {
-    summary.day = day as EconomyReportDay;
+    summary.day = day;
     // 1) Belanja pembangunan/renovasi sesuai gaya main.
     tryBuy();
 
-    // 2) Penghuni yang menunggak: hari nunggak bertambah, kabur setelah 15 hari.
-    const fleeAfter = ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays;
-    for (let i = 0; i < rooms.length; i++) {
-      const room = rooms[i];
-      const t = room.tenant;
-      if (!t || t.rentStatus !== 'late') continue;
-      t.lateDays += 1;
-      summary.lateDays += 1;
-      if (t.lateDays >= fleeAfter) {
-        vacateRoom(room, 'fled');
-        continue;
-      }
-      if (t.lateDays >= t.lateDurationDays) {
-        // Menepati janji bayar: lunasi satu siklus, lalu lanjut siklus berikutnya.
-        money += t.rent;
-        summary.rentIncome += t.rent;
-        summary.totalIncome += t.rent;
-        t.rentStatus = 'paid';
-        t.lateDays = 0;
-        t.cyclesPaid += 1;
-        if (t.cyclesPaid >= t.stayCycles) {
-          vacateRoom(room, 'moved_out');
-        } else {
-          t.nextBillDay = day + BILLING_CYCLE_DAYS;
-        }
-      }
-    }
-
-    // 3) Tagihan & sewa jatuh tempo tiap siklus 10 hari.
-    let occupied = 0;
-    let acRooms = 0;
-    let fanOrTvRooms = 0;
-    for (const room of rooms) {
-      if (room.tenant) occupied += 1;
-      if (room.tenant && room.furniture.ac) acRooms += 1;
-      if (room.tenant && (room.furniture.kipas || room.furniture.ac)) fanOrTvRooms += 1;
-    }
-    if (isBillingDay(day)) {
-      const billsRaw = computeBillingCycleBills({
-        day,
-        occupiedRooms: occupied,
-        acRooms,
-        fanOrTvRooms,
-      });
-      const bills = Math.round(billsRaw.total * billMult);
-      money -= bills;
-      summary.billsExpense += bills;
-      summary.totalExpense += bills;
-
-      for (const room of rooms) {
-        const t = room.tenant;
-        if (!t || t.rentStatus !== 'paid' || t.nextBillDay > day) continue;
-        const nextCycle = t.cyclesPaid + 1;
-        const isLate = nextCycle % t.lateEvery === 0;
-        if (isLate) {
-          t.rentStatus = 'late';
-          t.lateDays = 0;
-          summary.arrearsEvents += 1;
-        } else {
-          money += t.rent;
-          summary.rentIncome += t.rent;
-          summary.totalIncome += t.rent;
-          t.cyclesPaid = nextCycle;
-          if (t.cyclesPaid >= t.stayCycles) {
-            vacateRoom(room, 'moved_out');
-          } else {
-            t.nextBillDay = day + BILLING_CYCLE_DAYS;
-          }
-        }
-      }
-    }
-
-    // 4) Biaya operasional harian ringan (skala kesulitan).
-    const dailyCost = Math.round(
-      ECONOMY_CONFIG.monthlyBills.dailyMinorOpCost * billMult
-    );
+    // 2) Pagi: biaya harian dulu, kemudian tagihan rutin sebelum sewa diterima.
+    const occupied = rooms.filter((r) => r.tenant);
+    const acRooms = occupied.filter((r) => r.furniture.ac).length;
+    const dailyCost = day === 1 ? 0 : ECONOMY_CONFIG.monthlyBills.dailyMinorOpCost +
+      occupied.length * DAILY_WATER_PER_OCCUPIED_ROOM + acRooms * DAILY_ELEC_PER_AC;
     money -= dailyCost;
     summary.dailyOpExpense += dailyCost;
     summary.totalExpense += dailyCost;
+
+    if (isBillingDay(day)) {
+      const level = typeof options.level === 'function' ? options.level(day) : options.level ?? 1;
+      const cycle = settleBillingCycle({
+        day, money, occupiedRooms: occupied.length, acRooms,
+        fanOrTvRooms: occupied.filter((r) => r.furniture.kipas || r.block === 'B').length,
+        billMultiplier: kosBillMultiplier(billMult, level),
+        staffDue: options.staffSalaryPerCycle ?? 0,
+        unpaidStaffSalary: summary.unpaidSalary,
+        loanBalance: summary.outstandingLoan,
+        loanRate: ECONOMY_CONFIG.debt.bankMonthlyInterestRate,
+        loanAutoDebit: options.autoDebit ?? true,
+      });
+      summary.billsExpense += money - cycle.money;
+      summary.totalExpense += money - cycle.money;
+      summary.unpaidSalary = cycle.unpaidStaffSalary;
+      summary.outstandingLoan = cycle.loanBalance;
+      summary.salaryPaid += cycle.staffPaid ? cycle.totalStaffDue : 0;
+      summary.loanPaid += cycle.loanAutoDebitPaid;
+      money = cycle.money;
+    }
+
+    // 3) Tanggal kontrak individual, bukan tanggal tagihan operasional kos.
+    for (const room of occupied) {
+      const t = room.tenant!;
+      const due = t.rentStatus === 'paid' && day >= t.nextBillDay;
+      const decision = decideRentDay({
+        day, rentStatus: t.rentStatus, missedPayments: t.lateDays, nextBillDay: t.nextBillDay,
+        politePayDay: t.rentStatus === 'late' ? t.nextBillDay + t.lateDurationDays : undefined,
+        isLateRoll: due && (options.stressArrears ? t.cyclesPaid % 3 === 2 : rng() < scaleLateChance(0.14, preset)),
+      });
+      if (decision.kind === 'none') continue;
+      if (decision.kind === 'flee') {
+        vacateRoom(room, 'fled');
+        continue;
+      }
+      if (decision.kind === 'keep_late' || decision.kind === 'start_late') {
+        if (decision.kind === 'start_late') summary.arrearsEvents++;
+        t.rentStatus = 'late';
+        t.lateDays = decision.missedPayments;
+        summary.lateDays++;
+        continue;
+      }
+      money += t.rent;
+      summary.rentIncome += t.rent;
+      summary.totalIncome += t.rent;
+      t.rentStatus = 'paid';
+      t.lateDays = 0;
+      if (++t.cyclesPaid >= t.stayCycles) vacateRoom(room, 'moved_out');
+      else t.nextBillDay = nextContractBillDay(day, t.contract);
+    }
+
+    // 4) Masa kritis mengikuti morningSurprises, sebelum penghuni baru masuk.
+    summary.lowestCash = Math.min(summary.lowestCash, money);
+    if (summary.bankruptcyDay === null) {
+      if (money < 0) {
+        criticalStart ??= day;
+        if (day - criticalStart >= ECONOMY_CONFIG.debt.criticalDebtDays) summary.bankruptcyDay = day;
+      } else if (criticalStart !== null && summary.outstandingLoan <= 0) {
+        summary.recoveredCrises++;
+        criticalStart = null;
+      }
+    }
 
     // 5) Kamar siap huni yang kosong menarik calon penghuni setelah jeda 2..8 hari.
     for (const room of rooms) {
@@ -503,7 +500,7 @@ export function simulateEconomy(options: EconomySimulationOptions): EconomySimul
     summary.rating = rating;
     summary.rentPotential10Day = potential;
 
-    if ((ECONOMY_REPORT_DAYS as readonly number[]).includes(day)) {
+    if ((LONG_REPORT_DAYS as readonly number[]).includes(day)) {
       reports.push(copyReport(summary));
     }
   }
