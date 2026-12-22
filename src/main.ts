@@ -111,6 +111,18 @@ import {
 import { backupCurrentSave } from './game/save/saveBackup';
 import { SaveManager } from './game/save/saveManager';
 import {
+  classifyDayTxRecovery,
+  clearDayTxMarker,
+  createDayAdvanceTransaction,
+  planDayAdvanceFailure,
+  readDayTxMarker,
+  recordDayAdvancePhase,
+  resolveStateForConsistentSave,
+  verifyDayAdvanceResult,
+  writeDayTxMarker,
+  type DayAdvanceTransaction,
+} from './game/save/dayAdvanceTransaction';
+import {
   getDefaultSaveStorage,
   hydrateDefaultSaveStorage,
   isCapacitorNativePlatform,
@@ -482,6 +494,8 @@ class JuraganKosGame {
   private isSleepingWalk = false;
   /** Kunci idempotensi pergantian hari (lihat `advanceToNextDay`). */
   private isAdvancingDay = false;
+  /** Transaksi ganti hari berjalan: snapshot state valid sebelum perubahan hari (FINAL-01/FINAL-02). */
+  private dayAdvanceTx: DayAdvanceTransaction | null = null;
   /** Konteks pergantian hari yang sedang berjalan bertahap antar-frame. */
   private pendingDayCtx: AdvanceDayCtx | null = null;
   private pendingDayCtxPrevDayPhase = 0;
@@ -681,6 +695,9 @@ class JuraganKosGame {
     const loaded = loadStateDetailed();
     const saved = loaded.state;
     this.hasExistingSave = saved !== null;
+    // FINAL-01: bila aplikasi sempat mati di tengah ganti hari, save berisi snapshot valid
+    // (hari lama); cocokkan penanda transaksi lalu bersihkan.
+    this.resolveStaleDayAdvanceMarker(saved && typeof saved.day === 'number' ? saved.day : null);
     document.body.classList.add('on-title-screen');
     if (saved) {
       if (!saved.player) saved.player = { ...DEFAULT_APPEARANCE };
@@ -1365,7 +1382,7 @@ class JuraganKosGame {
         },
         isDayAdvancing: () => self.isAdvancingDay || self.pendingDayCtx !== null,
         backup: () => backupCurrentSave(),
-        writeNow: () => self.saveManager.writeNow(self.state),
+        writeNow: () => self.saveManager.writeNow(self.stateForConsistentSave()),
         cancelPending: () => self.saveManager.cancelPending(),
         onSaved: (clockText) => {
           self.lastSavedClockText = clockText;
@@ -1382,6 +1399,36 @@ class JuraganKosGame {
       touchLastSeenTimestamp(this.state, Date.now());
     }
     this.saveOrchestrator.flushSaveNow();
+  }
+
+  /**
+   * FINAL-01: state yang aman ditulis ke save. Saat hari masih berganti bertahap, tulis
+   * snapshot terakhir yang valid (bukan state setengah jadi) supaya autosave/lifecycle flush
+   * tidak pernah menyimpan hari yang belum selesai.
+   */
+  private stateForConsistentSave(): GameState {
+    return resolveStateForConsistentSave(this.isAdvancingDay, this.dayAdvanceTx, this.state);
+  }
+
+  /** FINAL-01: cocokkan penanda ganti hari yang tertinggal (crash) dengan hari pada save. */
+  private resolveStaleDayAdvanceMarker(savedDay: number | null): void {
+    const storage = getDefaultSaveStorage();
+    const marker = readDayTxMarker(storage);
+    if (!marker) return;
+    const recovery = classifyDayTxRecovery(marker, savedDay);
+    if (recovery === 'unfinished_pre_day') {
+      this.toast('Ganti hari terakhir terputus — progres dipulihkan dari snapshot terakhir yang valid.', 'warn');
+    } else if (recovery === 'unexpected') {
+      recordRuntimeError(
+        {
+          source: 'error',
+          message: 'Penanda ganti hari tidak cocok dengan save',
+          detail: `Hari save ${String(savedDay)} vs transaksi ${marker.prevDay} (status ${marker.status})`,
+        },
+        localStorage
+      );
+    }
+    clearDayTxMarker(storage);
   }
 
   private flashAutosaveDot(): void {
@@ -4517,6 +4564,15 @@ class JuraganKosGame {
     this.isAdvancingDay = true;
     const dayStartedAt = performance.now();
     const st = this.state;
+    // FINAL-01: snapshot state terakhir yang valid SEBELUM satu pun mutasi hari dimulai.
+    this.dayAdvanceTx = createDayAdvanceTransaction(st, dayStartedAt);
+    this.startPendingDay(st, dayStartedAt);
+    // Fase dijalankan satu per frame supaya kos besar tidak membekukan satu frame panjang.
+    this.stepAdvanceDay();
+  }
+
+  /** Siapkan konteks & penanda transaksi untuk satu percobaan ganti hari (dipakai juga saat retry). */
+  private startPendingDay(st: GameState, startedAtMs: number) {
     const rooms = st.rooms;
     this.pendingDayCtx = {
       host: this.advanceDayHost(),
@@ -4530,7 +4586,7 @@ class JuraganKosGame {
       bankruptcyTriggered: null,
       occupiedCount: 0,
     };
-    this.pendingDayStartedAt = dayStartedAt;
+    this.pendingDayStartedAt = startedAtMs;
     this.pendingDayPrevDay = st.day;
     this.pendingDayWasRain = st.weather === 'rain';
     this.pendingDayPrevWeather = st.weather ?? 'sunny';
@@ -4540,8 +4596,9 @@ class JuraganKosGame {
       if (r.tenant) r.tenant.lastSatisfactionDelta = 0;
     });
     this.pendingDayCtxPrevDayPhase = 0;
-    // Fase dijalankan satu per frame supaya kos besar tidak membekukan satu frame panjang.
-    this.stepAdvanceDay();
+    if (this.dayAdvanceTx) {
+      writeDayTxMarker(getDefaultSaveStorage(), this.dayAdvanceTx, 'running');
+    }
   }
 
   /** Jalankan fase pergantian hari berikutnya (0..4), lalu fase penutup saat sudah habis. */
@@ -4553,24 +4610,11 @@ class JuraganKosGame {
       try {
         runAdvanceDayPhase(phase, ctx);
       } catch (err) {
-        // Fase gagal tidak boleh membuat game terkunci di status "sedang ganti hari":
-        // catat ke log error, lewati sisa fase, lalu tetap tutup pergantian hari (isAdvancingDay=false).
-        recordRuntimeError(
-          {
-            source: 'error',
-            message: `Ganti hari gagal di fase ${phase}`,
-            detail: err instanceof Error ? err.message : String(err),
-          },
-          localStorage
-        );
-        ctx.events.push('Ada kendala saat pergantian hari — sebagian perubahan hari ini dilewati.');
-        this.pendingDayCtxPrevDayPhase = ADVANCE_DAY_PHASE_COUNT;
-        if (this.dayPhaseFrameToken !== 0) {
-          cancelAnimationFrame(this.dayPhaseFrameToken);
-          this.dayPhaseFrameToken = 0;
-        }
-        this.finishPendingDay(ctx);
+        this.handleDayPhaseFailure(ctx, phase, err);
         return;
+      }
+      if (this.dayAdvanceTx) {
+        this.dayAdvanceTx = recordDayAdvancePhase(this.dayAdvanceTx, phase);
       }
       this.pendingDayCtxPrevDayPhase = phase + 1;
       if (this.pendingDayCtxPrevDayPhase < ADVANCE_DAY_PHASE_COUNT) {
@@ -4579,7 +4623,90 @@ class JuraganKosGame {
         return;
       }
     }
+    // FINAL-02: cocokkan hasil & transaksinya sebelum hari benar-benar ditutup.
+    const tx = this.dayAdvanceTx;
+    if (tx) {
+      const check = verifyDayAdvanceResult(tx, this.state);
+      if (!check.ok) {
+        this.handleDayPhaseFailure(
+          ctx,
+          ADVANCE_DAY_PHASE_COUNT - 1,
+          new Error(check.reason ?? 'Hasil ganti hari tidak konsisten')
+        );
+        return;
+      }
+    }
     this.finishPendingDay(ctx);
+  }
+
+  /**
+   * FINAL-02: satu fase gagal → catat ke log error, rollback state ke snapshot sebelum
+   * perubahan hari, lalu coba ulang sekali (kalau masih ada jatah) atau batalkan hari
+   * dengan selamat agar state setengah jadi tidak pernah tersimpan.
+   */
+  private handleDayPhaseFailure(ctx: AdvanceDayCtx, phase: number, err: unknown) {
+    recordRuntimeError(
+      {
+        source: 'error',
+        message: `Ganti hari gagal di fase ${phase}`,
+        detail: err instanceof Error ? err.message : String(err),
+      },
+      localStorage
+    );
+    const tx = this.dayAdvanceTx ?? createDayAdvanceTransaction(this.state, this.pendingDayStartedAt);
+    const plan = planDayAdvanceFailure(tx, phase, err);
+    this.dayAdvanceTx = plan.tx;
+    if (this.dayPhaseFrameToken !== 0) {
+      cancelAnimationFrame(this.dayPhaseFrameToken);
+      this.dayPhaseFrameToken = 0;
+    }
+    if (!plan.restored) {
+      // Snapshot tak bisa dipulihkan (sangat jarang): jalur lama — lewati sisa fase,
+      // catat ke ringkasan, lalu tetap tutup pergantian hari agar game tidak terkunci.
+      ctx.events.push('Ada kendala saat pergantian hari — sebagian perubahan hari ini dilewati.');
+      this.pendingDayCtxPrevDayPhase = ADVANCE_DAY_PHASE_COUNT;
+      this.finishPendingDay(ctx);
+      return;
+    }
+    this.pendingDayCtx = null;
+    this.pendingDayCtxPrevDayPhase = 0;
+    this.applyDayRollbackState(plan.restored);
+    if (plan.action === 'retry') {
+      // Coba ulang sekali dari awal transaksi pada frame berikut (render & input tetap jalan).
+      this.dayPhaseFrameToken = requestAnimationFrame(() => this.retryAdvanceDayFromSnapshot());
+      return;
+    }
+    // Rollback final: hari belum berubah, simpan kondisi valid & beri tahu pemain.
+    this.isAdvancingDay = false;
+    writeDayTxMarker(getDefaultSaveStorage(), plan.tx, 'rolled_back');
+    this.toast('Ganti hari gagal — progres dikembalikan ke kondisi sebelumnya. Coba tidur lagi.', 'warn');
+    this.save();
+  }
+
+  /** FINAL-02: ulangi ganti hari dari snapshot yang sudah dipulihkan (percobaan kedua). */
+  private retryAdvanceDayFromSnapshot() {
+    this.dayPhaseFrameToken = 0;
+    const tx = this.dayAdvanceTx;
+    if (!tx || !this.isAdvancingDay) {
+      this.isAdvancingDay = false;
+      return;
+    }
+    this.startPendingDay(this.state, tx.startedAt);
+    this.stepAdvanceDay();
+  }
+
+  /** Pasang state hasil rollback ke dunia & HUD (kondisi sebelum perubahan hari). */
+  private applyDayRollbackState(restored: GameState) {
+    this.state = restored;
+    this.ensureRoomsAligned();
+    this.world.syncState(this.state);
+    if (this.leftLotZone) {
+      this.leftLotZone.syncGarden(ensureLeftLotGarden(this.state));
+      this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
+      this.leftLotZone.syncHotItem(this.state.day, this.state);
+      this.leftLotZone.syncExpansion(this.state.leftLotExpansion);
+    }
+    this.updateHUD();
   }
 
   private finishPendingDay(ctx: AdvanceDayCtx) {
@@ -4604,6 +4731,8 @@ class JuraganKosGame {
       this.pendingDayCtxPrevDayPhase = 0;
       this.isAdvancingDay = false;
       this.lastDayAdvanceMs = performance.now() - this.pendingDayStartedAt;
+      this.dayAdvanceTx = null;
+      clearDayTxMarker(getDefaultSaveStorage());
     }
   }
 

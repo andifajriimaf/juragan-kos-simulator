@@ -9,7 +9,9 @@
  *     glError === 0, & kanvas 3D tidak hitam pekat/kosong.
  *  3. Start game baru → Character Creator → Intro → masuk halaman Kos utama.
  *  4. Buka HP Juragan, cek aplikasi utama (Kamar, Toko, Tugas), tutup HP.
- *  5. Simpan & muat ulang save (verifikasi persistensi state di localStorage).
+ *  5. Simpan & muat ulang save lengkap (saldo, penghuni menunggak, furnitur,
+ *     progres bab, Laundry, usaha sampingan, fokus, area) lalu klik Lanjutkan
+ *     Main sampai masuk gameplay & HP Juragan menampilkan data tersebut.
  */
 
 import { spawn, spawnSync } from 'node:child_process';
@@ -552,8 +554,8 @@ async function run() {
     );
     console.log(`      ✓ HP Juragan OK (${appIds.length} aplikasi, rooms/shop/bank/calendar dirender & ditutup mulus)`);
 
-    // --- CHECK 4: Simpan & Muat Ulang Save ---
-    console.log('[6/6] Uji simpan & muat ulang save (persistensi localStorage)...');
+    // --- CHECK 4: Simpan & Muat Ulang Save (FINAL-03) ---
+    console.log('[6/6] Uji simpan, muat ulang save lengkap, & lanjutkan ke gameplay...');
     await cdp.click('#btn-settings', 'Menu Pause');
     await sleep(300);
     const hasPauseSave = await cdp.eval(
@@ -563,35 +565,274 @@ async function run() {
       await cdp.click('#btn-pause-save', 'Simpan Game');
       await sleep(400);
     }
-    const savedBefore = await cdp.eval(`(() => {
+    // Isi save dengan kondisi perwakilan: saldo, penghuni menunggak, furnitur, progres bab,
+    // Laundry + usaha sampingan, fokus harian, & area Kos — lalu reload untuk membuktikan
+    // seluruh data bisa dimuat kembali sampai benar-benar masuk gameplay.
+    const expectedSave = await cdp.eval(`(() => {
       const raw = localStorage.getItem(${JSON.stringify(SAVE_KEY)});
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      const st = typeof parsed?.state === 'string' ? JSON.parse(parsed.state) : (parsed?.state ?? parsed);
-      return { kosName: st?.kosName, day: st?.day, money: st?.money };
+      const hasEnvelope = Boolean(parsed && typeof parsed.state === 'string');
+      const st = hasEnvelope ? JSON.parse(parsed.state) : parsed;
+      if (!st || !Array.isArray(st.rooms) || st.rooms.length === 0) return { error: 'rooms kosong' };
+      const day = 4;
+      st.day = day;
+      st.money = 1234000;
+      st.kosName = 'Kos Harmoni E2E';
+      st.timeOfDay = 9.5;
+      st.rooms[0].tenant = {
+        id: 'tenant_e2e_1',
+        name: 'Budi E2E',
+        gender: 'male',
+        archetype: 'karyawan',
+        archetypeLabel: 'Karyawan',
+        bio: 'Penghuni uji E2E',
+        wishSummary: 'Kamar nyaman',
+        preferredFurniture: [],
+        excuse: 'Lagi kerja',
+        dailyBudget: 600000,
+        shirtColor: 0x3b82f6,
+        pantsColor: 0x1e293b,
+        skinColor: 0xf1c27d,
+        hairColor: 0x1f2937,
+        hasHijab: false,
+        hasCap: false,
+        needsAC: false,
+        wifiSensitive: false,
+        messiness: 0.1,
+        lateChance: 0.05,
+        rentStatus: 'late',
+        daysStayed: 5,
+        missedPayments: 2,
+        agreedRent: 500000,
+        pendingRent: 250000,
+        nextBillDay: day,
+        matchScore: 0,
+        trait: 'rapi',
+        satisfaction: 70,
+        lastSatisfactionDelta: 0,
+        depositPaid: 500000,
+      };
+      st.rooms[0].furniture = Object.assign({}, st.rooms[0].furniture || {}, { kasur: true, lemari: true });
+      st.rooms[0].furnitureCondition = Object.assign({}, st.rooms[0].furnitureCondition || {}, { kasur: 62 });
+      st.story = Object.assign({}, st.story || {}, {
+        prologueSeen: true,
+        claimedChapters: [1],
+      });
+      st.dailyTaskFocus = { day: day, focusId: 'bersih' };
+      st.sideBusiness = 'laundry';
+      st.laundry = Object.assign({}, st.laundry || {}, {
+        customers: [],
+        held: null,
+        todayCustomersServed: 2,
+        todayClothesWashed: 7,
+        todayRevenue: 55000,
+        totalRevenue: 77000,
+      });
+      if (!Array.isArray(st.laundry.machines) || st.laundry.machines.length === 0) {
+        st.laundry.machines = [{ status: 'idle', customerId: null, customerName: '', clothesCount: 0, progress: 0 }];
+      }
+      const now = new Date();
+      const todayKey = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+      st.retention = Object.assign({}, st.retention || {}, {
+        lastSeenTimestamp: Date.now(),
+        lastLoginDate: todayKey,
+        loginStreak: 3,
+      });
+      const envelope = {
+        schemaVersion: hasEnvelope && typeof parsed.schemaVersion === 'number' ? parsed.schemaVersion : 3,
+        savedAt: Date.now(),
+        state: JSON.stringify(st),
+      };
+      localStorage.setItem(${JSON.stringify(SAVE_KEY)}, JSON.stringify(envelope));
+      // Saat reload, handler pagehide memanggil flushSaveNow (menulis state lama dari memori).
+      // Kunci tulis SAVE_KEY sebentar supaya save perwakilan ini tidak tertimpa sebelum halaman baru dimuat.
+      const origSetItem = Storage.prototype.setItem;
+      const guardKey = ${JSON.stringify(SAVE_KEY)};
+      Storage.prototype.setItem = function (k, v) {
+        if (window.__e2eKeepInjectedSave && k === guardKey) return;
+        return origSetItem.call(this, k, v);
+      };
+      window.__e2eKeepInjectedSave = true;
+      return {
+        kosName: st.kosName,
+        day: st.day,
+        money: st.money,
+        tenantName: st.rooms[0].tenant.name,
+        rentStatus: st.rooms[0].tenant.rentStatus,
+        missedPayments: st.rooms[0].tenant.missedPayments,
+        pendingRent: st.rooms[0].tenant.pendingRent,
+        furnitureKasur: Boolean(st.rooms[0].furniture.kasur),
+        furnitureLemari: Boolean(st.rooms[0].furniture.lemari),
+        furnitureCondition: st.rooms[0].furnitureCondition.kasur,
+        claimedChapter1: st.story.claimedChapters.includes(1),
+        focusId: st.dailyTaskFocus.focusId,
+        sideBusiness: st.sideBusiness,
+        laundryRevenue: st.laundry.totalRevenue,
+        totalRooms: st.rooms.length,
+      };
     })()`);
-    if (!savedBefore || typeof savedBefore.day !== 'number' || !savedBefore.kosName) {
-      throw new Error(`Save tidak tersimpan di localStorage[${SAVE_KEY}]: ${JSON.stringify(savedBefore)}`);
+    if (!expectedSave || expectedSave.error) {
+      throw new Error(`Gagal menyiapkan save perwakilan: ${JSON.stringify(expectedSave)}`);
     }
 
-    // Muat ulang halaman dan verifikasi save tetap utuh & tombol Lanjutkan muncul
+    // Muat ulang halaman: save lengkap harus terbaca utuh & tombol Lanjutkan Main muncul.
     await cdp.reload();
     await cdp.waitFor(
-      `(() => { const el = document.getElementById('btn-play'); return el && !el.closest('.hidden'); })()`,
-      'Layar Judul muncul kembali setelah reload',
-      15_000
+      `(() => { const el = document.getElementById('btn-play'); const lbl = document.getElementById('title-play-lbl')?.textContent || ''; return Boolean(document.querySelector('#game-container canvas')) && el && !el.closest('.hidden') && /Lanjutkan/i.test(lbl); })()`,
+      'Layar Judul dengan tombol Lanjutkan Main',
+      30_000
     );
     const savedAfter = await cdp.eval(`(() => {
       const raw = localStorage.getItem(${JSON.stringify(SAVE_KEY)});
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       const st = typeof parsed?.state === 'string' ? JSON.parse(parsed.state) : (parsed?.state ?? parsed);
-      return { kosName: st?.kosName, day: st?.day, money: st?.money };
+      if (!st) return null;
+      const t = st.rooms && st.rooms[0] ? st.rooms[0].tenant : null;
+      const r0 = st.rooms && st.rooms[0] ? st.rooms[0] : null;
+      return {
+        kosName: st.kosName,
+        day: st.day,
+        money: st.money,
+        tenantName: t ? t.name : null,
+        rentStatus: t ? t.rentStatus : null,
+        missedPayments: t ? t.missedPayments : null,
+        pendingRent: t ? t.pendingRent : null,
+        furnitureKasur: Boolean(r0 && r0.furniture && r0.furniture.kasur),
+        furnitureLemari: Boolean(r0 && r0.furniture && r0.furniture.lemari),
+        furnitureCondition: r0 && r0.furnitureCondition ? r0.furnitureCondition.kasur : null,
+        claimedChapter1: Boolean(st.story && Array.isArray(st.story.claimedChapters) && st.story.claimedChapters.includes(1)),
+        focusId: st.dailyTaskFocus ? st.dailyTaskFocus.focusId : null,
+        sideBusiness: st.sideBusiness,
+        laundryRevenue: st.laundry ? st.laundry.totalRevenue : null,
+      };
     })()`);
-    if (savedAfter?.kosName !== savedBefore.kosName || savedAfter?.day !== savedBefore.day) {
-      throw new Error(`Persistensi save tidak cocok setelah reload: before=${JSON.stringify(savedBefore)} after=${JSON.stringify(savedAfter)}`);
+    if (!savedAfter) throw new Error('Save hilang setelah reload.');
+    const mismatch = [];
+    const compareKeys = [
+      'kosName', 'day', 'money', 'tenantName', 'rentStatus', 'missedPayments', 'pendingRent',
+      'furnitureKasur', 'furnitureLemari', 'furnitureCondition', 'claimedChapter1', 'focusId',
+      'sideBusiness', 'laundryRevenue',
+    ];
+    for (const key of compareKeys) {
+      if (JSON.stringify(savedAfter[key]) !== JSON.stringify(expectedSave[key])) {
+        mismatch.push(key + ': ' + JSON.stringify(savedAfter[key]) + ' != ' + JSON.stringify(expectedSave[key]));
+      }
     }
-    console.log(`      ✓ Save tersimpan & bertahan setelah reload ("${savedAfter.kosName}", Hari ${savedAfter.day})`);
+    if (mismatch.length > 0) {
+      throw new Error('Save tidak utuh setelah reload: ' + mismatch.join('; '));
+    }
+    console.log(`      ✓ Save lengkap bertahan setelah reload ("${savedAfter.kosName}", Hari ${savedAfter.day}, Rp ${savedAfter.money}, penghuni ${savedAfter.tenantName} menunggak, bab 1, Laundry)`);
+
+    // Lanjutkan Main: save harus benar-benar dimuat ke gameplay & tampil di HUD.
+    const moneyDigits = String(expectedSave.money).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    await cdp.click('#btn-play', 'Lanjutkan Main');
+    const loadDeadline = Date.now() + 25_000;
+    let enteredLoadedGame = false;
+    while (Date.now() < loadDeadline) {
+      const snap = await cdp.eval(`(() => {
+        const vis = (id) => {
+          const el = document.getElementById(id);
+          if (!el || el.closest('.hidden')) return false;
+          const cs = getComputedStyle(el);
+          const r = el.getBoundingClientRect();
+          return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+        };
+        return {
+          inGame: Boolean(document.getElementById('start-overlay')?.classList.contains('hidden') && document.getElementById('hud-day-val')?.textContent),
+          dayText: document.getElementById('hud-day-val')?.textContent || '',
+          moneyText: document.getElementById('hud-money-val')?.textContent || '',
+          closeModal: vis('modal-close'),
+          skipGuide: vis('btn-onboarding-guide-skip'),
+        };
+      })()`);
+      if (snap.closeModal) {
+        await cdp.eval(`(() => { const el = document.getElementById('modal-close'); if (el) el.click(); })()`);
+        await sleep(200);
+        continue;
+      }
+      if (snap.skipGuide) {
+        await cdp.eval(`(() => { const el = document.getElementById('btn-onboarding-guide-skip'); if (el) el.click(); })()`);
+        await sleep(200);
+        continue;
+      }
+      if (snap.inGame && snap.dayText.includes('Hari ' + expectedSave.day) && snap.moneyText.includes(moneyDigits)) {
+        enteredLoadedGame = true;
+        break;
+      }
+      await sleep(200);
+    }
+    if (!enteredLoadedGame) {
+      throw new Error('Save tidak masuk ke gameplay setelah klik Lanjutkan Main.');
+    }
+    const hudAfter = await cdp.eval(`({
+      dayText: document.getElementById('hud-day-val')?.textContent || '',
+      moneyText: document.getElementById('hud-money-val')?.textContent || '',
+      roomsText: document.getElementById('hud-rooms-val')?.textContent || '',
+      zoneText: document.getElementById('hud-zone-badge')?.textContent || '',
+    })`);
+    if (!hudAfter.dayText.includes('Hari ' + expectedSave.day)) {
+      throw new Error('HUD hari salah setelah lanjut: ' + hudAfter.dayText);
+    }
+    if (!hudAfter.moneyText.includes(moneyDigits)) {
+      throw new Error('HUD saldo tidak cocok setelah lanjut: ' + hudAfter.moneyText);
+    }
+    if (!hudAfter.roomsText.includes('1/' + expectedSave.totalRooms)) {
+      throw new Error('HUD kamar terisi tidak cocok setelah lanjut: ' + hudAfter.roomsText);
+    }
+    if (!/KosKita|Kos/i.test(hudAfter.zoneText)) {
+      throw new Error('Area pemain tidak di Kos setelah lanjut: ' + hudAfter.zoneText);
+    }
+
+    // Buka HP Juragan: penghuni & tunggakan, progres bab, fokus harian, & usaha Laundry harus termuat.
+    await cdp.click('#btn-phone', 'HP Juragan (setelah lanjut)');
+    await cdp.waitFor(
+      `!document.getElementById('phone-overlay')?.classList.contains('hidden')`,
+      'HP Juragan terbuka setelah lanjut',
+      10_000
+    );
+    await sleep(250);
+    const hasPhoneGuide2 = await cdp.eval(`Boolean(document.getElementById('btn-dismiss-phone-guide'))`);
+    if (hasPhoneGuide2) {
+      await cdp.click('#btn-dismiss-phone-guide', 'Lewati Panduan HP');
+      await sleep(150);
+    }
+    await cdp.click('button.phone-app-icon[data-app="rooms"]', 'Kamar Kos (lanjut)');
+    await sleep(300);
+    const roomsBody = await cdp.eval(`document.getElementById('phone-screen-body')?.textContent || ''`);
+    if (!roomsBody.includes(expectedSave.tenantName)) {
+      throw new Error('Nama penghuni tidak termuat di HP → Kamar Kos.');
+    }
+    if (!/Nunggak/i.test(roomsBody)) {
+      throw new Error('Status menunggak tidak termuat di HP → Kamar Kos.');
+    }
+    await cdp.click('#phone-home-bar', 'Beranda HP');
+    await sleep(200);
+    await cdp.click('button.phone-app-icon[data-app="tugas"]', 'Tugas & Album (lanjut)');
+    await sleep(300);
+    const tugasBody = await cdp.eval(`document.getElementById('phone-screen-body')?.textContent || ''`);
+    if (!/Bab 2/.test(tugasBody)) {
+      throw new Error('Progres bab tidak termuat di HP → Tugas.');
+    }
+    if (!/Bersih & Rapi/.test(tugasBody)) {
+      throw new Error('Fokus harian tidak termuat di HP → Tugas.');
+    }
+    await cdp.click('#phone-home-bar', 'Beranda HP');
+    await sleep(200);
+    await cdp.click('button.phone-app-icon[data-app="usaha"]', 'Usaha Saya (lanjut)');
+    await sleep(300);
+    const usahaBody = await cdp.eval(`document.getElementById('phone-screen-body')?.textContent || ''`);
+    if (!/Laundry/.test(usahaBody)) {
+      throw new Error('Usaha sampingan Laundry tidak termuat di HP → Usaha Saya.');
+    }
+    await cdp.click('#phone-nav-close', 'Tutup HP Juragan');
+    await cdp.waitFor(
+      `document.getElementById('phone-overlay')?.classList.contains('hidden')`,
+      'HP Juragan tertutup',
+      5_000
+    );
+    console.log(`      ✓ Lanjut Main masuk gameplay (${hudAfter.dayText}, ${hudAfter.moneyText}, kamar ${hudAfter.roomsText}, ${hudAfter.zoneText}) & HP memuat penghuni/tunggakan, Bab 2, fokus, Laundry`);
 
     // --- FINAL GATE: 0 pageerror & 0 console.error ---
     if (pageErrors.length > 0) {
