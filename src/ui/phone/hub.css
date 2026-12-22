@@ -24,3 +24,14 @@
 .task-agenda .hp-tools summary {cursor:pointer}
 .task-agenda .hp-tools button[aria-pressed="true"] {background:#115e59;color:white}
 .task-body .hp-card p {white-space:normal}
+
+/* Pilih nama pendek sesuai lebar tombol, bukan lebar seluruh HP. */
+.hp-four .phone-app-icon { container-type: inline-size; }
+.hp-four .phone-app-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@container (max-width: 96px) {
+  .hp-four .phone-app-label-full { display: none; }
+  .hp-four .phone-app-label-short { display: inline; }
+}

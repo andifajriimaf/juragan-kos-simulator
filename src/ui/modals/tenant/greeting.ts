@@ -22,9 +22,13 @@ export function tenantGreeting(st: GameState, room: RoomState, t: Tenant, rent: 
   };
   const actText = activityLabels[t.activity || 'in_room'] || 'Sedang di kamar';
 
+  const periodText = getContractPeriodText(t.contractType);
+  const partialPaid = Math.max(0, t.partialRentPaid ?? 0);
+  const remainingDue = computeRemainingCycleDue(rent, partialPaid);
+  const partialNote = partialPaid > 0 ? ` (sisa ${formatRupiah(remainingDue)})` : '';
   let text = '';
   if (t.rentStatus === 'due') {
-    text = `"Halo Juragan! Ini uang kos hari ini ya (${formatRupiah(rent)}), pas banget."`;
+    text = `"Halo Juragan! Ini ${partialPaid > 0 ? 'sisa ' : ''}sewa untuk ${periodText}, ${formatRupiah(remainingDue)}."`;
   } else if (t.rentStatus === 'late') {
     text = `"Aduh maaf banget Juragan (nunggak ${Math.max(1, t.missedPayments)} hari)... ${t.excuse}"`;
   } else if (t.complaint && !t.complaint.resolved) {
@@ -41,10 +45,6 @@ export function tenantGreeting(st: GameState, room: RoomState, t: Tenant, rent: 
 
   const traitInfo = TRAIT_LABELS[t.trait ?? 'ramah'];
   const sat = t.satisfaction ?? 74;
-  const periodText = getContractPeriodText(t.contractType);
-  const partialPaid = Math.max(0, t.partialRentPaid ?? 0);
-  const remainingDue = computeRemainingCycleDue(rent, partialPaid);
-  const partialNote = partialPaid > 0 ? ` (sisa ${formatRupiah(remainingDue)})` : '';
   let metaHtml = `<b>Kamar ${room.id}</b> &bull; Sewa <b>${formatRupiah(rent)}/${periodText}</b>${partialNote} &bull; Sifat: <b style="color:${traitInfo.color};">${traitInfo.label}</b> &bull; Kepuasan: <b>${sat}%</b> &bull; ${actText}`;
   // P4-29: loyalitas penghuni (dari kepuasan, lama tinggal, hubungan & keputusan Juragan).
   metaHtml += `<br/><b style="color:#0f766e;">${describeTenantLoyaltyLine(st, room.id, t)}</b>`;

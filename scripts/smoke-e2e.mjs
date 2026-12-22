@@ -19,6 +19,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import net from 'node:net';
+import { checkPhone } from './phone-e2e.mjs';
 
 const VIEWPORT = { width: 844, height: 390 };
 const SKIP_BUILD = process.argv.includes('--skip-build');
@@ -376,6 +377,12 @@ async function run() {
         consoleErrors.push(text);
       }
     });
+
+    if (process.argv.includes('--phone-only')) {
+      await checkPhone(cdp);
+      if (pageErrors.length || consoleErrors.length) throw new Error('Error browser saat tes HP');
+      return;
+    }
 
     // --- CHECK 1: ?selftest=1 & WebGL Canvas ---
     console.log('[3/6] Cek ?selftest=1, WebGL glError === 0, & kanvas 3D tidak hitam...');
@@ -833,6 +840,8 @@ async function run() {
       5_000
     );
     console.log(`      ✓ Lanjut Main masuk gameplay (${hudAfter.dayText}, ${hudAfter.moneyText}, kamar ${hudAfter.roomsText}, ${hudAfter.zoneText}) & HP memuat penghuni/tunggakan, Bab 2, fokus, Laundry`);
+
+    await checkPhone(cdp);
 
     // --- FINAL GATE: 0 pageerror & 0 console.error ---
     if (pageErrors.length > 0) {

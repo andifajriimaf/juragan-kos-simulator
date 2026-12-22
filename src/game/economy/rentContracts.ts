@@ -156,8 +156,10 @@ export function scaleMonthlyRentForContract(
   return opt ? opt.cycleRent : baseMonthlyRent;
 }
 
+export const SARI_ADVANCE_DAYS = 6 * BILLING_CYCLE_DAYS;
+
 /** Kontrak cerita Sari meliputi enam siklus standar, terlepas dari periode sewa sebelumnya. */
 export function sariAdvance(cycleRent: number, contractType?: RentContractType) {
-  const days = 6 * BILLING_CYCLE_DAYS;
+  const days = SARI_ADVANCE_DAYS;
   return { days, amount: Math.round(cycleRent * days / getContractCycleDays(contractType)) };
 }

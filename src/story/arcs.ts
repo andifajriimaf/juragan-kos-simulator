@@ -2,6 +2,7 @@
 // Anggita, Fajar, Lintang). Dipindah dari `story.ts` supaya teks dialog & efek tiap
 // langkah bisa diedit tanpa membuka logika bab. Isinya tidak diubah, hanya pindah file.
 
+import { SARI_ADVANCE_DAYS } from '../game/economy/rentContracts.ts';
 import type { GameState, NamedArcId, TenantTrait } from '../types';
 
 export interface CharacterArcStepDef {
@@ -82,7 +83,7 @@ export const CHARACTER_ARCS: Record<NamedArcId, CharacterArcDef> = {
       {
         step: 1,
         title: 'Skripsi Dimas & Kiriman Telat',
-        waTeaser: 'Juragan, maaf banget... kiriman ortu buat bayar kos bulan ini telat 3 hari karena proyek skripsi. Boleh minta jeda sebentar ya? 🙏',
+        waTeaser: 'Juragan, maaf banget... kiriman ortu buat bayar kos periode ini telat 3 hari karena proyek skripsi. Boleh minta jeda sebentar ya? 🙏',
         minDaysStayed: 2,
         dialogIntro: (roomId) =>
           `"Juragan, maaf banget ganggu... Saya Dimas (Kamar ${roomId}). Skripsi lagi revisi berat, kiriman dari rumah telat 3 hari. Boleh minta tempo sebentar?"`,
@@ -225,23 +226,23 @@ export const CHARACTER_ARCS: Record<NamedArcId, CharacterArcDef> = {
       },
       {
         step: 3,
-        title: 'Sari Perpanjang Kontrak 6 Bulan!',
-        waTeaser: 'Juragan! Saya cocok banget sama kamar sekarang, mau langsung perpanjang kontrak 6 bulan & bayar DP bonus!',
+        title: `Sari Perpanjang Kontrak ${SARI_ADVANCE_DAYS} Hari!`,
+        waTeaser: `Juragan, saya betah di sini! Mau perpanjang ${SARI_ADVANCE_DAYS} hari dan bayar lunas di muka.`,
         minDaysStayed: 6,
         dialogIntro: () =>
-          `"Juragan, berkat kamar yang tenang & rapi, kerjaan saya lancar banget! Saya mau kunci kontrak 6 bulan langsung biar gak usah pindah-pindah!"`,
+          `"Juragan, berkat kamar yang tenang & rapi, kerjaan saya lancar banget! Saya mau perpanjang kontrak ${SARI_ADVANCE_DAYS} hari biar gak usah pindah-pindah!"`,
         optionA: {
-          label: 'Setujui kontrak 6 bulan (bayar lunas di muka)!',
+          label: `Setujui kontrak ${SARI_ADVANCE_DAYS} hari (lunas di muka)`,
           sublabel: 'Bayar lunas untuk 6 siklus standar di muka · Rating +0,25★',
           moneyDelta: 0,
           ratingDelta: 0.25,
           satisfactionDelta: 20,
           reputationDelta: 10,
           grantsFlag: 'sari_contract6',
-          outcomeText: 'Arc Sari SELESAI! Sari resmi perpanjang kontrak 6 bulan lunas di muka!',
+          outcomeText: 'Arc Sari SELESAI! Sari sudah membayar perpanjangan kontrak di muka!',
         },
         optionB: {
-          label: 'Bayar bulanan biasa aja biar fleksibel',
+          label: 'Tetap pakai jadwal sewa sekarang',
           sublabel: '+Rp 120.000 tip · Rating +0,15★',
           moneyDelta: 120_000,
           ratingDelta: 0.15,
