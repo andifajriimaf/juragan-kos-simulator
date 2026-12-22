@@ -1,18 +1,6 @@
 # AGENTS.md — Panduan Bersama (Devin, OhMyGame, FreeMilk)
 
-File ini adalah panduan kerja bersama untuk semua AI coding agent yang mengerjakan repo **KosKita Simulator (`juragan-kos-simulator`)** agar desain, performa, dan kualitas kode tetap konsisten dan tidak saling tabrakan.
-
----
-
-## ⛔ STATUS: DIBEKUKAN (FROZEN) — per 12 Desember 2026
-
-**Repo ini sedang di-keep/dibekukan atas permintaan pemilik.** Pemilik sedang mengerjakan/mengupdate hal lain dan tidak ingin repo ini tersentuh dulu, agar tidak ada perubahan yang tidak disengaja (pengalaman: revert massal & senggolan antar-agen).
-
-Aturan selama beku:
-- **JANGAN edit kode, jangan commit, jangan push** ke repo ini — kecuali pemilik secara eksplisit meminta perubahan tertentu di percakapan saat itu juga.
-- Jangan jalankan perintah destruktif apa pun (revert massal, cherry-pick, reset) tanpa diminta eksplisit.
-- Keadaan aman terakhir ditandai git tag **`kept-2026-12-12`** (dan commit terakhir di `main` saat pembekuan). Kode yang di luar itu dianggap bukan milik repo ini.
-- Pembekuan dicabut hanya oleh pemilik ("lanjutkan lagi"/"unfreeze").
+Panduan kerja bersama untuk semua AI coding agent yang mengerjakan repo **KosKita Simulator (`juragan-kos-simulator`)** agar desain, performa, dan kualitas kode tetap konsisten, anti-*godcode*, serta tidak saling bentrok.
 
 ---
 
@@ -27,12 +15,12 @@ Aturan selama beku:
 ## 2. Tech Stack & Perintah Wajib
 - **Stack:** Vite 8 + Vanilla TypeScript (`strict`, ES2023+) + Three.js (`^0.187.0`). **Tidak memakai React** — jangan menambahkan framework UI atau library eksternal baru tanpa persetujuan user.
 - **Node:** `>= 22.18.0`
-- **Perintah verifikasi (wajib lolos sebelum push):**
+- **Perintah verifikasi (wajib lolos sebelum membuka PR ke `dev`):**
   ```bash
   npm run build   # tsc --noEmit && vite build
   npm test        # node --experimental-strip-types --test tests/*.test.ts
   ```
-- **Deploy:** Push ke `main` otomatis men-deploy ke GitHub Pages (`https://andifajriimaf.github.io/juragan-kos-simulator/`).
+- **Deploy:** Push/merge ke `main` otomatis men-deploy ke GitHub Pages (`https://andifajriimaf.github.io/juragan-kos-simulator/`).
 
 ---
 
@@ -49,12 +37,29 @@ Aturan selama beku:
 
 ---
 
-## 4. Standar Engineering & Performa HP (Wajib)
-1. **Strict TypeScript:** Pertahankan **0 penggunaan `any`**. Gunakan `interface`, `type`, `unknown`, atau *discriminated union*.
-2. **Zero Allocation di Render Loop:** Jangan membuat `new THREE.Vector3()`, `Matrix4`, `Quaternion`, `Color`, atau `Box3` di dalam `update()` / `requestAnimationFrame`. Gunakan variabel *scratch* atau hitung skalar langsung.
-3. **Minimalisasi DOM Churn:** Cache elemen DOM di properti class (jangan panggil `document.getElementById` tiap frame), dan hanya ubah `textContent`/`classList`/`style` saat nilainya benar-benar berubah.
-4. **HP Harus Tetap Dingin & Ringan:** Hindari efek berat per-frame, jaga aset tetap ringan, dan bersihkan resource GPU (`.dispose()` / `removeAndDispose`) saat objek/preview tidak dipakai. Jangan menurunkan resolusi render (*pixel ratio*) secara dinamis.
-5. **Preserve Behavior & Modularitas:** Saat memecah file besar (`main.ts` / `KosWorld.ts`), pisahkan logika pure ke modul tersendiri menggunakan pola *Host-Interface* / *Dependency Injection*.
+## 4. Standar Engineering, Anti-Godcode & Performa HP (6 Pilar Wajib)
+1. **Strict TypeScript & Type Safety:**
+   - Pertahankan **0 penggunaan `any`**.
+   - Hindari *type assertion* berbahaya (`as Something` tanpa validasi) dan *non-null assertion* (`!`) yang rawan *runtime error*.
+   - Gunakan *Discriminated Unions* atau `as const` secara tepat untuk *state* kompleks.
+2. **Arsitektur SRP, Anti-Godcode & Host-Interface:**
+   - **Dilarang menumpuk fitur/logika baru di `src/main.ts` atau `src/world/KosWorld.ts`.** Setiap fitur baru wajib dipisah ke modul tersendiri sesuai domainnya (`src/game/`, `src/world/`, `src/ui/`, `src/controls/`).
+   - Batas tanggung jawab harus bersih: logika simulasi/domain terpisah dari manipulasi DOM, event listener, dan *rendering* Three.js.
+   - Gunakan *Host-Interface* yang minimal (tidak membocorkan properti internal yang tidak perlu) dan cegah *circular dependency*.
+   - Target ideal modul baru: **< 300–400 baris per file** dengan fungsi kecil (*Single Responsibility*).
+3. **Performa Render Loop & Zero-Allocation (Three.js):**
+   - Di dalam `update(dt)` / `tick()` / `requestAnimationFrame`: **dilarang** membuat instansiasi objek baru (`new THREE.Vector3()`, `Matrix4`, `Quaternion`, `Color`, `Box3`, array/closure baru tiap frame) yang memicu *GC stutter* di HP. Gunakan variabel *scratch* atau hitung skalar langsung.
+   - Hindari `scene.traverse` berulang setiap frame jika referensi objek bisa di-cache. Jangan menurunkan resolusi render (*pixel ratio*) secara dinamis.
+4. **Lifecycle & Manajemen Memori (GPU & DOM):**
+   - Setiap aset dinamis (`BufferGeometry`, `Material`, `Texture`, `RenderTarget`) dan model `.glb/.gltf` wajib memiliki jalur `dispose()` / `removeAndDispose` yang tuntas saat dihancurkan/ganti scene.
+   - Setiap `addEventListener`, `ResizeObserver`, atau timer wajib punya pembersihan (`removeEventListener`, `disconnect`, `clearInterval`).
+   - Cache elemen DOM di properti class (jangan panggil `document.getElementById` tiap frame), dan hanya ubah `textContent`/`classList`/`style` saat nilainya benar-benar berubah.
+5. **Logic Integrity, Edge Cases & Control Flow:**
+   - Pastikan *guard clauses* rapi dan tidak memutus alur *cleanup* penting karena *early return*.
+   - Jaga agar pemecahan fungsi tidak memicu *regression* perilaku, kesalahan urutan `async/await` loading aset, atau *race condition* saat inisialisasi PWA.
+6. **Clean Code & Maintainability:**
+   - Hindari duplikasi logika, *dead code*, *unused imports/variables*, dan *magic numbers* (ekstrak ke konstanta `UPPER_SNAKE_CASE`).
+   - **Jangan over-engineer:** ubah hanya yang berdampak nyata; kode yang sudah bersih dan aman tidak perlu ditulis ulang demi variasi gaya.
 
 ---
 
@@ -66,9 +71,16 @@ Aturan selama beku:
 
 ---
 
-## 6. Aturan Kolaborasi Multi-Agent
-- **Sinkronisasi sebelum push:** Selalu jalankan `git pull --rebase origin main` sebelum push agar tidak menimpa kerja agent lain.
-- **Jangan force-push ke `main`** dan jangan menjalankan perintah git destruktif yang menghapus kerja belum di-commit.
-- **Edit terarah:** Hanya ubah file yang relevan dengan tugas yang diminta user; jangan memformat ulang seluruh file atau menghapus fitur yang sudah berjalan.
-- **Keamanan:** Jangan pernah commit secret, token, kunci API, atau file sementara/screenshot debug.
-- **Verifikasi jujur:** Wajib jalankan `npm run build` dan unit test yang relevan (`npm test` untuk perubahan luas) sebelum melapor selesai.
+## 6. Aturan Git & Kolaborasi Multi-Agent (Wajib)
+Alur promosi branch: **`agent/<nama-fitur>` → PR ke `dev` → cek manual pemilik → `test` → `main`**.
+
+1. **Base branch:** Sebelum mulai task baru, selalu buat branch baru dari `origin/dev`:
+   ```bash
+   git fetch origin && git checkout -b agent/<nama-fitur> origin/dev
+   ```
+2. **Isolasi kerja:** Jika ada lebih dari satu agent aktif bersamaan, wajib gunakan `git worktree` di folder terpisah agar tidak saling menimpa file.
+3. **Larangan push langsung:** Dilarang keras push langsung atau force-push ke `dev`, `test`, atau `main`. Jangan jalankan perintah git destruktif (reset, revert massal, hapus kerja belum di-commit) tanpa izin eksplisit pemilik.
+4. **Syarat PR ke `dev`:** Wajib pastikan kedua perintah verifikasi lolos (`npm run build` dan `npm test`) sebelum membuka Pull Request ke `dev`.
+5. **Edit terarah (Scope):** Hanya ubah file yang relevan dengan task. Jangan memformat ulang seluruh file, menghapus fitur yang sudah berjalan, atau mengubah file konfigurasi global tanpa diminta.
+6. **Keamanan:** Jangan pernah commit secret, token, kunci API, atau file sementara/screenshot debug.
+7. **Cleanup:** Setelah PR di-merge ke `dev`, hapus branch agent yang sudah selesai.
