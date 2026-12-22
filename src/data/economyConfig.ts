@@ -131,11 +131,11 @@ export const ECONOMY_CONFIG = {
 
   /** Perlambat kenaikan rating (naik pelan, turun cepat) */
   ratingPacing: {
-    routineGainScale: 0.12, // Aksi rutin (sapu/lampu/layani) naik tipis sekali
-    upgradeGainScale: 0.18, // Upgrade/furnitur jauh lebih lambat dari sebelumnya
+    routineGainScale: 0.08, // Aksi rutin (sapu/lampu/layani) naik tipis sekali
+    upgradeGainScale: 0.12, // Upgrade/furnitur jauh lebih lambat dari sebelumnya
     storyArcGainScale: 0.85, // Sumber utama naik rating: arc cerita selesai
-    cleanlinessGainScale: 0.65,
-    satisfactionGainScale: 0.7,
+    cleanlinessGainScale: 0.45,
+    satisfactionGainScale: 0.5,
     lossScale: 1.0, // Turun tetap cepat / penuh
     emergencyLossScale: 0.5, // Rem darurat: saat rating sudah di zona darurat, turun diperlambat
   },
