@@ -59,6 +59,8 @@ import {
   computeOfflineIncome,
   touchLastSeenTimestamp,
 } from './game/core/retentionRules';
+import { ensureWeeklyChallengeState } from './game/core/weeklyChallengeRules';
+import { renderReturnTargetBlock } from './ui/phone/retentionAuditCard';
 import { ensureLeftLotShippingBin } from './game/sideZone/shippingBinRules';
 import { fulfillCommunityOrder } from './game/sideZone/communityOrderRules';
 import { claimAlbumMilestone, type AlbumMilestoneId } from './story/collectionBook';
@@ -1619,51 +1621,7 @@ class JuraganKosGame {
   }
 
   private ensureWeeklyChallenge(): WeeklyChallengeState {
-    const week = Math.floor((Math.max(1, this.state.day) - 1) / 7) + 1;
-    if (!this.state.weeklyChallenge || this.state.weeklyChallenge.week !== week) {
-      const pool: Array<Omit<WeeklyChallengeState, 'week' | 'progress' | 'claimed'>> = [
-        {
-          kind: 'repair_or_clean',
-          title: 'Juragan Rajin: Perbaiki / Bersihkan 4× minggu ini',
-          target: 4,
-          rewardMoney: 55_000,
-          rewardRating: 0.1,
-          rewardLabel: 'Rp 55.000 + 0,10★',
-        },
-        {
-          kind: 'collect_rent',
-          title: 'Tagih Sewa Tepat Waktu 3× minggu ini',
-          target: 3,
-          rewardMoney: 65_000,
-          rewardRating: 0.12,
-          rewardLabel: 'Rp 65.000 + 0,12★',
-        },
-        {
-          kind: 'resolve_drama',
-          title: 'Mediator Andal: Selesaikan 2 Drama Anak Kos',
-          target: 2,
-          rewardMoney: 75_000,
-          rewardRating: 0.15,
-          rewardLabel: 'Rp 75.000 + 0,15★',
-        },
-        {
-          kind: 'jastip_warung',
-          title: 'Sahabat Malam: Antar 2× Titipan Warung Bu Dewi',
-          target: 2,
-          rewardMoney: 50_000,
-          rewardRating: 0.1,
-          rewardLabel: 'Rp 50.000 + 0,10★',
-        },
-      ];
-      const pick = pool[(week - 1) % pool.length];
-      this.state.weeklyChallenge = {
-        week,
-        ...pick,
-        progress: 0,
-        claimed: false,
-      };
-    }
-    return this.state.weeklyChallenge;
+    return ensureWeeklyChallengeState(this.state);
   }
 
   private recordWeeklyProgress(kind: WeeklyChallengeState['kind'], amount = 1) {
@@ -2274,8 +2232,11 @@ class JuraganKosGame {
     const blocks: string[] = [];
     if (offline.eligible) {
       const bizParts: string[] = [];
-      if (offline.occupiedRooms > 0) bizParts.push(`${offline.occupiedRooms} kamar terisi`);
-      if (offline.hasWarung) bizParts.push('Warung Bu Dewi');
+      if (offline.occupiedRooms > 0) {
+        bizParts.push(
+          `${offline.occupiedRooms} kamar terisi${offline.lateRooms > 0 ? ` (${offline.lateRooms} menunggak ×50%)` : ''}`
+        );
+      }
       if (offline.hasLaundry) bizParts.push('Laundry');
       blocks.push(`
         <div class="dialog-bubble" style="margin-bottom:8px;">
@@ -2292,11 +2253,14 @@ class JuraganKosGame {
         </div>
       `);
     }
+    // P4-52: ringkasan target berikutnya saat pemain kembali bermain.
+    const returnTargetsBlock = renderReturnTargetBlock(this.state);
 
     this.openModal(
       '👋 Selamat datang kembali, Juragan!',
       `
         ${blocks.join('')}
+        ${returnTargetsBlock}
         <div style="display:flex;flex-direction:column;gap:8px;margin-top:6px;">
           <button class="btn-success" id="btn-claim-retention-welcome">✨ Klaim Semua Hadiah</button>
         </div>

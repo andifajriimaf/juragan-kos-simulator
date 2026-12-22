@@ -29,6 +29,8 @@ import { getEndgamePlan } from '../../game/core/endgameGoals.ts';
 import { computeLevelXpProgress, XP_RULE_SHORT } from '../../game/core/levelProgress.ts';
 import { getActiveChapter, ensureStoryProgress } from '../../story/story.ts';
 import { escapeHtml } from '../html.ts';
+import { evaluateWeeklyChallengeLateGame } from '../../game/core/weeklyChallengeRules.ts';
+import { renderRetentionEvalCard } from './retentionAuditCard.ts';
 
 function renderTaskHistory(st: GameState): string {
   const days = buildRecentTaskHistory(st);
@@ -66,6 +68,7 @@ export function renderTasksTab(st: GameState): string {
   const coffee = coffeeRooms(st);
   const chapter = getActiveChapter(st);
   const wc = st.weeklyChallenge;
+  const wcEval = evaluateWeeklyChallengeLateGame(st, wc ?? null);
   const complaints = (st.rooms ?? []).map(r => {
     const t = r.tenant;
     const c = t?.complaint;
@@ -211,12 +214,13 @@ export function renderTasksTab(st: GameState): string {
           ${complaints || 'Tidak ada keluhan aktif.'}<button class="hp-card" data-app="wa">Buka WhatsApp</button></details>
         <details class="hp-card"><summary>Tantangan mingguan</summary>
           ${wc ? `<p>${escapeHtml(wc.title)} · ${wc.progress}/${wc.target}</p>Hadiah · ${escapeHtml(wc.rewardLabel)}
-            ${wc.claimed ? ' · Sudah diklaim' : wc.progress>=wc.target ? '<button id="phone-claim-weekly" class="hp-card">Klaim hadiah</button>' : ' · Selesaikan target dulu'}` : 'Belum ada tantangan aktif.'}</details>
+            ${wc.claimed ? ' · Sudah diklaim' : wc.progress>=wc.target ? '<button id="phone-claim-weekly" class="hp-card">Klaim hadiah</button>' : ' · Selesaikan target dulu'}<br><small>${escapeHtml(wcEval.summary)}</small>` : 'Belum ada tantangan aktif.'}</details>
         ${renderCommunityOrderCard(st)}
         ${renderTaskHistory(st)}
         <details class="hp-card"><summary>Rincian riwayat harian</summary>${history || "Selesaikan satu hari untuk melihat riwayat."}</details>
         ${renderCollectionAlbumCard(st)}
         ${renderEndgameCard(st)}
+        ${renderRetentionEvalCard(st)}
       </div>
     `;
 }
