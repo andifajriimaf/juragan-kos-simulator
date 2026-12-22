@@ -320,6 +320,7 @@ import {
 } from './game/economy/laundryService';
 import { supplyPackCost } from './game/economy/supplyService';
 import { isBuDewiOpenTime, isLaundryOpenTime } from './game/economy/businessHours';
+import { computeKosAttractivenessDelayFactor, getLaundryQueueCapacity } from './game/economy/laundryAudit';
 import { staffGoingHomeWaMessages } from './game/economy/staffHomeWa';
 import { openExportSaveModal, openImportSaveModal } from './ui/modals/saveModals';
 import { sendRentReminderWaAction } from './ui/interactions/rentReminderWa';
@@ -3817,7 +3818,7 @@ class JuraganKosGame {
 
   private spawnLaundryCustomer(silent = false) {
     const laundry = this.ensureLaundry();
-    if (laundry.customers.length >= 3) return;
+    if (laundry.customers.length >= getLaundryQueueCapacity(this.state)) return;
     const usedNames = new Set(laundry.customers.map((c) => c.name));
     const tenantSub = pickTenantLaundrySubscriber(this.state, usedNames);
     const pool = LAUNDRY_CUSTOMER_POOL.filter((p) => !usedNames.has(p.name));
@@ -5164,17 +5165,8 @@ class JuraganKosGame {
   }
 
   private getKosAttractivenessDelayFactor(): number {
-    // Higher rating, clean yard, & upgrades make customers arrive noticeably faster (1.0x down to 0.42x delay)!
-    const ratingNorm = Math.max(0, Math.min(1, (this.state.rating - 2.5) / 2.5));
-    let factor = 1.0 - ratingNorm * 0.36;
-    if (this.state.upgrades.fasad_mewah) factor -= 0.08;
-    if (this.state.upgrades.taman_mewah) factor -= 0.06;
-    if (this.state.upgrades.wifi_pro) factor -= 0.05;
-    if (this.state.hasPetCat) factor -= 0.04;
-    const dirtyTrash = this.state.trashSpots.filter((s) => s.active).length;
-    if (dirtyTrash === 0) factor -= 0.05;
-    else factor += Math.min(0.2, dirtyTrash * 0.05);
-    return Math.max(0.42, Math.min(1.25, factor));
+    // Rumusnya murni di `sideBusinessAudit.ts` (dipakai Laundry, calon penghuni, & evaluasi).
+    return computeKosAttractivenessDelayFactor(this.state);
   }
 
   private tickOjolTimeout() {
