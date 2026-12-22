@@ -1,9 +1,10 @@
-// Simulasi & pengujian balancing ekonomi (P4-55..P4-60).
+// Simulasi & pengujian balancing ekonomi (P4-55..P4-60, A-1..A-10).
 // Model harian deterministik memakai konstanta & rumus produksi game:
 // - Biaya pembangunan (Lantai 2 / Blok B) & renovasi (kasur, fasad, AC) ikut dibayar.
 // - Pertambahan kamar hanya terjadi bila kas pemain cukup (kemampuan keuangan).
 // - Penghuni bisa pindah, kamar kosong, menunggak, dan kabur (deposit jadi pengaman).
 // - Gaya main: boros, hemat, pasif, dan agresif berekspansi.
+// - A-2: opsi `sideBusinesses` melibatkan Laundry, kebun, memancing, & warung.
 // - Laporan ekonomi hari ke-7, 30, 90, 180, 365 untuk tiap tingkat kesulitan.
 
 import type { FurnitureType, RentContractType } from '../../types.ts';
@@ -16,23 +17,20 @@ import {
 import {
   FURNITURE_CATALOG,
   GLOBAL_UPGRADES,
-  LAUNDRY_CLOSE_HOUR,
-  LAUNDRY_OPEN_HOUR,
-  LAUNDRY_WASH_SECONDS,
   computeRoomRent,
 } from '../../data/data.ts';
 import { computeEffectiveRoomRent } from './roomRent.ts';
-import {
-  LAUNDRY_KILAT_ONTIME_TIP,
-  getLaundrySpawnDelayMultiplier,
-  laundryPricePerItem,
-} from './laundryService.ts';
 import { decideRentDay } from './rentDay.ts';
 import { buildRentContractOptions, nextContractBillDay } from './rentContracts.ts';
 import { DAILY_ELEC_PER_AC, DAILY_WATER_PER_OCCUPIED_ROOM } from './greenUtilities.ts';
 import { isBillingDay, kosBillMultiplier, settleBillingCycle } from './dayTick.ts';
-import { SECONDS_PER_IN_GAME_HOUR } from '../core/gameClockTick.ts';
 import { createSeededRandom, type RandomSource } from '../core/rng.ts';
+import {
+  computeSimSideBusinessDailyIncome,
+  type SimSideBusinessOptions,
+} from './sideBusinessDaily.ts';
+
+export { simulateLaundryDay, type LaundryDayInput, type LaundryDayResult } from './laundryDaySim.ts';
 
 export type SimPlayStyle = 'boros' | 'hemat' | 'pasif' | 'agresif';
 export const SIM_PLAY_STYLES: readonly SimPlayStyle[] = ['boros', 'hemat', 'pasif', 'agresif'];
@@ -75,6 +73,8 @@ export interface SimReport {
   readonly totalIncome: number;
   readonly totalExpense: number;
   readonly rentIncome: number;
+  /** A-2: pemasukan usaha sampingan (Laundry, kebun, memancing, warung) bila disimulasikan. */
+  readonly sideIncome: number;
   readonly billsExpense: number;
   readonly dailyOpExpense: number;
   readonly constructionSpend: number;
@@ -125,6 +125,8 @@ export interface EconomySimulationOptions {
   readonly autoDebit?: boolean;
   /** Khusus uji stres tunggakan, bukan asumsi untuk semua pemain. */
   readonly stressArrears?: boolean;
+  /** A-2: ikut simulasikan pendapatan usaha sampingan (opsional; default tidak). */
+  readonly sideBusinesses?: SimSideBusinessOptions;
   readonly seed?: number;
 }
 
@@ -256,6 +258,7 @@ export function simulateEconomy(options: EconomySimulationOptions): EconomySimul
     totalIncome: 0,
     totalExpense: 0,
     rentIncome: 0,
+    sideIncome: 0,
     billsExpense: 0,
     dailyOpExpense: 0,
     constructionSpend: 0,
@@ -454,6 +457,21 @@ export function simulateEconomy(options: EconomySimulationOptions): EconomySimul
       else t.nextBillDay = nextContractBillDay(day, t.contract);
     }
 
+    // 3b) A-2: pendapatan usaha sampingan (Laundry, kebun, memancing, warung) bila diaktifkan.
+    if (options.sideBusinesses) {
+      const levelForDay = typeof options.level === 'function' ? options.level(day) : options.level ?? 1;
+      const side = computeSimSideBusinessDailyIncome(options.sideBusinesses, {
+        rating,
+        level: levelForDay,
+        occupiedRooms: occupied.length,
+      });
+      if (side.total !== 0) {
+        money += side.total;
+        summary.sideIncome += side.total;
+        summary.totalIncome += side.total;
+      }
+    }
+
     // 4) Masa kritis mengikuti morningSurprises, sebelum penghuni baru masuk.
     summary.lowestCash = Math.min(summary.lowestCash, money);
     if (summary.bankruptcyDay === null) {
@@ -521,83 +539,5 @@ export function simulateEconomy(options: EconomySimulationOptions): EconomySimul
     totalMovedOut: summary.tenantsMovedOut,
     totalFled: summary.tenantsFled,
     totalVacantRoomNights: summary.vacantRoomNights,
-  };
-}
-
-export interface LaundryDayInput {
-  readonly rating: number;
-  readonly weather: 'sunny' | 'rain' | 'snow';
-  readonly machineCount: number;
-  /** Upgrade Laundry Mewah: tarif naik (+40%) & pengering lebih cepat (0,75×). */
-  readonly luxuryUpgrade?: boolean;
-}
-
-export interface LaundryDayResult {
-  readonly customersArrived: number;
-  /** Kapasitas mesin: jumlah pelanggan yang benar-benar bisa dilayani hari itu. */
-  readonly capacityCustomers: number;
-  readonly customersServed: number;
-  readonly customersLost: number;
-  readonly clothesWashed: number;
-  readonly revenue: number;
-  readonly supplyCost: number;
-  readonly profit: number;
-}
-
-/**
- * Simulasi keuntungan Laundry satu hari dari pelanggan aktual & kapasitas mesin:
- * - Jam buka 08.00–18.00 (10 jam in-game = 10 × 45 detik nyata).
- * - Pelanggan datang tiap (11–18 dtk, rata 14,5 dtk) × faktor daya tarik kos × cuaca.
- * - Tiap mesin butuh cuci 9 dtk + pengering 5,04 dtk (+2 dtk bongkar-muat); 3 mesin
- *   membatasi jumlah pelanggan yang terlayani, sisanya hilang.
- * - Tarif per pakaian dari `laundryPricePerItem` (Kilat +45%); rata-rata 2,5 pakaian
- *   per pelanggan (1..4 pakaian) & porsi Kilat sesuai cuaca, asumsi selesai tepat waktu.
- * - Modal deterjen+pewangi `laundryCostPerItem` per pakaian.
- */
-export function simulateLaundryDay(input: LaundryDayInput): LaundryDayResult {
-  const openSeconds =
-    (LAUNDRY_CLOSE_HOUR - LAUNDRY_OPEN_HOUR) * SECONDS_PER_IN_GAME_HOUR;
-  const ratingNorm = Math.max(0, Math.min(1, (input.rating - 2.5) / 2.5));
-  const factor = Math.max(0.42, Math.min(1.25, 1.0 - ratingNorm * 0.36));
-  const weatherMult = getLaundrySpawnDelayMultiplier(input.weather);
-  const arrivalInterval = 14.5 * factor * weatherMult;
-  const customersArrived = Math.floor(openSeconds / arrivalInterval);
-
-  const drySeconds =
-    (input.luxuryUpgrade
-      ? LAUNDRY_WASH_SECONDS * 0.75
-      : LAUNDRY_WASH_SECONDS) * 0.56;
-  const handlingSeconds = 2;
-  const cycleSeconds = LAUNDRY_WASH_SECONDS + drySeconds + handlingSeconds;
-  const cyclesPerMachine = Math.floor(openSeconds / cycleSeconds);
-  const capacityCustomers = Math.max(0, input.machineCount) * cyclesPerMachine;
-  const customersServed = Math.min(customersArrived, capacityCustomers);
-  const customersLost = Math.max(0, customersArrived - customersServed);
-
-  const avgClothesPerCustomer = 2.5; // 1..4 pakaian, nilai rata-rata
-  const clothesWashed = Math.round(customersServed * avgClothesPerCustomer);
-
-  const luxury = Boolean(input.luxuryUpgrade);
-  const kilatChance = input.weather === 'rain' ? 0.45 : 0.3;
-  const regularPrice = laundryPricePerItem(luxury, 'reguler');
-  const kilatPrice = laundryPricePerItem(luxury, 'kilat');
-  const weightedPrice = Math.round(
-    (1 - kilatChance) * regularPrice + kilatChance * kilatPrice
-  );
-  const kilatCustomers = Math.round(customersServed * kilatChance);
-  const revenue = clothesWashed * weightedPrice + kilatCustomers * LAUNDRY_KILAT_ONTIME_TIP;
-  const supplyCost = Math.round(
-    clothesWashed * ECONOMY_CONFIG.sideBusiness.laundryCostPerItem
-  );
-
-  return {
-    customersArrived,
-    capacityCustomers,
-    customersServed,
-    customersLost,
-    clothesWashed,
-    revenue,
-    supplyCost,
-    profit: revenue - supplyCost,
   };
 }

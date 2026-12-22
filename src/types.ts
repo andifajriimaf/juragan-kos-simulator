@@ -192,7 +192,7 @@ export interface PendingRentNegotiation {
 export type RentContractType = 'monthly' | 'quarterly' | 'weekly';
 
 /** Target investasi akhir permainan yang opsional (berbiaya besar untuk kas berlebih). */
-export type LateGameInvestmentGoalId = 'reksa_kos' | 'dana_renovasi_megah';
+export type LateGameInvestmentGoalId = 'reksa_kos' | 'dana_renovasi_megah' | 'dana_abadi_koskita';
 
 /** P4-03: fokus target aktivitas harian pilihan pemain sesuai strategi. */
 export type DailyTaskFocusId = 'seimbang' | 'bersih' | 'sosial';

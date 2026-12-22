@@ -7,6 +7,11 @@ import type { BankTransaction, GameState } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
 import { escapeHtml } from '../html.ts';
 import { getCalendarDate } from './calendarTab.ts';
+import {
+  renderCashFlowForecastCard,
+  renderEconomyBalanceAuditCard,
+  renderInvestmentPaybackCard,
+} from './economyBalanceCards.ts';
 
 const DAYS_PER_MONTH = 30;
 const TREND_MONTHS = 6;
@@ -146,7 +151,10 @@ export function renderFinanceBody(st: GameState): string {
         <div class="bill-card fin-card">
           <div class="fin-card-title">Rincian ${month.monthName} ${month.year}</div>
           ${breakdown}
-        </div>`;
+        </div>
+        ${renderCashFlowForecastCard(st)}
+        ${renderInvestmentPaybackCard(st)}
+        ${renderEconomyBalanceAuditCard(st)}`;
 }
 
 /** HTML layar Keuangan: ringkasan bulan ini, grafik arus kas, dan rincian kategori. */
