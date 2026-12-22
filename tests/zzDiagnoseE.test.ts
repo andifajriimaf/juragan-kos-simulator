@@ -292,12 +292,16 @@ test('DIAG-SUITE: cari nama tes yang gagal di seluruh suite', () => {
   const files = readdirSync('tests')
     .filter((f) => f.endsWith('.test.ts') && f !== 'zzDiagnoseE.test.ts')
     .map((f) => `tests/${f}`);
-  const res = spawnSync(process.execPath, ['--experimental-strip-types', '--test', ...files], {
+  const env: Record<string, string | undefined> = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
+  const res = spawnSync(process.execPath, ['--experimental-strip-types', '--test', '--test-reporter=tap', ...files], {
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
+    env,
   });
   const out = `${res.stdout ?? ''}\n${res.stderr ?? ''}`;
   const notOk = out.split('\n').filter((l) => /^not ok /.test(l));
   console.error(`[DIAG-SUITE] exit=${res.status} files=${files.length} notok=${notOk.length}`);
   for (const line of notOk) console.error(`[DIAG-SUITE] ${line.slice(0, 200)}`);
+  console.error(`[DIAG-SUITE] tail="${out.slice(-260).replace(/\s+/g, ' ')}"`);
 });
