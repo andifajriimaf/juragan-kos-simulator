@@ -1,5 +1,7 @@
 // npm run test:e2e -- --benchmark [--soak-minutes=30]
 // Instrument only this local Vite server. No global game handle in production.
+// E-37/E-38: setelah soak, sampel heap/geometri/tekstur & delta frame dianalisis
+// di halaman memakai modul murni `soakAudit.ts` & `fpsStability.ts`.
 import { createServer } from 'vite';
 import assert from 'node:assert/strict';
 
@@ -23,8 +25,19 @@ async function prepare() {
   game.isMobileDevice = true;
   game.applyGraphicsPreset('hemat', false);
   window.framesDrawn = 0;
+  window.__fpsProbe = null;
   const render = game.renderScene.bind(game);
-  game.renderScene = () => { render(); window.framesDrawn++; };
+  game.renderScene = () => {
+    render();
+    window.framesDrawn++;
+    const probe = window.__fpsProbe;
+    if (probe) {
+      const now = performance.now();
+      const dt = now - probe.last;
+      probe.last = now;
+      if (dt > 0 && dt <= 10000 && probe.deltas.length < 4000) probe.deltas.push(dt);
+    }
+  };
   return game.state.rooms.filter(room => room.tenant).length;
 }
 
@@ -32,12 +45,24 @@ async function sample(cdp, cycle) {
   await cdp.send('HeapProfiler.collectGarbage');
   const { usedSize } = await cdp.send('Runtime.getHeapUsage');
   const stats = await cdp.eval(`(async () => {
+    window.__fpsProbe = { last: performance.now(), deltas: [] };
     const start = performance.now(), before = framesDrawn;
     await new Promise(resolve => setTimeout(resolve, 3000));
-    return { frames: framesDrawn - before, ms: performance.now() - start, ...qaGame.renderer.info.memory };
+    const probe = window.__fpsProbe;
+    window.__fpsProbe = null;
+    return { frames: framesDrawn - before, ms: performance.now() - start, ...qaGame.renderer.info.memory, deltas: probe ? probe.deltas : [] };
   })()`);
   assert.ok(stats.frames > 0, 'Render berhenti');
-  console.log({ cycle, fps: +(1000 * stats.frames / stats.ms).toFixed(2), heapMiB: +(usedSize / 1048576).toFixed(1), ...stats });
+  const fps = +(1000 * stats.frames / stats.ms).toFixed(2);
+  const { deltas, ...renderMemory } = stats;
+  console.log({ cycle, fps, heapMiB: +(usedSize / 1048576).toFixed(1), ...renderMemory });
+  return {
+    fps,
+    heapMb: usedSize / 1048576,
+    geometries: Number(renderMemory.geometries) || 0,
+    textures: Number(renderMemory.textures) || 0,
+    deltas: Array.isArray(deltas) ? deltas : [],
+  };
 }
 
 export async function benchmark(cdp) {
@@ -63,6 +88,23 @@ export async function benchmark(cdp) {
     assert.equal(result, 12);
     console.log('12 penghuni + 2 GLB OK');
     await cdp.waitFor('framesDrawn > 1', 'render kos', 60000);
+    const startedAt = Date.now();
+    const soakSamples = [];
+    const frameDeltas = [];
+    const pushSample = (payload, includeFrames) => {
+      soakSamples.push({
+        elapsedMin: +((Date.now() - startedAt) / 60000).toFixed(3),
+        heapMb: +payload.heapMb.toFixed(2),
+        geometries: payload.geometries,
+        textures: payload.textures,
+        fps: payload.fps,
+      });
+      if (includeFrames) {
+        for (const d of payload.deltas) {
+          if (frameDeltas.length < 20000) frameDeltas.push(d);
+        }
+      }
+    };
     const deadline = Date.now() + minutes * 60000;
     for (let cycle = 1; cycle <= 2 || Date.now() < deadline; cycle++) {
       for (const zone of ['market', 'left_lot', 'kos']) {
@@ -75,7 +117,7 @@ export async function benchmark(cdp) {
         qaGame.maybeDisposeIdleSideZones(6);
         return !qaGame.leftLotZone && !qaGame.marketZone;
       })()`), 'Zona belum dilepas');
-      await sample(cdp, cycle);
+      pushSample(await sample(cdp, cycle), true);
     }
     await cdp.eval(`window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))`);
     const paused = await cdp.eval('framesDrawn');
@@ -87,9 +129,29 @@ export async function benchmark(cdp) {
     await cdp.waitFor('qaGame.contextLost', 'context lost');
     await cdp.eval('ext.restoreContext()');
     await cdp.waitFor('!qaGame.contextLost', 'context restored', 60000);
-    await sample(cdp, 'restored');
+    pushSample(await sample(cdp, 'restored'), false);
     await cdp.eval('clearInterval(dismissMilestones)');
     assert.equal(await cdp.eval('qaGame.renderer.getContext().getError()'), 0);
+
+    // E-37: analisis kebocoran memori dari seluruh sampel soak (30–60 menit).
+    const soak = await cdp.eval(`(async () => {
+      const mod = await import('/src/game/core/soakAudit.ts');
+      return mod.analyzeSoakSamples(${JSON.stringify(soakSamples)});
+    })()`);
+    console.log('🧠', soak.summary);
+    console.log('   ', soak.advice);
+    for (const issue of soak.issues) console.error('   ⚠', issue);
+    assert.equal(soak.leaked, false, 'Dugaan kebocoran memori: ' + soak.issues.join('; '));
+
+    // E-38: analisis stabilitas FPS (rata-rata, 1% low, p95, jank) dari delta frame.
+    const fps = await cdp.eval(`(async () => {
+      const mod = await import('/src/game/core/fpsStability.ts');
+      return mod.analyzeFrameTimes(${JSON.stringify(frameDeltas)});
+    })()`);
+    console.log('🎮', fps.summary);
+    console.log('   ', fps.advice);
+    for (const issue of fps.issues) console.warn('   ⚠', issue);
+    assert.ok(fps.frames > 0, 'Sampel delta frame kosong');
   } finally {
     await server.close();
   }
