@@ -51,6 +51,7 @@ export interface HudBindingsHost {
 /** Binding tombol HUD utama: HP, kamera, foto, tidur, lari, pause, bar laundry. */
 export function bindMainHudButtons(host: HudBindingsHost): void {
   document.getElementById('btn-phone')!.addEventListener('click', () => {
+    if (host.pakRtIntroLocked) return;
     sfx.playClick();
     host.openPhone();
   });
@@ -75,6 +76,7 @@ export function bindMainHudButtons(host: HudBindingsHost): void {
   });
 
   document.getElementById('btn-hud-show')?.addEventListener('click', () => {
+    if (host.pakRtIntroLocked) return;
     sfx.playClick();
     setHudMode('lengkap', localStorage);
     applyHudModeToBody('lengkap', document.body.classList);
@@ -82,11 +84,13 @@ export function bindMainHudButtons(host: HudBindingsHost): void {
   });
 
   document.getElementById('btn-cam-menu')?.addEventListener('click', () => {
+    if (host.pakRtIntroLocked) return;
     sfx.playClick();
     host.setCameraPanelOpen(!host.cameraPanelOpen);
   });
 
   document.getElementById('btn-cam')!.addEventListener('click', () => {
+    if (host.pakRtIntroLocked) return;
     sfx.playClick();
     const mode = host.toggleCameraMode();
     host.toast(mode === 'isometric' ? 'Kamera: Diorama Isometrik' : 'Kamera: Third-Person Dekat');

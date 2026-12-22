@@ -158,3 +158,27 @@ test('prompt interaksi & target info baru muncul setelah cutscene intro Pak RT s
   const main = readFileSync(resolve('src/main.ts'), 'utf8');
   assert.ok(main.includes('get pakRtIntroLocked() { return self.pakRtIntroLocked; },'));
 });
+
+test('semua tombol HUD terkunci selama cutscene intro Pak RT (hanya tombol Lewati yang aktif)', () => {
+  const css = readFileSync(resolve('src/style.css'), 'utf8');
+  const lockBlock = css.match(/body\.cutscene-locked #hud-topbar,[\s\S]*?pointer-events:\s*none\s*!important;/);
+  assert.ok(lockBlock, 'blok kunci HUD cutscene harus ada');
+  for (const sel of ['#btn-phone', '#hud-dock', '#hud-topbar', '#hud-left-stack', '#btn-hud-show']) {
+    assert.ok(lockBlock[0].includes(sel), `${sel} harus terkunci selama cutscene intro`);
+  }
+  assert.match(
+    css,
+    /body\.cutscene-locked\s+#hud-notif-history,\s*body\.cutscene-locked\s+#hud-notif-history-panel\s*\{\s*display:\s*none\s*!important;/,
+    'tombol riwayat notifikasi harus tersembunyi selama cutscene intro'
+  );
+
+  const hudBindings = readFileSync(resolve('src/ui/hudButtonBindings.ts'), 'utf8');
+  const phoneBlock = hudBindings.match(/getElementById\('btn-phone'\)!\.addEventListener[\s\S]*?\}\);/);
+  assert.ok(phoneBlock && phoneBlock[0].includes('if (host.pakRtIntroLocked) return;'), 'klik HP Juragan harus diblokir saat intro');
+  const camMenuBlock = hudBindings.match(/getElementById\('btn-cam-menu'\)\?\.addEventListener[\s\S]*?\}\);/);
+  assert.ok(camMenuBlock && camMenuBlock[0].includes('if (host.pakRtIntroLocked) return;'), 'tombol Kamera harus diblokir saat intro');
+
+  const main = readFileSync(resolve('src/main.ts'), 'utf8');
+  const histBlock = main.match(/private toggleNotifHistoryPanel\(nowMs: number\) \{[\s\S]*?\n  \}/);
+  assert.ok(histBlock && histBlock[0].includes('this.pakRtIntroLocked'), 'panel riwayat notifikasi harus diblokir saat intro');
+});

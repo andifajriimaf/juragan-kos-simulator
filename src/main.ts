@@ -1522,6 +1522,7 @@ class JuraganKosGame {
   }
 
   private toggleNotifHistoryPanel(nowMs: number) {
+    if (this.pakRtIntroLocked || document.getElementById('hud-tour-backdrop')) return;
     const panel = this._notifHistoryPanel;
     if (!panel) return;
     const wasHidden = panel.classList.contains('hidden');

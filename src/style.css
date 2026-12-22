@@ -7898,8 +7898,8 @@ body.reduce-motion .phone-device.phone-rot-to-port {
   transition: box-shadow 0.2s ease;
 }
 /* Selama Panduan Awal, HUD hanya disorot. Tombol baru boleh dipakai setelah semua step selesai. */
-body.hud-tour-active :is(#hud-topbar, #hud-left-stack, #hud-right-stack, #hud-dock, #camera-panel, #btn-phone, #btn-hud-show, #touch-sprint-btn, #touch-interact-btn, #hud-target-info),
-body.hud-tour-active :is(#hud-topbar, #hud-left-stack, #hud-right-stack, #hud-dock, #camera-panel, #btn-phone, #btn-hud-show, #touch-sprint-btn, #touch-interact-btn, #hud-target-info) * {
+body.hud-tour-active :is(#hud-topbar, #hud-left-stack, #hud-right-stack, #hud-dock, #camera-panel, #btn-phone, #btn-hud-show, #hud-notif-history, #hud-notif-history-panel, #touch-sprint-btn, #touch-interact-btn, #hud-target-info),
+body.hud-tour-active :is(#hud-topbar, #hud-left-stack, #hud-right-stack, #hud-dock, #camera-panel, #btn-phone, #btn-hud-show, #hud-notif-history, #hud-notif-history-panel, #touch-sprint-btn, #touch-interact-btn, #hud-target-info) * {
   pointer-events: none !important;
 }
 #hud-tour-backdrop {
@@ -8915,12 +8915,22 @@ body.cutscene-locked #modal-close {
   display: none !important;
 }
 body.cutscene-locked #hud-topbar,
+body.cutscene-locked #hud-left-stack,
+body.cutscene-locked #hud-right-stack,
 body.cutscene-locked #hud-objective,
 body.cutscene-locked #hud-dock,
+body.cutscene-locked #camera-panel,
+body.cutscene-locked #btn-phone,
+body.cutscene-locked #btn-hud-show,
 body.cutscene-locked #touch-controls,
 body.cutscene-locked #interact-prompt {
   pointer-events: none !important;
   opacity: 0.55;
+}
+/* Tombol riwayat notifikasi dinamis disembunyikan selama cutscene intro. */
+body.cutscene-locked #hud-notif-history,
+body.cutscene-locked #hud-notif-history-panel {
+  display: none !important;
 }
 /* Prompt interaksi & label target baru muncul setelah dialog intro Pak RT selesai */
 body.cutscene-locked #interact-prompt,
