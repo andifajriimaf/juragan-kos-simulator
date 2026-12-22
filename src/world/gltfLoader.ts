@@ -29,12 +29,6 @@ export function createGltfLoader(): GLTFLoader {
     );
   };
 
-  const origLoadAsync = loader.loadAsync.bind(loader);
-  loader.loadAsync = async (url, onProgress) => {
-    const gltf = await origLoadAsync(url, onProgress);
-    polishGltfMaterials(gltf.scene);
-    return gltf;
-  };
-
+  // Three.Loader.loadAsync already delegates to the wrapped load above.
   return loader;
 }

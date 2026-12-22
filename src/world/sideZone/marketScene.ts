@@ -1521,7 +1521,7 @@ export class MarketZone {
     if (!this.vehicleHost) {
       this.vehicleHost = {
         isMobileGpu: this.isMobileGpu,
-        mat: (color, roughness, map) => new THREE.MeshStandardMaterial({ color, roughness, map }),
+        mat: (color, roughness, map) => new THREE.MeshStandardMaterial({ color, roughness, map: map ?? null }),
         addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
           this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
       };
