@@ -24,6 +24,7 @@ import { getCollectionBookSummary } from '../../story/collectionBook.ts';
 import { activePin, coffeeRooms, taskStep, rewardForLevel } from '../../game/core/questAgenda.ts';
 import { evaluateChapterEffort } from '../../game/core/chapterDifficulty.ts';
 import { findChapterBlockers } from '../../game/core/missionBlockers.ts';
+import { isMissionDone } from '../../game/core/missionProgress.ts';
 import { getEndgamePlan } from '../../game/core/endgameGoals.ts';
 import { computeLevelXpProgress, XP_RULE_SHORT } from '../../game/core/levelProgress.ts';
 import { getActiveChapter, ensureStoryProgress } from '../../story/story.ts';
@@ -194,7 +195,7 @@ export function renderTasksTab(st: GameState): string {
         <details class="hp-card"><summary>Cerita utama</summary>
         ${chapter ? `<h4>Bab ${chapter.id} · ${escapeHtml(chapter.title)}</h4>
           <p>${escapeHtml(chapter.objectiveLabel)}</p>
-          ${chapter.missions.map(m=>`<p>${m.isDone(st)?'✓':'○'} ${escapeHtml(m.label)} · ${escapeHtml(m.progressText(st))}</p>`).join('')}
+          ${chapter.missions.map(m=>`<p>${isMissionDone(st,m)?'✓':'○'} ${escapeHtml(m.label)} · ${escapeHtml(m.progressText(st))}</p>`).join('')}
           Hadiah bab · ${formatRp(chapter.rewardMoney)} · +${chapter.rewardRating}★
           ${(() => {
             const effort = evaluateChapterEffort(chapter);
