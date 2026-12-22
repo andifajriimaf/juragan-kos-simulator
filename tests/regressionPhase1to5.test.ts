@@ -120,6 +120,11 @@ function buildFullFeatureState(): GameState {
   const sp = ensureStoryProgress(st);
   sp.prologueSeen = true;
   sp.claimedChapters = [1, 2, 3];
+  // Stok deterjen menipis + riwayat setoran awal agar kartu rekomendasi & rincian uang ikut teruji.
+  if (st.risk) st.risk.laundrySupplies = 4;
+  st.bankHistory = [
+    { id: 'tx_regresi_awal', day: 1, title: 'Modal Awal', amount: st.money, category: 'lainnya' },
+  ];
   return st;
 }
 
