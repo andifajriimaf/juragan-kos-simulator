@@ -27,6 +27,7 @@ import {
   evaluateOfflineRoomRate,
 } from '../src/game/core/retentionAudit.ts';
 import {
+  LOGIN_REWARD_MAX_VS_OP_COST,
   evaluateDailyLoginRewards,
   evaluateLoginRewardProgression,
 } from '../src/game/core/loginRewardAudit.ts';
@@ -215,7 +216,8 @@ test('P4-50: evaluasi hadiah login 7 hari (total, rata-rata, kurva, & biaya oper
   assert.equal(ev.totalReputation, 9);
   assert.equal(ev.totalRating, 0.05);
   assert.equal(ev.weeklyOpCost, ECONOMY_CONFIG.monthlyBills.dailyMinorOpCost * 7);
-  assert.equal(ev.moneyVsOpCost, 4.86);
+  assert.equal(ev.moneyVsOpCost, Math.round((ev.totalMoney / ev.weeklyOpCost) * 100) / 100);
+  assert.ok(ev.moneyVsOpCost <= LOGIN_REWARD_MAX_VS_OP_COST);
   assert.equal(ev.verdict, 'wajar');
   assert.match(ev.summary, /510\.000/);
   assert.match(ev.summary, /72\.857/);

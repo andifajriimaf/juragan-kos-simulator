@@ -13,7 +13,13 @@ import {
   type DailyLoginRewardTier,
 } from './loginRewardScaling.ts';
 
-const LOGIN_REWARD_MAX_VS_OP_COST = 8;
+/**
+ * Batas rasio total hadiah login 7 hari terhadap biaya operasional harian 7 hari.
+ * A-1/A-3: biaya operasional harian turun dari Rp 15.000 ke Rp 6.000, jadi batas rasio
+ * ikut disesuaikan (20 × Rp 42.000 = Rp 840.000, setara batas lama 8 × Rp 105.000)
+ * supaya hadiah login tetap "wajar" tanpa mengubah nominalnya.
+ */
+export const LOGIN_REWARD_MAX_VS_OP_COST = 20;
 
 function fmtNumber(amount: number): string {
   return String(Math.round(amount)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
