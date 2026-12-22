@@ -1,6 +1,8 @@
 // TEMPORARY DIAGNOSTIC (akan dihapus): jalankan ulang skenario tes regresi E-40
 // dan cetak HANYA masalah (exception/NaN/aset gagal) ke stderr agar muat di tail log CI.
 import { test } from 'node:test';
+import { spawnSync } from 'node:child_process';
+import { readdirSync } from 'node:fs';
 import type { GameState } from '../src/types.ts';
 import { createDefaultUpgrades, createInitialState, migrateSave } from '../src/game/save/saveState.ts';
 import { SAVE_KEY } from '../src/game/save/saveBackup.ts';
@@ -284,4 +286,18 @@ test('DIAG E-40 (sementara)', () => {
 
   console.error(`[DIAG-E] PROBLEM_COUNT=${problems.length}`);
   for (const p of problems) console.error(`[DIAG-E] ${p}`);
+});
+
+test('DIAG-SUITE: cari nama tes yang gagal di seluruh suite', () => {
+  const files = readdirSync('tests')
+    .filter((f) => f.endsWith('.test.ts') && f !== 'zzDiagnoseE.test.ts')
+    .map((f) => `tests/${f}`);
+  const res = spawnSync(process.execPath, ['--experimental-strip-types', '--test', ...files], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  const out = `${res.stdout ?? ''}\n${res.stderr ?? ''}`;
+  const notOk = out.split('\n').filter((l) => /^not ok /.test(l));
+  console.error(`[DIAG-SUITE] exit=${res.status} files=${files.length} notok=${notOk.length}`);
+  for (const line of notOk) console.error(`[DIAG-SUITE] ${line.slice(0, 200)}`);
 });
