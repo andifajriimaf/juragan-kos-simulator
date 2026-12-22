@@ -391,11 +391,12 @@ async function run() {
     }
 
     // Jangan membatalkan pemuatan model/tekstur dengan berpindah halaman di tengah proses.
-    const pendingAssets = new Set();
+    // URL tiap permintaan ikut disimpan supaya pesan error menyebut aset mana yang menggantung.
+    const pendingAssets = new Map();
     let lastAssetEvent = Date.now();
     cdp.on('Network.requestWillBeSent', ({ requestId, request }) => {
       if (/^blob:|\.(glb|gltf|webp|png|jpe?g)(?:[?#]|$)/i.test(request.url)) {
-        pendingAssets.add(requestId);
+        pendingAssets.set(requestId, request.url);
         lastAssetEvent = Date.now();
       }
     });
@@ -405,11 +406,27 @@ async function run() {
     cdp.on('Network.loadingFinished', finished);
     cdp.on('Network.loadingFailed', finished);
     const waitForAssets = async () => {
-      const deadline = Date.now() + 45000;
+      // Batas waktu dihitung dari aktivitas aset terakhir, bukan dari awal menunggu: antrean
+      // GLB (maks 2 bersamaan, tiap slot dilepas lewat rAF) bisa lama di runner CI yang
+      // lambat. Selama aset terus selesai dimuat, tunggu terus; menyerah hanya bila macet
+      // 45 dtk tanpa aktivitas atau total sudah 120 dtk.
+      const stallLimitMs = 45_000;
+      const hardLimitMs = 120_000;
+      const startedAt = Date.now();
+      let nextLogAt = startedAt + 10_000;
       // Beri GLTFLoader kesempatan membuat tekstur blob setelah file GLB diterima.
       await cdp.eval('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))');
       while (pendingAssets.size || Date.now() - lastAssetEvent < 1500) {
-        if (Date.now() >= deadline) throw new Error('Aset 3D belum stabil, tersisa ' + pendingAssets.size);
+        const now = Date.now();
+        if (pendingAssets.size && now >= nextLogAt) {
+          nextLogAt = now + 10_000;
+          const sample = [...pendingAssets.values()].slice(0, 3).join(', ');
+          console.log(`      ⏳ Menunggu aset 3D (${pendingAssets.size} tersisa: ${sample})...`);
+        }
+        if (now - lastAssetEvent >= stallLimitMs || now - startedAt >= hardLimitMs) {
+          const stuck = [...pendingAssets.values()].slice(0, 3).join(', ');
+          throw new Error('Aset 3D belum stabil, tersisa ' + pendingAssets.size + (stuck ? ' (' + stuck + ')' : ''));
+        }
         await sleep(150);
       }
     };
