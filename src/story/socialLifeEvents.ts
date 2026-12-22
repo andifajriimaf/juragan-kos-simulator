@@ -180,7 +180,7 @@ export function getVillageNpcDisplayName(npcId: VillageNpcId): string {
 export interface AlumniGiftEventResult {
   readonly triggered: boolean;
   readonly alumniName?: string;
-  readonly kind?: 'tip_money' | 'rare_seeds' | 'five_star_review';
+  readonly kind?: 'tip_money' | 'rare_seeds' | 'five_star_review' | 'kunjungan_alumni';
   readonly waMessage?: string;
   readonly moneyDelta?: number;
   readonly ratingDelta?: number;
@@ -225,7 +225,7 @@ export function tryTriggerAlumniGiftEvent(
       summaryLine: `🎓 Alumni ${alumni.name} kirim kabar sukses & oleh-oleh ${formatRp(tip)} via WA!`,
     };
   }
-  if (roll < 0.68) {
+  if (roll < 0.62) {
     const seedCropId = ALUMNI_SEED_POOL[Math.floor(rng() * ALUMNI_SEED_POOL.length) % ALUMNI_SEED_POOL.length];
     const seedQty = 3;
     if (!state.leftLotGarden) {
@@ -243,14 +243,26 @@ export function tryTriggerAlumniGiftEvent(
       summaryLine: `🎓 Alumni ${alumni.name} kirim oleh-oleh ${seedQty}× bibit ${seedCropId} untuk Kebun KosKita!`,
     };
   }
-  const ratingDelta = 0.12;
+  if (roll < 0.86) {
+    const ratingDelta = 0.12;
+    return {
+      triggered: true,
+      alumniName: alumni.name,
+      kind: 'five_star_review',
+      ratingDelta,
+      waMessage: `Halo Juragan! ${alumni.name} (eks Kamar ${alumni.roomId}) baru tulis testimoni ★★★★★ buat KosKita di forum anak rantau — banyak yang nanya kamar kosong tuh!`,
+      summaryLine: `🎓 Alumni ${alumni.name} tulis testimoni ★★★★★ untuk KosKita (Rating +${ratingDelta.toFixed(2)}★)!`,
+    };
+  }
+  // C-30: alumni datang berkunjung & bantu jaga suasana kos.
+  const visitRating = 0.08;
   return {
     triggered: true,
     alumniName: alumni.name,
-    kind: 'five_star_review',
-    ratingDelta,
-    waMessage: `Halo Juragan! ${alumni.name} (eks Kamar ${alumni.roomId}) baru tulis testimoni ★★★★★ buat KosKita di forum anak rantau — banyak yang nanya kamar kosong tuh!`,
-    summaryLine: `🎓 Alumni ${alumni.name} tulis testimoni ★★★★★ untuk KosKita (Rating +${ratingDelta.toFixed(2)}★)!`,
+    kind: 'kunjungan_alumni',
+    ratingDelta: visitRating,
+    waMessage: `Halo Juragan! Ini ${alumni.name} (eks Kamar ${alumni.roomId}). Aku lagi mampir ke sekitar kos, boleh singgah sebentar cerita-cerita sama anak kos yang baru?`,
+    summaryLine: `🎓 Alumni ${alumni.name} mampir berkunjung ke KosKita & berbagi cerita (Rating +${visitRating.toFixed(2)}★)!`,
   };
 }
 

@@ -12,13 +12,25 @@ import type { GameState, RoomState } from '../../types.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
 import { evaluateAllNeighborPairs } from './neighborChemistry.ts';
 
-export type DramaKindId = 'musik_malam' | 'teras_berantakan' | 'jemuran_hilang' | 'masak_bareng';
+export type DramaKindId =
+  | 'musik_malam'
+  | 'rebutan_kamar_mandi'
+  | 'parkir_motor'
+  | 'teras_berantakan'
+  | 'jemuran_hilang'
+  | 'masak_bareng'
+  | 'piring_numpuk'
+  | 'antre_jemuran';
 
 export const DRAMA_KINDS: readonly DramaKindId[] = [
   'musik_malam',
+  'rebutan_kamar_mandi',
+  'parkir_motor',
   'teras_berantakan',
   'jemuran_hilang',
   'masak_bareng',
+  'piring_numpuk',
+  'antre_jemuran',
 ];
 
 /** Peluang dasar drama setelah masa jeda (dulu 0.65 datar). */
@@ -138,6 +150,26 @@ export function weightDramaKind(
     case 'masak_bareng':
       if (relation === 'harmony') weight += 1.5;
       if (noisy || messy) weight *= 0.6;
+      break;
+    case 'parkir_motor':
+      if (noisy) weight += 0.8;
+      if (relation === 'clash') weight += 0.9;
+      if (traits.includes('rapi')) weight += 0.4;
+      break;
+    case 'piring_numpuk':
+      if (messy) weight += 1.1;
+      if (traits.includes('rapi')) weight += 0.6;
+      if (relation === 'clash') weight += 0.3;
+      break;
+    case 'antre_jemuran':
+      if (messy) weight += 0.5;
+      if (traits.includes('rapi')) weight += 0.7;
+      if (relation === 'clash') weight += 0.5;
+      break;
+    case 'rebutan_kamar_mandi':
+      if (relation === 'clash') weight += 0.9;
+      if (noisy) weight += 0.4;
+      if (traits.includes('rapi')) weight += 0.3;
       break;
   }
   return Math.max(0.2, weight);

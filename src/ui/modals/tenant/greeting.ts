@@ -6,6 +6,12 @@ import {
 } from '../../../game/economy/rentContracts.ts';
 import { TRAIT_LABELS } from '../../../story/traits.ts';
 import { describeTenantLoyaltyLine } from '../../../game/tenant/tenantLoyalty.ts';
+import { describeTenantRoutine } from '../../../game/tenant/tenantPersonality.ts';
+import {
+  describeTenantMemoryLine,
+  evaluateTenantStayReasons,
+} from '../../../game/tenant/tenantMemory.ts';
+import { getTenantNegotiationInsight } from '../../../game/tenant/tenantSocialAudit.ts';
 import type { Tenant } from './context.ts';
 
 /** Kalimat pembuka penghuni dan baris info kamar (sewa, sifat, kepuasan, aktivitas). */
@@ -48,5 +54,24 @@ export function tenantGreeting(st: GameState, room: RoomState, t: Tenant, rent: 
   let metaHtml = `<b>Kamar ${room.id}</b> &bull; Sewa <b>${formatRupiah(rent)}/${periodText}</b>${partialNote} &bull; Sifat: <b style="color:${traitInfo.color};">${traitInfo.label}</b> &bull; Kepuasan: <b>${sat}%</b> &bull; ${actText}`;
   // P4-29: loyalitas penghuni (dari kepuasan, lama tinggal, hubungan & keputusan Juragan).
   metaHtml += `<br/><b style="color:#0f766e;">${describeTenantLoyaltyLine(st, room.id, t)}</b>`;
+  // C-22: rutinitas harian mengikuti profesi & sifat penghuni.
+  metaHtml += `<br/><span style="font-size:10px;color:#475569;">${describeTenantRoutine(t)}</span>`;
+  // C-25: ingatan penghuni terhadap keputusan Juragan (bila pernah ada).
+  const memoryLine = describeTenantMemoryLine(st, room.id, t.name);
+  if (memoryLine) {
+    metaHtml += `<br/><span style="font-size:10px;color:#7c3aed;">${memoryLine}</span>`;
+  }
+  // C-26: alasan penghuni bertahan/ragu/ingin pindah.
+  const stayRow = evaluateTenantStayReasons(st, room.id).rows[0];
+  if (stayRow) {
+    metaHtml += `<br/><span style="font-size:10px;color:${stayRow.verdict === 'betah' ? '#15803d' : stayRow.verdict === 'ragu' ? '#b45309' : '#b91c1c'};">🏠 ${stayRow.summary} ${stayRow.factors.slice(0, 2).join(' · ')}</span>`;
+  }
+  // C-27: wawasan negosiasi & perpanjangan kontrak (tampil saat negosiasi / menunggak).
+  if (t.rentNegotiation || t.rentStatus === 'late') {
+    const nego = getTenantNegotiationInsight(st, room.id);
+    if (nego) {
+      metaHtml += `<br/><span style="font-size:10px;color:#0f766e;">${nego.line}</span>`;
+    }
+  }
   return { text, metaHtml };
 }
