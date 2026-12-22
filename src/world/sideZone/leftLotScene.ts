@@ -16,7 +16,6 @@ import { makeCanvasTexture, tagInteractable } from '../kosUtils';
 import { makeGrassTexture, makeRoofTexture, makeWallTexture, makeWoodTexture } from '../stylized';
 import type { GraphicsPresetId } from '../../game/core/graphicsPreset';
 import { applyGraphicsPresetToScene } from './sideZonePerf';
-import { buildGangGate } from './gangGate';
 import { disposeObject3D } from '../disposeObject';
 import { GardenPlotBuilder } from './gardenPlotBuilder';
 import { FishingPondBuilder, getDockWalkableY, type FishingAnimPhase } from './fishingPondBuilder';
@@ -168,7 +167,6 @@ export class LeftLotZone {
     this.buildGroundAndVillagePath(plasterTex);
     this.buildEmptyLotFenceAndSign();
     this.buildReturnPortal();
-    this.buildMarketGate();
     this.buildRoofSnowCaps();
     this.buildPerimeterTrees();
     this.buildLotNatureDetails(plasterTex);
@@ -407,32 +405,6 @@ export class LeftLotZone {
     const signRoofBack = this.addBox(2.26, 0.08, 0.42, 0, 1.9, -0.17, this.roofMat, signGroup, true, true);
     signRoofBack.rotation.x = -0.28;
     this.scene.add(signGroup);
-  }
-
-  /**
-   * Gapura di kebun bagian atas (di antara dua bedeng, bukan di pagar keliling) yang
-   * menembus ke Gang Pasar. Bentuk gapura sama persis dengan gapura gang samping kos.
-   */
-  private buildMarketGate(): void {
-    buildGangGate(this.scene, {
-      x: -1.8,
-      z: -5.6,
-      title: '→ GANG PASAR',
-      subtitle: 'Tembus ke Pasar Kampung RT 04',
-    });
-
-    const trigger = new THREE.Mesh(
-      new THREE.BoxGeometry(2.4, 2.3, 1.8),
-      new THREE.MeshBasicMaterial({ visible: false })
-    );
-    trigger.position.set(-1.8, 1.15, -4.8);
-    tagInteractable(trigger, {
-      id: 'zone_portal_market_in',
-      kind: 'zone_portal_market_in',
-      label: '→ Gang Pasar (Pasar Kampung RT 04)',
-    });
-    this.scene.add(trigger);
-    this.interactables.push(trigger);
   }
 
   private buildReturnPortal(): void {

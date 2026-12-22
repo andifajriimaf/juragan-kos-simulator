@@ -58,15 +58,6 @@ export const ZONE_PORTAL_BOXES: readonly ZonePortalBox[] = [
     maxZ: 7.9,
   },
   {
-    id: 'left_lot_to_market',
-    fromZone: 'left_lot',
-    toZone: 'market',
-    minX: -3.0,
-    maxX: -0.6,
-    minZ: -5.7,
-    maxZ: -3.9,
-  },
-  {
     // Gapura barat jalan Lahan Kiri (← PASAR) menuju gang kecil Pasar RT 04.
     id: 'left_lot_west_to_market',
     fromZone: 'left_lot',

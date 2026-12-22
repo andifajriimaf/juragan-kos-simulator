@@ -239,7 +239,7 @@ function handleProspectiveReply(host: ProspectiveModalHost, st: GameState, pt: N
           speakerName: pt.name,
           speakerRole: `${pt.archetypeLabel} · Menolak`,
           text: `"${detailText}"`,
-          metaHtml: `<b style="color:#b91c1c;">Alasan menolak &amp; kekurangan kos:</b><br/>${metaList}`,
+          metaHtml: `<b style="color:#fca5a5;">Alasan menolak &amp; kekurangan kos:</b><br/>${metaList}`,
           portrait,
           portraitImage,
           choices: [

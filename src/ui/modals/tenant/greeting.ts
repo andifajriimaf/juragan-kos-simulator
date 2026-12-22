@@ -23,6 +23,15 @@ const DECISION_REPLIES: Partial<Record<import('../../../game/tenant/tenantLoyalt
   abaikan_keluhan: 'Kalau ada masalah lagi, semoga kali ini bisa langsung ditangani ya.',
 };
 
+/** Warna terang untuk teks info di kotak dialog gelap (palet trait aslinya untuk latar terang). */
+const DIALOGUE_TRAIT_COLORS: Record<string, string> = {
+  '#0284c7': '#7dd3fc', // Rapi
+  '#b45309': '#fcd34d', // Jorok
+  '#dc2626': '#fca5a5', // Berisik
+  '#7c3aed': '#c4b5fd', // Pelit
+  '#15803d': '#86efac', // Ramah
+};
+
 /** Kalimat pembuka penghuni dan baris info kamar (sewa, sifat, kepuasan, aktivitas). */
 export function tenantGreeting(st: GameState, room: RoomState, t: Tenant, rent: number): { text: string; metaHtml: string } {
   const activityLabels: Record<string, string> = {
@@ -64,27 +73,28 @@ export function tenantGreeting(st: GameState, room: RoomState, t: Tenant, rent: 
   }
 
   const traitInfo = TRAIT_LABELS[t.trait ?? 'ramah'];
+  const traitColor = DIALOGUE_TRAIT_COLORS[traitInfo.color] ?? '#fde68a';
   const sat = t.satisfaction ?? 74;
-  let metaHtml = `<b>Kamar ${room.id}</b> &bull; Sewa <b>${formatRupiah(rent)}/${periodText}</b>${partialNote} &bull; Sifat: <b style="color:${traitInfo.color};">${traitInfo.label}</b> &bull; Kepuasan: <b>${sat}%</b> &bull; ${actText}`;
+  let metaHtml = `<b>Kamar ${room.id}</b> &bull; Sewa <b>${formatRupiah(rent)}/${periodText}</b>${partialNote} &bull; Sifat: <b style="color:${traitColor};">${traitInfo.label}</b> &bull; Kepuasan: <b>${sat}%</b> &bull; ${actText}`;
   // P4-29: loyalitas penghuni (dari kepuasan, lama tinggal, hubungan & keputusan Juragan).
-  metaHtml += `<br/><b style="color:#0f766e;">${describeTenantLoyaltyLine(st, room.id, t)}</b>`;
+  metaHtml += `<br/><b style="color:#5eead4;">${describeTenantLoyaltyLine(st, room.id, t)}</b>`;
   // C-22: rutinitas harian mengikuti profesi & sifat penghuni.
-  metaHtml += `<br/><span style="font-size:10px;color:#475569;">${describeTenantRoutine(t)}</span>`;
+  metaHtml += `<br/><span style="font-size:10px;color:#cbd5e1;">${describeTenantRoutine(t)}</span>`;
   // C-25: ingatan penghuni terhadap keputusan Juragan (bila pernah ada).
   const memoryLine = memory.line;
   if (memoryLine) {
-    metaHtml += `<br/><span style="font-size:10px;color:#7c3aed;">${memoryLine}</span>`;
+    metaHtml += `<br/><span style="font-size:10px;color:#c4b5fd;">${memoryLine}</span>`;
   }
   // C-26: alasan penghuni bertahan/ragu/ingin pindah.
   const stayRow = evaluateTenantStayReasons(st, room.id).rows[0];
   if (stayRow) {
-    metaHtml += `<br/><span style="font-size:10px;color:${stayRow.verdict === 'betah' ? '#15803d' : stayRow.verdict === 'ragu' ? '#b45309' : '#b91c1c'};">🏠 ${stayRow.summary} ${stayRow.factors.slice(0, 2).join(' · ')}</span>`;
+    metaHtml += `<br/><span style="font-size:10px;color:${stayRow.verdict === 'betah' ? '#86efac' : stayRow.verdict === 'ragu' ? '#fcd34d' : '#fca5a5'};">🏠 ${stayRow.summary} ${stayRow.factors.slice(0, 2).join(' · ')}</span>`;
   }
   // C-27: wawasan negosiasi & perpanjangan kontrak (tampil saat negosiasi / menunggak).
   if (t.rentNegotiation || t.rentStatus === 'late') {
     const nego = getTenantNegotiationInsight(st, room.id);
     if (nego) {
-      metaHtml += `<br/><span style="font-size:10px;color:#0f766e;">${nego.line}</span>`;
+      metaHtml += `<br/><span style="font-size:10px;color:#5eead4;">${nego.line}</span>`;
     }
   }
   return { text, metaHtml };
