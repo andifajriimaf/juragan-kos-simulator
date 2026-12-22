@@ -172,7 +172,7 @@ test('rating & saldo satu kartu; strip misi dan notifikasi mulai di bawah tinggi
 test('updateHUD: profil & level dipisah dari rating; badge zona hanya tampil di luar KosKita', () => {
   const { host, st, profileName, levelVal, rating, zoneBadge, setZone } = makeHost();
   updateHUD(host);
-  assert.equal(profileName.textContent, 'Pemilik Pria');
+  assert.equal(profileName.textContent, 'Pria');
   assert.equal(levelVal.textContent, 'Lv.1');
   assert.equal(rating.textContent, '★ 2.0 / 5.0');
   assert.equal(zoneBadge.classes.has('hidden'), true, 'badge zona disembunyikan di KosKita');

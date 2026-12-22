@@ -7,8 +7,9 @@ import type { GameState } from '../../types.ts';
  * - v2: normalisasi lantai Blok B Lt.2 (401–403), pisah flag mogok staf + tunggakan gaji,
  *       & stempel eksplisit `saveVersion = 2`.
  * - v3: kanopi motor dihapus dari katalog dekor; uang pembeliannya dikembalikan ke save lama.
+ * - v4: nama default pemain "Pemilik Pria/Wanita" dinormalkan menjadi "Pria/Wanita".
  */
-export const CURRENT_SAVE_VERSION = 3;
+export const CURRENT_SAVE_VERSION = 4;
 
 /** Harga Kanopi Parkiran Motor yang dulu ada di katalog dekor (dikembalikan saat migrasi v3). */
 export const MOTOR_CANOPY_REFUND = 550_000;
@@ -48,6 +49,12 @@ export function applyVersionedSaveMigrations(state: GameState, fromVersion: numb
       delete legacyDecor.motor_canopy;
       state.money = (state.money ?? 0) + MOTOR_CANOPY_REFUND;
     }
+  }
+
+  if (fromVersion < 4) {
+    // v3 -> v4: buang kata "Pemilik" dari nama default lama. Nama pilihan pemain dibiarkan.
+    if (state.player?.name === 'Pemilik Pria') state.player.name = 'Pria';
+    else if (state.player?.name === 'Pemilik Wanita') state.player.name = 'Wanita';
   }
 
   // Pertahankan versi lebih tinggi jika save berasal dari build lebih baru

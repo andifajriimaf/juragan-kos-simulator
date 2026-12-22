@@ -61,6 +61,7 @@ test('createInitialState menghormati preset difficulty dan membuat 3 kamar awal'
   const ketat = createInitialState('ketat');
 
   assert.equal(normal.saveVersion, CURRENT_SAVE_VERSION);
+  assert.equal(normal.player.name, 'Pria');
   assert.equal(normal.rooms.length, 3);
   assert.equal(normal.difficulty, 'normal');
   assert.equal(santai.difficulty, 'santai');

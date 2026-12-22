@@ -10,7 +10,7 @@ import { isPlausibleGameState, unwrapStateJson } from './saveManager.ts';
 import { ONBOARDING_GUIDE_KEYS } from '../core/onboardingGuide.ts';
 
 const DEFAULT_PLAYER_APPEARANCE: PlayerAppearance = {
-  name: 'Pemilik Pria',
+  name: 'Pria',
   gender: 'male',
   useIbuKosModel: false,
   bodyBuild: 70,

@@ -44,6 +44,8 @@ export function resolveDialoguePortrait(
       spName.includes('bapak kos') ||
       spName.includes('pemilik wanita') ||
       spName.includes('pemilik pria') ||
+      spName === 'wanita' ||
+      spName === 'pria' ||
       spName.includes('juragan') ||
       spRole.includes('saklar') ||
       spRole.includes('insiden') ||
