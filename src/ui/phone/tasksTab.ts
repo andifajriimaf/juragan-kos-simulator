@@ -22,6 +22,10 @@ import { getCommunityOrderProgress } from '../../game/sideZone/communityOrderRul
 import { GARDEN_CROPS } from '../../game/sideZone/gardenRules.ts';
 import { getCollectionBookSummary } from '../../story/collectionBook.ts';
 import { activePin, coffeeRooms, taskStep, rewardForLevel } from '../../game/core/questAgenda.ts';
+import { evaluateChapterEffort } from '../../game/core/chapterDifficulty.ts';
+import { findChapterBlockers } from '../../game/core/missionBlockers.ts';
+import { getEndgamePlan } from '../../game/core/endgameGoals.ts';
+import { computeLevelXpProgress, XP_RULE_SHORT } from '../../game/core/levelProgress.ts';
 import { getActiveChapter, ensureStoryProgress } from '../../story/story.ts';
 import { escapeHtml } from '../html.ts';
 
@@ -77,6 +81,7 @@ export function renderTasksTab(st: GameState): string {
   }).join('');
   const focusId = getDailyTaskFocus(st);
   const focusOption = getDailyTaskFocusOption(focusId);
+  const xp = computeLevelXpProgress(st);
   const idleWait = evaluateIdleWait(st);
   const challenge = getDailyTaskChallenge(st);
   const focusChips = DAILY_TASK_FOCUS_OPTIONS.map((opt) => {
@@ -190,7 +195,17 @@ export function renderTasksTab(st: GameState): string {
         ${chapter ? `<h4>Bab ${chapter.id} · ${escapeHtml(chapter.title)}</h4>
           <p>${escapeHtml(chapter.objectiveLabel)}</p>
           ${chapter.missions.map(m=>`<p>${m.isDone(st)?'✓':'○'} ${escapeHtml(m.label)} · ${escapeHtml(m.progressText(st))}</p>`).join('')}
-          Hadiah bab · ${formatRp(chapter.rewardMoney)} · +${chapter.rewardRating}★` : 'Semua bab telah tuntas.'}</details>
+          Hadiah bab · ${formatRp(chapter.rewardMoney)} · +${chapter.rewardRating}★
+          ${(() => {
+            const effort = evaluateChapterEffort(chapter);
+            const blockers = findChapterBlockers(st, chapter).slice(0, 2);
+            const blockerHtml = blockers.length
+              ? blockers.map(b => `<p style="color:${b.severity === 'blocked' ? '#b91c1c' : '#92400e'};">${b.severity === 'blocked' ? '⛔' : '⏳'} ${escapeHtml(b.reason)} <br><span style="color:#475569;">${escapeHtml(b.fix)}</span></p>`).join('')
+              : '';
+            return `<p title="${escapeHtml(effort.notes.join(' · '))}">Kesulitan bab · ${effort.icon} ${escapeHtml(effort.label)}${effort.costRp > 0 ? ` · biaya wajib ±${formatRp(effort.costRp)}` : ''}</p>${blockerHtml}`;
+          })()}
+          <p style="color:#475569;">ℹ️ ${escapeHtml(XP_RULE_SHORT)} — saat ini XP ${xp.xp}/${xp.xpMax}. Progres yang pernah tercapai tetap dihitung ✓.</p>`
+        : `Semua bab telah tuntas. Lanjutkan dengan target berikutnya di kartu Target Akhir di bawah.`}</details>
         <details class="hp-card"><summary>Sampingan · Keluhan penghuni</summary>
           ${complaints || 'Tidak ada keluhan aktif.'}<button class="hp-card" data-app="wa">Buka WhatsApp</button></details>
         <details class="hp-card"><summary>Tantangan mingguan</summary>
@@ -200,6 +215,7 @@ export function renderTasksTab(st: GameState): string {
         ${renderTaskHistory(st)}
         <details class="hp-card"><summary>Rincian riwayat harian</summary>${history || "Selesaikan satu hari untuk melihat riwayat."}</details>
         ${renderCollectionAlbumCard(st)}
+        ${renderEndgameCard(st)}
       </div>
     `;
 }
@@ -311,5 +327,49 @@ export function renderCollectionAlbumCard(st: GameState): string {
           })
           .join('')}
       </div>
+    </div>`;
+}
+
+
+/**
+ * Kartu Target Akhir (P4-21 & P4-22): target lanjutan setelah seluruh fasilitas kos
+ * terbuka, dan target "Legenda" setelah semua 100 bab cerita tuntas. Opsional & tidak
+ * menghukum pemain yang berhenti — hanya memberi arah jangka panjang.
+ */
+export function renderEndgameCard(st: GameState): string {
+  const plan = getEndgamePlan(st);
+  if (plan.phase === 'locked') return '';
+
+  const rows = plan.goals
+    .map((g) => {
+      const def = g.def;
+      const action = g.claimed
+        ? '<span class="task-endgame-done">✅ Diklaim</span>'
+        : g.done
+          ? `<button type="button" class="task-challenge-claim" data-claim-endgame="${def.id}">🎁 Klaim ${formatRp(def.rewardBaseRp)}</button>`
+          : `<span class="task-endgame-hint">${g.progress}/${def.target} ${escapeHtml(def.unit)}</span>`;
+      return `
+        <div class="task-endgame-row${g.claimed ? ' claimed' : g.done ? ' ready' : ''}">
+          <div class="task-endgame-copy">
+            <div class="task-endgame-title">${def.icon} ${escapeHtml(def.title)}</div>
+            <div class="task-endgame-desc">${escapeHtml(def.desc)}</div>
+            <div class="task-endgame-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${def.target}" aria-valuenow="${g.progress}" aria-label="${escapeHtml(def.title)}: ${g.progress} dari ${def.target} ${escapeHtml(def.unit)}">
+              <span style="width:${g.percent}%"></span>
+            </div>
+            <div class="task-endgame-reward">Hadiah ${formatRp(def.rewardBaseRp)}${def.rewardRating > 0 ? ` · +${def.rewardRating}★` : ''}${def.rewardReputation > 0 ? ` · Rep +${def.rewardReputation}` : ''}</div>
+          </div>
+          <div class="task-endgame-action">${action}</div>
+        </div>`;
+    })
+    .join('');
+
+  return `
+    <div class="task-endgame-card">
+      <div class="task-endgame-head">
+        <span class="task-endgame-heading">🏆 ${escapeHtml(plan.headline)}</span>
+        <span class="task-endgame-phase">${plan.phase === 'post_max' ? 'Legenda' : 'Fasilitas lengkap'}</span>
+      </div>
+      <div class="task-endgame-note">${escapeHtml(plan.note)}</div>
+      ${rows}
     </div>`;
 }

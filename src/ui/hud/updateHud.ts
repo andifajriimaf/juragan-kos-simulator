@@ -7,6 +7,8 @@ import type { GameState } from '../../types.ts';
 import { formatRp as formatRupiah } from '../../data/data.ts';
 import { describeJuraganLevel } from '../../game/core/progression.ts';
 import { computeLevelXpProgress } from '../../game/core/levelProgress.ts';
+import { isChapterReadyToClaim } from '../../game/core/missionProgress.ts';
+import { nextEndgameGoalLabel } from '../../game/core/endgameGoals.ts';
 import { computeObjectiveHint } from '../../game/core/objectiveHint.ts';
 import { canSleepNow, NORMAL_SLEEP_HOUR, SLEEP_CUTOFF_MORNING_HOUR } from '../../game/core/sleepRules.ts';
 import { computeHudAlerts } from '../../game/economy/roomRent.ts';
@@ -466,11 +468,9 @@ function updateHudXpBar(host: HudUpdateHost): void {
   if (bar) {
     bar.setAttribute('aria-valuemax', String(p.maxLevel ? 1 : p.xpMax));
     bar.setAttribute('aria-valuenow', String(p.maxLevel ? 1 : p.xp));
-    const valueText = p.maxLevel
-      ? `Level ${p.level} — level maksimal`
-      : `Level ${p.level}: ${p.xp} dari ${p.xpMax} misi selesai (${p.percent}%)`;
-    bar.setAttribute('aria-valuetext', valueText);
-    bar.title = valueText;
+    // P4-16: penjelasan aturan XP ikut di tooltip/aria bar supaya sistemnya jelas.
+    bar.setAttribute('aria-valuetext', p.explain);
+    bar.title = p.explain;
   }
 }
 
@@ -505,7 +505,8 @@ function updateHudObjectiveBanner(host: HudUpdateHost): void {
   const brokenLamp = st.rooms.find((r) => r.lampBroken);
 
   const activeChap = getActiveChapter(st);
-  const chapReady = activeChap ? activeChap.isComplete(st) : false;
+  // P4-17: pakai kunci progres supaya centang level tidak "batal" saat kondisi misi berubah.
+  const chapReady = activeChap ? isChapterReadyToClaim(st, activeChap) : false;
   const hudObjEl = els.objective;
   if (hudObjEl && chapReady !== cache.chapReady) {
     cache.chapReady = chapReady;
@@ -551,6 +552,7 @@ function updateHudObjectiveBanner(host: HudUpdateHost): void {
     readyArcRoom,
     day1Prefix,
     activeTrash,
+    endgameGoalLabel: nextEndgameGoalLabel(st),
   });
   if (nextObjText !== cache.obj) {
     cache.obj = nextObjText;

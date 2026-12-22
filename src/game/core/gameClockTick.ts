@@ -10,6 +10,8 @@ import {
   evaluateBuDewiDeadline,
   trySpawnWaBuDewiRequest,
 } from '../economy/buDewiErrand.ts';
+import { latchActiveChapterMissions } from './missionProgress.ts';
+import { getActiveChapter } from '../../story/story.ts';
 
 /** Jumlah detik nyata untuk 1 jam in-game pada kecepatan 1× (06.00–18.00 = 9 menit). */
 export const SECONDS_PER_IN_GAME_HOUR = 45;
@@ -78,6 +80,11 @@ export function tickGameClockState(host: GameClockTickHost, dt: number): { prevH
     host.state.timeOfDay = 23.5;
   }
   const curHour = Math.floor(host.state.timeOfDay);
+  // P4-17: kunci progres misi bab yang tercapai tiap ganti jam, supaya XP & centang
+  // tidak turun ketika kondisi misi berubah setelahnya (rating, penghuni, saldo).
+  if (curHour > prevHour) {
+    latchActiveChapterMissions(host.state, getActiveChapter(host.state));
+  }
   // Natural hourly stamina drain (-5 energi setiap ganti jam saat tidak sedang duduk beristirahat)
   if (curHour > prevHour && !host.controls.isSitting) {
     host.spendEnergy(5);

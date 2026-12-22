@@ -2935,6 +2935,150 @@ body.auto-landscape-rotated .title-btn-reset {
   border-color: #15803d;
 }
 
+/* P4-20: peringatan misi yang macet / menunggu lama pada bab aktif */
+.level-blockers {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.level-blocker {
+  font-size: 11.5px;
+  line-height: 1.35;
+  padding: 6px 9px;
+  border-radius: 9px;
+  border: 1px solid #fcd34d;
+  background: #fffbeb;
+  color: #78350f;
+}
+
+.level-blocker.blocked {
+  border-color: #fca5a5;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.level-blocker span {
+  font-weight: 600;
+  opacity: 0.9;
+}
+
+/* P4-21/22: kartu Target Akhir di aplikasi Tugas HP Juragan */
+.task-endgame-card {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #f5f3ff;
+  border: 1px solid #ddd6fe;
+}
+
+.task-endgame-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.task-endgame-heading {
+  font-size: 12px;
+  font-weight: 800;
+  color: #5b21b6;
+}
+
+.task-endgame-phase {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #ede9fe;
+  color: #6d28d9;
+  border: 1px solid #ddd6fe;
+  white-space: nowrap;
+}
+
+.task-endgame-note {
+  font-size: 10.5px;
+  color: #6d28d9;
+  margin-bottom: 6px;
+}
+
+.task-endgame-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #e9e5ff;
+  margin-bottom: 5px;
+}
+
+.task-endgame-row.claimed {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.task-endgame-row.ready {
+  border-color: #a78bfa;
+}
+
+.task-endgame-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.task-endgame-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #1e1b4b;
+}
+
+.task-endgame-desc {
+  font-size: 10px;
+  color: #4c1d95;
+  margin: 1px 0 3px;
+}
+
+.task-endgame-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: #ede9fe;
+  overflow: hidden;
+}
+
+.task-endgame-bar > span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #8b5cf6, #6366f1);
+}
+
+.task-endgame-reward {
+  font-size: 9.5px;
+  color: #6d28d9;
+  margin-top: 3px;
+  font-weight: 700;
+}
+
+.task-endgame-action {
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.task-endgame-done {
+  font-size: 10px;
+  font-weight: 800;
+  color: #15803d;
+}
+
+.task-endgame-hint {
+  font-size: 10px;
+  font-weight: 700;
+  color: #6d28d9;
+  white-space: nowrap;
+}
+
 /* Visual Guidebook Modal (Buku Panduan Juragan) */
 .guide-grid {
   display: grid;

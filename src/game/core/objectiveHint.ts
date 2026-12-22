@@ -22,6 +22,8 @@ export interface ObjectiveHintInput {
   day1Prefix: string;
   /** Jumlah tumpukan sampah aktif. */
   activeTrash: number;
+  /** P4-22: target akhir berikutnya setelah level maksimal, kalau ada. */
+  endgameGoalLabel?: string | null;
 }
 
 /** Satu baris petunjuk objektif untuk HUD, sesuai kondisi paling mendesak. */
@@ -117,6 +119,9 @@ export function computeObjectiveHint(input: ObjectiveHintInput): string {
   }
   if (input.readyArcRoom?.tenant) {
     return `★! ${input.readyArcRoom.tenant.name} (Kamar ${input.readyArcRoom.id}) mau bicara soal ceritanya — dekati & ajak ngobrol!`;
+  }
+  if (input.endgameGoalLabel) {
+    return `🏆 Target akhir: ${input.endgameGoalLabel}`;
   }
   return 'Semua Bab Cerita tamat! Kamu adalah Juragan Sultan Kos Berkah!';
 }

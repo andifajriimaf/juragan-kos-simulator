@@ -5,6 +5,15 @@
 import type { GameState } from '../../types.ts';
 import { formatRp as formatRupiah } from '../../data/data.ts';
 import { ensureStoryProgress, getActiveChapter, MAX_STORY_LEVEL, STORY_CHAPTERS } from '../../story/story.ts';
+import {
+  isChapterReadyToClaim,
+  isMissionDone,
+  isMissionLatchedOnly,
+  summarizeChapterMissions,
+} from '../../game/core/missionProgress.ts';
+import { evaluateChapterEffort } from '../../game/core/chapterDifficulty.ts';
+import { findChapterBlockers } from '../../game/core/missionBlockers.ts';
+import { XP_RULE_LONG, XP_RULE_SHORT } from '../../game/core/levelProgress.ts';
 import { sfx } from '../../audio/index.ts';
 
 export type StoryFilterTab = 'active' | 'done' | 'all';
@@ -53,10 +62,14 @@ export function openStoryChaptersModal(host: StoryChaptersModalHost, filter?: St
       : visibleChapters
           .map((ch) => {
             const claimed = sp.claimedChapters.includes(ch.id);
-            const done = !claimed && ch.isComplete(st);
+            const summary = summarizeChapterMissions(st, ch);
+            // P4-17: level dianggap siap klaim bila semua misi pernah tercapai (kunci progres).
+            const done = !claimed && summary.ready;
             const isCurrent = active?.id === ch.id;
-            const doneCount = claimed ? ch.missions.length : ch.missions.filter((m) => m.isDone(st)).length;
+            const doneCount = claimed ? ch.missions.length : summary.done;
             const isOpen = host.isStoryLevelExpanded(ch.id) || done;
+            const effort = evaluateChapterEffort(ch);
+            const blockers = isCurrent ? findChapterBlockers(st, ch) : [];
 
             let actionHtml = '';
             if (claimed) {
@@ -69,8 +82,9 @@ export function openStoryChaptersModal(host: StoryChaptersModalHost, filter?: St
 
             const missionsHtml = ch.missions
               .map((m) => {
-                const mDone = claimed || m.isDone(st);
-                const prog = claimed ? 'Selesai' : m.progressText(st);
+                const mDone = claimed || isMissionDone(st, m);
+                const latchedOnly = !claimed && mDone && isMissionLatchedOnly(st, m);
+                const prog = claimed ? 'Selesai' : latchedOnly ? 'pernah tercapai ✓' : m.progressText(st);
                 return `
                     <div class="level-mission-item ${mDone ? 'done' : ''}">
                       <span class="mission-check">${mDone ? '✓' : '○'}</span>
@@ -81,6 +95,25 @@ export function openStoryChaptersModal(host: StoryChaptersModalHost, filter?: St
               })
               .join('');
 
+            // P4-20: peringatan misi yang macet / menunggu lama pada bab aktif.
+            const blockerHtml =
+              blockers.length === 0
+                ? ''
+                : `<div class="level-blockers">${blockers
+                    .slice(0, 3)
+                    .map(
+                      (b) =>
+                        `<div class="level-blocker ${b.severity}">${b.severity === 'blocked' ? '⛔' : '⏳'} <b>${b.reason}</b><br><span>${b.fix}</span></div>`
+                    )
+                    .join('')}</div>`;
+
+            const costLine =
+              effort.costRp > 0
+                ? ` · biaya wajib ±${formatRupiah(effort.costRp)} (hadiah ≈ ${Math.round(
+                    (ch.rewardMoney / effort.costRp) * 100
+                  )}%)`
+                : '';
+
             const stateClass = done ? 'ready' : claimed ? 'claimed' : isCurrent ? 'active' : '';
             return `
                 <div class="level-card ${stateClass} ${isOpen ? 'open' : ''}" data-level-card="${ch.id}">
@@ -89,16 +122,17 @@ export function openStoryChaptersModal(host: StoryChaptersModalHost, filter?: St
                       <div class="level-title-row">
                         <span>${ch.title}</span>
                         ${claimed ? '<span class="pill-tag ok">Selesai</span>' : done ? '<span class="pill-tag ok">Siap Klaim!</span>' : isCurrent ? '<span class="pill-tag" style="background:#dbeafe;color:#1d4ed8;">Aktif</span>' : '<span class="pill-tag">Terkunci</span>'}
+                        <span class="pill-tag" title="${effort.notes.join(' · ')}">${effort.icon} ${effort.label}</span>
                       </div>
                       <div class="level-desc">${ch.narrative}</div>
-                      <div class="level-reward-line">Hadiah: +${formatRupiah(ch.rewardMoney)} &amp; +${ch.rewardRating.toFixed(2)} Rating</div>
+                      <div class="level-reward-line">Hadiah: +${formatRupiah(ch.rewardMoney)} &amp; +${ch.rewardRating.toFixed(2)} Rating${costLine}</div>
                     </div>
                     <div class="level-head-right">
                       ${actionHtml}
                       <span class="level-chevron">▼</span>
                     </div>
                   </div>
-                  <div class="level-missions">${missionsHtml}</div>
+                  <div class="level-missions">${missionsHtml}${blockerHtml}</div>
                 </div>
               `;
           })
@@ -134,6 +168,9 @@ export function openStoryChaptersModal(host: StoryChaptersModalHost, filter?: St
           <strong>Progres ${st.kosName || 'Kos Berkah'} &mdash; Level ${activeId} / ${MAX_STORY_LEVEL}</strong>
           <div style="font-size:12px; color:#78350f; margin-top:3px;">
             Ketuk tiap level untuk buka/tutup daftar sub-misinya. Selesaikan semua centang (✓) untuk naik level &amp; klaim bonus!
+          </div>
+          <div style="font-size:11.5px; color:#78350f; margin-top:5px; background:#fff7ed; border:1px solid #fcd34d; border-radius:8px; padding:5px 7px;" title="${XP_RULE_LONG}">
+            ℹ️ <b>Cara XP:</b> ${XP_RULE_SHORT}. Level naik saat semua misi bab centang &amp; bonus diklaim. Misi yang pernah tercapai tetap dihitung ✓.
           </div>
           <div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:8px;">
             ${roadmapHtml}
@@ -187,7 +224,7 @@ export function openStoryChaptersModal(host: StoryChaptersModalHost, filter?: St
       const ch = STORY_CHAPTERS.find((c) => c.id === id);
       const live = host.currentState();
       const liveSp = ensureStoryProgress(live);
-      if (!ch || liveSp.claimedChapters.includes(id) || !ch.isComplete(live)) return;
+      if (!ch || liveSp.claimedChapters.includes(id) || !isChapterReadyToClaim(live, ch)) return;
       liveSp.claimedChapters.push(id);
       live.money += ch.rewardMoney;
       live.totalEarned += ch.rewardMoney;

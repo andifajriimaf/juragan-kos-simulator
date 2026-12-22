@@ -402,9 +402,29 @@ export interface LaundryState {
 
 export type StarterTraitId = 'ramah' | 'cekatan' | 'hemat';
 
+/** P4-21/22: fase target akhir — setelah fasilitas lengkap, atau pasca level maksimal. */
+export type EndgameGoalPhase = 'facilities' | 'post_max';
+
+/** P4-21/22: ID target akhir (lihat `src/game/core/endgameGoals.ts`). */
+export type EndgameGoalId =
+  | 'fac_rooms_full'
+  | 'fac_rating_max'
+  | 'fac_laundry_1000'
+  | 'fac_reputation_95'
+  | 'fac_album_full'
+  | 'legend_income_150'
+  | 'legend_mewah_rooms'
+  | 'legend_side_stories'
+  | 'legend_hearts'
+  | 'legend_laundry_3000';
+
 export interface StoryProgress {
   prologueSeen: boolean;
   claimedChapters: number[];
+  /** P4-17: ID misi bab yang pernah tercapai — XP & centang tidak pernah turun. */
+  missionDoneLatch?: string[];
+  /** P4-21/22: ID target akhir (setelah fasilitas lengkap & pasca level maksimal) yang sudah diklaim. */
+  claimedEndgameGoals?: string[];
   completedSideStories: string[];
   complaintsResolvedCount: number;
   rentsCollectedCount: number;

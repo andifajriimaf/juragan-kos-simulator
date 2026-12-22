@@ -87,6 +87,7 @@ import { openLeftLotBagModal, type LeftLotBagModalHost } from './ui/modals/leftL
 import { getSeasonForDay, pickWeatherForSeason } from './game/core/seasons.ts';
 import {
   CameraDistancePreset,
+  EndgameGoalId,
   FurnitureType,
   GameState,
   InteractableInfo,
@@ -178,6 +179,8 @@ import {
 import { TENANT_SIDE_STORIES } from './story/sideStories';
 import { CHARACTER_ARCS } from './story/arcs';
 import { ENDING_CATALOG, getEndingSummary, recordEndingIfNeeded } from './story/endings';
+import { latchActiveChapterMissions } from './game/core/missionProgress';
+import { claimEndgameGoal } from './game/core/endgameGoals';
 import { applyRatingDelta, BILLING_CYCLE_DAYS, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, hasSuppliesInStock, nextRentBillDay, politePayDelayDays } from './data/economyConfig';
 import { decideRentDay } from './game/economy/rentDay';
 import { getTenantPetWarmReaction } from './game/tenant/yardPetHarmony';
@@ -1323,6 +1326,7 @@ class JuraganKosGame {
       buyYardDecor: (decorId) => this.buyYardDecor(decorId),
       claimWeeklyChallenge: () => this.claimWeeklyChallenge(),
       claimDailyTaskChallenge: () => this.claimDailyTaskChallenge(),
+      claimEndgameGoal: (id) => this.handleClaimEndgameGoal(id),
       fulfillCommunityOrder: () => this.handleFulfillCommunityOrder(),
       claimAlbumMilestone: (milestoneId) => this.handleClaimAlbumMilestone(milestoneId),
       payLebaranThr: () => this.payLebaranThr(),
@@ -1720,6 +1724,25 @@ class JuraganKosGame {
     sfx.playCash();
     this.toast(
       `🏆 ${res.milestone.title} diklaim! +${formatRupiah(res.milestone.rewardMoney)} · Reputasi +${res.milestone.rewardReputation} · ${res.milestone.collectorBonusLabel}!`
+    );
+    this.syncAndSave();
+  }
+
+  /** P4-21/22: klaim hadiah target akhir (setelah fasilitas lengkap / pasca level maksimal). */
+  private handleClaimEndgameGoal(id: EndgameGoalId) {
+    const res = claimEndgameGoal(this.state, id);
+    if (!res.ok || !res.goal) {
+      sfx.playAlert();
+      this.toast(res.reason ?? 'Target akhir belum bisa diklaim.', 'warn');
+      return;
+    }
+    this.logBankTx(`Target Akhir: ${res.goal.title}`, res.rewardRp, 'lainnya');
+    if (res.ratingDelta > 0) this.clampRating(res.ratingDelta, 'story');
+    sfx.playCash();
+    this.toast(
+      `🏆 ${res.goal.title} tercapai! +${formatRupiah(res.rewardRp)}${
+        res.ratingDelta > 0 ? ` & +${res.ratingDelta.toFixed(2)}★` : ''
+      }${res.reputation > 0 ? ` · Reputasi +${res.reputation}` : ''}`
     );
     this.syncAndSave();
   }
@@ -4564,7 +4587,11 @@ class JuraganKosGame {
   private finishPendingDay(ctx: AdvanceDayCtx) {
     try {
       // Hari 1 pertama kali selesai: beri hadiah kecil sebelum Ringkasan Malam → Pagi.
-      if (this.state.day > this.pendingDayPrevDay) this.maybeAwardDay1CompletionReward();
+      if (this.state.day > this.pendingDayPrevDay) {
+        // P4-17: kunci progres misi yang tercapai sebelum kondisi harian berubah.
+        latchActiveChapterMissions(this.state, getActiveChapter(this.state));
+        this.maybeAwardDay1CompletionReward();
+      }
       finishAdvanceDay(ctx);
       if (this.state.day > this.pendingDayPrevDay) {
         advanceLeftLotGardenDay(this.state, this.pendingDayWasRain);

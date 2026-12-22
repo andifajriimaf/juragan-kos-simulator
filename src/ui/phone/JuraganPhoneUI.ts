@@ -7,6 +7,7 @@ import {
   GlobalUpgradeType,
   KosThemeId,
   LateGameInvestmentGoalId,
+  EndgameGoalId,
   DailyTaskFocusId,
   RoomState,
   StaffId,
@@ -121,6 +122,8 @@ export interface PhoneCallbacks {
   onSelectDailyTaskFocus?: (focusId: DailyTaskFocusId) => void;
   /** P4-05: klaim hadiah tantangan aktivitas harian late game. */
   onClaimDailyTaskChallenge?: () => void;
+  /** P4-21/22: klaim hadiah target akhir (setelah fasilitas lengkap / pasca level maksimal). */
+  onClaimEndgameGoal?: (id: EndgameGoalId) => void;
   onClose: () => void;
 }
 

@@ -6,6 +6,7 @@ import { togglePin } from '../../game/core/questAgenda.ts';
 // render + state; perilakunya tidak diubah.
 
 import type {
+  EndgameGoalId,
   FurnitureType,
   GameState,
   GlobalUpgradeType,
@@ -265,6 +266,16 @@ function handlePhoneTasksSection(ctx: PhoneClickCtx): boolean {
   if (claimChallenge) {
     click();
     host.cb.onClaimDailyTaskChallenge?.();
+    host.render();
+    return true;
+  }
+  // P4-21/22: klaim hadiah target akhir (setelah fasilitas lengkap / pasca level maksimal).
+  const claimEndgame = pick('[data-claim-endgame]');
+  if (claimEndgame) {
+    const goalId = claimEndgame.dataset.claimEndgame;
+    if (!goalId) return true;
+    click();
+    host.cb.onClaimEndgameGoal?.(goalId as EndgameGoalId);
     host.render();
     return true;
   }

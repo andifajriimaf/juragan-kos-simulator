@@ -2,7 +2,7 @@
 // Dipindah dari `main.ts` supaya orkestrator tidak lagi memegang aturan bisnis HP.
 // Teks, harga, urutan cek, dan angka TIDAK diubah — hanya sumber `this` diganti host.
 
-import type { FurnitureType, GameState, KosThemeId, RoomState, StaffId, WallPaintId, YardDecorId, DailyTaskFocusId } from '../../types.ts';
+import type { FurnitureType, GameState, KosThemeId, RoomState, StaffId, WallPaintId, YardDecorId, DailyTaskFocusId, EndgameGoalId } from '../../types.ts';
 import type { PhoneCallbacks } from './JuraganPhoneUI.ts';
 import type { FastTravelTargetId } from '../../game/core/kosMap.ts';
 import type { DailyTaskId } from '../../game/core/dailyTaskList.ts';
@@ -152,8 +152,10 @@ export interface PhoneCallbacksHost {
   buyOrEquipKosTheme(themeId: KosThemeId): void;
   buyYardDecor(decorId: YardDecorId): void;
   claimWeeklyChallenge(): void;
-  /** P4-05: klaim hadiah tantangan aktivitas harian late game. */
+  // P4-05: klaim hadiah tantangan aktivitas harian late game.
   claimDailyTaskChallenge?(): void;
+  /** P4-21/22: klaim hadiah target akhir (setelah fasilitas lengkap / pasca level maksimal). */
+  claimEndgameGoal?(id: EndgameGoalId): void;
   fulfillCommunityOrder?(): void;
   claimAlbumMilestone?(milestoneId: 'half' | 'full'): void;
   payLebaranThr(): void;
@@ -318,6 +320,7 @@ function phoneTaskCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
     onTapDailyTask: (taskId, roomId) => handleDailyTaskTap(host, taskId, roomId),
     onSelectDailyTaskFocus: (focusId) => handleSelectDailyTaskFocus(host, focusId),
     onClaimDailyTaskChallenge: () => host.claimDailyTaskChallenge?.(),
+    onClaimEndgameGoal: (id) => host.claimEndgameGoal?.(id),
   };
 }
 
