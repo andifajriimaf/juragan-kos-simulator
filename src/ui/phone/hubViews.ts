@@ -7,6 +7,7 @@ import { escapeHtml } from '../html.ts';
 import { businessSummary } from './hubData.ts';
 import { PHONE_GUIDE_STEPS } from './homeTab.ts';
 import { renderSideBusinessEvalCard } from './sideBusinessEvalCard.ts';
+import { renderRandomEventEvalCard } from './randomEventEvalCard.ts';
 
 function page(title: string, html: string) {
   return `<div class="phone-app-header rooms-header"><strong>${title}</strong></div>
@@ -45,7 +46,8 @@ export function renderBusiness(st: GameState) {
     <span>Kuota token · ${st.tokenQuota == null ? '—' : formatRp(st.tokenQuota)}</span></div>
     <button data-app="staf">Staf Kos</button> <button data-app="peta">Peta</button>
     <button data-app="laporan">Laporan</button>
-    ${renderSideBusinessEvalCard(st)}`);
+    ${renderSideBusinessEvalCard(st)}
+    ${renderRandomEventEvalCard(st)}`);
 }
 
 export function renderBreakdown(st: GameState, start: number, end: number) {

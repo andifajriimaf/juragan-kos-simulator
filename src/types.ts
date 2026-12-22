@@ -420,6 +420,23 @@ export type EndgameGoalId =
   | 'legend_hearts'
   | 'legend_laundry_3000';
 
+/** P4-39..P4-45: catatan random event & dunia (batas negatif harian, jeda perbaikan, keseimbangan positif/negatif). */
+export interface RandomEventTrackerState {
+  /** Hari pemilik angka `negativeCount` / `positiveCount` di bawah. */
+  day: number;
+  negativeCount: number;
+  positiveCount: number;
+  /** Hari terakhir WiFi rusak & hari pertama terlihat sudah diperbaiki (masa jeda P4-42). */
+  lastWifiBreakDay?: number;
+  lastWifiFixDay?: number;
+  /** Kamar yang lampunya terakhir putus karena event acak (deteksi perbaikan P4-42). */
+  brokenLampRoomId?: number;
+  lastLampBreakDay?: number;
+  lastLampFixDay?: number;
+  /** Riwayat hitungan event per hari (maks 14 hari) untuk evaluasi keseimbangan P4-43. */
+  history?: { day: number; positive: number; negative: number }[];
+}
+
 export interface StoryProgress {
   prologueSeen: boolean;
   claimedChapters: number[];
@@ -509,6 +526,8 @@ export interface StoryProgress {
   bestLaundryDayRevenue?: number;
   /** #43 Indeks musim terakhir yang sudah diterbitkan Koran RT 04-nya. */
   lastNewspaperSeasonIndex?: number;
+  /** P4-39..P4-45: catatan random event & dunia (opsional agar save lama tetap kompatibel). */
+  randomEvents?: RandomEventTrackerState;
 }
 
 export interface RetentionState {
