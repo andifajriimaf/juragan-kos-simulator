@@ -34,6 +34,8 @@ export interface SideStoryDef {
   title: string;
   triggerRoles?: string[]; // optional filter on archetypeLabel
   requiresCompleted?: string; // optional prerequisite side-story ID for multi-part story arcs!
+  /** C-29: minimal hari tinggal agar cerita pribadi penghuni lama terbuka (default 0). */
+  minDaysStayed?: number;
   intro: (tenantName: string, roomId: number) => string;
   optionA: {
     label: string;

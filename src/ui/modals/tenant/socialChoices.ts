@@ -229,6 +229,7 @@ export function addSocialChoices(ctx: TenantChoiceCtx): void {
     : TENANT_SIDE_STORIES.find((s) => {
         if (spTenant.completedSideStories.includes(`${s.id}_${t.name}`)) return false;
         if (sideStoryTopics.ids.has(s.id)) return false;
+        if ((s.minDaysStayed ?? 0) > (t.daysStayed ?? 0)) return false;
         if (s.requiresCompleted) {
           const hasPrev = spTenant.completedSideStories.some((id) => id.startsWith(`${s.requiresCompleted}_`));
           if (!hasPrev) return false;

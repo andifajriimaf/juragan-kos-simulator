@@ -14,6 +14,7 @@
 import type { GameState, TenantData } from '../../types.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
 import { getRoomChemistrySummary } from './neighborChemistry.ts';
+import { getTraitLoyaltyModifier } from './tenantPersonality.ts';
 
 export type MoveOutReasonId =
   | 'nunggak'
@@ -215,6 +216,9 @@ export function computeTenantLoyalty(state: GameState, roomId: number, tenant: T
   const chemistry = getRoomChemistrySummary(state.rooms, roomId);
   if (chemistry.hasHarmony) score += 5;
   if (chemistry.hasClash) score -= 5;
+
+  // C-21: sifat penghuni (ramah/rapi vs pelit/berisik/jorok) ikut memengaruhi loyalitas.
+  score += getTraitLoyaltyModifier(tenant.trait);
 
   score -= Math.min(15, Math.max(0, tenant.missedPayments ?? 0) * 3);
   score += decisionLoyaltyBonus(state, tenant.name, roomId);

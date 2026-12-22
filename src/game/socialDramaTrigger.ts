@@ -19,6 +19,14 @@ const DRAMA_TEXTS: Record<DramaKindId, { title: string; build: (a: string, b: st
     title: 'Musik Kencang Tengah Malam',
     build: (a, b) => `${a} menyetel musik terlalu kencang sampai ${b} tidak bisa tidur!`,
   },
+  rebutan_kamar_mandi: {
+    title: 'Rebutan Kamar Mandi Pagi',
+    build: (a, b) => `${a} & ${b} berebut kamar mandi pagi sampai salah satu kesiangan!`,
+  },
+  parkir_motor: {
+    title: 'Motor Saling Menghalangi',
+    build: (a, b) => `Motor ${a} menghalangi motor ${b} di teras — keduanya cekcok soal parkir!`,
+  },
   teras_berantakan: {
     title: 'Sandal & Sampah di Teras',
     build: (a, b) => `${a} & ${b} cekcok soal sandal dan bungkus makanan yang berserakan di teras depan kamar!`,
@@ -30,6 +38,14 @@ const DRAMA_TEXTS: Record<DramaKindId, { title: string; build: (a: string, b: st
   masak_bareng: {
     title: 'Patungan Masak Bareng Halaman',
     build: (a, b) => `${a} & ${b} mengajak bikin acara masak mie bareng di halaman kos!`,
+  },
+  piring_numpuk: {
+    title: 'Piring Kotor Menumpuk di Wastafel',
+    build: (a, b) => `${a} & ${b} saling tuduh soal piring kotor yang menumpuk di wastafel bersama!`,
+  },
+  antre_jemuran: {
+    title: 'Antre Jemuran Penuh',
+    build: (a, b) => `Jemuran ${a} menggeser jemuran ${b} di tali jemuran bersama — keduanya kesal!`,
   },
 };
 

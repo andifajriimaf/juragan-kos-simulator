@@ -11,6 +11,7 @@ import { CHARACTER_ARCS } from '../../../story/arcs.ts';
 import { sfx } from '../../../audio/index.ts';
 import { computeRepairCostWithTiming } from '../../../game/core/minigameBonuses.ts';
 import { getDailyTaskBonusPct } from '../../../game/core/dailyTaskVariety.ts';
+import { describeComplaintResolutionHint } from '../../../game/tenant/tenantSocialAudit.ts';
 import type { TenantChoiceCtx } from './context.ts';
 
 /** Titipan Ojol, arc cerita pribadi, servis furnitur rusak, drama kos, dan keluhan/kendala darurat. */
@@ -131,7 +132,7 @@ function addComplaintChoices(ctx: TenantChoiceCtx): void {
     const c = t.complaint;
     if (c.repairCost && c.repairCost > 0) {
       // Emergency expense complaint (Mati Lampu / Atap Bocor / Pipa Bocor -> costs Juragan money!)
-      ctx.metaHtml += `<br/><b>⚠️ Kendala Darurat:</b> "${c.message}" (Biaya perbaikan: <b>−${formatRupiah(c.repairCost)}</b>)`;
+      ctx.metaHtml += `<br/><b>⚠️ Kendala Darurat:</b> "${c.message}" (Biaya perbaikan: <b>−${formatRupiah(c.repairCost)}</b>)<br/><span style="font-size:10px;color:#475569;">${describeComplaintResolutionHint(c)}</span>`;
       const canAfford = st.money >= c.repairCost;
       const canAffordPerfect = st.money >= computeRepairCostWithTiming(c.repairCost, true);
       const settleEmergency = (perfect: boolean) => {
@@ -205,7 +206,7 @@ function addComplaintChoices(ctx: TenantChoiceCtx): void {
         (c.kind === 'paint' && room.wallPaint === c.targetPaint) ||
         (c.kind === 'wifi_pro' && Boolean(st.upgrades.wifi_pro)) ||
         (c.kind === 'rak_sepatu' && Boolean(st.upgrades.rak_sepatu));
-      ctx.metaHtml += `<br/><b>💬 Keluhan:</b> "${c.message}"`;
+      ctx.metaHtml += `<br/><b>💬 Keluhan:</b> "${c.message}"<br/><span style="font-size:10px;color:#475569;">${describeComplaintResolutionHint(c)}</span>`;
       if (fulfilled) {
         choices.push({
           label: `Konfirmasi permintaan selesai (+0,25★ Rating & Sewa Naik)`,

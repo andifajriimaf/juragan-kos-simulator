@@ -12,6 +12,12 @@ export interface ComplaintSpawnContext {
   preventiveActive?: boolean;
 }
 
+/** C-24: pilih variasi pesan keluhan secara deterministik (tanpa menambah undian acak). */
+function pickComplaintMessage(variants: readonly string[], day: number, roomId: number): string {
+  const idx = Math.abs(Math.floor(day) + Math.floor(roomId)) % variants.length;
+  return variants[idx];
+}
+
 /** Pick a random complaint/request for a room; AC/WiFi/Rak Sepatu only appear when relevant. */
 export function createRandomComplaintForRoom(
   targetRoom: RoomState,
@@ -28,13 +34,27 @@ export function createRandomComplaintForRoom(
       ? [
           {
             kind: 'mati_lampu' as const,
-            message: 'Juragan! Lampu kamar saya mati & MCB jepret, butuh tukang listrik nih!',
+            message: pickComplaintMessage(
+              [
+                'Juragan! Lampu kamar saya mati & MCB jepret, butuh tukang listrik nih!',
+                'Juragan, lampu kamar saya mendadak padam! Kayaknya sekring/MCB-nya jepret, tolong dicek ya.',
+              ],
+              day,
+              targetRoom.id
+            ),
             rewardMoney: 0,
             repairCost: scaleRepair(95_000),
           },
           {
             kind: 'plafon_rusak' as const,
-            message: 'Aduh Juragan, plafon kamar saya rusak & bocor netes air! Tolong segera dibetulin!',
+            message: pickComplaintMessage(
+              [
+                'Aduh Juragan, plafon kamar saya rusak & bocor netes air! Tolong segera dibetulin!',
+                'Juragan, plafon kamar saya retak dan netes-netes air kalau hujan! Bisa dipanggilkan tukang?',
+              ],
+              day,
+              targetRoom.id
+            ),
             rewardMoney: 0,
             repairCost: scaleRepair(175_000),
           },
@@ -45,8 +65,14 @@ export function createRandomComplaintForRoom(
           {
             kind: 'paint' as const,
             targetPaint: 'biru' as const,
-            message:
-              'Juragan, saya pengen ganti cat tembok kamar jadi Biru Langit biar segar. Saya ganti biaya cat + bonus Rp 10.000!',
+            message: pickComplaintMessage(
+              [
+                'Juragan, saya pengen ganti cat tembok kamar jadi Biru Langit biar segar. Saya ganti biaya cat + bonus Rp 10.000!',
+                'Juragan, tembok kamar saya kusam. Boleh dicat Biru Langit? Biaya cat & bonusnya saya tanggung (+Rp 10.000)!',
+              ],
+              day,
+              targetRoom.id
+            ),
             rewardMoney: getWallPaint('biru').price + 10_000,
           },
         ]
@@ -54,8 +80,14 @@ export function createRandomComplaintForRoom(
           {
             kind: 'paint' as const,
             targetPaint: 'sage' as const,
-            message:
-              'Juragan, saya pengen ganti cat tembok kamar jadi Sage Green biar adem. Saya ganti biaya cat + bonus Rp 10.000!',
+            message: pickComplaintMessage(
+              [
+                'Juragan, saya pengen ganti cat tembok kamar jadi Sage Green biar adem. Saya ganti biaya cat + bonus Rp 10.000!',
+                'Juragan, kamar saya butuh nuansa baru. Boleh dicat Sage Green? Biaya cat + bonus Rp 10.000 saya kasih!',
+              ],
+              day,
+              targetRoom.id
+            ),
             rewardMoney: getWallPaint('sage').price + 10_000,
           },
         ]),

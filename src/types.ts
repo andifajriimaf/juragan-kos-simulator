@@ -277,6 +277,8 @@ export interface TenantData {
   birthdayDate?: number;
   /** P4-30: loyalitas penghuni 0..100 (opsional agar save lama tetap kompatibel). */
   loyalty?: number;
+  /** C-23: hari terakhir ngobrol & bantu tetangga kamar (maks. 1×/hari, opsional). */
+  lastInteractionDay?: number;
 }
 
 export interface RoomState {
@@ -877,7 +879,7 @@ export type YardDecorId = 'motor_canopy' | 'gazebo_taman' | 'lonceng_angin' | 'j
 
 export interface SocialDramaState {
   id: string;
-  kind: 'musik_malam' | 'rebutan_kamar_mandi' | 'parkir_motor' | 'teras_berantakan' | 'jemuran_hilang' | 'masak_bareng';
+  kind: 'musik_malam' | 'rebutan_kamar_mandi' | 'parkir_motor' | 'teras_berantakan' | 'jemuran_hilang' | 'masak_bareng' | 'piring_numpuk' | 'antre_jemuran';
   title: string;
   desc: string;
   roomIndex: number;

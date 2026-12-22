@@ -547,4 +547,100 @@ export const TENANT_SIDE_STORIES: SideStoryDef[] = [
         `Bu Dewi terharu menerima ikan segar dari ${name} dan membalas dengan sebungkus kerupuk hangat (+0.13 Rating).`,
     },
   },
+  // ── C-29: cerita personal khusus penghuni lama (min. hari tinggal) ──
+  {
+    id: 'kenangan_penghuni_lama',
+    title: 'Kenangan Setahun Tinggal di Kos',
+    minDaysStayed: 30,
+    intro: (name, roomId) =>
+      `"Juragan, nggak kerasa saya (${name}, Kamar ${roomId}) sudah lama banget ngekos di sini. Banyak kenangan manis yang bikin saya betah — boleh saya ceritakan sambil ngopi?"`,
+    optionA: {
+      label: 'Dengarkan ceritanya & siapkan kopi hangat (Rp 10.000)',
+      sublabel: 'Biaya Rp 10.000 · +Rp 45.000 kenangan manis · +0.24 Rating',
+      cost: 10_000,
+      rewardMoney: 45_000,
+      rewardRating: 0.24,
+      outcome: (name) =>
+        `${name} bercerita panjang tentang perjalanan tinggal di kos sambil menikmati kopi hangat. Dia makin betah & bagi-bagi oleh-oleh kecil (+Rp 45.000 & +0.24 Rating)!`,
+    },
+    optionB: {
+      label: 'Dengarkan sebentar & doakan makin kerasan',
+      sublabel: 'Gratis · +0.10 Rating',
+      rewardRating: 0.1,
+      outcome: (name) =>
+        `${name} tersenyum hangat dan berjanji terus menjaga kosan tetap nyaman (+0.10 Rating).`,
+    },
+  },
+  {
+    id: 'reuni_alumni_kos',
+    title: 'Lanjutan: Reuni Alumni Kos di Teras',
+    minDaysStayed: 60,
+    requiresCompleted: 'kenangan_penghuni_lama',
+    intro: (name) =>
+      `"Juragan! Saya (${name}) mengundang alumni kos yang dulu satu angkatan buat reuni kecil di teras. Boleh pakai halaman & saya pesankan camilan?"`,
+    optionA: {
+      label: 'Sediakan camilan & teh hangat untuk reuni (Rp 35.000)',
+      sublabel: 'Biaya Rp 35.000 · +Rp 90.000 donasi alumni · +0.28 Rating',
+      cost: 35_000,
+      rewardMoney: 90_000,
+      rewardRating: 0.28,
+      outcome: (name) =>
+        `Reuni alumni di teras berjalan hangat! Banyak alumni kangen suasana kos & ikut menyumbang camilan (+Rp 90.000 & +0.28 Rating).`,
+    },
+    optionB: {
+      label: 'Izinkan teras dipakai & ucapkan selamat datang',
+      sublabel: 'Gratis · +0.14 Rating',
+      rewardRating: 0.14,
+      outcome: (name) =>
+        `Alumni datang reuni dan mengenang masa-masa di KosKita dengan senyum lebar (+0.14 Rating).`,
+    },
+  },
+  {
+    id: 'resep_warisan_keluarga',
+    title: 'Lanjutan: Resep Warisan Keluarga dari Ibunda',
+    minDaysStayed: 45,
+    requiresCompleted: 'masak_teras',
+    intro: (name) =>
+      `"Juragan, saya (${name}) dapat resep warisan keluarga buat masakan malam bersama. Boleh saya masak bareng anak kos lain di teras?"`,
+    optionA: {
+      label: 'Ayo, belanja bahan & masak bareng di teras (Rp 30.000)',
+      sublabel: 'Biaya Rp 30.000 · +Rp 70.000 patungan warga · +0.26 Rating',
+      cost: 30_000,
+      rewardMoney: 70_000,
+      rewardRating: 0.26,
+      outcome: (name) =>
+        `Masakan resep warisan ${name} diserbu anak kos! Semua kenyang & mengapresiasi kekeluargaan di kos (+Rp 70.000 & +0.26 Rating).`,
+    },
+    optionB: {
+      label: 'Sediakan rice cooker & biarkan dia memasak sendiri',
+      sublabel: 'Gratis · +0.12 Rating',
+      rewardRating: 0.12,
+      outcome: (name) =>
+        `${name} tetap memasak & berbagi sedikit ke Juragan (+0.12 Rating).`,
+    },
+  },
+  {
+    id: 'tetangga_baru_sahabat_lama',
+    title: 'Lanjutan: Bantu Penghuni Baru Betah',
+    minDaysStayed: 90,
+    requiresCompleted: 'kenangan_penghuni_lama',
+    intro: (name, roomId) =>
+      `"Juragan, saya (${name}, Kamar ${roomId}) sudah lama ngekos dan paham seluk-beluk kos ini. Boleh saya bantu sambut penghuni baru biar cepat betah?"`,
+    optionA: {
+      label: 'Tunjuk dia jadi Buddy Kos & traktir kopi barunya (Rp 15.000)',
+      sublabel: 'Biaya Rp 15.000 · +Rp 55.000 bonus kekompakan · +0.26 Rating',
+      cost: 15_000,
+      rewardMoney: 55_000,
+      rewardRating: 0.26,
+      outcome: (name) =>
+        `Penghuni baru cepat betah berkat ${name} si Buddy Kos! Suasana kos makin kekeluargaan (+Rp 55.000 & +0.26 Rating).`,
+    },
+    optionB: {
+      label: 'Minta dia sapa & bantu seperlunya saja',
+      sublabel: 'Gratis · +0.12 Rating',
+      rewardRating: 0.12,
+      outcome: (name) =>
+        `${name} dengan senang hati membantu penghuni baru beradaptasi (+0.12 Rating).`,
+    },
+  },
 ];

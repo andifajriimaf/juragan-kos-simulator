@@ -9,6 +9,7 @@ import type { TenantChoiceCtx, TenantModalHost } from './tenant/context.ts';
 import { tenantGreeting } from './tenant/greeting.ts';
 import { addServiceChoices } from './tenant/serviceChoices.ts';
 import { addSocialChoices } from './tenant/socialChoices.ts';
+import { addInteractionChoices } from './tenant/interactionChoices.ts';
 import { addRentChoices } from './tenant/rentChoices.ts';
 import { addEvictionChoices } from './tenant/evictionChoices.ts';
 import { renderRoomPaymentHistoryHtml } from './tenant/paymentHistory.ts';
@@ -29,6 +30,7 @@ export function openTenantModal(host: TenantModalHost, roomIndex: number): void 
 
   addServiceChoices(ctx);
   addSocialChoices(ctx);
+  addInteractionChoices(ctx);
   addRentChoices(ctx);
   addEvictionChoices(ctx);
 
