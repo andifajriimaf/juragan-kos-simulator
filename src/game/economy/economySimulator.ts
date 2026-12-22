@@ -66,6 +66,8 @@ export interface SimReport {
   readonly salaryPaid: number;
   readonly loanPaid: number;
   readonly lowestCash: number;
+  /** Hari di bawah cadangan sebelum bangkrut, termasuk gaya tanpa belanja. */
+  readonly daysBelowReserve: number;
   readonly recoveredCrises: number;
   /** Proyeksi diteruskan untuk diagnosis, bukan kelanjutan game setelah bangkrut. */
   readonly bankruptcyDay: number | null;
@@ -251,6 +253,7 @@ export function simulateEconomy(options: EconomySimulationOptions): EconomySimul
   const summary: MutableReport = {
     day: 1,
     lowestCash: money,
+    daysBelowReserve: 0,
     unpaidSalary: 0,
     outstandingLoan: Math.max(0, options.openingLoan ?? 0),
     salaryPaid: 0,
@@ -312,9 +315,9 @@ export function simulateEconomy(options: EconomySimulationOptions): EconomySimul
     room.fillDaysLeft = nextFillDelay(rng);
   };
 
+  const reserve = Math.max(0, options.reserve ?? 0);
   const tryBuy = (): void => {
     if (playStyle === 'pasif') return;
-    const reserve = Math.max(0, options.reserve ?? 0);
     const bedPrice = furniturePrice('kasur');
     const fasadPrice = upgradePrice('fasad_mewah');
     const acPrice = furniturePrice('ac');
@@ -478,6 +481,7 @@ export function simulateEconomy(options: EconomySimulationOptions): EconomySimul
     // 4) Masa kritis mengikuti morningSurprises, sebelum penghuni baru masuk.
     summary.lowestCash = Math.min(summary.lowestCash, money);
     if (summary.bankruptcyDay === null) {
+      if (money < reserve) summary.daysBelowReserve++;
       if (money < 0) {
         criticalStart ??= day;
         if (day - criticalStart >= ECONOMY_CONFIG.debt.criticalDebtDays) summary.bankruptcyDay = day;

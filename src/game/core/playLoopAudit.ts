@@ -74,7 +74,7 @@ export function evaluateDailyRepetition(state: GameState): DailyRepetitionAudit 
 
   const sweepBonus = getDailyTaskVariant('sweep', day).bonusPct > 0 || getDailyTaskVariant('water', day).bonusPct > 0;
   const socialBonus = getDailyTaskVariant('coffee', day).bonusPct > 0 || getDailyTaskVariant('package', day).bonusPct > 0;
-  const suggestedFocus: DailyTaskFocusId = sweepBonus ? 'bersih' : socialBonus ? 'sosial' : 'seimbang';
+  let suggestedFocus: DailyTaskFocusId = sweepBonus ? 'bersih' : socialBonus ? 'sosial' : 'seimbang';
 
   let verdict: DailyRepetitionAudit['verdict'];
   if (
@@ -85,6 +85,9 @@ export function evaluateDailyRepetition(state: GameState): DailyRepetitionAudit 
     !hasDailyChallenge
   ) {
     verdict = 'monoton';
+    // Saat dua fokus sama-sama memungkinkan, rotasi saran tanpa menimpa pilihan pemain.
+    if (!state.rooms.some(room => room.tenant) && !state.ojolOrder?.active) suggestedFocus = 'bersih';
+    else if (sweepBonus === socialBonus) suggestedFocus = day % 2 ? 'bersih' : 'sosial';
   } else if (
     fullDays >= 1 &&
     (focusId !== 'seimbang' || extraTaskCount > 0 || automationOwned > 0 || hasDailyChallenge)

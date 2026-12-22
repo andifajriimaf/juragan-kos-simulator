@@ -29,18 +29,22 @@ bersifat murni (tanpa DOM/Three.js) sehingga bisa diuji di CI lewat `npm test`.
 4. Jika gagal, skrip mencetak temuan spesifik (heap/geometri/tekstur) — periksa jalur
    `dispose()`, listener, dan timer yang tidak dilepas, lalu ulangi soak.
 
+Pengukuran dimulai setelah tiga putaran pemanasan. Konteks GPU yang dipulihkan diuji terpisah.
+Untuk membedakan perubahan jadwal NPC dari alokasi zona, ulangi dengan `--fixed-clock`.
+Tambahkan `--diagnostic` di desktop tanpa GPU untuk menguji memori saja. FPS tetap dicetak
+dan tidak disertifikasi. Android selalu memakai pemeriksaan FPS penuh.
+
 ## E-38 — Benchmark FPS & stabilitas di Android fisik
 
-1. Hubungkan perangkat Android dengan USB debugging, buka Chrome, lalu jalankan benchmark
-   yang sama (CDP memakai Chrome yang diluncurkan skrip; atur `CHROME_PATH` bila perlu):
+1. Hubungkan HP uji fisik dengan USB debugging, pastikan `adb devices` menandainya sebagai device, buka Chrome dan putar ke landscape. Gunakan `ANDROID_SERIAL` bila lebih dari satu perangkat terhubung. Skrip membuka tab baru dan melepas port adb setelah pengujian.
 
    ```bash
-   npm run test:e2e -- --benchmark
+   npm run test:e2e -- --benchmark --android
    ```
 
 2. Selain FPS per siklus, benchmark merekam delta antar-frame (`__fpsProbe`) dan mencetak
    baris `🎮 … FPS rata-rata · 1% low · p95 · jank · target · vonis`.
-3. Kriteria lulus: vonis `halus` (rata-rata mendekati target, 1% low ≥ 70% target, jank ≤ 5%).
+3. Perlu setidaknya 100 delta frame dan vonis `halus` (rata-rata mendekati target, 1% low ≥ 70% target, jank ≤ 5%).
    Vonis `cukup` = turunkan preset grafis/batas FPS; `berat` = pakai preset Hemat & batas 30 FPS.
 4. Di perangkat, pengukuran yang sama bisa dilihat langsung dari overlay performa build `dev`
    (FPS, draw call, geometri/tekstur, heap) sambil bermain beberapa menit.
@@ -57,6 +61,13 @@ bersifat murni (tanpa DOM/Three.js) sehingga bisa diuji di CI lewat `npm test`.
   AC aktif, pemasukan sampingan > 0, tanpa bangkrut.
 - `simulateEconomy` menerima opsi `reportDays` agar snapshot tahunan bisa diatur tanpa
   mengubah perilaku laporan bawaan `LONG_REPORT_DAYS`.
+
+Jalankan juga `npm run test:e2e -- --gameplay --days=1825` dengan profil Chrome sementara.
+Tes mengeklik enam aksi cepat, menyelesaikan gestur minigame lewat callback, lalu memeriksa
+kondisi kosong. Tes hari menggunakan alur produksi, modal dan penyimpanan otomatis diganti
+untuk menghindari interaksi manual. Saldo awal Rp100 juta, perbaikan dan penagihan setiap
+hari, kamar kosong diisi penyewa demo. Setiap tahun save diserialisasi dan dimigrasikan.
+Hasil ini menguji integritas state, bukan tingkat kesulitan atau waktu bermain nyata.
 
 ## E-40 — Regression test keseluruhan Phase 1–5
 
@@ -79,3 +90,11 @@ npm run test:e2e   # smoke E2E (memuat tes HP 8 ukuran + simpan/muat)
 4. **Phase 4 (ekonomi & kontrak)**: simulasi jangka panjang 3 tahun aman & deterministik.
 5. **Phase 5 (Bagian A–D)**: seluruh audit ekonomi, progresi, penghuni, & UI/UX berjalan
    pada state penuh dan tidak menghasilkan angka `NaN`/tak terhingga.
+
+
+## Playtest manusia sebelum rilis
+
+- Pemain baru memakai slot kosong tanpa arahan penguji selama 30 menit. Catat menit perbaikan lampu, pembelian furnitur, penerimaan penyewa, pembukaan WA, tugas harian, tagihan pertama dan penyelesaian Bab 1. Tandai target yang belum tersedia terpisah dari target yang membingungkan.
+- Catat setiap kebuntuan lebih dari dua menit dan bantuan yang diminta. Ulangi pada layar kecil. Target awal ialah pemain dapat menyewakan satu kamar dan menjelaskan langkah berikutnya tanpa bantuan.
+- Dengan 12 kamar, laundry, kebun dan kolam, jalani tiga hari. Periksa variasi saran Tugas, tujuan setiap tombol, respons penghuni setelah pilihan dialog dan pemulihan setelah muat ulang. Catat bila saran menunjuk fitur terkunci atau tak dapat dilakukan.
+- Simpan versi build, model perangkat, hasil per langkah dan kendala. Jangan menyamakan hasil unit test dengan observasi pemain.

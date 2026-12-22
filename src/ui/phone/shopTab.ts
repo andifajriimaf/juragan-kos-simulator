@@ -1,3 +1,4 @@
+import { evaluateRentVsOperationalCosts } from '../../game/economy/economyBalanceAudit.ts';
 // Layar Toko Online di HP Juragan (tab "shop"): furnitur, kamar mandi, dekor & cat,
 // renovasi (fasad/taman, ekspansi, fasilitas), peliharaan, dan staf (gaji + moral).
 // Dipindah dari `JuraganPhoneUI.renderShop` supaya tiap aplikasi HP punya modul
@@ -124,6 +125,16 @@ export interface ShopTabView {
   renovasiFilter: RenovasiFilter;
   showShopGuide: boolean;
   showInstalledItems?: boolean;
+}
+
+function renderShoppingBudget(st: GameState): string {
+  if (st.testMode || !st.rooms.some(r => r.tenant)) return '';
+  const { totalCostPerCycle } = evaluateRentVsOperationalCosts(st);
+  const available = st.money - totalCostPerCycle;
+  return `<div class="hp-card" data-shop-reserve>
+    <b>${available < 0 ? 'Cadangan kurang ' + formatRp(-available) : 'Anggaran belanja ' + formatRp(available)}</b>
+    <br><small>Sisihkan ${formatRp(totalCostPerCycle)} untuk biaya 10 hari sebelum belanja tambahan.</small>
+  </div>`;
 }
 
 /** HTML layar Toko Online sesuai kategori aktif. */
@@ -429,6 +440,7 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
           : ''
       }
       <div class="phone-scroll-body phone-shop-body">
+        ${renderShoppingBudget(st)}
         ${shopGuideHtml}
         ${bodyHtml}
       </div>
@@ -461,6 +473,7 @@ export function renderRenovasiApp(st: GameState, view: ShopTabView): string {
       </div>
     </div>
     <div class="phone-scroll-body phone-shop-body">
+      ${renderShoppingBudget(st)}
       ${renderShopRenovasiSection(ctx)}
     </div>
   `;

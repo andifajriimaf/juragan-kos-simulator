@@ -8,11 +8,20 @@ import { TRAIT_LABELS } from '../../../story/traits.ts';
 import { describeTenantLoyaltyLine } from '../../../game/tenant/tenantLoyalty.ts';
 import { describeTenantRoutine } from '../../../game/tenant/tenantPersonality.ts';
 import {
-  describeTenantMemoryLine,
+  getTenantDecisionMemory,
   evaluateTenantStayReasons,
 } from '../../../game/tenant/tenantMemory.ts';
 import { getTenantNegotiationInsight } from '../../../game/tenant/tenantSocialAudit.ts';
 import type { Tenant } from './context.ts';
+
+const DECISION_REPLIES: Partial<Record<import('../../../game/tenant/tenantLoyalty.ts').TenantDecisionKind, string>> = {
+  kasih_tempo: 'Makasih sudah kasih waktu tambahan, Juragan. Saya jadi bisa atur uang dulu.',
+  tagih_penuh: 'Kemarin harus bayar penuh, jadi saya mesti lebih hemat minggu ini.',
+  turunkan_tarif: 'Sejak sewanya turun, saya bisa sisihkan uang buat kebutuhan lain.',
+  naikkan_tarif: 'Saya masih hitung anggaran buat tarif baru, Juragan.',
+  selesaikan_keluhan: 'Makasih sudah menangani keluhan saya. Kamar ini jadi lebih nyaman.',
+  abaikan_keluhan: 'Kalau ada masalah lagi, semoga kali ini bisa langsung ditangani ya.',
+};
 
 /** Kalimat pembuka penghuni dan baris info kamar (sewa, sifat, kepuasan, aktivitas). */
 export function tenantGreeting(st: GameState, room: RoomState, t: Tenant, rent: number): { text: string; metaHtml: string } {
@@ -32,6 +41,9 @@ export function tenantGreeting(st: GameState, room: RoomState, t: Tenant, rent: 
   const partialPaid = Math.max(0, t.partialRentPaid ?? 0);
   const remainingDue = computeRemainingCycleDue(rent, partialPaid);
   const partialNote = partialPaid > 0 ? ` (sisa ${formatRupiah(remainingDue)})` : '';
+  const memory = getTenantDecisionMemory(st, room.id, t.name);
+  const recent = memory.lastDay !== null && st.day >= memory.lastDay && st.day - memory.lastDay < 3;
+  const reply = recent && memory.lastKind ? DECISION_REPLIES[memory.lastKind] : undefined;
   let text = '';
   if (t.rentStatus === 'due') {
     text = `"Halo Juragan! Ini ${partialPaid > 0 ? 'sisa ' : ''}sewa untuk ${periodText}, ${formatRupiah(remainingDue)}."`;
@@ -43,6 +55,8 @@ export function tenantGreeting(st: GameState, room: RoomState, t: Tenant, rent: 
     text = '"Juragan, WiFi-nya merah nih! Tolong di-restart dong di teras!"';
   } else if (room.lampBroken) {
     text = '"Lampu kamar saya putus nih Juragan, gelap banget."';
+  } else if (reply) {
+    text = '“' + reply + '”';
   } else if (t.matchScore > 0) {
     text = '"Suka banget sama kamar & dekorasinya Juragan, betah deh!"';
   } else {
@@ -57,7 +71,7 @@ export function tenantGreeting(st: GameState, room: RoomState, t: Tenant, rent: 
   // C-22: rutinitas harian mengikuti profesi & sifat penghuni.
   metaHtml += `<br/><span style="font-size:10px;color:#475569;">${describeTenantRoutine(t)}</span>`;
   // C-25: ingatan penghuni terhadap keputusan Juragan (bila pernah ada).
-  const memoryLine = describeTenantMemoryLine(st, room.id, t.name);
+  const memoryLine = memory.line;
   if (memoryLine) {
     metaHtml += `<br/><span style="font-size:10px;color:#7c3aed;">${memoryLine}</span>`;
   }

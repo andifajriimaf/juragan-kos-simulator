@@ -530,12 +530,12 @@ test('kartu prediksi arus kas, balik modal, & audit ekonomi tampil di layar Keua
   const html = renderFinanceTab(st);
   assert.match(html, /Prediksi Arus Kas 10 Hari/);
   assert.match(html, /Estimasi Balik Modal Investasi/);
-  assert.match(html, /Evaluasi Ekonomi &amp; Balancing/);
+  assert.match(html, /Biaya &amp; rencana belanja/);
   assert.match(html, /Prioritaskan balik modal tercepat/);
-  assert.match(html, /Investigasi pemain pasif/);
+  assert.match(html, /Cadangan 10 hari/);
   assert.match(html, /Sewa vs biaya operasional/);
   assert.match(html, /Biaya buka kamar berikutnya/);
-  assert.match(html, /Keseimbangan tingkat kesulitan/);
+  assert.match(html, /biaya satu siklus/);
   assert.match(html, /Evaluasi keuntungan usaha sampingan/);
   assert.match(html, /Penggunaan uang berlebih/);
 
@@ -545,4 +545,47 @@ test('kartu prediksi arus kas, balik modal, & audit ekonomi tampil di layar Keua
   const testHtml = renderFinanceTab(tester);
   assert.match(testHtml, /Prediksi Arus Kas 10 Hari/);
   assert.match(testHtml, /Mode Tes/);
+});
+
+test('Proyeksi mingguan menghitung dua siklus, cicilan, tarif baru, dan kepindahan', () => {
+  const st = createInitialState('normal');
+  st.day = 1;
+  const t = makeTenant({ contractType: 'weekly', nextBillDay: 2, lateChance: 0, agreedRent: 150_000 });
+  st.rooms[0].tenant = t;
+  const projection = () => forecastCashFlow(st, 10);
+  assert.deepEqual(projection().rows.filter(r => r.income).map(r => [r.day, r.income]),
+    [[2, 150_000], [7, 150_000]]);
+  assert.equal(evaluateRentVsOperationalCosts(st).rentPerCycle, 300_000);
+  t.partialRentPaid = 40_000;
+  assert.equal(projection().totalIncome, 260_000);
+  t.pendingRent = 275_000;
+  assert.equal(projection().totalIncome, 385_000);
+  t.moveOutOnCycleEnd = true;
+  assert.equal(projection().totalIncome, 110_000);
+  t.rentStatus = 'late';
+  assert.equal(projection().totalIncome, 0);
+  t.rentStatus = 'paid';
+  t.nextBillDay = undefined;
+  assert.equal(projection().totalIncome, 0);
+});
+
+test('Cadangan pasif melaporkan kekurangan tanpa menambah uang atau memaksa belanja', () => {
+  const config = { difficulty: 'ketat', days: 30, playStyle: 'pasif', seed: 7 } as const;
+  const a = simulateEconomy(config).final;
+  const b = simulateEconomy({ ...config, reserve: 5_000_000 }).final;
+  assert.equal(b.daysBelowReserve, 30);
+  assert.ok(b.daysBelowReserve > a.daysBelowReserve);
+  assert.equal(b.money, a.money);
+  assert.equal(b.renovationSpend, 0);
+});
+
+test('Ketat 3 tahun tetap menantang tanpa membuat satu kamar pasti gagal', () => {
+  const failures = (playStyle: 'boros' | 'pasif', reserve: number) =>
+    Array.from({ length: 20 }, (_, i) => simulateEconomy({
+      difficulty: 'ketat', playStyle, reserve, days: 1095, seed: i + 1, contract: 'mixed',
+      level: d => d <= 90 ? 1 : 6,
+    }).final.bankruptcyDay).filter(day => day !== null).length;
+  const passive = failures('pasif', 0);
+  assert.ok(passive > 0 && passive < 19);
+  assert.ok(failures('boros', 250_000) < failures('boros', 0));
 });

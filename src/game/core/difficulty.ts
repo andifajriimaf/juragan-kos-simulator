@@ -55,7 +55,7 @@ export const DIFFICULTY_PRESETS: Record<DifficultyId, DifficultyPreset> = {
     label: 'Ketat',
     desc: 'Modal tipis, tagihan lebih besar, penghuni lebih sering menunggak. Buat yang mau tantangan.',
     startingMoney: 200_000,
-    billMultiplier: 1.3,
+    billMultiplier: 1.25,
     lateChanceMultiplier: 1.4,
     startingRating: 1.6,
     negativeEventChanceMultiplier: 1.25,
