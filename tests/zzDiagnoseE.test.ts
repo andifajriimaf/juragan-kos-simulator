@@ -43,6 +43,10 @@ import { compareGlobalUpgrade } from '../src/game/economy/upgradeComparison.ts';
 import { buildRoomBatchOverview } from '../src/game/economy/roomBatchManager.ts';
 import { getQuickActions } from '../src/game/core/quickActions.ts';
 import { classifyNotificationAction } from '../src/ui/notifications/notificationActions.ts';
+import { runSelfChecks } from '../src/game/core/selfChecks.ts';
+import { analyzeSoakSamples } from '../src/game/core/soakAudit.ts';
+import { analyzeFrameTimes } from '../src/game/core/fpsStability.ts';
+import { runLongRunAudit } from '../src/game/economy/longRunAudit.ts';
 
 function errText(err: unknown): string {
   if (err instanceof Error) return `${err.name}: ${err.message}`;
@@ -249,6 +253,33 @@ test('DIAG E-40 (sementara)', () => {
     if (!(money.txCount >= 1)) bad(`P5 moneyReport day1 txCount=${money.txCount}`);
   } catch (err) {
     bad(`P5 tail THREW ${errText(err)}`);
+  }
+
+  // Phase 2–4
+  try {
+    const checks = runSelfChecks();
+    const failed = checks.filter((c) => !c.pass);
+    if (failed.length > 0) bad(`P2 selfChecks failed=${failed.map((c) => c.name).join('|')}`);
+    const soakDiag = analyzeSoakSamples([
+      { elapsedMin: 0, heapMb: 110, geometries: 800, textures: 300, fps: 30 },
+      { elapsedMin: 10, heapMb: 110.2, geometries: 801, textures: 299, fps: 30 },
+      { elapsedMin: 20, heapMb: 109.9, geometries: 800, textures: 300, fps: 29 },
+      { elapsedMin: 30, heapMb: 110.1, geometries: 800, textures: 300, fps: 30 },
+      { elapsedMin: 40, heapMb: 110, geometries: 801, textures: 300, fps: 30 },
+    ]);
+    if (soakDiag.leaked) bad(`P2 soak leaked: ${soakDiag.issues.join('|')}`);
+    const fpsDiag = analyzeFrameTimes(Array.from({ length: 120 }, () => 33.4), { targetFps: 30 });
+    if (fpsDiag.verdict !== 'halus') bad(`P2 fps verdict=${fpsDiag.verdict}`);
+    const longRun = runLongRunAudit(1095);
+    if (!longRun.ok) bad(`P2 longrun ok=false: ${longRun.issues.join('|')}`);
+    if (longRun.scenarios.length !== 3) bad(`P2 scenarios=${longRun.scenarios.length}`);
+    for (const row of longRun.scenarios) {
+      if (!row.deterministic || !row.bookkeeping || !row.finite) {
+        bad(`P2 scenario ${row.id} det=${row.deterministic} book=${row.bookkeeping} finite=${row.finite}`);
+      }
+    }
+  } catch (err) {
+    bad(`P2 THREW ${errText(err)}`);
   }
 
   console.error(`[DIAG-E] PROBLEM_COUNT=${problems.length}`);
