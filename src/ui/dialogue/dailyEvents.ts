@@ -8,6 +8,15 @@ import {
   WEEKLY_EVENTS,
 } from '../../story/events';
 import { ensureStoryProgress, getCurrentPlayerLevel } from '../../story/story';
+import {
+  canTriggerNegativeEvent,
+  describeDifficultyEventModifiers,
+  getDifficultyEventScales,
+  recordRandomEvent,
+  scaleIncidentCost,
+  scaleRandomEventDelta,
+  scaleRandomEventMoney,
+} from '../../game/core/randomEventRules';
 import type { GameState } from '../../types';
 import type { NpcDialogueUI } from './NpcDialogueUI';
 import type { QuaterniusCharOptions } from '../../world/QuaterniusCharacterLoader';
@@ -34,6 +43,12 @@ export interface DailyEventsHost {
   toast(msg: string, tone?: 'ok' | 'warn' | 'danger'): void;
 }
 
+/** Baris judul dialog event + catatan pengali kesulitan (bila bukan Normal). */
+function withDifficultyNote(titleHtml: string, state: GameState): string {
+  const note = describeDifficultyEventModifiers(state);
+  return note ? `${titleHtml}<br><small>${note}</small>` : titleHtml;
+}
+
 /** Memicu event dilema, event mingguan, atau insiden kos harian (fallback ke drama harian). */
 export function maybeTriggerDilemmaOrWeeklyOrIncidentDialog(host: DailyEventsHost): void {
   if (host.state.day < 2) return;
@@ -54,9 +69,10 @@ function tryWeeklyEventDialog(host: DailyEventsHost, sp: ReturnType<typeof ensur
     sp.seenSeasonalFestivals ??= [];
     if (!sp.seenSeasonalFestivals.includes(seasonal.seasonCycleKey)) {
       sp.lastWeeklyEventDay = host.state.day;
+      recordRandomEvent(sp, host.state.day, 'positive');
       const fest = seasonal.festival;
       const applyFest = (opt: typeof fest.optionA, isA: boolean) => {
-        const cost = host.state.testMode ? 0 : opt.cost;
+        const cost = host.state.testMode ? 0 : scaleRandomEventMoney(opt.cost, host.state);
         if (cost > 0 && host.state.money < cost) {
           sfx.playAlert();
           host.toast(`Saldo belum cukup ${formatRupiah(cost)}!`, 'warn');
@@ -71,10 +87,10 @@ function tryWeeklyEventDialog(host: DailyEventsHost, sp: ReturnType<typeof ensur
           host.state.money -= cost;
           host.logBankTx(fest.title, -cost, 'lainnya');
         }
-        host.clampRating(opt.ratingDelta, opt.ratingDelta > 0 ? 'cleanliness' : 'routine');
-        host.adjustReputation(opt.reputationDelta);
+        host.clampRating(scaleRandomEventDelta(opt.ratingDelta, host.state), opt.ratingDelta > 0 ? 'cleanliness' : 'routine');
+        host.adjustReputation(scaleRandomEventDelta(opt.reputationDelta, host.state));
         host.state.rooms.forEach((r) => {
-          if (r.tenant) host.adjustTenantSatisfaction(r.tenant, opt.satisfactionAllDelta);
+          if (r.tenant) host.adjustTenantSatisfaction(r.tenant, scaleRandomEventDelta(opt.satisfactionAllDelta, host.state));
         });
         if (isA) {
           spCur.communityEventsDone = (spCur.communityEventsDone ?? 0) + 1;
@@ -93,7 +109,7 @@ function tryWeeklyEventDialog(host: DailyEventsHost, sp: ReturnType<typeof ensur
         speakerName: fest.speaker,
         speakerRole: 'Festival Musiman RT 04',
         text: fest.text,
-        metaHtml: `<b>${fest.title}</b>`,
+        metaHtml: withDifficultyNote(`<b>${fest.title}</b>`, host.state),
         portrait: host.portraitForStreetNpc(fest.speaker),
         choices: [
           { label: fest.optionA.label, sublabel: fest.optionA.sublabel, tone: 'success', onSelect: () => applyFest(fest.optionA, true) },
@@ -108,8 +124,11 @@ function tryWeeklyEventDialog(host: DailyEventsHost, sp: ReturnType<typeof ensur
   if (host.state.day % 7 === 0 && sp.lastWeeklyEventDay !== host.state.day) {
     sp.lastWeeklyEventDay = host.state.day;
     const ev = WEEKLY_EVENTS.length > 0 ? pickWeeklyEventForDay(host.state.day) : WEEKLY_EVENTS[0];
+    sp.seenWeeklyEvents ??= [];
+    if (!sp.seenWeeklyEvents.includes(ev.id)) sp.seenWeeklyEvents.push(ev.id);
+    recordRandomEvent(sp, host.state.day, 'positive');
     const applyWeekly = (opt: typeof ev.optionA, isA: boolean) => {
-      const cost = host.state.testMode ? 0 : opt.cost;
+      const cost = host.state.testMode ? 0 : scaleRandomEventMoney(opt.cost, host.state);
       if (cost > 0 && host.state.money < cost) {
         sfx.playAlert();
         host.toast(`Saldo belum cukup ${formatRupiah(cost)}!`, 'warn');
@@ -119,10 +138,10 @@ function tryWeeklyEventDialog(host: DailyEventsHost, sp: ReturnType<typeof ensur
         host.state.money -= cost;
         host.logBankTx(ev.title, -cost, 'lainnya');
       }
-      host.clampRating(opt.ratingDelta, opt.ratingDelta > 0 ? 'cleanliness' : 'routine');
-      host.adjustReputation(opt.reputationDelta);
+      host.clampRating(scaleRandomEventDelta(opt.ratingDelta, host.state), opt.ratingDelta > 0 ? 'cleanliness' : 'routine');
+      host.adjustReputation(scaleRandomEventDelta(opt.reputationDelta, host.state));
       host.state.rooms.forEach((r) => {
-        if (r.tenant) host.adjustTenantSatisfaction(r.tenant, opt.satisfactionAllDelta);
+        if (r.tenant) host.adjustTenantSatisfaction(r.tenant, scaleRandomEventDelta(opt.satisfactionAllDelta, host.state));
       });
       if (
         isA &&
@@ -150,7 +169,7 @@ function tryWeeklyEventDialog(host: DailyEventsHost, sp: ReturnType<typeof ensur
       speakerName: ev.speaker,
       speakerRole: 'Event Mingguan RT 04',
       text: ev.text,
-      metaHtml: `<b>${ev.title}</b>`,
+      metaHtml: withDifficultyNote(`<b>${ev.title}</b>`, host.state),
       portrait: host.portraitForStreetNpc(ev.speaker),
       choices: [
         { label: ev.optionA.label, sublabel: ev.optionA.sublabel, tone: 'success', onSelect: () => applyWeekly(ev.optionA, true) },
@@ -167,8 +186,13 @@ function tryIncidentDialog(host: DailyEventsHost, sp: ReturnType<typeof ensureSt
   const isEarlyChapter = getCurrentPlayerLevel(host.state) <= 5;
   const daysSinceInc = host.state.day - (sp.lastIncidentDay ?? 0);
   const minIncDays = isEarlyChapter ? 7 : ECONOMY_CONFIG.incidents.minDaysBetween;
-  const incChance = isEarlyChapter ? 0.25 : 0.55;
-  if ((!isEarlyChapter || host.state.day >= 5) && daysSinceInc >= minIncDays && Math.random() < incChance) {
+  const incChance = Math.min(0.95, (isEarlyChapter ? 0.25 : 0.55) * getDifficultyEventScales(host.state).chance);
+  if (
+    (!isEarlyChapter || host.state.day >= 5) &&
+    daysSinceInc >= minIncDays &&
+    canTriggerNegativeEvent(sp, host.state.day) &&
+    Math.random() < incChance
+  ) {
     sp.lastIncidentDay = host.state.day;
     const ic = ECONOMY_CONFIG.incidents;
     const incidentPool: { id: string; title: string; msg: string; cost: number; preventedBy?: string }[] = [
@@ -220,14 +244,15 @@ function tryIncidentDialog(host: DailyEventsHost, sp: ReturnType<typeof ensureSt
       host.syncAndSave();
       return true;
     }
+    recordRandomEvent(sp, host.state.day, 'negative');
     const incCostScale = isEarlyChapter ? 0.35 : 1;
-    const officialCost = host.state.testMode ? 0 : Math.max(30_000, Math.round((inc.cost * incCostScale) / 5_000) * 5_000);
+    const officialCost = host.state.testMode ? 0 : scaleIncidentCost(inc.cost, host.state, incCostScale);
     const cheapCost = host.state.testMode ? 0 : Math.round((officialCost * 0.5) / 5_000) * 5_000;
     host.openRpgDialogue({
       speakerName: 'Kejadian Darurat Kos',
       speakerRole: 'Insiden Tak Terduga',
       text: inc.msg,
-      metaHtml: `<b>${inc.title}</b>`,
+      metaHtml: withDifficultyNote(`<b>${inc.title}</b>`, host.state),
       portrait: host.portraitForStreetNpc('Pak RT Hendra'),
       choices: [
         {
@@ -280,17 +305,26 @@ function tryDilemmaCardDialog(host: DailyEventsHost, sp: ReturnType<typeof ensur
       sp.lastDilemmaDay = host.state.day;
       const card = avail[host.state.day % avail.length];
       const applyDil = (opt: typeof card.optionA | typeof card.optionB) => {
-        const md = host.state.testMode && (opt.moneyDelta ?? 0) < 0 ? 0 : (opt.moneyDelta ?? 0);
+        const rawMd = opt.moneyDelta ?? 0;
+        const scaledMd = scaleRandomEventMoney(rawMd, host.state);
+        const md = host.state.testMode && rawMd < 0 ? 0 : scaledMd;
         if (md !== 0) {
           host.state.money += md;
           if (md > 0) host.state.totalEarned += md;
           host.logBankTx(card.title, md, 'lainnya');
         }
-        if (opt.ratingDelta) host.clampRating(opt.ratingDelta, opt.ratingDelta > 0 ? 'satisfaction' : 'routine');
-        if (opt.reputationDelta) host.adjustReputation(opt.reputationDelta);
+        if (opt.ratingDelta) {
+          host.clampRating(
+            scaleRandomEventDelta(opt.ratingDelta, host.state),
+            opt.ratingDelta > 0 ? 'satisfaction' : 'routine'
+          );
+        }
+        if (opt.reputationDelta) host.adjustReputation(scaleRandomEventDelta(opt.reputationDelta, host.state));
         if (opt.satisfactionAllDelta) {
           host.state.rooms.forEach((r) => {
-            if (r.tenant) host.adjustTenantSatisfaction(r.tenant, opt.satisfactionAllDelta!);
+            if (r.tenant) {
+              host.adjustTenantSatisfaction(r.tenant, scaleRandomEventDelta(opt.satisfactionAllDelta!, host.state));
+            }
           });
         }
         if ('rentMarkupDeltaPct' in opt && opt.rentMarkupDeltaPct) {
@@ -311,7 +345,7 @@ function tryDilemmaCardDialog(host: DailyEventsHost, sp: ReturnType<typeof ensur
         speakerName: card.speaker,
         speakerRole: card.role,
         text: card.text,
-        metaHtml: `<b>⚖️ ${card.title}</b>`,
+        metaHtml: withDifficultyNote(`<b>⚖️ ${card.title}</b>`, host.state),
         portrait: host.portraitForStreetNpc(card.speaker),
         choices: [
           { label: card.optionA.label, sublabel: card.optionA.sublabel, tone: 'primary', onSelect: () => applyDil(card.optionA) },
@@ -328,6 +362,7 @@ function tryDilemmaCardDialog(host: DailyEventsHost, sp: ReturnType<typeof ensur
 export function maybeTriggerDailyDramaDialog(host: DailyEventsHost): void {
   if (host.state.day < 2 || host.state.lastDramaDay === host.state.day) return;
   host.state.lastDramaDay = host.state.day;
+  recordRandomEvent(ensureStoryProgress(host.state), host.state.day, 'positive');
   const pool = [
     ...(!host.state.hasPetDog
       ? [

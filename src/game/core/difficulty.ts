@@ -17,6 +17,12 @@ export interface DifficultyPreset {
   lateChanceMultiplier: number;
   /** Rating awal kos. */
   startingRating: number;
+  /** P4-44: pengali peluang event negatif acak (WiFi/lampu rusak & insiden). */
+  negativeEventChanceMultiplier: number;
+  /** P4-44: pengali dampak/biaya event negatif acak. */
+  negativeEventImpactMultiplier: number;
+  /** P4-44: pengali hadiah event positif acak (drama, event mingguan, festival). */
+  positiveEventRewardMultiplier: number;
 }
 
 export const DIFFICULTY_PRESETS: Record<DifficultyId, DifficultyPreset> = {
@@ -28,6 +34,9 @@ export const DIFFICULTY_PRESETS: Record<DifficultyId, DifficultyPreset> = {
     billMultiplier: 0.75,
     lateChanceMultiplier: 0.6,
     startingRating: 2.5,
+    negativeEventChanceMultiplier: 0.7,
+    negativeEventImpactMultiplier: 0.75,
+    positiveEventRewardMultiplier: 1.15,
   },
   normal: {
     id: 'normal',
@@ -37,6 +46,9 @@ export const DIFFICULTY_PRESETS: Record<DifficultyId, DifficultyPreset> = {
     billMultiplier: 1,
     lateChanceMultiplier: 1,
     startingRating: 2.0,
+    negativeEventChanceMultiplier: 1,
+    negativeEventImpactMultiplier: 1,
+    positiveEventRewardMultiplier: 1,
   },
   ketat: {
     id: 'ketat',
@@ -46,6 +58,9 @@ export const DIFFICULTY_PRESETS: Record<DifficultyId, DifficultyPreset> = {
     billMultiplier: 1.3,
     lateChanceMultiplier: 1.4,
     startingRating: 1.6,
+    negativeEventChanceMultiplier: 1.25,
+    negativeEventImpactMultiplier: 1.35,
+    positiveEventRewardMultiplier: 0.9,
   },
 };
 
