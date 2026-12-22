@@ -5949,6 +5949,7 @@ class JuraganKosGame {
         get state() { return self.state; },
         get started() { return self.started; },
         get modalOpen() { return self.modalOpen; },
+        get pakRtIntroLocked() { return self.pakRtIntroLocked; },
         camera: this.camera,
         raycaster: this.raycaster,
         get cameraMode() { return self.controls.cameraMode; },

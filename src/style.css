@@ -8917,6 +8917,12 @@ body.cutscene-locked #interact-prompt {
   pointer-events: none !important;
   opacity: 0.55;
 }
+/* Prompt interaksi & label target baru muncul setelah dialog intro Pak RT selesai */
+body.cutscene-locked #interact-prompt,
+body.cutscene-locked #touch-interact-btn,
+body.cutscene-locked .hud-target-info {
+  display: none !important;
+}
 
 /* Sleep button locked/dimmed before 21:00 */
 #btn-sleep.sleep-locked {

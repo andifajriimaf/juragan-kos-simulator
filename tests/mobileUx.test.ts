@@ -141,3 +141,20 @@ test('style.css: target info di tengah bawah, tombol interaksi & bar aksi tetap 
   assert.ok(leftHandedBlock, 'blok mode tangan kiri harus ada');
   assert.doesNotMatch(leftHandedBlock[0], /left:\s*50%/);
 });
+
+test('prompt interaksi & target info baru muncul setelah cutscene intro Pak RT selesai', () => {
+  const css = readFileSync(resolve('src/style.css'), 'utf8');
+  assert.match(
+    css,
+    /body\.cutscene-locked\s+#interact-prompt,\s*body\.cutscene-locked\s+#touch-interact-btn,\s*body\.cutscene-locked\s+\.hud-target-info\s*\{\s*display:\s*none\s*!important;/,
+    'cutscene intro wajib menyembunyikan prompt interaksi & label target'
+  );
+  const raycast = readFileSync(resolve('src/ui/interactions/raycastTargetSystem.ts'), 'utf8');
+  assert.match(
+    raycast,
+    /if \(!host\.started \|\| host\.modalOpen \|\| host\.pakRtIntroLocked\)/,
+    'raycast target wajib berhenti saat intro Pak RT terkunci'
+  );
+  const main = readFileSync(resolve('src/main.ts'), 'utf8');
+  assert.ok(main.includes('get pakRtIntroLocked() { return self.pakRtIntroLocked; },'));
+});

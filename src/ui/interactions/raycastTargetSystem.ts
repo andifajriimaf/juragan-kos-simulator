@@ -6,6 +6,8 @@ export interface RaycastTargetHost {
   readonly state: GameState;
   readonly started: boolean;
   readonly modalOpen: boolean;
+  /** True selama cutscene/dialog intro Pak RT: sembunyikan prompt & target info. */
+  readonly pakRtIntroLocked?: boolean;
   readonly camera: THREE.Camera;
   readonly raycaster: THREE.Raycaster;
   readonly cameraMode: string;
@@ -90,7 +92,7 @@ export function isPlayerNearBenchFront(obj: THREE.Object3D, playerPos: THREE.Vec
 export function updateRaycastTarget(host: RaycastTargetHost): void {
   const isIso = host.cameraMode === 'isometric';
 
-  if (!host.started || host.modalOpen) {
+  if (!host.started || host.modalOpen || host.pakRtIntroLocked) {
     host.currentTarget = null;
     host.setInteractHighlight(null);
     if (lastPromptVisible) {
