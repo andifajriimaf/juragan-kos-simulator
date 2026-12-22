@@ -12,6 +12,7 @@ import {
 } from './economy/laundryService';
 import { isStaffOnStrike } from './economy/staffSalary';
 import { getRiniLaundrySpeedMultiplier } from './core/automationUpgrades';
+import { getLaundryQueueCapacity } from './economy/laundryAudit';
 import type { GameState, LaundryState } from '../types';
 import type { KosWorld } from '../world/KosWorld';
 
@@ -101,7 +102,7 @@ function syncLaundryCustomerSpawning(host: LaundryTickHost, laundry: ReturnType<
       host.laundryNotifiedOpenDay = host.state.day;
       host.toast('Laundry buka (08:00)! Semua pendapatan otomatis tercatat di Bank.');
     }
-    if (laundry.customers.length < 3) {
+    if (laundry.customers.length < getLaundryQueueCapacity(host.state)) {
       host.laundrySpawnTimer -= dt;
       if (host.laundrySpawnTimer <= 0) {
         host.spawnLaundryCustomer();

@@ -2,9 +2,11 @@ import type { GameState, FurnitureType } from '../../types.ts';
 import { formatRp, FURNITURE_CATALOG } from '../../data/data.ts';
 import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
 import { supplyPackCost } from '../../game/economy/supplyService.ts';
+import { computeLaundryNetProfit, getLaundryQueueCapacity } from '../../game/economy/laundryAudit.ts';
 import { escapeHtml } from '../html.ts';
 import { businessSummary } from './hubData.ts';
 import { PHONE_GUIDE_STEPS } from './homeTab.ts';
+import { renderSideBusinessEvalCard } from './sideBusinessEvalCard.ts';
 
 function page(title: string, html: string) {
   return `<div class="phone-app-header rooms-header"><strong>${title}</strong></div>
@@ -28,18 +30,22 @@ export function renderBusiness(st: GameState) {
   const cost = st.testMode ? 0 : supplyPackCost('laundry', !!st.story?.ucokCourierActive);
   const stock = st.risk?.laundrySupplies ?? 0;
   const machines = st.laundry?.machines ?? [];
+  const queueCap = getLaundryQueueCapacity(st);
+  const profit = computeLaundryNetProfit(st);
   const laundry = (st.sideBusiness === 'laundry' || st.laundry) ? `
-    <div class="hp-card"><strong>Laundry · ${st.laundry?.customers.length ?? 0} pelanggan</strong>
+    <div class="hp-card"><strong>Laundry · ${st.laundry?.customers.length ?? 0}/${queueCap} pelanggan</strong>
     <span>Mesin aktif ${machines.filter(m => m.status !== 'idle').length}/${machines.length} · Mbak Rini ${st.laundryStaffHired ? 'direkrut' : 'belum direkrut'}</span>
     ${machines.map((m,i) => `<span>Mesin ${i+1} · kondisi ${Math.round(m.condition ?? 100)}%</span>`).join('')}
     <span>Deterjen untuk ${stock} pakaian${stock < 8 ? ' · Stok menipis' : ''}</span>
+    <span>Laba bersih hari ini ${formatRp(profit.netProfit)} (omzet ${formatRp(profit.revenue)} − bahan ${formatRp(profit.supplyCost)} − listrik ${formatRp(profit.electricityCost)} − air ${formatRp(profit.waterCost)} − gaji ${formatRp(profit.wageCost)})</span>
     <button id="phone-buy-supplies">Beli stok +${ECONOMY_CONFIG.sideBusiness.laundrySupplyPackUnits} · ${formatRp(cost)}</button></div>`
     : '<button data-app="renovasi">Lihat renovasi Laundry</button>';
   return page('Usaha Saya', `${laundry}
     <div class="hp-card"><strong>Kios Teras</strong><span>Galon · ${st.galonStock ?? '—'}</span>
     <span>Kuota token · ${st.tokenQuota == null ? '—' : formatRp(st.tokenQuota)}</span></div>
     <button data-app="staf">Staf Kos</button> <button data-app="peta">Peta</button>
-    <button data-app="laporan">Laporan</button>`);
+    <button data-app="laporan">Laporan</button>
+    ${renderSideBusinessEvalCard(st)}`);
 }
 
 export function renderBreakdown(st: GameState, start: number, end: number) {
