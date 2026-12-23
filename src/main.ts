@@ -1385,6 +1385,8 @@ class JuraganKosGame {
         get testMode() {
           return Boolean(self.state.testMode);
         },
+        // Preview layar judul bukan run yang sudah dikonfirmasi pemain.
+        canPersist: () => self.hasExistingSave || self.started,
         get elPauseSaveNote() {
           return self.elPauseSaveNote;
         },

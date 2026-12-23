@@ -3,6 +3,8 @@
 
 export interface SaveOrchestrationHost {
   readonly testMode: boolean;
+  /** Jangan menulis autosave untuk preview title sebelum run dikonfirmasi. */
+  canPersist?: () => boolean;
   readonly elPauseSaveNote: HTMLElement | null;
   /** Pemain sedang menekan gerak/joystick — tulis save ditunda agar tidak memotong frame. */
   readonly isPlayerBusy?: boolean;
@@ -50,6 +52,10 @@ export function createSaveOrchestrator(host: SaveOrchestrationHost): SaveOrchest
       debounceTimer = null;
     }
     deferredSince = 0;
+    if (host.canPersist?.() === false) {
+      host.cancelPending();
+      return;
+    }
     // Mode Tes runs in-memory only so it NEVER overwrites the player's real progress save!
     if (host.testMode) {
       host.cancelPending();
@@ -91,6 +97,7 @@ export function createSaveOrchestrator(host: SaveOrchestrationHost): SaveOrchest
   };
 
   const save = (): void => {
+    if (host.canPersist?.() === false) return;
     if (debounceTimer !== null) {
       clearTimeout(debounceTimer);
     }

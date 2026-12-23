@@ -497,12 +497,12 @@ async function run() {
     // --- CHECK 2: Start Game Baru → Intro → Masuk Halaman Kos Utama ---
     console.log('[4/6] Uji alur Start Game Baru → Intro → Halaman Kos utama...');
     await waitForAssets();
-    // Keluar dari dokumen lama dahulu: pagehide dapat menulis autosave lagi.
-    // Hapus localStorage origin preview setelah dokumen lama benar-benar ditinggalkan.
-    await cdp.navigate('about:blank');
-    await cdp.waitFor("location.href === 'about:blank'", 'dokumen kosong sebelum reset save', 30_000);
-    await cdp.send('Storage.clearDataForOrigin', { origin: baseUrl, storageTypes: 'local_storage' });
+    // Gunakan origin/profil yang sama tanpa menghapus save setelah self-test.
+    // Regresi yang ingin dibuktikan: lifecycle pada preview title tidak boleh
+    // membuat save palsu ketika pemain belum memilih karakter.
+    const selftestTimeOrigin = await cdp.eval('performance.timeOrigin');
     await cdp.navigate(baseUrl);
+    await cdp.waitFor(`performance.timeOrigin !== ${JSON.stringify(selftestTimeOrigin)} && location.search === ''`, 'dokumen game baru', 60_000);
     // Tombol Mulai sudah ada di HTML statis, jadi tunggu kanvas 3D (tanda game selesai init
     // dan handler tombol sudah terpasang) sebelum mengklik — kalau tidak, klik bisa hilang.
     await cdp.waitFor(
@@ -510,6 +510,13 @@ async function run() {
       'tombol Mulai di Layar Judul',
       60_000
     );
+    const freshTitle = await cdp.eval(`({
+      hasSave: Boolean(localStorage.getItem(${JSON.stringify(SAVE_KEY)})),
+      isContinue: document.getElementById('btn-play')?.classList.contains('is-continue')
+    })`);
+    if (freshTitle.hasSave || freshTitle.isContinue) {
+      throw new Error('Preview title membuat autosave sebelum konfirmasi karakter: ' + JSON.stringify(freshTitle));
+    }
     await cdp.waitFor("Boolean(document.getElementById('start-scenario-choice') && document.getElementById('start-scenario-seed'))", 'pilihan skenario awal');
     await cdp.click('#title-start-scenario summary', 'Skenario awal');
     await cdp.eval(`(() => {
