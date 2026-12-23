@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import type { RoomState } from '../types.ts';
+import type { RoomStatusIndicatorRefs } from './roomStatusIndicator.ts';
 
 let sharedLeakDropGeo: THREE.SphereGeometry | null = null;
 let sharedLeakDropMat: THREE.MeshBasicMaterial | null = null;
@@ -36,6 +37,7 @@ export interface RoomDamageVisualTarget {
   readonly leakPuddle: THREE.Mesh;
   readonly leakDropsGroup: THREE.Group;
   readonly leakDrops: ReadonlyArray<THREE.Mesh>;
+  readonly statusIndicator?: RoomStatusIndicatorRefs;
 }
 
 /** True bila kamar sedang mengalami lampu putus atau keluhan mati lampu aktif. */
@@ -100,6 +102,12 @@ export function stepRoomDamageVisuals(
     rv.bulbMat.emissiveIntensity = flicker;
     const darkMat = rv.darknessBox.material as THREE.MeshBasicMaterial;
     darkMat.opacity = flicker > 0.4 ? 0.66 : 0.78;
+  }
+
+  // Lampu status kamar "rusak" di depan pintu berdenyut pelan agar mudah terlihat dari halaman.
+  const statusRefs = rv.statusIndicator;
+  if (statusRefs && statusRefs.lastStatus === 'rusak') {
+    statusRefs.lampMat.emissiveIntensity = 0.72 + Math.sin(elapsed * 4.8 + roomIdx * 1.63) * 0.22;
   }
 
   if (rv.leakDropsGroup.visible && !interiorCulled) {
