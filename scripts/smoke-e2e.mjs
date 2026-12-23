@@ -439,7 +439,7 @@ async function run() {
           const sample = [...pendingAssets.values()].slice(0, 3).join(', ');
           console.log(`      ⏳ Menunggu aset 3D (${pendingAssets.size} tersisa: ${sample})...`);
         }
-        if (now - lastAssetEvent >= stallLimitMs || now - startedAt >= hardLimitMs) {
+        if (now - Math.max(lastAssetEvent, startedAt) >= stallLimitMs || now - startedAt >= hardLimitMs) {
           const stuck = [...pendingAssets.values()].slice(0, 3).join(', ');
           throw new Error('Aset 3D belum stabil, tersisa ' + pendingAssets.size + (stuck ? ' (' + stuck + ')' : ''));
         }
@@ -663,15 +663,17 @@ async function run() {
 
     // --- CHECK 4: Simpan & Muat Ulang Save (FINAL-03) ---
     console.log('[6/6] Uji simpan, muat ulang save lengkap, & lanjutkan ke gameplay...');
+    // Tunggu streaming aset ketika simulasi masih aktif; pause/modal dapat menahan
+    // antrean loader sehingga menunggu stabil di dalam modal tidak mencerminkan gameplay.
+    await waitForAssets();
     await cdp.click('#btn-settings', 'Menu Pause');
-    await sleep(300);
-    const hasPauseSave = await cdp.eval(
-      `Boolean(document.getElementById('btn-pause-save') && !document.getElementById('btn-pause-save').closest('.hidden'))`
-    );
-    if (hasPauseSave) {
-      await cdp.click('#btn-pause-save', 'Simpan Game');
-      await sleep(400);
+    await cdp.click('#btn-pause-save', 'Simpan Game');
+    await cdp.waitFor("!document.getElementById('modal-backdrop')?.classList.contains('hidden')", 'modal pengaturan save');
+    await cdp.click('#modal-close', 'Tutup pengaturan save');
+    if (await cdp.eval("!document.getElementById('pause-overlay')?.classList.contains('hidden')")) {
+      await cdp.click('#btn-pause-resume', 'Lanjutkan Main');
     }
+    await cdp.waitFor("document.getElementById('pause-overlay')?.classList.contains('hidden') && document.getElementById('modal-backdrop')?.classList.contains('hidden')", 'simulasi aktif kembali');
     // Isi save dengan kondisi perwakilan: saldo, penghuni menunggak, furnitur, progres bab,
     // Laundry + usaha sampingan, fokus harian, & area Kos — lalu reload untuk membuktikan
     // seluruh data bisa dimuat kembali sampai benar-benar masuk gameplay.
