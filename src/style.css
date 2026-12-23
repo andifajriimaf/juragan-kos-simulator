@@ -12835,3 +12835,66 @@ body.reduce-motion .ui-state-loading .ui-state-icon { animation: none; }
   color: #fff;
   border: 1px solid rgba(254, 202, 202, 0.7);
 }
+
+/* Phase 8A — navigasi, touch target, dan status HP Juragan yang konsisten. */
+.phone-home .phone-app-section-title {
+  font-size: calc(var(--text-min) * var(--ui-text-scale));
+  color: #e2e8f0;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.phone-home.theme-daylight .phone-app-section-title { color: #334155; }
+.phone-home .phone-app-icon,
+.phone-home .phone-ops-mini-btn,
+.phone-home .phone-quick-act-btn,
+.phone-home .hp-tools button,
+.task-body .hp-tools button {
+  min-height: var(--touch-min);
+}
+.phone-home .phone-ops-mini-btn { min-width: var(--touch-min); }
+.phone-home .phone-quick-act-lbl {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: calc(var(--text-min) * var(--ui-text-scale));
+}
+.phone-quick-act-reason {
+  font-size: calc(var(--text-min) * var(--ui-text-scale));
+  color: #92400e;
+  text-align: center;
+}
+.phone-quick-act-btn.is-disabled { opacity: 1; background: #f8fafc; border-color: #cbd5e1; }
+.task-body .task-section > summary,
+.task-body details.hp-card > summary {
+  min-height: calc(var(--touch-min) - 18px);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+#phone-screen-body :is(button, input, select, summary):focus-visible {
+  outline: 2px solid #0d9488;
+  outline-offset: 2px;
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #modal-backdrop > #modal-box {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    max-height: 100% !important;
+    overflow: hidden !important;
+  }
+  #modal-box > .modal-header { flex: 0 0 auto; }
+  #modal-box > #modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none !important;
+    font-size: calc(var(--text-xs) * var(--ui-text-scale)) !important;
+    overscroll-behavior: contain;
+  }
+  #modal-box .modal-close-btn {
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
+    flex-shrink: 0;
+  }
+  .phone-home { gap: 5px; }
+  .phone-home .phone-app-section { margin-bottom: 3px; }
+}
+.shop-grid-cta { white-space: normal; overflow-wrap: anywhere; }

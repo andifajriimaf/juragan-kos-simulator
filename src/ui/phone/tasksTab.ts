@@ -135,7 +135,7 @@ export function renderTasksTab(st: GameState): string {
       const track = task.done || step.status === 'Terlewat' || step.status === 'Terkunci' ? '' :
         `<button type="button" data-pin-task="${task.id}" ${recipient} aria-pressed="${pinned}">${pinned?'Berhenti melacak':'Lacak'}</button>`;
       const people = task.id === 'coffee' && !task.done && coffee.length ? `
-        <details><summary>Pilih penghuni · kepuasan terendah dulu</summary>
+        <details data-phone-section="coffee-people"><summary>Pilih penghuni · kepuasan terendah dulu</summary>
         ${coffee.map(r=>`<div class="hp-tools"><button data-task="coffee" data-target-room="${r.id}">${escapeHtml(r.tenant!.name)} · ${r.id} · ${Math.round(r.tenant!.satisfaction ?? 72)}%</button>
           <button data-pin-task="coffee" data-target-room="${r.id}">${pinned && step.room===r.id?'Berhenti melacak':'Lacak'}</button></div>`).join('')}</details>` : '';
       const cls = task.done ? 'task-row done' : 'task-row';
@@ -202,7 +202,7 @@ export function renderTasksTab(st: GameState): string {
         ${extrasBlock}
         ${challengeCard}
         ${pin ? '<button data-app="peta" class="hp-card">📌 Buka Peta Kos</button>' : ''}
-        <details class="hp-card"><summary>Cerita utama</summary>
+        <details class="hp-card" data-phone-section="story"><summary>Cerita utama · ${chapter ? `Bab ${chapter.id} · ${chapter.missions.filter(m => isMissionDone(st,m)).length}/${chapter.missions.length}` : 'Tuntas'}</summary>
         ${chapter ? `<h4>Bab ${chapter.id} · ${escapeHtml(chapter.title)}</h4>
           <p>${escapeHtml(chapter.objectiveLabel)}</p>
           ${chapter.missions.map(m=>`<p>${isMissionDone(st,m)?'✓':'○'} ${escapeHtml(m.label)} · ${escapeHtml(m.progressText(st))}</p>`).join('')}
@@ -217,20 +217,21 @@ export function renderTasksTab(st: GameState): string {
           })()}
           <p style="color:#475569;">ℹ️ ${escapeHtml(XP_RULE_SHORT)} — saat ini XP ${xp.xp}/${xp.xpMax}. Progres yang pernah tercapai tetap dihitung ✓.</p>`
         : `Semua bab telah tuntas. Lanjutkan dengan target berikutnya di kartu Target Akhir di bawah.`}</details>
-        <details class="hp-card"><summary>Sampingan · Keluhan penghuni</summary>
+        <details class="hp-card" data-phone-section="complaints"><summary>Keluhan penghuni</summary>
           ${complaints || 'Tidak ada keluhan aktif.'}<button class="hp-card" data-app="wa">Buka WhatsApp</button></details>
-        <details class="hp-card"><summary>Tantangan mingguan</summary>
+        <details class="hp-card" data-phone-section="weekly"><summary>Tantangan mingguan${wc ? ` · ${wc.progress}/${wc.target}${wc.claimed ? ' · Diklaim' : wc.progress >= wc.target ? ' · Klaim hadiah' : ''}` : ''}</summary>
           ${wc ? `<p>${escapeHtml(wc.title)} · ${wc.progress}/${wc.target}</p>Hadiah · ${escapeHtml(wc.rewardLabel)}
             ${wc.claimed ? ' · Sudah diklaim' : wc.progress>=wc.target ? '<button id="phone-claim-weekly" class="hp-card">Klaim hadiah</button>' : ' · Selesaikan target dulu'}<br><small>${escapeHtml(wcEval.summary)}</small>` : 'Belum ada tantangan aktif.'}</details>
         ${renderCommunityOrderCard(st)}
         ${renderTaskHistory(st)}
-        <details class="hp-card"><summary>Rincian riwayat harian</summary>${history || "Selesaikan satu hari untuk melihat riwayat."}</details>
-        ${renderCollectionAlbumCard(st)}
+        <details class="hp-card" data-phone-section="history"><summary>Rincian riwayat harian</summary>${history || "Selesaikan satu hari untuk melihat riwayat."}</details>
+        <details class="hp-card task-section" data-phone-section="album"><summary>📖 Album & koleksi</summary>${renderCollectionAlbumCard(st)}</details>
         ${renderEndgameCard(st)}
+        <details class="hp-card task-section" data-phone-section="guidance"><summary>Panduan progres & evaluasi</summary>
         ${renderPostTutorialCard(st)}
         <div class="bill-card"><b>Target Bulanan: Kos Nyaman</b><div>${getMonthlyCareProgress(st).qualifyingDays}/${MONTHLY_CARE_TARGET} hari · ${getMonthlyCareProgress(st).badges} lencana terkumpul</div><small>Rating 3★ atau lebih, minimal satu penghuni, semua puas ≥70. Siklus tagihan 10 hari; tidak harus berturut-turut dan tanpa penalti jika terlewat.</small></div>
         ${renderRetentionEvalCard(st)}
-        ${renderGameplayProgressionCard(st)}
+        ${renderGameplayProgressionCard(st)}</details>
       </div>
     `;
 }

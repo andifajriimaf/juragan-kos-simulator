@@ -1,3 +1,4 @@
+import { PhoneViewMemory } from './viewMemory.ts';
 import { filterPhoneRows } from './hubFilters.ts';
 import { renderPhoneErrorState } from '../uiStates.ts';
 import { visitApp } from './hubData.ts';
@@ -249,7 +250,7 @@ export class JuraganPhoneUI {
 
   public open(state: GameState, tab: PhoneAppTab = 'home') {
     if (this.state !== state) {
-      this.scrollPositions.clear();
+      this.viewMemory.clear();
       this.lastRenderKey = null;
     }
     this.state = state;
@@ -271,6 +272,10 @@ export class JuraganPhoneUI {
   }
 
   public refresh(state: GameState) {
+    if (this.state !== state) {
+      this.viewMemory.clear();
+      this.lastRenderKey = null;
+    }
     this.state = state;
     if (this.visible) this.render();
   }
@@ -303,7 +308,7 @@ export class JuraganPhoneUI {
     this.overlay.classList.add('hidden');
   }
 
-  private readonly scrollPositions = new Map<string, [number, number]>();
+  private readonly viewMemory = new PhoneViewMemory();
   private lastRenderKey: string | null = null;
   private wasLandscapeApp = false;
 
@@ -351,24 +356,14 @@ export class JuraganPhoneUI {
     const st = this.state;
     if (!st) return;
 
+    if (this.activeTab === 'keuangan') {
+      this.activeTab = 'bank';
+      this.bankTab = 'keuangan';
+    }
     const renderKey = this.getRenderKey();
     const sameView = this.lastRenderKey === renderKey;
-    const filters = new Map<string, string>();
-    if (sameView) this.screenEl.querySelectorAll<HTMLInputElement>('[data-hp-filter]').forEach(el => filters.set(el.dataset.hpFilter!, el.value));
-    const prevScreenScroll = this.screenEl.scrollTop;
-    const prevBodyScroll = this.screenEl.querySelector<HTMLElement>('.phone-scroll-body, .phone-shop-body')?.scrollTop ?? 0;
-    if (this.lastRenderKey && !sameView) {
-      this.scrollPositions.set(this.lastRenderKey, [prevScreenScroll, prevBodyScroll]);
-      if (this.scrollPositions.size > 64) this.scrollPositions.delete(this.scrollPositions.keys().next().value!);
-    }
-    const prevInst = sameView
-      ? (document.getElementById('phone-installment-input') as HTMLInputElement | null)
-      : null;
-    const prevInstVal = prevInst ? prevInst.value : null;
-    const prevInstFocused = Boolean(prevInst && document.activeElement === prevInst);
-    const prevSelStart = prevInstFocused ? prevInst!.selectionStart : null;
-    const prevSelEnd = prevInstFocused ? prevInst!.selectionEnd : null;
-
+    const focus = this.lastRenderKey ? this.viewMemory.capture(this.screenEl, this.lastRenderKey) : null;
+    const focusRoom = this.activeTab === 'rooms' && !sameView && this.roomsFocusRoomId !== null;
     const statusTime = document.getElementById('phone-status-time');
     if (statusTime) statusTime.textContent = formatClock(st.timeOfDay);
     if (this.deviceEl) {
@@ -432,7 +427,7 @@ export class JuraganPhoneUI {
     } else if (this.activeTab === 'rooms') {
       this.screenEl.innerHTML = renderRoomsTab(st, this.roomsFocusRoomId);
       const focusId = this.roomsFocusRoomId;
-      if (focusId !== null) {
+      if (focusRoom && focusId !== null) {
         const card = document.getElementById(`room-card-${focusId}`);
         if (card && typeof card.scrollIntoView === 'function') {
           card.scrollIntoView({ block: 'center' });
@@ -441,13 +436,6 @@ export class JuraganPhoneUI {
     } else if (this.activeTab === 'billing') {
       this.screenEl.innerHTML = renderBillingTab(st, this.billingBlock);
     } else if (this.activeTab === 'bank') {
-      this.screenEl.innerHTML = renderBankTab(st, {
-        bankTab: this.bankTab,
-        showInstallmentForm: this.showInstallmentForm,
-      });
-    } else if (this.activeTab === 'keuangan') {
-      this.activeTab = 'bank';
-      this.bankTab = 'keuangan';
       this.screenEl.innerHTML = renderBankTab(st, {
         bankTab: this.bankTab,
         showInstallmentForm: this.showInstallmentForm,
@@ -504,44 +492,16 @@ export class JuraganPhoneUI {
       }
     }
 
-    if (filters.size) {
-      this.screenEl.querySelectorAll<HTMLInputElement>('[data-hp-filter]').forEach(el => {
-        el.value = filters.get(el.dataset.hpFilter!) ?? '';
-      });
+    // Deep link kamar dan spotlight tutorial mengalahkan posisi scroll lama.
+    const followTarget = focusRoom || (this.activeTab === 'home' && this.isTourLocked());
+    if (!focusRoom && this.viewMemory.restore(this.screenEl, renderKey, sameView ? focus : null)) {
       filterPhoneRows(this.screenEl, st);
+    }
+    if (!followTarget && !(this.activeTab === 'wa' && this.activeWaMsgId !== null)) {
+      this.viewMemory.restoreScroll(this.screenEl, renderKey);
     }
     this.lastRenderKey = renderKey;
 
-    if (sameView) {
-      if (prevScreenScroll > 0) this.screenEl.scrollTop = prevScreenScroll;
-      if (prevBodyScroll > 0 && !(this.activeTab === 'wa' && this.activeWaMsgId)) {
-        const nextBody = this.screenEl.querySelector<HTMLElement>('.phone-scroll-body, .phone-shop-body');
-        if (nextBody) nextBody.scrollTop = prevBodyScroll;
-      }
-      if (prevInstVal !== null) {
-        const nextInst = document.getElementById('phone-installment-input') as HTMLInputElement | null;
-        if (nextInst) {
-          nextInst.value = prevInstVal;
-          if (prevInstFocused) {
-            nextInst.focus({ preventScroll: true });
-            if (prevSelStart !== null && prevSelEnd !== null) {
-              try {
-                nextInst.setSelectionRange(prevSelStart, prevSelEnd);
-              } catch {
-                /* abaikan pada input type="number" yang tidak mendukung selectionRange */
-              }
-            }
-          }
-        }
-      }
-    } else {
-      const saved = this.scrollPositions.get(renderKey);
-      this.screenEl.scrollTop = saved?.[0] ?? 0;
-      if (!(this.activeTab === 'wa' && this.activeWaMsgId)) {
-        const nextBody = this.screenEl.querySelector<HTMLElement>('.phone-scroll-body, .phone-shop-body');
-        if (nextBody) nextBody.scrollTop = saved?.[1] ?? 0;
-      }
-    }
   }
 
   rivalAchTab: 'active' | 'claimed' | 'all' = 'active';
