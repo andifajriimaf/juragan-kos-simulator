@@ -6,6 +6,11 @@ on:
   push:
     branches: [dev, test, main]
   workflow_dispatch:
+    inputs:
+      include_desktop:
+        description: 'Jalankan juga smoke desktop (opsional)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -36,3 +41,22 @@ jobs:
 
       - name: Test
         run: npm test
+
+  smoke-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # PR mobile-first: landscape wajib; desktop hanya opt-in saat run manual.
+        viewport: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.include_desktop && '["landscape","desktop"]' || '["landscape"]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.18.0
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - name: Smoke game and phone
+        run: npm run test:e2e -- --skip-build --viewport=${{ matrix.viewport }}

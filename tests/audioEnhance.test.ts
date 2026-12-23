@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { AudioCore } from '../src/audio/core.ts';
+import { AudioCore, sanitizeAudioSettings } from '../src/audio/core.ts';
 import { AmbiencePlayer } from '../src/audio/ambience.ts';
 import { SoundEffects, buildThunderProfile } from '../src/audio/effects.ts';
 import { sfx } from '../src/audio/index.ts';
@@ -114,4 +114,128 @@ test('AmbiencePlayer: sinkronkan cuaca hujan/salju/cerah & resetNodes aman tanpa
   assert.equal(amb.isSnowing, true);
 
   assert.doesNotThrow(() => amb.resetNodes());
+});
+
+test('F6-03: ensure() tidak menyalakan AudioContext saat game pause', () => {
+  const core = new AudioCore();
+  let resumes = 0;
+  core.ctx = {
+    state: 'suspended',
+    currentTime: 0,
+    resume: () => {
+      resumes += 1;
+      return Promise.resolve();
+    },
+    close: () => Promise.resolve(),
+  } as unknown as AudioContext;
+  // masterGain palsu cukup truthy agar ensure() tidak membangun graph node baru.
+  (core as unknown as { masterGain: unknown }).masterGain = {};
+  // Di node tidak ada `window`; ensure() berhenti lebih awal bila window tidak tersedia.
+  const g = globalThis as unknown as { window?: unknown };
+  const hadWindow = 'window' in g;
+  g.window = {};
+
+  try {
+    core.gamePaused = true;
+    core.ensure();
+    assert.equal(resumes, 0, 'SFX/UI saat pause tidak boleh menghidupkan AudioContext lagi');
+
+    core.gamePaused = false;
+    core.ensure();
+    assert.equal(resumes, 1);
+
+    core.setBackgrounded(true);
+    core.ensure();
+    assert.equal(resumes, 1, 'tab tersembunyi tetap menahan resume');
+    core.setBackgrounded(false);
+    core.ensure();
+    assert.equal(resumes, 2);
+  } finally {
+    if (hadWindow) {
+      (globalThis as unknown as { window: unknown }).window = g.window;
+    } else {
+      delete (globalThis as { window?: unknown }).window;
+    }
+  }
+
+  core.dispose();
+});
+
+test('F6-04: suara kendaraan lewat channel ambience & ikut volume ambience', () => {
+  const core = new AudioCore();
+  core.updateSettings({ muted: false, master: 1, sfx: 1, bgm: 1, ambience: 0 });
+  assert.equal(core.effectiveAmbienceVol(0.2), 0, 'volume ambience 0% membisukan suara lingkungan');
+  core.updateSettings({ ambience: 0.6 });
+  assert.ok(core.effectiveAmbienceVol(0.2) > 0);
+
+  const buses: (string | undefined)[] = [];
+  core.tone = (_freq, _duration, _type, _volume, _delay, _slideTo, _isBgm, _filterHz, bus) => {
+    buses.push(bus);
+  };
+  core.noiseBurst = (_duration, _volume, _filterType, _freq, _q, _delay, _isBgm, bus) => {
+    buses.push(bus);
+  };
+  core.ctx = {
+    state: 'running',
+    currentTime: 0,
+    close: () => Promise.resolve(),
+  } as unknown as AudioContext;
+
+  const carAmb = new AmbiencePlayer(core, () => {});
+  carAmb.updateTraffic(1.5, true, { kind: 'car', proximity: 1 });
+  assert.ok(buses.length >= 3);
+  assert.ok(buses.every((b) => b === 'ambience'), 'suara mobil lewat channel ambience');
+
+  buses.length = 0;
+  const motorAmb = new AmbiencePlayer(core, () => {});
+  motorAmb.updateTraffic(1.5, true, { kind: 'motor', proximity: 1 });
+  assert.equal(buses.length, 2);
+  assert.ok(buses.every((b) => b === 'ambience'), 'suara motor lewat channel ambience');
+
+  core.ctx = null;
+  core.dispose();
+});
+
+test('F6-05: preferensi audio dari localStorage divalidasi, data rusak tidak menghasilkan NaN', () => {
+  const broken = sanitizeAudioSettings({
+    muted: 'ya',
+    master: 'rusak',
+    sfx: -2,
+    bgm: 3,
+    ambience: Number.NaN,
+  });
+  assert.equal(broken.muted, false);
+  assert.equal(broken.master, 0.8);
+  assert.equal(broken.sfx, 0);
+  assert.equal(broken.bgm, 1);
+  assert.equal(broken.ambience, 0.45);
+  for (const v of [broken.master, broken.sfx, broken.bgm, broken.ambience]) {
+    assert.ok(typeof v === 'number' && Number.isFinite(v));
+  }
+
+  const parsed = sanitizeAudioSettings(
+    JSON.parse('{"muted":false,"master":null,"sfx":"0.5","bgm":0.2,"ambience":0.4}')
+  );
+  assert.equal(parsed.master, 0.8);
+  assert.equal(parsed.sfx, 0.85);
+  assert.equal(parsed.bgm, 0.2);
+  assert.equal(parsed.ambience, 0.4);
+
+  assert.deepEqual(sanitizeAudioSettings(null), {
+    muted: false,
+    master: 0.8,
+    sfx: 0.85,
+    bgm: 0.45,
+    ambience: 0.45,
+  });
+
+  const core = new AudioCore();
+  core.updateSettings({ master: Number.NaN, ambience: 'x' as unknown as number });
+  assert.ok(Number.isFinite(core.settings.master));
+  assert.ok(Number.isFinite(core.settings.sfx));
+  assert.ok(Number.isFinite(core.effectiveAmbienceVol(0.2)));
+  core.dispose();
+
+  const coreSrc = readFileSync(resolve('src/audio/core.ts'), 'utf8');
+  assert.ok(coreSrc.includes('sanitizeAudioSettings(JSON.parse(raw), this.settings)'));
 });

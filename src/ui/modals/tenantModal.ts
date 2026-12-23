@@ -7,6 +7,7 @@ import { computeRoomRent } from '../../data/data.ts';
 import type { DialogueChoice } from '../dialogue/NpcDialogueUI.ts';
 import type { TenantChoiceCtx, TenantModalHost } from './tenant/context.ts';
 import { tenantGreeting } from './tenant/greeting.ts';
+import { rememberTenantLine } from '../../game/tenant/tenantDialogueRotation.ts';
 import { addServiceChoices } from './tenant/serviceChoices.ts';
 import { addSocialChoices } from './tenant/socialChoices.ts';
 import { addInteractionChoices } from './tenant/interactionChoices.ts';
@@ -24,7 +25,9 @@ export function openTenantModal(host: TenantModalHost, roomIndex: number): void 
   if (!t) return;
   const rent = t.agreedRent || computeRoomRent(room.furniture, room.wallPaint, st.upgrades.fasad_mewah, st.kosTheme);
 
-  const { text, metaHtml } = tenantGreeting(st, room, t, rent);
+  const { text, metaHtml, lineKey, line } = tenantGreeting(st, room, t, rent);
+  // 6.5.7: ingat kalimat sapaan yang baru dipakai supaya tidak berulang saat dibuka lagi.
+  rememberTenantLine(st, lineKey, line);
   const choices: DialogueChoice[] = [];
   const ctx: TenantChoiceCtx = { host, st, room, t, roomIndex, rent, choices, metaHtml };
 

@@ -28,15 +28,24 @@ jobs:
       - run: npm run build
       - name: Smoke test E2E (Chrome headless, pakai hasil build)
         run: node scripts/smoke-e2e.mjs --skip-build
-      - name: Deploy dist to Vercel (dev only)
-        if: github.ref_name == 'dev' && github.event_name != 'pull_request'
+      - name: Deploy dist to Vercel (dev otomatis, test & main manual)
+        # Autodeploy hanya untuk dev. test & main di-deploy manual lewat Actions → Run
+        # workflow pada branch masing-masing: main → produksi (kos-kita-delta.vercel.app),
+        # test → kos-kita-delta-test.vercel.app, dev → kos-kita-delta-dev.vercel.app.
+        if: github.event_name != 'pull_request' && (github.ref_name == 'dev' || github.event_name == 'workflow_dispatch')
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
           if [ -z "$VERCEL_TOKEN" ]; then
             echo "VERCEL_TOKEN is not configured yet; skipping Vercel deploy."
             exit 0
           fi
+          case "$REF_NAME" in
+            main) DEPLOY_FLAGS="--prod"; TARGET_ALIAS="" ;;
+            test) DEPLOY_FLAGS=""; TARGET_ALIAS="kos-kita-delta-test.vercel.app" ;;
+            *) DEPLOY_FLAGS=""; TARGET_ALIAS="kos-kita-delta-dev.vercel.app" ;;
+          esac
           npx --yes vercel@latest link --yes --project=kos-kita --token="$VERCEL_TOKEN"
           rm -rf /tmp/vercel-out
           mkdir -p /tmp/vercel-out/.vercel/output/static
@@ -49,6 +58,8 @@ jobs:
           printf '{"version":3}\n' > /tmp/vercel-out/.vercel/output/config.json
           cp -R dist/. /tmp/vercel-out/.vercel/output/static/
           cd /tmp/vercel-out
-          DEPLOY_URL=$(npx --yes vercel@latest deploy --prebuilt --yes --token="$VERCEL_TOKEN" | tail -n 1 | tr -d '\r\n ')
-          echo "Preview deployment URL: $DEPLOY_URL"
-          npx --yes vercel@latest alias set "$DEPLOY_URL" kos-kita-delta-dev.vercel.app --token="$VERCEL_TOKEN"
+          DEPLOY_URL=$(npx --yes vercel@latest deploy --prebuilt $DEPLOY_FLAGS --yes --token="$VERCEL_TOKEN" | tail -n 1 | tr -d '\r\n ')
+          echo "Deployment URL: $DEPLOY_URL"
+          if [ -n "$TARGET_ALIAS" ]; then
+            npx --yes vercel@latest alias set "$DEPLOY_URL" "$TARGET_ALIAS" --token="$VERCEL_TOKEN"
+          fi

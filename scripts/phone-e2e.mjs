@@ -2,9 +2,9 @@
 import { readFileSync } from 'node:fs';
 import { createServer } from 'vite';
 
-const viewports = [[360, 800], [844, 390], [768, 1024], [1366, 768]];
+import { phoneFixtureViewports } from './e2e-viewports.ts';
 
-export async function checkPhone(cdp) {
+export async function checkPhone(cdp, { includeDesktop = false } = {}) {
   const html = readFileSync('index.html', 'utf8')
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '')
     .replace('</body>', '<script type="module" src="/scripts/phone-fixture.mjs"></script></body>');
@@ -25,10 +25,14 @@ export async function checkPhone(cdp) {
     await server.listen();
     await cdp.navigate(`http://127.0.0.1:${server.httpServer.address().port}/phone-test.html`);
     await cdp.waitFor('typeof window.testPhone === "function"', 'fixture HP', 45000);
-    for (const [width, height] of viewports) {
+    for (const [width, height] of phoneFixtureViewports(includeDesktop)) {
       await cdp.send('Emulation.setDeviceMetricsOverride', {
         width, height, deviceScaleFactor: 1, mobile: width < 1200,
-        screenOrientation: width > height ? { type: 'landscapePrimary', angle: 90 } : { type: 'portraitPrimary', angle: 0 },
+        screenOrientation: { type: 'landscapePrimary', angle: width < 1200 ? 90 : 0 },
+      });
+      await cdp.send('Emulation.setTouchEmulationEnabled', {
+        enabled: width < 1200,
+        ...(width < 1200 ? { maxTouchPoints: 5 } : {}),
       });
       for (const large of [false, true]) {
         const label = `${width}×${height} teks ${large ? 'besar' : 'normal'}`;

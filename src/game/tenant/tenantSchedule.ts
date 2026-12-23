@@ -18,19 +18,25 @@ function tenantRand(seed: number): number {
   return x - Math.floor(x);
 }
 
+function isBadWeather(weather: GameState['weather'] | undefined): boolean {
+  return weather === 'rain' || weather === 'snow';
+}
+
 /**
  * Updates each occupied room's tenant activity according to deterministic per-day,
  * per-tenant staggered schedules (no synchronized group exits, no new outdoor exits
- * near bedtime >= 20:15). Returns true if any tenant activity changed.
+ * near bedtime >= 20:15). Rain/snow reduces optional outdoor routines.
+ * Returns true if any tenant activity changed.
  */
 export function updateTenantActivities(
-  state: Pick<GameState, 'timeOfDay' | 'day' | 'rooms' | 'upgrades' | 'sideBusiness'>
+  state: Pick<GameState, 'timeOfDay' | 'day' | 'rooms' | 'upgrades' | 'sideBusiness'> & { weather?: GameState['weather'] }
 ): boolean {
   const h = state.timeOfDay;
   const day = state.day;
+  const badWeather = isBadWeather(state.weather);
   const hasLuxuryYard = Boolean(state.upgrades.taman_mewah || state.upgrades.kolam_mewah);
-  const maxYardTenants = state.upgrades.lahan_baru ? 3 : 2;
-  const maxBenchSitters = state.upgrades.kolam_mewah || state.upgrades.taman_mewah ? 2 : 1;
+  const maxYardTenants = badWeather ? 0 : (state.upgrades.lahan_baru ? 3 : 2);
+  const maxBenchSitters = badWeather ? 0 : (state.upgrades.kolam_mewah || state.upgrades.taman_mewah ? 2 : 1);
   let yardCount = 0;
   let benchCount = 0;
   let chattingCount = 0;
@@ -79,14 +85,16 @@ export function updateTenantActivities(
     } else if (isJustMovedIn) {
       next = 'in_room';
     } else if (isNearBedtime) {
-      if (h >= 20.5 || prev === 'in_room' || prev === 'sleeping' || prev === 'out') {
+      if (badWeather || h >= 20.5 || prev === 'in_room' || prev === 'sleeping' || prev === 'out') {
         next = 'in_room';
       } else {
         next = prev;
       }
     } else if (outWindowOpen && tenantRand(baseSeed + 6) < outChance) {
+      // Jadwal kerja/kuliah tetap dihormati; hanya aktivitas opsional di taman dibatasi.
       next = 'out';
     } else if (
+      !badWeather &&
       yardCount < maxYardTenants &&
       shoppingCount < 1 &&
       state.upgrades.lahan_baru &&
@@ -104,6 +112,7 @@ export function updateTenantActivities(
       benchCount++;
       yardCount++;
     } else if (
+      !badWeather &&
       yardCount < maxYardTenants &&
       chattingCount < (isEveningPeak ? (hasLuxuryYard ? 3 : 2) : 1) &&
       roll < (isEveningPeak ? (hasLuxuryYard ? 0.94 : Math.max(0.78, chatChance)) : chatChance)
