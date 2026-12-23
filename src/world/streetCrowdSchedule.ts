@@ -98,12 +98,20 @@ export function computeStreetCrowdLevels(hour: number, isRaining = false): Stree
 
 /**
  * Jumlah aktor yang aktif dari `total` slot untuk keramaian 0..1.
- * Selalu menyisakan `STREET_MIN_ACTORS` supaya jalan tidak pernah benar-benar mati.
+ * Selalu menyisakan `STREET_MIN_ACTORS` supaya jalan tidak pernah benar-benar mati,
+ * lalu dibatasi `maxActive` (mis. batas NPC preset grafis Hemat) bila diisi.
  */
-export function activeActorCount(total: number, density: number): number {
+export function activeActorCount(
+  total: number,
+  density: number,
+  maxActive = Number.POSITIVE_INFINITY
+): number {
   if (!Number.isFinite(total) || total <= 0) return 0;
   const minimum = Math.min(STREET_MIN_ACTORS, total);
   // Nilai keramaian yang tidak valid dianggap "semua aktif" agar tidak ada aktor yang hilang.
   const safeDensity = Number.isFinite(density) ? clamp01(density) : 1;
-  return Math.max(minimum, Math.min(total, Math.round(total * safeDensity)));
+  const wanted = Math.max(minimum, Math.min(total, Math.round(total * safeDensity)));
+  if (!Number.isFinite(maxActive)) return wanted;
+  const cap = Math.max(0, Math.min(total, Math.floor(maxActive)));
+  return Math.min(wanted, cap);
 }

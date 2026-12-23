@@ -4009,7 +4009,14 @@ export class KosWorld {
           self.rotateStreetWalker(w as (typeof self.streetWalkers)[number], spawnX),
       };
     }
-    updateStreetWalkersSystem(this._streetWalkerCtx, dt, state, playerPos, this.streetCrowdLevels.pedestrianDensity);
+    updateStreetWalkersSystem(
+      this._streetWalkerCtx,
+      dt,
+      state,
+      playerPos,
+      this.streetCrowdLevels.pedestrianDensity,
+      GRAPHICS_PRESETS[this.graphicsPreset].maxStreetWalkers
+    );
   }
 
   private updateWifiAlert(elapsed: number, state: GameState) {
@@ -4937,7 +4944,8 @@ export class KosWorld {
       dt,
       playerPos,
       this.streetCrowdLevels.trafficDensity,
-      this.streetCrowdLevels.trafficSpeedMultiplier
+      this.streetCrowdLevels.trafficSpeedMultiplier,
+      GRAPHICS_PRESETS[this.graphicsPreset].maxTrafficVehicles
     );
   }
 

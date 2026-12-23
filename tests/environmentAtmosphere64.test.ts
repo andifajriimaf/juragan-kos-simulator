@@ -73,6 +73,11 @@ test('activeActorCount selalu menyisakan minimal satu aktor & tunduk pada batas 
   assert.equal(activeActorCount(0, 1), 0);
   assert.equal(activeActorCount(6, 0.5), 3);
   assert.equal(activeActorCount(6, Number.NaN), 6);
+  // Batas preset grafis (mis. Hemat) menahan jumlah aktor walau keramaian penuh.
+  assert.equal(activeActorCount(4, 1, 2), 2);
+  assert.equal(activeActorCount(4, 0.25, 2), 1);
+  assert.equal(activeActorCount(4, 1, 0), 0);
+  assert.equal(activeActorCount(4, 1, Number.NaN), 4, 'batas tidak valid diabaikan');
 });
 
 test('pejalan kaki diparkir di luar layar saat jalan sepi dan masuk lagi dari ujung trotoar', () => {
@@ -226,6 +231,14 @@ test('KosWorld & WeatherSkySystem menyambungkan bulan, bintang, keramaian, & liv
   assert.ok(kosWorldSrc.includes('computeStreetCrowdLevelsInto(this.streetCrowdLevels'));
   assert.ok(kosWorldSrc.includes('this.streetCrowdLevels.pedestrianDensity'));
   assert.ok(kosWorldSrc.includes('this.streetCrowdLevels.trafficDensity'));
+  assert.ok(
+    kosWorldSrc.includes('GRAPHICS_PRESETS[this.graphicsPreset].maxStreetWalkers'),
+    'keramaian pejalan kaki wajib dibatasi preset grafis'
+  );
+  assert.ok(
+    kosWorldSrc.includes('GRAPHICS_PRESETS[this.graphicsPreset].maxTrafficVehicles'),
+    'keramaian kendaraan wajib dibatasi preset grafis'
+  );
   assert.ok(kosWorldSrc.includes('this.atmosphereFx.setLiveliness(liveliness.nightLifeScale)'));
   assert.ok(kosWorldSrc.includes('syncGardenButterflyLiveliness('));
 
@@ -234,8 +247,8 @@ test('KosWorld & WeatherSkySystem menyambungkan bulan, bintang, keramaian, & liv
   assert.ok(skySrc.includes('host.skyDomeMat.uniforms.starTwist'));
 
   const trafficSrc = readFileSync(resolve(ROOT, 'src/world/streetTrafficSystem.ts'), 'utf8');
-  assert.ok(trafficSrc.includes('activeActorCount(walkers.length, pedestrianDensity)'));
+  assert.ok(trafficSrc.includes('activeActorCount(walkers.length, pedestrianDensity, maxWalkers)'));
   assert.ok(trafficSrc.includes('activeActorCount(countForward, density)'));
-  assert.ok(trafficSrc.includes('markActiveVehicles(vehicles, trafficDensity, activeVehicleScratch)'));
+  assert.ok(trafficSrc.includes('markActiveVehicles(vehicles, trafficDensity, activeVehicleScratch, maxVehicles)'));
   assert.equal(/\bany\b/.test(trafficSrc), false, 'tidak boleh memakai any');
 });
