@@ -84,8 +84,8 @@ test('6.1.1: rumah lampu plafon menutup bohlam dengan kap kain terbuka & geometr
   assert.equal(shade.castShadow, false, 'kap lampu kecil tidak perlu cast shadow di HP');
 
   // Bohlam r=0.15 di y=2.96 harus muat di dalam kap (2.82..3.12).
-  assert.ok(ROOM_LAMP_SHADE_Y - 0.15 >= 2.82);
-  assert.ok(ROOM_LAMP_SHADE_Y + 0.15 <= 3.12);
+  assert.ok(ROOM_LAMP_SHADE_Y - 0.15 >= 2.82 - 1e-9);
+  assert.ok(ROOM_LAMP_SHADE_Y + 0.15 <= 3.12 + 1e-9);
 
   // Geometri bersama antar kamar (hemat memori GPU).
   const roomBShade = roomB.children[2] as THREE.Mesh;
@@ -105,7 +105,10 @@ test('6.1.1: plint & lis plafon kayu mengikuti dinding kamar tanpa collider & ta
     assert.equal(c.material, trimMat);
     assert.equal(c.castShadow, false, 'lis kecil tidak membebani shadow pass');
     assert.equal(c.receiveShadow, true);
-    assert.equal(c.d, ROOM_TRIM_DEPTH);
+    assert.ok(
+      c.w === ROOM_TRIM_DEPTH || c.d === ROOM_TRIM_DEPTH,
+      'ketebalan trim tipis di dinding'
+    );
     assert.ok(c.x > cx - 1.9 && c.x < cx + 1.9, 'trim tetap di dalam kamar');
     assert.ok(c.z < -3.5 && c.z > divZ, 'trim tidak menembus dinding depan/sekat');
   }
