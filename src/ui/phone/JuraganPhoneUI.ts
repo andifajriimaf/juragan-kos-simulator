@@ -232,6 +232,10 @@ export class JuraganPhoneUI {
   /** Removes every phone listener registered in the constructor. */
   public dispose(): void {
     this.abort.abort();
+    if (this.closeTimer) {
+      window.clearTimeout(this.closeTimer);
+      this.closeTimer = 0;
+    }
   }
 
   public get visible(): boolean {
@@ -252,6 +256,13 @@ export class JuraganPhoneUI {
     this.activeTab = tab;
     this.activeWaMsgId = null;
     if (tab !== 'rooms') this.roomsFocusRoomId = null;
+    // Buka lagi saat animasi tutup masih berjalan: batalkan, jangan sampai HP yang baru
+    // dibuka ikut disembunyikan oleh timer tutup yang tertunda.
+    if (this.closeTimer) {
+      window.clearTimeout(this.closeTimer);
+      this.closeTimer = 0;
+      this.deviceEl?.classList.remove('phone-closing');
+    }
     this.overlay.classList.remove('hidden');
     if (tab === 'wa') {
       this.cb.onMarkWaRead();
@@ -268,21 +279,28 @@ export class JuraganPhoneUI {
     return this.activeTab === 'home' && isPhoneTourActive(this.showPhoneGuide);
   }
 
+  /** Timer animasi tutup 140 ms; non-nol berarti HP sedang dalam proses menutup. */
+  private closeTimer = 0;
+
   public close(force = false) {
     if (!force && this.isTourLocked()) return;
+    // Sudah tertutup atau sedang beranimasi tutup: jangan panggil onClose dua kali.
+    if (this.closeTimer || !this.visible) return;
     const dev = this.deviceEl;
     const reduced = typeof document !== 'undefined' && document.body.classList.contains('reduce-motion');
+    // Status game (kontrol, modal, pengingat) pulih lebih dulu supaya pemanggil yang langsung
+    // membuka modal lain tidak ditimpa 140 ms kemudian; overlay HP hanya memutar animasi tutup.
+    this.cb.onClose();
     if (dev && !reduced) {
       dev.classList.add('phone-closing');
-      window.setTimeout(() => {
+      this.closeTimer = window.setTimeout(() => {
+        this.closeTimer = 0;
         dev.classList.remove('phone-closing');
         this.overlay.classList.add('hidden');
-        this.cb.onClose();
       }, 140);
       return;
     }
     this.overlay.classList.add('hidden');
-    this.cb.onClose();
   }
 
   private readonly scrollPositions = new Map<string, [number, number]>();

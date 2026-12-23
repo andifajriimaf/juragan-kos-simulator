@@ -20,7 +20,7 @@ Panduan kerja bersama untuk semua AI coding agent yang mengerjakan repo **KosKit
   npm run build   # tsc --noEmit && vite build
   npm test        # node --experimental-strip-types --test tests/*.test.ts
   ```
-- **Deploy:** Push/merge ke `main` otomatis men-deploy ke GitHub Pages (`https://andifajriimaf.github.io/juragan-kos-simulator/`).
+- **Deploy:** `dev` auto-deploy ke preview Vercel `kos-kita-delta-dev.vercel.app`; `test` & `main` di-deploy manual (Actions → Run workflow pada branch itu) ke `kos-kita-delta-test.vercel.app` dan produksi `kos-kita-delta.vercel.app`. GitHub Pages sudah tidak dipakai.
 
 ---
 
