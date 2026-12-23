@@ -295,6 +295,17 @@ export class LeftLotZone {
     this.addBox(64, 0.04, 0.4, 0, -0.015, 4.8, shoulderMat, this.scene, false, true);
     this.addBox(64, 0.04, 0.6, 0, -0.015, 10.9, shoulderMat, this.scene, false, true);
 
+    // Border batu tepi jalan masuk (rapi, senada gang kampung)
+    const borderMat = new THREE.MeshStandardMaterial({ color: 0xb8aa96, roughness: 0.92, map: plasterTex });
+    for (const side of [-1, 1]) {
+      const edgeX = side * 2.95;
+      for (let z = 1.8; z <= 10.3; z += 0.62) {
+        const wobble = ((Math.abs(z * 13 + side * 7) % 5) - 2) * 0.025;
+        const w = 0.24 + (Math.abs((z * 9) | 0) % 3) * 0.03;
+        this.addBox(w, 0.11, 0.24, edgeX + wobble, 0.035, z, borderMat, this.scene, false, true);
+      }
+    }
+
     // Batu pijakan santai dari gerbang masuk melingkari depan kebun menuju dermaga danau pancing (Y = +0.03)
     const stepMat = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.88, map: plasterTex });
     const steppingStones: readonly [number, number][] = [
@@ -794,11 +805,22 @@ export class LeftLotZone {
       this.scene.add(glow);
     }
 
+    // Lampu taman pendek di sisi jalan masuk kebun (rapi, cozy)
+    const gardenPostMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2e, roughness: 0.86, map: makeWoodTexture('#7a4a26', '#553018') });
+    const gardenLampCapMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 });
+    for (const [lx, lz] of [[-3.35, 2.6], [3.35, 2.6], [-3.35, 9.2], [3.35, 9.2]] as const) {
+      this.addBox(0.1, 1.1, 0.1, lx, 0.55, lz, gardenPostMat, this.scene, true, true);
+      this.addBox(0.2, 0.16, 0.2, lx, 1.16, lz, this.lampBulbMat, this.scene, false, false);
+      this.addBox(0.28, 0.06, 0.28, lx, 1.28, lz, gardenLampCapMat, this.scene, false, false);
+    }
+
     // 3 PointLight persisten jangkauan luas (selalu ada sejak awal, hanya .intensity diubah di syncLighting)
     const lightCoords: readonly [number, number, number, number][] = [
       [7.2, 4.5, 6.2, 36],
       [-4.2, 4.5, 2.2, 38],
       [4.5, 4.3, -2.0, 34],
+      [0, 2.2, 3.2, 14],
+      [0, 2.2, 9.0, 14],
     ];
     for (const [x, y, z, dist] of lightCoords) {
       const pl = new THREE.PointLight(0xffe09e, 0, dist, 1.15);
