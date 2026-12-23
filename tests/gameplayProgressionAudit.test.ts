@@ -1,3 +1,5 @@
+import { renderTodaySuggestion } from '../src/ui/phone/todaySuggestion.ts';
+import { createRoom } from '../src/game/save/saveState.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { GameState, TenantData } from '../src/types.ts';
@@ -455,17 +457,17 @@ test('kartu tujuan setelah tutorial & evaluasi gameplay tampil di HP → Tugas',
   const st = createInitialState('normal');
   const freshHtml = renderTasksTab(st);
   assert.equal(freshHtml.includes('gp-posttut-card'), false);
-  assert.match(freshHtml, /Evaluasi Gameplay &amp; Progresi/);
-  assert.match(freshHtml, /30 menit pertama \(B-11\)/);
-  assert.match(freshHtml, /Tujuan setelah tutorial \(B-12\)/);
-  assert.match(freshHtml, /Variasi aktivitas harian \(B-13\)/);
-  assert.match(freshHtml, /Kejadian acak kontekstual \(B-14\)/);
-  assert.match(freshHtml, /Konsekuensi jangka panjang \(B-15\)/);
-  assert.match(freshHtml, /Aktivitas menunggu pembayaran sewa \(B-16\)/);
-  assert.match(freshHtml, /Kecepatan level &amp; pembukaan fitur \(B-17\)/);
-  assert.match(freshHtml, /Tantangan mingguan dinamis \(B-18\)/);
-  assert.match(freshHtml, /Aktivitas setelah semua kamar &amp; usaha terbuka \(B-19\)/);
-  assert.match(freshHtml, /Target jangka panjang pasca level maksimal \(B-20\)/);
+  assert.match(freshHtml, /Panduan perkembangan kos/);
+  assert.match(freshHtml, /30 menit pertama/);
+  assert.match(freshHtml, /Tujuan setelah tutorial/);
+  assert.match(freshHtml, /Variasi aktivitas harian/);
+  assert.match(freshHtml, /Kejadian acak kontekstual/);
+  assert.match(freshHtml, /Konsekuensi jangka panjang/);
+  assert.match(freshHtml, /Aktivitas menunggu pembayaran sewa/);
+  assert.match(freshHtml, /Kecepatan level &amp; pembukaan fitur/);
+  assert.match(freshHtml, /Tantangan mingguan dinamis/);
+  assert.match(freshHtml, /Aktivitas setelah semua kamar &amp; usaha terbuka/);
+  assert.match(freshHtml, /Target jangka panjang pasca level maksimal/);
   assert.ok(freshHtml.includes('🎮'));
 
   // Setelah Bab 1: kartu tujuan setelah tutorial tampil dengan penanda FOKUS.
@@ -473,10 +475,31 @@ test('kartu tujuan setelah tutorial & evaluasi gameplay tampil di HP → Tugas',
   const tutorialCard = renderPostTutorialCard(st);
   assert.match(tutorialCard, /Tujuan Setelah Tutorial/);
   assert.match(tutorialCard, /FOKUS/);
-  assert.match(renderGameplayProgressionCard(st), /Evaluasi Gameplay &amp; Progresi/);
+  assert.match(renderGameplayProgressionCard(st), /Panduan perkembangan kos/);
 
   const html = renderTasksTab(st);
   assert.match(html, /gp-posttut-card/);
   assert.match(html, /Tujuan Setelah Tutorial/);
   assert.match(html, /FOKUS/);
+});
+
+test('Saran awal, rotasi saat kos penuh, dan tombol fokus sesuai kondisi', () => {
+  const st = createInitialState('normal');
+  assert.match(renderTodaySuggestion(st), /103/);
+  st.rooms[2].lampBroken = false;
+  st.rooms[0].lampBroken = true;
+  assert.match(renderTodaySuggestion(st), /101/);
+  st.rooms[0].lampBroken = false;
+  ensureStoryProgress(st).claimedChapters = [1];
+  st.day = 5;
+  st.dailyReportHistory = [1, 2, 3, 4].map(day => ({ day, tasksDone: 4, complaintsTotal: 0, rating: 4 }));
+  assert.match(renderTodaySuggestion(st), /data-task-focus="bersih"/);
+  st.sideBusiness = 'laundry';
+  for (let i = 0; i < 9; i++) st.rooms.push(createRoom(201 + i, 2, 'A', true, false));
+  st.money = 2_000_000;
+  const first = renderTodaySuggestion(st);
+  assert.ok(first.length > 0);
+  st.day++;
+  assert.notEqual(renderTodaySuggestion(st), first);
+  assert.doesNotMatch(renderTasksTab(st), /\(B-\d+\)/);
 });

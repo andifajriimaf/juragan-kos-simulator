@@ -11,6 +11,7 @@ import {
 } from '../../data/economyConfig.ts';
 import { formatRp } from '../../data/data.ts';
 import { isBillingDay, isLoanInterestDay } from './dayTick.ts';
+import { computeRemainingCycleDue, getContractCycleDays } from './rentContracts.ts';
 import { calculateKosBills } from './kosBills.ts';
 import { computeDailyUtilityBill } from './greenUtilities.ts';
 
@@ -123,9 +124,18 @@ export function forecastCashFlow(
         lateCount += 1;
         continue;
       }
-      if (tenant.nextBillDay === day) {
+      // Mingguan bisa jatuh tempo dua kali dalam 10 hari. Jangan proyeksikan
+      // masa sewa baru jika penyewa sudah memilih keluar.
+      if (tenant.nextBillDay == null || tenant.nextBillDay <= state.day) continue;
+      const sinceDue = day - tenant.nextBillDay;
+      if (sinceDue >= 0 && (sinceDue === 0 || !tenant.moveOutOnCycleEnd) &&
+          sinceDue % getContractCycleDays(tenant.contractType) === 0) {
         const chance = safeChance(tenant.lateChance, 0.14);
-        dueExpected += Math.round((tenant.agreedRent ?? 0) * (1 - chance));
+        const rent = tenant.agreedRent ?? 0;
+        const due = sinceDue === 0
+          ? computeRemainingCycleDue(rent, tenant.partialRentPaid)
+          : tenant.pendingRent && tenant.pendingRent > 0 ? tenant.pendingRent : rent;
+        dueExpected += Math.round(due * (1 - chance));
         dueCount += 1;
       }
     }

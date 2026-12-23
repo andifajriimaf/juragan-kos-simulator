@@ -120,8 +120,7 @@ function buildFullFeatureState(): GameState {
   const sp = ensureStoryProgress(st);
   sp.prologueSeen = true;
   sp.claimedChapters = [1, 2, 3];
-  // Stok deterjen menipis + riwayat setoran awal agar kartu rekomendasi & rincian uang ikut teruji.
-  if (st.risk) st.risk.laundrySupplies = 4;
+  // Riwayat setoran awal agar layar bank/keuangan & rincian uang tidak kosong di state uji.
   st.bankHistory = [
     { id: 'tx_regresi_awal', day: 1, title: 'Modal Awal', amount: st.money, category: 'lainnya' },
   ];
@@ -209,6 +208,10 @@ test('E-40 Phase 2–4 (kesiapan, performa, & ekonomi): self-check, audit perfor
 
 test('E-40 Phase 3 (HP Juragan): semua layar merender state seluruh fitur tanpa NaN/error', () => {
   const st = buildFullFeatureState();
+  // Kos aman tidak perlu kartu. Lampu rusak harus memunculkan tindakan untuk kamar itu.
+  assert.equal(renderActionRecommendationsCard(st), '');
+  st.rooms[0].lampBroken = true;
+  assert.match(renderActionRecommendationsCard(st), /data-rec-id="broken_lamp"/);
   const screenView = { shopCategory: 'furnitur' as const, shopRoomIdx: 0, renovasiFilter: 'all' as const, showShopGuide: false };
   const screens: Array<[string, string]> = [
     ['home', renderHomeTab(st, { phoneTheme: 'daylight', showPhoneGuide: false })],
@@ -287,6 +290,12 @@ test('E-40 Phase 5 (Bagian A–D): semua audit berjalan mulus pada state seluruh
   assert.equal(overview.occupied, 12);
   assert.equal(overview.empty, 0);
   assert.equal(overview.needsBed, 0);
-  const money = buildDayChangeMoneyReport(st, 1);
-  assert.ok(money.txCount >= 1);
+  // Skenario all-full tidak mengisi riwayat bank. Uji juga filter hari laporan.
+  st.bankHistory = [
+    { id: 'e40-prev', day: st.day - 1, title: 'Biaya kemarin', amount: -15_000, category: 'lainnya' },
+    { id: 'e40-now', day: st.day, title: 'Pemasukan hari ini', amount: 500_000, category: 'lainnya' },
+  ];
+  const money = buildDayChangeMoneyReport(st, st.day);
+  assert.equal(money.txCount, 1);
+  assert.equal(money.net, 500_000);
 });

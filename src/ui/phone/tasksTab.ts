@@ -25,6 +25,7 @@ import { activePin, coffeeRooms, taskStep, rewardForLevel } from '../../game/cor
 import { evaluateChapterEffort } from '../../game/core/chapterDifficulty.ts';
 import { findChapterBlockers } from '../../game/core/missionBlockers.ts';
 import { isMissionDone } from '../../game/core/missionProgress.ts';
+import { renderTodaySuggestion } from './todaySuggestion.ts';
 import { getEndgamePlan } from '../../game/core/endgameGoals.ts';
 import { computeLevelXpProgress, XP_RULE_SHORT } from '../../game/core/levelProgress.ts';
 import { getActiveChapter, ensureStoryProgress } from '../../story/story.ts';
@@ -186,6 +187,7 @@ export function renderTasksTab(st: GameState): string {
             <span style="width:${summary.percent}%"></span>
           </div>
         </div>
+        ${renderTodaySuggestion(st)}
         ${idleCard}
         <div class="task-focus-card">
           <div class="task-focus-head">
@@ -253,7 +255,7 @@ export function renderCommunityOrderCard(st: GameState): string {
       </button>`;
 
   return `
-    <div class="task-history" style="margin-top:8px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px 10px;">
+    <div data-community-order tabindex="-1" class="task-history" style="margin-top:8px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px 10px;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
         <div class="task-history-title" style="margin:0;color:#92400e;">📣 Pesanan Komunitas RT 04</div>
         <span style="font-size:10.5px;font-weight:800;color:#b45309;">${order.completed ? 'Selesai' : `Sisa ${prog.daysLeft} hari`}</span>

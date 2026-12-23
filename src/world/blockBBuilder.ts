@@ -4,6 +4,8 @@ import { makeCanvasTexture, tagInteractable } from './kosUtils';
 import { LAUNDRY_LOT } from './laundryBounds';
 import { makeAbandonedBrickTexture, makeBrickTexture, makeWallTexture, makeWarmFloorTexture, makeWoodTexture } from './stylized';
 import { getPropTexture } from './propTextures';
+import { buildBlockBLuxPolish } from './blockBLuxPolish';
+import type { NightLampHalos } from './nightLampHalos';
 
 export interface BlockBExpansionHost {
   readonly scene: THREE.Scene;
@@ -22,6 +24,10 @@ export interface BlockBExpansionHost {
   readonly blockBLuxGroup: THREE.Group;
   readonly blockBRoof: THREE.Group;
   readonly sideBusinessGroup: THREE.Group;
+  /** Daftar material bohlam teras: globe lampu gantung Blok B ikut nyala saat gelap. */
+  porchBulbMats?: THREE.MeshStandardMaterial[];
+  /** Halo hangat lampu gantung Blok B. */
+  nightLampHalos?: NightLampHalos | null;
   readonly currentKosName: string;
   /** Tema kos aktif untuk warna plang Blok B (sama dengan plang Blok A). */
   readonly kosThemeId: string | null;
@@ -211,6 +217,29 @@ export function buildBlockBExpansionGroup(
       requireBlockB: true,
     });
   }
+  // Poles mewah khusus Blok B (pot marmer + topiary, undakan berlis emas, lampu gantung
+  // kuningan) supaya kosan B terlihat lebih premium daripada Blok A.
+  const blockBLuxBulbMat = new THREE.MeshStandardMaterial({
+    color: 0xfff3c4,
+    emissive: 0xfbbf24,
+    emissiveIntensity: 0.7,
+    roughness: 0.24,
+  });
+  blockBLuxBulbMat.userData.mutable = true;
+  host.porchBulbMats?.push(blockBLuxBulbMat);
+  buildBlockBLuxPolish({
+    parent: host.blockBGroup,
+    scene: host.scene,
+    colliders: host.colliders,
+    marbleMat,
+    goldMat,
+    leafMat: host.mat(0x3f7d3a, 0.82),
+    bulbMat: blockBLuxBulbMat,
+    halos: host.nightLampHalos ?? null,
+    addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
+      host.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
+  });
+
   host.blockBGroup.add(host.blockBFloor1BasePillars);
   // Modern horizontal charcoal fascia & warm LED cove strip along Blok B Lt.1 front canopy
   host.blockBRoofFasciaMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.36, metalness: 0.38 });

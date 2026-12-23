@@ -16,7 +16,6 @@ import { makeCanvasTexture, tagInteractable } from '../kosUtils';
 import { makeGrassTexture, makeRoofTexture, makeWallTexture, makeWoodTexture } from '../stylized';
 import type { GraphicsPresetId } from '../../game/core/graphicsPreset';
 import { applyGraphicsPresetToScene } from './sideZonePerf';
-import { buildGangGate } from './gangGate';
 import { disposeObject3D } from '../disposeObject';
 import { GardenPlotBuilder } from './gardenPlotBuilder';
 import { FishingPondBuilder, getDockWalkableY, type FishingAnimPhase } from './fishingPondBuilder';
@@ -57,7 +56,6 @@ function makeWildBladeGeometry(height: number): THREE.BufferGeometry {
   }
   pos.needsUpdate = true;
   geo.computeVertexNormals();
-  geo.userData.shared = true;
   return geo;
 }
 
@@ -169,7 +167,6 @@ export class LeftLotZone {
     this.buildGroundAndVillagePath(plasterTex);
     this.buildEmptyLotFenceAndSign();
     this.buildReturnPortal();
-    this.buildMarketGate();
     this.buildRoofSnowCaps();
     this.buildPerimeterTrees();
     this.buildLotNatureDetails(plasterTex);
@@ -410,32 +407,6 @@ export class LeftLotZone {
     this.scene.add(signGroup);
   }
 
-  /**
-   * Gapura di kebun bagian atas (di antara dua bedeng, bukan di pagar keliling) yang
-   * menembus ke Gang Pasar. Bentuk gapura sama persis dengan gapura gang samping kos.
-   */
-  private buildMarketGate(): void {
-    buildGangGate(this.scene, {
-      x: -1.8,
-      z: -5.6,
-      title: '→ GANG PASAR',
-      subtitle: 'Tembus ke Pasar Kampung RT 04',
-    });
-
-    const trigger = new THREE.Mesh(
-      new THREE.BoxGeometry(2.4, 2.3, 1.8),
-      new THREE.MeshBasicMaterial({ visible: false })
-    );
-    trigger.position.set(-1.8, 1.15, -4.8);
-    tagInteractable(trigger, {
-      id: 'zone_portal_market_in',
-      kind: 'zone_portal_market_in',
-      label: '→ Gang Pasar (Pasar Kampung RT 04)',
-    });
-    this.scene.add(trigger);
-    this.interactables.push(trigger);
-  }
-
   private buildReturnPortal(): void {
     const woodPostMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -599,10 +570,6 @@ export class LeftLotZone {
     const trunkGeo = new THREE.CylinderGeometry(0.17, 0.27, 2.1, 10);
     const branchGeo = new THREE.CylinderGeometry(0.055, 0.1, 1.05, 7);
     const leafGeo = new THREE.DodecahedronGeometry(1, 1);
-    rootGeo.userData.shared = true;
-    trunkGeo.userData.shared = true;
-    branchGeo.userData.shared = true;
-    leafGeo.userData.shared = true;
 
     const spots: readonly [number, number, number][] = [
       [-15.5, -6.5, 1.05],
@@ -739,7 +706,6 @@ export class LeftLotZone {
 
     // Batu alam rendah di tepi lahan — satu geometri & satu material bersama.
     const rockGeo = new THREE.DodecahedronGeometry(1, 0);
-    rockGeo.userData.shared = true;
     const rockMat = new THREE.MeshStandardMaterial({
       color: 0x8f938d,
       roughness: 0.95,
@@ -799,7 +765,6 @@ export class LeftLotZone {
       [4.2, -0.8, 1, 0],
     ];
     const glowGeo = new THREE.CircleGeometry(2.6, 16);
-    glowGeo.userData.shared = true;
     for (const [lx, lz, dx, dz] of streetLampSpots) {
       // Pondasi & tiang PJU tinggi 4.4 m
       this.addBox(0.32, 0.34, 0.32, lx, 0.17, lz, baseMat, this.scene, false, false);
@@ -1325,6 +1290,8 @@ export class LeftLotZone {
     this.expansionPlots.dispose();
     this.gardenAnimator.dispose();
     this.gravelPathTex?.dispose();
+    // Geometri pohon, rumput dan lampu hanya dibagi dalam zona ini.
+    // disposeObject3D mendeduplikasi per scene saat zona dibuang.
     disposeObject3D(this.scene);
   }
 }

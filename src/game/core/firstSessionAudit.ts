@@ -69,12 +69,13 @@ export function evaluateFirst30Minutes(state: GameState): First30MinutesAudit {
   const sp = state.story;
   const claimed = Array.isArray(sp?.claimedChapters) ? sp.claimedChapters : [];
 
+  const broken = state.rooms?.find(room => room.lampBroken);
   const milestones: FirstSessionMilestone[] = [
     {
       id: 'lamp',
       icon: '💡',
-      label: 'Perbaiki lampu Kamar 103',
-      hint: 'Masuk ke Kamar 103 lalu ketuk saklar lampu yang rusak.',
+      label: `Perbaiki lampu Kamar ${broken?.id ?? 103}`,
+      hint: `Masuk ke Kamar ${broken?.id ?? 103} lalu ketuk saklar lampu yang rusak.`,
       targetMinute: 3,
       done: (state.rooms ?? []).every((r) => !r.lampBroken),
     },

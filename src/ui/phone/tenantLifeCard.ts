@@ -72,14 +72,14 @@ export function renderTenantLifeCard(st: GameState): string {
     .join(' · ');
 
   return `<details class="hp-card"><summary>👥 Evaluasi Penghuni &amp; Simulasi Kehidupan</summary>
-      <p><b>🧠 Kepribadian &amp; rutinitas profesi (C-21/C-22):</b><br>${escapeHtml(persona.summary)}${routineRows ? `<br><small>${routineRows}</small>` : ''}<br><small>${escapeHtml(persona.advice)}</small></p>
-      <p><b>🤝 Interaksi antarpenghuni (C-23):</b><br>${escapeHtml(interactions.summary)}${interactionRows ? `<br><small>${interactionRows}</small>` : ''}<br><small>${escapeHtml(interactions.advice)}</small></p>
-      <p><b>💬 Variasi keluhan &amp; cara selesai (C-24):</b><br>${escapeHtml(complaints.summary)}<br><small>${escapeHtml(complaints.advice)}</small></p>
-      <p><b>📝 Ingatan keputusan Juragan (C-25):</b><br>${escapeHtml(memory.summary)}${memoryRows ? `<br><small>${memoryRows}</small>` : ''}<br><small>${escapeHtml(memory.advice)}</small></p>
-      <p><b>🏠 Alasan penghuni bertahan/pindah (C-26):</b><br>${escapeHtml(stay.summary)}${stayRows ? `<br><small>${stayRows}</small>` : ''}<br><small>${escapeHtml(stay.advice)}</small></p>
-      <p><b>💬 Negosiasi harga &amp; perpanjangan kontrak (C-27):</b><br>${escapeHtml(negotiations.summary)}<br><small>${escapeHtml(negotiations.advice)}</small></p>
-      <p><b>⚖️ Konflik kecil &amp; mediasi (C-28):</b> ${escapeHtml(drama.verdict)}<br>${escapeHtml(drama.summary)}<br><small>${escapeHtml(drama.advice)}</small></p>
-      <p><b>📖 Cerita personal penghuni lama (C-29):</b><br>${escapeHtml(stories.summary)}${storyRows ? `<br><small>${storyRows}</small>` : ''}<br><small>${escapeHtml(stories.advice)}</small></p>
-      <p><b>🎓 Hubungan sosial dengan alumni (C-30):</b><br>${escapeHtml(alumni.summary)}${alumniRows ? `<br><small>${alumniRows}</small>` : ''}<br><small>${escapeHtml(alumni.advice)}</small></p>
+      <p><b>🧠 Kepribadian &amp; rutinitas profesi:</b><br>${escapeHtml(persona.summary)}${routineRows ? `<br><small>${routineRows}</small>` : ''}<br><small>${escapeHtml(persona.advice)}</small></p>
+      <p><b>🤝 Interaksi antarpenghuni:</b><br>${escapeHtml(interactions.summary)}${interactionRows ? `<br><small>${interactionRows}</small>` : ''}<br><small>${escapeHtml(interactions.advice)}</small></p>
+      <p><b>💬 Variasi keluhan &amp; cara selesai:</b><br>${escapeHtml(complaints.summary)}<br><small>${escapeHtml(complaints.advice)}</small></p>
+      <p><b>📝 Ingatan keputusan Juragan:</b><br>${escapeHtml(memory.summary)}${memoryRows ? `<br><small>${memoryRows}</small>` : ''}<br><small>${escapeHtml(memory.advice)}</small></p>
+      <p><b>🏠 Alasan penghuni bertahan/pindah:</b><br>${escapeHtml(stay.summary)}${stayRows ? `<br><small>${stayRows}</small>` : ''}<br><small>${escapeHtml(stay.advice)}</small></p>
+      <p><b>💬 Negosiasi harga &amp; perpanjangan kontrak:</b><br>${escapeHtml(negotiations.summary)}<br><small>${escapeHtml(negotiations.advice)}</small></p>
+      <p><b>⚖️ Konflik kecil &amp; mediasi:</b> ${escapeHtml(drama.verdict)}<br>${escapeHtml(drama.summary)}<br><small>${escapeHtml(drama.advice)}</small></p>
+      <p><b>📖 Cerita personal penghuni lama:</b><br>${escapeHtml(stories.summary)}${storyRows ? `<br><small>${storyRows}</small>` : ''}<br><small>${escapeHtml(stories.advice)}</small></p>
+      <p><b>🎓 Hubungan sosial dengan alumni:</b><br>${escapeHtml(alumni.summary)}${alumniRows ? `<br><small>${alumniRows}</small>` : ''}<br><small>${escapeHtml(alumni.advice)}</small></p>
     </details>`;
 }

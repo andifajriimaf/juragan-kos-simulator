@@ -229,6 +229,11 @@ function handlePhoneHomeSection(ctx: PhoneClickCtx): boolean {
     host.cb.onSettings?.();
     return true;
   }
+  if (pick('[data-show-order]')) {
+    click();
+    host.screenEl.querySelector<HTMLElement>('[data-community-order]')?.focus();
+    return true;
+  }
   const appBtn = pick('[data-app]');
   if (appBtn) {
     click();

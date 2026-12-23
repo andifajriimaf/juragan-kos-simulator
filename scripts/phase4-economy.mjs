@@ -23,6 +23,8 @@ for (const difficulty of DIFFICULTY_ORDER) {
       const countFailed = day => results.filter(r => (r.final.bankruptcyDay ?? Infinity) <= day).length;
       scenarios.push({
         difficulty, playStyle, reserve,
+        belowReserve: results.filter(r => r.final.daysBelowReserve > 0).length,
+        avgDaysBelowReserve: results.reduce((n, r) => n + r.final.daysBelowReserve, 0) / results.length,
         failed365: countFailed(365), failed730: countFailed(730), failed1095: countFailed(1095),
         recoveredBeforeFailure: results.filter(r => r.final.recoveredCrises > 0).length,
         restarted: retries.length,

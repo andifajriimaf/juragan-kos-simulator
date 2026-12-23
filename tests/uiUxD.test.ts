@@ -457,3 +457,19 @@ test('D: wiring kartu rekomendasi, aksi cepat, aksi massal kamar, & notifikasi t
   const uiSrc = readFileSync(resolve('src/ui/phone/JuraganPhoneUI.ts'), 'utf8');
   assert.ok(uiSrc.includes('NotificationAction'));
 });
+
+test('Anggaran 10 hari di Toko dan Renovasi mengikuti kas tanpa memblokir belanja', () => {
+  const st = createInitialState();
+  const view = { shopCategory: 'furnitur', shopRoomIdx: 0, renovasiFilter: 'all', showShopGuide: false } as const;
+  assert.doesNotMatch(renderShopTab(st, view), /data-shop-reserve/);
+  st.rooms[0].tenant = makeTenant({ name: 'Rina', rentStatus: 'paid' });
+  st.money = 0;
+  for (const render of [renderShopTab, renderRenovasiApp]) {
+    assert.match(render(st, view), /Cadangan kurang/);
+    st.money = 10_000_000;
+    assert.match(render(st, view), /Anggaran belanja/);
+    st.money = 0;
+  }
+  st.testMode = true;
+  assert.doesNotMatch(renderShopTab(st, view), /data-shop-reserve/);
+});

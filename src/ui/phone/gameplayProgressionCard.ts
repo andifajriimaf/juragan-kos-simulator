@@ -29,7 +29,7 @@ export function renderPostTutorialCard(st: GameState): string {
   const obj = buildPostTutorialObjectives(st);
   if (!obj.visible) return '';
 
-  const goalRows = obj.goals
+  const goalRows = [...obj.goals].sort((a, b) => Number(a.done) - Number(b.done))
     .slice(0, 4)
     .map((g) => {
       const isPrimary = obj.primary?.id === g.id;
@@ -111,16 +111,22 @@ export function renderGameplayProgressionCard(st: GameState): string {
     )
     .join('');
 
-  return `<details class="hp-card"><summary>🎮 Evaluasi Gameplay &amp; Progresi</summary>
-      <p><b>⏱️ 30 menit pertama (B-11):</b> ${escapeHtml(first30.verdict)}<br>${escapeHtml(first30.summary)}<br><small>${first30Chips}</small><br>${escapeHtml(first30.advice)}</p>
-      <p><b>🎯 Tujuan setelah tutorial (B-12):</b> ${escapeHtml(postTut.summary)}<br><small>${escapeHtml(postTut.advice)}</small></p>
-      <p><b>🔁 Variasi aktivitas harian (B-13):</b> ${escapeHtml(repetition.verdict)}<br>${escapeHtml(repetition.summary)}<br><small>${escapeHtml(repetition.advice)}</small></p>
-      <p><b>🎲 Kejadian acak kontekstual (B-14):</b> ${escapeHtml(contextual.verdict)}<br>${escapeHtml(contextual.summary)}${contextRows ? `<br><small>${escapeHtml(contextRows)}</small>` : ''}<br>${escapeHtml(contextual.advice)}</p>
-      <p><b>📈 Konsekuensi jangka panjang (B-15):</b> ${escapeHtml(longTerm.verdict)}<br>${escapeHtml(longTerm.summary)}<br><small>${longTermRows}</small><br>${escapeHtml(longTerm.advice)}</p>
-      <p><b>⏳ Aktivitas menunggu pembayaran sewa (B-16):</b><br>${escapeHtml(rentWait.summary)}${waitTenants ? `<br><small>Menunggu: ${escapeHtml(waitTenants)}</small>` : ''}${waitActivities ? `<br><small>Tersedia: ${escapeHtml(waitActivities)}</small>` : ''}<br>${escapeHtml(rentWait.advice)}</p>
-      <p><b>🎚️ Kecepatan level &amp; pembukaan fitur (B-17):</b> ${escapeHtml(unlockPace.verdict)}<br>${escapeHtml(unlockPace.summary)}<br>${escapeHtml(unlockPace.advice)}</p>
-      <p><b>⚡ Tantangan mingguan dinamis (B-18):</b> ${escapeHtml(weeklyDyn.verdict)}<br>${escapeHtml(weeklyDyn.summary)}<br><small>${escapeHtml(weeklyDyn.advice)}</small></p>
-      <p><b>🏙️ Aktivitas setelah semua kamar &amp; usaha terbuka (B-19):</b> ${escapeHtml(lateActivities.verdict)}<br>${escapeHtml(lateActivities.summary)}<br><small>${lateRows}</small><br>${escapeHtml(lateActivities.advice)}</p>
-      <p><b>🏆 Target jangka panjang pasca level maksimal (B-20):</b> ${postMax.active ? 'aktif' : 'belum terbuka'}<br>${escapeHtml(postMax.summary)}<br><small>${escapeHtml(postMax.advice)}</small></p>
+  return `<details class="hp-card"><summary>🎮 Panduan perkembangan kos</summary>
+      <details class="hp-card"><summary>Langkah awal</summary>
+      <p><b>⏱️ 30 menit pertama:</b> ${escapeHtml(first30.summary)}<br><small>${first30Chips}</small><br>${escapeHtml(first30.advice)}</p>
+      <p><b>🎯 Tujuan setelah tutorial:</b> ${escapeHtml(postTut.summary)}<br><small>${escapeHtml(postTut.advice)}</small></p>
+      </details>
+      <details class="hp-card"><summary>Keseharian &amp; penghuni</summary>
+      <p><b>🔁 Variasi aktivitas harian:</b> ${escapeHtml(repetition.verdict)}<br>${escapeHtml(repetition.summary)}<br><small>${escapeHtml(repetition.advice)}</small></p>
+      <p><b>🎲 Kejadian acak kontekstual:</b> ${escapeHtml(contextual.verdict)}<br>${escapeHtml(contextual.summary)}${contextRows ? `<br><small>${escapeHtml(contextRows)}</small>` : ''}<br>${escapeHtml(contextual.advice)}</p>
+      <p><b>📈 Konsekuensi jangka panjang:</b> ${escapeHtml(longTerm.verdict)}<br>${escapeHtml(longTerm.summary)}<br><small>${longTermRows}</small><br>${escapeHtml(longTerm.advice)}</p>
+      <p><b>⏳ Aktivitas menunggu pembayaran sewa:</b><br>${escapeHtml(rentWait.summary)}${waitTenants ? `<br><small>Menunggu: ${escapeHtml(waitTenants)}</small>` : ''}${waitActivities ? `<br><small>Tersedia: ${escapeHtml(waitActivities)}</small>` : ''}<br>${escapeHtml(rentWait.advice)}</p>
+      </details>
+      <details class="hp-card"><summary>Ekspansi &amp; tantangan</summary>
+      <p><b>🎚️ Kecepatan level &amp; pembukaan fitur:</b> ${escapeHtml(unlockPace.verdict)}<br>${escapeHtml(unlockPace.summary)}<br>${escapeHtml(unlockPace.advice)}</p>
+      <p><b>⚡ Tantangan mingguan dinamis:</b> ${escapeHtml(weeklyDyn.verdict)}<br>${escapeHtml(weeklyDyn.summary)}<br><small>${escapeHtml(weeklyDyn.advice)}</small></p>
+      <p><b>🏙️ Aktivitas setelah semua kamar &amp; usaha terbuka:</b> ${escapeHtml(lateActivities.verdict)}<br>${escapeHtml(lateActivities.summary)}<br><small>${lateRows}</small><br>${escapeHtml(lateActivities.advice)}</p>
+      <p><b>🏆 Target jangka panjang pasca level maksimal:</b> ${postMax.active ? 'aktif' : 'belum terbuka'}<br>${escapeHtml(postMax.summary)}<br><small>${escapeHtml(postMax.advice)}</small></p>
+      </details>
     </details>`;
 }

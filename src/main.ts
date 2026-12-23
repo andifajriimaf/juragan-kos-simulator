@@ -6444,9 +6444,8 @@ class JuraganKosGame {
     );
     if (autoZoneTarget) {
       if (this.activeZone === 'left_lot' && autoZoneTarget === 'market') {
-        // Gapura barat (x ≈ -12) masuk lewat gang kecil; gapura Gang Pasar utara memakai spawn lama.
-        const fromWestGate = this.controls.playerPos.x < -8;
-        this.transitionToZone('market', fromWestGate ? 'market_gang_west' : 'market_gang');
+        // Gapura barat jalan Lahan Kiri → gang kecil Pasar RT 04.
+        this.transitionToZone('market', 'market_gang_west');
       } else if (this.activeZone === 'market' && autoZoneTarget === 'left_lot') {
         this.transitionToZone('left_lot', 'lake_top');
       } else {
@@ -7372,7 +7371,7 @@ class JuraganKosGame {
     }
   }
 
-  private transitionToZone(target: 'kos' | 'left_lot' | 'market', spawn: 'default' | 'lake_top' | 'market_gang' | 'market_gang_west' = 'default'): void {
+  private transitionToZone(target: 'kos' | 'left_lot' | 'market', spawn: 'default' | 'lake_top' | 'market_gang_west' = 'default'): void {
     if (this.zoneTransitioning || this.activeZone === target) return;
     const prevZone = this.activeZone;
     this.zoneTransitioning = true;
@@ -7436,7 +7435,7 @@ class JuraganKosGame {
             this.controls.playerPos.set(-10.6, 0, 7.8);
             this.controls.charFacingYaw = Math.PI / 2;
           } else {
-            // Mendarat di kebun bagian atas, tepat di depan gapura Gang Pasar, menghadap danau.
+            // Mendarat di kebun bagian atas, menghadap danau.
             this.controls.playerPos.set(-1.8, 0, -4.4);
             this.controls.charFacingYaw = 0;
           }
@@ -7464,11 +7463,11 @@ class JuraganKosGame {
         this.controls.playerPos.set(-18.8, 0, 6.1);
         this.controls.charFacingYaw = Math.PI / 2;
         this.marketEnteredFromWestGate = false;
-        if (spawn === 'market_gang' || spawn === 'market_gang_west') {
+        if (spawn === 'market_gang_west') {
           // Muncul di mulut gang kecil pasar (di luar kotak portal balik), menghadap jalan pasar.
           this.controls.playerPos.set(-10.4, 0, -3.2);
           this.controls.charFacingYaw = 0;
-          this.marketEnteredFromWestGate = spawn === 'market_gang_west';
+          this.marketEnteredFromWestGate = true;
         }
         this.toast('🏪 Pasar Kampung RT 04 — 7 ruko belanja buka tanpa ongkir!', 'ok');
       } else {

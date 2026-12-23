@@ -22,6 +22,12 @@ import { buildRealisticCar, type VehicleFactoryHost } from '../vehicleFactory';
 import { upgradeGroupWithCarGlb } from '../streetLifeBuilder';
 import { buildMarketVillagers, type MarketVillagers } from './marketVillagers';
 import { buildGangGate, makeGangGravelMaterial } from './gangGate';
+import {
+  buildGangAlleyBackTrees,
+  buildGangAlleyDressing,
+  MARKET_ALLEY_DRESSING,
+  type GangAlleyDressingHost,
+} from '../gangAlleyDressing';
 import { addContactShadowDecal } from '../buildingContactShadows';
 import { disposeObject3D } from '../disposeObject';
 import type { GraphicsPresetId } from '../../game/core/graphicsPreset';
@@ -1332,56 +1338,48 @@ export class MarketZone {
   }
 
   /**
-   * Gang di antara Kios Bibit & Toko Pancing: dibuat semirip gang samping kos —
-   * jalan kerikil 2,9 m, plint bata, dua tiang lentera, dan gapura kayu beratap genteng
-   * di ujung gang (bentuknya dari builder yang sama dengan gapura gang samping kos).
+   * Gang di antara Kios Bibit & Toko Pancing: dibuat sama dengan gang samping kos —
+   * jalan kerikil 2,9 m sampai belakang, tepian batu, semak, dua tiang lentera yang ikut
+   * nyala/mati lampu PJU, gapura kayu beratap genteng, pagar bambu, & pohon di balik gapura.
    * Gang menembus ke belakang toko supaya terasa seperti gang sungguhan, lalu tembus ke
    * Kebun & Danau bagian atas.
    */
   private buildGangAlley(): void {
     const g = new THREE.Group();
     const cx = -10.4;
-    const brickMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.9 });
 
     // Jalan kerikil gang (tekstur, lebar, & tinggi permukaan sama dengan gang samping kos).
+    // Diteruskan sampai belakang gapura supaya ujung gang tidak berhenti di hamparan rumput.
     const gravelMat = makeGangGravelMaterial();
-    this.addBox(2.9, 0.03, 9.8, 0, 0.03, -0.8, gravelMat, g, false, true);
-    // Plint bata rendah di kedua sisi supaya terasa seperti gang, bukan sela bangunan.
-    this.addBox(0.2, 0.46, 9.8, -1.36, 0.23, -0.8, brickMat, g, false, true);
-    this.addBox(0.2, 0.46, 9.8, 1.36, 0.23, -0.8, brickMat, g, false, true);
+    this.addBox(2.9, 0.03, 10.9, 0, 0.03, -1.35, gravelMat, g, false, true);
 
-    // Dua tiang lentera kampung di sisi kiri gang (persis seperti gang samping kos).
+    // Tepian batu, semak, pagar bambu, & semak belakang: builder yang sama dengan gang samping kos.
+    const decorHost: GangAlleyDressingHost = {
+      scene: this.scene,
+      mat: (color, roughness = 0.78, map) => new THREE.MeshStandardMaterial({ color, roughness, map }),
+    };
+    buildGangAlleyDressing(decorHost, MARKET_ALLEY_DRESSING);
+    buildGangAlleyBackTrees(this.scene, cx, this.treeLeafMats);
+
+    // Dua tiang lentera kampung di sisi kiri gang (posisi & bahan sama dengan gang samping kos).
     const lampPostMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       roughness: 0.85,
       map: makeWoodTexture('#6b4423', '#452a15'),
     });
-    const lampBulbMat = new THREE.MeshStandardMaterial({
-      color: 0xfef3c7,
-      emissive: 0xf59e0b,
-      emissiveIntensity: 0.35,
-      roughness: 0.25,
-    });
     const lampCapMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 });
-    for (const lz of [1.6, -2.6]) {
+    for (const lz of [2.6, -2.6]) {
       this.addBox(0.11, 2.25, 0.11, -1.32, 1.12, lz, lampPostMat, g, false, false);
-      this.addBox(0.24, 0.28, 0.24, -1.32, 2.35, lz, lampBulbMat, g, false, false);
+      this.addBox(0.24, 0.28, 0.24, -1.32, 2.35, lz, this.lampBulbMat, g, false, false);
       this.addBox(0.34, 0.08, 0.34, -1.32, 2.52, lz, lampCapMat, g, false, false);
     }
-
-    // Pot tanaman di mulut gang.
-    const potMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.85 });
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.75 });
-    for (const px of [-1.05, 1.05]) {
-      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.3, 8), potMat);
-      pot.position.set(px, 0.15, 3.0);
-      g.add(pot);
-      const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 0), leafMat);
-      leaf.position.set(px, 0.44, 3.0);
-      g.add(leaf);
-    }
-
     this.scene.add(g);
+
+    // Titik cahaya hangat gang: menyala bersama lampu PJU saat senja, malam, & hujan.
+    const alleyLight = new THREE.PointLight(0xffd28a, 0, 14, 1.8);
+    alleyLight.position.set(cx, 2.8, 0.6);
+    this.scene.add(alleyLight);
+    this.nightPointLights.push(alleyLight);
 
     // Dinding gang di belakang deretan toko supaya pemain tetap di dalam jalur.
     this.colliders.push({ minX: cx - 3.4, maxX: cx - 1.45, minZ: -5.3, maxZ: -1.2, floor: 1 });

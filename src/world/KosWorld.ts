@@ -2213,6 +2213,8 @@ export class KosWorld {
         get blockBRoofMetalMat() { return self.blockBRoofMetalMat; },
         set blockBRoofMetalMat(v) { self.blockBRoofMetalMat = v; self.addRainWetExt(v); },
         sideBusinessGroup: this.sideBusinessGroup,
+        porchBulbMats: this.porchBulbMats,
+        nightLampHalos: this.nightLampHalos,
         get currentKosName() { return self.currentKosName; },
         get kosThemeId() { return self.kosThemeId; },
         makeBlockBSignTexture: (name, painted, themeId) =>

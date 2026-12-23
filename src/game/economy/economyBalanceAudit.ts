@@ -21,6 +21,7 @@ import { createEmptyFurniture } from '../core/furniture.ts';
 import { DAILY_WATER_PER_OCCUPIED_ROOM, computeDailyUtilityBill } from './greenUtilities.ts';
 import { computeEffectiveRoomRent } from './roomRent.ts';
 import { computeRoomEffectiveRentForState } from './rentUpgrade.ts';
+import { getContractCycleDays } from './rentContracts.ts';
 import { calculateKosBills } from './kosBills.ts';
 import { isBillingDay, kosBillMultiplier } from './dayTick.ts';
 import { simulateEconomy } from './economySimulator.ts';
@@ -182,7 +183,11 @@ export function evaluateRentVsOperationalCosts(state: GameState): RentVsOperatio
   for (const room of state.rooms) {
     if (!room.tenant) continue;
     occupiedRooms += 1;
-    rentPerCycle += computeRoomEffectiveRentForState(state, room);
+    // Bandingkan tarif yang disepakati per 10 hari, bukan harga iklan kamar.
+    const { agreedRent, contractType } = room.tenant;
+    rentPerCycle += agreedRent && agreedRent > 0
+      ? Math.round(agreedRent * BILLING_CYCLE_DAYS / getContractCycleDays(contractType))
+      : computeRoomEffectiveRentForState(state, room);
   }
 
   const billDay = nextBillingDayFrom(state.day);
@@ -197,7 +202,7 @@ export function evaluateRentVsOperationalCosts(state: GameState): RentVsOperatio
       );
   const totalCostPerCycle = billsPerCycle + dailyOpsPerCycle + staffPerCycle;
   const netPerCycle = rentPerCycle - totalCostPerCycle;
-  const marginPct = rentPerCycle > 0 ? Math.round((netPerCycle / rentPerCycle) * 100) : 0;
+  const marginPct = rentPerCycle > 0 ? Math.round((netPerCycle / rentPerCycle) * 1000) / 10 : 0;
 
   const verdict: RentOpsVerdict =
     rentPerCycle <= 0

@@ -176,7 +176,7 @@ class CdpClient {
   }
 }
 
-async function connectCdp(cdpPort) {
+async function connectCdp(cdpPort, targetId) {
   const listUrl = `http://127.0.0.1:${cdpPort}/json/list`;
   // Chrome di runner CI bersama kadang butuh puluhan detik untuk membuka target pertamanya.
   const deadline = Date.now() + 45_000;
@@ -188,7 +188,7 @@ async function connectCdp(cdpPort) {
       if (res.ok) {
         const targets = await res.json();
         lastTargets = Array.isArray(targets) ? targets.map((t) => `${t.type}:${t.url}`) : [];
-        const page = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
+        const page = targets.find((t) => t.type === 'page' && (!targetId || t.id === targetId) && t.webSocketDebuggerUrl);
         if (page) {
           wsUrl = page.webSocketDebuggerUrl;
           break;
@@ -272,6 +272,11 @@ async function sampleCanvasNonBlack(cdp) {
 }
 
 async function run() {
+  if (process.argv.includes('--android')) {
+    if (!process.argv.includes('--benchmark')) throw Error('--android memerlukan --benchmark');
+    const { runAndroid } = await import('./android-benchmark.mjs');
+    return runAndroid(connectCdp);
+  }
   const chromeBin = findChromeBinary();
   if (!chromeBin) {
     console.error('Chrome/Chromium tidak ditemukan. Set CHROME_PATH atau instal google-chrome/chromium.');
@@ -378,7 +383,7 @@ async function run() {
       }
     });
 
-    if (process.argv.includes('--benchmark')) {
+    if (process.argv.includes('--benchmark') || process.argv.includes('--gameplay')) {
       const { benchmark } = await import('./phase2-benchmark.mjs');
       await benchmark(cdp);
       if (pageErrors.length || consoleErrors.length) throw new Error([...pageErrors, ...consoleErrors].join('\n'));

@@ -38,19 +38,18 @@ test('gang kecil di antara dua toko awal menembus ke Kebun & Danau, dan sebalikn
   // Batas jalan pasar diperlebar sampai ujung gang di belakang toko.
   assert.match(marketScene, /minZ: -5\.0,/);
 
-  // Sisi danau: gapura "GANG PASAR" di ujung utara kebun.
-  assert.match(leftLot, /private buildMarketGate\(\): void/);
-  assert.match(leftLot, /this\.buildMarketGate\(\)/);
-  assert.match(leftLot, /GANG PASAR/);
-  assert.match(leftLot, /kind: 'zone_portal_market_in'/);
+  // Gapura kecil di kebun bagian atas sudah dihapus; akses pasar lewat gapura barat Lahan Kiri.
+  assert.doesNotMatch(leftLot, /buildMarketGate|buildGangGate/);
+  assert.doesNotMatch(leftLot, /zone_portal_market_in/);
+  assert.match(leftLot, /private buildReturnPortal\(\): void/);
 
   // Kedua arah memakai titik mendarat khusus, bukan spawn default.
   assert.match(interactions, /case 'zone_portal_left_top': \{[\s\S]*?transitionToZone\('left_lot', 'lake_top'\)/);
-  assert.match(interactions, /case 'zone_portal_market_in': \{[\s\S]*?transitionToZone\('market', 'market_gang'\)/);
-  assert.match(main, /spawn: 'default' \| 'lake_top' \| 'market_gang' \| 'market_gang_west' = 'default'/);
+  assert.match(interactions, /case 'zone_portal_market_west': \{[\s\S]*?transitionToZone\('market', 'market_gang_west'\)/);
+  assert.match(main, /spawn: 'default' \| 'lake_top' \| 'market_gang_west' = 'default'/);
   assert.match(main, /spawn === 'lake_top'/);
-  assert.match(main, /spawn === 'market_gang'/);
-  assert.match(main, /activeZone === 'left_lot' && autoZoneTarget === 'market'[\s\S]*?transitionToZone\('market', fromWestGate \? 'market_gang_west' : 'market_gang'\)/);
+  assert.match(main, /spawn === 'market_gang_west'/);
+  assert.match(main, /activeZone === 'left_lot' && autoZoneTarget === 'market'[\s\S]*?transitionToZone\('market', 'market_gang_west'\)/);
   assert.match(main, /activeZone === 'market' && autoZoneTarget === 'left_lot'[\s\S]*?transitionToZone\('left_lot', 'lake_top'\)/);
 });
 
@@ -75,13 +74,13 @@ test('jalan barat Lahan Kiri dibuka dengan gapura "← PASAR" dan menembus ke ga
 
   // Muncul di gang kecil pasar; saat pulang lewat gapura gang, kembali ke gapura barat Lahan Kiri.
   assert.match(main, /spawn === 'market_gang_west'\)[\s\S]*?this\.controls\.playerPos\.set\(-10\.4, 0, -3\.2\)/);
-  assert.match(main, /this\.marketEnteredFromWestGate = spawn === 'market_gang_west'/);
+  assert.match(main, /this\.marketEnteredFromWestGate = true;/);
   assert.match(main, /if \(this\.marketEnteredFromWestGate\) \{[\s\S]*?this\.controls\.playerPos\.set\(-10\.6, 0, 7\.8\)/);
   assert.match(main, /createPortalFloorMarker\(-12\.15, 0\.05, 9\.35, -Math\.PI \/ 2, 0x38bdf8\)/);
 });
 
 test('gapura & jalan gang Pasar sama persis dengan gang samping kos', () => {
-  // Satu builder gapura dipakai pasar & kebun: kayu, atap genteng, papan berbingkai, lentera.
+  // Satu builder gapura dipakai gang Pasar: kayu, atap genteng, papan berbingkai, lentera.
   assert.match(gangGate, /export function buildGangGate\(/);
   assert.match(gangGate, /export function makeGangGravelMaterial\(/);
   assert.match(gangGate, /makeWoodTexture\('#6b4423', '#452a15'\)/);
@@ -94,9 +93,8 @@ test('gapura & jalan gang Pasar sama persis dengan gang samping kos', () => {
   assert.match(marketScene, /buildGangGate\(this\.scene, \{[\s\S]*?title: '↑ KEBUN & DANAU'/);
   assert.doesNotMatch(marketScene, /pavingMat/);
 
-  // Gerbang kebun memakai builder yang sama supaya bentuknya identik.
-  assert.match(leftLot, /import \{ buildGangGate \} from '\.\/gangGate'/);
-  assert.match(leftLot, /buildGangGate\(this\.scene, \{[\s\S]*?title: '→ GANG PASAR'/);
+  // Gapura kecil di kebun sudah dihapus; akses pasar lewat gapura barat Lahan Kiri.
+  assert.doesNotMatch(leftLot, /buildGangGate/);
 });
 
 test('bentuk toko pasar lebih menarik: lantai atas, lis, jendela, & talang untuk semua ruko', () => {
@@ -107,4 +105,30 @@ test('bentuk toko pasar lebih menarik: lantai atas, lis, jendela, & talang untuk
   // Atap kios utama ikut naik ke atas lantai baru.
   assert.match(marketScene, /const roof = this\.addBox\(7\.9, 0\.28, 4\.9, 0, 5\.5, 0\.1, roofMat/);
   assert.match(marketScene, /snowCap\.position\.set\(cx, 5\.7, cz \+ 0\.1\)/);
+});
+
+test('gang Pasar memakai hiasan, pagar bambu, pohon, & lampu yang sama dengan gang samping kos', () => {
+  const dressing = readFileSync(resolve('src/world/gangAlleyDressing.ts'), 'utf8');
+  const envBuilder = readFileSync(resolve('src/world/environmentBuilder.ts'), 'utf8');
+
+  // Satu builder hiasan gang dipakai bersama: tepian batu, semak, pagar bambu, semak belakang, & pohon.
+  assert.match(dressing, /export function buildGangAlleyDressing\(/);
+  assert.match(dressing, /export function buildGangAlleyBackTrees\(/);
+  assert.match(dressing, /BACK_FENCE_Z = -6\.95/);
+  assert.match(dressing, /KOS_SIDE_ALLEY_DRESSING/);
+  assert.match(dressing, /MARKET_ALLEY_DRESSING/);
+  assert.match(envBuilder, /buildGangAlleyDressing\(host, KOS_SIDE_ALLEY_DRESSING\)/);
+  assert.match(marketScene, /buildGangAlleyDressing\(decorHost, MARKET_ALLEY_DRESSING\)/);
+  assert.match(marketScene, /buildGangAlleyBackTrees\(this\.scene, cx, this\.treeLeafMats\)/);
+
+  // Jalan kerikil diteruskan sampai belakang gapura (bukan berhenti di depan gapura).
+  assert.match(marketScene, /this\.addBox\(2\.9, 0\.03, 10\.9, 0, 0\.03, -1\.35, gravelMat, g, false, true\)/);
+
+  // Lampu gang ikut material & jadwal lampu PJU (bukan material redup statis tanpa titik cahaya).
+  assert.match(marketScene, /for \(const lz of \[2\.6, -2\.6\]\)/);
+  assert.match(
+    marketScene,
+    /this\.addBox\(0\.24, 0\.28, 0\.24, -1\.32, 2\.35, lz, this\.lampBulbMat, g, false, false\)/
+  );
+  assert.match(marketScene, /this\.nightPointLights\.push\(alleyLight\)/);
 });

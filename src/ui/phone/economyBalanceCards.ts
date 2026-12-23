@@ -10,10 +10,8 @@ import { escapeHtml } from '../html.ts';
 import { forecastCashFlow, CASH_FORECAST_MAX_DAYS } from '../../game/economy/cashFlowForecast.ts';
 import { buildInvestmentPaybackAudit } from '../../game/economy/investmentPaybackAudit.ts';
 import {
-  evaluateDifficultyBalance,
   evaluateNextRoomCost,
   evaluateRentVsOperationalCosts,
-  investigatePassiveBankruptcy,
 } from '../../game/economy/economyBalanceAudit.ts';
 import {
   evaluateSideBusinessEarnings,
@@ -117,26 +115,17 @@ function rowsText(items: readonly string[]): string {
 
 /** A-1, A-3, A-4, A-8, A-9, A-10: kartu evaluasi ekonomi & balancing (dilipat). */
 export function renderEconomyBalanceAuditCard(st: GameState): string {
-  const passive = investigatePassiveBankruptcy();
   const rentOps = evaluateRentVsOperationalCosts(st);
   const nextRoom = evaluateNextRoomCost(st);
   const side = evaluateSideBusinessEarnings(st);
   const wealth = evaluateWealthUsage(st);
-  const balance = evaluateDifficultyBalance();
 
-  const passiveRows = rowsText(
-    passive.rows.map((r) =>
-      r.bankruptDay === null
-        ? `${escapeHtml(r.label)}: bertahan (akhir ${formatRp(r.finalMoney)})`
-        : `${escapeHtml(r.label)}: bangkrut H-${r.bankruptDay}`
-    )
-  );
-  const balanceRows = rowsText(
-    balance.rows.map(
-      (r) =>
-        `${escapeHtml(r.label)}: aktif ${formatRp(r.day365ActiveMoney)}${r.activeBankruptDay !== null ? ` (bangkrut H-${r.activeBankruptDay})` : ''} · pasif ${formatRp(r.day365PassiveMoney)}${r.passiveBankruptDay !== null ? ` (bangkrut H-${r.passiveBankruptDay})` : ''}`
-    )
-  );
+  // Jangan jalankan simulasi multi-tahun ketika pemain membuka Keuangan.
+  const freeCash = st.money - rentOps.totalCostPerCycle;
+  const reserveAdvice = freeCash < 0
+    ? `Tunda belanja opsional. Cadangan satu siklus kurang ${formatRp(-freeCash)}.`
+    : `Setelah menyisihkan biaya satu siklus, tersisa ${formatRp(freeCash)} untuk belanja.`;
+
   const sideRows = rowsText(
     side.rows.map((r) => {
       if (!r.available) return `${escapeHtml(r.icon)} ${escapeHtml(r.label)}: belum dibuka`;
@@ -150,12 +139,11 @@ export function renderEconomyBalanceAuditCard(st: GameState): string {
     })
   );
 
-  return `<details class="hp-card"><summary>📊 Evaluasi Ekonomi &amp; Balancing</summary>
-      <p><b>🛌 Investigasi pemain pasif (A-1):</b><br>${escapeHtml(passive.summary)}<br><small>${escapeHtml(passiveRows)}</small><br>${escapeHtml(passive.advice)}</p>
-      <p><b>🧾 Sewa vs biaya operasional (A-3):</b> ${escapeHtml(rentOps.verdict.toUpperCase())}<br>${escapeHtml(rentOps.summary)}<br><small>${escapeHtml(rentOps.advice)}</small></p>
-      <p><b>🛏️ Biaya buka kamar berikutnya (A-4):</b><br>${escapeHtml(nextRoom.summary)}<br><small>${escapeHtml(nextRoom.advice)}</small></p>
-      <p><b>🎚️ Keseimbangan tingkat kesulitan (A-9):</b> ${escapeHtml(balance.verdict)}<br><small>${escapeHtml(balanceRows)}</small><br>${escapeHtml(balance.advice)}</p>
-      <p><b>⚖️ Evaluasi keuntungan usaha sampingan (A-8):</b><br>${escapeHtml(side.summary)}<br><small>${escapeHtml(sideRows)}</small><br>${escapeHtml(side.advice)}</p>
-      <p><b>💰 Penggunaan uang berlebih (A-10):</b><br>${escapeHtml(wealth.summary)}<br><small>${escapeHtml(wealth.advice)}</small></p>
+  return `<details class="hp-card"><summary>📊 Biaya &amp; rencana belanja</summary>
+      <p><b>Cadangan 10 hari</b><br>${escapeHtml(reserveAdvice)}</p>
+      <p><b>🧾 Sewa vs biaya operasional:</b> ${escapeHtml(rentOps.verdict.toUpperCase())}<br>${escapeHtml(rentOps.summary)}<br><small>${escapeHtml(rentOps.advice)}</small></p>
+      <p><b>🛏️ Biaya buka kamar berikutnya:</b><br>${escapeHtml(nextRoom.summary)}<br><small>${escapeHtml(nextRoom.advice)}</small></p>
+      <p><b>⚖️ Evaluasi keuntungan usaha sampingan:</b><br>${escapeHtml(side.summary)}<br><small>${escapeHtml(sideRows)}</small><br>${escapeHtml(side.advice)}</p>
+      <p><b>💰 Penggunaan uang berlebih:</b><br>${escapeHtml(wealth.summary)}<br><small>${escapeHtml(wealth.advice)}</small></p>
     </details>`;
 }

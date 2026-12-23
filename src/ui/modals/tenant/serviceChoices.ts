@@ -93,7 +93,7 @@ function addFurnitureRepairChoice(ctx: TenantChoiceCtx): void {
   if (damagedEntry) {
     const [fId, cond] = damagedEntry;
     const itemDef = FURNITURE_CATALOG.find((f) => f.id === fId);
-    ctx.metaHtml += `<br/><b style="color:#dc2626;">🔧 ${itemDef?.name ?? fId} Rusak (${Math.round(cond)}%)!</b> Penghuni mulai tidak nyaman.`;
+    ctx.metaHtml += `<br/><b style="color:#fca5a5;">🔧 ${itemDef?.name ?? fId} Rusak (${Math.round(cond)}%)!</b> Penghuni mulai tidak nyaman.`;
     choices.push({
       label: `Servis ${itemDef?.name ?? fId} (Pilih Tukang Murah / Resmi)`,
       sublabel: 'Perbaiki sebelum kepuasan penghuni terus merosot',
@@ -132,7 +132,7 @@ function addComplaintChoices(ctx: TenantChoiceCtx): void {
     const c = t.complaint;
     if (c.repairCost && c.repairCost > 0) {
       // Emergency expense complaint (Mati Lampu / Atap Bocor / Pipa Bocor -> costs Juragan money!)
-      ctx.metaHtml += `<br/><b>⚠️ Kendala Darurat:</b> "${c.message}" (Biaya perbaikan: <b>−${formatRupiah(c.repairCost)}</b>)<br/><span style="font-size:10px;color:#475569;">${describeComplaintResolutionHint(c)}</span>`;
+      ctx.metaHtml += `<br/><b>⚠️ Kendala Darurat:</b> "${c.message}" (Biaya perbaikan: <b>−${formatRupiah(c.repairCost)}</b>)<br/><span style="font-size:10px;color:#cbd5e1;">${describeComplaintResolutionHint(c)}</span>`;
       const canAfford = st.money >= c.repairCost;
       const canAffordPerfect = st.money >= computeRepairCostWithTiming(c.repairCost, true);
       const settleEmergency = (perfect: boolean) => {
@@ -206,7 +206,7 @@ function addComplaintChoices(ctx: TenantChoiceCtx): void {
         (c.kind === 'paint' && room.wallPaint === c.targetPaint) ||
         (c.kind === 'wifi_pro' && Boolean(st.upgrades.wifi_pro)) ||
         (c.kind === 'rak_sepatu' && Boolean(st.upgrades.rak_sepatu));
-      ctx.metaHtml += `<br/><b>💬 Keluhan:</b> "${c.message}"<br/><span style="font-size:10px;color:#475569;">${describeComplaintResolutionHint(c)}</span>`;
+      ctx.metaHtml += `<br/><b>💬 Keluhan:</b> "${c.message}"<br/><span style="font-size:10px;color:#cbd5e1;">${describeComplaintResolutionHint(c)}</span>`;
       if (fulfilled) {
         choices.push({
           label: `Konfirmasi permintaan selesai (+0,25★ Rating & Sewa Naik)`,

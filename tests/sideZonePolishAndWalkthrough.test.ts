@@ -41,9 +41,10 @@ test('ZonePortalWalkthroughTracker memicu pindah zona setelah dwell & melindungi
   assert.equal(tracker.update(PORTAL_WALKTHROUGH_DWELL_SEC + 0.02, 'left_lot', 12.2, 6.25, true), 'kos');
 });
 
-test('ZonePortalWalkthroughTracker menghubungkan gapura atas kebun dengan gang Pasar dua arah', () => {
-  const fromGarden = new ZonePortalWalkthroughTracker();
-  assert.equal(fromGarden.update(PORTAL_WALKTHROUGH_DWELL_SEC, 'left_lot', -1.8, -4.8, true), 'market');
+test('ZonePortalWalkthroughTracker menghubungkan gang Pasar & gapura barat Lahan Kiri ke pasar', () => {
+  // Gapura kecil atas kebun sudah dihapus, jadi area bekas mulut gang tidak lagi memicu pindah zona.
+  const fromGardenTop = new ZonePortalWalkthroughTracker();
+  assert.equal(fromGardenTop.update(PORTAL_WALKTHROUGH_DWELL_SEC, 'left_lot', -1.8, -4.8, true), null);
 
   const fromMarket = new ZonePortalWalkthroughTracker();
   assert.equal(fromMarket.update(PORTAL_WALKTHROUGH_DWELL_SEC, 'market', -10.4, -4.7, true), 'left_lot');
