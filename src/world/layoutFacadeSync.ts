@@ -12,6 +12,7 @@ import { setRoofAccentTheme, type RoofAccentTiles } from './roofAccentTiles';
 import { blockBRoofTrimFor } from './blockBRoofTrim';
 import { LAUNDRY_LOT } from './laundryBounds';
 import type { SultanThemeFx } from './sultanThemeFx';
+import { syncUpgradeLevelEmblem, type UpgradeLevelEmblemRefs } from './upgradeLevelEmblem';
 
 const CLASSIC_KOS_THEME = KOS_THEME_CATALOG.find((theme) => theme.id === 'klasik')!;
 
@@ -49,6 +50,7 @@ export interface LayoutFacadeSyncHost {
   readonly oldGardenBench: THREE.Object3D | null;
   readonly gateBannerMesh: THREE.Object3D | null;
   readonly gateBannerPlaceholder: THREE.Mesh | null;
+  readonly upgradeTierEmblem: UpgradeLevelEmblemRefs | null;
   readonly kumuhDecalGroup: THREE.Group;
   readonly rakSepatuGroup: THREE.Group;
   readonly rakSepatuFloor2Group: THREE.Group;
@@ -203,6 +205,8 @@ export function syncLayoutFacadeState(host: LayoutFacadeSyncHost, state: GameSta
   }
   host.syncGateSignAppearance(isCleanedUp, activeTheme?.id);
   host.syncBlockBSignAppearance(isCleanedUp, activeTheme?.id);
+  // Emblem "Tingkat Kos" di atas plang gerbang: 5 bintang menyala per milestone upgrade.
+  if (host.upgradeTierEmblem) syncUpgradeLevelEmblem(host.upgradeTierEmblem, state);
   if (host.starterVerandaMat) {
     const targetVerandaMap = isCleanedUp ? host.starterCleanVerandaTex : host.starterAbandonedVerandaTex;
     if (targetVerandaMap) swapFacadeTexture(host.starterVerandaMat, targetVerandaMap);

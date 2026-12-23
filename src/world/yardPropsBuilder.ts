@@ -3,6 +3,7 @@ import { makeAbandonedBrickTexture, makeBrickTexture, makeWallTexture, makeWoodT
 import { getPropTexture } from './propTextures';
 import { tagInteractable } from './kosUtils';
 import { addPropContactShadow } from './buildingContactShadows';
+import { buildUpgradeLevelEmblem, type UpgradeLevelEmblemRefs } from './upgradeLevelEmblem';
 
 export interface YardPropCollider {
   minX: number;
@@ -30,6 +31,7 @@ export interface YardPropsBuilderHost {
   oldGardenBench: THREE.Group | null;
   gateBannerMesh: THREE.Object3D | null;
   gateBannerPlaceholder: THREE.Mesh | null;
+  upgradeTierEmblem?: UpgradeLevelEmblemRefs | null;
   mat(color: number, roughness?: number, map?: THREE.Texture, mutable?: boolean): THREE.MeshStandardMaterial;
   addBox(
     w: number,
@@ -139,6 +141,8 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
   for (const bx of [-1.83, 1.83]) {
     host.addBox(0.07, 1.05, 0.18, bx, 2.68, 5.9, signFrameMat, host.scene, false, false);
   }
+  // Emblem 5 bintang "Tingkat Kos" di atas plang gerbang; menyala bertahap sesuai upgrade.
+  host.upgradeTierEmblem = buildUpgradeLevelEmblem(host.scene);
 
   const bench = new THREE.Group();
   bench.position.set(-4.3, 0, 4.15);

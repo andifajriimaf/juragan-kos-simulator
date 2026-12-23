@@ -17,6 +17,7 @@ import {
 } from './tenantWaypoints';
 import { FLOOR2_Y, type RoomVisuals } from './KosWorld';
 import { isRoomLeakActive } from './roomDamageFx';
+import { applyRoomStatusIndicator, resolveRoomStatusVisual } from './roomStatusIndicator';
 
 type RoomState = GameState['rooms'][number];
 
@@ -134,6 +135,11 @@ export function syncRoomShellState(
     rv.furnitureMeshes[ft].userData.installed = shouldShow;
     rv.furnitureMeshes[ft].visible = shouldShow && !rv.interiorCulled;
     rv.slotMeshes[ft].visible = !installed && (state.inventory[ft] ?? 0) > 0;
+  }
+
+  // 6.1.3: lampu + ikon status kamar di depan pintu (rusak/kotor/terisi/kosong).
+  if (rv.statusIndicator) {
+    applyRoomStatusIndicator(rv.statusIndicator, resolveRoomStatusVisual(rState, idx, state.trashSpots));
   }
 
   // 3D visual feedback for broken furniture (<30% condition) & active leak/repair complaints
