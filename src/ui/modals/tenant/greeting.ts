@@ -6,7 +6,7 @@ import {
 } from '../../../game/economy/rentContracts.ts';
 import { TRAIT_LABELS } from '../../../story/traits.ts';
 import { describeTenantLoyaltyLine } from '../../../game/tenant/tenantLoyalty.ts';
-import { describeTenantRoutine } from '../../../game/tenant/tenantPersonality.ts';
+import { describeTenantRoutine, getTenantRoutineProfile } from '../../../game/tenant/tenantPersonality.ts';
 import {
   getTenantDecisionMemory,
   evaluateTenantStayReasons,
@@ -34,13 +34,113 @@ const DECISION_REPLIES: Partial<Record<import('../../../game/tenant/tenantLoyalt
   abaikan_keluhan: 'Kalau ada masalah lagi, semoga kali ini bisa langsung ditangani ya.',
 };
 
-/** Warna terang untuk teks info di kotak dialog gelap (palet trait aslinya untuk latar terang). */
+type MoodTone = 'happy' | 'neutral' | 'sad';
+type TimeBand = 'pagi' | 'siang' | 'sore' | 'malam';
+
+const recentGreetingByTenant = new Map<string, string>();
+
+function timeBand(hour: number): TimeBand {
+  if (hour < 11) return 'pagi';
+  if (hour < 15) return 'siang';
+  if (hour < 18.5) return 'sore';
+  return 'malam';
+}
+
+function moodTone(sat: number): MoodTone {
+  if (sat > 75) return 'happy';
+  if (sat > 45) return 'neutral';
+  return 'sad';
+}
+
+function weatherLine(weather: GameState['weather'] | undefined): string {
+  if (weather === 'rain') return 'Hujan gini enak istirahat di kamar sebentar.';
+  if (weather === 'snow') return 'Udara dingin banget, saya lagi ngadem di dalam.';
+  return '';
+}
+
+function professionLine(t: Tenant, band: TimeBand): string {
+  const arch = t.archetype;
+  if (arch === 'mahasiswa') {
+    if (band === 'pagi') return 'Saya lagi siap-siap kuliah, tapi sempat ngobrol sebentar.';
+    if (band === 'malam') return 'Baru kelar belajar, kepala masih penuh materi.';
+    return 'Lagi sela kuliah, sekalian istirahat bentar.';
+  }
+  if (arch === 'karyawan') {
+    if (band === 'pagi') return 'Sebentar lagi berangkat kerja, semoga macetnya ramah.';
+    if (band === 'malam') return 'Baru pulang kerja, capek tapi lega.';
+    return 'Lagi istirahat sebentar sebelum lanjut aktivitas.';
+  }
+  if (arch === 'wfh' || arch === 'desainer' || arch === 'kreator') {
+    if (band === 'siang') return 'Lagi jeda kerja sebentar, biar mata nggak capek.';
+    if (band === 'malam') return 'Baru kelar beresin kerjaan dari kamar.';
+    return 'Lagi ngatur ritme kerja biar tetap rapi.';
+  }
+  if (arch === 'gamer') {
+    if (band === 'malam') return 'Baru selesai mabar, suara saya sudah saya kecilkan kok.';
+    return 'Lagi istirahat dulu, nanti lanjut main santai.';
+  }
+  if (arch === 'anak_rantau') {
+    if (band === 'pagi') return 'Pagi ini lagi kangen rumah, tapi kos ini bikin nyaman.';
+    return 'Lagi ngatur kebutuhan harian biar hemat.';
+  }
+  return 'Lagi santai sebentar di kos.';
+}
+
+function personalityLine(t: Tenant, mood: MoodTone): string {
+  const trait = t.trait;
+  if (trait === 'ramah') return mood === 'sad' ? 'Saya lagi kurang enak, tapi tetap mau ngobrol baik-baik.' : 'Senang bisa ngobrol, Juragan. Ada yang bisa saya bantu?';
+  if (trait === 'rapi') return mood === 'sad' ? 'Saya cuma pengin kamar tetap rapi dan tenang dulu.' : 'Kamar sudah saya rapikan, jadi enak buat istirahat.';
+  if (trait === 'jorok') return mood === 'sad' ? 'Saya akui kamar saya lagi berantakan, nanti saya beresin.' : 'Nanti saya beresin kamar lagi, tadi sempat buru-buru.';
+  if (trait === 'berisik') return mood === 'sad' ? 'Kalau saya tadi keganggu suasana, maaf ya, Juragan.' : 'Saya jaga suara kok, lagi pengin santai aja.';
+  if (trait === 'pelit') return mood === 'sad' ? 'Saya lagi hitung pengeluaran, jadi agak sensitif soal biaya.' : 'Saya lagi ngatur pengeluaran, tapi masih betah kok di sini.';
+  return mood === 'sad' ? 'Saya lagi kurang mood, tapi bisa diajak bicara.' : 'Sejauh ini aman, Juragan.';
+}
+
+function activityLine(t: Tenant, band: TimeBand): string {
+  if (t.activity === 'sleeping') return 'Saya lagi pengin istirahat dulu.';
+  if (t.activity === 'out') return 'Saya lagi di luar sebentar, nanti balik ke kos.';
+  if (t.activity === 'shopping_kios') return 'Habis belanja kebutuhan kecil dulu.';
+  if (t.activity === 'waiting_ojol') return 'Lagi nunggu pesanan datang.';
+  if (t.activity === 'garden_bench' || t.activity === 'chatting_yard' || t.activity === 'strolling_yard') {
+    return band === 'malam' ? 'Tadi duduk-duduk sebentar cari angin malam.' : 'Tadi santai sebentar di halaman biar segar.';
+  }
+  return '';
+}
+
+function hashText(text: string): number {
+  let h = 0;
+  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) | 0;
+  return h;
+}
+
+function pickNonRepeating(key: string, options: string[]): string {
+  const clean = options.map((s) => s.trim()).filter(Boolean);
+  if (clean.length === 0) return 'Ada apa, Juragan?';
+  const last = recentGreetingByTenant.get(key);
+  const pool = clean.length > 1 ? clean.filter((s) => s !== last) : clean;
+  const picked = pool[(Math.abs(hashText(key + '|' + (last ?? ''))) + pool.length) % pool.length] ?? clean[0];
+  recentGreetingByTenant.set(key, picked);
+  return picked;
+}
+
+function extraGreetingLine(st: GameState, room: RoomState, t: Tenant, sat: number): string {
+  if (t.moveOutOnCycleEnd) return 'Saya ingat, saya sudah pamit selesai siklus ini. Saya cuma mau ngobrol sebentar.';
+  if (t.rentStatus === 'late') return 'Saya tahu sewa saya lagi telat. Maaf ya, saya lagi atur uangnya dulu.';
+  if (room.lampBroken) return 'Lampu kamar saya lagi bermasalah. Kalau sempat, tolong dicek ya, Juragan.';
+  const memory = getTenantDecisionMemory(st, room.id, t.name);
+  if (memory.lastKind) return DECISION_REPLIES[memory.lastKind] ?? '';
+  if (sat < 45) return 'Akhir-akhir ini saya kurang nyaman, tapi saya masih mau coba ngobrol baik-baik dulu.';
+  if (sat > 82) return 'Sejauh ini saya betah di sini. Makasih sudah jagain kosnya.';
+  return '';
+}
+
+/** Warna terang untuk teks info di kotak dialog gelap. */
 const DIALOGUE_TRAIT_COLORS: Record<string, string> = {
-  '#0284c7': '#7dd3fc', // Rapi
-  '#b45309': '#fcd34d', // Jorok
-  '#dc2626': '#fca5a5', // Berisik
-  '#7c3aed': '#c4b5fd', // Pelit
-  '#15803d': '#86efac', // Ramah
+  '#0284c7': '#7dd3fc',
+  '#b45309': '#fcd34d',
+  '#dc2626': '#fca5a5',
+  '#7c3aed': '#c4b5fd',
+  '#15803d': '#86efac',
 };
 
 /** Kalimat pembuka penghuni dan baris info kamar (sewa, sifat, kepuasan, aktivitas). */
@@ -50,6 +150,7 @@ export function tenantGreeting(
   t: Tenant,
   rent: number
 ): { text: string; metaHtml: string; lineKey: string; line: string } {
+  const sat = Math.round(t.satisfaction ?? 74);
 
   const activityLabels: Record<string, string> = {
     in_room: 'Sedang di kamar',
@@ -62,7 +163,6 @@ export function tenantGreeting(
     strolling_yard: 'Sedang jalan-jalan santai di halaman kos',
   };
   const actText = activityLabels[t.activity || 'in_room'] || 'Sedang di kamar';
-
   const periodText = getContractPeriodText(t.contractType);
   const partialPaid = Math.max(0, t.partialRentPaid ?? 0);
   const remainingDue = computeRemainingCycleDue(rent, partialPaid);
@@ -97,30 +197,21 @@ export function tenantGreeting(
 
   const traitInfo = TRAIT_LABELS[t.trait ?? 'ramah'];
   const traitColor = DIALOGUE_TRAIT_COLORS[traitInfo.color] ?? '#fde68a';
-  const sat = t.satisfaction ?? 74;
   let metaHtml = `<b>Kamar ${room.id}</b> &bull; Sewa <b>${formatRupiah(rent)}/${periodText}</b>${partialNote} &bull; Sifat: <b style="color:${traitColor};">${traitInfo.label}</b> &bull; Kepuasan: <b>${sat}%</b> &bull; ${actText}`;
-  // P4-29: loyalitas penghuni (dari kepuasan, lama tinggal, hubungan & keputusan Juragan).
   metaHtml += `<br/><b style="color:#5eead4;">${describeTenantLoyaltyLine(st, room.id, t)}</b>`;
   // 6.5.2: suasana hati dari kondisi nyata (kamar, kebersihan, cuaca, jam, tetangga).
   metaHtml += `<br/><span style="font-size:10px;color:${mood.mood.color};">${describeTenantMoodLine(mood)}</span>`;
   // C-22: rutinitas harian mengikuti profesi & sifat penghuni.
   metaHtml += `<br/><span style="font-size:10px;color:#cbd5e1;">${describeTenantRoutine(t)}</span>`;
-  // C-25: ingatan penghuni terhadap keputusan Juragan (bila pernah ada).
   const memoryLine = memory.line;
-  if (memoryLine) {
-    metaHtml += `<br/><span style="font-size:10px;color:#c4b5fd;">${memoryLine}</span>`;
-  }
-  // C-26: alasan penghuni bertahan/ragu/ingin pindah.
+  if (memoryLine) metaHtml += `<br/><span style="font-size:10px;color:#c4b5fd;">${memoryLine}</span>`;
   const stayRow = evaluateTenantStayReasons(st, room.id).rows[0];
   if (stayRow) {
     metaHtml += `<br/><span style="font-size:10px;color:${stayRow.verdict === 'betah' ? '#86efac' : stayRow.verdict === 'ragu' ? '#fcd34d' : '#fca5a5'};">🏠 ${stayRow.summary} ${stayRow.factors.slice(0, 2).join(' · ')}</span>`;
   }
-  // C-27: wawasan negosiasi & perpanjangan kontrak (tampil saat negosiasi / menunggak).
   if (t.rentNegotiation || t.rentStatus === 'late') {
     const nego = getTenantNegotiationInsight(st, room.id);
-    if (nego) {
-      metaHtml += `<br/><span style="font-size:10px;color:#5eead4;">${nego.line}</span>`;
-    }
+    if (nego) metaHtml += `<br/><span style="font-size:10px;color:#5eead4;">${nego.line}</span>`;
   }
   return { text, metaHtml, lineKey, line: text === "“" + moodLine + "”" ? moodLine : "" };
 }

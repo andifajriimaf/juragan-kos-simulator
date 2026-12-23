@@ -1535,7 +1535,8 @@ export class MarketZone {
       this.nightPointLights[i].intensity = lampIntensity;
     }
     this.lampBulbMat.emissiveIntensity = isNight ? 2.35 : isDusk ? 1.45 : isRain ? 1.3 : 0.08;
-    this.lampGlowDiscMat.opacity = isNight ? 0.24 : isDusk ? 0.14 : isRain ? 0.12 : 0;
+    // Glow genangan cahaya hanya saat lampu benar-benar menyala (senja/malam), bukan siang hujan.
+    this.lampGlowDiscMat.opacity = isNight ? 0.24 : isDusk ? 0.14 : 0;
     this.stringBulbMat.emissiveIntensity = isNight ? 2.1 : isDusk || isRain ? 1.35 : 0.15;
     const winEmissive = isNight ? 1.25 : isDusk || isRain ? 0.78 : 0.22;
     for (let i = 0; i < this.shopWindowMats.length; i++) {

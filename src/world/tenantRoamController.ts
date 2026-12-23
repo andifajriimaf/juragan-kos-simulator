@@ -537,6 +537,9 @@ function pickYardSpotForRoam(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx
       // F6-15: teras/koridor depan kamar sendiri (interaksi lebih variatif, tidak cuma tengah halaman).
       spots.push([rv.centerX, -2.1, Math.PI]);
       spots.push([rv.centerX + (idx % 2 === 0 ? -0.9 : 0.9), -1.35, idx % 2 === 0 ? Math.PI * 0.2 : -Math.PI * 0.2]);
+    } else {
+      // Lantai 2: balkon/koridor depan kamar.
+      spots.push([rv.centerX + (idx % 2 === 0 ? 0.7 : -0.7), -2.25, 0]);
     }
     if (state.upgrades.dispenser_bersama) {
       spots.push([4.85, -2.55, Math.PI * 0.5]);

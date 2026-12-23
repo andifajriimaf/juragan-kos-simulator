@@ -120,6 +120,11 @@ export function updateTenantActivities(
       next = 'chatting_yard';
       chattingCount++;
       yardCount++;
+    } else if (badWeather && yardCount < maxYardTenants && h >= 16.0 && h < 20.0 && roll < Math.min(0.22, chatChance * 0.35)) {
+      // Hujan/salju: ngobrol singkat di teras/koridor (tetap dekat kamar), bukan di halaman.
+      next = 'chatting_yard';
+      chattingCount++;
+      yardCount++;
     } else if (h >= 13.0 && h < 15.8 && roll > 0.84) {
       next = 'sleeping';
     } else {
