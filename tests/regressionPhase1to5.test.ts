@@ -120,6 +120,10 @@ function buildFullFeatureState(): GameState {
   const sp = ensureStoryProgress(st);
   sp.prologueSeen = true;
   sp.claimedChapters = [1, 2, 3];
+  // Riwayat setoran awal agar layar bank/keuangan & rincian uang tidak kosong di state uji.
+  st.bankHistory = [
+    { id: 'tx_regresi_awal', day: 1, title: 'Modal Awal', amount: st.money, category: 'lainnya' },
+  ];
   return st;
 }
 
