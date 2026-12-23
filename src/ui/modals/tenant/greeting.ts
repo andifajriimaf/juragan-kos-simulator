@@ -12,6 +12,17 @@ import {
   evaluateTenantStayReasons,
 } from '../../../game/tenant/tenantMemory.ts';
 import { getTenantNegotiationInsight } from '../../../game/tenant/tenantSocialAudit.ts';
+import {
+  describeTenantMoodLine,
+  resolveTenantMoodForRoom,
+} from '../../../game/tenant/tenantMood.ts';
+import {
+  getRecentTenantLines,
+  pickRotatingLine,
+  tenantLineMemoryKey,
+  tenantLineSeed,
+} from '../../../game/tenant/tenantDialogueRotation.ts';
+import { contextualTenantLines } from '../../../game/tenant/tenantGreetingContext.ts';
 import type { Tenant } from './context.ts';
 
 const DECISION_REPLIES: Partial<Record<import('../../../game/tenant/tenantLoyalty.ts').TenantDecisionKind, string>> = {
@@ -132,11 +143,14 @@ const DIALOGUE_TRAIT_COLORS: Record<string, string> = {
   '#15803d': '#86efac',
 };
 
-export function tenantGreeting(st: GameState, room: RoomState, t: Tenant, rent: number): { text: string; metaHtml: string } {
-  const sat = t.satisfaction ?? 74;
-  const tone = moodTone(sat);
-  const band = timeBand(st.timeOfDay);
-  getTenantRoutineProfile(t);
+/** Kalimat pembuka penghuni dan baris info kamar (sewa, sifat, kepuasan, aktivitas). */
+export function tenantGreeting(
+  st: GameState,
+  room: RoomState,
+  t: Tenant,
+  rent: number
+): { text: string; metaHtml: string; lineKey: string; line: string } {
+  const sat = Math.round(t.satisfaction ?? 74);
 
   const activityLabels: Record<string, string> = {
     in_room: 'Sedang di kamar',
@@ -154,31 +168,40 @@ export function tenantGreeting(st: GameState, room: RoomState, t: Tenant, rent: 
   const remainingDue = computeRemainingCycleDue(rent, partialPaid);
   const partialNote = partialPaid > 0 ? ` (sisa ${formatRupiah(remainingDue)})` : '';
   const memory = getTenantDecisionMemory(st, room.id, t.name);
-  const extraLine = extraGreetingLine(st, room, t, sat);
-
-  // F6-12/F6-13: kalimat kontekstual (profesi/kepribadian/mood/waktu/cuaca) + anti-ulang.
-  const baseKey = `${room.id}:${t.name}`;
-  const opening = pickNonRepeating(`${baseKey}:open:${band}:${tone}:${t.archetype}:${t.trait ?? 'none'}`, [
-    band === 'pagi' ? 'Pagi, Juragan.' : band === 'siang' ? 'Siang, Juragan.' : band === 'sore' ? 'Sore, Juragan.' : 'Malam, Juragan.',
-    tone === 'happy' ? 'Hai Juragan, lagi enak nih hari ini.' : tone === 'sad' ? 'Hai Juragan... saya lagi agak kepikiran.' : 'Ada apa, Juragan?',
-    `Halo Juragan, ${t.name} di sini.`,
-  ]);
-  const middle = pickNonRepeating(`${baseKey}:mid:${band}:${tone}:${st.weather ?? 'sunny'}:${t.activity ?? 'in_room'}`, [
-    professionLine(t, band),
-    personalityLine(t, tone),
-    activityLine(t, band) || professionLine(t, band),
-    weatherLine(st.weather) || personalityLine(t, tone),
-  ]);
-  const closing = pickNonRepeating(`${baseKey}:end:${band}:${tone}:${t.rentStatus}:${room.lampBroken ? 'broken' : 'ok'}`, [
-    extraLine || (tone === 'happy' ? 'Kalau ada perlu apa-apa, bilang aja ya.' : tone === 'sad' ? 'Saya harap pelan-pelan bisa lebih nyaman lagi.' : 'Saya siap ngobrol sebentar.'),
-    extraLine || (band === 'malam' ? 'Saya nggak lama-lama ya, sudah mau istirahat.' : 'Ada yang mau dibahas, Juragan?'),
-  ]);
-  const text = [opening, middle, closing].filter(Boolean).join(' ');
+  const recent = memory.lastDay !== null && st.day >= memory.lastDay && st.day - memory.lastDay < 3;
+  const reply = recent && memory.lastKind ? DECISION_REPLIES[memory.lastKind] : undefined;
+  // 6.5.2 & 6.5.7: suasana hati dari kondisi nyata + kalimat yang tidak berulang.
+  const mood = resolveTenantMoodForRoom(st, Math.max(0, st.rooms.findIndex((candidate) => candidate.id === room.id)));
+  const lineKey = tenantLineMemoryKey(room.id, t.name);
+  const moodLine = pickRotatingLine(
+    contextualTenantLines(t, mood.mood, st.timeOfDay ?? 8, st.weather),
+    tenantLineSeed(t.name, st.day, st.timeOfDay ?? 8),
+    getRecentTenantLines(st, lineKey)
+  );
+  let text = '';
+  if (t.rentStatus === 'due') {
+    text = `"Halo Juragan! Ini ${partialPaid > 0 ? 'sisa ' : ''}sewa untuk ${periodText}, ${formatRupiah(remainingDue)}."`;
+  } else if (t.rentStatus === 'late') {
+    text = `"Aduh maaf banget Juragan (nunggak ${Math.max(1, t.missedPayments)} hari)... ${t.excuse}"`;
+  } else if (t.complaint && !t.complaint.resolved) {
+    text = `"${t.complaint.message}"`;
+  } else if (st.wifiBroken && t.wifiSensitive) {
+    text = '"Juragan, WiFi-nya merah nih! Tolong di-restart dong di teras!"';
+  } else if (room.lampBroken) {
+    text = '"Lampu kamar saya putus nih Juragan, gelap banget."';
+  } else if (reply) {
+    text = '“' + reply + '”';
+  } else {
+    text = '“' + moodLine + '”';
+  }
 
   const traitInfo = TRAIT_LABELS[t.trait ?? 'ramah'];
   const traitColor = DIALOGUE_TRAIT_COLORS[traitInfo.color] ?? '#fde68a';
   let metaHtml = `<b>Kamar ${room.id}</b> &bull; Sewa <b>${formatRupiah(rent)}/${periodText}</b>${partialNote} &bull; Sifat: <b style="color:${traitColor};">${traitInfo.label}</b> &bull; Kepuasan: <b>${sat}%</b> &bull; ${actText}`;
   metaHtml += `<br/><b style="color:#5eead4;">${describeTenantLoyaltyLine(st, room.id, t)}</b>`;
+  // 6.5.2: suasana hati dari kondisi nyata (kamar, kebersihan, cuaca, jam, tetangga).
+  metaHtml += `<br/><span style="font-size:10px;color:${mood.mood.color};">${describeTenantMoodLine(mood)}</span>`;
+  // C-22: rutinitas harian mengikuti profesi & sifat penghuni.
   metaHtml += `<br/><span style="font-size:10px;color:#cbd5e1;">${describeTenantRoutine(t)}</span>`;
   const memoryLine = memory.line;
   if (memoryLine) metaHtml += `<br/><span style="font-size:10px;color:#c4b5fd;">${memoryLine}</span>`;
@@ -190,5 +213,5 @@ export function tenantGreeting(st: GameState, room: RoomState, t: Tenant, rent: 
     const nego = getTenantNegotiationInsight(st, room.id);
     if (nego) metaHtml += `<br/><span style="font-size:10px;color:#5eead4;">${nego.line}</span>`;
   }
-  return { text, metaHtml };
+  return { text, metaHtml, lineKey, line: text === "“" + moodLine + "”" ? moodLine : "" };
 }

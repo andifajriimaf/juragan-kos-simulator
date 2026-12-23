@@ -109,20 +109,36 @@ function autoVersionServiceWorker(): Plugin {
   };
 }
 
-/** Git branch/short-sha at build time, shown in the on-screen environment badge. */
+/**
+ * Git branch/short-sha at build time, shown in the on-screen environment badge.
+ * CI (GitHub Actions) dan Vercel men-checkout commit dalam keadaan detached, sehingga
+ * `git rev-parse --abbrev-ref HEAD` mengembalikan "HEAD" dan build dev/test ikut berlabel
+ * MAIN (Mode Tes, alat cuaca, & overlay performa jadi mati di build dev). Nama branch
+ * diambil dari variabel lingkungan CI lebih dulu, git hanya jadi cadangan saat build lokal.
+ */
 function gitStamp(): { branch: string; version: string } {
+  const envBranch = (
+    process.env.GITHUB_HEAD_REF ||
+    process.env.GITHUB_REF_NAME ||
+    process.env.VERCEL_GIT_COMMIT_REF ||
+    ''
+  ).trim();
+  let branch = envBranch;
+  let version = '';
   try {
-    const branch = execSync('git rev-parse --abbrev-ref HEAD', { encoding: 'utf8' }).trim() || 'main';
-    let version = '';
+    if (!branch) {
+      const gitBranch = execSync('git rev-parse --abbrev-ref HEAD', { encoding: 'utf8' }).trim();
+      branch = gitBranch && gitBranch !== 'HEAD' ? gitBranch : 'main';
+    }
     try {
       version = execSync('git describe --tags --exact-match', { encoding: 'utf8' }).trim();
     } catch {
       version = execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim();
     }
-    return { branch, version };
   } catch {
-    return { branch: 'main', version: '' };
+    version = '';
   }
+  return { branch: branch || 'main', version };
 }
 
 const gitInfo = gitStamp();
@@ -155,6 +171,8 @@ export default defineConfig({
             return 'game-content';
           }
           if (id.includes('/src/ui/phone/')) return 'phone-ui';
+          // Scene samping dan builder turunannya diambil hanya via dynamic import.
+          if (id.includes('/src/world/sideZone/') && !id.endsWith('/sideZonePerf.ts')) return undefined;
           if (id.includes('/src/world/')) return 'world-3d';
         },
       },

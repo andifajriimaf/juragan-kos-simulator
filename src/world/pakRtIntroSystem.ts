@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { GameState } from '../types';
 import { quaterniusChars, type AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
 import { makeBadgeSprite } from './kosUtils';
+import { isReducedMotionActive } from '../ui/settings/motionPref.ts';
 
 export type PakRtPhase =
   | 'idle'
@@ -57,6 +58,11 @@ export function startPakRtIntroState(host: PakRtIntroHost, onArrived: () => void
       rig.group.position.set(0.2, 0.02, -0.45);
       rig.group.rotation.y = 0;
       rig.setWalking(true);
+      // Kurangi Animasi: Pak RT langsung berdiri di depan Juragan tanpa jalan mendekat.
+      if (isReducedMotionActive()) {
+        rig.group.position.set(0, 0.02, 2.35);
+        rig.setWalking(false);
+      }
 
       const badge = makeBadgeSprite('PAK RT', '#d97706');
       badge.position.set(0, 2.38, 0);
@@ -81,6 +87,7 @@ export function updatePakRtIntroState(
   if (host.pakRtRig) {
     host.pakRtRig.setUmbrella(state.weather === 'rain', 0x7c2d12);
     host.pakRtRig.update(dt);
+    const reduced = isReducedMotionActive();
     const pos = host.pakRtRig.group.position;
     if (host.pakRtPhase === 'approach') {
       const tx = 0.0;
@@ -88,7 +95,7 @@ export function updatePakRtIntroState(
       const dx = tx - pos.x;
       const dz = tz - pos.z;
       const d = Math.hypot(dx, dz);
-      if (d > 0.14) {
+      if (d > 0.14 && !reduced) {
         const step = Math.min(d, dt * 1.65);
         pos.x += (dx / d) * step;
         pos.z += (dz / d) * step;
@@ -98,7 +105,7 @@ export function updatePakRtIntroState(
         pos.set(tx, 0.02, tz);
         host.pakRtRig.group.rotation.y = 0; // face Juragan at z ~ 3.65
         host.pakRtRig.setWalking(false);
-        host.pakRtRig.playGesture?.('wave', 1.2);
+        if (!reduced) host.pakRtRig.playGesture?.('wave', 1.2);
         host.pakRtPhase = 'talking';
         const cb = host.pakRtOnArrived;
         host.pakRtOnArrived = null;
@@ -111,13 +118,16 @@ export function updatePakRtIntroState(
       const dx = tx - pos.x;
       const dz = tz - pos.z;
       const d = Math.hypot(dx, dz);
-      if (d > 0.16) {
+      if (d > 0.16 && !reduced) {
         const step = Math.min(d, dt * 1.85);
         pos.x += (dx / d) * step;
         pos.z += (dz / d) * step;
         host.pakRtRig.group.rotation.y = Math.atan2(dx, dz);
         host.pakRtRig.setWalking(true);
       } else {
+        pos.x = tx;
+        pos.z = tz;
+        host.pakRtRig.setWalking(false);
         host.pakRtPhase = 'leaving_gate';
       }
     } else if (host.pakRtPhase === 'leaving_gate') {
@@ -126,14 +136,14 @@ export function updatePakRtIntroState(
       const dx = tx - pos.x;
       const dz = tz - pos.z;
       const d = Math.hypot(dx, dz);
-      if (d > 0.2) {
+      if (d > 0.2 && !reduced) {
         const step = Math.min(d, dt * 1.9);
         pos.x += (dx / d) * step;
         pos.z += (dz / d) * step;
         host.pakRtRig.group.rotation.y = Math.atan2(dx, dz);
         host.pakRtRig.setWalking(true);
       } else {
-        pos.y = 0.13;
+        pos.set(tx, 0.13, tz);
         host.pakRtPhase = 'leaving_sidewalk';
       }
     } else if (host.pakRtPhase === 'leaving_sidewalk') {
@@ -142,11 +152,17 @@ export function updatePakRtIntroState(
       const dx = tx - pos.x;
       const dz = tz - pos.z;
       const d = Math.hypot(dx, dz);
-      const step = Math.min(d, dt * 2.1);
-      pos.x += (dx / (d || 1)) * step;
-      pos.z += (dz / (d || 1)) * step;
-      host.pakRtRig.group.rotation.y = Math.atan2(dx, dz);
-      host.pakRtRig.setWalking(true);
+      if (d > 0.2 && !reduced) {
+        const step = Math.min(d, dt * 2.1);
+        pos.x += (dx / (d || 1)) * step;
+        pos.z += (dz / (d || 1)) * step;
+        host.pakRtRig.group.rotation.y = Math.atan2(dx, dz);
+        host.pakRtRig.setWalking(true);
+      } else {
+        pos.x = tx;
+        pos.z = tz;
+        host.pakRtRig.setWalking(false);
+      }
       if (!host.pakRtLeftNotified && pos.x >= 5.2) {
         host.pakRtLeftNotified = true;
         const cb = host.pakRtOnLeft;
@@ -161,7 +177,7 @@ export function updatePakRtIntroState(
       }
     }
     if (host.pakRtBadge) {
-      host.pakRtBadge.position.y = 2.38 + Math.sin(elapsed * 3.5) * 0.05;
+      host.pakRtBadge.position.y = 2.38 + (reduced ? 0 : Math.sin(elapsed * 3.5) * 0.05);
     }
   }
 

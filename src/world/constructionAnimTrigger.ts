@@ -42,7 +42,7 @@ export function triggerConstructionAnimation(
   const startConstruction: ConstructionAnimation['start'] = (scene, k, target, roof, anchorY, centerX, opts) => {
     const resolved: ConstructionStartOptions | undefined =
       durationSec === undefined ? opts : { ...opts, duration: durationSec };
-    startConstruction(scene, k, target, roof, anchorY, centerX, resolved);
+    host.construction.start(scene, k, target, roof, anchorY, centerX, resolved);
   };
   if (kind === 'cat_bangunan') {
     startConstruction(host.scene, kind, null, null, 0, 0, {

@@ -1,4 +1,4 @@
-import { describe, it } from 'node:test';
+import { describe, it, test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { FeedbackSystem } from '../src/world/feedback.ts';
@@ -32,4 +32,16 @@ describe('FeedbackSystem object pooling & lifecycle', () => {
     assert.deepEqual(fb.getStats(), { active: 0, pooled: 0 });
     assert.equal(scene.children.length, 0);
   });
+});
+
+test('F6-07: FeedbackSystem.spawn menghormati skala preset grafis tanpa menambah pool', () => {
+  const scene = new THREE.Scene();
+  const fb = new FeedbackSystem();
+  const origin = new THREE.Vector3(0, 0, 0);
+  fb.spawn(scene, origin, 'cash', false, 0.45);
+  const lowCount = fb.getStats().active;
+  assert.ok(lowCount >= 2 && lowCount < 12, `hemat harus lebih sedikit dari 12, aktual=${lowCount}`);
+  fb.update(1.2, scene);
+  fb.dispose(scene);
+  assert.deepEqual(fb.getStats(), { active: 0, pooled: 0 });
 });

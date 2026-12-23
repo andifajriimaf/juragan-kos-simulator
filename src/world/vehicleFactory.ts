@@ -68,8 +68,7 @@ export function attachVehicleHeadlightBeam(
     sharedHeadlightBeamGeo.rotateX(-Math.PI / 2);
   }
   const tex = getVehicleHeadlightBeamTexture();
-  const beamMat = new THREE.MeshBasicMaterial({
-    map: tex ?? undefined,
+  const beamParams: THREE.MeshBasicMaterialParameters = {
     color: 0xfef3c7,
     transparent: true,
     opacity: 0,
@@ -78,7 +77,9 @@ export function attachVehicleHeadlightBeam(
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
-  });
+  };
+  if (tex) beamParams.map = tex;
+  const beamMat = new THREE.MeshBasicMaterial(beamParams);
   beamMat.userData.mutable = true;
   registry?.push(beamMat);
   const beam = new THREE.Mesh(sharedHeadlightBeamGeo, beamMat);

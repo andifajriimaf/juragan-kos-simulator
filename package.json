@@ -11,7 +11,12 @@
     "build": "tsc --noEmit && vite build",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "test:e2e": "node scripts/smoke-e2e.mjs",
-    "preview": "vite preview --host 0.0.0.0 --port 5173"
+    "test:e2e:desktop": "node scripts/smoke-e2e.mjs --viewport=desktop",
+    "test:soak30": "node scripts/smoke-e2e.mjs --benchmark --soak-minutes=30",
+    "test:soak60": "node scripts/smoke-e2e.mjs --benchmark --soak-minutes=60",
+    "test:bench:android": "node scripts/smoke-e2e.mjs --android --benchmark",
+    "preview": "vite preview --host 0.0.0.0 --port 5173",
+    "graph:build": "node scripts/build-graph.mjs"
   },
   "dependencies": {
     "@capacitor/app": "^9.0.2",

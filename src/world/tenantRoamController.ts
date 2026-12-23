@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { GameState, RoomState } from '../types';
-import type { AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
+import type { AnimatedFbxCharacter, CharacterGesture } from './QuaterniusCharacterLoader';
 import { computeSideDetour, findFreeBenchSeat, getYardBenchSeats, isBenchSeatTaken } from './tenantRoam.ts';
 import { LAUNDRY_LOT } from './laundryBounds.ts';
 import { getSkybridgeJunctionWaypoint, getStairwayUpWaypoints, isInStairwayCorridor } from './tenantWaypoints.ts';
@@ -21,7 +21,7 @@ export interface TenantRoamState {
   bestDist?: number;
   stuckCount?: number;
   gestureCooldown?: number;
-  lastGesture?: string;
+  lastGesture?: CharacterGesture;
 }
 
 export interface TenantRoamRoomVisual {
@@ -149,43 +149,46 @@ function updateRoamIdleMode(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx:
     if (roam.mode === 'hangout') {
       let targetYaw = roam.faceYaw;
       // F6-15: saat santai dekat penghuni lain, sesekali saling hadap untuk interaksi kecil.
-      let socialPeer: { x: number; z: number } | null = null;
+      let socialPeer = false;
       for (let o = 0; o < host.rooms.length; o++) {
         if (o === idx) continue;
         const other = host.rooms[o];
         if (!other.tenantRig?.group.visible || other.tenantRoam?.mode !== 'hangout') continue;
+        if (Math.abs(other.tenantRig.group.position.y - pos.y) > 0.8) continue;
         const ox = other.tenantRig.group.position.x;
         const oz = other.tenantRig.group.position.z;
         const d = Math.hypot(ox - pos.x, oz - pos.z);
-        if (d < 1.8 && d > 0.25) {
-          socialPeer = { x: ox, z: oz };
+        if (d < 2.8 && d > 0.25) {
+          socialPeer = true;
+          if (!atBenchSeat) targetYaw = Math.atan2(ox - pos.x, oz - pos.z);
           break;
         }
       }
-      if (socialPeer && !atBenchSeat) targetYaw = Math.atan2(socialPeer.x - pos.x, socialPeer.z - pos.z);
       let diff = targetYaw - rig.group.rotation.y;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       rig.group.rotation.y += diff * Math.min(1, dt * 4);
       roam.gestureCooldown = Math.max(0, (roam.gestureCooldown ?? 3.5) - dt);
-      if (roam.gestureCooldown === 0 && !isReducedMotionActive()) {
-        // F6-13: variasi gestur, hindari pengulangan.
-        const options: readonly ('nod' | 'wave' | 'sip' | 'sweep')[] = atBenchSeat
-          ? ['nod', 'sip', 'nod']
-          : socialPeer
-            ? ['wave', 'nod', 'wave']
-            : ['nod', 'wave', 'sweep', 'nod'];
-        const last = roam.lastGesture;
-        const pool = options.filter((g) => g !== last);
-        const pick = (pool.length > 0 ? pool : options)[(state.day + idx + Math.floor(state.timeOfDay * 2)) % (pool.length > 0 ? pool.length : options.length)];
-        roam.lastGesture = pick;
-        rig.playGesture?.(pick, 1.25);
+      if (roam.gestureCooldown === 0) {
         roam.gestureCooldown = 5.5 + (idx % 3) * 0.6;
+        if (!isReducedMotionActive()) {
+          // F6-13: variasi gestur, hindari pengulangan.
+          const options: readonly CharacterGesture[] = atBenchSeat
+            ? ['nod', 'sip']
+            : socialPeer
+              ? ['wave', 'nod']
+              : ['nod', 'wave'];
+          const last = roam.lastGesture;
+          const pool = options.filter((g) => g !== last);
+          const pick = (pool.length > 0 ? pool : options)[(state.day + idx + Math.floor(state.timeOfDay * 2)) % (pool.length > 0 ? pool.length : options.length)];
+          roam.lastGesture = pick;
+          rig.playGesture?.(pick, 1.25);
+        }
       }
     }
     if (roam.timer <= 0) {
       const hNow = ((state.timeOfDay % 24) + 24) % 24;
-      const isNight = hNow >= 20.5 || hNow < 6.0 || rState?.tenant?.activity === 'sleeping';
+      const isNight = hNow >= 20.5 || hNow < 6.0 || rState?.tenant?.activity === 'sleeping' || (roam.mode === 'hangout' && (state.weather === 'rain' || state.weather === 'snow'));
       if (isNight) {
         if (roam.mode === 'in_room_brief') {
           rv.tenantRoam = undefined;

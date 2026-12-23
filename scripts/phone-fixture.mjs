@@ -80,6 +80,11 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
     back();
     check(phone.activeTab === 'home' && phone.visible, 'Back beranda gagal');
     back();
+    // close() memanggil onClose seketika, tapi overlay HP baru disembunyikan setelah animasi
+    // tutup 140 ms selesai — tunggu sampai hilang, lalu pastikan onClose terjadi tepat sekali.
+    const closeDeadline = performance.now() + 1000;
+    while (phone.visible && performance.now() < closeDeadline) await frame();
+    await frame();
     check(!phone.visible && closed === 1, 'HP tidak tertutup tepat sekali');
     return { count: ids.size };
   } finally {

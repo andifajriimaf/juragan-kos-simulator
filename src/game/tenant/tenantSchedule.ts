@@ -25,7 +25,7 @@ function isBadWeather(weather: GameState['weather'] | undefined): boolean {
 /**
  * Updates each occupied room's tenant activity according to deterministic per-day,
  * per-tenant staggered schedules (no synchronized group exits, no new outdoor exits
- * near bedtime >= 20:15). Weather-aware: rain/storm/snow reduces outdoor/yard routines.
+ * near bedtime >= 20:15). Rain/snow reduces optional outdoor routines.
  * Returns true if any tenant activity changed.
  */
 export function updateTenantActivities(
@@ -35,7 +35,7 @@ export function updateTenantActivities(
   const day = state.day;
   const badWeather = isBadWeather(state.weather);
   const hasLuxuryYard = Boolean(state.upgrades.taman_mewah || state.upgrades.kolam_mewah);
-  const maxYardTenants = badWeather ? 1 : (state.upgrades.lahan_baru ? 3 : 2);
+  const maxYardTenants = badWeather ? 0 : (state.upgrades.lahan_baru ? 3 : 2);
   const maxBenchSitters = badWeather ? 0 : (state.upgrades.kolam_mewah || state.upgrades.taman_mewah ? 2 : 1);
   let yardCount = 0;
   let benchCount = 0;
@@ -85,14 +85,14 @@ export function updateTenantActivities(
     } else if (isJustMovedIn) {
       next = 'in_room';
     } else if (isNearBedtime) {
-      if (h >= 20.5 || prev === 'in_room' || prev === 'sleeping' || prev === 'out') {
+      if (badWeather || h >= 20.5 || prev === 'in_room' || prev === 'sleeping' || prev === 'out') {
         next = 'in_room';
       } else {
         next = prev;
       }
     } else if (outWindowOpen && tenantRand(baseSeed + 6) < outChance) {
-      // Cuaca buruk: sebagian tetap berangkat (kerja/kuliah), sebagian pilih di kamar.
-      next = badWeather && tenantRand(baseSeed + 11) < 0.35 ? 'in_room' : 'out';
+      // Jadwal kerja/kuliah tetap dihormati; hanya aktivitas opsional di taman dibatasi.
+      next = 'out';
     } else if (
       !badWeather &&
       yardCount < maxYardTenants &&

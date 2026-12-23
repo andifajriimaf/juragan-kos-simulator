@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import * as THREE from 'three';
 import { createSeededRandom } from '../src/game/core/rng.ts';
 import {
@@ -25,6 +27,22 @@ function stepUntilStrike(storm: LightningStorm, hour: number, rng: () => number,
   }
   return -1;
 }
+
+test('F6-09: opsi efek cuaca OFF membersihkan kilatan petir di Kos & Lahan Kiri', () => {
+  const kosSrc = readFileSync(resolve('src/world/KosWorld.ts'), 'utf8');
+  const toggleIdx = kosSrc.indexOf('public setWeatherFxEnabled(');
+  assert.ok(toggleIdx !== -1);
+  const toggleBlock = kosSrc.slice(toggleIdx, toggleIdx + 400);
+  assert.ok(toggleBlock.includes('this.lightningStorm.reset()'));
+  assert.ok(toggleBlock.includes('this.weatherSky.applyLightning(this.getWeatherSkyHost(), 0, 0, 1, 0)'));
+  assert.ok(kosSrc.includes('if (storm.flashing || storm.struckThisFrame) {'));
+
+  const leftSrc = readFileSync(resolve('src/world/sideZone/leftLotScene.ts'), 'utf8');
+  assert.ok(leftSrc.includes('this.lightningStorm.reset();'));
+  assert.ok(leftSrc.includes('this.applyLightningFlash(0);'));
+  assert.ok(leftSrc.includes('if (this.weatherFxEnabled) {'));
+  assert.ok(leftSrc.includes('} else if (this.lightningStorm.flashing || this.lastLightningPower > 0.001) {'));
+});
 
 test('petir paling sering saat malam/sore dan berhenti total saat hujan reda', () => {
   assert.equal(isLightningFavoredHour(20), true);

@@ -4,6 +4,8 @@ import type { NightLampHalos } from './nightLampHalos.ts';
 /**
  * Tiang lampu jalan di sepanjang jalan depan kos: tiap tiang (kos & seberang)
  * punya lengan + bola lampu yang menyala bersama lampu teras saat senja/malam/hujan.
+ * Titik cahaya jalan diletakkan di tengah aspal + piringan pendar tanah di bawah
+ * tiap lampu supaya jalan depan kos ikut terang, bukan cuma trotoar/taman.
  * Geometri & material dibuat sekali lalu dibagikan; tidak ada alokasi per frame.
  */
 export interface StreetLampCollider {
@@ -23,8 +25,10 @@ export interface StreetLampHost {
   /** Material globe dipakai bersama semua lampu & didorong ke daftar lampu redup/gelap. */
   readonly bulbMat: THREE.MeshStandardMaterial;
   readonly halos?: NightLampHalos | null;
-  /** Titik cahaya tambahan untuk seberang jalan (HP dapat lebih sedikit). */
+  /** Titik cahaya lampu jalan (intensitas diatur weatherSky). */
   readonly lights: THREE.PointLight[];
+  /** Array keluaran material piringan pendar tanah; weatherSky mengatur opasitasnya. */
+  readonly glowMats?: THREE.MeshBasicMaterial[];
   readonly isMobileGpu: boolean;
 }
 
@@ -56,14 +60,31 @@ export const KOS_SIDE_LAMP_Z = KOS_SIDE_POLE_Z;
 export const ACROSS_LAMP_XS: readonly number[] = ACROSS_POLE_XS;
 export const ACROSS_LAMP_Z = ACROSS_POLE_Z;
 
-/** Titik sumber cahaya tambahan di atas jalan seberang (2 di desktop, 1 di HP). */
-const ACROSS_LIGHT_SPOTS: readonly (readonly [number, number])[] = [
-  [-6.0, 15.2],
-  [13.0, 15.2],
-];
+/** Tengah aspal depan kos (di antara kanstin z = 7.84..14.60). */
+export const STREET_LAMP_LIGHT_Z = 11.2;
+const STREET_LAMP_LIGHT_Y = 4.5;
+const STREET_LAMP_LIGHT_DISTANCE = 30;
+const STREET_LAMP_LIGHT_DECAY = 1;
+
+/** Titik sumber cahaya di tengah aspal depan kos: 4 di desktop, 2 di HP. */
+const ROAD_LIGHT_XS_DESKTOP: readonly number[] = [-17.0, -6.0, 5.6, 17.0];
+const ROAD_LIGHT_XS_MOBILE: readonly number[] = [-9.5, 8.5];
+
+/** Piringan pendar tanah (additive, 1 draw call): di tengah aspal & di trotoar bawah lampu. */
+const ROAD_POOL_RX = 4.6;
+const ROAD_POOL_RZ = 3.35;
+/** Trotoar: 6.075..7.60 (sisi kos) & 14.84..18.22 (seberang), permukaan atas y = 0.12. */
+const KOS_SIDEWALK_Z = 6.84;
+const ACROSS_SIDEWALK_Z = 16.53;
+const SIDEWALK_POOL_RX = 2.2;
+const SIDEWALK_POOL_RZ = 0.72;
+/** Di atas garis jalan (y = 0.032..0.034) & permukaan trotoar (0.12) supaya tidak z-fighting. */
+const ROAD_POOL_Y = 0.045;
+const SIDEWALK_POOL_Y = 0.128;
 
 export const STREET_LAMP_BULB_COLOR = 0xfef08a;
 export const STREET_LAMP_EMISSIVE_COLOR = 0xfde047;
+const STREET_LAMP_GLOW_COLOR = 0xffd9a0;
 
 /** Bangun seluruh tiang lampu jalan sekali; semua mesh berbagi geometri & material. */
 export function buildStreetLamps(host: StreetLampHost): StreetLampRefs {
@@ -75,6 +96,9 @@ export function buildStreetLamps(host: StreetLampHost): StreetLampRefs {
   const bracketGeo = new THREE.BoxGeometry(0.32, 0.08, 0.42);
   const crossBarGeo = new THREE.BoxGeometry(0.46, 0.07, 0.07);
   const globeGeo = new THREE.SphereGeometry(GLOBE_RADIUS, 16, 12);
+
+  // Posisi piringan pendar: [x, y, z, radiusX, radiusZ].
+  const glowSpots: [number, number, number, number, number][] = [];
 
   const placeLamp = (x: number, z: number, dir: 1 | -1): void => {
     const pole = new THREE.Mesh(poleGeo, host.poleMat);
@@ -97,12 +121,21 @@ export function buildStreetLamps(host: StreetLampHost): StreetLampRefs {
     bracket.position.set(x, ARM_Y - 0.01, z + dir * STREET_LAMP_ARM_REACH);
     group.add(bracket);
 
+    const globeZ = z + dir * STREET_LAMP_ARM_REACH;
     const globe = new THREE.Mesh(globeGeo, host.bulbMat);
-    globe.position.set(x, STREET_LAMP_GLOBE_Y, z + dir * STREET_LAMP_ARM_REACH);
+    globe.position.set(x, STREET_LAMP_GLOBE_Y, globeZ);
     group.add(globe);
 
     // Halo hangat di sekeliling bola lampu saat malam (sprite additive, murah).
-    host.halos?.add(host.scene, x, STREET_LAMP_GLOBE_Y + 0.03, z + dir * STREET_LAMP_ARM_REACH, 2.1);
+    host.halos?.add(host.scene, x, STREET_LAMP_GLOBE_Y + 0.03, globeZ, 2.1);
+    // Pendar di trotoar tepat di bawah lampu (pas di lebar trotoar, tidak menabrak kanstin).
+    glowSpots.push([
+      x,
+      SIDEWALK_POOL_Y,
+      dir === 1 ? KOS_SIDEWALK_Z : ACROSS_SIDEWALK_Z,
+      SIDEWALK_POOL_RX,
+      SIDEWALK_POOL_RZ,
+    ]);
 
     host.colliders.push({
       minX: x - POLE_COLLIDER_HALF,
@@ -118,16 +151,49 @@ export function buildStreetLamps(host: StreetLampHost): StreetLampRefs {
   // Seberang jalan: tiang baru supaya jalan tidak gelap saat malam, lengan menghadap jalan (-Z).
   for (const x of ACROSS_POLE_XS) placeLamp(x, ACROSS_POLE_Z, -1);
 
-  // Sumber cahaya tambahan di atas jalan seberang; intensitasnya diatur weatherSky.
-  const lightSpots = host.isMobileGpu ? ACROSS_LIGHT_SPOTS.slice(0, 1) : ACROSS_LIGHT_SPOTS;
-  for (const [lx, lz] of lightSpots) {
-    const pl = new THREE.PointLight(0xffcf77, 0, 20, 1);
-    pl.position.set(lx, 4.2, lz);
+  // Titik cahaya di tengah aspal depan kos; intensitas & jumlahnya diatur hemat GPU (2 di HP).
+  const roadLightXs = host.isMobileGpu ? ROAD_LIGHT_XS_MOBILE : ROAD_LIGHT_XS_DESKTOP;
+  for (const lx of roadLightXs) {
+    const pl = new THREE.PointLight(0xffcf77, 0, STREET_LAMP_LIGHT_DISTANCE, STREET_LAMP_LIGHT_DECAY);
+    pl.position.set(lx, STREET_LAMP_LIGHT_Y, STREET_LAMP_LIGHT_Z);
     // visible permanen agar tidak memicu recompile shader saat siang/malam.
     pl.visible = true;
     group.add(pl);
     host.lights.push(pl);
+    // Pendar lebar di tengah aspal (pas di antara kanstin z = 7.84..14.60).
+    glowSpots.push([lx, ROAD_POOL_Y, STREET_LAMP_LIGHT_Z, ROAD_POOL_RX, ROAD_POOL_RZ]);
   }
+
+  // Satu material + satu InstancedMesh untuk semua piringan pendar (1 draw call, 0 PointLight baru).
+  const glowMat = new THREE.MeshBasicMaterial({
+    color: STREET_LAMP_GLOW_COLOR,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  glowMat.userData.mutable = true;
+  host.glowMats?.push(glowMat);
+
+  const poolGeo = new THREE.CircleGeometry(1, 20);
+  poolGeo.rotateX(-Math.PI / 2);
+  const pools = new THREE.InstancedMesh(poolGeo, glowMat, glowSpots.length);
+  pools.name = 'kos-street-lamp-glow-pools';
+  pools.userData.noOcclusion = true;
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < glowSpots.length; i++) {
+    const [gx, gy, gz, rx, rz] = glowSpots[i];
+    dummy.position.set(gx, gy, gz);
+    dummy.scale.set(rx, 1, rz);
+    dummy.updateMatrix();
+    pools.setMatrixAt(i, dummy.matrix);
+  }
+  poolGeo.userData.shared = true;
+  pools.instanceMatrix.needsUpdate = true;
+  group.add(pools);
 
   host.scene.add(group);
   return { group, lights: host.lights };
