@@ -7,6 +7,8 @@ import {
 } from '../../../game/economy/rentContracts.ts';
 import { ECONOMY_CONFIG } from '../../../data/economyConfig.ts';
 import { ensureStoryProgress } from '../../../story/story.ts';
+import { completeTenantArcFollowup, reconcileTenantArc } from '../../../game/tenant/sideStoryChoice.ts';
+import { getNpcAffinity, getTenantAffinityKey } from '../../../story/friendship.ts';
 import { CHARACTER_ARCS } from '../../../story/arcs.ts';
 import { sfx } from '../../../audio/index.ts';
 import { computeRepairCostWithTiming } from '../../../game/core/minigameBonuses.ts';
@@ -64,6 +66,36 @@ function addOjolHandoffChoice(ctx: TenantChoiceCtx): void {
 
 function addStoryArcChoice(ctx: TenantChoiceCtx): void {
   const { host, st, room, t, roomIndex, choices } = ctx;
+  if (t.storyArcFailed && !t.storyArcReconciled) {
+    choices.push({
+      label: 'Bicarakan kembali cerita yang gagal',
+      sublabel: 'Gratis · Pulihkan hubungan, tanpa mengulang hadiah arc',
+      tone: 'primary',
+      onSelect: () => {
+        if (room.tenant !== t || !reconcileTenantArc(st, room.id, t)) return;
+        host.adjustTenantSatisfaction(t, 4);
+        host.toast(`${t.name} menerima permintaan maaf Juragan. Hubungan mulai membaik.`);
+        host.syncAndSave();
+        host.closeModal();
+      },
+    });
+  }
+  const affinityKey = getTenantAffinityKey(t.name, room.id, st.day - t.daysStayed);
+  if (t.storyArcDone && !t.storyArcFollowupSeen && getNpcAffinity(st, affinityKey) >= 100) {
+    choices.push({
+      label: 'Kenangan: Cerita dari rumah kedua',
+      sublabel: 'Obrolan eksklusif saat kedekatan maksimal',
+      tone: 'primary',
+      onSelect: () => {
+        if (room.tenant !== t || !completeTenantArcFollowup(st, room.id, t)) return;
+        host.toast(t.trait === 'rapi' ? `${t.name} ingin membantu menjaga kamar bersama penghuni baru.`
+          : t.trait === 'ramah' ? `${t.name} menganggap kos ini keluarga kedua dan ingin mengadakan reuni kecil.`
+          : `${t.name} berterima kasih telah diberi ruang untuk tumbuh di kos ini.`);
+        host.syncAndSave();
+        host.closeModal();
+      },
+    });
+  }
   // 1) Character 3-Step Personal Story Arc!
   if (t.storyArcId && !t.storyArcDone && !t.storyArcFailed) {
     const arcDef = CHARACTER_ARCS[t.storyArcId];

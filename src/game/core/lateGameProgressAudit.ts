@@ -358,8 +358,8 @@ export function evaluateLateGameActivities(state: GameState): LateGameActivities
       unlocked: branchCount > 1 || claimedChapters >= MAX_STORY_LEVEL,
       note:
         branchCount > 1 || claimedChapters >= MAX_STORY_LEVEL
-          ? `Cabang ke-${branchCount} · +25% sewa per cabang.`
-          : 'Terbuka setelah cerita tamat (Prestige).',
+          ? `Cabang ke-${branchCount} · bonus modal awal terbatas & koleksi prestasi.`
+          : 'Terbuka setelah ending sukses, Blok B, dan rating 4,8★.',
     },
   ];
 

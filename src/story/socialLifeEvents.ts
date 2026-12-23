@@ -201,7 +201,8 @@ export function tryTriggerAlumniGiftEvent(
   rng: () => number = Math.random
 ): AlumniGiftEventResult {
   const sp = ensureStoryProgress(state);
-  const alumniList = sp.alumni ?? [];
+  if (state.testMode) return { triggered: false };
+  const alumniList = (sp.alumni ?? []).filter((a) => (a.relationship ?? 65) >= 50);
   if (alumniList.length === 0) return { triggered: false };
 
   const lastDay = sp.lastAlumniGiftDay ?? -99;
@@ -255,13 +256,15 @@ export function tryTriggerAlumniGiftEvent(
     };
   }
   // C-30: alumni datang berkunjung & bantu jaga suasana kos.
-  const visitRating = 0.08;
+  const visitRating = (alumni.relationship ?? 65) >= 80 ? 0.10 : 0.08;
   return {
     triggered: true,
     alumniName: alumni.name,
     kind: 'kunjungan_alumni',
     ratingDelta: visitRating,
-    waMessage: `Halo Juragan! Ini ${alumni.name} (eks Kamar ${alumni.roomId}). Aku lagi mampir ke sekitar kos, boleh singgah sebentar cerita-cerita sama anak kos yang baru?`,
+    waMessage: (alumni.relationship ?? 65) >= 80
+      ? `Halo Juragan! Aku ${alumni.name}, eks Kamar ${alumni.roomId}. Kami alumni dari angkatan dulu ingin mampir reuni kecil dan berbagi pengalaman dengan penghuni baru!`
+      : `Halo Juragan! Ini ${alumni.name} (eks Kamar ${alumni.roomId}). Aku lagi mampir ke sekitar kos, boleh singgah sebentar cerita-cerita sama anak kos yang baru?`,
     summaryLine: `🎓 Alumni ${alumni.name} mampir berkunjung ke KosKita & berbagi cerita (Rating +${visitRating.toFixed(2)}★)!`,
   };
 }

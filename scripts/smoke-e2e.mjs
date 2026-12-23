@@ -45,13 +45,17 @@ function getFreePort() {
 }
 
 function findChromeBinary() {
-  if (process.env.CHROME_PATH && existsSync(process.env.CHROME_PATH)) {
-    return process.env.CHROME_PATH;
+  const usable = (bin) => {
+    const probe = spawnSync(bin, ['--version'], { encoding: 'utf8', timeout: 5_000 });
+    return probe.status === 0 && /Chrom/i.test(probe.stdout ?? '');
+  };
+  if (process.env.CHROME_PATH) {
+    return existsSync(process.env.CHROME_PATH) && usable(process.env.CHROME_PATH) ? process.env.CHROME_PATH : null;
   }
   const candidates = ['google-chrome', 'chromium', 'chromium-browser', 'google-chrome-stable'];
   for (const bin of candidates) {
     const res = spawnSync('which', [bin], { encoding: 'utf8' });
-    if (res.status === 0 && res.stdout.trim()) {
+    if (res.status === 0 && res.stdout.trim() && usable(res.stdout.trim())) {
       return res.stdout.trim();
     }
   }
@@ -282,7 +286,7 @@ async function run() {
   }
   const chromeBin = findChromeBinary();
   if (!chromeBin) {
-    console.error('Chrome/Chromium tidak ditemukan. Set CHROME_PATH atau instal google-chrome/chromium.');
+    console.error('Chrome/Chromium tidak ditemukan atau tidak dapat dijalankan. Set CHROME_PATH ke executable yang valid atau instal google-chrome/chromium.');
     process.exit(1);
   }
 
@@ -435,7 +439,7 @@ async function run() {
           const sample = [...pendingAssets.values()].slice(0, 3).join(', ');
           console.log(`      ⏳ Menunggu aset 3D (${pendingAssets.size} tersisa: ${sample})...`);
         }
-        if (now - lastAssetEvent >= stallLimitMs || now - startedAt >= hardLimitMs) {
+        if (now - Math.max(lastAssetEvent, startedAt) >= stallLimitMs || now - startedAt >= hardLimitMs) {
           const stuck = [...pendingAssets.values()].slice(0, 3).join(', ');
           throw new Error('Aset 3D belum stabil, tersisa ' + pendingAssets.size + (stuck ? ' (' + stuck + ')' : ''));
         }
@@ -493,8 +497,12 @@ async function run() {
     // --- CHECK 2: Start Game Baru → Intro → Masuk Halaman Kos Utama ---
     console.log('[4/6] Uji alur Start Game Baru → Intro → Halaman Kos utama...');
     await waitForAssets();
-    await cdp.eval(`localStorage.clear()`);
+    // Gunakan origin/profil yang sama tanpa menghapus save setelah self-test.
+    // Regresi yang ingin dibuktikan: lifecycle pada preview title tidak boleh
+    // membuat save palsu ketika pemain belum memilih karakter.
+    const selftestTimeOrigin = await cdp.eval('performance.timeOrigin');
     await cdp.navigate(baseUrl);
+    await cdp.waitFor(`performance.timeOrigin !== ${JSON.stringify(selftestTimeOrigin)} && location.search === ''`, 'dokumen game baru', 60_000);
     // Tombol Mulai sudah ada di HTML statis, jadi tunggu kanvas 3D (tanda game selesai init
     // dan handler tombol sudah terpasang) sebelum mengklik — kalau tidak, klik bisa hilang.
     await cdp.waitFor(
@@ -502,6 +510,23 @@ async function run() {
       'tombol Mulai di Layar Judul',
       60_000
     );
+    const freshTitle = await cdp.eval(`({
+      hasSave: Boolean(localStorage.getItem(${JSON.stringify(SAVE_KEY)})),
+      isContinue: document.getElementById('btn-play')?.classList.contains('is-continue')
+    })`);
+    if (freshTitle.hasSave || freshTitle.isContinue) {
+      throw new Error('Preview title membuat autosave sebelum konfirmasi karakter: ' + JSON.stringify(freshTitle));
+    }
+    await cdp.waitFor("Boolean(document.getElementById('start-scenario-choice') && document.getElementById('start-scenario-seed'))", 'pilihan skenario awal');
+    await cdp.click('#title-start-scenario summary', 'Skenario awal');
+    await cdp.eval(`(() => {
+      const choice = document.getElementById('start-scenario-choice');
+      const seed = document.getElementById('start-scenario-seed');
+      choice.value = 'komunitas';
+      seed.value = '42';
+      if (choice.value !== 'komunitas' || seed.value !== '42') throw new Error('Skenario/seed tidak bisa dipilih');
+    })()`);
+    await cdp.click('#title-start-scenario summary', 'Tutup pilihan skenario');
     await cdp.click('#btn-play', 'Mulai Bermain');
 
     // Tunggu layar berikutnya: Character Creator (pemain baru) atau langsung modal intro Hari 1.
@@ -524,7 +549,7 @@ async function run() {
     // → tur HUD. Lapisan mana pun bisa muncul lebih dulu (atau langsung selesai bila save lama),
     // jadi setiap tombol lewati/tekan ditekan bergantian sampai HUD halaman Kos benar-benar aktif.
     // Runner CI bisa lambat (SwiftShader): beri waktu longgar & simpan snapshot terakhir untuk diagnosis.
-    const introDeadline = Date.now() + 90_000;
+    const introDeadline = Date.now() + 150_000;
     let clickedStartWalk = false;
     let enteredGame = false;
     let lastIntroSnapshot = null;
@@ -538,7 +563,19 @@ async function run() {
           return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0;
         };
         return {
-          inGame: Boolean(document.getElementById('start-overlay')?.classList.contains('hidden') && document.getElementById('hud-day-val')?.textContent),
+          inGame: Boolean(document.getElementById('start-overlay')?.classList.contains('hidden')
+            && document.getElementById('creator-overlay')?.classList.contains('hidden')
+            && !document.body.classList.contains('on-title-screen')
+            && document.getElementById('hud-day-val')?.textContent
+            && vis('btn-phone')
+            && getComputedStyle(document.getElementById('btn-phone')).pointerEvents !== 'none'
+            && !document.body.classList.contains('cutscene-locked')
+            && !document.body.classList.contains('hud-tour-active')
+            && document.getElementById('modal-backdrop')?.classList.contains('hidden')
+            && document.getElementById('rpg-dialogue-overlay')?.classList.contains('hidden')),
+          onTitleScreen: document.body.classList.contains('on-title-screen'),
+          creatorVisible: vis('btn-creator-confirm'),
+          cutsceneLocked: document.body.classList.contains('cutscene-locked'),
           startWalk: vis('btn-start-intro-walk'),
           skipCin: vis('btn-skip-intro-cin'),
           skipPrologue: vis('btn-skip-prologue'),
@@ -566,7 +603,7 @@ async function run() {
         await press('rpg-dialogue-close');
       } else if (snapshot.hudTourSkip) {
         await press('hud-tour-skip');
-      } else if (snapshot.inGame) {
+      } else if (clickedStartWalk && snapshot.inGame) {
         enteredGame = true;
         break;
       }
@@ -577,15 +614,8 @@ async function run() {
         `Timeout menunggu masuk halaman Kos utama setelah alur intro Hari 1 (snapshot terakhir: ${JSON.stringify(lastIntroSnapshot)}).`
       );
     }
+    console.log('      ✓ Character Creator dan intro Hari 1 selesai; HUD tidak terkunci.');
     await sleep(800);
-
-    // Tutup dialog/modal pembuka bila sedang tampil agar HUD interaktif
-    await cdp.eval(`(() => {
-      const closeBtn = document.getElementById('modal-close');
-      if (closeBtn && !closeBtn.closest('.hidden')) closeBtn.click();
-      const rpgClose = document.getElementById('rpg-dialogue-close');
-      if (rpgClose && !rpgClose.closest('.hidden')) rpgClose.click();
-    })()`);
 
     // Pastikan kanvas 3D in-game juga render dengan baik (tidak hitam pekat)
     const inGameCanvas = await sampleCanvasNonBlack(cdp);
@@ -633,15 +663,17 @@ async function run() {
 
     // --- CHECK 4: Simpan & Muat Ulang Save (FINAL-03) ---
     console.log('[6/6] Uji simpan, muat ulang save lengkap, & lanjutkan ke gameplay...');
+    // Tunggu streaming aset ketika simulasi masih aktif; pause/modal dapat menahan
+    // antrean loader sehingga menunggu stabil di dalam modal tidak mencerminkan gameplay.
+    await waitForAssets();
     await cdp.click('#btn-settings', 'Menu Pause');
-    await sleep(300);
-    const hasPauseSave = await cdp.eval(
-      `Boolean(document.getElementById('btn-pause-save') && !document.getElementById('btn-pause-save').closest('.hidden'))`
-    );
-    if (hasPauseSave) {
-      await cdp.click('#btn-pause-save', 'Simpan Game');
-      await sleep(400);
+    await cdp.click('#btn-pause-save', 'Simpan Game');
+    await cdp.waitFor("!document.getElementById('modal-backdrop')?.classList.contains('hidden')", 'modal pengaturan save');
+    await cdp.click('#modal-close', 'Tutup pengaturan save');
+    if (await cdp.eval("!document.getElementById('pause-overlay')?.classList.contains('hidden')")) {
+      await cdp.click('#btn-pause-resume', 'Lanjutkan Main');
     }
+    await cdp.waitFor("document.getElementById('pause-overlay')?.classList.contains('hidden') && document.getElementById('modal-backdrop')?.classList.contains('hidden')", 'simulasi aktif kembali');
     // Isi save dengan kondisi perwakilan: saldo, penghuni menunggak, furnitur, progres bab,
     // Laundry + usaha sampingan, fokus harian, & area Kos — lalu reload untuk membuktikan
     // seluruh data bisa dimuat kembali sampai benar-benar masuk gameplay.
@@ -653,8 +685,11 @@ async function run() {
       const hasEnvelope = Boolean(parsed && typeof parsed.state === 'string');
       const st = hasEnvelope ? JSON.parse(parsed.state) : parsed;
       if (!st || !Array.isArray(st.rooms) || st.rooms.length === 0) return { error: 'rooms kosong' };
+      if (st.startScenario?.id !== 'komunitas' || st.startScenario.seed !== 42) return { error: 'skenario awal/seed tidak tersimpan' };
       const day = 4;
       st.day = day;
+      st.runStats = { activeSeconds: 180, bestRating: 4.25, transactions: 12, trackingSinceDay: 1 };
+      st.monthlyCare = { month: 1, qualifyingDays: 3, lastDay: 3, badges: 0 };
       st.money = 1234000;
       st.kosName = 'Kos Harmoni E2E';
       st.timeOfDay = 9.5;
@@ -746,6 +781,9 @@ async function run() {
         claimedChapter1: st.story.claimedChapters.includes(1),
         focusId: st.dailyTaskFocus.focusId,
         sideBusiness: st.sideBusiness,
+        startScenario: st.startScenario,
+        runStats: st.runStats,
+        monthlyCare: st.monthlyCare,
         laundryRevenue: st.laundry.totalRevenue,
         totalRooms: st.rooms.length,
       };
@@ -805,6 +843,9 @@ async function run() {
         claimedChapter1: Boolean(st.story && Array.isArray(st.story.claimedChapters) && st.story.claimedChapters.includes(1)),
         focusId: st.dailyTaskFocus ? st.dailyTaskFocus.focusId : null,
         sideBusiness: st.sideBusiness,
+        startScenario: st.startScenario,
+        runStats: st.runStats,
+        monthlyCare: st.monthlyCare,
         laundryRevenue: st.laundry ? st.laundry.totalRevenue : null,
       };
     })()`);
@@ -813,7 +854,7 @@ async function run() {
     const compareKeys = [
       'kosName', 'day', 'money', 'tenantName', 'rentStatus', 'missedPayments', 'pendingRent',
       'furnitureKasur', 'furnitureLemari', 'furnitureCondition', 'claimedChapter1', 'focusId',
-      'sideBusiness', 'laundryRevenue',
+      'sideBusiness', 'laundryRevenue', 'startScenario', 'runStats', 'monthlyCare',
     ];
     for (const key of compareKeys) {
       if (JSON.stringify(savedAfter[key]) !== JSON.stringify(expectedSave[key])) {
@@ -917,6 +958,16 @@ async function run() {
     }
     if (!/Bersih & Rapi/.test(tugasBody)) {
       throw new Error('Fokus harian tidak termuat di HP → Tugas.');
+    }
+    if (!tugasBody.includes('Target Bulanan: Kos Nyaman') || !tugasBody.includes('3/5 hari')) {
+      throw new Error('Target bulanan tidak termuat dengan benar di HP → Tugas.');
+    }
+    await cdp.click('#phone-home-bar', 'Beranda HP');
+    await cdp.click('button.phone-app-icon[data-app="rival"]', 'Prestasi & Rival (lanjut)');
+    await cdp.click('[data-rival-tab="cerita"]', 'Cerita & Statistik');
+    const statsBody = await cdp.eval(`document.getElementById('phone-screen-body')?.textContent || ''`);
+    if (!statsBody.includes('Statistik Cabang') || !statsBody.includes('12 transaksi') || !statsBody.includes('4.25')) {
+      throw new Error('Statistik Phase 7 tidak termuat di HP → Rival.');
     }
     await cdp.click('#phone-home-bar', 'Beranda HP');
     await sleep(200);

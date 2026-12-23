@@ -1,3 +1,4 @@
+import { recordTenantDeparture } from '../../game/tenant/tenantDeparture.ts';
 import { generateProspectiveTenant } from '../../data/data.ts';
 import { ECONOMY_CONFIG, getRatingTierInfo } from '../../data/economyConfig.ts';
 import { isStaffOnStrike } from '../../game/economy/staffSalary.ts';
@@ -146,6 +147,7 @@ export function settleMorningSurprises(ctx: AdvanceDayCtx): void {
         if (leaveRoom?.tenant) {
           events.push(`😱 ${leaveRoom.tenant.name} (Kamar ${leaveRoom.id}) langsung pindah karena rating kos <1,5★!`);
           // Pindah karena kos jelek juga bukan alumni yang merekomendasikan kos.
+          recordTenantDeparture(st, leaveRoom, 'kepuasan_anjlok');
           if (sp.tenantRoster) delete sp.tenantRoster[String(leaveRoom.id)];
           leaveRoom.tenant = null;
         }
@@ -229,7 +231,7 @@ export function settleMorningSurprises(ctx: AdvanceDayCtx): void {
   // Spawn new prospective tenant (testMode atau masih dalam jendela intro)
   const hasACRoom = rooms.some((r) => !r.tenant && Boolean(r.furniture.ac));
   const tierFinal = getRatingTierInfo(st.rating);
-  let spawnChance = Math.min(1, 0.85 * tierFinal.spawnMultiplier);
+  let spawnChance = Math.min(1, 0.85 * tierFinal.spawnMultiplier * Math.max(0.85, Math.min(1.15, 1 + ((st.reputation ?? 60) - 60) / 200)));
   if (risk.badReviewPenaltyUntilDay && st.day <= risk.badReviewPenaltyUntilDay) {
     spawnChance *= 0.45;
   }

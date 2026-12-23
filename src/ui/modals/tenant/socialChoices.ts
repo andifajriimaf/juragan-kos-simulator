@@ -15,7 +15,7 @@ import {
   getNpcAffinity,
   getTenantAffinityKey,
 } from '../../../story/friendship.ts';
-import { TENANT_SIDE_STORIES } from '../../../story/sideStories.ts';
+import { getAvailableSideStoriesForTenant } from '../../../game/tenant/tenantStoryAudit.ts';
 import { sfx } from '../../../audio/index.ts';
 import { getDailyTaskBonusPct } from '../../../game/core/dailyTaskVariety.ts';
 import type { TenantChoiceCtx } from './context.ts';
@@ -226,16 +226,8 @@ export function addSocialChoices(ctx: TenantChoiceCtx): void {
   const alreadyDidSideStoryToday = (t.lastSideStoryDay ?? -1) >= st.day;
   const nextSideStory = alreadyDidSideStoryToday
     ? undefined
-    : TENANT_SIDE_STORIES.find((s) => {
-        if (spTenant.completedSideStories.includes(`${s.id}_${t.name}`)) return false;
-        if (sideStoryTopics.ids.has(s.id)) return false;
-        if ((s.minDaysStayed ?? 0) > (t.daysStayed ?? 0)) return false;
-        if (s.requiresCompleted) {
-          const hasPrev = spTenant.completedSideStories.some((id) => id.startsWith(`${s.requiresCompleted}_`));
-          if (!hasPrev) return false;
-        }
-        return true;
-      });
+    : getAvailableSideStoriesForTenant(spTenant.completedSideStories, t, spTenant.sideStoryChoices)
+        .find((s) => !sideStoryTopics.ids.has(s.id));
   if (nextSideStory) {
     choices.push({
       label: `Cerita Pribadi: ${nextSideStory.title}`,

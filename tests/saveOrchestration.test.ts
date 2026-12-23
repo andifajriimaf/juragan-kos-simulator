@@ -77,3 +77,30 @@ test('Mode Tes tidak pernah menulis save asli', () => {
   orchestrator.flushSaveNow();
   assert.equal(writes(), 0);
 });
+
+test('preview title tanpa run terkonfirmasi tidak membuat autosave saat lifecycle atau debounce', async () => {
+  let confirmed = false;
+  let backups = 0;
+  const { host, writes } = makeHost({ canPersist: () => confirmed, backup: () => { backups++; } });
+  const orchestrator = createSaveOrchestrator(host);
+  orchestrator.flushSaveNow();
+  orchestrator.save();
+  await new Promise(resolve => setTimeout(resolve, 260));
+  assert.equal(writes(), 0);
+  assert.equal(backups, 0);
+  // Setelah karakter disetujui atau save lama dimuat, lifecycle tetap menulis.
+  confirmed = true;
+  orchestrator.flushSaveNow();
+  assert.equal(writes(), 1);
+  assert.equal(backups, 1);
+});
+
+test('flush tertunda dibatalkan jika run tidak lagi boleh disimpan', async () => {
+  let confirmed = true;
+  const { host, writes } = makeHost({ canPersist: () => confirmed });
+  const orchestrator = createSaveOrchestrator(host);
+  orchestrator.save();
+  confirmed = false;
+  await new Promise(resolve => setTimeout(resolve, 260));
+  assert.equal(writes(), 0);
+});

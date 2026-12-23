@@ -1,7 +1,10 @@
+import { recordTenantDeparture } from '../../game/tenant/tenantDeparture.ts';
 import { sariAdvance } from '../../game/economy/rentContracts';
 import { sfx } from '../../audio';
 import { computeRoomRent, formatRp as formatRupiah } from '../../data/data';
 import { type applyRatingDelta, nextRentBillDay } from '../../data/economyConfig';
+import { recordTenantDecision } from '../../game/tenant/tenantLoyalty';
+import { addNpcAffinity, getTenantAffinityKey } from '../../story/friendship';
 import { CHARACTER_ARCS } from '../../story/arcs';
 import { ensureStoryProgress } from '../../story/story';
 import type { GameState, NamedArcId } from '../../types';
@@ -74,7 +77,10 @@ export function openCharacterArcStepDialog(
   if (!t || (t.storyArcId && t.storyArcId !== arcId)) return;
   const def = CHARACTER_ARCS[arcId];
   const step = def?.steps[stepIdx];
-  if (!step) return;
+  if (!step || t.storyArcId !== arcId || t.storyArcDone || t.storyArcFailed
+    || (t.storyArcStep ?? 0) !== stepIdx || t.daysStayed < step.minDaysStayed) return;
+  const originalState = host.state;
+  let resolved = false;
 
   const roomCycleRent =
     t.agreedRent ||
@@ -85,13 +91,15 @@ export function openCharacterArcStepDialog(
   );
 
   const applyChoice = (opt: typeof step.optionA | typeof step.optionB, isB: boolean) => {
-    if (isSariContract6OptA && (host.state.rooms[roomIndex]?.tenant !== t || t.storyArcDone || t.storyArcFailed)) return;
+    if (resolved || host.state !== originalState || host.state.rooms[roomIndex]?.tenant !== t
+      || t.storyArcDone || t.storyArcFailed || (t.storyArcStep ?? 0) !== stepIdx) return;
     const cost = host.state.testMode ? 0 : (opt.cost ?? 0);
     if (cost > 0 && host.state.money < cost) {
       sfx.playAlert();
       host.toast(`Saldo belum cukup ${formatRupiah(cost)}!`, 'warn');
       return;
     }
+    resolved = true;
     if (cost > 0) {
       host.state.money -= cost;
       host.logBankTx(`Cerita ${def.name}: ${step.title}`, -cost, 'lainnya');
@@ -118,6 +126,10 @@ export function openCharacterArcStepDialog(
     host.clampRating(opt.ratingDelta, 'story');
     host.adjustTenantSatisfaction(t, opt.satisfactionDelta);
     host.adjustReputation(opt.reputationDelta);
+    const supportive = opt.satisfactionDelta >= 0;
+    recordTenantDecision(host.state, room.id, t, supportive ? 'dukung_cerita' : 'tolak_cerita');
+    addNpcAffinity(host.state, getTenantAffinityKey(t.name, room.id, host.state.day - (t.daysStayed ?? 0)), supportive ? 4 : -2);
+    t.storyArcOutcome = opt.outcomeText;
 
     const sp = ensureStoryProgress(host.state);
     if ('grantsFlag' in opt && opt.grantsFlag) {
@@ -164,6 +176,7 @@ export function openCharacterArcStepDialog(
       }
     }
     if (isB && 'causesMoveOut' in opt && opt.causesMoveOut) {
+      recordTenantDeparture(host.state, room, 'konflik_cerita');
       const spMove = ensureStoryProgress(host.state);
       if (spMove.tenantRoster) delete spMove.tenantRoster[String(room.id)];
       room.tenant = null;

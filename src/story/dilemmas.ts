@@ -1,3 +1,4 @@
+import type { GameState } from '../types.ts';
 // Kartu dilema keputusan harian (1x per 1-2 hari, selalu 2 pilihan untung-rugi).
 // Dipindah dari story.ts supaya teks & angka kartu bisa diedit tanpa membuka logika cerita.
 // Isinya tidak diubah sama sekali, hanya pindah file.
@@ -267,20 +268,20 @@ export const DILEMMA_CARDS: DilemmaCardDef[] = [
     text: 'Ada utang Modal Lantai 2 yang bunganya jalan terus, tapi kamar mulai rusak dan AC butuh servis. Kas hanya cukup untuk satu.',
     minDay: 15,
     optionA: {
-      label: 'Lunasi utang Modal Lantai 2 dulu',
-      sublabel: 'Reputasi +10 · Rating +0,06★ · Bunga berhenti, perawatan tertunda',
+      label: 'Lunasi saldo utang aktif dulu',
+      sublabel: 'Bayar seluruh saldo utang · Reputasi +10 · Rating +0,06★',
       ratingDelta: 0.06,
       satisfactionAllDelta: 4,
       reputationDelta: 10,
       outcome: 'Bunga utang berhenti! Beberapa kamar perlu perbaikan kecil minggu depan.',
     },
     optionB: {
-      label: 'Perbaiki kamar & AC dulu',
+      label: 'Prioritaskan rencana perawatan kamar & AC',
       sublabel: 'Kepuasan +14 · Rating +0,12★ · Utang tetap berjalan',
       ratingDelta: 0.12,
       satisfactionAllDelta: 14,
       reputationDelta: 2,
-      outcome: 'Anak kos betah karena kamar sejuk dan rapi, tapi utang tetap berbunga.',
+      outcome: 'Anak kos menghargai rencana perawatan, tapi utang tetap berbunga.',
     },
   },
   {
@@ -485,3 +486,21 @@ export const DILEMMA_CARDS: DilemmaCardDef[] = [
     },
   },
 ];
+
+export function pickDilemmaForState(state: GameState): DilemmaCardDef | undefined {
+  const recent = state.story?.recentDilemmas ?? [];
+  const eligible = DILEMMA_CARDS.filter(card =>
+    state.day >= card.minDay &&
+    !(card.id === 'perang_harga_melati' && state.story?.kosMelatiBought) &&
+    !(card.id === 'utang_vs_renovasi' && !(state.risk?.loanBalance && state.risk.loanBalance > 0)) &&
+    !(card.id === 'tamu_malam_bayar' && !state.rooms.some(r => r.tenant))
+  );
+  const fresh = eligible.filter(card => !recent.slice(-3).includes(card.id));
+  const pool = fresh.length ? fresh : eligible;
+  return pool.length ? pool[(state.day + (state.startScenario?.seed ?? 0)) % pool.length] : undefined;
+}
+
+export function scheduleCheapRepairFailure(state: GameState, random = Math.random): void {
+  if (!state.story || state.story.cheapRepairDueDay) return;
+  if (random() < 0.4) state.story.cheapRepairDueDay = state.day + 3;
+}

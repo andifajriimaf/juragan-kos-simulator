@@ -1,3 +1,4 @@
+import { recordTenantDeparture } from '../../game/tenant/tenantDeparture.ts';
 import type { GameState, RoomState } from '../../types.ts';
 import { computeRoomRent, formatRp as formatRupiah } from '../../data/data.ts';
 import {
@@ -188,6 +189,7 @@ function settleRoomRentDay(
       role: t.archetypeLabel || 'Anak Kos',
     });
     // Sama seperti diusir: yang keluar karena nunggak BUKAN alumni yang merekomendasikan kos.
+    recordTenantDeparture(st, r, 'janji_dilanggar');
     if (sp.tenantRoster) delete sp.tenantRoster[String(r.id)];
     r.tenant = null;
     return;
@@ -245,6 +247,7 @@ function settleRoomRentDay(
     events.push(`${leaveTexts.icon} ${leaveTexts.eventText}${depositNote}`);
     // Pesan perpisahan di WA supaya kaburnya kelihatan di HP, bukan cuma di ringkasan pagi.
     host.pushWaSimple(rIdx, leaveTexts.waText, { name: t.name, role: t.archetypeLabel || 'Anak Kos' });
+    recordTenantDeparture(st, r, 'nunggak');
     // Kabur tanpa bayar juga bukan alumni: jangan sampai dapat bonus +0,05★ rekomendasi.
     if (sp.tenantRoster) delete sp.tenantRoster[String(r.id)];
     r.tenant = null;

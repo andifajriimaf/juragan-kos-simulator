@@ -33,6 +33,8 @@ export interface SettingsContentInput {
   graphicsPreset?: GraphicsPresetId;
   weather?: string;
   branchCount: number;
+  prestigeReady?: boolean;
+  prestigeNote?: string;
   rating: number;
   hasLandUpgrade: boolean;
   /** Isi 3 slot save (null = kosong). Opsional agar kompatibel dengan pemanggil lama. */
@@ -479,9 +481,10 @@ function renderSettingsSaveTab(input: SettingsContentInput): string {
 
           <div class="setting-card">
             <div class="setting-card-head">Cabang Baru (#${input.branchCount}) &amp; Reset</div>
+            ${input.prestigeNote ? `<p class="setting-hint">${escapeHtml(input.prestigeNote)}</p>` : ''}
             <div class="setting-grid-2">
-              <button id="btn-prestige-branch" class="${input.hasLandUpgrade && input.rating >= 4.8 ? 'btn-success' : 'btn-secondary'}">
-                ${input.hasLandUpgrade && input.rating >= 4.8 ? `Buka Cabang #${input.branchCount + 1}` : 'Cabang Baru (Blok B & ★4.8)'}
+              <button id="btn-prestige-branch" class="${(input.prestigeReady ?? (input.hasLandUpgrade && input.rating >= 4.8)) ? 'btn-success' : 'btn-secondary'}">
+                ${(input.prestigeReady ?? (input.hasLandUpgrade && input.rating >= 4.8)) ? `Buka Cabang #${input.branchCount + 1}` : 'Cabang Baru (Ending, Blok B & ★4.8)'}
               </button>
               <button id="btn-reset-in-menu" class="btn-danger">Reset ke Hari 1</button>
             </div>

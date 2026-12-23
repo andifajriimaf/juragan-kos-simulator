@@ -1,3 +1,4 @@
+import type { GameState } from '../types.ts';
 // Event mingguan (7 kartu, dipilih per 7 hari di main.ts) & Festival 4 Musim RT 04 (ala Harvest Moon).
 // Dipindah dari story.ts supaya teks & angka event bisa diedit tanpa membuka logika cerita.
 
@@ -371,4 +372,17 @@ export function pickWeeklyEventForDay(day: number): WeeklyEventDef {
       : WEEKLY_EVENTS;
   const idx = Math.max(0, Math.floor(day / 7 - 1)) % pool.length;
   return pool[idx];
+}
+
+/** Contextual rotation with a three-event cooldown, including compatibility with old saves. */
+export function pickWeeklyEventForState(state: GameState): WeeklyEventDef {
+  const recent = state.story?.recentWeeklyEvents ?? [];
+  const eligible = WEEKLY_EVENTS.filter(e => getSeasonForDay(state.day).id !== 'winter' || e.id !== 'banjir_kampung');
+  const fresh = eligible.filter(e => !recent.slice(-3).includes(e.id));
+  const pool = fresh.length ? fresh : eligible;
+  const preference = state.weather === 'rain' ? 'banjir_kampung' :
+    (state.reputation ?? 60) >= 80 ? 'posyandu_donor' :
+    state.rooms.some(r => r.tenant) ? null : 'bazar_umkm';
+  const preferred = pool.find(e => e.id === preference);
+  return preferred ?? pool[(Math.floor(state.day / 7) + (state.startScenario?.seed ?? 0)) % pool.length];
 }

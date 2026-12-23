@@ -3,6 +3,8 @@
 
 import type { GameState, PlayerAppearance } from '../types.ts';
 import { sfx } from '../audio/index.ts';
+import { createScenarioState } from '../game/core/newRunScenario.ts';
+import { renderStartScenarioFields, readStartScenarioFields } from './startScenarioSelect.ts';
 import { createInitialState } from '../game/save/saveState.ts';
 import {
   DIFFICULTY_PRESETS,
@@ -54,11 +56,18 @@ export interface TitleScreenBindingsHost {
 }
 
 export function bindTitleScreenButtons(host: TitleScreenBindingsHost): void {
+  const scenarioBox = document.getElementById('title-start-scenario');
+  const scenarioFields = document.getElementById('title-start-scenario-fields');
+  if (scenarioBox) scenarioBox.classList.toggle('hidden', host.hasExistingSave);
+  if (scenarioFields && !host.hasExistingSave) scenarioFields.innerHTML = renderStartScenarioFields();
   document.getElementById('btn-play')!.addEventListener('click', () => {
     sfx.playClick();
     if (host.hasExistingSave) {
       host.enterGame();
     } else {
+      const scenario = readStartScenarioFields();
+      host.setState(createScenarioState(getDifficulty(host.state).id, scenario.choice, scenario.seed));
+      host.worldSyncState(host.state);
       host.lockLandscapeNow();
       host.elStartOverlay.classList.add('hidden');
       host.openCharacterCreator(

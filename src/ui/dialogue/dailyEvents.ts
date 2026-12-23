@@ -1,11 +1,10 @@
 import { sfx } from '../../audio';
 import { formatRp as formatRupiah } from '../../data/data';
 import { type applyRatingDelta, ECONOMY_CONFIG } from '../../data/economyConfig';
-import { DILEMMA_CARDS } from '../../story/dilemmas';
+import { pickDilemmaForState, scheduleCheapRepairFailure } from '../../story/dilemmas';
 import {
   getSeasonalFestivalForDay,
-  pickWeeklyEventForDay,
-  WEEKLY_EVENTS,
+  pickWeeklyEventForState,
 } from '../../story/events';
 import { ensureStoryProgress, getCurrentPlayerLevel } from '../../story/story';
 import {
@@ -76,13 +75,16 @@ function tryWeeklyEventDialog(host: DailyEventsHost, sp: ReturnType<typeof ensur
       sp.lastWeeklyEventDay = host.state.day;
       recordRandomEvent(sp, host.state.day, 'positive');
       const fest = seasonal.festival;
+      let festivalResolved = false;
       const applyFest = (opt: typeof fest.optionA, isA: boolean) => {
+        if (festivalResolved) return;
         const cost = host.state.testMode ? 0 : scaleRandomEventMoney(opt.cost, host.state);
         if (cost > 0 && host.state.money < cost) {
           sfx.playAlert();
           host.toast(`Saldo belum cukup ${formatRupiah(cost)}!`, 'warn');
           return true;
         }
+        festivalResolved = true;
         const spCur = ensureStoryProgress(host.state);
         spCur.seenSeasonalFestivals ??= [];
         if (!spCur.seenSeasonalFestivals.includes(seasonal.seasonCycleKey)) {
@@ -128,17 +130,21 @@ function tryWeeklyEventDialog(host: DailyEventsHost, sp: ReturnType<typeof ensur
   // 1) Weekly Event (every 7 days: Kerja Bakti / Mati Listrik / Pasar Kaget Lahan Kiri, dll.)
   if (host.state.day % 7 === 0 && sp.lastWeeklyEventDay !== host.state.day) {
     sp.lastWeeklyEventDay = host.state.day;
-    const ev = WEEKLY_EVENTS.length > 0 ? pickWeeklyEventForDay(host.state.day) : WEEKLY_EVENTS[0];
+    const ev = pickWeeklyEventForState(host.state);
+    sp.recentWeeklyEvents = [...(sp.recentWeeklyEvents ?? []), ev.id].slice(-3);
     sp.seenWeeklyEvents ??= [];
     if (!sp.seenWeeklyEvents.includes(ev.id)) sp.seenWeeklyEvents.push(ev.id);
     recordRandomEvent(sp, host.state.day, 'positive');
+    let resolved = false;
     const applyWeekly = (opt: typeof ev.optionA, isA: boolean) => {
+      if (resolved) return;
       const cost = host.state.testMode ? 0 : scaleRandomEventMoney(opt.cost, host.state);
       if (cost > 0 && host.state.money < cost) {
         sfx.playAlert();
         host.toast(`Saldo belum cukup ${formatRupiah(cost)}!`, 'warn');
         return true;
       }
+      resolved = true;
       if (cost > 0) {
         host.state.money -= cost;
         host.logBankTx(ev.title, -cost, 'lainnya');
@@ -380,16 +386,35 @@ function tryDilemmaCardDialog(host: DailyEventsHost, sp: ReturnType<typeof ensur
   // 3) Dilemma Card (1x per 1-2 days, always 2 clear trade-off choices!)
   const daysSinceDil = host.state.day - (sp.lastDilemmaDay ?? 0);
   if (daysSinceDil >= 2) {
-    const avail = DILEMMA_CARDS.filter(
-      (d) => host.state.day >= d.minDay && !(d.id === 'perang_harga_melati' && sp.kosMelatiBought)
-    );
-    if (avail.length > 0) {
+    const card = pickDilemmaForState(host.state);
+    if (card) {
       sp.lastDilemmaDay = host.state.day;
-      const card = avail[host.state.day % avail.length];
+      let resolved = false;
+      const moneyDelta = (opt: typeof card.optionA | typeof card.optionB) => {
+        const raw = opt.moneyDelta ?? 0;
+        if (card.id === 'utang_vs_renovasi' && opt === card.optionA) return -Math.max(0, risk.loanBalance);
+        return host.state.testMode && raw < 0 ? 0 : scaleRandomEventMoney(raw, host.state);
+      };
+      const canAfford = (opt: typeof card.optionA | typeof card.optionB) => moneyDelta(opt) >= 0 || host.state.money >= -moneyDelta(opt);
       const applyDil = (opt: typeof card.optionA | typeof card.optionB) => {
-        const rawMd = opt.moneyDelta ?? 0;
-        const scaledMd = scaleRandomEventMoney(rawMd, host.state);
-        const md = host.state.testMode && rawMd < 0 ? 0 : scaledMd;
+        if (resolved) return;
+        const paysDebt = card.id === 'utang_vs_renovasi' && opt === card.optionA;
+        const md = moneyDelta(opt);
+        if (host.state.money + md < 0 && md < 0) {
+          host.toast(`Saldo belum cukup ${formatRupiah(-md)}!`, 'warn');
+          return true;
+        }
+        resolved = true;
+        sp.completedDilemmas ??= [];
+        if (!sp.completedDilemmas.includes(card.id)) sp.completedDilemmas.push(card.id);
+        sp.recentDilemmas = [...(sp.recentDilemmas ?? []), card.id].slice(-3);
+        if (paysDebt) {
+          risk.loanBalance = 0;
+          risk.loanSource = 'none';
+          risk.loanInterestRate = 0;
+          risk.criticalDebtStartDay = null;
+        }
+        if (card.id === 'tukang_murah_vs_mahal' && opt === card.optionA) scheduleCheapRepairFailure(host.state);
         if (md !== 0) {
           host.state.money += md;
           if (md > 0) host.state.totalEarned += md;
@@ -430,8 +455,19 @@ function tryDilemmaCardDialog(host: DailyEventsHost, sp: ReturnType<typeof ensur
         metaHtml: withDifficultyNote(`<b>⚖️ ${card.title}</b>`, host.state),
         portrait: host.portraitForStreetNpc(card.speaker),
         choices: [
-          { label: card.optionA.label, sublabel: card.optionA.sublabel, tone: 'primary', onSelect: () => applyDil(card.optionA) },
-          { label: card.optionB.label, sublabel: card.optionB.sublabel, tone: 'success', onSelect: () => applyDil(card.optionB) },
+          { label: card.optionA.label, sublabel: card.id === 'utang_vs_renovasi' ? `${formatRupiah(risk.loanBalance)} · ${card.optionA.sublabel}` : card.optionA.sublabel, tone: 'primary', disabled: !canAfford(card.optionA), onSelect: () => applyDil(card.optionA) },
+          { label: card.optionB.label, sublabel: card.optionB.sublabel, tone: 'success', disabled: !canAfford(card.optionB), onSelect: () => applyDil(card.optionB) },
+          ...(!canAfford(card.optionA) && !canAfford(card.optionB) ? [{
+            label: 'Tunda keputusan',
+            sublabel: 'Saldo belum cukup untuk kedua pilihan.',
+            onSelect: () => {
+              if (resolved) return;
+              resolved = true;
+              sp.recentDilemmas = [...(sp.recentDilemmas ?? []), card.id].slice(-3);
+              host.syncAndSave();
+              host.closeModal();
+            },
+          }] : []),
         ],
       });
       return true;
