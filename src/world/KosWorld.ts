@@ -668,8 +668,10 @@ export class KosWorld {
   private mobileRoomLight: THREE.PointLight | null = null;
   private mobileBathLight: THREE.PointLight | null = null;
   private streetLight: THREE.PointLight;
-  /** Titik cahaya tiang lampu seberang jalan (diisi modul streetLamps). */
+  /** Titik cahaya lampu jalan di tengah aspal depan kos (diisi modul streetLamps). */
   private streetLamps: THREE.PointLight[] = [];
+  /** Material piringan pendar tanah lampu jalan (diisi modul streetLamps). */
+  private streetLampGlowMats: THREE.MeshBasicMaterial[] = [];
   private shadowDirty = true;
   private lastShadowSunX = -999;
   private lastShadowSunY = -999;
@@ -1768,6 +1770,7 @@ export class KosWorld {
       porchBulbMats: this.porchBulbMats,
       porchLights: this.porchLights,
       streetLamps: this.streetLamps,
+      streetLampGlowMats: this.streetLampGlowMats,
       nightLampHalos: this.nightLampHalos,
       isMobileGpu: this.isMobileGpu,
       cozyWindowMats: this.cozyWindowMats,
@@ -3920,6 +3923,7 @@ export class KosWorld {
       get porchLights() { return self.porchLights; },
       get streetLight() { return self.streetLight; },
       get streetLamps() { return self.streetLamps; },
+      get streetLampGlowMats() { return self.streetLampGlowMats; },
       get nightLampHalos() { return self.nightLampHalos; },
       get cozyWindowMats() { return self.cozyWindowMats; },
       get tvWindowMats() { return self.tvWindowMats; },
