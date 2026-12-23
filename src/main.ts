@@ -1500,7 +1500,7 @@ class JuraganKosGame {
   }
 
   private renderNotification(entry: NotificationEntry, nowMs: number) {
-    sfx.playNotification(entry.level);
+    sfx.playBell();
     if (isBannerLevel(entry.level)) {
       this.showNotificationBanner(entry, nowMs);
     } else {
@@ -7440,16 +7440,10 @@ class JuraganKosGame {
         this.controls.playerPos.set(11.4, 0, 6.25);
         this.controls.charFacingYaw = -Math.PI / 2;
         if (spawn === 'lake_top') {
-          if (this.marketEnteredFromWestGate) {
-            // Kembali dari gang kecil pasar lewat gapura barat → mendarat di depan gapura barat Lahan Kiri.
-            this.marketEnteredFromWestGate = false;
-            this.controls.playerPos.set(-10.6, 0, 7.8);
-            this.controls.charFacingYaw = Math.PI / 2;
-          } else {
-            // Mendarat di kebun bagian atas, menghadap danau.
-            this.controls.playerPos.set(-1.8, 0, -4.4);
-            this.controls.charFacingYaw = 0;
-          }
+          // Kembali dari gang kecil pasar lewat gapura barat -> mendarat di depan gapura barat Lahan Kiri.
+          this.marketEnteredFromWestGate = false;
+          this.controls.playerPos.set(-10.6, 0, 7.8);
+          this.controls.charFacingYaw = Math.PI / 2;
         }
         this.toast('🌱 Kebun & Danau KosKita — siap tanam & panen!', 'ok');
       } else if (target === 'market') {
