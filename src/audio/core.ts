@@ -38,7 +38,7 @@ export class AudioCore {
     master: 0.8,
     sfx: 0.85,
     bgm: 0.45,
-    ambience: 0.6,
+    ambience: 0.45,
   };
 
   constructor() {
