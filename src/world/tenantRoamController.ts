@@ -21,6 +21,7 @@ export interface TenantRoamState {
   bestDist?: number;
   stuckCount?: number;
   gestureCooldown?: number;
+  lastGesture?: string;
 }
 
 export interface TenantRoamRoomVisual {
@@ -146,15 +147,40 @@ function updateRoamIdleMode(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx:
     rig.setSitting(atBenchSeat);
     roam.timer -= dt;
     if (roam.mode === 'hangout') {
-      let diff = roam.faceYaw - rig.group.rotation.y;
+      let targetYaw = roam.faceYaw;
+      // F6-15: saat santai dekat penghuni lain, sesekali saling hadap untuk interaksi kecil.
+      let socialPeer: { x: number; z: number } | null = null;
+      for (let o = 0; o < host.rooms.length; o++) {
+        if (o === idx) continue;
+        const other = host.rooms[o];
+        if (!other.tenantRig?.group.visible || other.tenantRoam?.mode !== 'hangout') continue;
+        const ox = other.tenantRig.group.position.x;
+        const oz = other.tenantRig.group.position.z;
+        const d = Math.hypot(ox - pos.x, oz - pos.z);
+        if (d < 1.8 && d > 0.25) {
+          socialPeer = { x: ox, z: oz };
+          break;
+        }
+      }
+      if (socialPeer && !atBenchSeat) targetYaw = Math.atan2(socialPeer.x - pos.x, socialPeer.z - pos.z);
+      let diff = targetYaw - rig.group.rotation.y;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       rig.group.rotation.y += diff * Math.min(1, dt * 4);
       roam.gestureCooldown = Math.max(0, (roam.gestureCooldown ?? 3.5) - dt);
       if (roam.gestureCooldown === 0 && !isReducedMotionActive()) {
-        const waveTurn = ((state.day * 7 + idx * 3 + Math.floor(state.timeOfDay)) % 5) === 0;
-        rig.playGesture?.(atBenchSeat || !waveTurn ? 'nod' : 'wave', 1.25);
-        roam.gestureCooldown = 4.5;
+        // F6-13: variasi gestur, hindari pengulangan.
+        const options: readonly ('nod' | 'wave' | 'sip' | 'sweep')[] = atBenchSeat
+          ? ['nod', 'sip', 'nod']
+          : socialPeer
+            ? ['wave', 'nod', 'wave']
+            : ['nod', 'wave', 'sweep', 'nod'];
+        const last = roam.lastGesture;
+        const pool = options.filter((g) => g !== last);
+        const pick = (pool.length > 0 ? pool : options)[(state.day + idx + Math.floor(state.timeOfDay * 2)) % (pool.length > 0 ? pool.length : options.length)];
+        roam.lastGesture = pick;
+        rig.playGesture?.(pick, 1.25);
+        roam.gestureCooldown = 5.5 + (idx % 3) * 0.6;
       }
     }
     if (roam.timer <= 0) {
@@ -495,6 +521,7 @@ function pushLaneWaypoints(
 }
 
 function pickYardSpotForRoam(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx: number, pos: THREE.Vector3, state: GameState): [number, number, number] {
+    const badWeather = state.weather === 'rain' || state.weather === 'snow';
     const spots: [number, number, number][] = [
       [2.4, 0.3, Math.PI * 0.35],
       [2.8, 3.85, -Math.PI * 0.65],
@@ -504,11 +531,17 @@ function pickYardSpotForRoam(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx
     ];
     if (rv.floor === 1) {
       spots.push([rv.centerX + 0.65, -1.85, 0]);
+      // F6-15: teras/koridor depan kamar sendiri (interaksi lebih variatif, tidak cuma tengah halaman).
+      spots.push([rv.centerX, -2.1, Math.PI]);
+      spots.push([rv.centerX + (idx % 2 === 0 ? -0.9 : 0.9), -1.35, idx % 2 === 0 ? Math.PI * 0.2 : -Math.PI * 0.2]);
+    } else {
+      // Lantai 2: balkon/koridor depan kamar.
+      spots.push([rv.centerX + (idx % 2 === 0 ? 0.7 : -0.7), -2.25, 0]);
     }
     if (state.upgrades.dispenser_bersama) {
       spots.push([4.85, -2.55, Math.PI * 0.5]);
     }
-    if (state.upgrades.lahan_baru) {
+    if (state.upgrades.lahan_baru && !badWeather) {
       spots.push(
         [12.4, 4.45, Math.PI * 0.75],
         [13.6, 2.25, Math.PI * 0.45],
@@ -519,6 +552,12 @@ function pickYardSpotForRoam(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx
         spots.push([LAUNDRY_LOT.centerX - 1.65, LAUNDRY_LOT.doorZ + 1.2, Math.PI]);
       }
       spots.push([17.55, 2.75, Math.PI / 2]);
+    } else if (state.upgrades.lahan_baru && badWeather) {
+      // Cuaca buruk: tetap bisa nongkrong di teras laundry/blok B yang terlindung, bukan area terbuka jauh.
+      spots.push([11.8, -0.35, Math.PI * 0.5]);
+      if (state.sideBusiness === 'laundry') {
+        spots.push([LAUNDRY_LOT.centerX - 1.25, LAUNDRY_LOT.doorZ + 0.9, Math.PI]);
+      }
     }
 
     const takenCoords: [number, number][] = [];
