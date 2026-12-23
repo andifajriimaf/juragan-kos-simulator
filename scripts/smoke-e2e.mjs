@@ -542,7 +542,7 @@ async function run() {
     // → tur HUD. Lapisan mana pun bisa muncul lebih dulu (atau langsung selesai bila save lama),
     // jadi setiap tombol lewati/tekan ditekan bergantian sampai HUD halaman Kos benar-benar aktif.
     // Runner CI bisa lambat (SwiftShader): beri waktu longgar & simpan snapshot terakhir untuk diagnosis.
-    const introDeadline = Date.now() + 90_000;
+    const introDeadline = Date.now() + 150_000;
     let clickedStartWalk = false;
     let enteredGame = false;
     let lastIntroSnapshot = null;
@@ -556,7 +556,13 @@ async function run() {
           return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0;
         };
         return {
-          inGame: Boolean(document.getElementById('start-overlay')?.classList.contains('hidden') && document.getElementById('hud-day-val')?.textContent),
+          inGame: Boolean(document.getElementById('start-overlay')?.classList.contains('hidden')
+            && document.getElementById('hud-day-val')?.textContent
+            && !document.body.classList.contains('cutscene-locked')
+            && !document.body.classList.contains('hud-tour-active')
+            && document.getElementById('modal-backdrop')?.classList.contains('hidden')
+            && document.getElementById('rpg-dialogue-overlay')?.classList.contains('hidden')),
+          cutsceneLocked: document.body.classList.contains('cutscene-locked'),
           startWalk: vis('btn-start-intro-walk'),
           skipCin: vis('btn-skip-intro-cin'),
           skipPrologue: vis('btn-skip-prologue'),
@@ -596,14 +602,6 @@ async function run() {
       );
     }
     await sleep(800);
-
-    // Tutup dialog/modal pembuka bila sedang tampil agar HUD interaktif
-    await cdp.eval(`(() => {
-      const closeBtn = document.getElementById('modal-close');
-      if (closeBtn && !closeBtn.closest('.hidden')) closeBtn.click();
-      const rpgClose = document.getElementById('rpg-dialogue-close');
-      if (rpgClose && !rpgClose.closest('.hidden')) rpgClose.click();
-    })()`);
 
     // Pastikan kanvas 3D in-game juga render dengan baik (tidak hitam pekat)
     const inGameCanvas = await sampleCanvasNonBlack(cdp);
