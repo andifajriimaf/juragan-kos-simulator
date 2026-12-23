@@ -1,6 +1,7 @@
 import type { BankTransaction, GameState, StarterTraitId } from '../../types.ts';
 import { sfx } from '../../audio/index.ts';
 import { renderIntroLetterModalHtml } from '../modals/introLetterModal.ts';
+import { isReducedMotionActive } from '../settings/motionPref.ts';
 
 export interface IntroCutsceneHost {
   readonly state: GameState;
@@ -66,9 +67,7 @@ export function runIntroCutscene(host: IntroCutsceneHost): void {
     host.save();
     host.closeModal();
     host.setControlsEnabled(false);
-    playIntroMorningFade();
-    host.setPlayerWalking(true);
-    host.setIntroWalkActive(true);
+    const reducedMotion = isReducedMotionActive();
     const traitLabel =
       selectedTrait === 'ramah'
         ? 'Bakat Ramah (+0,15 Rating)'
@@ -89,12 +88,23 @@ export function runIntroCutscene(host: IntroCutsceneHost): void {
       host.showStoryPrologue();
     };
 
-    host.setIntroCinState(true, 0, () => {
+    if (reducedMotion) {
+      // Kurangi Animasi: tanpa tirai fajar, jalan otomatis, & sapuan kamera 3D.
+      host.setIntroWalkActive(false);
+      host.setPlayerWalking(false);
+      host.setPlayerZ(3.72);
       cinDone = true;
-      host.setIntroCinState(false, undefined, null);
-      removeSkipBtn();
-      if (pakRtArrived) openPrologueOnce();
-    });
+    } else {
+      playIntroMorningFade();
+      host.setPlayerWalking(true);
+      host.setIntroWalkActive(true);
+      host.setIntroCinState(true, 0, () => {
+        cinDone = true;
+        host.setIntroCinState(false, undefined, null);
+        removeSkipBtn();
+        if (pakRtArrived) openPrologueOnce();
+      });
+    }
 
     removeSkipBtn();
     const skipBtn = document.createElement('button');

@@ -72,10 +72,15 @@ test('jalan barat Lahan Kiri dibuka dengan gapura "← PASAR" dan menembus ke ga
   assert.match(walkthrough, /id: 'left_lot_west_to_market'/);
   assert.match(walkthrough, /minX: -13\.0,[\s\S]*?maxX: -11\.8,[\s\S]*?minZ: 5\.0,[\s\S]*?maxZ: 10\.6,/);
 
-  // Muncul di gang kecil pasar; saat pulang lewat gapura gang, kembali ke gapura barat Lahan Kiri.
+  // Muncul di gang kecil pasar; pulang lewat gang pasar selalu mendarat di depan gapura barat Lahan Kiri.
   assert.match(main, /spawn === 'market_gang_west'\)[\s\S]*?this\.controls\.playerPos\.set\(-10\.4, 0, -3\.2\)/);
   assert.match(main, /this\.marketEnteredFromWestGate = true;/);
-  assert.match(main, /if \(this\.marketEnteredFromWestGate\) \{[\s\S]*?this\.controls\.playerPos\.set\(-10\.6, 0, 7\.8\)/);
+  assert.match(
+    main,
+    /spawn === 'lake_top'\) \{[\s\S]*?this\.marketEnteredFromWestGate = false;[\s\S]*?this\.controls\.playerPos\.set\(-10\.6, 0, 7\.8\)/
+  );
+  // Gapura kecil di kebun bagian atas sudah dihapus: tidak ada lagi mendarat di kebun bagian atas.
+  assert.doesNotMatch(main, /playerPos\.set\(-1\.8, 0, -4\.4\)/);
   assert.match(main, /createPortalFloorMarker\(-12\.15, 0\.05, 9\.35, -Math\.PI \/ 2, 0x38bdf8\)/);
 });
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createInitialState } from '../src/game/save/saveState.ts';
+import { createInitialState, migrateSave } from '../src/game/save/saveState.ts';
 import type { GameState, RoomState, TenantData } from '../src/types.ts';
 import {
   MOOD_BROKEN_CONDITION,
@@ -210,4 +210,30 @@ test('6.5.2/6.5.7: sapaan memakai mood & tidak mengulang kalimat yang sama dua k
   room.tenant!.rentStatus = 'paid';
   room.lampBroken = true;
   assert.match(tenantGreeting(st, room, t, 300_000).text, /Lampu kamar/);
+});
+
+
+test('F6-12/13: sapaan profesi, sifat, waktu, dan cuaca bergilir lalu bertahan lintas save', () => {
+  const {st, room} = stateWithTenant({archetype: 'karyawan', trait: 'rapi', satisfaction: 95});
+  st.weather = 'rain';
+  st.timeOfDay = 16;
+  const spoken: string[] = [];
+  for (let i = 0; i < 6; i++) {
+    const greeting = tenantGreeting(st, room, room.tenant!, 300_000);
+    assert.ok(greeting.line);
+    assert.ok(!spoken.slice(-TENANT_LINE_MEMORY).includes(greeting.line));
+    spoken.push(greeting.line);
+    rememberTenantLine(st, greeting.lineKey, greeting.line);
+  }
+  assert.match(spoken.join(' '), /sore.*kerja/i);
+  assert.match(spoken.join(' '), /tetap rapi/i);
+  assert.match(spoken.join(' '), /hujan/i);
+  const loaded = migrateSave(JSON.stringify(st));
+  assert.ok(loaded);
+  const greeting = tenantGreeting(loaded, loaded.rooms[0], loaded.rooms[0].tenant!, 300_000);
+  assert.ok(!spoken.slice(-TENANT_LINE_MEMORY).includes(greeting.line));
+  loaded.rooms[0].tenant!.rentStatus = 'late';
+  const urgent = tenantGreeting(loaded, loaded.rooms[0], loaded.rooms[0].tenant!, 300_000);
+  assert.match(urgent.text, /nunggak/);
+  assert.equal(urgent.line, '');
 });

@@ -78,9 +78,11 @@ function reactToNewFacilities(host: TenantReactionHost, budget: number): Reactio
   const room = host.state.rooms[roomIndex];
   const tenant = room?.tenant;
   if (!tenant) return { sent: 0, changed: false };
-  sp.seenFacilityReactions = [...seen, ...fresh];
+  if (budget <= 0) return { sent: 0, changed: false };
   const text = buildFacilityReaction(id, tenant.name, host.state.day);
-  if (!text || budget <= 0) return { sent: 0, changed: true };
+  // Simpan hanya fasilitas yang diproses; fasilitas lain mendapat giliran berikutnya.
+  sp.seenFacilityReactions = [...seen, id];
+  if (!text) return { sent: 0, changed: true };
   host.pushWa(roomIndex, text);
   host.notify(`${tenant.name} (K.${room.id}) memuji fasilitas baru kosan.`);
   return { sent: 1, changed: true };
@@ -95,6 +97,13 @@ function reactToRoomDefects(host: TenantReactionHost, budget: number): ReactionP
   let sent = 0;
   let changed = false;
 
+  for (const room of st.rooms) {
+    if (!room.tenant && Object.hasOwn(memory, String(room.id))) {
+      delete memory[String(room.id)];
+      delete dayMap[reactionDayKey('room', room.id)];
+      changed = true;
+    }
+  }
   for (const roomIndex of occupiedRoomIndexes(st)) {
     const room = st.rooms[roomIndex];
     const tenant = room?.tenant;
@@ -102,12 +111,12 @@ function reactToRoomDefects(host: TenantReactionHost, budget: number): ReactionP
     const summary = describeRoomDefects(room, trashAtRoom(st.trashSpots, roomIndex));
     const previous = memory[String(room.id)] ?? '-';
     if (previous === summary.signature) continue;
-    memory[String(room.id)] = summary.signature;
-    changed = true;
-
     if (sent >= budget) continue;
     const key = reactionDayKey('room', room.id);
     if (dayMap[key] === st.day) continue;
+    // Jangan buang perubahan yang belum memperoleh giliran WA.
+    memory[String(room.id)] = summary.signature;
+    changed = true;
 
     const previousTokens = parseSignature(previous);
     const newTokens = summary.tokens.filter((token) => !previousTokens.includes(token));

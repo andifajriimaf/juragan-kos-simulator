@@ -20,8 +20,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import net from 'node:net';
 import { checkPhone } from './phone-e2e.mjs';
+import { resolveSmokeViewport } from './e2e-viewports.ts';
 
-const VIEWPORT = { width: 844, height: 390 };
+const viewportArg = process.argv.find((s) => s.startsWith('--viewport='))?.split('=')[1] ?? 'landscape';
+const VIEWPORT = resolveSmokeViewport(viewportArg);
 const SKIP_BUILD = process.argv.includes('--skip-build');
 const SAVE_KEY = 'juragan_kos_save_v1';
 
@@ -127,7 +129,8 @@ class CdpClient {
         const ok = await this.eval(`Boolean(${predicateExpr})`);
         if (ok) return;
       } catch (err) {
-        if (!String(err).includes('navigated or closed')) throw err;
+        // CDP may invalidate the execution context while the document is reloading.
+        if (!/navigated or closed|execution context was destroyed|cannot find context with specified id/i.test(String(err))) throw err;
       }
       await sleep(intervalMs);
     }
@@ -367,9 +370,13 @@ async function run() {
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: VIEWPORT.width,
       height: VIEWPORT.height,
-      deviceScaleFactor: 2,
-      mobile: true,
-      screenOrientation: { type: 'landscapePrimary', angle: 90 },
+      deviceScaleFactor: VIEWPORT.deviceScaleFactor,
+      mobile: VIEWPORT.mobile,
+      screenOrientation: VIEWPORT.screenOrientation,
+    });
+    await cdp.send('Emulation.setTouchEmulationEnabled', {
+      enabled: VIEWPORT.mobile,
+      ...(VIEWPORT.mobile ? { maxTouchPoints: 5 } : {}),
     });
 
     cdp.on('Runtime.exceptionThrown', (params) => {
@@ -390,7 +397,7 @@ async function run() {
       return;
     }
     if (process.argv.includes('--phone-only')) {
-      await checkPhone(cdp);
+      await checkPhone(cdp, { includeDesktop: viewportArg === 'desktop' });
       if (pageErrors.length || consoleErrors.length) throw new Error('Error browser saat tes HP');
       return;
     }
@@ -516,9 +523,11 @@ async function run() {
     // Alur intro Hari 1 berlapis: surat wasiat → jalan masuk gerbang → cutscene → dialog prolog
     // → tur HUD. Lapisan mana pun bisa muncul lebih dulu (atau langsung selesai bila save lama),
     // jadi setiap tombol lewati/tekan ditekan bergantian sampai HUD halaman Kos benar-benar aktif.
-    const introDeadline = Date.now() + 45_000;
+    // Runner CI bisa lambat (SwiftShader): beri waktu longgar & simpan snapshot terakhir untuk diagnosis.
+    const introDeadline = Date.now() + 90_000;
     let clickedStartWalk = false;
     let enteredGame = false;
+    let lastIntroSnapshot = null;
     while (Date.now() < introDeadline) {
       const snapshot = await cdp.eval(`(() => {
         const vis = (id) => {
@@ -535,8 +544,12 @@ async function run() {
           skipPrologue: vis('btn-skip-prologue'),
           skipGuide: vis('btn-onboarding-guide-skip'),
           closeDialogue: vis('rpg-dialogue-close'),
+          hudTourSkip: vis('hud-tour-skip'),
+          modalTitle: document.getElementById('modal-title')?.textContent || '',
+          modalOpen: !document.getElementById('modal-backdrop')?.classList.contains('hidden'),
         };
       })()`);
+      lastIntroSnapshot = snapshot;
       const press = async (id) => {
         await cdp.eval(`(() => { const el = document.getElementById(${JSON.stringify(id)}); if (el) el.click(); })()`);
       };
@@ -551,6 +564,8 @@ async function run() {
         await press('btn-onboarding-guide-skip');
       } else if (snapshot.closeDialogue) {
         await press('rpg-dialogue-close');
+      } else if (snapshot.hudTourSkip) {
+        await press('hud-tour-skip');
       } else if (snapshot.inGame) {
         enteredGame = true;
         break;
@@ -558,7 +573,9 @@ async function run() {
       await sleep(200);
     }
     if (!enteredGame) {
-      throw new Error('Timeout menunggu masuk halaman Kos utama setelah alur intro Hari 1.');
+      throw new Error(
+        `Timeout menunggu masuk halaman Kos utama setelah alur intro Hari 1 (snapshot terakhir: ${JSON.stringify(lastIntroSnapshot)}).`
+      );
     }
     await sleep(800);
 
@@ -737,13 +754,35 @@ async function run() {
       throw new Error(`Gagal menyiapkan save perwakilan: ${JSON.stringify(expectedSave)}`);
     }
 
-    // Muat ulang halaman: save lengkap harus terbaca utuh & tombol Lanjutkan Main muncul.
+    // Muat ulang sungguhan. Jangan menganggap DOM halaman sebelumnya sebagai hasil reload.
+    // SwiftShader CI terutama desktop dapat butuh lebih dari 30 detik untuk boot ulang.
+    const previousTimeOrigin = await cdp.eval('performance.timeOrigin');
     await cdp.reload();
     await cdp.waitFor(
-      `(() => { const el = document.getElementById('btn-play'); const lbl = document.getElementById('title-play-lbl')?.textContent || ''; return Boolean(document.querySelector('#game-container canvas')) && el && !el.closest('.hidden') && /Lanjutkan/i.test(lbl); })()`,
-      'Layar Judul dengan tombol Lanjutkan Main',
-      30_000
+      `performance.timeOrigin !== ${JSON.stringify(previousTimeOrigin)} && !window.__e2eKeepInjectedSave`,
+      'dokumen baru setelah reload',
+      60_000
     );
+    await cdp.waitFor(
+      `(() => {
+        const el = document.getElementById('btn-play');
+        return document.body.classList.contains('on-title-screen')
+          && Boolean(document.querySelector('#game-container canvas'))
+          && el && !el.closest('.hidden');
+      })()`,
+      'boot layar judul setelah reload',
+      90_000
+    );
+    // Boot berhasil bukan berarti save berhasil; pertahankan pemeriksaan Lanjutkan Main.
+    const resumeTitle = await cdp.eval(`({
+      label: document.getElementById('title-play-lbl')?.textContent || '',
+      details: document.getElementById('title-play-sub')?.textContent || '',
+      isContinue: document.getElementById('btn-play')?.classList.contains('is-continue')
+    })`);
+    if (!resumeTitle.isContinue || !/Lanjutkan/i.test(resumeTitle.label)) {
+      throw new Error('Save tidak dikenali setelah boot ulang: ' + JSON.stringify(resumeTitle));
+    }
+    console.log('      ✓ Boot ulang selesai; ' + resumeTitle.details);
     const savedAfter = await cdp.eval(`(() => {
       const raw = localStorage.getItem(${JSON.stringify(SAVE_KEY)});
       if (!raw) return null;
@@ -789,7 +828,7 @@ async function run() {
     // Lanjutkan Main: save harus benar-benar dimuat ke gameplay & tampil di HUD.
     const moneyDigits = String(expectedSave.money).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     await cdp.click('#btn-play', 'Lanjutkan Main');
-    const loadDeadline = Date.now() + 25_000;
+    const loadDeadline = Date.now() + 60_000;
     let enteredLoadedGame = false;
     while (Date.now() < loadDeadline) {
       const snap = await cdp.eval(`(() => {
@@ -896,7 +935,7 @@ async function run() {
     console.log(`      ✓ Lanjut Main masuk gameplay (${hudAfter.dayText}, ${hudAfter.moneyText}, kamar ${hudAfter.roomsText}, ${hudAfter.zoneText}) & HP memuat penghuni/tunggakan, Bab 2, fokus, Laundry`);
 
     await waitForAssets();
-    await checkPhone(cdp);
+    await checkPhone(cdp, { includeDesktop: viewportArg === 'desktop' });
 
     // --- FINAL GATE: 0 pageerror & 0 console.error ---
     if (pageErrors.length > 0) {
@@ -910,7 +949,28 @@ async function run() {
   } catch (err) {
     if (cdp) {
       try {
-        const diag = await cdp.eval(`({ url: location.href, modalTitle: document.getElementById('modal-title')?.textContent, modalBody: (document.getElementById('modal-body')?.textContent || '').slice(0, 200), toast: document.getElementById('toast-container')?.textContent?.slice(0, 200) })`);
+        const diag = await cdp.eval(`(() => {
+          let save;
+          try {
+            const raw = localStorage.getItem(${JSON.stringify(SAVE_KEY)});
+            const parsed = raw ? JSON.parse(raw) : null;
+            const st = typeof parsed?.state === 'string' ? JSON.parse(parsed.state) : parsed;
+            save = st ? { day: st.day, kosName: st.kosName, money: st.money } : null;
+          } catch { save = 'invalid JSON'; }
+          return {
+            url: location.href, readyState: document.readyState,
+            timeOrigin: performance.timeOrigin,
+            stillOldDocument: Boolean(window.__e2eKeepInjectedSave),
+            canvas: Boolean(document.querySelector('#game-container canvas')),
+            titleVisible: !document.getElementById('start-overlay')?.classList.contains('hidden'),
+            playLabel: document.getElementById('title-play-lbl')?.textContent,
+            titleDetails: document.getElementById('title-play-sub')?.textContent,
+            save,
+            modalTitle: document.getElementById('modal-title')?.textContent,
+            modalBody: (document.getElementById('modal-body')?.textContent || '').slice(0, 200),
+            toast: document.getElementById('toast-container')?.textContent?.slice(0, 200),
+          };
+        })()`);
         console.error('DOM diagnostics:', diag);
       } catch {
         // ignore diagnostic errors

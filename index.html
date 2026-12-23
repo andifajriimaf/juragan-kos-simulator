@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#ea580c" />
-  <link rel="manifest" href="./manifest.json" />
+  <link rel="manifest" href="./manifest.json" crossorigin="use-credentials" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=4" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=4" />
   <title>KosKita Simulator: Kelola Kos &amp; Laundry</title>
@@ -64,7 +64,10 @@
       window.__introStartedAt = performance.now();
       var ov = document.getElementById('intro-overlay');
       var mediaBox = document.getElementById('intro-babyze-media');
-      var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var reducedOS = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var reducedPref = false;
+      try { reducedPref = localStorage.getItem('juragan_kos_reduce_motion_v1') === 'reduce'; } catch (e) {}
+      var reduced = reducedOS || reducedPref;
       if (reduced && ov) {
         ov.classList.remove('show');
         ov.style.display = 'none';

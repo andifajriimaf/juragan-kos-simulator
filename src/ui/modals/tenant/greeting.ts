@@ -15,7 +15,6 @@ import { getTenantNegotiationInsight } from '../../../game/tenant/tenantSocialAu
 import {
   describeTenantMoodLine,
   resolveTenantMoodForRoom,
-  tenantMoodLines,
 } from '../../../game/tenant/tenantMood.ts';
 import {
   getRecentTenantLines,
@@ -23,6 +22,7 @@ import {
   tenantLineMemoryKey,
   tenantLineSeed,
 } from '../../../game/tenant/tenantDialogueRotation.ts';
+import { contextualTenantLines } from '../../../game/tenant/tenantGreetingContext.ts';
 import type { Tenant } from './context.ts';
 
 const DECISION_REPLIES: Partial<Record<import('../../../game/tenant/tenantLoyalty.ts').TenantDecisionKind, string>> = {
@@ -71,10 +71,10 @@ export function tenantGreeting(
   const recent = memory.lastDay !== null && st.day >= memory.lastDay && st.day - memory.lastDay < 3;
   const reply = recent && memory.lastKind ? DECISION_REPLIES[memory.lastKind] : undefined;
   // 6.5.2 & 6.5.7: suasana hati dari kondisi nyata + kalimat yang tidak berulang.
-  const mood = resolveTenantMoodForRoom(st, Math.max(0, st.rooms.indexOf(room)));
+  const mood = resolveTenantMoodForRoom(st, Math.max(0, st.rooms.findIndex((candidate) => candidate.id === room.id)));
   const lineKey = tenantLineMemoryKey(room.id, t.name);
   const moodLine = pickRotatingLine(
-    tenantMoodLines(mood.mood.id),
+    contextualTenantLines(t, mood.mood, st.timeOfDay ?? 8, st.weather),
     tenantLineSeed(t.name, st.day, st.timeOfDay ?? 8),
     getRecentTenantLines(st, lineKey)
   );
@@ -91,8 +91,6 @@ export function tenantGreeting(
     text = '"Lampu kamar saya putus nih Juragan, gelap banget."';
   } else if (reply) {
     text = '“' + reply + '”';
-  } else if (t.matchScore > 0 && mood.mood.tone === 'positif') {
-    text = '"Suka banget sama kamar & dekorasinya Juragan, betah deh!"';
   } else {
     text = '“' + moodLine + '”';
   }
@@ -124,5 +122,5 @@ export function tenantGreeting(
       metaHtml += `<br/><span style="font-size:10px;color:#5eead4;">${nego.line}</span>`;
     }
   }
-  return { text, metaHtml, lineKey, line: moodLine };
+  return { text, metaHtml, lineKey, line: text === "“" + moodLine + "”" ? moodLine : "" };
 }

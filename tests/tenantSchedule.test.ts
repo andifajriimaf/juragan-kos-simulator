@@ -86,3 +86,19 @@ test('outdoor yard tenants return to in_room at 20:30 so the yard stays quiet at
     assert.equal(r.tenant?.activity, 'in_room');
   }
 });
+
+test('F6-14: hujan dan salju menahan kegiatan halaman tanpa membatalkan jadwal kerja', () => {
+  for (const weather of ['rain', 'snow'] as const) {
+    for (const hour of [8, 12, 17, 19]) {
+      const dry = mockScheduleState(hour, ['Sari','Rina','Budi','Dina','Fajar','Laras']);
+      const wet = { ...structuredClone(dry), weather };
+      updateTenantActivities(dry);
+      updateTenantActivities(wet);
+      for (let i = 0; i < wet.rooms.length; i++) {
+        const activity = wet.rooms[i].tenant?.activity;
+        assert.ok(activity !== 'garden_bench' && activity !== 'chatting_yard' && activity !== 'shopping_kios');
+        if (dry.rooms[i].tenant?.activity === 'out') assert.equal(activity, 'out');
+      }
+    }
+  }
+});

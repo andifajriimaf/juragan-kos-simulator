@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createInitialState } from '../src/game/save/saveState.ts';
+import { createInitialState, migrateSave } from '../src/game/save/saveState.ts';
 import type { GameState, RoomState, TenantData } from '../src/types.ts';
 import {
   activeTrashCount,
@@ -117,10 +117,7 @@ test('6.5.3: fasilitas baru terdeteksi sekali lalu reaksi penghuni dikirim lewat
 });
 
 test('6.5.3: fasilitas yang dipasang saat belum ada penghuni dicatat tanpa WA palsu', () => {
-  const st = createInitialState('normal');
-  st.rooms.forEach((room) => {
-    room.tenant = null;
-  });
+  const st = stateWith([]);
   st.upgrades.taman_mewah = true;
   const { host, log } = makeHost(st);
   tickTenantReactions(host);
@@ -176,7 +173,7 @@ test('6.5.4: penghuni mengeluh saat masalah baru muncul & berterima kasih saat b
   assert.equal(buildDefectGripe([], 'Sari', 3), null);
   assert.equal(buildDefectThanks([], 'Sari', 3), null);
   assert.equal(buildCleanlinessGripe(2, 'Sari', 3), null);
-  assert.match(buildCleanlinessGripe(3, 'Sari', 3) ?? '', /sampah halaman|halaman kosan/i);
+  assert.match(buildCleanlinessGripe(3, 'Sari', 3) ?? '', /sampah.*halaman|halaman.*sampah|halaman kosan/i);
 });
 
 test('6.5.4: keluhan hanya sekali per kamar per hari, ucapan syukur muncul saat diperbaiki', () => {
@@ -233,4 +230,43 @@ test('6.5.3/6.5.4: reaksi aman untuk save lama tanpa StoryProgress & tanpa kamar
   assert.doesNotThrow(() => tickTenantReactions(host));
   assert.equal(log.wa.length, 0);
   assert.equal(log.saves, 0, 'tanpa reaksi tidak perlu menyimpan');
+});
+
+
+test('F6-19: reaksi yang tertunda karena batas tick tetap dikirim pada tick selanjutnya', () => {
+  const st = stateWith(['Sari', 'Budi', 'Rina']);
+  for (const room of st.rooms) room.lampBroken = true;
+  st.upgrades.wifi_pro = true;
+  st.upgrades.lift = true;
+  const { host, log } = makeHost(st);
+  tickTenantReactions(host);
+  assert.equal(log.wa.length, MAX_REACTIONS_PER_TICK);
+  tickTenantReactions(host);
+  tickTenantReactions(host);
+  assert.equal(log.wa.length, 5);
+  assert.equal(log.wa.filter(entry => /lampu/i.test(entry.text)).length, 3);
+  tickTenantReactions(host);
+  assert.equal(log.wa.length, 5);
+});
+
+test('F6-19: save lama tidak memicu pujian palsu dan memori rusak dibersihkan', () => {
+  const st = stateWith(['Sari']);
+  st.upgrades.wifi_pro = true;
+  st.story = undefined;
+  const loaded = migrateSave(JSON.stringify(st));
+  assert.ok(loaded);
+  assert.deepEqual(loaded.story?.seenFacilityReactions, ['wifi_pro']);
+  const {host, log} = makeHost(loaded);
+  tickTenantReactions(host);
+  assert.equal(log.wa.length, 0);
+  const bad = JSON.parse(JSON.stringify(loaded));
+  bad.story.recentTenantLines = {'r101:sari': ['lama', 7, 'baru'], 'r999:bekas': ['hapus']};
+  bad.story.roomDefectSignatures = {'101': 99, '999': 'lampu'};
+  bad.story.tenantReactionDayByKey = {'room:101': 9999, yard: 2};
+  const sanitized = migrateSave(JSON.stringify(bad));
+  assert.ok(sanitized);
+  assert.deepEqual(sanitized.story?.recentTenantLines, {'r101:sari': ['lama', 'baru']});
+  assert.deepEqual(sanitized.story?.roomDefectSignatures, {});
+  assert.deepEqual(sanitized.story?.tenantReactionDayByKey, {yard: 2});
+  assert.doesNotThrow(() => tickTenantReactions(makeHost(sanitized).host));
 });

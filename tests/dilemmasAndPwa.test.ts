@@ -34,3 +34,10 @@ test('manifest PWA siap APK (standalone landscape + ikon 192 & 512)', () => {
   assert.ok(sizes.has('192x192'));
   assert.ok(sizes.has('512x512'));
 });
+
+test('manifest PWA mengirim kredensial pada preview Vercel yang dilindungi SSO', () => {
+  const html = fs.readFileSync('index.html', 'utf8');
+  const manifestLink = html.match(/<link\b[^>]*\brel="manifest"[^>]*>/i)?.[0] ?? '';
+  assert.match(manifestLink, /\bhref="\.\/manifest\.json"/i);
+  assert.match(manifestLink, /\bcrossorigin="use-credentials"/i);
+});

@@ -38,12 +38,16 @@ export function pickRotatingLine(
   recent: readonly string[] = []
 ): string {
   if (lines.length === 0) return '';
-  const start = Math.abs(Math.floor(seed)) % lines.length;
+  const lastIndex = recent.length ? lines.indexOf(recent[recent.length - 1]) : -1;
+  // Start after the last spoken line; a fixed seed with short memory otherwise
+  // cycles through only the first four lines and starves later contextual lines.
+  const start = lastIndex >= 0 ? (lastIndex + 1) % lines.length : Math.abs(Math.floor(seed)) % lines.length;
   for (let i = 0; i < lines.length; i++) {
     const candidate = lines[(start + i) % lines.length];
     if (!recent.includes(candidate)) return candidate;
   }
-  return lines[start];
+  // Jika seluruh pool pernah muncul, pilih yang paling lama dipakai.
+  return recent.find((line) => lines.includes(line)) ?? lines[start];
 }
 
 /** Benih rotasi dari nama penghuni, hari, dan jam (dibulatkan per 30 menit). */
@@ -57,7 +61,9 @@ export function rememberTenantLine(state: GameState, key: string, line: string):
   if (!line) return;
   const sp = ensureStoryProgress(state);
   const store = (sp.recentTenantLines ??= {});
-  const memory = store[key] ?? [];
+  const active = new Set(state.rooms.flatMap(room => room.tenant ? [tenantLineMemoryKey(room.id, room.tenant.name)] : []));
+  for (const k of Object.keys(store)) if (!active.has(k) && k !== key) delete store[k];
+  const memory = Array.isArray(store[key]) ? store[key] : [];
   const next = memory.filter((entry) => entry !== line);
   next.push(line);
   while (next.length > TENANT_LINE_MEMORY) next.shift();

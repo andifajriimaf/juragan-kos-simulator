@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import capacitorConfig from '../capacitor.config.ts';
 import {
   handleAndroidBackButton,
@@ -172,4 +174,13 @@ test('initCapacitorLifecycle (native): lock landscape, auto-pause/mute backgroun
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(titleMock.calls.includes('flushSaveNow'), false);
   await titleHandle.dispose();
+});
+
+test('F6-06: dispose() membersihkan timer indikator autosave', () => {
+  const mainSrc = readFileSync(resolve('src/main.ts'), 'utf8');
+  const disposeStart = mainSrc.indexOf('public dispose(): void');
+  assert.ok(disposeStart !== -1);
+  const disposeBlock = mainSrc.slice(disposeStart, disposeStart + 900);
+  assert.ok(disposeBlock.includes('window.clearTimeout(this.autosaveDotTimer)'));
+  assert.ok(disposeBlock.includes('this.autosaveDotTimer = null'));
 });
