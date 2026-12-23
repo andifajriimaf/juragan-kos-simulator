@@ -2,20 +2,14 @@
 // dan getaran haptik opsional (navigator.vibrate) mengikuti setelan Pengaturan (getHapticsEnabled).
 
 import { getHapticsEnabled } from '../settings/touchControlsPref.ts';
-import { getMotionPreference, resolveReducedMotion } from '../settings/motionPref.ts';
+import { isReducedMotionActive } from '../settings/motionPref.ts';
 
 export type ActionJuiceTone = 'money' | 'item' | 'harvest' | 'fish';
 
 const MAX_ACTIVE_FLOATS = 4;
 
 export function isActionJuiceReducedMotion(storage?: Pick<Storage, 'getItem'>): boolean {
-  const pref = getMotionPreference(storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined));
-  const osReduced =
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const bodyReduced = typeof document !== 'undefined' && document.body?.classList.contains('reduce-motion');
-  return Boolean(bodyReduced) || resolveReducedMotion(pref, osReduced);
+  return isReducedMotionActive(storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined));
 }
 
 /** Getaran haptik singkat (default 15ms) bila fitur Haptik aktif di Pengaturan & didukung perangkat. */
@@ -27,6 +21,15 @@ export function triggerActionHaptic(durationMs = 15, storage?: Storage): boolean
   } catch {
     return false;
   }
+}
+
+const floatTimers = new WeakMap<Element, number>();
+
+function removeFloat(badge: Element): void {
+  const tid = floatTimers.get(badge);
+  if (tid !== undefined) window.clearTimeout(tid);
+  floatTimers.delete(badge);
+  badge.remove();
 }
 
 let floatContainer: HTMLDivElement | null = null;
@@ -48,16 +51,14 @@ export function spawnFloatingActionText(text: string, tone: ActionJuiceTone = 'm
   const host = ensureFloatContainer();
   if (!host) return;
   while (host.childElementCount >= MAX_ACTIVE_FLOATS && host.firstElementChild) {
-    host.firstElementChild.remove();
+    removeFloat(host.firstElementChild);
   }
   const reduced = isActionJuiceReducedMotion();
   const badge = document.createElement('div');
   badge.className = reduced ? `action-juice-float tone-${tone} reduced-motion` : `action-juice-float tone-${tone}`;
   badge.textContent = text;
   host.appendChild(badge);
-  window.setTimeout(() => {
-    badge.remove();
-  }, reduced ? 650 : 1150);
+  floatTimers.set(badge, window.setTimeout(() => removeFloat(badge), reduced ? 650 : 1150));
 }
 
 export interface ActionJuiceOptions {

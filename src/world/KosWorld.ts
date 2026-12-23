@@ -1142,7 +1142,7 @@ export class KosWorld {
    * + smooth rise + golden completion sparkles) for any of the 6 major expansions, and return
    * the cinematic camera orbit focus preset.
    */
-  public playConstructionAnimation(kind: ConstructionKind): ConstructionCameraTarget {
+  public playConstructionAnimation(kind: ConstructionKind, durationSec?: number): ConstructionCameraTarget {
     return triggerConstructionAnimation(
       {
         scene: this.scene,
@@ -1162,7 +1162,8 @@ export class KosWorld {
         sideBusinessGroup: this.sideBusinessGroup,
         blockBGroup: this.blockBGroup,
       },
-      kind
+      kind,
+      durationSec
     );
   }
 

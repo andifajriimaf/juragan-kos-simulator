@@ -1822,6 +1822,16 @@ body.auto-landscape-rotated .title-btn-reset {
 .btn-primary:hover {
   background: #c2410c;
 }
+.btn-primary:active,
+.btn-secondary:active,
+.btn-success:active,
+.btn-danger:active,
+.modal-touch-btn:active,
+.shop-btn:active,
+.btn-back:active {
+  transform: scale(0.97);
+  filter: brightness(0.96);
+}
 
 .btn-secondary {
   background: #f5f5f4;
@@ -4018,11 +4028,36 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
 .phone-device.phone-rot-to-port {
   animation: phoneRotateToPortrait 0.36s cubic-bezier(0.22, 1, 0.36, 1);
 }
+.phone-device.phone-closing {
+  animation: phoneCloseOut 0.14s ease-in forwards;
+}
+@keyframes phoneCloseOut {
+  from { opacity: 1; transform: scale(1) translateY(0); }
+  to { opacity: 0; transform: scale(0.97) translateY(10px); }
+}
+.phone-tab-enter {
+  animation: phoneTabFade 0.16s ease-out;
+}
+@keyframes phoneTabFade {
+  from { opacity: 0.45; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 body.reduce-motion .phone-device,
 body.reduce-motion .phone-device.phone-rot-to-land,
-body.reduce-motion .phone-device.phone-rot-to-port {
+body.reduce-motion .phone-device.phone-rot-to-port,
+body.reduce-motion .phone-device.phone-closing,
+body.reduce-motion .phone-tab-enter {
   transition: none !important;
   animation: none !important;
+}
+body.reduce-motion .btn-primary:active,
+body.reduce-motion .btn-secondary:active,
+body.reduce-motion .btn-success:active,
+body.reduce-motion .btn-danger:active,
+body.reduce-motion .modal-touch-btn:active,
+body.reduce-motion .shop-btn:active,
+body.reduce-motion .btn-back:active {
+  transform: none !important;
 }
 .phone-device.phone-landscape .shop-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -10029,8 +10064,19 @@ body.text-scale-besar #phone-screen-body .phone-empty { line-height: 1.38; }
   35% { transform: scale(1.14); box-shadow: 0 0 14px rgba(250, 204, 21, 0.85); }
   100% { transform: scale(1); }
 }
+.hud-money-pulse-gain,
+.hud-money-pulse-loss {
+  animation: hudMoneyPulse 0.42s ease-out;
+}
+@keyframes hudMoneyPulse {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
 body.reduce-motion .hud-float-delta,
-body.reduce-motion .hud-level-pop {
+body.reduce-motion .hud-level-pop,
+body.reduce-motion .hud-money-pulse-gain,
+body.reduce-motion .hud-money-pulse-loss {
   animation-duration: 0.01ms !important;
 }
 

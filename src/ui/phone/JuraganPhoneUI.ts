@@ -270,6 +270,17 @@ export class JuraganPhoneUI {
 
   public close(force = false) {
     if (!force && this.isTourLocked()) return;
+    const dev = this.deviceEl;
+    const reduced = typeof document !== 'undefined' && document.body.classList.contains('reduce-motion');
+    if (dev && !reduced) {
+      dev.classList.add('phone-closing');
+      window.setTimeout(() => {
+        dev.classList.remove('phone-closing');
+        this.overlay.classList.add('hidden');
+        this.cb.onClose();
+      }, 140);
+      return;
+    }
     this.overlay.classList.add('hidden');
     this.cb.onClose();
   }
@@ -349,6 +360,12 @@ export class JuraganPhoneUI {
     }
 
     visitApp(st, this.activeTab);
+    const tabChanged = !sameView && this.lastRenderKey !== null;
+    if (tabChanged && typeof document !== 'undefined' && !document.body.classList.contains('reduce-motion')) {
+      this.screenEl.classList.remove('phone-tab-enter');
+      void this.screenEl.offsetWidth;
+      this.screenEl.classList.add('phone-tab-enter');
+    }
     try {
     if (this.activeTab === 'usaha') {
       this.screenEl.innerHTML = renderBusiness(st);

@@ -4,6 +4,7 @@ import type { AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
 import { computeSideDetour, findFreeBenchSeat, getYardBenchSeats, isBenchSeatTaken } from './tenantRoam.ts';
 import { LAUNDRY_LOT } from './laundryBounds.ts';
 import { getSkybridgeJunctionWaypoint, getStairwayUpWaypoints, isInStairwayCorridor } from './tenantWaypoints.ts';
+import { isReducedMotionActive } from '../ui/settings/motionPref.ts';
 
 export interface TenantRoamState {
   mode: 'hangout' | 'walking_to_room' | 'in_room_brief' | 'walking_out_gate' | 'away_outside' | 'returning_yard';
@@ -19,6 +20,7 @@ export interface TenantRoamState {
   totalStuckSec?: number;
   bestDist?: number;
   stuckCount?: number;
+  gestureCooldown?: number;
 }
 
 export interface TenantRoamRoomVisual {
@@ -148,8 +150,11 @@ function updateRoamIdleMode(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx:
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       rig.group.rotation.y += diff * Math.min(1, dt * 4);
-      if (Math.random() < dt * 0.22) {
-        rig.playGesture?.(atBenchSeat ? 'nod' : Math.random() < 0.55 ? 'nod' : 'wave', 1.25);
+      roam.gestureCooldown = Math.max(0, (roam.gestureCooldown ?? 3.5) - dt);
+      if (roam.gestureCooldown === 0 && !isReducedMotionActive()) {
+        const waveTurn = ((state.day * 7 + idx * 3 + Math.floor(state.timeOfDay)) % 5) === 0;
+        rig.playGesture?.(atBenchSeat || !waveTurn ? 'nod' : 'wave', 1.25);
+        roam.gestureCooldown = 4.5;
       }
     }
     if (roam.timer <= 0) {

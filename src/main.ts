@@ -3503,6 +3503,11 @@ class JuraganKosGame {
     openRoomsModal(this, focusRoomId);
   }
 
+  /** Kilau 3D singkat di kamar saat furnitur baru terpasang. */
+  playRoomInstallFx(roomIndex: number): void {
+    this.world.spawnRoomFeedback(roomIndex, 'sparkle');
+  }
+
 
   private openProspectiveModal(stage: 'chat' | 'rooms' = 'chat', rentMultiplier = 1.0) {
     // Tutorial penghuni pertama: wawancara dimulai → lanjut ke langkah penempatan kamar.

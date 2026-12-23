@@ -93,11 +93,13 @@ function syncWifiLedVisual(host: VisitorsAndTrashSyncHost, state: GameState): vo
   }
 }
 
+const activeTrashIds = new Set<string>();
+
 function syncTrashVisuals(host: VisitorsAndTrashSyncHost, state: GameState): void {
-  const activeIds = new Set<string>();
+  activeTrashIds.clear();
   for (const spot of state.trashSpots) {
     if (!spot.active) continue;
-    activeIds.add(spot.id);
+    activeTrashIds.add(spot.id);
     if (!host.trashMeshes.has(spot.id)) {
       const tg = new THREE.Group();
       const trashRoom = spot.roomIndex !== null ? state.rooms[spot.roomIndex] : null;
@@ -127,7 +129,7 @@ function syncTrashVisuals(host: VisitorsAndTrashSyncHost, state: GameState): voi
     }
   }
   for (const [id, group] of host.trashMeshes.entries()) {
-    if (!activeIds.has(id)) {
+    if (!activeTrashIds.has(id)) {
       host.removeInteractable(group);
       removeAndDispose(host.scene, group);
       host.trashMeshes.delete(id);

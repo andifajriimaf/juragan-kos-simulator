@@ -34,6 +34,7 @@ export interface RoomsActionHost {
   adjustTenantSatisfaction(t: NonNullable<RoomState['tenant']>, delta: number): void;
   clampRating(delta: number): void;
   syncAndSave(): void;
+  playRoomInstallFx?(roomIndex: number): void;
 }
 
 /** Bagian `JuraganKosGame` yang dipakai modal status kamar. */
@@ -445,6 +446,7 @@ export function installFurnitureStockAction(host: RoomsActionHost, rIdx: number,
     const item = FURNITURE_CATALOG.find((c) => c.id === ft)!;
     host.clampRating(item.ratingBonus);
     sfx.playPlace();
+    host.playRoomInstallFx?.(rIdx);
     const rentRes = applyRoomUpgradeRentAdjustment(st, rIdx, item.name, { furnitureId: ft });
     host.toast(rentRes.toastText ?? `${item.name} terpasang di Kamar ${room.id}!`);
     host.syncAndSave();
@@ -480,6 +482,7 @@ export function repairRoomFurnitureAction(host: RoomsActionHost, rIdx: number, f
   if (room.cheapRepairRiskUntilDay) delete room.cheapRepairRiskUntilDay[ft];
   if (room.tenant) host.adjustTenantSatisfaction(room.tenant, 6);
   sfx.playPlace();
+  host.playRoomInstallFx?.(rIdx);
   host.toast(`${cat?.name ?? ft} di Kamar ${room.id} berhasil diservis (100%)!`);
   host.syncAndSave();
 }
@@ -499,6 +502,7 @@ export function fixRoomLampAction(host: RoomsActionHost, rIdx: number): void {
   room.lampBroken = false;
   if (room.tenant) host.adjustTenantSatisfaction(room.tenant, 6);
   sfx.playPlace();
+  host.playRoomInstallFx?.(rIdx);
   host.toast(`Lampu Kamar ${room.id} sudah diganti & menyala normal!`);
   host.syncAndSave();
 }
@@ -545,6 +549,9 @@ export function bulkInstallRoomStockAction(host: RoomsActionHost): void {
     return;
   }
   sfx.playPlace();
+  for (let i = 0; i < Math.min(6, plan.steps.length); i++) {
+    host.playRoomInstallFx?.(plan.steps[i].roomIndex);
+  }
   host.toast(`🛠️ ${installed} stok furnitur terpasang ke ${plan.roomsTouched} kamar sekaligus!`);
   host.syncAndSave();
 }

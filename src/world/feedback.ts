@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { FeedbackBurstKind } from './KosWorld.ts';
+import { isReducedMotionActive } from '../ui/settings/motionPref.ts';
 
 interface FeedbackParticle {
   mesh: THREE.Mesh;
@@ -55,6 +56,7 @@ export class FeedbackSystem {
   }
 
   spawn(scene: THREE.Scene, pos: THREE.Vector3, kind: FeedbackBurstKind, isMobileGpu: boolean): void {
+    if (isReducedMotionActive()) return;
     const colors = FEEDBACK_PALETTE[kind];
     const count = isMobileGpu ? 6 : kind === 'dust' ? 10 : 12;
     const geo = kind === 'cash' ? this.cashGeo : kind === 'dust' ? this.dustGeo : this.sparkGeo;

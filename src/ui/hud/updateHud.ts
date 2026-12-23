@@ -203,22 +203,49 @@ export interface HudCache {
   profileName?: string;
 }
 
+const MAX_HUD_FLOAT_DELTAS = 6;
+const hudFloatTimers = new WeakMap<Element, number>();
+
+function removeHudFloatDelta(el: Element): void {
+  const tid = hudFloatTimers.get(el);
+  if (tid !== undefined) window.clearTimeout(tid);
+  hudFloatTimers.delete(el);
+  el.remove();
+}
+
 /** Spawn a lightweight CSS-animated floating delta pill anchored beneath a HUD stat element. */
 function spawnHudFloatDelta(anchor: HTMLElement, text: string, tone: 'gain' | 'loss' | 'star-gain' | 'star-loss'): void {
   if (typeof document === 'undefined' || !anchor.isConnected) return;
   const rect = anchor.getBoundingClientRect();
   if (rect.width === 0 && rect.height === 0) return;
+  const existing = document.querySelectorAll('.hud-float-delta');
+  if (existing.length >= MAX_HUD_FLOAT_DELTAS) {
+    for (let i = 0; i < existing.length - MAX_HUD_FLOAT_DELTAS + 1; i++) {
+      removeHudFloatDelta(existing[i]);
+    }
+  }
   const el = document.createElement('div');
   el.className = `hud-float-delta hud-float-${tone}`;
   el.textContent = text;
   el.style.left = `${Math.round(rect.left + rect.width * 0.5)}px`;
   el.style.top = `${Math.round(rect.bottom + 4)}px`;
   document.body.appendChild(el);
-  const cleanup = () => {
-    if (el.parentNode) el.parentNode.removeChild(el);
-  };
+  const cleanup = () => removeHudFloatDelta(el);
   el.addEventListener('animationend', cleanup, { once: true });
-  window.setTimeout(cleanup, 1450);
+  hudFloatTimers.set(el, window.setTimeout(cleanup, 1450));
+}
+
+/** Denyut singkat pada saldo saat uang berubah (dilewati bila reduced-motion). */
+function pulseMoneyBalance(anchor: HTMLElement, tone: 'gain' | 'loss'): void {
+  if (typeof document === 'undefined' || document.body.classList.contains('reduce-motion')) return;
+  anchor.classList.remove('hud-money-pulse-gain', 'hud-money-pulse-loss');
+  void anchor.offsetWidth;
+  anchor.classList.add(tone === 'gain' ? 'hud-money-pulse-gain' : 'hud-money-pulse-loss');
+  anchor.addEventListener(
+    'animationend',
+    () => anchor.classList.remove('hud-money-pulse-gain', 'hud-money-pulse-loss'),
+    { once: true }
+  );
 }
 
 /** Bagian `JuraganKosGame` yang dipakai HUD. */
@@ -275,6 +302,7 @@ function updateHudStats(host: HudUpdateHost): void {
       if (diff !== 0) {
         const prefix = diff > 0 ? '+' : '-';
         spawnHudFloatDelta(els.money, `${prefix}${formatRupiah(Math.abs(diff))}`, diff > 0 ? 'gain' : 'loss');
+        pulseMoneyBalance(els.money, diff > 0 ? 'gain' : 'loss');
       }
     }
   } else if (cache.lastMoney === null) {
