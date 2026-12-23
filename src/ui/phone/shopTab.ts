@@ -315,7 +315,7 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
                 } else if (needsWaRequest) {
                   btnHtml = `<button type="button" class="phone-shop-btn locked shop-grid-cta" disabled>Tunggu Request WA</button>`;
                 } else {
-                  btnHtml = `<button type="button" class="phone-shop-btn ${canBuy ? 'buy' : 'locked'} shop-grid-cta${upgTag ? ' is-upg' : ''}" data-shop-buy="${item.id}" ${canBuy ? '' : 'disabled'}>Pesan ${formatRp(onlineQuote.totalPrice)}</button>`;
+                  btnHtml = `<button type="button" class="phone-shop-btn ${canBuy ? 'buy' : 'locked'} shop-grid-cta${upgTag ? ' is-upg' : ''}" data-shop-buy="${item.id}" ${canBuy ? '' : 'disabled'}>${canBuy ? `Pesan ${formatRp(onlineQuote.totalPrice)}` : `Saldo kurang · ${formatRp(onlineQuote.totalPrice)}`}</button>`;
                 }
                 return `
                   <div class="shop-grid-card${upgTag ? ' is-upgrade' : ''}${isReqItem ? ' shop-requested' : ''}">
@@ -750,7 +750,7 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
                           ? 'Syarat Belum Lengkap'
                           : needsLaundryPre
                             ? 'Syarat Belum Lengkap'
-                            : formatRp(upg.price);
+                            : canBuy ? formatRp(upg.price) : `Saldo kurang · ${formatRp(upg.price)}`;
       const reqs = bought ? [] : getUpgradeRequirements(st, upg.id);
       const showReqBox = reqs.length > 0 && reqs.some((r) => !r.met);
       const needsEssentialsHint =

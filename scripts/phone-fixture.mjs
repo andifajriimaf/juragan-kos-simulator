@@ -67,6 +67,56 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
       document.getElementById('phone-nav-back').click();
       check(phone.visible && phone.activeTab === 'home', 'Gagal kembali: ' + id);
     }
+    // Phase 8A: prioritas beranda, refresh dan kembali ke layar tanpa kehilangan filter.
+    const appOrder = [...body.querySelectorAll('.phone-app-icon[data-app]')].map(el => el.dataset.app);
+    check(appOrder.slice(0,4).join(',') === 'wa,billing,rooms,tugas', 'Aplikasi utama tidak berada di depan');
+    body.querySelector('.phone-app-icon[data-app="rooms"]').click();
+    const search = body.querySelector('[data-hp-filter="room"]');
+    check(search, 'Pencarian kamar hilang');
+    search.value = 'tidak-ada-kamar';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    search.focus();
+    search.setSelectionRange(2, 6);
+    phone.refresh(st);
+    const refreshed = body.querySelector('[data-hp-filter="room"]');
+    check(refreshed.value === search.value && document.activeElement === refreshed &&
+      refreshed.selectionStart === 2 && refreshed.selectionEnd === 6, 'Fokus atau filter hilang saat refresh');
+    check([...body.querySelectorAll('[data-room-card]')].every(el => el.hidden), 'Filter kamar tidak diterapkan ulang');
+    document.getElementById('phone-home-bar').click();
+    body.querySelector('.phone-app-icon[data-app="rooms"]').click();
+    check(body.querySelector('[data-hp-filter="room"]').value === search.value, 'Filter hilang saat kembali ke kamar');
+    document.getElementById('phone-home-bar').click();
+    body.querySelector('.phone-app-icon[data-app="tugas"]').click();
+    const story = body.querySelector('[data-phone-section="story"]');
+    story.open = true;
+    phone.refresh(st);
+    check(body.querySelector('[data-phone-section="story"]').open, 'Bagian cerita menutup saat refresh');
+    document.getElementById('phone-home-bar').click();
+    body.querySelector('.phone-app-icon[data-app="tugas"]').click();
+    check(body.querySelector('[data-phone-section="story"]').open, 'Bagian cerita menutup saat kembali');
+    document.getElementById('phone-home-bar').click();
+    // Modal panjang harus menggulir isi, dengan tombol tutup tetap terlihat.
+    if (expectedHeight <= 520) {
+      const backdrop = document.getElementById('modal-backdrop');
+      const modalBody = document.getElementById('modal-body');
+      const modalClose = document.getElementById('modal-close');
+      modalBody.innerHTML = Array.from({length: 30}, (_, i) => `<p>Baris pengaturan ${i + 1}</p>`).join('');
+      backdrop.classList.remove('hidden');
+      await frame();
+      // uiPopIn starts at scale(.96); measure the usable modal after its 200ms entry animation.
+      // A bounding rect during the transition is not the physical CSS touch target.
+      const modalBox = document.getElementById('modal-box');
+      await Promise.all(modalBox.getAnimations().map(animation => animation.finished.catch(() => {})));
+      await frame();
+      const closeRect = modalClose.getBoundingClientRect();
+      check(closeRect.height >= 44 && closeRect.top >= 0 && closeRect.bottom <= expectedHeight,
+        `Tombol tutup modal terpotong atau terlalu kecil: height=${closeRect.height.toFixed(2)}, top=${closeRect.top.toFixed(2)}, bottom=${closeRect.bottom.toFixed(2)}, viewport=${expectedHeight}`);
+      check(modalBody.scrollHeight > modalBody.clientHeight, 'Modal panjang tidak dapat digulir');
+      modalBody.scrollTop = modalBody.scrollHeight;
+      check(modalBody.scrollTop > 0, 'Isi modal tidak dapat digulir');
+      backdrop.classList.add('hidden');
+      modalBody.replaceChildren();
+    }
     for (const tab of ['tema_kos', 'keuangan']) {
       phone.open(st, tab);
       check(body.innerText.trim().length >= 10 && !body.querySelector('.phone-app-grid'), 'Tab kosong: ' + tab);

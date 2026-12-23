@@ -25,7 +25,7 @@ export function renderActionRecommendationsCard(st: GameState): string {
       </div>`;
     })
     .join('');
-  return `<details class="hp-card phone-rec-card" data-action-recs="1">
+  return `<details class="hp-card phone-rec-card" data-action-recs="1" data-phone-section="recommendations">
     <summary>🎯 Rekomendasi: <b>${escapeHtml(`${top.icon} ${top.title}`)}</b></summary>
     <div class="phone-rec-list">${rows}</div>
   </details>`;

@@ -13,10 +13,12 @@ export function renderQuickActionsCard(st: GameState): string {
   const buttons = actions
     .map((action) => {
       const disabled = Boolean(action.disabled);
-      const aria = escapeHtml(action.hint);
+      const reason = disabled ? 'Saldo kurang' : '';
+      const aria = escapeHtml(reason ? `${action.hint} · ${reason}` : action.hint);
       return `<button type="button" class="phone-quick-act-btn${disabled ? ' is-disabled' : ''}" data-quick-action="${action.id}" aria-label="${aria}" title="${aria}" ${disabled ? 'disabled' : ''}>
         <span class="phone-quick-act-ico" aria-hidden="true">${action.icon}</span>
         <span class="phone-quick-act-lbl">${escapeHtml(action.label)}</span>
+        ${reason ? `<span class="phone-quick-act-reason">${reason}</span>` : ''}
       </button>`;
     })
     .join('');
