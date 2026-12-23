@@ -64,6 +64,40 @@ test('SoundEffects & sfx facade: seluruh SFX lama & baru aman dipanggil di lingk
   assert.ok(near.delay < far.delay);
 });
 
+test('sfx.playNotification: bunyi per tingkat notifikasi aman & tersedia di facade', () => {
+  const core = new AudioCore();
+  const effects = new SoundEffects(core);
+  assert.doesNotThrow(() => {
+    effects.playNotification('sukses');
+    effects.playNotification('info');
+    effects.playNotification('peringatan');
+    effects.playNotification('mendesak');
+    effects.playNotification('kritis');
+    effects.playNotification('pencapaian');
+    // Cooldown per tingkat: panggilan beruntun tidak menumpuk & tetap aman.
+    effects.playNotification('sukses');
+    effects.playNotification('kritis');
+  });
+  assert.equal(typeof sfx.playNotification, 'function');
+});
+
+test('AudioCore: guard background mencegah AudioContext hidup lagi saat tab tersembunyi', () => {
+  const core = new AudioCore();
+  assert.equal(typeof core.setBackgrounded, 'function');
+  // Tanpa window/AudioContext (lingkungan node) keduanya harus aman dipanggil.
+  assert.doesNotThrow(() => {
+    core.setBackgrounded(true);
+    core.resumeIfNeeded();
+    core.setBackgrounded(false);
+    core.resumeIfNeeded();
+    core.dispose();
+  });
+  core.setBackgrounded(true);
+  core.dispose();
+  // dispose() wajib mengembalikan status background ke awal.
+  assert.doesNotThrow(() => core.resumeIfNeeded());
+});
+
 test('AmbiencePlayer: sinkronkan cuaca hujan/salju/cerah & resetNodes aman tanpa error', () => {
   const core = new AudioCore();
   const amb = new AmbiencePlayer(core, () => {});

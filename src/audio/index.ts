@@ -1,10 +1,11 @@
 import { AudioCore, type AudioSettings, type FootstepSurface } from './core.ts';
 import { AmbiencePlayer, type AmbienceZone } from './ambience.ts';
 import { BgmPlayer } from './bgm.ts';
-import { SoundEffects } from './effects.ts';
+import { SoundEffects, type NotificationSfxLevel } from './effects.ts';
 
 export type { AudioSettings, FootstepSurface } from './core.ts';
 export type { AmbienceZone } from './ambience.ts';
+export type { NotificationSfxLevel } from './effects.ts';
 
 /**
  * Game-wide audio facade: one-shot effects plus music, ambience, settings and lifecycle.
@@ -79,6 +80,11 @@ class SoundEngine {
 
   playAlert() {
     this.effects.playAlert();
+  }
+
+  /** Bunyi notifikasi antrean sesuai tingkatnya (sukses/info/peringatan/mendesak/kritis/pencapaian). */
+  playNotification(level: NotificationSfxLevel = 'info') {
+    this.effects.playNotification(level);
   }
 
   playCheer() {
@@ -201,10 +207,12 @@ class SoundEngine {
   }
 
   public pauseForBackground() {
+    this.core.setBackgrounded(true);
     this.bgm.pauseForBackground();
   }
 
   public resumeFromBackground() {
+    this.core.setBackgrounded(false);
     this.bgm.resumeFromBackground();
   }
 

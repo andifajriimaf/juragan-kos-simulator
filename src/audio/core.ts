@@ -30,6 +30,7 @@ export class AudioCore {
   private resumeBound = false;
   private needsTouchResume = false;
   private resumeAbort: AbortController | null = null;
+  private backgrounded = false;
   public gamePaused = false;
 
   public settings: AudioSettings = {
@@ -177,16 +178,25 @@ export class AudioCore {
       this.ambienceBus = ambBus;
       this.fxNodes = fxNodes;
     }
-    if (this.ctx && this.ctx.state !== 'running') {
+    if (!this.backgrounded && this.ctx && this.ctx.state !== 'running') {
       this.ctx.resume().catch(() => {});
     }
     this.bindAutoResume();
     return this.ctx;
   }
 
+  /**
+   * Tandai tab/aplikasi sedang di background. Selama background, AudioContext tidak
+   * boleh dihidupkan lagi walau ada SFX/timer yang memanggil `ensure()` — kalau tidak,
+   * bunyi nyasar tetap terdengar padahal pemain sedang keluar dari game.
+   */
+  setBackgrounded(backgrounded: boolean): void {
+    this.backgrounded = backgrounded;
+  }
+
   /** Resume AudioContext when mobile OS/browser suspends or interrupts it (e.g. background/call). */
   resumeIfNeeded(): void {
-    if (!this.ctx || this.gamePaused) return;
+    if (!this.ctx || this.gamePaused || this.backgrounded) return;
     const state = this.ctx.state as string;
     if (state === 'suspended' || state === 'interrupted') {
       this.ctx.resume().catch(() => {});
@@ -205,16 +215,20 @@ export class AudioCore {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') {
         this.needsTouchResume = true;
+        this.backgrounded = true;
       } else if (document.visibilityState === 'visible') {
+        this.backgrounded = false;
         this.resumeIfNeeded();
       }
     }, opts);
 
     window.addEventListener('pageshow', () => {
+      this.backgrounded = false;
       this.resumeIfNeeded();
     }, opts);
 
     window.addEventListener('focus', () => {
+      this.backgrounded = false;
       this.resumeIfNeeded();
     }, opts);
 
@@ -454,6 +468,7 @@ export class AudioCore {
     this.resumeAbort = null;
     this.resumeBound = false;
     this.needsTouchResume = false;
+    this.backgrounded = false;
     this.gamePaused = false;
     if (this.zoneCrossfadeTimer !== null) {
       clearTimeout(this.zoneCrossfadeTimer);
