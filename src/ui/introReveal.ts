@@ -3,7 +3,9 @@
 //    WebM VP9 + alpha untuk Chrome/Android/Firefox, fallback WebP animasi untuk iOS/Safari).
 // 2) Animasi masuk logo "KOSKITA SIMULATOR" (pantulan elastis, sunburst, kilau, bintang),
 //    lalu memudar mulus ke layar judul.
-// Berjalan penuh sampai selesai, dan menghormati prefers-reduced-motion.
+// Berjalan penuh sampai selesai, dan menghormati pilihan "Kurangi Animasi" / OS.
+
+import { isReducedMotionActive } from './settings/motionPref.ts';
 
 const STUDIO_DURATION_MS = 4000;
 const STUDIO_MIN_REMAINING_MS = 1400;
@@ -130,7 +132,7 @@ export function playIntroReveal(): void {
   const gameStage = document.getElementById('intro-stage-game');
   const mediaContainer = document.getElementById('intro-babyze-media');
 
-  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  const reduced = isReducedMotionActive();
   if (reduced) {
     if (mediaContainer) disposeExistingMedia(mediaContainer);
     overlay.classList.remove('show', 'intro-hide');

@@ -76,7 +76,7 @@ import {
   type StreetWalkerUpdateContext,
   type TrafficUpdateContext,
 } from './streetTrafficSystem';
-import { computeStreetCrowdLevelsInto, type StreetCrowdLevels } from './streetCrowdSchedule';
+import { approachStreetCrowdLevelsInto, computeStreetCrowdLevelsInto, type StreetCrowdLevels } from './streetCrowdSchedule';
 import { computeKosLiveliness } from './kosLiveliness';
 import {
   updateTenantRoamStep,
@@ -668,8 +668,10 @@ export class KosWorld {
   private mobileRoomLight: THREE.PointLight | null = null;
   private mobileBathLight: THREE.PointLight | null = null;
   private streetLight: THREE.PointLight;
-  /** Titik cahaya tiang lampu seberang jalan (diisi modul streetLamps). */
+  /** Titik cahaya lampu jalan di tengah aspal depan kos (diisi modul streetLamps). */
   private streetLamps: THREE.PointLight[] = [];
+  /** Material piringan pendar tanah lampu jalan (diisi modul streetLamps). */
+  private streetLampGlowMats: THREE.MeshBasicMaterial[] = [];
   private shadowDirty = true;
   private lastShadowSunX = -999;
   private lastShadowSunY = -999;
@@ -751,8 +753,15 @@ export class KosWorld {
   private ojolHonkCooldown = 0;
   private tenantIds: (string | null)[] = Array(12).fill(null);
 
-  /** Keramaian jalan (pejalan kaki, kendaraan, laju) — dihitung ulang hanya saat jam/cuaca berubah. */
+  /** Keramaian jalan (pejalan kaki, kendaraan, laju) — target dihitung saat jam/cuaca berubah,
+   *  lalu level aktif digeser halus (approach) setiap frame agar tidak melompat. */
   private readonly streetCrowdLevels: StreetCrowdLevels = {
+    phase: 'midday',
+    pedestrianDensity: 1,
+    trafficDensity: 1,
+    trafficSpeedMultiplier: 1,
+  };
+  private readonly streetCrowdTargets: StreetCrowdLevels = {
     phase: 'midday',
     pedestrianDensity: 1,
     trafficDensity: 1,
@@ -760,6 +769,10 @@ export class KosWorld {
   };
   private streetCrowdHour = -1;
   private streetCrowdRain = false;
+  /** Skala efek visual dari preset grafis aktif (weatherParticleScale 0.45..1). */
+  private fxPresetScale = 1;
+  /** Skala liveliness kupu-kupu dasar (sebelum dikali skala preset grafis). */
+  private gardenLivelinessBase = 0;
   /** Skala kupu-kupu taman terakhir yang sudah diterapkan (cache agar tidak menulis tiap sync). */
   private gardenLifeScaleCache = -1;
 
@@ -1087,6 +1100,11 @@ export class KosWorld {
   public setWeatherFxEnabled(enabled: boolean) {
     this.weatherFxEnabled = enabled;
     this.rain.setEnabled(enabled);
+    if (!enabled) {
+      // Opsi efek cuaca OFF: bersihkan kilatan petir yang sedang menyala di langit.
+      this.lightningStorm.reset();
+      this.weatherSky.applyLightning(this.getWeatherSkyHost(), 0, 0, 1, 0);
+    }
   }
 
   /** Terapkan salah satu dari 3 preset grafis (hemat / standar / tinggi) tanpa menurunkan pixelRatio. */
@@ -1096,7 +1114,15 @@ export class KosWorld {
     this.roomCullDistSq = cfg.roomCullDistSq;
     this.tenantAnimNearDist = cfg.tenantAnimNearDist;
     this.tenantAnimMidDist = cfg.tenantAnimMidDist;
+    this.fxPresetScale = cfg.weatherParticleScale;
     this.rain.setDensityScale(cfg.weatherParticleScale);
+    // Partikel salju memakai skala yang sama dengan hujan (drawRange, tanpa alokasi buffer).
+    const snowCount = this.snowSpeeds?.length ?? 0;
+    if (this.snowGeo && snowCount > 0) {
+      const activeSnow = Math.max(1, Math.min(snowCount, Math.round(snowCount * cfg.weatherParticleScale)));
+      this.snowGeo.setDrawRange(0, activeSnow);
+    }
+    this.applyPresetScaledLiveliness();
     this.streetWalkers.forEach((w, idx) => {
       w.rig.group.visible = idx < cfg.maxStreetWalkers;
     });
@@ -1549,7 +1575,7 @@ export class KosWorld {
   private feedback = new FeedbackSystem();
 
   public spawnFeedbackBurst(pos: THREE.Vector3, kind: FeedbackBurstKind) {
-    this.feedback.spawn(this.scene, pos, kind, this.isMobileGpu);
+    this.feedback.spawn(this.scene, pos, kind, this.isMobileGpu, this.fxPresetScale);
   }
 
   /** Kilau kecil di halaman saat semua tugas harian tuntas (sekali per hari, titik tetap tanpa alokasi). */
@@ -1560,7 +1586,7 @@ export class KosWorld {
   }
 
   public spawnPlayerFeedback(kind: FeedbackBurstKind) {
-    this.feedback.spawn(this.scene, this.playerRoot.position, kind, this.isMobileGpu);
+    this.feedback.spawn(this.scene, this.playerRoot.position, kind, this.isMobileGpu, this.fxPresetScale);
   }
 
   private readonly _tmpFeedbackPos = new THREE.Vector3();
@@ -1768,6 +1794,7 @@ export class KosWorld {
       porchBulbMats: this.porchBulbMats,
       porchLights: this.porchLights,
       streetLamps: this.streetLamps,
+      streetLampGlowMats: this.streetLampGlowMats,
       nightLampHalos: this.nightLampHalos,
       isMobileGpu: this.isMobileGpu,
       cozyWindowMats: this.cozyWindowMats,
@@ -2467,9 +2494,16 @@ export class KosWorld {
       hasSideBusiness: (state.sideBusiness ?? 'none') !== 'none',
     });
     this.atmosphereFx.setLiveliness(liveliness.nightLifeScale);
+    this.gardenLivelinessBase = liveliness.gardenLifeScale;
+    this.applyPresetScaledLiveliness();
+  }
+
+  /** Terapkan skala preset grafis ke efek yang sudah ada (kunang-kunang, burung, kupu-kupu). */
+  private applyPresetScaledLiveliness(): void {
+    this.atmosphereFx.setPresetScale(this.fxPresetScale);
     this.gardenLifeScaleCache = syncGardenButterflyLiveliness(
       this.tamanButterflies,
-      liveliness.gardenLifeScale,
+      this.gardenLivelinessBase * this.fxPresetScale,
       this.gardenLifeScaleCache
     );
   }
@@ -3670,7 +3704,7 @@ export class KosWorld {
     this.updateNightGuest(dt);
     this.updateLaundryMachines(dt, elapsed, state);
     this.updateWarungCustomers(dt, elapsed, state);
-    this.syncStreetCrowd(state.timeOfDay, state.weather === 'rain');
+    this.syncStreetCrowd(state.timeOfDay, state.weather === 'rain', dt);
     this.updateTraffic(dt, playerPos);
     this.updateMobilePerf(dt, elapsed, playerPos);
     this.updateDramaBadge(state, elapsed);
@@ -3912,6 +3946,7 @@ export class KosWorld {
       get snowCoverGroup() { return self.snowCoverGroup; },
       get snowGeo() { return self.snowGeo; },
       get snowSpeeds() { return self.snowSpeeds; },
+      get weatherFxEnabled() { return self.weatherFxEnabled; },
       get skyDomeMat() { return self.skyDomeMat; },
       get sunLight() { return self.sunLight; },
       get hemiLight() { return self.hemiLight; },
@@ -3920,6 +3955,7 @@ export class KosWorld {
       get porchLights() { return self.porchLights; },
       get streetLight() { return self.streetLight; },
       get streetLamps() { return self.streetLamps; },
+      get streetLampGlowMats() { return self.streetLampGlowMats; },
       get nightLampHalos() { return self.nightLampHalos; },
       get cozyWindowMats() { return self.cozyWindowMats; },
       get tvWindowMats() { return self.tvWindowMats; },
@@ -4005,7 +4041,14 @@ export class KosWorld {
           self.rotateStreetWalker(w as (typeof self.streetWalkers)[number], spawnX),
       };
     }
-    updateStreetWalkersSystem(this._streetWalkerCtx, dt, state, playerPos, this.streetCrowdLevels.pedestrianDensity);
+    updateStreetWalkersSystem(
+      this._streetWalkerCtx,
+      dt,
+      state,
+      playerPos,
+      this.streetCrowdLevels.pedestrianDensity,
+      GRAPHICS_PRESETS[this.graphicsPreset].maxStreetWalkers
+    );
   }
 
   private updateWifiAlert(elapsed: number, state: GameState) {
@@ -4289,9 +4332,15 @@ export class KosWorld {
 
   /** Kilatan petir singkat di langit + picu suara guntur; berhenti saat hujan reda. */
   private updateLightning(dt: number, hour: number, raining: boolean) {
-    // Opsi "Efek cuaca" OFF: jangan gambar kilat sama sekali (mekanik tidak berubah).
-    if (!this.weatherFxEnabled) return;
     const storm = this.lightningStorm;
+    // Opsi "Efek cuaca" OFF: jangan gambar kilat sama sekali & bersihkan sisa kilatan (mekanik tetap).
+    if (!this.weatherFxEnabled) {
+      if (storm.flashing || storm.struckThisFrame) {
+        storm.reset();
+        this.weatherSky.applyLightning(this.getWeatherSkyHost(), 0, 0, 1, 0);
+      }
+      return;
+    }
     storm.update(dt, raining, hour);
     this.weatherSky.applyLightning(
       this.getWeatherSkyHost(),
@@ -4933,16 +4982,20 @@ export class KosWorld {
       dt,
       playerPos,
       this.streetCrowdLevels.trafficDensity,
-      this.streetCrowdLevels.trafficSpeedMultiplier
+      this.streetCrowdLevels.trafficSpeedMultiplier,
+      GRAPHICS_PRESETS[this.graphicsPreset].maxTrafficVehicles
     );
   }
 
-  /** Keramaian jalan mengikuti jam & cuaca — dihitung ulang hanya saat jam atau cuaca berubah. */
-  private syncStreetCrowd(hour: number, isRaining: boolean): void {
-    if (hour === this.streetCrowdHour && isRaining === this.streetCrowdRain) return;
-    this.streetCrowdHour = hour;
-    this.streetCrowdRain = isRaining;
-    computeStreetCrowdLevelsInto(this.streetCrowdLevels, hour, isRaining);
+  /** Keramaian jalan mengikuti jam & cuaca — target dihitung ulang saat jam/cuaca berubah,
+   *  lalu level aktif digeser halus tiap frame agar perpindahan kendaraan/NPC tidak melompat. */
+  private syncStreetCrowd(hour: number, isRaining: boolean, dt: number): void {
+    if (hour !== this.streetCrowdHour || isRaining !== this.streetCrowdRain) {
+      this.streetCrowdHour = hour;
+      this.streetCrowdRain = isRaining;
+      computeStreetCrowdLevelsInto(this.streetCrowdTargets, hour, isRaining);
+    }
+    approachStreetCrowdLevelsInto(this.streetCrowdLevels, this.streetCrowdTargets, dt);
   }
 
   /** Disposes scene GPU resources and clears runtime collections when tearing down the world. */

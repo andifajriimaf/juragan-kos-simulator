@@ -5,11 +5,14 @@ import { resolve } from 'node:path';
 import * as THREE from 'three';
 import {
   activeActorCount,
+  approachStreetCrowdLevelsInto,
   computeStreetCrowdLevels,
   computeStreetCrowdLevelsInto,
+  STREET_CROWD_BLEND_RATE,
   STREET_MIN_ACTORS,
   type StreetCrowdLevels,
 } from '../src/world/streetCrowdSchedule.ts';
+import { GRAPHICS_PRESETS } from '../src/game/core/graphicsPreset.ts';
 import { computeKosLiveliness } from '../src/world/kosLiveliness.ts';
 import { WorldAtmosphereFx } from '../src/world/atmosphereFx.ts';
 import { syncGardenButterflyLiveliness, type ButterflyRef } from '../src/world/gardenLifeSystem.ts';
@@ -73,6 +76,48 @@ test('activeActorCount selalu menyisakan minimal satu aktor & tunduk pada batas 
   assert.equal(activeActorCount(0, 1), 0);
   assert.equal(activeActorCount(6, 0.5), 3);
   assert.equal(activeActorCount(6, Number.NaN), 6);
+  // Batas preset grafis (mis. Hemat) menahan jumlah aktor walau keramaian penuh.
+  assert.equal(activeActorCount(4, 1, 2), 2);
+  assert.equal(activeActorCount(4, 0.25, 2), 1);
+  assert.equal(activeActorCount(4, 1, 0), 0);
+  assert.equal(activeActorCount(4, 1, Number.NaN), 4, 'batas tidak valid diabaikan');
+});
+
+test('F6-11: kepadatan kendaraan & NPC berpindah halus saat jam atau cuaca berubah', () => {
+  const current: StreetCrowdLevels = {
+    phase: 'midday',
+    pedestrianDensity: 0.5,
+    trafficDensity: 0.5,
+    trafficSpeedMultiplier: 1,
+  };
+  const target = computeStreetCrowdLevels(7.5, false); // morning rush: 1 / 1 / 0.9
+  assert.ok(STREET_CROWD_BLEND_RATE > 0);
+
+  // Satu frame tidak boleh melompat langsung ke target.
+  approachStreetCrowdLevelsInto(current, target, 0.016);
+  assert.ok(current.pedestrianDensity > 0.5 && current.pedestrianDensity < 0.6);
+  assert.ok(current.trafficSpeedMultiplier < 1 && current.trafficSpeedMultiplier > 0.9);
+
+  // Setelah beberapa detik, kepadatan mendekati target dengan halus.
+  for (let i = 0; i < 600; i++) approachStreetCrowdLevelsInto(current, target, 1 / 60);
+  assert.ok(Math.abs(current.pedestrianDensity - target.pedestrianDensity) < 1e-6);
+  assert.ok(Math.abs(current.trafficDensity - target.trafficDensity) < 1e-6);
+  assert.ok(Math.abs(current.trafficSpeedMultiplier - target.trafficSpeedMultiplier) < 1e-6);
+  assert.equal(current.phase, target.phase);
+
+  // dt tidak valid & nilai rusak tetap aman tanpa NaN.
+  const broken: StreetCrowdLevels = {
+    phase: 'midday',
+    pedestrianDensity: Number.NaN,
+    trafficDensity: 0.4,
+    trafficSpeedMultiplier: Number.NaN,
+  };
+  approachStreetCrowdLevelsInto(broken, target, 0.016);
+  assert.ok(Number.isFinite(broken.pedestrianDensity));
+  assert.ok(Number.isFinite(broken.trafficSpeedMultiplier));
+  const before = broken.trafficDensity;
+  approachStreetCrowdLevelsInto(broken, target, 0);
+  assert.equal(broken.trafficDensity, before);
 });
 
 test('pejalan kaki diparkir di luar layar saat jalan sepi dan masuk lagi dari ujung trotoar', () => {
@@ -223,9 +268,18 @@ test('KosWorld & WeatherSkySystem menyambungkan bulan, bintang, keramaian, & liv
   assert.ok(kosWorldSrc.includes('moonDir: { value: new THREE.Vector3('));
   assert.ok(kosWorldSrc.includes('starTwist: { value: new THREE.Vector2('));
   assert.ok(kosWorldSrc.includes('uniform vec3 moonDir;') && kosWorldSrc.includes('uniform vec2 starTwist;'));
-  assert.ok(kosWorldSrc.includes('computeStreetCrowdLevelsInto(this.streetCrowdLevels'));
+  assert.ok(kosWorldSrc.includes('computeStreetCrowdLevelsInto(this.streetCrowdTargets'));
+  assert.ok(kosWorldSrc.includes('approachStreetCrowdLevelsInto(this.streetCrowdLevels, this.streetCrowdTargets'));
   assert.ok(kosWorldSrc.includes('this.streetCrowdLevels.pedestrianDensity'));
   assert.ok(kosWorldSrc.includes('this.streetCrowdLevels.trafficDensity'));
+  assert.ok(
+    kosWorldSrc.includes('GRAPHICS_PRESETS[this.graphicsPreset].maxStreetWalkers'),
+    'keramaian pejalan kaki wajib dibatasi preset grafis'
+  );
+  assert.ok(
+    kosWorldSrc.includes('GRAPHICS_PRESETS[this.graphicsPreset].maxTrafficVehicles'),
+    'keramaian kendaraan wajib dibatasi preset grafis'
+  );
   assert.ok(kosWorldSrc.includes('this.atmosphereFx.setLiveliness(liveliness.nightLifeScale)'));
   assert.ok(kosWorldSrc.includes('syncGardenButterflyLiveliness('));
 
@@ -234,8 +288,44 @@ test('KosWorld & WeatherSkySystem menyambungkan bulan, bintang, keramaian, & liv
   assert.ok(skySrc.includes('host.skyDomeMat.uniforms.starTwist'));
 
   const trafficSrc = readFileSync(resolve(ROOT, 'src/world/streetTrafficSystem.ts'), 'utf8');
-  assert.ok(trafficSrc.includes('activeActorCount(walkers.length, pedestrianDensity)'));
+  assert.ok(trafficSrc.includes('activeActorCount(walkers.length, pedestrianDensity, maxWalkers)'));
   assert.ok(trafficSrc.includes('activeActorCount(countForward, density)'));
-  assert.ok(trafficSrc.includes('markActiveVehicles(vehicles, trafficDensity, activeVehicleScratch)'));
+  assert.ok(trafficSrc.includes('markActiveVehicles(vehicles, trafficDensity, activeVehicleScratch, maxVehicles)'));
   assert.equal(/\bany\b/.test(trafficSrc), false, 'tidak boleh memakai any');
+});
+
+test('F6-07: efek visual (partikel, salju, atmosfer, feedback) sinkron dengan preset grafis', () => {
+  const hemat = GRAPHICS_PRESETS.hemat.weatherParticleScale;
+  const tinggi = GRAPHICS_PRESETS.tinggi.weatherParticleScale;
+  assert.ok(hemat < tinggi);
+
+  const scene = new THREE.Scene();
+  const fx = new WorldAtmosphereFx(scene);
+  fx.setLiveliness(1);
+  const fullFireflies = fx.getActiveFireflyCount();
+  const fullBirds = fx.getActiveBirdCount();
+  fx.setPresetScale(hemat);
+  assert.ok(fx.getActiveFireflyCount() < fullFireflies, 'preset Hemat mengurangi kunang-kunang');
+  assert.ok(fx.getActiveBirdCount() < fullBirds, 'preset Hemat mengurangi burung');
+  fx.setPresetScale(tinggi);
+  assert.equal(fx.getActiveFireflyCount(), fullFireflies);
+  assert.equal(fx.getActiveBirdCount(), fullBirds);
+  fx.setPresetScale(Number.NaN);
+  assert.ok(fx.getActiveFireflyCount() >= 12 && fx.getActiveFireflyCount() <= 20);
+  fx.dispose();
+
+  const kosWorldSrc = readFileSync(resolve(ROOT, 'src/world/KosWorld.ts'), 'utf8');
+  assert.ok(kosWorldSrc.includes('this.fxPresetScale = cfg.weatherParticleScale'));
+  assert.ok(kosWorldSrc.includes('this.snowGeo.setDrawRange(0, activeSnow)'));
+  assert.ok(kosWorldSrc.includes('this.applyPresetScaledLiveliness()'));
+  assert.ok(kosWorldSrc.includes('this.atmosphereFx.setPresetScale(this.fxPresetScale)'));
+  assert.ok(kosWorldSrc.includes('this.feedback.spawn(this.scene, pos, kind, this.isMobileGpu, this.fxPresetScale)'));
+  assert.ok(
+    kosWorldSrc.includes('this.feedback.spawn(this.scene, this.playerRoot.position, kind, this.isMobileGpu, this.fxPresetScale)')
+  );
+  assert.ok(kosWorldSrc.includes('get weatherFxEnabled() { return self.weatherFxEnabled; }'));
+
+  const skySrc = readFileSync(resolve(ROOT, 'src/world/weatherSkySystem.ts'), 'utf8');
+  assert.ok(skySrc.includes('host.weatherFxEnabled !== false'));
+  assert.ok(skySrc.includes('host.snowGeo.drawRange.count'));
 });

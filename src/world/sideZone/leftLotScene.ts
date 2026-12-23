@@ -953,6 +953,9 @@ export class LeftLotZone {
     if (!enabled) {
       this.rainPoints.visible = false;
       this.snowPoints.visible = false;
+      // Bersihkan kilatan petir yang sedang menyala di langit/kabut zona ini.
+      this.lightningStorm.reset();
+      this.applyLightningFlash(0);
     } else {
       this.activeWeather = 'sunny';
     }
@@ -1232,13 +1235,19 @@ export class LeftLotZone {
 
     // Kilat & petir berkala saat hujan (memakai LightningStorm konsisten dengan KosWorld, nol alokasi)
     const isRain = this.activeWeather === 'rain';
-    this.lightningStorm.update(safeDt, isRain, this.lastTimeOfDay);
-    if (this.lightningStorm.struckThisFrame) {
-      this.positionLightningBolt(this.lightningStorm.flashDirX, this.lightningStorm.flashDirZ);
-      this.onLightningThunder?.(this.lightningStorm.strikeDistance, this.lightningStorm.strikePan);
-    }
-    if (this.lightningStorm.flashPower > 0.001 || this.lastLightningPower > 0.001) {
-      this.applyLightningFlash(this.lightningStorm.flashPower);
+    if (this.weatherFxEnabled) {
+      this.lightningStorm.update(safeDt, isRain, this.lastTimeOfDay);
+      if (this.lightningStorm.struckThisFrame) {
+        this.positionLightningBolt(this.lightningStorm.flashDirX, this.lightningStorm.flashDirZ);
+        this.onLightningThunder?.(this.lightningStorm.strikeDistance, this.lightningStorm.strikePan);
+      }
+      if (this.lightningStorm.flashPower > 0.001 || this.lastLightningPower > 0.001) {
+        this.applyLightningFlash(this.lightningStorm.flashPower);
+      }
+    } else if (this.lightningStorm.flashing || this.lastLightningPower > 0.001) {
+      // Opsi efek cuaca OFF: bersihkan sisa kilatan yang masih menyala.
+      this.lightningStorm.reset();
+      this.applyLightningFlash(0);
     }
 
     // Animasi kilau basah genteng & jalan paving saat hujan (mengering pelan saat reda, nol alokasi)

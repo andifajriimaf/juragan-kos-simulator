@@ -55,10 +55,19 @@ export class FeedbackSystem {
     };
   }
 
-  spawn(scene: THREE.Scene, pos: THREE.Vector3, kind: FeedbackBurstKind, isMobileGpu: boolean): void {
+  spawn(
+    scene: THREE.Scene,
+    pos: THREE.Vector3,
+    kind: FeedbackBurstKind,
+    isMobileGpu: boolean,
+    /** Skala jumlah partikel dari preset grafis (0..1); default 1 (penuh). */
+    qualityScale: number = 1
+  ): void {
     if (isReducedMotionActive()) return;
     const colors = FEEDBACK_PALETTE[kind];
-    const count = isMobileGpu ? 6 : kind === 'dust' ? 10 : 12;
+    const baseCount = isMobileGpu ? 6 : kind === 'dust' ? 10 : 12;
+    const safeScale = Number.isFinite(qualityScale) ? Math.max(0.2, Math.min(1, qualityScale)) : 1;
+    const count = Math.max(2, Math.round(baseCount * safeScale));
     const geo = kind === 'cash' ? this.cashGeo : kind === 'dust' ? this.dustGeo : this.sparkGeo;
 
     for (let i = 0; i < count; i++) {

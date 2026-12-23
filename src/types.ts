@@ -474,6 +474,14 @@ export interface StoryProgress {
   lastComplaintDay?: number;
   /** Hari terakhir calon penghuni arc cerita sempat datang (maks 1×/hari). */
   namedArcProspectDay?: number;
+  /** 6.5.3: fasilitas yang reaksinya sudah dikirim ke penghuni (sekali per fasilitas). */
+  seenFacilityReactions?: string[];
+  /** 6.5.4: tanda kerusakan/kebersihan terakhir per kamar untuk mendeteksi keluhan & ucapan syukur. */
+  roomDefectSignatures?: Record<string, string>;
+  /** 6.5.4: hari terakhir reaksi penghuni per kunci (maks 1 WA per kamar/hari). */
+  tenantReactionDayByKey?: Record<string, number>;
+  /** 6.5.7: kalimat sapaan terakhir per penghuni agar tidak berulang. */
+  recentTenantLines?: Record<string, string[]>;
   rivalSomadStage?: number;
   buDewiEpisode?: number;
   kangUjangEpisode?: number;

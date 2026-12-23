@@ -8,6 +8,45 @@ export interface AudioSettings {
   ambience?: number; // 0..1 suara lingkungan (jangkrik, burung, hujan, lalu lintas)
 }
 
+const DEFAULT_AUDIO_SETTINGS: Readonly<AudioSettings> = {
+  muted: false,
+  master: 0.8,
+  sfx: 0.85,
+  bgm: 0.45,
+  ambience: 0.6,
+};
+
+function clampAudioVolume(value: unknown, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return value < 0 ? 0 : value > 1 ? 1 : value;
+}
+
+/**
+ * Validasi preferensi audio dari localStorage/patch: nilai rusak (string, null,
+ * NaN, atau di luar 0..1) jatuh ke `defaults` supaya volume tidak pernah NaN.
+ */
+export function sanitizeAudioSettings(
+  raw: unknown,
+  defaults: Readonly<AudioSettings> = DEFAULT_AUDIO_SETTINGS
+): AudioSettings {
+  const base: AudioSettings = {
+    muted: typeof defaults.muted === 'boolean' ? defaults.muted : false,
+    master: clampAudioVolume(defaults.master, DEFAULT_AUDIO_SETTINGS.master),
+    sfx: clampAudioVolume(defaults.sfx, DEFAULT_AUDIO_SETTINGS.sfx),
+    bgm: clampAudioVolume(defaults.bgm, DEFAULT_AUDIO_SETTINGS.bgm),
+    ambience: clampAudioVolume(defaults.ambience, DEFAULT_AUDIO_SETTINGS.ambience ?? 0.6),
+  };
+  if (!raw || typeof raw !== 'object') return base;
+  const src = raw as Partial<Record<keyof AudioSettings, unknown>>;
+  return {
+    muted: typeof src.muted === 'boolean' ? src.muted : base.muted,
+    master: clampAudioVolume(src.master, base.master),
+    sfx: clampAudioVolume(src.sfx, base.sfx),
+    bgm: clampAudioVolume(src.bgm, base.bgm),
+    ambience: clampAudioVolume(src.ambience, base.ambience ?? 0.6),
+  };
+}
+
 export type FootstepSurface = 'tile' | 'road' | 'grass';
 
 export type AudioBus = 'sfx' | 'bgm' | 'ambience';
@@ -33,20 +72,13 @@ export class AudioCore {
   private backgrounded = false;
   public gamePaused = false;
 
-  public settings: AudioSettings = {
-    muted: false,
-    master: 0.8,
-    sfx: 0.85,
-    bgm: 0.45,
-    ambience: 0.6,
-  };
+  public settings: AudioSettings = { ...DEFAULT_AUDIO_SETTINGS };
 
   constructor() {
     try {
       const raw = localStorage.getItem(AUDIO_PREF_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw) as Partial<AudioSettings>;
-        this.settings = { ...this.settings, ...parsed };
+        this.settings = sanitizeAudioSettings(JSON.parse(raw), this.settings);
       }
     } catch {
       // ignore
@@ -54,7 +86,7 @@ export class AudioCore {
   }
 
   updateSettings(patch: Partial<AudioSettings>) {
-    this.settings = { ...this.settings, ...patch };
+    this.settings = sanitizeAudioSettings(patch, this.settings);
     try {
       localStorage.setItem(AUDIO_PREF_KEY, JSON.stringify(this.settings));
     } catch {
@@ -178,7 +210,7 @@ export class AudioCore {
       this.ambienceBus = ambBus;
       this.fxNodes = fxNodes;
     }
-    if (!this.backgrounded && this.ctx && this.ctx.state !== 'running') {
+    if (!this.backgrounded && !this.gamePaused && this.ctx && this.ctx.state !== 'running') {
       this.ctx.resume().catch(() => {});
     }
     this.bindAutoResume();
@@ -292,7 +324,11 @@ export class AudioCore {
     if (this.settings.muted) return 0;
     // Suara lingkungan punya slider sendiri; kalau belum tersimpan (save lama),
     // pakai gabungan sfx/bgm supaya perilaku lama tetap sama.
-    const amb = typeof this.settings.ambience === 'number' ? this.settings.ambience : Math.max(this.settings.sfx * 0.72, this.settings.bgm);
+    const ambRaw = this.settings.ambience;
+    const amb =
+      typeof ambRaw === 'number' && Number.isFinite(ambRaw)
+        ? Math.max(0, Math.min(1, ambRaw))
+        : Math.max(this.settings.sfx * 0.72, this.settings.bgm);
     return base * this.settings.master * amb;
   }
 

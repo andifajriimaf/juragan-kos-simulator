@@ -80,10 +80,12 @@ export function updateStreetWalkersSystem(
   state: GameState,
   playerPos: THREE.Vector3,
   /** 0..1 keramaian trotoar dari `computeStreetCrowdLevels`; default semua aktif. */
-  pedestrianDensity = 1
+  pedestrianDensity = 1,
+  /** Batas jumlah pejalan kaki dari preset grafis (mis. Hemat); default semua slot. */
+  maxWalkers = Number.POSITIVE_INFINITY
 ): void {
   const { walkers, talkingStreetNpcId, animFrameParity } = ctx;
-  const activeWalkers = activeActorCount(walkers.length, pedestrianDensity);
+  const activeWalkers = activeActorCount(walkers.length, pedestrianDensity, maxWalkers);
   for (let i = 0; i < walkers.length; i++) {
     const w = walkers[i];
     if (i >= activeWalkers || w.rig.group.visible) continue;
@@ -186,6 +188,7 @@ export function updateStreetWalkersSystem(
     for (let j = 0; j < walkers.length; j++) {
       if (i === j) continue;
       const other = walkers[j];
+      if (!other.rig.group.visible) continue;
       const ox = other.rig.group.position.x;
       const oz = other.rig.group.position.z;
       const ahead = (ox - wx) * w.dir;
@@ -244,7 +247,8 @@ const activeVehicleScratch: boolean[] = [];
 function markActiveVehicles(
   vehicles: readonly TrafficVehicleEntity[],
   density: number,
-  out: boolean[]
+  out: boolean[],
+  maxVehicles = Number.POSITIVE_INFINITY
 ): void {
   out.length = vehicles.length;
   let countForward = 0;
@@ -253,8 +257,37 @@ function markActiveVehicles(
     if (vehicles[i].dir === 1) countForward++;
     else countBackward++;
   }
-  const limitForward = activeActorCount(countForward, density);
-  const limitBackward = activeActorCount(countBackward, density);
+  let limitForward = activeActorCount(countForward, density);
+  let limitBackward = activeActorCount(countBackward, density);
+  // Batas preset grafis berlaku untuk total kendaraan kedua arah lajur.
+  if (Number.isFinite(maxVehicles) && limitForward + limitBackward > maxVehicles) {
+    const total = vehicles.length;
+    const cap = Math.max(0, Math.min(total, Math.floor(maxVehicles)));
+    let capForward = countForward > 0 ? Math.floor((cap * countForward) / total) : 0;
+    let capBackward = cap - capForward;
+    if (countForward > 0 && countBackward > 0 && cap >= 2) {
+      // Kedua arah tetap terwakili selama batas preset mencukupi.
+      if (capForward < 1) {
+        capForward = 1;
+        capBackward = cap - 1;
+      }
+      if (capBackward < 1) {
+        capBackward = 1;
+        capForward = cap - 1;
+      }
+    }
+    capForward = Math.max(0, Math.min(countForward, capForward));
+    capBackward = Math.max(0, Math.min(countBackward, capBackward));
+    let spare = cap - capForward - capBackward;
+    if (spare > 0) {
+      const addForward = Math.min(spare, countForward - capForward);
+      capForward += addForward;
+      spare -= addForward;
+      capBackward += Math.min(spare, countBackward - capBackward);
+    }
+    limitForward = Math.min(limitForward, capForward);
+    limitBackward = Math.min(limitBackward, capBackward);
+  }
   let rankForward = 0;
   let rankBackward = 0;
   for (let i = 0; i < vehicles.length; i++) {
@@ -272,19 +305,26 @@ export function updateTrafficSystem(
   /** 0..1 keramaian jalan dari `computeStreetCrowdLevels`; default semua kendaraan aktif. */
   trafficDensity = 1,
   /** Pengali laju kendaraan (jalan lengang → lebih kencang); default 1. */
-  speedMultiplier = 1
+  speedMultiplier = 1,
+  /** Batas jumlah kendaraan dari preset grafis (mis. Hemat); default semua slot. */
+  maxVehicles = Number.POSITIVE_INFINITY
 ): number {
   const { vehicles, activeOjolScooter } = ctx;
   const safeSpeedMul = Number.isFinite(speedMultiplier) && speedMultiplier > 0 ? speedMultiplier : 1;
-  markActiveVehicles(vehicles, trafficDensity, activeVehicleScratch);
+  markActiveVehicles(vehicles, trafficDensity, activeVehicleScratch, maxVehicles);
   let ojolHonkCooldown = ctx.ojolHonkCooldown;
   if (ojolHonkCooldown > 0) ojolHonkCooldown -= dt;
 
-  // Kendaraan yang diparkir saat jalan lengang masuk lagi dari ujung jalan yang jauh.
+  // Kendaraan yang diparkir saat jalan lengang masuk lagi dari ujung jalan yang jauh;
+  // kendaraan nonaktif tetap menunggu giliran, bukan ikut muncul kembali.
+  let visibleCount = 0;
+  for (const v of vehicles) if (v.group.visible) visibleCount++;
+  const visibleCap = Number.isFinite(maxVehicles) ? Math.max(0, Math.floor(maxVehicles)) : vehicles.length;
   for (let i = 0; i < vehicles.length; i++) {
     const v = vehicles[i];
-    if (activeVehicleScratch[i] === true || v.group.visible) continue;
+    if (activeVehicleScratch[i] !== true || v.group.visible || visibleCount >= visibleCap) continue;
     v.group.visible = true;
+    visibleCount++;
     v.currentSpeed = v.baseSpeed * safeSpeedMul;
     v.group.position.x = v.dir === 1 ? -(78 + (i % 3) * 22) : 78 + (i % 3) * 22;
   }

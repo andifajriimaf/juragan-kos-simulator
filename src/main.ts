@@ -29,8 +29,8 @@ import { bindAccessibility } from './ui/settings/accessibility';
 import { setMaxProceduralTextureSize, setTextureMaxAnisotropy, setTextureQualityScale } from './world/stylized';
 import { createPostProcess, type PostProcessRig } from './world/postProcess';
 import { ProceduralEnvMap, syncSceneMetalnessFallback } from './world/proceduralEnvMap';
-import { LeftLotZone } from './world/sideZone/leftLotScene';
-import { MarketZone } from './world/sideZone/marketScene';
+import type { LeftLotZone } from './world/sideZone/leftLotScene';
+import type { MarketZone } from './world/sideZone/marketScene';
 import {
   applyGraphicsPresetToScene,
   disposeSideZoneGpuExtras,
@@ -311,6 +311,7 @@ import { applyTextScaleToBody, getTextScaleId, setTextScale, TEXT_SCALE_ORDER, T
 import { applyHudModeToBody, getHudModeId } from './ui/settings/hudMode';
 import { applyHudSizeToBody, getHudSizeId } from './ui/settings/hudSize';
 import { applyControlButtonSizeToBody, getControlButtonSizeId } from './ui/settings/controlButtonSize';
+import { isReducedMotionActive } from './ui/settings/motionPref';
 import { clearErrorLog, formatErrorReport, loadErrorLog, recordRuntimeError } from './game/core/errorLog';
 import { installSeededRandomFromQuery } from './game/core/rng';
 import { isInteractionSkipped, type InteractionProbe } from './game/core/interactionRules';
@@ -342,6 +343,7 @@ import { openExportSaveModal, openImportSaveModal } from './ui/modals/saveModals
 import { sendRentReminderWaAction } from './ui/interactions/rentReminderWa';
 import { handleLaundryMachineInteractAction } from './ui/interactions/laundryMachineInteract';
 import { refreshTenantActivitiesTick } from './game/tenantActivityRefresh';
+import { tickTenantReactions, type TenantReactionHost } from './game/tenant/tenantReactionTick';
 import { openFurnitureRepairModalDialog } from './ui/modals/furnitureRepairModal';
 import { openDramaMediationDialog } from './ui/dialogue/dramaMediation';
 import { triggerSocialDramaIfEligible } from './game/socialDramaTrigger';
@@ -6232,8 +6234,10 @@ class JuraganKosGame {
     this.disposed = true;
     if (this.dayPhaseFrameToken) cancelAnimationFrame(this.dayPhaseFrameToken);
     this.dayPhaseFrameToken = 0;
-    if (this.autosaveDotTimer) window.clearTimeout(this.autosaveDotTimer);
-    this.autosaveDotTimer = null;
+    if (this.autosaveDotTimer !== null) {
+      window.clearTimeout(this.autosaveDotTimer);
+      this.autosaveDotTimer = null;
+    }
     void this.capacitorLifecycle?.dispose();
     this.capacitorLifecycle = null;
     this.viewportResizeObserver?.disconnect();
@@ -6615,9 +6619,29 @@ class JuraganKosGame {
     tickNightGuestEventsState(host, prevHour, curHour);
   }
 
+  private _tenantReactionHost: TenantReactionHost | null = null;
+
+  /** Reaksi penghuni (6.5.3 & 6.5.4) — isinya di `./game/tenant/tenantReactionTick.ts`. */
+  private tickTenantReactionEvents(): void {
+    let host = this._tenantReactionHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get state() { return self.state; },
+        pushWa: (roomIndex, text) => self.pushWaSimple(roomIndex, text),
+        notify: (message) => self.notify('info', 'penghuni', message),
+        syncAndSave: () => self.syncAndSave(),
+      };
+      this._tenantReactionHost = host;
+    }
+    tickTenantReactions(host);
+  }
+
   private tickHourChangeEvents(prevHour: number, curHour: number): void {
       if (curHour !== prevHour) {
         this.refreshTenantActivities();
+        // 6.5.3 & 6.5.4: reaksi penghuni terhadap fasilitas baru, kebersihan, & kerusakan.
+        this.tickTenantReactionEvents();
         // Aturan 4: staf yang pulang kerja mengabari lewat WA — Mbak Rini (18.00, ikut jam tutup Laundry)
         // & Kang Ujang (23.00, selesai jaga gerbang). Bukan jaga 24 jam.
         const staffHomeWa = staffGoingHomeWaMessages(this.state, prevHour, curHour);
@@ -6781,8 +6805,17 @@ class JuraganKosGame {
   }
 
   private updateIntroCinematicCamera(dt: number) {
-    this.introCamElapsed += dt;
     const total = 5.5;
+    if (isReducedMotionActive()) {
+      // Kurangi Animasi: lewati sapuan kamera 3D, cutscene langsung selesai.
+      this.introCamElapsed = total;
+      const cb = this.introCinDoneCb;
+      this.introCinDoneCb = null;
+      this.introCinActive = false;
+      cb?.();
+      return;
+    }
+    this.introCamElapsed += dt;
     if (this.introCamElapsed >= total) {
       const cb = this.introCinDoneCb;
       this.introCinDoneCb = null;
@@ -7197,15 +7230,17 @@ class JuraganKosGame {
     if (this.zonePreloadIdleSec < 3) return;
     this.zonePreloadIdleSec = 0;
     if (!this.leftLotZone) {
-      this.buildSideZone('left_lot');
+      void this.buildSideZone('left_lot').catch(() => {});
     } else if (!this.marketZone) {
-      this.buildSideZone('market');
+      void this.buildSideZone('market').catch(() => {});
     }
   }
 
   /** Bangun zona samping tanpa memindahkan pemain (dipakai preload idle & transisi portal). */
-  private buildSideZone(target: 'left_lot' | 'market'): void {
+  private async buildSideZone(target: 'left_lot' | 'market'): Promise<void> {
     if (target === 'left_lot' && !this.leftLotZone) {
+      const { LeftLotZone } = await import('./world/sideZone/leftLotScene');
+      if (this.disposed || this.leftLotZone) return;
       this.leftLotZone = new LeftLotZone();
       this.leftLotPortalMarker = createPortalFloorMarker(12.15, 0.05, 6.25, Math.PI / 2, 0xfbbf24);
       this.leftLotZone.scene.add(this.leftLotPortalMarker.group);
@@ -7218,6 +7253,8 @@ class JuraganKosGame {
       this.leftLotZone.setWeatherFxEnabled(this.weatherFxEnabled);
       this.sideZoneDisposer.touch('left_lot', Date.now());
     } else if (target === 'market' && !this.marketZone) {
+      const { MarketZone } = await import('./world/sideZone/marketScene');
+      if (this.disposed || this.marketZone) return;
       this.marketZone = new MarketZone();
       this.marketPortalMarker = createPortalFloorMarker(-16.2, 0.06, 6.1, -Math.PI / 2, 0x38bdf8);
       this.marketZone.scene.add(this.marketPortalMarker.group);
@@ -7406,22 +7443,25 @@ class JuraganKosGame {
     sfx.playZoneTransition();
     sfx.pulseZoneCrossfade(400);
 
-    window.setTimeout(() => {
+    window.setTimeout(async () => {
+      if (this.disposed) return;
+      try {
+        if (target !== 'kos') await this.buildSideZone(target);
+      } catch {
+        if (!this.disposed) {
+          fade.classList.remove('visible');
+          this.zoneTransitioning = false;
+          this.toast('Area belum berhasil dimuat. Coba masuk lagi.', 'warn');
+        }
+        return;
+      }
       if (this.disposed) return;
       closeLeftLotFishingOverlay();
       this.leftLotZone?.cancelGardenActionAnim(this.world.playerRoot);
       if (target === 'left_lot') {
-        if (!this.leftLotZone) {
-          this.leftLotZone = new LeftLotZone();
-          this.leftLotPortalMarker = createPortalFloorMarker(12.15, 0.05, 6.25, Math.PI / 2, 0xfbbf24);
-          this.leftLotZone.scene.add(this.leftLotPortalMarker.group);
-          this.leftLotWestPortalMarker = createPortalFloorMarker(-12.15, 0.05, 9.35, -Math.PI / 2, 0x38bdf8);
-          this.leftLotZone.scene.add(this.leftLotWestPortalMarker.group);
-          this.leftLotZone.onLightningThunder = (distance, pan) => {
-            sfx.playThunder(distance, pan);
-          };
-        }
+        if (!this.leftLotZone) return;
         this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment);
+        this.leftLotZone.setWeatherFxEnabled(this.weatherFxEnabled);
         this.sideZoneDisposer.touch('left_lot', Date.now());
         this.activeZone = 'left_lot';
         this.leftLotZone.scene.add(this.world.playerRoot);
@@ -7449,12 +7489,9 @@ class JuraganKosGame {
         }
         this.toast('🌱 Kebun & Danau KosKita — siap tanam & panen!', 'ok');
       } else if (target === 'market') {
-        if (!this.marketZone) {
-          this.marketZone = new MarketZone();
-          this.marketPortalMarker = createPortalFloorMarker(-16.2, 0.06, 6.1, -Math.PI / 2, 0x38bdf8);
-          this.marketZone.scene.add(this.marketPortalMarker.group);
-        }
+        if (!this.marketZone) return;
         applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment);
+        this.marketZone.setWeatherFxEnabled(this.weatherFxEnabled);
         this.sideZoneDisposer.touch('market', Date.now());
         this.activeZone = 'market';
         this.marketZone.scene.add(this.world.playerRoot);

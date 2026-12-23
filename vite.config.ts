@@ -171,6 +171,8 @@ export default defineConfig({
             return 'game-content';
           }
           if (id.includes('/src/ui/phone/')) return 'phone-ui';
+          // Scene samping dan builder turunannya diambil hanya via dynamic import.
+          if (id.includes('/src/world/sideZone/') && !id.endsWith('/sideZonePerf.ts')) return undefined;
           if (id.includes('/src/world/')) return 'world-3d';
         },
       },

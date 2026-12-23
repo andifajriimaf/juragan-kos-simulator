@@ -57,5 +57,9 @@ export function isReducedMotionActive(storage?: Pick<Storage, 'getItem'>): boole
     typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  return bodyReduced || resolveReducedMotion(getMotionPreference(storage), osReduced);
+  // Tanpa argumen (dipanggil efek 3D), baca preferensi tersimpan langsung agar tidak
+  // bergantung pada class body yang mungkin belum terpasang.
+  const store =
+    storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined);
+  return bodyReduced || resolveReducedMotion(getMotionPreference(store), osReduced);
 }
