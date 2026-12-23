@@ -102,6 +102,8 @@ export class WeatherSkySystem {
   public readonly currentSky = new THREE.Color(0x9bd6f2);
   private readonly tmpSkyHorizon = new THREE.Color();
   private readonly tmpSkyZenith = new THREE.Color();
+  /** Arah bulan yang sedang dihitung (dipakai ulang, tanpa alokasi per panggilan). */
+  private readonly moonDirScratch = new THREE.Vector3(-0.415, 0.545, -0.728);
   private readonly wetSurfaces: {
     road: THREE.MeshStandardMaterial | null;
     roadTile: THREE.MeshStandardMaterial | null;
@@ -380,6 +382,23 @@ export class WeatherSkySystem {
       host.skyDomeMat.uniforms.horizonColor.value.copy(horizon);
       host.skyDomeMat.uniforms.sunDir.value.copy(host.sunLight.position).normalize();
       host.skyDomeMat.uniforms.sunStrength.value = light.sunStrength;
+
+      // Bulan & sebaran bintang ikut jam in-game: bulan terbit sore (~18.00) di satu sisi
+      // langit, melintas tinggi tengah malam, lalu terbenam pagi (~06.00) di sisi lain.
+      // Bintang berputar sangat pelan sepanjang malam. Semua lewat uniform yang sudah ada
+      // (zero-allocation, hanya dihitung saat jam fase benar-benar berubah).
+      const h24 = ((hour % 24) + 24) % 24;
+      const moonAngle = (((h24 - 18 + 24) % 24) / 12) * Math.PI;
+      this.moonDirScratch
+        .set(Math.cos(moonAngle) * 0.72, Math.max(0.2, Math.sin(moonAngle) * 0.62), -0.42)
+        .normalize();
+      const moonUniform = host.skyDomeMat.uniforms.moonDir;
+      if (moonUniform) (moonUniform.value as THREE.Vector3).copy(this.moonDirScratch);
+      const starTwist = (h24 / 24 - 0.5) * 0.9;
+      const twistUniform = host.skyDomeMat.uniforms.starTwist;
+      if (twistUniform) {
+        (twistUniform.value as THREE.Vector2).set(Math.cos(starTwist), Math.sin(starTwist));
+      }
     }
 
     // Biarkan PointLight.visible tetap true (cukup set intensity=0 saat siang) agar Three.js

@@ -83,3 +83,24 @@ export function stepGardenLifeAnimation(
     for (const f of host.kolamFerns) swayFern(f, elapsed);
   }
 }
+
+/**
+ * Tampilkan kupu-kupu taman sebanyak `scale` (0..1) dari pool yang ada — makin besar
+ * kos makin hidup tamannya. Hanya menulis visibilitas saat skalanya berubah, jadi aman
+ * dipanggil dari sinkronisasi state (bukan dari render loop).
+ * Mengembalikan skala terakhir untuk cache pemanggil.
+ */
+export function syncGardenButterflyLiveliness(
+  butterflies: readonly ButterflyRef[],
+  scale: number,
+  lastScale: number
+): number {
+  const safe = Number.isFinite(scale) ? Math.max(0, Math.min(1, scale)) : 1;
+  if (Math.abs(safe - lastScale) < 0.02) return lastScale;
+  const total = butterflies.length;
+  const active = Math.max(0, Math.min(total, Math.round(total * safe)));
+  for (let i = 0; i < total; i++) {
+    butterflies[i].group.visible = i < active;
+  }
+  return safe;
+}

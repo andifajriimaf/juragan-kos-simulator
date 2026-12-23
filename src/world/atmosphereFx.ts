@@ -2,8 +2,16 @@ import * as THREE from 'three';
 
 const RAINBOW_DURATION_SEC = 30;
 const RAIN_SPLASH_COUNT = 16;
-const FIREFLY_COUNT = 14;
-const BIRD_COUNT = 5;
+/** Pool kunang-kunang: 12 saat kos masih sepi, sampai 20 saat kos penuh & berkembang. */
+const FIREFLY_MIN_COUNT = 12;
+const FIREFLY_MAX_COUNT = 20;
+/** Kunang-kunang aktif sebelum `setLiveliness` pertama (visual awal yang sudah ada). */
+const FIREFLY_DEFAULT_COUNT = 14;
+/** Pool kawanan burung: 4 saat kos sepi, sampai 7 saat halaman ramai. */
+const BIRD_MIN_COUNT = 4;
+const BIRD_MAX_COUNT = 7;
+/** Burung aktif sebelum `setLiveliness` pertama (visual awal yang sudah ada). */
+const BIRD_DEFAULT_COUNT = 5;
 const LEAF_COUNT = 8;
 
 /** Buat tekstur gradien pelangi 64×16 shared (tanpa mipmap, sangat hemat VRAM). */
@@ -37,8 +45,9 @@ function makeRainbowTexture(): THREE.CanvasTexture | null {
  * Kumpulan efek atmosfer ringan & zero-allocation di render loop:
  * - Pelangi pasca-hujan 30 detik (`fog: false`)
  * - Pool 16 cincin percikan rintik hujan di sekitar pemain
- * - 14 kunang-kunang malam cerah (`THREE.Points`, 1 draw call)
- * - 5 burung melintas tinggi (`InstancedMesh`, 1 draw call) + 8 daun gugur sore
+ * - Kunang-kunang malam cerah (`THREE.Points`, 1 draw call) — jumlahnya naik seiring
+ *   perkembangan kos lewat `setLiveliness()`
+ * - Kawanan burung melintas tinggi (`InstancedMesh`, 1 draw call) + 8 daun gugur sore
  */
 export class WorldAtmosphereFx {
   // 1. Pelangi pasca-hujan
@@ -55,17 +64,20 @@ export class WorldAtmosphereFx {
   private readonly splashAges = new Float32Array(RAIN_SPLASH_COUNT);
   private readonly splashDurs = new Float32Array(RAIN_SPLASH_COUNT);
 
-  // 3. Kunang-kunang malam (14 titik, 1 draw call)
+  // 3. Kunang-kunang malam (pool 20 titik, 1 draw call, draw range mengikuti progres kos)
   private readonly fireflies: THREE.Points;
   private readonly fireflyMat: THREE.PointsMaterial;
-  private readonly fireflyPos = new Float32Array(FIREFLY_COUNT * 3);
-  private readonly fireflyBase = new Float32Array(FIREFLY_COUNT * 3);
-  private readonly fireflyPhases = new Float32Array(FIREFLY_COUNT);
+  private readonly fireflyPos = new Float32Array(FIREFLY_MAX_COUNT * 3);
+  private readonly fireflyBase = new Float32Array(FIREFLY_MAX_COUNT * 3);
+  private readonly fireflyPhases = new Float32Array(FIREFLY_MAX_COUNT);
+  private fireflyActive = FIREFLY_DEFAULT_COUNT;
 
-  // 4. Kawanan burung (5 instance, 1 draw call)
+  // 4. Kawanan burung (pool 7 instance, 1 draw call, `count` mengikuti progres kos)
   private readonly birdsInst: THREE.InstancedMesh;
   private readonly birdGeo: THREE.BufferGeometry;
   private readonly birdMat: THREE.MeshBasicMaterial;
+  /** Jumlah burung yang digambar (beda dari `birdActive` = kawanan sedang melintas). */
+  private birdSlotCount = BIRD_DEFAULT_COUNT;
   private birdPassX = -90;
   private birdCooldown = 14;
   private birdActive = false;
@@ -127,14 +139,17 @@ export class WorldAtmosphereFx {
     }
     scene.add(this.splashGroup);
 
-    // ── 3. 14 kunang-kunang di sekitar taman/kolam koi & gang ──
+    // ── 3. Pool kunang-kunang di sekitar taman/kolam koi, gazebo, & gang ──
     const fireflyCenters: readonly [number, number, number][] = [
       [5.5, 0.85, 3.2], [6.4, 1.05, 1.8], [7.2, 0.75, 4.1], [4.6, 0.95, 4.4],
       [8.0, 1.15, 2.5], [3.8, 0.8, 2.6], [-4.8, 0.9, 3.9], [-5.8, 1.1, 2.4],
       [-9.8, 1.0, 2.1], [-10.6, 1.25, -0.8], [-9.9, 0.95, -3.4], [1.2, 0.85, 4.6],
       [6.8, 1.2, -1.2], [-3.2, 0.9, 4.8],
+      // Enam titik tambahan: gazebo taman, kolam koi, & pot bunga teras — muncul saat kos makin hidup.
+      [-2.4, 1.05, 2.2], [0.4, 0.95, 3.6], [9.1, 1.1, 3.0], [-7.4, 1.0, 4.2],
+      [-12.0, 1.15, 0.6], [2.6, 0.9, 2.0],
     ];
-    for (let i = 0; i < FIREFLY_COUNT; i++) {
+    for (let i = 0; i < FIREFLY_MAX_COUNT; i++) {
       const [bx, by, bz] = fireflyCenters[i % fireflyCenters.length];
       this.fireflyBase[i * 3] = bx;
       this.fireflyBase[i * 3 + 1] = by;
@@ -146,6 +161,8 @@ export class WorldAtmosphereFx {
     }
     const ffGeo = new THREE.BufferGeometry();
     ffGeo.setAttribute('position', new THREE.BufferAttribute(this.fireflyPos, 3));
+    // Draw range = jumlah yang aktif: menambah/mengurangi kunang-kunang tanpa membuat buffer baru.
+    ffGeo.setDrawRange(0, this.fireflyActive);
     this.fireflyMat = new THREE.PointsMaterial({
       color: 0xfef08a,
       size: 0.16,
@@ -159,7 +176,7 @@ export class WorldAtmosphereFx {
     this.fireflies.frustumCulled = false;
     scene.add(this.fireflies);
 
-    // ── 4. Kawanan 5 burung low-poly (V-shape) melintas tinggi ──
+    // ── 4. Kawanan burung low-poly (V-shape) melintas tinggi ──
     const birdVerts = new Float32Array([
       -0.42, 0.08, 0.05, 0.0, 0.0, -0.14, 0.0, 0.0, 0.12,
       0.42, 0.08, 0.05, 0.0, 0.0, 0.12, 0.0, 0.0, -0.14,
@@ -170,7 +187,9 @@ export class WorldAtmosphereFx {
       color: 0x334155,
       side: THREE.DoubleSide,
     });
-    this.birdsInst = new THREE.InstancedMesh(this.birdGeo, this.birdMat, BIRD_COUNT);
+    this.birdsInst = new THREE.InstancedMesh(this.birdGeo, this.birdMat, BIRD_MAX_COUNT);
+    // `count` boleh lebih kecil dari kapasitas: sisa slot tidak digambar sama sekali.
+    this.birdsInst.count = this.birdSlotCount;
     this.birdsInst.visible = false;
     this.birdsInst.frustumCulled = false;
     scene.add(this.birdsInst);
@@ -223,6 +242,33 @@ export class WorldAtmosphereFx {
 
   public isLeavesVisible(): boolean {
     return this.leafGroup.visible;
+  }
+
+  public getActiveFireflyCount(): number {
+    return this.fireflyActive;
+  }
+
+  public getActiveBirdCount(): number {
+    return this.birdSlotCount;
+  }
+
+  /**
+   * Skala suasana halaman 0..1 dari progres kos (`computeKosLiveliness`): makin besar,
+   * makin banyak kunang-kunang & burung yang tampil. Hanya menulis draw range/`count`
+   * pada pool yang sudah ada — tanpa buffer, geometri, atau material baru.
+   */
+  public setLiveliness(scale: number): void {
+    const safe = Number.isFinite(scale) ? Math.max(0, Math.min(1, scale)) : 1;
+    const fireflies = FIREFLY_MIN_COUNT + Math.round((FIREFLY_MAX_COUNT - FIREFLY_MIN_COUNT) * safe);
+    const birds = BIRD_MIN_COUNT + Math.round((BIRD_MAX_COUNT - BIRD_MIN_COUNT) * safe);
+    if (fireflies !== this.fireflyActive) {
+      this.fireflyActive = fireflies;
+      this.fireflies.geometry.setDrawRange(0, fireflies);
+    }
+    if (birds !== this.birdSlotCount) {
+      this.birdSlotCount = birds;
+      this.birdsInst.count = birds;
+    }
   }
 
   public update(
@@ -286,7 +332,7 @@ export class WorldAtmosphereFx {
     this.fireflies.visible = isClearNight;
     if (isClearNight) {
       this.fireflyMat.opacity = 0.62 + 0.32 * Math.sin(this.elapsed * 2.4);
-      for (let i = 0; i < FIREFLY_COUNT; i++) {
+      for (let i = 0; i < this.fireflyActive; i++) {
         const ph = this.fireflyPhases[i] + this.elapsed * 0.9;
         const idx = i * 3;
         this.fireflyPos[idx] = this.fireflyBase[idx] + Math.sin(ph) * 0.75;
@@ -311,8 +357,10 @@ export class WorldAtmosphereFx {
     } else {
       this.birdPassX += safeDt * 7.5;
       this.birdPhase += safeDt * 8.5;
-      for (let i = 0; i < BIRD_COUNT; i++) {
-        const vIdx = i - 2;
+      // Formasi V mengikuti jumlah burung aktif, jadi kawanan kecil & besar tetap rapi.
+      const leader = (this.birdSlotCount - 1) * 0.5;
+      for (let i = 0; i < this.birdSlotCount; i++) {
+        const vIdx = i - leader;
         const bx = this.birdPassX - Math.abs(vIdx) * 1.5;
         const bz = -36 + vIdx * 1.35 + Math.sin(this.elapsed * 0.5 + i) * 0.35;
         const by = 22.5 + Math.sin(this.birdPhase + i * 0.9) * 0.28;
