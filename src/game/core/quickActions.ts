@@ -1,12 +1,14 @@
 // D-36: Aksi cepat untuk aktivitas yang sering dilakukan (kurangi jumlah klik).
 // Murni: hanya menghitung aksi yang relevan dari state — eksekusinya lewat callback HP.
 
+import type { DailyTaskId } from './dailyTaskList.ts';
+import { coffeeRooms, taskStep } from './questAgenda.ts';
 import type { GameState } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
 import { computeBulkRoomMaintenanceSummary } from '../economy/roomRent.ts';
 import { supplyPackCost } from '../economy/supplyService.ts';
 
-export type QuickActionId = 'sweep' | 'water' | 'coffee' | 'chase_rent' | 'bulk_maintain' | 'buy_supplies';
+export type QuickActionId = 'sweep' | 'water' | 'coffee' | 'package' | 'chase_rent' | 'bulk_maintain' | 'buy_supplies';
 
 export interface QuickAction {
   id: QuickActionId;
@@ -16,6 +18,7 @@ export interface QuickAction {
   count?: number;
   cost?: number;
   disabled?: boolean;
+  targetRoom?: number;
 }
 
 /** Ambang stok deterjen laundry menipis (sama dengan kartu Usaha Saya). */
@@ -62,7 +65,7 @@ function choresForToday(state: GameState): ChoresToday {
 }
 
 /** Susun tombol aksi cepat yang benar-benar bisa dipakai sekarang (tanpa navigasi menu). */
-export function getQuickActions(state: GameState): QuickAction[] {
+export function getQuickActions(state: GameState, favorites: readonly DailyTaskId[] = []): QuickAction[] {
   const out: QuickAction[] = [];
   const chores = choresForToday(state);
 
@@ -82,15 +85,22 @@ export function getQuickActions(state: GameState): QuickAction[] {
       hint: 'Siram tanaman sore — langsung jalan ke halaman',
     });
   }
-  if (chores.coffeeSoldCount === 0 && state.rooms.some((r) => Boolean(r.tenant))) {
+  const coffeeRoom = coffeeRooms(state)[0];
+  if (chores.coffeeSoldCount === 0 && coffeeRoom?.tenant) {
     out.push({
       id: 'coffee',
       icon: '☕',
       label: 'Kopi',
-      hint: 'Traktir kopi hangat ke penghuni',
+      hint: `Traktir ${coffeeRoom.tenant.name} · Kamar ${coffeeRoom.id}`,
+      targetRoom: coffeeRoom.id,
     });
   }
 
+  const order = state.ojolOrder;
+  const packageStep = taskStep(state, 'package');
+  if (order?.active && !order.notifiedViaWa && (packageStep.status === 'Tersedia' || packageStep.status === 'Dikerjakan')) {
+    out.push({ id: 'package', icon: '📦', label: order.placedAtDoor ? 'Kabari WA' : order.pickedUp ? 'Antar Paket' : 'Ambil Paket', hint: packageStep.hint });
+  }
   const remindIndices = getEligibleRentReminderIndices(state);
   if (remindIndices.length > 0) {
     out.push({
@@ -129,5 +139,10 @@ export function getQuickActions(state: GameState): QuickAction[] {
     });
   }
 
-  return out.slice(0, MAX_QUICK_ACTIONS);
+  // Paket yang sedang berlangsung tidak tenggelam di tengah aktivitas rutin.
+  // Aksi terjangkau didahulukan; favorit mengurutkan aktivitas tanpa melewati aturan tugas.
+  const priority = (a: QuickAction): number => a.disabled ? 0 : a.id === 'package' ? 100
+    : a.id === 'chase_rent' ? 90 : favorites.some(id => id === a.id) ? 80
+    : a.id === 'bulk_maintain' || a.id === 'buy_supplies' ? 60 : 50;
+  return out.sort((a,b) => priority(b) - priority(a)).slice(0, MAX_QUICK_ACTIONS);
 }

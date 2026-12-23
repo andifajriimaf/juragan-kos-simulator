@@ -1,3 +1,4 @@
+import { checkPhase8bPhone } from './phase8b-phone-checks.mjs';
 import '../src/ui/phone/hub.css';
 import '../src/style.css';
 import { JuraganPhoneUI } from '../src/ui/phone/JuraganPhoneUI.ts';
@@ -72,6 +73,7 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
       check(body.innerText.trim().length >= 10 && !body.querySelector('.phone-app-grid'), 'Tab kosong: ' + tab);
       document.getElementById('phone-home-bar').click();
     }
+    await checkPhase8bPhone(phone, st, body, check);
     body.querySelector('.phone-app-icon[data-app="wa"]').click();
     body.querySelector('[data-mid]').click();
     check(body.querySelector('#wa-thread-scroll'), 'Percakapan WA tidak terbuka');

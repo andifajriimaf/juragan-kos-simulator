@@ -80,6 +80,10 @@ function countFurnitureByCondition(
  * Rencana pasang semua stok furnitur ke kamar yang belum memilikinya.
  * Deterministik: urut tipe furnitur, lalu urut kamar; stok dihitung mundur sesuai stok.
  */
+const SUPERIOR_FURNITURE: Partial<Record<FurnitureType, FurnitureType>> = {
+  kasur: 'kasur_mewah', meja: 'meja_bagus', kipas: 'ac',
+};
+
 export function planBulkStockInstall(state: GameState): BulkStockInstallPlan {
   const steps: BulkInstallStep[] = [];
   const rooms = state.rooms ?? [];
@@ -90,7 +94,8 @@ export function planBulkStockInstall(state: GameState): BulkStockInstallPlan {
     const spec = FURNITURE_CATALOG.find((f) => f.id === ft);
     for (let rIdx = 0; rIdx < rooms.length && stock > 0; rIdx++) {
       const room = rooms[rIdx];
-      if (room.furniture[ft]) continue;
+      const superior = SUPERIOR_FURNITURE[ft];
+      if (room.furniture[ft] || (superior && room.furniture[superior])) continue;
       steps.push({
         roomIndex: rIdx,
         roomId: room.id,

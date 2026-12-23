@@ -14,7 +14,9 @@ export function renderActionRecommendationsCard(st: GameState): string {
   const rows = recs
     .map((rec) => {
       const targetAttr =
-        rec.roomId !== undefined ? `data-map-room="${rec.roomId}"` : `data-app="${rec.app}"`;
+        rec.roomId !== undefined
+          ? rec.app === 'rooms' ? `data-map-room="${rec.roomId}"` : `data-rec-app="${rec.app}" data-rec-room="${rec.roomId}"`
+          : `data-app="${rec.app}"`;
       const aria = escapeHtml(rec.actionLabel);
       return `<div class="phone-rec-row" data-rec-id="${escapeHtml(rec.id)}">
         <div class="phone-rec-copy">

@@ -1,3 +1,4 @@
+import { renderFavoriteTasks } from './favoriteTasks.ts';
 import type { GameState } from '../../types.ts';
 import { evaluateFirst30Minutes } from '../../game/core/firstSessionAudit.ts';
 import { evaluateLateGameActivities } from '../../game/core/lateGameProgressAudit.ts';
@@ -23,7 +24,7 @@ function card(id: string, title: string, hint: string): string {
 }
 
 /** Satu langkah relevan, tanpa mengubah fokus atau mengklaim hadiah otomatis. */
-export function renderTodaySuggestion(st: GameState): string {
+function renderTodaySuggestionCard(st: GameState): string {
   if (st.rooms.length >= 12 && st.sideBusiness === 'laundry') {
     const choices = evaluateLateGameActivities(st).rows.filter(r => r.unlocked && (routes[r.id] || r.id === 'community_order'));
     const pick = choices.length ? choices[(st.day - 1) % choices.length] : undefined;
@@ -40,4 +41,8 @@ export function renderTodaySuggestion(st: GameState): string {
     <p>${escapeHtml(option.hint)}</p>
     <button class="hp-card" type="button" data-task-focus="${option.id}">Pilih ${escapeHtml(option.label)}</button>
   </section>`;
+}
+
+export function renderTodaySuggestion(st: GameState): string {
+  return renderTodaySuggestionCard(st) + renderFavoriteTasks(st);
 }
