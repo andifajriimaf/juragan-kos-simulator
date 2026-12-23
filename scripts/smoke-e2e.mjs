@@ -516,9 +516,11 @@ async function run() {
     // Alur intro Hari 1 berlapis: surat wasiat → jalan masuk gerbang → cutscene → dialog prolog
     // → tur HUD. Lapisan mana pun bisa muncul lebih dulu (atau langsung selesai bila save lama),
     // jadi setiap tombol lewati/tekan ditekan bergantian sampai HUD halaman Kos benar-benar aktif.
-    const introDeadline = Date.now() + 45_000;
+    // Runner CI bisa lambat (SwiftShader): beri waktu longgar & simpan snapshot terakhir untuk diagnosis.
+    const introDeadline = Date.now() + 90_000;
     let clickedStartWalk = false;
     let enteredGame = false;
+    let lastIntroSnapshot = null;
     while (Date.now() < introDeadline) {
       const snapshot = await cdp.eval(`(() => {
         const vis = (id) => {
@@ -535,8 +537,12 @@ async function run() {
           skipPrologue: vis('btn-skip-prologue'),
           skipGuide: vis('btn-onboarding-guide-skip'),
           closeDialogue: vis('rpg-dialogue-close'),
+          hudTourSkip: vis('hud-tour-skip'),
+          modalTitle: document.getElementById('modal-title')?.textContent || '',
+          modalOpen: !document.getElementById('modal-backdrop')?.classList.contains('hidden'),
         };
       })()`);
+      lastIntroSnapshot = snapshot;
       const press = async (id) => {
         await cdp.eval(`(() => { const el = document.getElementById(${JSON.stringify(id)}); if (el) el.click(); })()`);
       };
@@ -551,6 +557,8 @@ async function run() {
         await press('btn-onboarding-guide-skip');
       } else if (snapshot.closeDialogue) {
         await press('rpg-dialogue-close');
+      } else if (snapshot.hudTourSkip) {
+        await press('hud-tour-skip');
       } else if (snapshot.inGame) {
         enteredGame = true;
         break;
@@ -558,7 +566,9 @@ async function run() {
       await sleep(200);
     }
     if (!enteredGame) {
-      throw new Error('Timeout menunggu masuk halaman Kos utama setelah alur intro Hari 1.');
+      throw new Error(
+        `Timeout menunggu masuk halaman Kos utama setelah alur intro Hari 1 (snapshot terakhir: ${JSON.stringify(lastIntroSnapshot)}).`
+      );
     }
     await sleep(800);
 
