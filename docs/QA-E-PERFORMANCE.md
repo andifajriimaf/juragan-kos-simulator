@@ -76,7 +76,7 @@ Jalankan seluruh suite:
 ```bash
 npm test
 npm run build
-npm run test:e2e   # smoke E2E (memuat tes HP 8 ukuran + simpan/muat)
+npm run test:e2e   # smoke E2E (memuat tes HP landscape 3 ukuran × 2 skala teks + simpan/muat)
 ```
 
 `tests/regressionPhase1to5.test.ts` menggabungkan gerbang regresi:
@@ -101,7 +101,8 @@ npm run test:e2e   # smoke E2E (memuat tes HP 8 ukuran + simpan/muat)
 
 ## Gerbang Phase 6 (F6-17–21)
 
-- `npm run test:e2e` (landscape), `npm run test:e2e:portrait`, dan `npm run test:e2e:desktop`: tiga ukuran layar gameplay + pengujian HP Juragan. Workflow CI menjalankannya sebelum merge PR ke dev.
+- `npm run test:e2e`: wajib pada PR ke dev (gameplay HP landscape 844×390, termasuk 3 ukuran UI landscape × 2 skala teks). Desktop opsional lewat `npm run test:e2e:desktop` atau workflow_dispatch dengan `include_desktop`. Portrait bukan target gameplay. Tes browser adalah emulasi, bukan pengganti verifikasi perangkat iOS/Android fisik.
+- Reload save harus masuk dokumen baru, boot layar judul, mengenali tombol Lanjutkan Main dan memverifikasi isi save + gameplay. CI gagal bila salah satu kondisi tidak terpenuhi; boot ulang diberi waktu terpisah hingga 90 detik dan log diagnosis state tersedia.
 - `npm run test:bench:android`: membutuhkan perangkat Android fisik dan adb; hasil simulasi desktop tidak dapat menggantikannya.
 - `npm run test:soak30` / `npm run test:soak60`: jalankan pada mesin/browser yang mendukung WebGL; catat hasil FPS dan memori sebagaimana E-37/E-38.
 - Tes unit mencakup batas traffic, reduced motion, audio, rotasi dialog penghuni, reaksi fasilitas/kerusakan, cuaca, dan migrasi memori penghuni. Jangan menyatakan benchmark Android atau soak lulus tanpa hasil run aktual.

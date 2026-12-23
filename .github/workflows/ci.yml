@@ -4,6 +4,11 @@ on:
   pull_request:
     branches: [dev]
   workflow_dispatch:
+    inputs:
+      include_desktop:
+        description: 'Jalankan juga smoke desktop (opsional)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -41,7 +46,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        viewport: [landscape, portrait, desktop]
+        # PR mobile-first: landscape wajib; desktop hanya opt-in saat run manual.
+        viewport: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.include_desktop && '["landscape","desktop"]' || '["landscape"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
