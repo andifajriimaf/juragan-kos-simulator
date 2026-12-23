@@ -185,6 +185,8 @@ import {
 import { syncWarungTendaVisuals } from './warungTendaSync';
 import { syncVisitorsAndTrashVisuals } from './visitorsAndTrashSync';
 import { buildYardPropsAndEarlyPolish } from './yardPropsBuilder';
+import type { UpgradeLevelEmblemRefs } from './upgradeLevelEmblem';
+import type { RoomStatusIndicatorRefs } from './roomStatusIndicator';
 export { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom };
 import {
   FurnitureType,
@@ -321,6 +323,7 @@ export interface RoomVisuals {
   leakDropsGroup: THREE.Group;
   leakDrops: THREE.Mesh[];
   brokenAlertSprite: THREE.Sprite;
+  statusIndicator?: RoomStatusIndicatorRefs;
   lastDarkState?: 'normal' | 'off' | 'broken';
   interiorCulled?: boolean;
   furnitureMeshes: Record<FurnitureType, THREE.Group>;
@@ -649,6 +652,7 @@ export class KosWorld {
   private gateSignPainted = false;
   private gateSignThemeId: string | null = null;
   private gateSignStyleKey = '';
+  private upgradeTierEmblem: UpgradeLevelEmblemRefs | null = null;
   private resSignMesh!: THREE.Mesh;
   private currentKosName = 'Kos Berkah';
   private sunLight: THREE.DirectionalLight;
@@ -1988,7 +1992,7 @@ export class KosWorld {
 
     this.buildRoomVipExtras(cx, baseY, divZ, backZ, isVipB, parent, floor, addColliders);
 
-    const { frontWallGroup, doorPivot, doorSandals, ceilingLight, bulbMesh, bulbMat, bathLight, bathBulbMat, darknessBox, leakPuddle, leakDropsGroup, leakDrops, brokenAlertSprite } = this.buildRoomFront(cx, idx, roomNum, wallCream, darkWoodMat, woodMat, parent, baseY, isVipB, bathCenterZ, addColliders, floor, block);
+    const { frontWallGroup, doorPivot, doorSandals, ceilingLight, bulbMesh, bulbMat, bathLight, bathBulbMat, darknessBox, leakPuddle, leakDropsGroup, leakDrops, brokenAlertSprite, statusIndicator } = this.buildRoomFront(cx, idx, roomNum, wallCream, darkWoodMat, woodMat, parent, baseY, isVipB, bathCenterZ, addColliders, floor, block);
 
     const { furnitureMeshes, slotMeshes, fanBlades } = this.buildRoomFurniture(cx, idx, baseY, divZ, bedExt, isVipB, parent, darkWoodMat, woodMat, backZ, addColliders, floor, block);
     this.buildRoomDecor(cx, idx, baseY, divZ, parent, darkWoodMat, furnitureMeshes, slotMeshes, frontWallGroup);
@@ -2018,6 +2022,7 @@ export class KosWorld {
       leakDropsGroup,
       leakDrops,
       brokenAlertSprite,
+      statusIndicator,
       furnitureMeshes,
       slotMeshes,
       fanBlades,
@@ -2298,6 +2303,8 @@ export class KosWorld {
       set gateBannerMesh(v) { self.gateBannerMesh = v; },
       get gateBannerPlaceholder() { return self.gateBannerPlaceholder; },
       set gateBannerPlaceholder(v) { self.gateBannerPlaceholder = v; },
+      get upgradeTierEmblem() { return self.upgradeTierEmblem; },
+      set upgradeTierEmblem(v) { self.upgradeTierEmblem = v; },
       mat: (c, r, m, mutable?: boolean) => this.mat(c, r, m, mutable),
       addBox: (w, h, d, x, y, z, mat, parent, cs, rs) => this.addBox(w, h, d, x, y, z, mat, parent, cs, rs),
       makeGateSignTexture: (name) => this.makeGateSignTexture(name),
@@ -2439,6 +2446,7 @@ export class KosWorld {
         get oldGardenBench() { return self.oldGardenBench; },
         get gateBannerMesh() { return self.gateBannerMesh; },
         get gateBannerPlaceholder() { return self.gateBannerPlaceholder; },
+        get upgradeTierEmblem() { return self.upgradeTierEmblem; },
         get kumuhDecalGroup() { return self.kumuhDecalGroup; },
         get rakSepatuGroup() { return self.rakSepatuGroup; },
         get rakSepatuFloor2Group() { return self.rakSepatuFloor2Group; },
