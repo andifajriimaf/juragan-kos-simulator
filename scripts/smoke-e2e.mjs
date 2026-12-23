@@ -564,11 +564,17 @@ async function run() {
         };
         return {
           inGame: Boolean(document.getElementById('start-overlay')?.classList.contains('hidden')
+            && document.getElementById('creator-overlay')?.classList.contains('hidden')
+            && !document.body.classList.contains('on-title-screen')
             && document.getElementById('hud-day-val')?.textContent
+            && vis('btn-phone')
+            && getComputedStyle(document.getElementById('btn-phone')).pointerEvents !== 'none'
             && !document.body.classList.contains('cutscene-locked')
             && !document.body.classList.contains('hud-tour-active')
             && document.getElementById('modal-backdrop')?.classList.contains('hidden')
             && document.getElementById('rpg-dialogue-overlay')?.classList.contains('hidden')),
+          onTitleScreen: document.body.classList.contains('on-title-screen'),
+          creatorVisible: vis('btn-creator-confirm'),
           cutsceneLocked: document.body.classList.contains('cutscene-locked'),
           startWalk: vis('btn-start-intro-walk'),
           skipCin: vis('btn-skip-intro-cin'),
@@ -597,7 +603,7 @@ async function run() {
         await press('rpg-dialogue-close');
       } else if (snapshot.hudTourSkip) {
         await press('hud-tour-skip');
-      } else if (snapshot.inGame) {
+      } else if (clickedStartWalk && snapshot.inGame) {
         enteredGame = true;
         break;
       }
@@ -608,6 +614,7 @@ async function run() {
         `Timeout menunggu masuk halaman Kos utama setelah alur intro Hari 1 (snapshot terakhir: ${JSON.stringify(lastIntroSnapshot)}).`
       );
     }
+    console.log('      ✓ Character Creator dan intro Hari 1 selesai; HUD tidak terkunci.');
     await sleep(800);
 
     // Pastikan kanvas 3D in-game juga render dengan baik (tidak hitam pekat)
