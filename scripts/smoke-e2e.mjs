@@ -21,7 +21,16 @@ import { join } from 'node:path';
 import net from 'node:net';
 import { checkPhone } from './phone-e2e.mjs';
 
-const VIEWPORT = { width: 844, height: 390 };
+const VIEWPORT_PRESETS = {
+  landscape: { width: 844, height: 390, mobile: true, screenOrientation: { type: 'landscapePrimary', angle: 90 } },
+  portrait: { width: 390, height: 844, mobile: true, screenOrientation: { type: 'portraitPrimary', angle: 0 } },
+  desktop: { width: 1366, height: 768, mobile: false, screenOrientation: { type: 'landscapePrimary', angle: 0 } },
+};
+const viewportArg = process.argv.find((s) => s.startsWith('--viewport='))?.split('=')[1] ?? 'landscape';
+if (!Object.hasOwn(VIEWPORT_PRESETS, viewportArg)) {
+  throw new Error(`Viewport tidak dikenal: ${viewportArg}. Pakai landscape|portrait|desktop.`);
+}
+const VIEWPORT = VIEWPORT_PRESETS[viewportArg];
 const SKIP_BUILD = process.argv.includes('--skip-build');
 const SAVE_KEY = 'juragan_kos_save_v1';
 
@@ -368,8 +377,8 @@ async function run() {
       width: VIEWPORT.width,
       height: VIEWPORT.height,
       deviceScaleFactor: 2,
-      mobile: true,
-      screenOrientation: { type: 'landscapePrimary', angle: 90 },
+      mobile: VIEWPORT.mobile,
+      screenOrientation: VIEWPORT.screenOrientation,
     });
 
     cdp.on('Runtime.exceptionThrown', (params) => {

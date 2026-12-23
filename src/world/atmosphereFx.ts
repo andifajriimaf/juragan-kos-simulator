@@ -106,15 +106,16 @@ export class WorldAtmosphereFx {
     // ── 1. Busur pelangi tipis di cakrawala belakang ──
     const rainbowGeo = new THREE.RingGeometry(52, 58.5, 40, 1, 0, Math.PI);
     const rainbowTex = makeRainbowTexture();
-    this.rainbowMat = new THREE.MeshBasicMaterial({
-      map: rainbowTex ?? undefined,
+    const rainbowParams: THREE.MeshBasicMaterialParameters = {
       color: 0xffffff,
       transparent: true,
       opacity: 0,
       side: THREE.DoubleSide,
       depthWrite: false,
       fog: false,
-    });
+    };
+    if (rainbowTex) rainbowParams.map = rainbowTex;
+    this.rainbowMat = new THREE.MeshBasicMaterial(rainbowParams);
     this.rainbowMesh = new THREE.Mesh(rainbowGeo, this.rainbowMat);
     this.rainbowMesh.position.set(-8, -3, -78);
     this.rainbowMesh.rotation.y = 0.12;

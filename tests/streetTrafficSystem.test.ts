@@ -293,3 +293,20 @@ test('F6-02: batas NPC preset grafis Hemat menahan jumlah pejalan kaki', () => {
   assert.equal(w0.rig.group.position.x, -28);
   assert.equal(w1.rig.group.visible, false, 'slot di atas batas preset Hemat diparkir');
 });
+
+test('F6-02: pergantian preset dengan kendaraan masih melintas tidak melampaui cap Hemat', () => {
+  const vehicles = Array.from({ length: 6 }, (_, i) => {
+    const v = makeVehicle({ dir: i < 3 ? 1 : -1, laneZ: i < 3 ? 9.45 : 12.95 });
+    v.group.position.set([-24, -6, 14, 26, 8, -12][i], 0, v.laneZ);
+    v.group.visible = i < 2; // state setelah setGraphicsPreset('hemat')
+    return v;
+  });
+  const ctx: TrafficUpdateContext = { vehicles, activeOjolScooter: null, ojolHonkCooldown: 0, makeOmelanSprite: () => new THREE.Sprite() };
+  updateTrafficSystem(ctx, 0.016, new THREE.Vector3(), 1, 1, 2);
+  assert.equal(vehicles.filter(v => v.group.visible).length, 2);
+  vehicles[1].group.position.x = 49; // keluar layar, slot tersedia
+  updateTrafficSystem(ctx, 0.1, new THREE.Vector3(), 1, 1, 2);
+  updateTrafficSystem(ctx, 0.1, new THREE.Vector3(), 1, 1, 2);
+  assert.equal(vehicles.filter(v => v.group.visible).length, 2);
+  assert.ok(vehicles[3].group.visible, 'lajur sebaliknya mendapat slot ketika tersedia');
+});

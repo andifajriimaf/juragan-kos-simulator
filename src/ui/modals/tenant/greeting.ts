@@ -12,6 +12,17 @@ import {
   evaluateTenantStayReasons,
 } from '../../../game/tenant/tenantMemory.ts';
 import { getTenantNegotiationInsight } from '../../../game/tenant/tenantSocialAudit.ts';
+import {
+  describeTenantMoodLine,
+  resolveTenantMoodForRoom,
+} from '../../../game/tenant/tenantMood.ts';
+import {
+  getRecentTenantLines,
+  pickRotatingLine,
+  tenantLineMemoryKey,
+  tenantLineSeed,
+} from '../../../game/tenant/tenantDialogueRotation.ts';
+import { contextualTenantLines } from '../../../game/tenant/tenantGreetingContext.ts';
 import type { Tenant } from './context.ts';
 
 const DECISION_REPLIES: Partial<Record<import('../../../game/tenant/tenantLoyalty.ts').TenantDecisionKind, string>> = {
@@ -33,7 +44,13 @@ const DIALOGUE_TRAIT_COLORS: Record<string, string> = {
 };
 
 /** Kalimat pembuka penghuni dan baris info kamar (sewa, sifat, kepuasan, aktivitas). */
-export function tenantGreeting(st: GameState, room: RoomState, t: Tenant, rent: number): { text: string; metaHtml: string } {
+export function tenantGreeting(
+  st: GameState,
+  room: RoomState,
+  t: Tenant,
+  rent: number
+): { text: string; metaHtml: string; lineKey: string; line: string } {
+
   const activityLabels: Record<string, string> = {
     in_room: 'Sedang di kamar',
     sleeping: 'Sedang tertidur pulas (Zzz)',
@@ -53,6 +70,14 @@ export function tenantGreeting(st: GameState, room: RoomState, t: Tenant, rent: 
   const memory = getTenantDecisionMemory(st, room.id, t.name);
   const recent = memory.lastDay !== null && st.day >= memory.lastDay && st.day - memory.lastDay < 3;
   const reply = recent && memory.lastKind ? DECISION_REPLIES[memory.lastKind] : undefined;
+  // 6.5.2 & 6.5.7: suasana hati dari kondisi nyata + kalimat yang tidak berulang.
+  const mood = resolveTenantMoodForRoom(st, Math.max(0, st.rooms.findIndex((candidate) => candidate.id === room.id)));
+  const lineKey = tenantLineMemoryKey(room.id, t.name);
+  const moodLine = pickRotatingLine(
+    contextualTenantLines(t, mood.mood, st.timeOfDay ?? 8, st.weather),
+    tenantLineSeed(t.name, st.day, st.timeOfDay ?? 8),
+    getRecentTenantLines(st, lineKey)
+  );
   let text = '';
   if (t.rentStatus === 'due') {
     text = `"Halo Juragan! Ini ${partialPaid > 0 ? 'sisa ' : ''}sewa untuk ${periodText}, ${formatRupiah(remainingDue)}."`;
@@ -66,10 +91,8 @@ export function tenantGreeting(st: GameState, room: RoomState, t: Tenant, rent: 
     text = '"Lampu kamar saya putus nih Juragan, gelap banget."';
   } else if (reply) {
     text = '“' + reply + '”';
-  } else if (t.matchScore > 0) {
-    text = '"Suka banget sama kamar & dekorasinya Juragan, betah deh!"';
   } else {
-    text = '"Kamarnya nyaman kok Juragan, makasih ya!"';
+    text = '“' + moodLine + '”';
   }
 
   const traitInfo = TRAIT_LABELS[t.trait ?? 'ramah'];
@@ -78,6 +101,8 @@ export function tenantGreeting(st: GameState, room: RoomState, t: Tenant, rent: 
   let metaHtml = `<b>Kamar ${room.id}</b> &bull; Sewa <b>${formatRupiah(rent)}/${periodText}</b>${partialNote} &bull; Sifat: <b style="color:${traitColor};">${traitInfo.label}</b> &bull; Kepuasan: <b>${sat}%</b> &bull; ${actText}`;
   // P4-29: loyalitas penghuni (dari kepuasan, lama tinggal, hubungan & keputusan Juragan).
   metaHtml += `<br/><b style="color:#5eead4;">${describeTenantLoyaltyLine(st, room.id, t)}</b>`;
+  // 6.5.2: suasana hati dari kondisi nyata (kamar, kebersihan, cuaca, jam, tetangga).
+  metaHtml += `<br/><span style="font-size:10px;color:${mood.mood.color};">${describeTenantMoodLine(mood)}</span>`;
   // C-22: rutinitas harian mengikuti profesi & sifat penghuni.
   metaHtml += `<br/><span style="font-size:10px;color:#cbd5e1;">${describeTenantRoutine(t)}</span>`;
   // C-25: ingatan penghuni terhadap keputusan Juragan (bila pernah ada).
@@ -97,5 +122,5 @@ export function tenantGreeting(st: GameState, room: RoomState, t: Tenant, rent: 
       metaHtml += `<br/><span style="font-size:10px;color:#5eead4;">${nego.line}</span>`;
     }
   }
-  return { text, metaHtml };
+  return { text, metaHtml, lineKey, line: text === "“" + moodLine + "”" ? moodLine : "" };
 }

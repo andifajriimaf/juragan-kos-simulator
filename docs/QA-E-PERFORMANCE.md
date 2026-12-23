@@ -98,3 +98,10 @@ npm run test:e2e   # smoke E2E (memuat tes HP 8 ukuran + simpan/muat)
 - Catat setiap kebuntuan lebih dari dua menit dan bantuan yang diminta. Ulangi pada layar kecil. Target awal ialah pemain dapat menyewakan satu kamar dan menjelaskan langkah berikutnya tanpa bantuan.
 - Dengan 12 kamar, laundry, kebun dan kolam, jalani tiga hari. Periksa variasi saran Tugas, tujuan setiap tombol, respons penghuni setelah pilihan dialog dan pemulihan setelah muat ulang. Catat bila saran menunjuk fitur terkunci atau tak dapat dilakukan.
 - Simpan versi build, model perangkat, hasil per langkah dan kendala. Jangan menyamakan hasil unit test dengan observasi pemain.
+
+## Gerbang Phase 6 (F6-17–21)
+
+- `npm run test:e2e` (landscape), `npm run test:e2e:portrait`, dan `npm run test:e2e:desktop`: tiga ukuran layar gameplay + pengujian HP Juragan. Workflow CI menjalankannya sebelum merge PR ke dev.
+- `npm run test:bench:android`: membutuhkan perangkat Android fisik dan adb; hasil simulasi desktop tidak dapat menggantikannya.
+- `npm run test:soak30` / `npm run test:soak60`: jalankan pada mesin/browser yang mendukung WebGL; catat hasil FPS dan memori sebagaimana E-37/E-38.
+- Tes unit mencakup batas traffic, reduced motion, audio, rotasi dialog penghuni, reaksi fasilitas/kerusakan, cuaca, dan migrasi memori penghuni. Jangan menyatakan benchmark Android atau soak lulus tanpa hasil run aktual.

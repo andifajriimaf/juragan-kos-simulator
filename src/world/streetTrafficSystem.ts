@@ -188,6 +188,7 @@ export function updateStreetWalkersSystem(
     for (let j = 0; j < walkers.length; j++) {
       if (i === j) continue;
       const other = walkers[j];
+      if (!other.rig.group.visible) continue;
       const ox = other.rig.group.position.x;
       const oz = other.rig.group.position.z;
       const ahead = (ox - wx) * w.dir;
@@ -316,10 +317,14 @@ export function updateTrafficSystem(
 
   // Kendaraan yang diparkir saat jalan lengang masuk lagi dari ujung jalan yang jauh;
   // kendaraan nonaktif tetap menunggu giliran, bukan ikut muncul kembali.
+  let visibleCount = 0;
+  for (const v of vehicles) if (v.group.visible) visibleCount++;
+  const visibleCap = Number.isFinite(maxVehicles) ? Math.max(0, Math.floor(maxVehicles)) : vehicles.length;
   for (let i = 0; i < vehicles.length; i++) {
     const v = vehicles[i];
-    if (activeVehicleScratch[i] !== true || v.group.visible) continue;
+    if (activeVehicleScratch[i] !== true || v.group.visible || visibleCount >= visibleCap) continue;
     v.group.visible = true;
+    visibleCount++;
     v.currentSpeed = v.baseSpeed * safeSpeedMul;
     v.group.position.x = v.dir === 1 ? -(78 + (i % 3) * 22) : 78 + (i % 3) * 22;
   }
