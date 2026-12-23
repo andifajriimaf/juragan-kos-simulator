@@ -353,6 +353,10 @@ async function run() {
     await cdp.send('Runtime.enable');
     await cdp.send('Network.enable');
     await cdp.send('Network.setBypassServiceWorker', { bypass: true });
+    // Installed before app scripts in every fresh document; no instrumentation in normal gameplay.
+    await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: 'window.__kosE2EAssetDiagnostics = true;',
+    });
     // Service worker situs mendaftar saat load pertama lalu me-reload halaman begitu ia
     // mengambil kendali (`controllerchange`). Reload itu membuat navigasi CDP gagal
     // "-32000 Inspected target navigated or closed" dan ringkasan self-test ter-reset di
@@ -406,42 +410,31 @@ async function run() {
       return;
     }
 
-    // Jangan membatalkan pemuatan model/tekstur dengan berpindah halaman di tengah proses.
-    // URL tiap permintaan ikut disimpan supaya pesan error menyebut aset mana yang menggantung.
-    const pendingAssets = new Map();
-    let lastAssetEvent = Date.now();
-    cdp.on('Network.requestWillBeSent', ({ requestId, request }) => {
-      if (/^blob:|\.(glb|gltf|webp|png|jpe?g)(?:[?#]|$)/i.test(request.url)) {
-        pendingAssets.set(requestId, request.url);
-        lastAssetEvent = Date.now();
-      }
-    });
-    const finished = ({ requestId }) => {
-      if (pendingAssets.delete(requestId)) lastAssetEvent = Date.now();
-    };
-    cdp.on('Network.loadingFinished', finished);
-    cdp.on('Network.loadingFailed', finished);
+    // CDP network events can lose terminal events for cached/blob resources.
+    // The actual Three LoadingManager balances starts/ends through model parse +
+    // embedded textures; use that lifecycle, not raw network request IDs.
     const waitForAssets = async () => {
-      // Batas waktu dihitung dari aktivitas aset terakhir, bukan dari awal menunggu: antrean
-      // GLB (maks 2 bersamaan, tiap slot dilepas lewat rAF) bisa lama di runner CI yang
-      // lambat. Selama aset terus selesai dimuat, tunggu terus; menyerah hanya bila macet
-      // 45 dtk tanpa aktivitas atau total sudah 120 dtk.
       const stallLimitMs = 45_000;
       const hardLimitMs = 120_000;
+      const quietMs = 2_000;
       const startedAt = Date.now();
       let nextLogAt = startedAt + 10_000;
-      // Beri GLTFLoader kesempatan membuat tekstur blob setelah file GLB diterima.
-      await cdp.eval('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))');
-      while (pendingAssets.size || Date.now() - lastAssetEvent < 1500) {
+      await cdp.waitFor("typeof window.__kosAssetLoadSnapshot === 'function'", 'diagnostik loader 3D aktif', 30_000);
+      while (true) {
+        const snapshot = await cdp.eval('window.__kosAssetLoadSnapshot()');
         const now = Date.now();
-        if (pendingAssets.size && now >= nextLogAt) {
-          nextLogAt = now + 10_000;
-          const sample = [...pendingAssets.values()].slice(0, 3).join(', ');
-          console.log(`      ⏳ Menunggu aset 3D (${pendingAssets.size} tersisa: ${sample})...`);
+        if (!snapshot || snapshot.errors.length || snapshot.unmatchedEnds.length) {
+          throw new Error('Lifecycle aset 3D gagal: ' + JSON.stringify(snapshot));
         }
-        if (now - Math.max(lastAssetEvent, startedAt) >= stallLimitMs || now - startedAt >= hardLimitMs) {
-          const stuck = [...pendingAssets.values()].slice(0, 3).join(', ');
-          throw new Error('Aset 3D belum stabil, tersisa ' + pendingAssets.size + (stuck ? ' (' + stuck + ')' : ''));
+        if (snapshot.totalStarted > 0 && snapshot.pending.length === 0
+          && now - Math.max(snapshot.lastActivityMs, startedAt) >= quietMs) return;
+        const pending = snapshot.pending.map(item => `${item.url} (${item.count})`);
+        if (now >= nextLogAt) {
+          console.log(`      ⏳ Menunggu loader 3D (${pending.length} tersisa: ${pending.slice(0, 3).join(', ')})...`);
+          nextLogAt = now + 10_000;
+        }
+        if (now - Math.max(snapshot.lastActivityMs, startedAt) >= stallLimitMs || now - startedAt >= hardLimitMs) {
+          throw new Error('Loader 3D belum stabil: ' + JSON.stringify(snapshot));
         }
         await sleep(150);
       }
