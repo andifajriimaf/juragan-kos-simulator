@@ -103,9 +103,14 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
       modalBody.innerHTML = Array.from({length: 30}, (_, i) => `<p>Baris pengaturan ${i + 1}</p>`).join('');
       backdrop.classList.remove('hidden');
       await frame();
+      // uiPopIn starts at scale(.96); measure the usable modal after its 200ms entry animation.
+      // A bounding rect during the transition is not the physical CSS touch target.
+      const modalBox = document.getElementById('modal-box');
+      await Promise.all(modalBox.getAnimations().map(animation => animation.finished.catch(() => {})));
+      await frame();
       const closeRect = modalClose.getBoundingClientRect();
       check(closeRect.height >= 44 && closeRect.top >= 0 && closeRect.bottom <= expectedHeight,
-        'Tombol tutup modal terpotong atau terlalu kecil');
+        `Tombol tutup modal terpotong atau terlalu kecil: height=${closeRect.height.toFixed(2)}, top=${closeRect.top.toFixed(2)}, bottom=${closeRect.bottom.toFixed(2)}, viewport=${expectedHeight}`);
       check(modalBody.scrollHeight > modalBody.clientHeight, 'Modal panjang tidak dapat digulir');
       modalBody.scrollTop = modalBody.scrollHeight;
       check(modalBody.scrollTop > 0, 'Isi modal tidak dapat digulir');
