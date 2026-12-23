@@ -9,6 +9,8 @@ import { computeMinInstallment, ECONOMY_CONFIG, getRatingTierInfo } from '../../
 import { getStaffSalary } from '../../game/economy/staffSalary.ts';
 
 import { escapeHtml } from '../html.ts';
+import { renderUiState } from '../uiStates.ts';
+import { transactionIconFor } from '../hud/transactionFeedback.ts';
 import { renderFinanceBody } from './financeTab.ts';
 import { buildCashRecoveryPlan, type CashRecoveryPlan } from '../../game/economy/cashRecoveryPlan.ts';
 import {
@@ -180,13 +182,16 @@ function renderBankTabContent(ctx: BankTabContentCtx): string {
 
 function renderBankTxList(history: NonNullable<GameState['bankHistory']>, today: number): string {
   return     history.length === 0
-      ? `<div class="phone-empty">Belum ada mutasi transaksi rekening.</div>`
+      ? renderUiState('empty', 'Belum ada mutasi transaksi rekening.', {
+          hint: 'Transaksi sewa, belanja, & usaha akan tercatat di sini.',
+          extraClass: 'phone-empty',
+        })
       : history
           .map(
             (tx) => `
               <div class="bank-tx-row" data-flow="${tx.amount >= 0 ? 'in' : 'out'}" data-cat="${tx.category}" data-age="${today - tx.day}">
                 <div>
-                  <div class="bank-tx-title">${escapeHtml(tx.title)}</div>
+                  <div class="bank-tx-title">${transactionIconFor(tx.category, tx.title).icon} ${escapeHtml(tx.title)}</div>
                   <div class="bank-tx-sub">Hari ${tx.day} · ${tx.category.toUpperCase()}</div>
                 </div>
                 <div class="bank-tx-amt ${tx.amount >= 0 ? 'in' : 'out'}">

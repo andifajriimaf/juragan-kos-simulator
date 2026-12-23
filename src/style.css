@@ -12691,3 +12691,95 @@ body.auto-landscape-rotated .rpg-dialogue-meta { max-height: 14vh; }
   font-weight: 800;
   white-space: nowrap;
 }
+
+
+
+/* ── Batch 6.1.4–6.1.6: token UI, state loading/empty/error, notifikasi, feedback ── */
+.ui-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  padding: var(--sp-3) var(--sp-2);
+  border-radius: var(--radius-md);
+  text-align: center;
+  color: var(--c-warm-gray-600);
+  font-size: calc(11.5px * var(--ui-text-scale));
+  line-height: 1.35;
+}
+.ui-state-icon {
+  font-size: calc(22px * var(--ui-text-scale));
+  line-height: 1;
+}
+.ui-state-title {
+  font-weight: 800;
+  color: #475569;
+}
+.ui-state-hint {
+  max-width: 34ch;
+  font-size: calc(10px * var(--ui-text-scale));
+  font-weight: 600;
+  opacity: 0.9;
+}
+.ui-state-error {
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  background: rgba(254, 242, 242, 0.85);
+}
+.ui-state-error .ui-state-title {
+  color: #b91c1c;
+}
+.ui-state-screen {
+  margin: var(--sp-3) 0;
+}
+.ui-state-loading .ui-state-icon {
+  animation: uiStatePulse 1.2s ease-in-out infinite;
+}
+@keyframes uiStatePulse {
+  0%, 100% { opacity: 0.45; transform: translateY(0); }
+  50% { opacity: 1; transform: translateY(-2px); }
+}
+body.reduce-motion .ui-state-loading .ui-state-icon { animation: none; }
+.phone-empty.ui-state,
+.room-filter-empty.ui-state {
+  padding: var(--sp-4) var(--sp-3);
+}
+.picker-loading.ui-state {
+  padding: var(--sp-2);
+  gap: 2px;
+  font-size: 12px;
+}
+.phone-notice-card {
+  border-left: 3px solid #94a3b8;
+  padding: var(--sp-2);
+}
+.phone-notice-card.notif-sukses { border-left-color: #22c55e; }
+.phone-notice-card.notif-info { border-left-color: #38bdf8; }
+.phone-notice-card.notif-peringatan { border-left-color: #f59e0b; }
+.phone-notice-card.notif-mendesak { border-left-color: #fb923c; }
+.phone-notice-card.notif-kritis { border-left-color: #ef4444; }
+.phone-notice-card.notif-pencapaian { border-left-color: #facc15; }
+.phone-notice-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex-wrap: wrap;
+}
+.phone-notice-head .phone-notice-icon {
+  display: inline;
+  margin: 0;
+  font-size: calc(13px * var(--ui-text-scale));
+  line-height: 1;
+}
+.phone-notice-level {
+  font-size: calc(9.5px * var(--ui-text-scale));
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #475569;
+}
+.float-pop.expense {
+  background: linear-gradient(135deg, #b91c1c, #ef4444);
+  color: #fff;
+  border: 1px solid rgba(254, 202, 202, 0.7);
+}

@@ -5,6 +5,7 @@
 
 import type { GameState, WhatsAppMessage } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
+import { renderUiState } from '../uiStates.ts';
 import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
 import { computeMiddleCounterRent } from '../../game/economy/rentUpgrade.ts';
 import {
@@ -63,7 +64,21 @@ export function renderWhatsAppTab(st: GameState, view: WhatsAppTabView): WhatsAp
   const listHtml =
     filteredThreads.length > 0
       ? renderWhatsAppThreadList(st, filteredThreads)
-      : `<div class="phone-empty">${activeFilter === 'unread' ? 'Semua pesan sudah dibaca!' : activeFilter === 'urgent' ? 'Tidak ada chat keluhan atau tagihan saat ini.' : 'Belum ada pesan WhatsApp.'}</div>`;
+      : renderUiState(
+          'empty',
+          activeFilter === 'unread'
+            ? 'Semua pesan sudah dibaca!'
+            : activeFilter === 'urgent'
+              ? 'Tidak ada chat keluhan atau tagihan saat ini.'
+              : 'Belum ada pesan WhatsApp.',
+          {
+            hint:
+              activeFilter === 'unread' || activeFilter === 'urgent'
+                ? 'Ganti filter untuk melihat obrolan lain.'
+                : 'Penghuni akan mengirim chat saat ada keluhan atau tagihan.',
+            extraClass: 'phone-empty',
+          }
+        );
   const pkgBannerHtml = renderWhatsAppPackageBanner(st);
   const unreadCount = allMsgs.filter((m) => !m.read).length;
   const unreadThreadCount = threads.filter((th) => th.items.some((m) => !m.read)).length;
@@ -579,7 +594,10 @@ function renderWhatsAppThreadView(st: GameState, threads: WaThread[], view: What
 
 function renderWhatsAppThreadList(st: GameState, threads: WaThread[]): string {
   return     threads.length === 0
-      ? `<div class="phone-empty">Belum ada pesan WhatsApp dari anak kos.</div>`
+      ? renderUiState('empty', 'Belum ada pesan WhatsApp dari anak kos.', {
+          hint: 'Chat masuk akan muncul di sini saat penghuni menghubungi Juragan.',
+          extraClass: 'phone-empty',
+        })
       : threads
           .map(({ key, items, latest }) => {
             const room = st.rooms[latest.roomIndex];

@@ -4,6 +4,7 @@ import { getPropTexture } from './propTextures';
 import { tagInteractable } from './kosUtils';
 import { addPropContactShadow } from './buildingContactShadows';
 import { buildUpgradeLevelEmblem, type UpgradeLevelEmblemRefs } from './upgradeLevelEmblem';
+import { buildYardAmbientDetails } from './yardAmbientDetails';
 
 export interface YardPropCollider {
   minX: number;
@@ -304,4 +305,6 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
     host.kumuhDecalGroup.add(stain);
   }
   host.scene.add(host.kumuhDecalGroup);
+  // Detail dekorasi lingkungan: kotak surat di tiang gerbang & pot hias di sudut halaman.
+  buildYardAmbientDetails(host);
 }

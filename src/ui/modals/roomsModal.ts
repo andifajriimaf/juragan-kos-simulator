@@ -24,6 +24,7 @@ import { applyManualCustomRentDelta, applyRoomUpgradeRentAdjustment } from '../.
 import { getAccreditationRentCapBonus } from '../../game/core/accreditation.ts';
 import { ECONOMY_CONFIG, getRatingTierInfo } from '../../data/economyConfig.ts';
 import { sfx } from '../../audio/index.ts';
+import { renderUiState } from '../uiStates.ts';
 
 /** Aksi kamar yang bisa dipakai modal maupun aplikasi Kamar Kos di layar HP. */
 export interface RoomsActionHost {
@@ -173,7 +174,10 @@ export function buildRoomsListHtml(
     html += renderRoomCardHtml(st, r, rIdx, tierInfo, markupPct, invEntries, focusRoom?.id === r.id);
   });
   if (shown === 0) {
-    html += `<div class="dialog-bubble room-filter-empty">Belum ada kamar untuk filter ini.</div>`;
+    html += renderUiState('empty', 'Belum ada kamar untuk filter ini.', {
+      hint: 'Coba ganti filter status atau reset pencarian kamar.',
+      extraClass: 'room-filter-empty',
+    });
   }
   return html;
 }

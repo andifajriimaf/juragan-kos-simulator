@@ -6,6 +6,7 @@
 import type { BankTransaction, GameState } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
 import { escapeHtml } from '../html.ts';
+import { renderUiState } from '../uiStates.ts';
 import { getCalendarDate } from './calendarTab.ts';
 import {
   renderCashFlowForecastCard,
@@ -124,7 +125,10 @@ export function renderFinanceBody(st: GameState): string {
   const breakdown = hasTx
     ? `${renderCategoryGroup('Pemasukan', 'in', month.incomeByCategory, month.income)}
           ${renderCategoryGroup('Pengeluaran', 'out', month.expenseByCategory, month.expense)}`
-    : `<div class="phone-empty">Belum ada transaksi bulan ini.</div>`;
+    : renderUiState('empty', 'Belum ada transaksi bulan ini.', {
+        hint: 'Terima sewa atau catat belanja lewat m-Banking agar arus kas terlihat di sini.',
+        extraClass: 'phone-empty',
+      });
 
   return `
         <div class="fin-summary-card">
