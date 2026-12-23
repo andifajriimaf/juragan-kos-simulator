@@ -205,53 +205,14 @@ export class MarketZone {
     ground.receiveShadow = true;
     this.scene.add(ground);
 
-    // Jalan raya aspal dua lajur (material & tekstur sama dengan jalan depan KosKita)
+    // Jalan tanah pasar (senada tanah/ground, bukan aspal)
     this.asphaltMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: makeAsphaltTexture(20, 2, true),
-      bumpMap: makeAsphaltBumpTexture(20, 2),
-      bumpScale: 0.22,
-      roughnessMap: makeAsphaltRoughnessTexture(20, 2),
-      roughness: 0.92,
-      metalness: 0.03,
+      color: 0xb8895a,
+      roughness: 0.96,
+      metalness: 0.01,
     });
     this.asphaltMat.userData.mutable = true;
     this.addBox(56, 0.04, 6.5, 0, 0.0, 11.25, this.asphaltMat, this.scene, false, true);
-
-    // Marka garis putus-putus tengah jalan (polygonOffset agar nol z-fighting di HP)
-    const markMat = new THREE.MeshStandardMaterial({
-      color: 0xf5efe6,
-      roughness: 0.85,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
-    });
-    const dashGeo = new THREE.BoxGeometry(2.2, 0.02, 0.2);
-    const dashCount = 14;
-    const dashInst = new THREE.InstancedMesh(dashGeo, markMat, dashCount);
-    const dummy = new THREE.Object3D();
-    let idx = 0;
-    for (let x = -24.3; x <= 24.3 && idx < dashCount; x += 4.5) {
-      if (x > -3.5 && x < 3.5) continue; // ruang bersih untuk zebra cross
-      dummy.position.set(x, 0.028, 11.25);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      dashInst.setMatrixAt(idx++, dummy.matrix);
-    }
-    dashInst.count = idx;
-    dashInst.receiveShadow = true;
-    this.scene.add(dashInst);
-
-    // Zebra Cross di tengah jalan raya Pasar (senada zebra cross depan KosKita)
-    const zebraGeo = new THREE.BoxGeometry(2.8, 0.022, 0.46);
-    const zebraInst = new THREE.InstancedMesh(zebraGeo, markMat, 6);
-    for (let i = 0; i < 6; i++) {
-      dummy.position.set(0.2, 0.03, 8.8 + i * 1.0);
-      dummy.updateMatrix();
-      zebraInst.setMatrixAt(i, dummy.matrix);
-    }
-    zebraInst.receiveShadow = true;
-    this.scene.add(zebraInst);
 
     // Trotoar utara (depan Kios Bibit & Toko Pancing) dan trotoar selatan (depan ruko seberang)
     // memakai ubin beton hangat yang sama dengan trotoar depan & seberang KosKita
@@ -269,69 +230,6 @@ export class MarketZone {
     this.sidewalkSouthMat.userData.mutable = true;
     this.addBox(56, 0.12, 4.1, 0, 0.06, 5.95, this.sidewalkMat, this.scene, false, true);
     this.addBox(56, 0.12, 3.6, 0, 0.06, 16.3, this.sidewalkSouthMat, this.scene, false, true);
-
-    // Kanstin hitam-putih tepi trotoar (InstancedMesh, senada kanstin jalan KosKita)
-    const curbBlackMat = new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.8 });
-    const curbWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8 });
-    const curbGeo = new THREE.BoxGeometry(1.19, 0.17, 0.24);
-    const segmentsPerSide = 36;
-    const blackInst = new THREE.InstancedMesh(curbGeo, curbBlackMat, segmentsPerSide);
-    const whiteInst = new THREE.InstancedMesh(curbGeo, curbWhiteMat, segmentsPerSide);
-    let bIdx = 0;
-    let wIdx = 0;
-    for (const cz of [8.0, 14.5]) {
-      for (let i = 0; i < 36; i++) {
-        const cx = -21.0 + i * 1.2;
-        dummy.position.set(cx, 0.085, cz);
-        dummy.updateMatrix();
-        if (i % 2 === 0 && bIdx < segmentsPerSide) {
-          blackInst.setMatrixAt(bIdx++, dummy.matrix);
-        } else if (i % 2 === 1 && wIdx < segmentsPerSide) {
-          whiteInst.setMatrixAt(wIdx++, dummy.matrix);
-        }
-      }
-    }
-    blackInst.count = bIdx;
-    whiteInst.count = wIdx;
-    this.scene.add(blackInst, whiteInst);
-
-    // Selokan besi (grate) flush di tepi jalan & trotoar, sama seperti selokan depan KosKita
-    const grateFrameMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 });
-    const grateSlotMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9 });
-    const grateXs = [-21, -14.5, -8, -2.6, 3.4, 9.5, 15.5, 21];
-    const grateZs = [8.35, 14.15];
-    const grateFrameInst = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(0.76, 0.02, 0.34),
-      grateFrameMat,
-      grateXs.length * grateZs.length
-    );
-    grateFrameInst.name = 'market-grate-frames-instanced';
-    grateFrameInst.receiveShadow = true;
-    grateFrameInst.userData.noOcclusion = true;
-    const grateSlotInst = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(0.62, 0.024, 0.05),
-      grateSlotMat,
-      grateXs.length * grateZs.length * 3
-    );
-    grateSlotInst.name = 'market-grate-slots-instanced';
-    grateSlotInst.userData.noOcclusion = true;
-    let gfIdx = 0;
-    let gsIdx = 0;
-    for (const gx of grateXs) {
-      for (const gz of grateZs) {
-        dummy.position.set(gx, 0.024, gz);
-        dummy.updateMatrix();
-        grateFrameInst.setMatrixAt(gfIdx++, dummy.matrix);
-        for (const dz of [-0.08, 0, 0.08]) {
-          dummy.position.set(gx, 0.026, gz + dz);
-          dummy.updateMatrix();
-          grateSlotInst.setMatrixAt(gsIdx++, dummy.matrix);
-        }
-      }
-    }
-    grateFrameInst.instanceMatrix.needsUpdate = true;
-    grateSlotInst.instanceMatrix.needsUpdate = true;
-    this.scene.add(grateFrameInst, grateSlotInst);
 
     // Area lapak semen hangat di bawah deretan 4 kios utara
     const patioMat = new THREE.MeshStandardMaterial({ color: 0xc8beb0, roughness: 0.9 });
@@ -1644,9 +1542,9 @@ export class MarketZone {
       this.shopWindowMats[i].emissiveIntensity = winEmissive;
     }
 
-    // Respons material & genangan air terhadap cuaca (senada jalan & trotoar KosKita)
-    this.asphaltMat.roughness = isRain ? 0.2 : isSnow ? 0.78 : 0.92;
-    this.asphaltMat.color.setHex(isSnow ? 0xdbe6f5 : isRain ? 0xb3bac9 : 0xffffff);
+    // Respons material & genangan air terhadap cuaca (jalan tanah pasar + trotoar)
+    this.asphaltMat.roughness = isRain ? 0.55 : isSnow ? 0.84 : 0.96;
+    this.asphaltMat.color.setHex(isSnow ? 0xd8cfc2 : isRain ? 0x8a6544 : 0xb8895a);
     this.sidewalkMat.roughness = isRain ? 0.32 : 0.86;
     this.sidewalkMat.color.setHex(isSnow ? 0xeef3f9 : isRain ? 0xd9dee6 : 0xffffff);
     this.sidewalkSouthMat.roughness = isRain ? 0.32 : 0.86;
