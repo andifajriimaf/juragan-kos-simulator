@@ -77,7 +77,11 @@ export function stepGardenLifeAnimation(
 
   if (nearTaman) {
     for (const f of host.tamanFerns) swayFern(f, elapsed);
-    for (const b of host.tamanButterflies) stepButterfly(b, elapsed);
+    for (const b of host.tamanButterflies) {
+      // Kupu-kupu yang disembunyikan skala liveliness tidak perlu dihitung posisi/sayapnya.
+      if (!b.group.visible) continue;
+      stepButterfly(b, elapsed);
+    }
   }
   if (nearKolam) {
     for (const f of host.kolamFerns) swayFern(f, elapsed);

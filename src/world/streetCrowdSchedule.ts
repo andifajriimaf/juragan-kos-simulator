@@ -96,6 +96,36 @@ export function computeStreetCrowdLevels(hour: number, isRaining = false): Stree
   );
 }
 
+/** Kecepatan (1/detik) perpindahan halus kepadatan saat jam atau cuaca berubah. */
+export const STREET_CROWD_BLEND_RATE = 0.8;
+
+function approachValue(current: number, target: number, safeDt: number): number {
+  const from = Number.isFinite(current) ? current : target;
+  const next = from + (target - from) * (1 - Math.exp(-STREET_CROWD_BLEND_RATE * safeDt));
+  return Math.abs(target - next) < 0.002 ? target : next;
+}
+
+/**
+ * Geser kepadatan `current` mendekati `target` dengan halus (tanpa lompatan saat jam
+ * atau cuaca berubah). Zero-allocation, aman untuk dt/NaN, dan `phase` langsung mengikuti.
+ */
+export function approachStreetCrowdLevelsInto(
+  current: StreetCrowdLevels,
+  target: StreetCrowdLevels,
+  dt: number
+): void {
+  current.phase = target.phase;
+  if (!Number.isFinite(dt) || dt <= 0) return;
+  const safeDt = Math.min(dt, 0.25);
+  current.pedestrianDensity = clamp01(approachValue(current.pedestrianDensity, target.pedestrianDensity, safeDt));
+  current.trafficDensity = clamp01(approachValue(current.trafficDensity, target.trafficDensity, safeDt));
+  current.trafficSpeedMultiplier = approachValue(
+    current.trafficSpeedMultiplier,
+    target.trafficSpeedMultiplier,
+    safeDt
+  );
+}
+
 /**
  * Jumlah aktor yang aktif dari `total` slot untuk keramaian 0..1.
  * Selalu menyisakan `STREET_MIN_ACTORS` supaya jalan tidak pernah benar-benar mati,

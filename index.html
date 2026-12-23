@@ -64,7 +64,10 @@
       window.__introStartedAt = performance.now();
       var ov = document.getElementById('intro-overlay');
       var mediaBox = document.getElementById('intro-babyze-media');
-      var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var reducedOS = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var reducedPref = false;
+      try { reducedPref = localStorage.getItem('juragan_kos_reduce_motion_v1') === 'reduce'; } catch (e) {}
+      var reduced = reducedOS || reducedPref;
       if (reduced && ov) {
         ov.classList.remove('show');
         ov.style.display = 'none';
