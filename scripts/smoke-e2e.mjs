@@ -497,7 +497,11 @@ async function run() {
     // --- CHECK 2: Start Game Baru → Intro → Masuk Halaman Kos Utama ---
     console.log('[4/6] Uji alur Start Game Baru → Intro → Halaman Kos utama...');
     await waitForAssets();
-    await cdp.eval(`localStorage.clear()`);
+    // Keluar dari dokumen lama dahulu: pagehide dapat menulis autosave lagi.
+    // Hapus localStorage origin preview setelah dokumen lama benar-benar ditinggalkan.
+    await cdp.navigate('about:blank');
+    await cdp.waitFor("location.href === 'about:blank'", 'dokumen kosong sebelum reset save', 30_000);
+    await cdp.send('Storage.clearDataForOrigin', { origin: baseUrl, storageTypes: 'local_storage' });
     await cdp.navigate(baseUrl);
     // Tombol Mulai sudah ada di HTML statis, jadi tunggu kanvas 3D (tanda game selesai init
     // dan handler tombol sudah terpasang) sebelum mengklik — kalau tidak, klik bisa hilang.
