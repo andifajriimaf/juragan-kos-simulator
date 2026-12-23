@@ -6232,6 +6232,8 @@ class JuraganKosGame {
     this.disposed = true;
     if (this.dayPhaseFrameToken) cancelAnimationFrame(this.dayPhaseFrameToken);
     this.dayPhaseFrameToken = 0;
+    if (this.autosaveDotTimer) window.clearTimeout(this.autosaveDotTimer);
+    this.autosaveDotTimer = null;
     void this.capacitorLifecycle?.dispose();
     this.capacitorLifecycle = null;
     this.viewportResizeObserver?.disconnect();
