@@ -10,8 +10,14 @@ import {
   STREET_LAMP_ARM_REACH,
   STREET_LAMP_BULB_COLOR,
   STREET_LAMP_GLOBE_Y,
+  STREET_LAMP_LIGHT_Z,
   type StreetLampCollider,
 } from '../src/world/streetLamps.ts';
+import {
+  STREET_LAMP_GLOW_MAX_OPACITY,
+  streetLampGlowOpacity,
+  streetLampPointIntensity,
+} from '../src/world/streetLampLighting.ts';
 
 interface LampHost {
   scene: THREE.Scene;
@@ -19,6 +25,7 @@ interface LampHost {
   poleMat: THREE.MeshStandardMaterial;
   bulbMat: THREE.MeshStandardMaterial;
   lights: THREE.PointLight[];
+  glowMats: THREE.MeshBasicMaterial[];
   halos: null;
   isMobileGpu: boolean;
 }
@@ -30,6 +37,7 @@ function makeHost(isMobileGpu: boolean): LampHost {
     poleMat: new THREE.MeshStandardMaterial(),
     bulbMat: new THREE.MeshStandardMaterial({ color: STREET_LAMP_BULB_COLOR, emissiveIntensity: 0 }),
     lights: [],
+    glowMats: [],
     halos: null,
     isMobileGpu,
   };
@@ -41,6 +49,12 @@ function globesOf(host: LampHost): THREE.Mesh[] {
     if (obj instanceof THREE.Mesh && obj.material === host.bulbMat) globes.push(obj);
   });
   return globes;
+}
+
+function poolsOf(host: LampHost): THREE.InstancedMesh {
+  const pools = host.scene.getObjectByName('kos-street-lamp-glow-pools');
+  assert.ok(pools instanceof THREE.InstancedMesh, 'piringan pendar tanah dibuat sebagai InstancedMesh');
+  return pools;
 }
 
 test('setiap tiang jalan (sisi kos & seberang) punya lengan dan bola lampu', () => {
@@ -71,16 +85,84 @@ test('setiap tiang jalan (sisi kos & seberang) punya lengan dan bola lampu', () 
   assert.equal(acrossSide, ACROSS_LAMP_XS.length, 'lampu seberang menjulur balik ke jalan');
 });
 
-test('seberang jalan dapat sumber cahaya tambahan, HP lebih hemat', () => {
+test('lampu jalan diletakkan di tengah aspal depan kos; HP lebih hemat titik cahaya', () => {
   const desktop = makeHost(false);
   buildStreetLamps(desktop);
-  assert.equal(desktop.lights.length, 2);
+  assert.equal(desktop.lights.length, 4, 'desktop: 4 titik cahaya di sepanjang jalan depan kos');
   for (const pl of desktop.lights) {
     assert.equal(pl.intensity, 0, 'siang mati, weatherSky yang menyalakan');
-    assert.ok(pl.position.z > 14, 'cahaya berada di atas jalan seberang');
+    assert.ok(Math.abs(pl.position.z - STREET_LAMP_LIGHT_Z) < 1e-6, 'cahaya tepat di tengah aspal, bukan di trotoar seberang');
+    assert.ok(pl.distance >= 26, `jangkauan cukup untuk seluruh lebar jalan: ${pl.distance}`);
+    assert.ok(pl.position.y < 5, 'tinggi lampu jalan tetap di bawah ujung atas tiang');
   }
+  // Cahaya tersebar sepanjang depan kos (bukan menumpuk di satu sisi).
+  const minX = Math.min(...desktop.lights.map((pl) => pl.position.x));
+  const maxX = Math.max(...desktop.lights.map((pl) => pl.position.x));
+  assert.ok(minX < -12 && maxX > 12, `cahaya menjangkau ujung kiri & kanan depan kos (${minX}..${maxX})`);
 
   const mobile = makeHost(true);
   buildStreetLamps(mobile);
-  assert.equal(mobile.lights.length, 1, 'HP hanya satu titik cahaya tambahan');
+  assert.equal(mobile.lights.length, 2, 'HP hanya dua titik cahaya tambahan');
+  for (const pl of mobile.lights) {
+    assert.ok(Math.abs(pl.position.z - STREET_LAMP_LIGHT_Z) < 1e-6);
+  }
+});
+
+test('piringan pendar tanah menutup aspal depan kos & ikut nyala malam lewat material bersama', () => {
+  const host = makeHost(false);
+  buildStreetLamps(host);
+
+  assert.equal(host.glowMats.length, 1, 'satu material bersama untuk semua piringan');
+  const glowMat = host.glowMats[0];
+  assert.equal(glowMat.opacity, 0, 'siang cerah piringan tidak terlihat');
+  assert.equal(glowMat.blending, THREE.AdditiveBlending);
+  assert.equal(glowMat.depthWrite, false);
+
+  const pools = poolsOf(host);
+  assert.equal(pools.material, glowMat);
+  const totalPoles = KOS_SIDE_LAMP_XS.length + ACROSS_LAMP_XS.length;
+  assert.equal(pools.count, totalPoles + host.lights.length, 'tiap bola lampu & tiap titik cahaya punya piringan');
+
+  // Piringan aspal pas di antara kanstin (7.84..14.60); piringan trotoar pas di trotoar (y = 0.12).
+  const KOS_SIDEWALK_Z_CENTER = 6.84;
+  const ACROSS_SIDEWALK_Z_CENTER = 16.53;
+  const matrix = new THREE.Matrix4();
+  const pos = new THREE.Vector3();
+  const scale = new THREE.Vector3();
+  let roadPools = 0;
+  let sidewalkPools = 0;
+  let widest = 0;
+  for (let i = 0; i < pools.count; i++) {
+    pools.getMatrixAt(i, matrix);
+    matrix.decompose(pos, new THREE.Quaternion(), scale);
+    assert.ok(pos.y > 0.034, 'piringan di atas garis jalan agar tidak z-fighting');
+    if (Math.abs(pos.z - STREET_LAMP_LIGHT_Z) < 1e-6) {
+      roadPools++;
+      widest = Math.max(widest, scale.x);
+      assert.ok(pos.y < 0.06, 'piringan aspal menempel jalan');
+      assert.ok(pos.z - scale.z > 7.84 && pos.z + scale.z < 14.6, 'piringan aspal tidak menabrak kanstin');
+    } else {
+      sidewalkPools++;
+      assert.ok(pos.y > 0.12 && pos.y < 0.14, 'piringan menempel permukaan trotoar (y = 0.12)');
+      const atKosSidewalk = Math.abs(pos.z - KOS_SIDEWALK_Z_CENTER) < 1e-6;
+      const atAcrossSidewalk = Math.abs(pos.z - ACROSS_SIDEWALK_Z_CENTER) < 1e-6;
+      assert.ok(atKosSidewalk || atAcrossSidewalk, `piringan trotoar di bawah lampu (${pos.z})`);
+    }
+  }
+  assert.equal(roadPools, host.lights.length, 'piringan pendar ada di tengah aspal depan kos');
+  assert.equal(sidewalkPools, totalPoles, 'piringan pendar di trotoar bawah tiap lampu');
+  assert.ok(widest >= 4.2, `piringan aspal cukup lebar (${widest})`);
+});
+
+test('intensitas & pendar lampu jalan mati saat siang cerah, penuh saat malam', () => {
+  assert.equal(streetLampPointIntensity(0), 0);
+  assert.equal(streetLampGlowOpacity(0), 0);
+  assert.ok(streetLampPointIntensity(8.5) > 8.5, 'lampu jalan lebih terang dari lampu teras');
+  assert.ok(Math.abs(streetLampGlowOpacity(8.5) - STREET_LAMP_GLOW_MAX_OPACITY) < 1e-9);
+
+  const dusk = streetLampGlowOpacity(2.4);
+  assert.ok(dusk > 0 && dusk < STREET_LAMP_GLOW_MAX_OPACITY, 'senja: pendar mulai naik pelan');
+  const rainDay = streetLampPointIntensity(4.2);
+  assert.ok(rainDay > 0, 'hujan siang: lampu jalan tetap menyala');
+  assert.equal(streetLampPointIntensity(Number.NaN), 0);
 });

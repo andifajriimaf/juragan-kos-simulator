@@ -50,8 +50,10 @@ export interface EnvironmentBuilderHost {
   neighborRoofRunoff?: NeighborRoofRunoffRefs | null;
   porchBulbMats?: THREE.MeshStandardMaterial[];
   porchLights?: THREE.PointLight[];
-  /** Titik cahaya tambahan tiang lampu seberang jalan (diisi modul streetLamps). */
+  /** Titik cahaya lampu jalan di tengah aspal depan kos (diisi modul streetLamps). */
   streetLamps?: THREE.PointLight[];
+  /** Material piringan pendar tanah lampu jalan (diisi modul streetLamps). */
+  streetLampGlowMats?: THREE.MeshBasicMaterial[];
   /** Halo hangat di sekitar bola lampu jalan saat malam. */
   nightLampHalos?: NightLampHalos | null;
   isMobileGpu?: boolean;
@@ -874,6 +876,7 @@ function buildPerimeterTreesAndLamp(host: EnvironmentBuilderHost): void {
     bulbMat: lampBulbMat,
     halos: host.nightLampHalos,
     lights: host.streetLamps ?? [],
+    glowMats: host.streetLampGlowMats ?? [],
     isMobileGpu: host.isMobileGpu === true,
   });
   // Bayangan kontak lembut di kaki setiap tiang sisi kos supaya tidak terlihat melayang.

@@ -4,6 +4,7 @@ import { computeLighting, computeMorningMist, MORNING_MIST_SKY_HEX, type MistWea
 import { computeAtmosphereColors } from './atmosphereColors.ts';
 import { updateRoofEdgeLights, type RoofEdgeLightRefs } from './roofEdgeLights.ts';
 import { updateGardenLamps, type GardenLampRefs } from './gardenLamps.ts';
+import { streetLampGlowOpacity, streetLampPointIntensity } from './streetLampLighting.ts';
 import type { NightLampHalos } from './nightLampHalos';
 import type { RainParticles } from './rainParticles';
 import type { RainWetness } from './rainWetness';
@@ -35,8 +36,10 @@ export interface WeatherSkyHost {
   readonly fillLight: THREE.DirectionalLight;
   readonly porchLights: THREE.PointLight[];
   readonly streetLight: THREE.PointLight;
-  /** Titik cahaya tiang lampu jalan seberang (mengikuti intensitas lampu jalan utama). */
+  /** Titik cahaya lampu jalan di tengah aspal depan kos (mengikuti intensitas lampu jalan utama). */
   readonly streetLamps?: readonly THREE.PointLight[];
+  /** Material piringan pendar tanah di bawah lampu jalan depan kos. */
+  readonly streetLampGlowMats?: readonly THREE.MeshBasicMaterial[];
   readonly nightLampHalos: NightLampHalos;
   readonly cozyWindowMats: THREE.MeshStandardMaterial[];
   readonly tvWindowMats?: THREE.MeshStandardMaterial[];
@@ -409,16 +412,24 @@ export class WeatherSkySystem {
       const pl = host.porchLights[i];
       if (pl.intensity !== porchIntensity) pl.intensity = porchIntensity;
     }
-    const streetIntensity = lampOn ? nightLampIntensity * 1.4 : 0;
+    const streetIntensity = streetLampPointIntensity(nightLampIntensity);
     if (host.streetLight.intensity !== streetIntensity) {
       host.streetLight.intensity = streetIntensity;
     }
-    // Tiang lampu seberang jalan memakai intensitas yang sama; jumlahnya sedikit (1 di HP).
+    // Lampu jalan depan kos: titik cahaya di tengah aspal + piringan pendar tanahnya.
     const streetLamps = host.streetLamps;
     if (streetLamps) {
       for (let i = 0; i < streetLamps.length; i++) {
         const sl = streetLamps[i];
         if (sl.intensity !== streetIntensity) sl.intensity = streetIntensity;
+      }
+    }
+    const streetGlowMats = host.streetLampGlowMats;
+    if (streetGlowMats) {
+      const glowOpacity = streetLampGlowOpacity(nightLampIntensity);
+      for (let i = 0; i < streetGlowMats.length; i++) {
+        const gm = streetGlowMats[i];
+        if (gm.opacity !== glowOpacity) gm.opacity = glowOpacity;
       }
     }
     host.nightLampHalos.set(light.haloOpacity, lampOn);
