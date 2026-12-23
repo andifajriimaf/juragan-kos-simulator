@@ -6,3 +6,6 @@ coverage/
 .DS_Store
 *.log
 _render_*.html
+
+# Generated local code graph
+/graphify-out/

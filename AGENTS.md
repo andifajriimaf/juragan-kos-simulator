@@ -84,3 +84,9 @@ Alur promosi branch: **`agent/<nama-fitur>` → PR ke `dev` → cek manual pemil
 5. **Edit terarah (Scope):** Hanya ubah file yang relevan dengan task. Jangan memformat ulang seluruh file, menghapus fitur yang sudah berjalan, atau mengubah file konfigurasi global tanpa diminta.
 6. **Keamanan:** Jangan pernah commit secret, token, kunci API, atau file sementara/screenshot debug.
 7. **Cleanup:** Setelah PR di-merge ke `dev`, hapus branch agent yang sudah selesai.
+
+## 7. Graphify — Peta Kode Bersama (Opsional, Hemat Token)
+- Gunakan skill lokal `.agents/skills/graphify/SKILL.md` untuk menjawab pertanyaan arsitektur, tracing dependency/caller, dan review dampak perubahan. Graphify adalah alat development saja, bukan dependency runtime game.
+- Jika CLI belum tersedia, install `uv tool install graphifyy==0.9.132` (Python 3.11.5+). Dari root repo, jalankan `npm run graph:build` pada checkout baru atau setelah perubahan kode; gunakan graph terbaru untuk pencarian awal, lalu baca source relevan untuk verifikasi.
+- Graph dibangun lokal dari code saja tanpa backend LLM; jangan mengirim source privat ke Graphify hosted atau API eksternal tanpa izin pemilik. Output `graphify-out/` bersifat generated dan tidak di-commit. Tidak perlu hook Git otomatis.
+- Jika Graphify tidak tersedia, lanjutkan dengan pencarian file terarah seperti biasa. Aturan build/test dan alur PR tidak berubah.
