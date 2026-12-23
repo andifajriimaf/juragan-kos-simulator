@@ -193,3 +193,103 @@ test('pejalan kaki tidak mampir beli di Warung Bu Dewi sebelum Bu Dewi sampai di
   assert.equal(passing.kresekMesh.visible, false);
   assert.equal(approaching.kresekMesh.visible, false);
 });
+
+test('F6-01: kendaraan aktif yang terparkir muncul kembali & kendaraan nonaktif tetap terparkir', () => {
+  const active = makeVehicle({ dir: 1, laneZ: 9.45 });
+  const inactive = makeVehicle({ dir: 1, laneZ: 9.45 });
+  active.group.position.set(-400, 0, 9.45);
+  inactive.group.position.set(-400, 0, 9.45);
+  active.group.visible = false;
+  inactive.group.visible = false;
+  const ctx: TrafficUpdateContext = {
+    vehicles: [active, inactive],
+    activeOjolScooter: null,
+    ojolHonkCooldown: 0,
+    makeOmelanSprite: () => new THREE.Sprite(),
+    onTrafficHonk: null,
+  };
+
+  // Keramaian 0.5 → satu dari dua kendaraan searah masih aktif (indeks 0).
+  updateTrafficSystem(ctx, 0.1, new THREE.Vector3(0, 0, 0), 0.5);
+
+  assert.equal(active.group.visible, true, 'kendaraan aktif masuk lagi dari ujung jalan');
+  assert.ok(active.group.position.x < -70, 'posisi awal dari ujung jalan yang jauh');
+  assert.equal(inactive.group.visible, false, 'kendaraan nonaktif tetap terparkir');
+});
+
+test('F6-02: batas kendaraan preset grafis Hemat membatasi keramaian kedua arah lajur', () => {
+  const forwardA = makeVehicle({ dir: 1, laneZ: 9.45 });
+  const forwardB = makeVehicle({ dir: 1, laneZ: 9.45 });
+  const backwardA = makeVehicle({ dir: -1, laneZ: 12.95 });
+  const backwardB = makeVehicle({ dir: -1, laneZ: 12.95 });
+  forwardA.group.position.set(47.9, 0, 9.45);
+  forwardB.group.position.set(47.9, 0, 9.45);
+  backwardA.group.position.set(-47.9, 0, 12.95);
+  backwardB.group.position.set(-47.9, 0, 12.95);
+  const ctx: TrafficUpdateContext = {
+    vehicles: [forwardA, forwardB, backwardA, backwardB],
+    activeOjolScooter: null,
+    ojolHonkCooldown: 0,
+    makeOmelanSprite: () => new THREE.Sprite(),
+    onTrafficHonk: null,
+  };
+
+  // Preset Hemat: maksimal 2 kendaraan → satu kendaraan per arah lajur.
+  updateTrafficSystem(ctx, 0.1, new THREE.Vector3(0, 0, 0), 1, 1, 2);
+
+  assert.equal(forwardA.group.visible, true);
+  assert.ok(forwardA.group.position.x <= -78, 'kendaraan aktif arah +x berputar ke ujung jauh');
+  assert.equal(forwardB.group.visible, false, 'kendaraan kedua arah +x melebihi batas preset');
+  assert.equal(backwardA.group.visible, true);
+  assert.ok(backwardA.group.position.x >= 78, 'kendaraan aktif arah -x berputar ke ujung jauh');
+  assert.equal(backwardB.group.visible, false, 'kendaraan kedua arah -x melebihi batas preset');
+});
+
+test('F6-02: batas NPC preset grafis Hemat menahan jumlah pejalan kaki', () => {
+  const makeWalker = (id: string, x: number): StreetWalkerEntity => {
+    const group = new THREE.Group();
+    group.position.set(x, 0.12, 16.0);
+    return {
+      id,
+      rig: {
+        group,
+        setWalking: () => {},
+        update: () => {},
+      } as unknown as StreetWalkerEntity['rig'],
+      dir: 1,
+      speed: 1.5,
+      laneZ: 16.0,
+      zOffset: 0,
+      spawnT: 1,
+      pecelPhase: 'walk',
+      pecelTimer: 0,
+      pecelCooldown: 0,
+      kresekMesh: new THREE.Object3D(),
+      umbrellaColor: 0x0ea5e9,
+    };
+  };
+  const w0 = makeWalker('w0', 28.4);
+  const w1 = makeWalker('w1', 28.4);
+  const state = createInitialState();
+  state.timeOfDay = 12;
+
+  // Dua pejalan kaki di ujung trotoar, tetapi preset Hemat hanya mengizinkan 1 NPC.
+  updateStreetWalkersSystem(
+    {
+      walkers: [w0, w1],
+      talkingStreetNpcId: null,
+      animFrameParity: 0,
+      buDewiPresent: false,
+      rotateStreetWalker: () => {},
+    },
+    0.1,
+    state,
+    new THREE.Vector3(0, 0, 0),
+    1,
+    1
+  );
+
+  assert.equal(w0.rig.group.visible, true, 'slot aktif tetap berjalan & berputar normal');
+  assert.equal(w0.rig.group.position.x, -28);
+  assert.equal(w1.rig.group.visible, false, 'slot di atas batas preset Hemat diparkir');
+});
