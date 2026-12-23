@@ -342,6 +342,7 @@ import { openExportSaveModal, openImportSaveModal } from './ui/modals/saveModals
 import { sendRentReminderWaAction } from './ui/interactions/rentReminderWa';
 import { handleLaundryMachineInteractAction } from './ui/interactions/laundryMachineInteract';
 import { refreshTenantActivitiesTick } from './game/tenantActivityRefresh';
+import { tickTenantReactions, type TenantReactionHost } from './game/tenant/tenantReactionTick';
 import { openFurnitureRepairModalDialog } from './ui/modals/furnitureRepairModal';
 import { openDramaMediationDialog } from './ui/dialogue/dramaMediation';
 import { triggerSocialDramaIfEligible } from './game/socialDramaTrigger';
@@ -6613,9 +6614,29 @@ class JuraganKosGame {
     tickNightGuestEventsState(host, prevHour, curHour);
   }
 
+  private _tenantReactionHost: TenantReactionHost | null = null;
+
+  /** Reaksi penghuni (6.5.3 & 6.5.4) — isinya di `./game/tenant/tenantReactionTick.ts`. */
+  private tickTenantReactionEvents(): void {
+    let host = this._tenantReactionHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get state() { return self.state; },
+        pushWa: (roomIndex, text) => self.pushWaSimple(roomIndex, text),
+        notify: (message) => self.notify('info', 'penghuni', message),
+        syncAndSave: () => self.syncAndSave(),
+      };
+      this._tenantReactionHost = host;
+    }
+    tickTenantReactions(host);
+  }
+
   private tickHourChangeEvents(prevHour: number, curHour: number): void {
       if (curHour !== prevHour) {
         this.refreshTenantActivities();
+        // 6.5.3 & 6.5.4: reaksi penghuni terhadap fasilitas baru, kebersihan, & kerusakan.
+        this.tickTenantReactionEvents();
         // Aturan 4: staf yang pulang kerja mengabari lewat WA — Mbak Rini (18.00, ikut jam tutup Laundry)
         // & Kang Ujang (23.00, selesai jaga gerbang). Bukan jaga 24 jam.
         const staffHomeWa = staffGoingHomeWaMessages(this.state, prevHour, curHour);
