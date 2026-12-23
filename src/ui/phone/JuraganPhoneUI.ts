@@ -1,4 +1,5 @@
 import { filterPhoneRows } from './hubFilters.ts';
+import { renderPhoneErrorState } from '../uiStates.ts';
 import { visitApp } from './hubData.ts';
 import { renderBusiness, renderGuide, renderNotices } from './hubViews.ts';
 import type { NotificationAction } from '../notifications/notificationActions.ts';
@@ -348,6 +349,7 @@ export class JuraganPhoneUI {
     }
 
     visitApp(st, this.activeTab);
+    try {
     if (this.activeTab === 'usaha') {
       this.screenEl.innerHTML = renderBusiness(st);
     } else if (this.activeTab === 'panduan') {
@@ -454,6 +456,10 @@ export class JuraganPhoneUI {
         rivalTab: this.rivalTab,
         rivalAchTab: this.rivalAchTab,
       });
+    }
+    } catch {
+      // State error yang konsisten bila salah satu layar HP gagal dirender.
+      this.screenEl.innerHTML = renderPhoneErrorState();
     }
 
     if (this.activeTab !== 'home') {

@@ -12,6 +12,8 @@ import {
   classifyNotificationAction,
   type NotificationAction,
 } from '../notifications/notificationActions.ts';
+import { notificationToneClass, resolveNotificationVisual } from '../notifications/notificationVisuals.ts';
+import { renderUiState } from '../uiStates.ts';
 
 function page(title: string, html: string) {
   return `<div class="phone-app-header rooms-header"><strong>${title}</strong></div>
@@ -29,20 +31,24 @@ export function renderNotices(
 ) {
   const cards = rows
     .map((n) => {
+      const visual = resolveNotificationVisual(n.level);
       const action = n.action ?? classifyNotificationAction(n.level, n.message);
       const actionHtml = action
         ? action.roomId !== undefined
           ? `<button type="button" class="phone-ops-mini-btn phone-notice-action" data-map-room="${action.roomId}">${escapeHtml(action.label)} →</button>`
           : `<button type="button" class="phone-ops-mini-btn phone-notice-action" data-app="${escapeHtml(action.app)}">${escapeHtml(action.label)} →</button>`
         : '';
-      return `<div class="hp-card phone-notice-card"><strong>${escapeHtml(n.level)}</strong>
+      return `<div class="hp-card phone-notice-card ${notificationToneClass(n.level)}" data-notice-level="${visual.level}"><div class="phone-notice-head"><span class="phone-notice-icon" aria-hidden="true">${visual.icon}</span><strong class="phone-notice-level">${escapeHtml(visual.label)}</strong></div>
       <span>${escapeHtml(n.message)}</span>${actionHtml ? `<div class="phone-notice-actions">${actionHtml}</div>` : ''}</div>`;
     })
     .join('');
+  const emptyHtml = renderUiState('empty', 'Belum ada kabar.', {
+    hint: 'Notifikasi penting, pengingat, & pencapaian akan muncul di sini.',
+  });
   return page(
     'Notifikasi',
     `<p>Riwayat notifikasi sesi ini — ketuk tombol untuk langsung menuju tindakan terkait.</p>
-    ${cards || '<p>Belum ada kabar.</p>'}
+    ${cards || emptyHtml}
     <button data-app="billing">Tagihan</button> <button data-app="wa">WhatsApp</button>`
   );
 }

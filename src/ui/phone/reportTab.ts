@@ -9,6 +9,8 @@ import { formatRp } from '../../data/data.ts';
 import { buildWeeklyReport } from '../../game/core/weeklyReport.ts';
 import { getCalendarDate } from './calendarTab.ts';
 import { escapeHtml } from '../html.ts';
+import { renderUiState } from '../uiStates.ts';
+import { transactionIconFor } from '../hud/transactionFeedback.ts';
 
 export interface ReportTabView {
   weekOffset: number;
@@ -35,11 +37,14 @@ export function renderReportTab(st: GameState, view: ReportTabView): string {
       const detail = open
         ? `<div class="report-day-detail">${
             d.transactions.length === 0
-              ? '<div class="report-day-empty">Tidak ada transaksi di hari ini.</div>'
+              ? renderUiState('empty', 'Tidak ada transaksi di hari ini.', {
+                  hint: 'Mutasi sewa, belanja, atau usaha akan tampil di sini.',
+                  extraClass: 'report-day-empty',
+                })
               : d.transactions
                   .map(
                     (tx) =>
-                      `<div class="report-tx-row"><span class="report-tx-title">${escapeHtml(tx.title)}</span><span class="report-tx-amt ${tx.amount >= 0 ? 'in' : 'out'}">${signedRp(tx.amount)}</span></div>`
+                      `<div class="report-tx-row"><span class="report-tx-title">${transactionIconFor(tx.category, tx.title).icon} ${escapeHtml(tx.title)}</span><span class="report-tx-amt ${tx.amount >= 0 ? 'in' : 'out'}">${signedRp(tx.amount)}</span></div>`
                   )
                   .join('')
           }</div>`
@@ -92,7 +97,10 @@ export function renderReportTab(st: GameState, view: ReportTabView): string {
         ${
           report.hasData
             ? `<div class="report-day-list">${dayCards}</div>`
-            : '<div class="phone-empty">Belum ada data laporan minggu ini.</div>'
+            : renderUiState('empty', 'Belum ada data laporan minggu ini.', {
+                hint: 'Jalani beberapa hari dulu; pemasukan & pengeluaran akan direkap otomatis.',
+                extraClass: 'phone-empty',
+              })
         }
       </div>
     `;

@@ -13,6 +13,7 @@ import {
 } from '../../game/economy/rentContracts.ts';
 import { getEligibleRentReminderIndices } from '../../game/core/quickActions.ts';
 import { escapeHtml } from '../html.ts';
+import { renderUiState } from '../uiStates.ts';
 
 export type BillingBlockFilter = 'A' | 'B' | 'all';
 
@@ -209,7 +210,12 @@ export function renderBillingTab(st: GameState, selectedBlock?: BillingBlockFilt
         </div>
         ${remindAllHtml}
         ${blockTabsHtml}
-        ${rowsHtml || `<div class="phone-empty">${emptyMsg}</div>`}
+        ${rowsHtml || renderUiState('empty', emptyMsg, {
+          hint: occupied.length === 0
+            ? 'Terima calon penghuni dulu lewat wawancara di gerbang.'
+            : `Tidak ada penghuni di Blok ${activeBlock} untuk ditagih sekarang.`,
+          extraClass: 'phone-empty',
+        })}
       </div>
     `;
 }

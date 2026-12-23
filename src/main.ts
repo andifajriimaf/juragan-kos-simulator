@@ -201,6 +201,7 @@ import { applyRatingDelta, BILLING_CYCLE_DAYS, ECONOMY_CONFIG, effectiveLateChan
 import { decideRentDay } from './game/economy/rentDay';
 import { getTenantPetWarmReaction } from './game/tenant/yardPetHarmony';
 import { playActionJuice } from './ui/hud/actionJuice';
+import { classifyTransactionFeedback } from './ui/hud/transactionFeedback';
 import { sfx } from './audio';
 import { AABB, FLOOR2_Y, isFemaleTenantName, KosWorld, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './world/KosWorld';
 import { CONSTRUCTION_DURATION_SEC, type ConstructionKind } from './world/constructionAnimation';
@@ -1499,6 +1500,7 @@ class JuraganKosGame {
   }
 
   private renderNotification(entry: NotificationEntry, nowMs: number) {
+    sfx.playNotification(entry.level);
     if (isBannerLevel(entry.level)) {
       this.showNotificationBanner(entry, nowMs);
     } else {
@@ -2102,7 +2104,7 @@ class JuraganKosGame {
     }
   }
 
-  private spawnFloatingFeedback(text: string, kind: 'cash' | 'rating' | 'energy' = 'cash') {
+  private spawnFloatingFeedback(text: string, kind: 'cash' | 'rating' | 'energy' | 'expense' = 'cash') {
     const layer = this.elFloatLayer;
     if (!layer || !this.started) return;
     if (layer.childElementCount >= 6) {
@@ -2626,10 +2628,14 @@ class JuraganKosGame {
       amount,
       category,
     });
-    if (amount > 0 && this.started) {
-      this.spawnFloatingFeedback(`+${formatRupiah(amount)}`, 'cash');
-    } else if (amount < 0) {
+    if (amount < 0) {
       this.state.totalSpent = (this.state.totalSpent || 0) + Math.abs(amount);
+    }
+    if (this.started && amount !== 0) {
+      const feedback = classifyTransactionFeedback(title, amount, category);
+      if (feedback) {
+        this.spawnFloatingFeedback(feedback.text, feedback.flow === 'expense' ? 'expense' : 'cash');
+      }
     }
     if (this.state.bankHistory.length > 60) {
       this.state.bankHistory = this.state.bankHistory.slice(-60);

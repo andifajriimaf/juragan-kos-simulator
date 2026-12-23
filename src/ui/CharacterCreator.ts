@@ -3,6 +3,7 @@ import { PlayerAppearance } from '../types';
 import { sfx } from '../audio';
 import { quaterniusChars, type AnimatedFbxCharacter } from '../world/QuaterniusCharacterLoader';
 import { escapeHtml as escHtml } from '../ui/html';
+import { renderUiState } from './uiStates.ts';
 
 let cachedIbuSnapshot: string | null = null;
 let cachedBapakSnapshot: string | null = null;
@@ -353,7 +354,10 @@ export class CharacterCreatorUI {
   }
 
   private renderPicker(isEdit: boolean) {
-    const loadingPlaceholder = `<div class="picker-loading">Memuat karakter...</div>`;
+    const loadingPlaceholder = renderUiState('loading', 'Memuat karakter...', {
+      hint: 'Menyiapkan pratinjau 3D',
+      extraClass: 'picker-loading',
+    });
     const isWanita = this.selectedRole === 'ibu_daster';
     const isPria = this.selectedRole === 'bapak';
     this.controlsHost.innerHTML = `
