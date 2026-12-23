@@ -146,7 +146,7 @@ test('D-31: rekomendasi tindakan mengikuti kondisi kos (prioritas & tombol tujua
   const card = renderActionRecommendationsCard(st);
   assert.match(card, /data-action-recs="1"/);
   assert.match(card, /Rekomendasi:/);
-  assert.match(card, /data-map-room="101"/);
+  assert.match(card, /data-rec-app="billing" data-rec-room="101"/);
   assert.match(card, /Tagih Rina/);
 
   // Saldo kurang & stok deterjen menipis menambah rekomendasi keuangan/usaha.
@@ -434,7 +434,7 @@ test('D-36: aksi cepat sesuai kondisi & hemat klik', () => {
 test('D: wiring kartu rekomendasi, aksi cepat, aksi massal kamar, & notifikasi terpasang', () => {
   const actionsSrc = readFileSync(resolve('src/ui/phone/screenActions.ts'), 'utf8');
   assert.ok(actionsSrc.includes("pick('[data-quick-action]')"));
-  assert.ok(actionsSrc.includes("host.cb.onTapDailyTask?.(id)"));
+  assert.ok(actionsSrc.includes("host.cb.onTapDailyTask?.(id,"));
   assert.ok(actionsSrc.includes("pick('[data-batch-install]')"));
   assert.ok(actionsSrc.includes("pick('[data-batch-remind]')"));
   assert.ok(actionsSrc.includes("pick('[data-batch-maintain]')"));

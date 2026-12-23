@@ -4,7 +4,7 @@
 
 import type { GameState } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
-import { buildRoomBatchOverview } from '../../game/economy/roomBatchManager.ts';
+import { buildRoomBatchOverview, planBulkStockInstall } from '../../game/economy/roomBatchManager.ts';
 import { computeBulkRoomMaintenanceSummary } from '../../game/economy/roomRent.ts';
 import { getEligibleRentReminderIndices } from '../../game/core/quickActions.ts';
 import { escapeHtml } from '../html.ts';
@@ -17,7 +17,10 @@ export function renderRoomBatchCard(st: GameState): string {
   const bulkMaint = computeBulkRoomMaintenanceSummary(st);
   const canAffordMaint = Boolean(st.testMode || st.money >= bulkMaint.totalCost);
 
-  const rows = overview.rows
+  const issueRank = (row: (typeof overview.rows)[number]): number =>
+    (row.rentStatus === 'late' ? 50 : row.rentStatus === 'due' ? 30 : 0) +
+    (row.lampBroken ? 15 : 0) + row.damagedFurniture * 5 + (row.needsBed ? 10 : 0);
+  const rows = [...overview.rows].sort((a,b) => issueRank(b) - issueRank(a) || a.roomId - b.roomId)
     .map((row) => {
       const badge = row.occupied
         ? row.rentStatus === 'late'
@@ -34,7 +37,7 @@ export function renderRoomBatchCard(st: GameState): string {
       if (row.nearBrokenFurniture > 0) issues.push(`🛠️ ${row.nearBrokenFurniture} aus`);
       const tenant = row.tenantName ? ` · ${escapeHtml(row.tenantName)}` : '';
       return `<div class="phone-batch-row" data-batch-room="${row.roomId}">
-        <span class="phone-batch-id">K.${row.roomId}</span>
+        <span class="phone-batch-id">K.${row.roomId} · ${row.block}/Lt.${row.floor}</span>
         <span class="phone-batch-tenant">${badge}${tenant}${issues.length ? ` · ${issues.join(' · ')}` : ''}</span>
         <button type="button" class="phone-ops-mini-btn" data-map-room="${row.roomId}" aria-label="Fokus ke Kamar ${row.roomId}" title="Lihat kartu kamar">🔎</button>
       </div>`;
@@ -58,9 +61,14 @@ export function renderRoomBatchCard(st: GameState): string {
     );
   }
 
-  return `<details class="hp-card phone-batch-card" data-room-batch="1">
+  const plan = planBulkStockInstall(st);
+  const preview = plan.totalItems > 0
+    ? `<details data-phone-section="batch-plan"><summary>Rencana pasang ${plan.totalItems} stok di ${plan.roomsTouched} kamar</summary>
+      ${plan.steps.map(step => `<div>K.${step.roomId} · ${escapeHtml(step.name)}</div>`).join('')}</details>` : '';
+  return `<details class="hp-card phone-batch-card" data-room-batch="1" data-phone-section="room-batch">
     <summary>🏘️ Kelola Semua Kamar (${overview.total}) — ${escapeHtml(overview.summary)}</summary>
-    <div class="phone-batch-list">${rows}</div>
+    ${preview}
     ${bulkBtns.length > 0 ? `<div class="phone-batch-actions">${bulkBtns.join('')}</div>` : '<div class="phone-quick-sub">Semua kamar sudah beres — tidak ada aksi massal yang perlu dilakukan.</div>'}
+    <div class="phone-batch-list">${rows}</div>
   </details>`;
 }

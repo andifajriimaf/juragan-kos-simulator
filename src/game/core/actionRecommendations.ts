@@ -79,7 +79,13 @@ export function getActionRecommendations(state: GameState, limit = 3): ActionRec
   const brokenThreshold = ECONOMY_CONFIG.maintenance.brokenThreshold;
 
   // 1. Penghuni menunggak (paling mendesak: bisa keluar & rating turun).
-  const lateIdx = firstRoomIndex(rooms, (r) => r.tenant?.rentStatus === 'late');
+  const lateIdx = rooms.reduce((best, room, idx) => {
+    const tenant = room.tenant;
+    if (!tenant || tenant.rentStatus !== 'late') return best;
+    const prev = rooms[best]?.tenant;
+    return !prev || (tenant.nextBillDay ?? state.day) < (prev.nextBillDay ?? state.day) ||
+      ((tenant.nextBillDay ?? state.day) === (prev.nextBillDay ?? state.day) && tenantDueAmount(tenant) > tenantDueAmount(prev)) ? idx : best;
+  }, -1);
   if (lateIdx >= 0) {
     const room = rooms[lateIdx];
     const tenant = room.tenant;
@@ -99,7 +105,7 @@ export function getActionRecommendations(state: GameState, limit = 3): ActionRec
   }
 
   // 2. Penghuni yang hampir pasti keluar (nunggak mendekati batas / janji bayar / pamit).
-  const leaving = forecastLeavingTenants(state)[0];
+  const leaving = forecastLeavingTenants(state).find(f => f.roomIndex !== lateIdx);
   if (leaving) {
     const reason =
       leaving.reason === 'nunggak'
@@ -111,7 +117,7 @@ export function getActionRecommendations(state: GameState, limit = 3): ActionRec
       id: 'leaving_tenant',
       priority: 90,
       icon: '🚪',
-      title: `Tahan ${leaving.tenantName} (K.${leaving.roomId})`,
+      title: `${leaving.reason === 'pamit' ? 'Siapkan pengganti' : 'Cek pembayaran'} ${leaving.tenantName} (K.${leaving.roomId})`,
       reason,
       app: 'billing',
       roomId: leaving.roomId,
@@ -134,7 +140,10 @@ export function getActionRecommendations(state: GameState, limit = 3): ActionRec
   }
 
   // 4. Tagihan jatuh tempo hari ini / besok.
-  const dueIdx = firstRoomIndex(rooms, (r) => r.tenant?.rentStatus === 'due');
+  const dueToday = firstRoomIndex(rooms, (r) => r.tenant?.rentStatus === 'due');
+  const dueIdx = dueToday >= 0 ? dueToday : firstRoomIndex(rooms, (r) =>
+    Boolean(r.tenant?.rentStatus === 'paid' && r.tenant.nextBillDay !== undefined && r.tenant.nextBillDay === state.day + 1 &&
+      r.tenant.lastScheduleReminderBillDay !== r.tenant.nextBillDay));
   if (dueIdx >= 0) {
     const room = rooms[dueIdx];
     const tenant = room.tenant;
@@ -144,7 +153,7 @@ export function getActionRecommendations(state: GameState, limit = 3): ActionRec
         priority: 80,
         icon: '🧾',
         title: `Tagih sewa ${tenant.name} (K.${room.id})`,
-        reason: `Jatuh tempo hari ini · sisa ${formatRp(tenantDueAmount(tenant))}`,
+        reason: tenant.rentStatus === 'due' ? `Jatuh tempo hari ini · sisa ${formatRp(tenantDueAmount(tenant))}` : `Jatuh tempo besok · ingatkan lewat WA`,
         app: 'billing',
         roomId: room.id,
         actionLabel: `Buka Tagihan untuk ${tenant.name}`,
@@ -225,23 +234,25 @@ export function getActionRecommendations(state: GameState, limit = 3): ActionRec
   }
 
   // 9. Kamar kosong tanpa kasur (belum bisa disewa).
-  const noBedIdx = firstRoomIndex(rooms, (r) => !r.tenant && !roomHasBed(r));
+  const noBedIdx = rooms.findIndex((r, idx) => !r.tenant && !roomHasBed(r) &&
+    !hasPendingOnlineOrder(state, 'furniture', 'kasur', idx) &&
+    !hasPendingOnlineOrder(state, 'furniture', 'kasur_mewah', idx));
   if (noBedIdx >= 0) {
     const room = rooms[noBedIdx];
     const stockBed = (state.inventory?.kasur ?? 0) + (state.inventory?.kasur_mewah ?? 0);
     const orderedBed =
       hasPendingOnlineOrder(state, 'furniture', 'kasur', noBedIdx) ||
       hasPendingOnlineOrder(state, 'furniture', 'kasur_mewah', noBedIdx);
-    if (stockBed === 0 && !orderedBed) {
+    if (!orderedBed) {
       recs.push({
         id: 'empty_room_no_bed',
         priority: 50,
         icon: '🛏️',
         title: `Lengkapi kasur Kamar ${room.id}`,
-        reason: 'Kamar kosong belum bisa disewa — butuh kasur',
-        app: 'shop',
+        reason: stockBed > 0 ? 'Stok kasur tersedia — pasang tanpa membeli lagi' : 'Kamar kosong belum bisa disewa — butuh kasur',
+        app: stockBed > 0 ? 'rooms' : 'shop',
         roomId: room.id,
-        actionLabel: `Buka Toko untuk Kamar ${room.id}`,
+        actionLabel: stockBed > 0 ? `Buka Kamar ${room.id}` : `Buka Toko untuk Kamar ${room.id}`,
       });
     }
   }

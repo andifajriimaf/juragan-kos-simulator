@@ -1,5 +1,6 @@
 import type { GameState } from '../../types.ts';
 import type { DailyTaskId } from './dailyTaskList.ts';
+import { getRoomBlock } from '../economy/roomRent.ts';
 import { getRoomCenterX } from '../tenant/tenantSchedule.ts';
 
 export function rewardForLevel(baseRp: number, level: number) {
@@ -66,11 +67,18 @@ export function pinTarget(st: GameState) {
   if (pin.gate) return {x:0,y:1.3,z:7.4,label:'Gerbang Kos'};
   if (pin.room != null) {
     const i = st.rooms.findIndex(r=>r.id===pin.room);
-    if (i>=0) return {x:getRoomCenterX(i),y:st.rooms[i].floor===2?4.4:1.4,z:-3.6,label:'Kamar '+st.rooms[i].id};
+    if (i>=0) {
+      const room = st.rooms[i];
+      const col = room.id % 100 - 1;
+      const idx = col >= 0 && col < 3 ? (getRoomBlock(room) === 'B' ? 6 : 0) + col : i;
+      return {x:getRoomCenterX(idx),y:room.floor===2?4.4:1.4,z:-3.6,label:'Kamar '+room.id};
+    }
   }
   if (pin.id==='sweep' || pin.id==='water') {
-    const spot = st.trashSpots?.find(t=>t.active);
-    if (spot && pin.status === 'Tersedia') return {x:spot.x,y:0.6,z:spot.z,label:'Halaman'};
+    if (pin.status !== 'Tersedia') return null;
+    const spot = pin.id === 'sweep' ? st.trashSpots?.find(t=>t.active) : undefined;
+    if (spot) return {x:spot.x,y:0.6,z:spot.z,label:'Halaman'};
+    return {x:0,y:0.9,z:1.5,label:'Halaman & Teras'};
   }
   return null;
 }

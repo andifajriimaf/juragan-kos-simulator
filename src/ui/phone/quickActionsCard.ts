@@ -1,3 +1,4 @@
+import { getFavoriteTasks } from './favoriteTasks.ts';
 // D-36: Strip "Aksi Cepat" di Beranda HP Juragan.
 // Satu ketukan untuk aktivitas yang sering dilakukan (sapu, siram, kopi,
 // tagih semua, servis semua, restok deterjen) tanpa membuka menu lain dulu.
@@ -8,7 +9,7 @@ import { escapeHtml } from '../html.ts';
 
 /** HTML tombol aksi cepat (string kosong bila tidak ada aksi yang bisa dipakai). */
 export function renderQuickActionsCard(st: GameState): string {
-  const actions = getQuickActions(st);
+  const actions = getQuickActions(st, getFavoriteTasks());
   if (actions.length === 0) return '';
   const buttons = actions
     .map((action) => {
