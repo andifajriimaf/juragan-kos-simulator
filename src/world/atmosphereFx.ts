@@ -14,6 +14,11 @@ const BIRD_MAX_COUNT = 7;
 const BIRD_DEFAULT_COUNT = 5;
 const LEAF_COUNT = 8;
 
+function clamp01(value: number): number {
+  if (!Number.isFinite(value)) return 1;
+  return value < 0 ? 0 : value > 1 ? 1 : value;
+}
+
 /** Buat tekstur gradien pelangi 64×16 shared (tanpa mipmap, sangat hemat VRAM). */
 function makeRainbowTexture(): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
@@ -71,6 +76,9 @@ export class WorldAtmosphereFx {
   private readonly fireflyBase = new Float32Array(FIREFLY_MAX_COUNT * 3);
   private readonly fireflyPhases = new Float32Array(FIREFLY_MAX_COUNT);
   private fireflyActive = FIREFLY_DEFAULT_COUNT;
+  /** Skala suasana dari progres kos (0..1) & skala kualitas preset grafis (0..1). */
+  private livelinessScale = 1;
+  private presetScale = 1;
 
   // 4. Kawanan burung (pool 7 instance, 1 draw call, `count` mengikuti progres kos)
   private readonly birdsInst: THREE.InstancedMesh;
@@ -258,9 +266,23 @@ export class WorldAtmosphereFx {
    * pada pool yang sudah ada — tanpa buffer, geometri, atau material baru.
    */
   public setLiveliness(scale: number): void {
-    const safe = Number.isFinite(scale) ? Math.max(0, Math.min(1, scale)) : 1;
-    const fireflies = FIREFLY_MIN_COUNT + Math.round((FIREFLY_MAX_COUNT - FIREFLY_MIN_COUNT) * safe);
-    const birds = BIRD_MIN_COUNT + Math.round((BIRD_MAX_COUNT - BIRD_MIN_COUNT) * safe);
+    this.livelinessScale = clamp01(scale);
+    this.applyActiveCounts();
+  }
+
+  /**
+   * Skala efek atmosfer mengikuti preset grafis Hemat/Standar/Tinggi (0..1) —
+   * jumlah kunang-kunang & burung yang tampil ikut menyesuaikan preset.
+   */
+  public setPresetScale(scale: number): void {
+    this.presetScale = clamp01(scale);
+    this.applyActiveCounts();
+  }
+
+  private applyActiveCounts(): void {
+    const combined = clamp01(this.livelinessScale * this.presetScale);
+    const fireflies = FIREFLY_MIN_COUNT + Math.round((FIREFLY_MAX_COUNT - FIREFLY_MIN_COUNT) * combined);
+    const birds = BIRD_MIN_COUNT + Math.round((BIRD_MAX_COUNT - BIRD_MIN_COUNT) * combined);
     if (fireflies !== this.fireflyActive) {
       this.fireflyActive = fireflies;
       this.fireflies.geometry.setDrawRange(0, fireflies);
@@ -304,17 +326,25 @@ export class WorldAtmosphereFx {
       this.rainbowMat.opacity = 0;
     }
 
-    // 2. Percikan rintik hujan di sekitar pemain
+    // 2. Percikan rintik hujan di sekitar pemain (jumlah mengikuti preset grafis)
     this.splashGroup.visible = isRaining;
     if (isRaining) {
+      const activeSplashes = Math.max(1, Math.round(RAIN_SPLASH_COUNT * this.presetScale));
       for (let i = 0; i < RAIN_SPLASH_COUNT; i++) {
+        const ring = this.splashMeshes[i];
+        const active = i < activeSplashes;
+        if (ring.visible !== active) ring.visible = active;
+        if (!active) {
+          this.splashMats[i].opacity = 0;
+          continue;
+        }
         this.splashAges[i] += safeDt;
         const dur = this.splashDurs[i];
         if (this.splashAges[i] >= dur) {
           this.splashAges[i] -= dur;
           const angle = ((i * 2.39996 + this.elapsed * 3.7) % (Math.PI * 2));
           const dist = 1.2 + ((i * 1.73 + this.elapsed * 2.1) % 7.8);
-          this.splashMeshes[i].position.set(
+          ring.position.set(
             playerX + Math.cos(angle) * dist,
             0.036,
             playerZ + Math.sin(angle) * dist
@@ -322,7 +352,7 @@ export class WorldAtmosphereFx {
         }
         const p = this.splashAges[i] / dur;
         const sc = 0.45 + p * 1.55;
-        this.splashMeshes[i].scale.set(sc, 1, sc);
+        ring.scale.set(sc, 1, sc);
         this.splashMats[i].opacity = (1 - p) * 0.45;
       }
     }
@@ -378,12 +408,16 @@ export class WorldAtmosphereFx {
       }
     }
 
-    // 5. Daun gugur melayang pelan di sore cerah
+    // 5. Daun gugur melayang pelan di sore cerah (jumlah mengikuti preset grafis)
     const allowLeaves = hour >= 15.0 && hour <= 18.6 && !isRaining && !isSnowing;
     this.leafGroup.visible = allowLeaves;
     if (allowLeaves) {
+      const activeLeaves = Math.max(1, Math.round(LEAF_COUNT * this.presetScale));
       for (let i = 0; i < LEAF_COUNT; i++) {
         const m = this.leafMeshes[i];
+        const active = i < activeLeaves;
+        if (m.visible !== active) m.visible = active;
+        if (!active) continue;
         const ph = this.leafPhases[i] + this.elapsed * 1.4;
         let y = m.position.y - safeDt * (0.42 + (i % 3) * 0.1);
         if (y < 0.08) y = 2.95 + (i % 3) * 0.3;

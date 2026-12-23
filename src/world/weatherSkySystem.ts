@@ -29,6 +29,8 @@ export interface WeatherSkyHost {
   readonly snowCoverGroup: THREE.Group;
   readonly snowGeo?: THREE.BufferGeometry | null;
   readonly snowSpeeds?: Float32Array | null;
+  /** Opsi "Efek cuaca" — false menyembunyikan partikel salju & tutup salju (mekanik tetap). */
+  readonly weatherFxEnabled?: boolean;
   readonly skyDomeMat: THREE.ShaderMaterial;
   readonly sunLight: THREE.DirectionalLight;
   readonly hemiLight: THREE.HemisphereLight;
@@ -186,16 +188,22 @@ export class WeatherSkySystem {
     }
 
     const snowing = state.weather === 'snow';
+    const showSnow = snowing && host.weatherFxEnabled !== false;
     if (snowing !== this.isSnowing) {
       this.isSnowing = snowing;
-      host.snowGroup.visible = snowing;
-      host.snowCoverGroup.visible = snowing;
     }
-    if (snowing && host.snowGeo && host.snowSpeeds) {
+    if (host.snowGroup.visible !== showSnow) host.snowGroup.visible = showSnow;
+    if (host.snowCoverGroup.visible !== showSnow) host.snowCoverGroup.visible = showSnow;
+    if (showSnow && host.snowGeo && host.snowSpeeds) {
       const posAttr = host.snowGeo.getAttribute('position') as THREE.BufferAttribute;
       const arr = posAttr.array as Float32Array;
+      // Jumlah partikel salju mengikuti drawRange preset grafis (Hemat lebih sedikit).
+      const drawCount = host.snowGeo.drawRange.count;
+      const activeSnow = Number.isFinite(drawCount)
+        ? Math.min(host.snowSpeeds.length, Math.max(0, drawCount))
+        : host.snowSpeeds.length;
       const tSnow = performance.now() * 0.001;
-      for (let i = 0; i < host.snowSpeeds.length; i++) {
+      for (let i = 0; i < activeSnow; i++) {
         arr[i * 3] += Math.sin(tSnow * 0.9 + i) * 0.35 * dt;
         arr[i * 3 + 1] -= host.snowSpeeds[i] * dt;
         if (arr[i * 3 + 1] < 0.15) {

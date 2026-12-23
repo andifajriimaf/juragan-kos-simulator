@@ -311,6 +311,7 @@ import { applyTextScaleToBody, getTextScaleId, setTextScale, TEXT_SCALE_ORDER, T
 import { applyHudModeToBody, getHudModeId } from './ui/settings/hudMode';
 import { applyHudSizeToBody, getHudSizeId } from './ui/settings/hudSize';
 import { applyControlButtonSizeToBody, getControlButtonSizeId } from './ui/settings/controlButtonSize';
+import { isReducedMotionActive } from './ui/settings/motionPref';
 import { clearErrorLog, formatErrorReport, loadErrorLog, recordRuntimeError } from './game/core/errorLog';
 import { installSeededRandomFromQuery } from './game/core/rng';
 import { isInteractionSkipped, type InteractionProbe } from './game/core/interactionRules';
@@ -6783,8 +6784,17 @@ class JuraganKosGame {
   }
 
   private updateIntroCinematicCamera(dt: number) {
-    this.introCamElapsed += dt;
     const total = 5.5;
+    if (isReducedMotionActive()) {
+      // Kurangi Animasi: lewati sapuan kamera 3D, cutscene langsung selesai.
+      this.introCamElapsed = total;
+      const cb = this.introCinDoneCb;
+      this.introCinDoneCb = null;
+      this.introCinActive = false;
+      cb?.();
+      return;
+    }
+    this.introCamElapsed += dt;
     if (this.introCamElapsed >= total) {
       const cb = this.introCinDoneCb;
       this.introCinDoneCb = null;
@@ -7424,6 +7434,7 @@ class JuraganKosGame {
           };
         }
         this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment);
+        this.leftLotZone.setWeatherFxEnabled(this.weatherFxEnabled);
         this.sideZoneDisposer.touch('left_lot', Date.now());
         this.activeZone = 'left_lot';
         this.leftLotZone.scene.add(this.world.playerRoot);
@@ -7457,6 +7468,7 @@ class JuraganKosGame {
           this.marketZone.scene.add(this.marketPortalMarker.group);
         }
         applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment);
+        this.marketZone.setWeatherFxEnabled(this.weatherFxEnabled);
         this.sideZoneDisposer.touch('market', Date.now());
         this.activeZone = 'market';
         this.marketZone.scene.add(this.world.playerRoot);
