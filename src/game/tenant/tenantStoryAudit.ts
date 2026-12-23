@@ -36,16 +36,16 @@ export interface TenantStoriesAudit {
  */
 export function getAvailableSideStoriesForTenant(
   completedSideStories: readonly string[],
-  tenant: Pick<TenantData, 'name' | 'daysStayed'>
+  tenant: Pick<TenantData, 'name' | 'daysStayed'>,
+  choices: Readonly<Record<string, 'A' | 'B'>> = {}
 ): typeof TENANT_SIDE_STORIES {
   const days = Math.max(0, Math.floor(tenant.daysStayed ?? 0));
   return TENANT_SIDE_STORIES.filter((s) => {
     if (completedSideStories.includes(`${s.id}_${tenant.name}`)) return false;
     if (s.requiresCompleted) {
-      const hasPrev = completedSideStories.some((id) =>
-        id.startsWith(`${s.requiresCompleted}_`)
-      );
+      const hasPrev = completedSideStories.includes(`${s.requiresCompleted}_${tenant.name}`);
       if (!hasPrev) return false;
+      if (s.requiresChoice && choices[`${s.requiresCompleted}_${tenant.name}`] !== s.requiresChoice) return false;
     }
     if ((s.minDaysStayed ?? 0) > days) return false;
     return true;
@@ -67,7 +67,7 @@ export function evaluateTenantStories(state: GameState): TenantStoriesAudit {
     if (!t) continue;
     const daysStayed = Math.max(0, Math.floor(t.daysStayed ?? 0));
     const completedCount = completed.filter((id) => id.endsWith(`_${t.name}`)).length;
-    const available = getAvailableSideStoriesForTenant(completed, t);
+    const available = getAvailableSideStoriesForTenant(completed, t, state.story?.sideStoryChoices);
     const longStayAvailable = available.filter(
       (s) => (s.minDaysStayed ?? 0) >= LONG_STAY_MIN_DAYS
     ).length;
@@ -144,7 +144,9 @@ export function evaluateAlumniRelations(state: GameState): AlumniRelationsAudit 
   const rows: AlumniRelationRow[] = alumni.map((a) => {
     const daysSinceLeft = Math.max(0, day - (a.day ?? day));
     const tier: AlumniRelationTier =
-      daysSinceLeft <= 14 ? 'dekat' : daysSinceLeft <= 45 ? 'hangat' : 'jarang';
+      a.relationship !== undefined
+        ? a.relationship >= 80 ? 'dekat' : a.relationship >= 60 ? 'hangat' : 'jarang'
+        : daysSinceLeft <= 14 ? 'dekat' : daysSinceLeft <= 45 ? 'hangat' : 'jarang';
     if (tier === 'dekat') closeCount += 1;
     const tierLabel =
       tier === 'dekat' ? 'Dekat (baru pindah)' : tier === 'hangat' ? 'Hangat' : 'Jarang kabar';

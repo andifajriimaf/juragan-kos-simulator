@@ -1,3 +1,4 @@
+import { recordTenantDeparture } from '../tenant/tenantDeparture.ts';
 import type { GameState } from '../../types.ts';
 import { formatRp, FURNITURE_CATALOG, roomHasBed } from '../../data/data.ts';
 import { computeTenantLoyalty, describeMoveOutReason, loyaltyPatienceBonus } from '../tenant/tenantLoyalty.ts';
@@ -181,6 +182,7 @@ export function evaluateZeroSatisfactionMoveOut(
       const tenantName = t.name;
       const roomId = room.id;
       const texts = describeMoveOutReason('kepuasan_anjlok', tenantName, roomId);
+      recordTenantDeparture(st, room, 'kepuasan_anjlok');
       room.tenant = null;
       if (st.story?.tenantRoster) {
         delete st.story.tenantRoster[String(roomId)];

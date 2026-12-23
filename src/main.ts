@@ -1,3 +1,4 @@
+import { recordRunActivity, recordRunTransaction } from './game/core/lifetimeStats.ts';
 import { activePin, rewardForLevel } from './game/core/questAgenda.ts';
 import './ui/phone/hub.css';
 import {
@@ -193,10 +194,12 @@ import {
 } from './story/story';
 import { TENANT_SIDE_STORIES } from './story/sideStories';
 import { CHARACTER_ARCS } from './story/arcs';
-import { ENDING_CATALOG, getEndingSummary, recordEndingIfNeeded } from './story/endings';
+import { ENDING_CATALOG, getEndingSummary, recordEndingAtMilestone } from './story/endings';
 import { latchActiveChapterMissions } from './game/core/missionProgress';
 import { claimEndgameGoal } from './game/core/endgameGoals';
 import { recordTenantDecision } from './game/tenant/tenantLoyalty';
+import { getAvailableSideStoriesForTenant } from './game/tenant/tenantStoryAudit';
+import { completeSideStoryChoice } from './game/tenant/sideStoryChoice';
 import { applyRatingDelta, BILLING_CYCLE_DAYS, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, hasSuppliesInStock, nextRentBillDay, politePayDelayDays } from './data/economyConfig';
 import { decideRentDay } from './game/economy/rentDay';
 import { getTenantPetWarmReaction } from './game/tenant/yardPetHarmony';
@@ -1773,11 +1776,12 @@ class JuraganKosGame {
       this.toast(res.reason ?? 'Target akhir belum bisa diklaim.', 'warn');
       return;
     }
-    this.logBankTx(`Target Akhir: ${res.goal.title}`, res.rewardRp, 'lainnya');
+    if (res.rewardRp > 0) this.logBankTx(`Target Akhir: ${res.goal.title}`, res.rewardRp, 'lainnya');
+    if (res.costRp) this.logBankTx(`Proyek Akhir: ${res.goal.title}`, -res.costRp, 'lainnya');
     if (res.ratingDelta > 0) this.clampRating(res.ratingDelta, 'story');
     sfx.playCash();
     this.toast(
-      `🏆 ${res.goal.title} tercapai! +${formatRupiah(res.rewardRp)}${
+      `🏆 ${res.goal.title} tercapai!${res.rewardRp > 0 ? ` +${formatRupiah(res.rewardRp)}` : ' Tanda jasa diperoleh.'}${
         res.ratingDelta > 0 ? ` & +${res.ratingDelta.toFixed(2)}★` : ''
       }${res.reputation > 0 ? ` · Reputasi +${res.reputation}` : ''}`
     );
@@ -2100,6 +2104,7 @@ class JuraganKosGame {
   ) {
     const prev = this.state.rating;
     this.state.rating = applyRatingDelta(this.state.rating, delta, source);
+    recordRunActivity(this.state, 0);
     const applied = +(this.state.rating - prev).toFixed(2);
     if (applied >= 0.05 && this.started) {
       this.spawnFloatingFeedback(`+${applied.toFixed(2).replace(/0$/, '')}★`, 'rating');
@@ -2622,6 +2627,7 @@ class JuraganKosGame {
     amount: number,
     category: 'sewa' | 'perbaikan' | 'usaha' | 'belanja' | 'lainnya'
   ) {
+    recordRunTransaction(this.state, amount);
     if (!this.state.bankHistory) this.state.bankHistory = [];
     this.state.bankHistory.push({
       id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -4501,8 +4507,8 @@ class JuraganKosGame {
         ending.title,
         `
           <div class="dialog-bubble" style="background:linear-gradient(135deg,#fef3c7,#fffbeb);border:2px solid #f59e0b;">
-            <div style="font-weight:800;color:#b45309;font-size:13px;margin-bottom:4px;">🏆 ${ending.subtitle}</div>
-            <p style="margin:0;line-height:1.6;">${ending.body}</p>
+            <div style="font-weight:800;color:#b45309;font-size:13px;margin-bottom:4px;">🏆 ${escapeHtml(ending.subtitle)}</div>
+            <p style="margin:0;line-height:1.6;">${escapeHtml(ending.body)}</p>
             <div style="margin-top:8px;font-size:12.5px;color:#475569;">
               Rating: <b>★${this.state.rating.toFixed(2)}</b> · Reputasi: <b>${this.state.reputation ?? 60}/100</b> · Cerita Arc Anak Kos: <b>${sp.completedCharacterArcs?.length ?? 0}/${Object.keys(CHARACTER_ARCS).length}</b>
             </div>
@@ -4514,6 +4520,19 @@ class JuraganKosGame {
         sfx.playClick();
         this.closeModal();
       });
+      const newEnding = recordEndingAtMilestone(this.state, 'rival');
+      if (newEnding) {
+        const summary = getEndingSummary(this.state);
+        const catalog = ENDING_CATALOG.find((e) => e.id === newEnding);
+        playCinematic({
+          title: summary.title,
+          subtitle: summary.subtitle,
+          body: summary.body,
+          accent: newEnding === 'emas' || newEnding === 'sahabat' ? '#fde047' : newEnding === 'bangkrut' || newEnding === 'kalah_rival' ? '#fca5a5' : '#fde68a',
+          holdMs: 3400,
+        });
+        this.toast(`🏁 Ending "${catalog?.title ?? summary.title}" masuk koleksi!`, 'ok');
+      }
       this.syncAndSave();
     }
   }
@@ -4534,6 +4553,10 @@ class JuraganKosGame {
       checkpointLevel: checkpoint?.level,
     };
 
+    recordEndingAtMilestone(this.state, 'bankruptcy');
+    const bankruptcyEndings = [...(this.state.story?.seenEndings ?? [])];
+    const bankruptcyHistory = [...(this.state.story?.endingHistory ?? [])];
+    this.save();
     this.openModal('💸 JURAGAN BANGKRUT — Kos Disita!', renderBankruptcyModalHtml(ctx));
     document.getElementById('btn-bankrupt-retry')?.addEventListener('click', () => {
       const saved = readCheckpoint(checkpointStorage);
@@ -4546,6 +4569,9 @@ class JuraganKosGame {
             money: Math.max(250_000, restored.money),
             rating: Math.max(2.0, restored.rating),
           };
+          const restoredStory = ensureStoryProgress(this.state);
+          restoredStory.seenEndings = [...new Set([...(restoredStory.seenEndings ?? []), ...bankruptcyEndings])];
+          restoredStory.endingHistory = bankruptcyHistory;
           this.toast('Berhasil mengulang dari save otomatis awal bab!');
           this.closeModal();
           this.syncAndSave();
@@ -4561,6 +4587,7 @@ class JuraganKosGame {
       fresh.kosName = this.state.kosName;
       fresh.player = { ...this.state.player };
       fresh.risk = { ...createDefaultRiskState(), bonusStarterRecipe: true };
+      ensureStoryProgress(fresh).seenEndings = bankruptcyEndings;
       ensureStoryProgress(fresh).prologueSeen = true;
       ensureStoryProgress(fresh).mbahDarmiRecipeUnlocked = true;
       this.state = fresh;
@@ -5004,19 +5031,6 @@ class JuraganKosGame {
     }
     // Rayakan semua tugas harian tuntas sekali per hari (flag ikut tersimpan di dailyChores).
     this.checkDailyTasksCelebration();
-    const newEnding = recordEndingIfNeeded(this.state);
-    if (newEnding) {
-      const summary = getEndingSummary(this.state);
-      const catalog = ENDING_CATALOG.find((e) => e.id === newEnding);
-      playCinematic({
-        title: summary.title,
-        subtitle: summary.subtitle,
-        body: summary.body,
-        accent: newEnding === 'emas' || newEnding === 'sahabat' ? '#fde047' : newEnding === 'bangkrut' || newEnding === 'kalah_rival' ? '#fca5a5' : '#fde68a',
-        holdMs: 3400,
-      });
-      this.toast(`🏁 Ending "${catalog?.title ?? summary.title}" masuk koleksi!`, 'ok');
-    }
     const newAlumnus = syncAlumni(this.state);
     if (newAlumnus) {
       // Alumni yang baik merekomendasikan kos ke teman/kantornya: bonus reputasi kecil
@@ -5981,7 +5995,9 @@ class JuraganKosGame {
     const def = TENANT_SIDE_STORIES.find((s) => s.id === storyId);
     if (!room || !t || !def) return;
     const sp = ensureStoryProgress(this.state);
-    const key = `${def.id}_${t.name}`;
+    const originalState = this.state;
+    if (!getAvailableSideStoriesForTenant(sp.completedSideStories, t, sp.sideStoryChoices).includes(def)
+      || (t.lastSideStoryDay ?? -1) >= this.state.day || this.ensureDailySideStoryTopics().ids.has(def.id)) return;
     // Mark topic as discussed today & set per-tenant daily cooldown immediately so the same topic never repeats today!
     this.ensureDailySideStoryTopics().ids.add(def.id);
     t.lastSideStoryDay = this.state.day;
@@ -5999,7 +6015,9 @@ class JuraganKosGame {
           tone: 'success',
           disabled: (def.optionA.cost ?? 0) > this.state.money,
           onSelect: () => {
-            if (!sp.completedSideStories.includes(key)) sp.completedSideStories.push(key);
+            if (this.state !== originalState || this.state.rooms[roomIndex]?.tenant !== t
+              || this.state.money < (def.optionA.cost ?? 0)
+              || !completeSideStoryChoice(this.state, room.id, t, def.id, 'A')) return;
             if (def.optionA.cost) {
               this.state.money -= def.optionA.cost;
               this.logBankTx(`Cerita Pribadi: ${def.title} (${t.name})`, -def.optionA.cost, 'belanja');
@@ -6024,7 +6042,8 @@ class JuraganKosGame {
           sublabel: def.optionB.sublabel,
           tone: 'default',
           onSelect: () => {
-            if (!sp.completedSideStories.includes(key)) sp.completedSideStories.push(key);
+            if (this.state !== originalState || this.state.rooms[roomIndex]?.tenant !== t
+              || !completeSideStoryChoice(this.state, room.id, t, def.id, 'B')) return;
             if (def.optionB.rewardMoney) {
               this.state.money += def.optionB.rewardMoney;
               this.state.totalEarned += def.optionB.rewardMoney;
@@ -6304,6 +6323,7 @@ class JuraganKosGame {
     this.timer.update(now);
     const frameSeconds = this.timer.getDelta();
     const dt = Math.min(frameSeconds, 0.05);
+    if (this.started && !this.modalOpen && !this.photoModeActive && !document.hidden) recordRunActivity(this.state, frameSeconds);
     // Perangkat kewalahan (mis. tablet Android kelas menengah)? Kalau frame benar-benar
     // lambat sementara pemain bergerak, turunkan preset grafis otomatis SEKALI per sesi
     // (pixelRatio tidak pernah diubah dinamis — hanya preset: bayangan, partikel, jarak).

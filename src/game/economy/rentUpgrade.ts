@@ -1,3 +1,4 @@
+import { recordTenantDeparture } from '../tenant/tenantDeparture.ts';
 import type {
   FurnitureType,
   GameState,
@@ -674,6 +675,7 @@ export function finalizeBillingCycleForTenant(
   // Siklus berjalan sudah lunas → reset catatan cicilan agar tidak mengurangi tagihan siklus berikutnya.
   tenant.partialRentPaid = 0;
   if (tenant.moveOutOnCycleEnd) {
+    recordTenantDeparture(st, room, 'tarif_naik');
     room.tenant = null;
     if (st.story?.tenantRoster) {
       delete st.story.tenantRoster[String(room.id)];

@@ -44,7 +44,7 @@ export function renderRivalTab(st: GameState, view: RivalTabView): string {
     return true;
   });
 
-  const achRows = renderAchRows(filtered);
+  const achRows = renderAchRows(filtered, st);
   const tier = getRatingTierInfo(st.rating);
   const arcBadges = renderArcBadges(st, sp);
   const buyMelatiBtn = renderBuyMelatiBtn(st, rival);
@@ -142,6 +142,12 @@ function renderRivalTabContent(ctx: RivalTabContentCtx): string {
       : view.rivalTab === 'cerita'
       ? `
           <div class="bill-card cerita-card">
+            <div class="cerita-card-title">Statistik Cabang</div>
+            <div>Hari ${st.day} · ${st.tenantsServed} penghuni dilayani</div>
+            <div>Pendapatan ${formatRp(st.totalEarned)} · Pengeluaran ${formatRp(st.totalSpent ?? 0)}</div>
+            <div>Sejak hari ${st.runStats?.trackingSinceDay ?? st.day}: ${Math.floor((st.runStats?.activeSeconds ?? 0) / 60)} menit aktif · ${st.runStats?.transactions ?? 0} transaksi · Rating tertinggi ★${(st.runStats?.bestRating ?? st.rating).toFixed(2)}</div>
+          </div>
+          <div class="bill-card cerita-card">
             <div class="cerita-card-title">📖 Cerita Pribadi Anak Kos (${sp.completedCharacterArcs?.length ?? 0}/${Object.keys(CHARACTER_ARCS).length})</div>
             ${arcBadges}
           </div>
@@ -151,7 +157,7 @@ function renderRivalTabContent(ctx: RivalTabContentCtx): string {
               const seen = (sp.seenEndings ?? []).includes(e.id);
               return `<div class="cerita-ending-row" style="color:${seen ? '#166534' : '#78716c'};">
                 <span>${seen ? '✅' : '🔒'}</span>
-                <div><b>${seen ? e.title : 'Ending belum tercapai'}</b><div class="cerita-ending-hint">${seen ? 'Sudah tercapai' : e.hint}</div></div>
+                <div><b>${seen ? e.title : 'Ending belum tercapai'}</b><div class="cerita-ending-hint">${seen ? ((sp.endingHistory ?? []).find((h) => h.id === e.id) ? escapeHtml((sp.endingHistory ?? []).filter((h) => h.id === e.id).map((h) => `Hari ${h.day} · Reputasi ${h.reputation} · ${h.arcsDone} arc tuntas`).join(' / ')) : 'Sudah tercapai') : escapeHtml(e.hint)}</div></div>
               </div>`;
             }).join('')}
           </div>
@@ -165,12 +171,18 @@ function renderRivalTabContent(ctx: RivalTabContentCtx): string {
                     .reverse()
                     .map(
                       (a) => `<div class="cerita-alumni-row">
-                        <b>${escapeHtml(a.name)}</b><span>K.${a.roomId} · Hari ${a.day}</span>
+                        <b>${escapeHtml(a.name)}</b><span>K.${a.roomId} · Hari ${a.day}${a.reason === 'pindah_baik' ? ' · Pindah baik-baik' : ''}</span>
                       </div>`
                     )
                     .join('')
             }
           </div>
+          ${(st.prestigeHistory ?? []).length ? `<div class="bill-card cerita-card"><div class="cerita-card-title">Riwayat Cabang Prestige</div>
+            ${(st.prestigeHistory ?? []).slice().reverse().map(h => `<div class="cerita-alumni-row"><b>Cabang #${h.branch}</b><span>Hari ${h.day} · ★${h.rating.toFixed(2)} · ${h.tenants} penghuni · ${formatRp(h.revenue)}</span></div>`).join('')}
+          </div>` : ''}
+          ${(sp.departures ?? []).length ? `<div class="bill-card cerita-card"><div class="cerita-card-title">Riwayat Perpisahan (${sp.departures?.length})</div>
+            ${(sp.departures ?? []).slice(-6).reverse().map(a => `<div class="cerita-alumni-row"><b>${escapeHtml(a.name)}</b><span>Hari ${a.day} · ${escapeHtml(a.reason.replaceAll('_', ' '))}</span></div>`).join('')}
+          </div>` : ''}
         `
       : `
           ${(() => {
@@ -212,22 +224,25 @@ function renderRivalTabContent(ctx: RivalTabContentCtx): string {
         `;;
 }
 
-function renderAchRows(filtered: { ach: (typeof ACHIEVEMENTS)[number]; claimed: boolean; unlocked: boolean }[]): string {
+function renderAchRows(filtered: { ach: (typeof ACHIEVEMENTS)[number]; claimed: boolean; unlocked: boolean }[], st: GameState): string {
   return     filtered.length > 0
       ? filtered
           .map(({ ach, claimed, unlocked }) => {
+            const hidden = ach.secret && !claimed && !unlocked;
+            const progress = !hidden ? ach.progress?.(st) : undefined;
+            const reward = ach.trophy ? `🏆 ${escapeHtml(ach.trophy)}` : `+${formatRp(ach.rewardMoney)} &amp; +${ach.rewardRating.toFixed(2)}★`;
             const actionHtml = claimed
               ? `<span class="bill-badge ok">Diklaim</span>`
               : unlocked
-                ? `<button type="button" class="cal-remind-btn" style="background:#f59e0b;" data-claim-ach="${ach.id}">Klaim +${formatRp(ach.rewardMoney)}</button>`
+                ? `<button type="button" class="cal-remind-btn" style="background:#f59e0b;" data-claim-ach="${ach.id}">Klaim ${ach.trophy ? '🏆' : '+' + formatRp(ach.rewardMoney)}</button>`
                 : `<span class="bill-badge" style="background:#e2e8f0;color:#475569;">Terkunci</span>`;
             return `
         <div class="bill-card" style="${unlocked && !claimed ? 'border-color:#f59e0b;background:#fffbeb;' : ''}">
           <div class="cal-detail-top">
-            <strong>${ach.title}</strong>
+            <strong>${hidden ? 'Prestasi Rahasia' : escapeHtml(ach.title)}</strong>
             ${actionHtml}
           </div>
-          <div class="cal-detail-desc">${ach.desc} · Hadiah +${formatRp(ach.rewardMoney)} &amp; +${ach.rewardRating.toFixed(2)}★</div>
+          <div class="cal-detail-desc">${hidden ? 'Terungkap saat syarat tercapai.' : escapeHtml(ach.desc) + ' · Hadiah ' + reward}${progress ? ` · ${Math.min(progress.current, progress.target)}/${progress.target}` : ''}</div>
         </div>
       `;
           })
@@ -236,7 +251,7 @@ function renderAchRows(filtered: { ach: (typeof ACHIEVEMENTS)[number]; claimed: 
 }
 
 function renderArcBadges(st: GameState, sp: ReturnType<typeof ensureStoryProgress>): string {
-  const arcIds = ['dimas', 'sari', 'ucok', 'rina_tono', 'mbah_darmi'] as const;
+  const arcIds = Object.values(CHARACTER_ARCS).map((def) => def.id);
   return arcIds
     .map((id) => {
       const def = CHARACTER_ARCS[id];

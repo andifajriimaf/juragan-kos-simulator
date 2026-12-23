@@ -1,3 +1,4 @@
+import { getMonthlyCareProgress, MONTHLY_CARE_TARGET } from '../../game/core/monthlyGoals.ts';
 // Layar aplikasi Tugas di HP Juragan: header hijau tua "Tugas Hari Ini" dengan
 // persentase progres di kanan, kartu progress bar tipis, lalu daftar baris tugas
 // berikon (centang hijau bila selesai, latar krem hangat untuk yang belum).
@@ -227,6 +228,7 @@ export function renderTasksTab(st: GameState): string {
         ${renderCollectionAlbumCard(st)}
         ${renderEndgameCard(st)}
         ${renderPostTutorialCard(st)}
+        <div class="bill-card"><b>Target Bulanan: Kos Nyaman</b><div>${getMonthlyCareProgress(st).qualifyingDays}/${MONTHLY_CARE_TARGET} hari · ${getMonthlyCareProgress(st).badges} lencana terkumpul</div><small>Rating 3★ atau lebih, minimal satu penghuni, semua puas ≥70. Siklus tagihan 10 hari; tidak harus berturut-turut dan tanpa penalti jika terlewat.</small></div>
         ${renderRetentionEvalCard(st)}
         ${renderGameplayProgressionCard(st)}
       </div>
@@ -359,7 +361,7 @@ export function renderEndgameCard(st: GameState): string {
       const action = g.claimed
         ? '<span class="task-endgame-done">✅ Diklaim</span>'
         : g.done
-          ? `<button type="button" class="task-challenge-claim" data-claim-endgame="${def.id}">🎁 Klaim ${formatRp(def.rewardBaseRp)}</button>`
+          ? `<button type="button" class="task-challenge-claim" data-claim-endgame="${def.id}">${def.costRp ? `Danai ${formatRp(def.costRp)}` : def.rewardBaseRp > 0 ? `🎁 Klaim ${formatRp(def.rewardBaseRp)}` : '🏆 Klaim tanda jasa'}</button>`
           : `<span class="task-endgame-hint">${g.progress}/${def.target} ${escapeHtml(def.unit)}</span>`;
       return `
         <div class="task-endgame-row${g.claimed ? ' claimed' : g.done ? ' ready' : ''}">
@@ -369,7 +371,7 @@ export function renderEndgameCard(st: GameState): string {
             <div class="task-endgame-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${def.target}" aria-valuenow="${g.progress}" aria-label="${escapeHtml(def.title)}: ${g.progress} dari ${def.target} ${escapeHtml(def.unit)}">
               <span style="width:${g.percent}%"></span>
             </div>
-            <div class="task-endgame-reward">Hadiah ${formatRp(def.rewardBaseRp)}${def.rewardRating > 0 ? ` · +${def.rewardRating}★` : ''}${def.rewardReputation > 0 ? ` · Rep +${def.rewardReputation}` : ''}</div>
+            <div class="task-endgame-reward">${def.costRp ? `Biaya ${formatRp(def.costRp)} · Tanda jasa proyek` : def.rewardBaseRp > 0 ? `Hadiah ${formatRp(def.rewardBaseRp)}` : 'Tanda jasa'}${def.rewardRating > 0 ? ` · +${def.rewardRating}★` : ''}${def.rewardReputation > 0 ? ` · Rep +${def.rewardReputation}` : ''}</div>
           </div>
           <div class="task-endgame-action">${action}</div>
         </div>`;

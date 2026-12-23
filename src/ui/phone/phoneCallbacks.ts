@@ -627,11 +627,11 @@ function phoneStaffCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
       host.state.money += ach.rewardMoney;
       host.state.totalEarned += ach.rewardMoney;
       host.clampRating(ach.rewardRating);
-      host.logBankTx(`Prestasi: ${ach.title}`, ach.rewardMoney, 'lainnya');
+      if (ach.rewardMoney > 0) host.logBankTx(`Prestasi: ${ach.title}`, ach.rewardMoney, 'lainnya');
       sfx.playCash();
       host.playPlayerGesture('celebrate', 1.25);
       host.spawnPlayerFeedback('cash');
-      host.toast(`Prestasi "${ach.title}" diklaim! +${formatRupiah(ach.rewardMoney)} & +${ach.rewardRating.toFixed(2)}★`);
+      host.toast(ach.trophy ? `🏆 ${ach.trophy} masuk koleksi Prestasi!` : `Prestasi "${ach.title}" diklaim! +${formatRupiah(ach.rewardMoney)} & +${ach.rewardRating.toFixed(2)}★`);
       host.syncAndSave();
       host.refreshPhone();
     },

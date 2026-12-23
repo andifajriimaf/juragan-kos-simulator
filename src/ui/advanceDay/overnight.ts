@@ -1,3 +1,4 @@
+import { recordMonthlyCareDay } from '../../game/core/monthlyGoals.ts';
 import { formatRp as formatRupiah } from '../../data/data.ts';
 import { ECONOMY_CONFIG, getRatingTierInfo } from '../../data/economyConfig.ts';
 import {
@@ -138,7 +139,16 @@ export function settleSideBusinessAndOvernight(ctx: AdvanceDayCtx): void {
 export function advanceDayClockAndStreak(ctx: AdvanceDayCtx): void {
   const { host, st, rooms, events } = ctx;
   // Advance day & weather
+  if (recordMonthlyCareDay(st)) events.push('🏅 Lencana bulanan Kos Nyaman diraih!');
   st.day += 1;
+  if (st.story?.cheapRepairDueDay && st.day >= st.story.cheapRepairDueDay) {
+    delete st.story.cheapRepairDueDay;
+    const room = st.rooms.find(r => r.tenant && !r.lampBroken) ?? st.rooms.find(r => !r.lampBroken);
+    if (room) {
+      room.lampBroken = true;
+      events.push(`Servis murah gagal: lampu kamar ${room.id} rusak kembali.`);
+    }
+  }
   st.timeOfDay = 7.0;
   st.weather = Math.random() < 0.35 ? 'rain' : 'sunny';
 

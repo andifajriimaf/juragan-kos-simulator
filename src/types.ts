@@ -262,6 +262,8 @@ export interface TenantData {
   storyArcDone?: boolean;
   storyArcFailed?: boolean;
   storyArcOutcome?: string;
+  storyArcReconciled?: boolean;
+  storyArcFollowupSeen?: boolean;
   politePayDay?: number; // Hari janji bayar jika ditagih baik-baik / dikasih tempo
   partialRentPaid?: number; // Cicilan 50% yang sudah dibayar agar pelunasan hanya menagih sisa
   politeEvictOnMiss?: boolean; // Janji "bayar besok" tidak ditepati → dipersilakan keluar
@@ -425,7 +427,9 @@ export type EndgameGoalId =
   | 'legend_tenants_100'
   | 'legend_reputation_100'
   | 'legend_accreditation_4'
-  | 'legend_branch_2';
+  | 'legend_branch_2'
+  | 'legend_service_30'
+  | 'legend_community_project';
 
 /** P4-39..P4-45: catatan random event & dunia (batas negatif harian, jeda perbaikan, keseimbangan positif/negatif). */
 export interface RandomEventTrackerState {
@@ -444,6 +448,13 @@ export interface RandomEventTrackerState {
   history?: { day: number; positive: number; negative: number }[];
 }
 
+export interface AlumniEntry {
+  name: string; roomId: number; day: number; archetype: string;
+  relationship?: number; reason?: 'pindah_baik' | 'tidak_diketahui';
+}
+export interface DepartureEntry {
+  name: string; roomId: number; day: number; reason: string;
+}
 export interface StoryProgress {
   prologueSeen: boolean;
   claimedChapters: number[];
@@ -451,6 +462,7 @@ export interface StoryProgress {
   missionDoneLatch?: string[];
   /** P4-21/22: ID target akhir (setelah fasilitas lengkap & pasca level maksimal) yang sudah diklaim. */
   claimedEndgameGoals?: string[];
+  endgameService?: { day: number; streak: number; best: number };
   /** P4-25: riwayat jenis drama terakhir agar drama yang sama tidak berulang dalam waktu dekat. */
   recentDramaKinds?: { kind: string; day: number }[];
   /** P4-30: catatan keputusan Juragan terhadap penghuni (efek jangka panjang loyalitas). */
@@ -462,6 +474,8 @@ export interface StoryProgress {
     loyaltyDelta: number;
   }[];
   completedSideStories: string[];
+  /** Pilihan cerita pribadi, untuk dialog lanjutan dan kenangan. */
+  sideStoryChoices?: Record<string, 'A' | 'B'>;
   complaintsResolvedCount: number;
   rentsCollectedCount: number;
   claimedAchievements?: string[];
@@ -496,6 +510,9 @@ export interface StoryProgress {
   spawnedNamedTenants?: NamedArcId[];
   lastDilemmaDay?: number;
   completedDilemmas?: string[];
+  recentDilemmas?: string[];
+  recentWeeklyEvents?: string[];
+  cheapRepairDueDay?: number;
   lastWeeklyEventDay?: number;
   seenWeeklyEvents?: string[];
   seenSeasonalFestivals?: string[];
@@ -504,10 +521,16 @@ export interface StoryProgress {
   kosMelatiDefeated?: boolean;
   endingSeen?: boolean;
   seenEndings?: string[];
+  /** Snapshot pada momen ending nyata, tidak berubah saat pemain melanjutkan. */
+  endingHistory?: { milestone: 'rival' | 'epilogue' | 'bankruptcy'; id: string; day: number; reputation: number; arcsDone: number; arcsFailed: number; sideStories: number; money: number }[];
   /** Snapshot nama penghuni per kamar untuk mendeteksi alumni yang pindah */
   tenantRoster?: Record<string, string>;
   /** Riwayat alumni kos (penghuni yang sudah pindah/keluar) */
-  alumni?: { name: string; roomId: number; day: number; archetype: string }[];
+  alumni?: AlumniEntry[];
+  /** Perpisahan yang bukan rekomendasi positif: tidak menambah jumlah alumni. */
+  departures?: DepartureEntry[];
+  /** Snapshot identitas dan hubungan penghuni untuk mendeteksi keluar dengan aman. */
+  tenantRosterDetails?: Record<string, { id: string; relationship: number; satisfaction: number }>;
   mbahDarmiRecipeUnlocked?: boolean;
   ucokCourierActive?: boolean;
   curfewAllowedForUcok?: boolean;
@@ -737,7 +760,12 @@ export interface GameState {
   day: number;
   timeOfDay: number; // 0..24 (starts 7.0)
   weather?: 'sunny' | 'rain' | 'snow';
-  branchCount?: number; // New Game+ Prestige branch multiplier (1 = Cabang 1, 2 = Cabang 2 +25% rent, etc.)
+  branchCount?: number; // Nomor cabang Prestige (mulai 1); tidak menambah tarif sewa otomatis.
+  runStats?: import("./game/core/lifetimeStats.ts").RunStats;
+  monthlyCare?: import("./game/core/monthlyGoals.ts").MonthlyCareProgress;
+  startScenario?: { id: 'standar' | 'renovasi' | 'utang' | 'komunitas'; seed: number };
+  prestigeScenario?: 'renovasi' | 'komunitas' | 'usaha';
+  prestigeHistory?: { branch: number; day: number; rating: number; revenue: number; tenants: number; endings: string[]; trophies: string[] }[];
   bannerInstalled?: boolean; // Spanduk "TERIMA KOS" di pagar depan (mempercepat calon penghuni di awal game)
   plantStock?: { bonsai: number; maple: number };
   /** Pesanan Toko Online HP (+15% ongkir) yang dikirim kurir dan tiba besok pagi (opsional demi kompatibilitas save lama). */

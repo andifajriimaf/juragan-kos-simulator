@@ -133,7 +133,9 @@ export type TenantDecisionKind =
   | 'naikkan_tarif'
   | 'usir'
   | 'selesaikan_keluhan'
-  | 'abaikan_keluhan';
+  | 'abaikan_keluhan'
+  | 'dukung_cerita'
+  | 'tolak_cerita';
 
 /** Dampak loyalitas tiap keputusan Juragan (P4-30). */
 export const DECISION_LOYALTY_DELTA: Readonly<Record<TenantDecisionKind, number>> = {
@@ -144,6 +146,8 @@ export const DECISION_LOYALTY_DELTA: Readonly<Record<TenantDecisionKind, number>
   usir: -18,
   selesaikan_keluhan: 5,
   abaikan_keluhan: -7,
+  dukung_cerita: 3,
+  tolak_cerita: -2,
 };
 
 export interface TenantDecisionLogEntry {

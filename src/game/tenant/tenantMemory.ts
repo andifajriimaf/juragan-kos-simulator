@@ -23,6 +23,8 @@ const DECISION_MEMORY_LABELS: Readonly<Record<TenantDecisionKind, string>> = {
   usir: 'pernah diusir',
   selesaikan_keluhan: 'keluhannya pernah diselesaikan',
   abaikan_keluhan: 'keluhannya pernah diabaikan',
+  dukung_cerita: 'pernah didukung saat bercerita',
+  tolak_cerita: 'pernah ditolak saat bercerita',
 };
 
 export interface TenantDecisionMemory {
