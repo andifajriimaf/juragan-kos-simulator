@@ -13,7 +13,7 @@ const DEFAULT_AUDIO_SETTINGS: Readonly<AudioSettings> = {
   master: 0.8,
   sfx: 0.85,
   bgm: 0.45,
-  ambience: 0.6,
+  ambience: 0.45,
 };
 
 function clampAudioVolume(value: unknown, fallback: number): number {
@@ -34,7 +34,7 @@ export function sanitizeAudioSettings(
     master: clampAudioVolume(defaults.master, DEFAULT_AUDIO_SETTINGS.master),
     sfx: clampAudioVolume(defaults.sfx, DEFAULT_AUDIO_SETTINGS.sfx),
     bgm: clampAudioVolume(defaults.bgm, DEFAULT_AUDIO_SETTINGS.bgm),
-    ambience: clampAudioVolume(defaults.ambience, DEFAULT_AUDIO_SETTINGS.ambience ?? 0.6),
+    ambience: clampAudioVolume(defaults.ambience, DEFAULT_AUDIO_SETTINGS.ambience ?? 0.45),
   };
   if (!raw || typeof raw !== 'object') return base;
   const src = raw as Partial<Record<keyof AudioSettings, unknown>>;
@@ -43,7 +43,7 @@ export function sanitizeAudioSettings(
     master: clampAudioVolume(src.master, base.master),
     sfx: clampAudioVolume(src.sfx, base.sfx),
     bgm: clampAudioVolume(src.bgm, base.bgm),
-    ambience: clampAudioVolume(src.ambience, base.ambience ?? 0.6),
+    ambience: clampAudioVolume(src.ambience, base.ambience ?? 0.45),
   };
 }
 

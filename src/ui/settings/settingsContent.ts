@@ -156,9 +156,9 @@ function renderSettingsAudioTab(input: SettingsContentInput): string {
           <div class="setting-row">
             <div class="setting-top">
               <span>Suara Lingkungan (Ambience)</span>
-              <span id="lbl-vol-ambience">${Math.round((s.ambience ?? Math.max(s.sfx * 0.72, s.bgm)) * 100)}%</span>
+              <span id="lbl-vol-ambience">${Math.round((s.ambience ?? Math.min(s.bgm * 0.9, s.sfx * 0.65)) * 100)}%</span>
             </div>
-            <input id="rng-ambience" type="range" min="0" max="100" value="${Math.round((s.ambience ?? Math.max(s.sfx * 0.72, s.bgm)) * 100)}" />
+            <input id="rng-ambience" type="range" min="0" max="100" value="${Math.round((s.ambience ?? Math.min(s.bgm * 0.9, s.sfx * 0.65)) * 100)}" />
           </div>
         </div>
         <div class="setting-card">

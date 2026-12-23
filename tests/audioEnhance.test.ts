@@ -208,7 +208,7 @@ test('F6-05: preferensi audio dari localStorage divalidasi, data rusak tidak men
   assert.equal(broken.master, 0.8);
   assert.equal(broken.sfx, 0);
   assert.equal(broken.bgm, 1);
-  assert.equal(broken.ambience, 0.6);
+  assert.equal(broken.ambience, 0.45);
   for (const v of [broken.master, broken.sfx, broken.bgm, broken.ambience]) {
     assert.ok(typeof v === 'number' && Number.isFinite(v));
   }
@@ -226,7 +226,7 @@ test('F6-05: preferensi audio dari localStorage divalidasi, data rusak tidak men
     master: 0.8,
     sfx: 0.85,
     bgm: 0.45,
-    ambience: 0.6,
+    ambience: 0.45,
   });
 
   const core = new AudioCore();

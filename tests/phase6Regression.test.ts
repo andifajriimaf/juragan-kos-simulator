@@ -67,9 +67,9 @@ test('Phase 6 audio traffic: updateTraffic hormati cooldown, nearRoad, dan jenis
   assert.ok(calls.length > afterMotor);
 });
 
-test('Phase 6 default audio tetap kompatibel dengan preferensi sebelumnya', () => {
+test('Phase 6 ambience default lebih pelan (tidak menutup BGM/SFX)', () => {
   const core = new AudioCore();
-  assert.equal(core.settings.ambience, 0.6);
+  assert.equal(core.settings.ambience, 0.45);
   assert.equal(core.settings.master, 0.8);
   assert.equal(core.settings.sfx, 0.85);
   assert.equal(core.settings.bgm, 0.45);
