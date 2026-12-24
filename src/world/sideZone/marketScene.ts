@@ -58,19 +58,15 @@ const KOS_ROAD_TILE_WIDTH_M = 14.75 / 4;
 const KOS_ROAD_TILE_DEPTH_M = 7 / 2;
 
 /**
- * Titik tengah celah kosong antar ruko utara (Toko Pancing–Furnitur & Furnitur–Elektronik)
- * yang ditutup tembok penghubung supaya tidak terbaca seperti jalan tanah di samping Furnitur.
- */
-const NORTH_CLOSED_GAP_XS = [0, 10.4] as const;
-
-/**
  * Titik pohon Pasar RT 04: [x, z, skala]. Selain ujung barat/timur jalan, pohon juga
- * ditanam di celah ruko seberang jalan (Sanitasi ↔ Cat & Dekor x = -5.75, &
- * Cat & Dekor ↔ Pet Shop x = 5.75) supaya celah antar toko tidak gersang.
- * Celah ruko utara sudah ditutup tembok (`NORTH_CLOSED_GAP_XS`), jadi tidak perlu ditanami.
+ * ditanam di celah ruko kedua sisi supaya celah antar toko tidak gersang:
+ * Toko Pancing ↔ Furnitur (x = 0), Furnitur ↔ Elektronik (x = 10.4),
+ * Sanitasi ↔ Cat & Dekor (x = -5.75), & Cat & Dekor ↔ Pet Shop (x = 5.75).
  */
 const MARKET_TREE_SPOTS: readonly [number, number, number][] = [
   [-20.8, 2.2, 1.0],
+  [0.0, 1.5, 1.05],
+  [10.4, 1.5, 1.05],
   [20.8, 2.2, 1.0],
   [-19.5, 19.2, 1.0],
   [-5.75, 20.3, 1.05],
@@ -166,7 +162,6 @@ export class MarketZone {
     this.buildSeedShop();
     this.buildFishingShop();
     this.buildNorthCategoryRukos();
-    this.buildClosedNorthGapWalls();
     this.buildAcrossStreetRukos();
     this.buildPromoBanners();
     this.buildStreetLamps();
@@ -706,64 +701,6 @@ export class MarketZone {
         maxX: spec.cx + 3.85,
         minZ: cz - 2.2,
         maxZ: cz + 2.65,
-        floor: 1,
-      });
-    }
-  }
-
-  /**
-   * Tembok penghubung di celah kosong antar ruko utara (x = 0 & 10,4) supaya deretan toko
-   * rapat dan celah di samping Toko Furnitur tidak lagi terbaca seperti jalan tanah.
-   * Dengan begitu satu-satunya celah di deretan utara adalah gang kerikil di antara
-   * Kios Bibit & Tani dan Toko Pancing & Tas.
-   */
-  private buildClosedNorthGapWalls(): void {
-    const wallTex = makeWallTexture();
-    const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, color: 0xe9dcc7, roughness: 0.84 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0x8a6a4f, roughness: 0.72 });
-    const doorMat = new THREE.MeshStandardMaterial({ map: makeWoodTexture('#8a5a36'), roughness: 0.78 });
-    const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x5c4326, roughness: 0.8 });
-    const potMat = new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.82 });
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.72 });
-
-    for (const cx of NORTH_CLOSED_GAP_XS) {
-      const g = new THREE.Group();
-      // Koordinat lokal mengikuti ruko utara (cz = 0,8) supaya fasad & atap sejajar.
-      g.position.set(cx, 0, 0.8);
-      addContactShadowDecal(g, { centerX: 0, centerZ: 0, halfWidth: 1.7, halfDepth: 2.1 });
-
-      // Badan tembok pengisi celah 3,2 m setinggi badan ruko, lalu lantai atas penghubung.
-      this.addBox(3.2, 3.3, 3.96, 0, 1.65, 0, wallMat, g, true, true);
-      this.addBox(3.7, 1.95, 3.6, 0, 4.28, 0.05, wallMat, g, false, true);
-      // Lis bawah, lis pemisah lantai, & mahkota atas senada ruko kiri-kanannya.
-      this.addBox(3.06, 0.45, 4.08, 0, 0.22, 0, trimMat, g, false, true);
-      this.addBox(3.45, 0.14, 3.85, 0, 3.32, 0.05, trimMat, g, false, true);
-      this.addBox(3.45, 0.2, 3.85, 0, 5.36, 0.05, trimMat, g, false, true);
-
-      // Pintu samping kayu tertutup menghadap jalan supaya tembok tidak tampak polos.
-      this.addBox(1.5, 2.15, 0.12, 0, 1.12, 2.02, doorMat, g, false, true);
-      this.addBox(1.64, 0.12, 0.2, 0, 2.26, 2.02, darkWoodMat, g, false, true);
-      this.addBox(0.08, 2.15, 0.16, -0.54, 1.12, 2.02, darkWoodMat, g, false, false);
-      this.addBox(0.08, 2.15, 0.16, 0.54, 1.12, 2.02, darkWoodMat, g, false, false);
-      this.addBox(0.16, 0.1, 0.1, 0.6, 1.18, 2.12, darkWoodMat, g, false, false);
-
-      // Dua pot tanaman hias di kaki tembok.
-      for (const px of [-1.05, 1.05]) {
-        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.38, 8), potMat);
-        pot.position.set(px, 0.19, 2.35);
-        g.add(pot);
-        const plant = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 0), leafMat);
-        plant.position.set(px, 0.55, 2.35);
-        g.add(plant);
-      }
-
-      this.scene.add(g);
-      // Tembok solid supaya pemain tidak bisa menyelinap ke celah yang sudah ditutup.
-      this.colliders.push({
-        minX: cx - 1.7,
-        maxX: cx + 1.7,
-        minZ: -1.4,
-        maxZ: 3.45,
         floor: 1,
       });
     }
