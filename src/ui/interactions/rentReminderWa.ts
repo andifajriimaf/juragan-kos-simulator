@@ -1,12 +1,12 @@
-import { sfx } from '../../audio';
-import { computeRoomRent, formatRp as formatRupiah } from '../../data/data';
-import { finalizeBillingCycleForTenant } from '../../game/economy/rentUpgrade';
-import { getRoomBlock } from '../../game/economy/roomRent';
-import { nextContractBillDay, computeRemainingCycleDue, getContractPeriodText } from '../../game/economy/rentContracts';
-import { ensureStoryProgress } from '../../story/story';
-import type { GameState } from '../../types';
-import type { JuraganPhoneUI } from '../phone/JuraganPhoneUI';
-import type { KosWorld } from '../../world/KosWorld';
+import { sfx } from '../../audio/index.ts';
+import { computeRoomRent, formatRp as formatRupiah } from '../../data/data.ts';
+import { finalizeBillingCycleForTenant } from '../../game/economy/rentUpgrade.ts';
+import { getRoomBlock } from '../../game/economy/roomRent.ts';
+import { nextContractBillDay, computeRemainingCycleDue, getContractPeriodText } from '../../game/economy/rentContracts.ts';
+import { ensureStoryProgress } from '../../story/story.ts';
+import type { GameState } from '../../types.ts';
+import type { JuraganPhoneUI } from '../phone/JuraganPhoneUI.ts';
+import type { KosWorld } from '../../world/KosWorld.ts';
 
 export interface RentReminderWaHost {
   readonly state: GameState;
