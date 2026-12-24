@@ -3798,6 +3798,7 @@ export class KosWorld {
     );
     this.updateAmbientWindAndSteam(dt, raining);
     if (this.ownerRoomActive) {
+      this.ownerRoomScene.setLampForHour(state.timeOfDay);
       this.ownerRoomScene.updateWallCutaway(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z);
       this.hideExteriorForOwnerRoom();
     }

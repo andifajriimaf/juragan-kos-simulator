@@ -49,16 +49,17 @@ test('Rumah Juragan: batas interior, gerbang seberang jalan, & titik masuk/kelua
   assert.equal(isInsideOwnerRoomBounds(OWNER_ROOM_EXTERIOR_SPAWN.x, OWNER_ROOM_EXTERIOR_SPAWN.z), false);
 });
 
-test('Rumah Juragan: label interaksi mengikuti konteks (pintu, kasur, meja)', () => {
+test('Rumah Juragan: label interaksi ringkas (pintu, kasur, meja)', () => {
   const st = createInitialState();
-  assert.equal(resolveInteractionLabel({ id: 'owner_room_entry', kind: 'owner_room_entry', label: '' }, st), 'Masuk Rumah Juragan');
-  assert.equal(resolveInteractionLabel({ id: 'owner_room_exit', kind: 'owner_room_exit', label: '' }, st), 'Keluar Rumah Juragan');
+  assert.equal(resolveInteractionLabel({ id: 'owner_room_entry', kind: 'owner_room_entry', label: '' }, st), 'Masuk Rumah');
+  assert.equal(resolveInteractionLabel({ id: 'owner_room_exit', kind: 'owner_room_exit', label: '' }, st), 'Keluar Rumah');
   assert.equal(resolveInteractionLabel({ id: 'owner_room_desk', kind: 'owner_room_desk', label: '' }, st), 'Baca Buku Catatan Juragan');
 
+  // Tombol kasur selalu ringkas "Tidur" (malam maupun siang).
   st.timeOfDay = 22;
-  assert.equal(resolveInteractionLabel({ id: 'bed', kind: 'owner_room_bed', label: '' }, st), 'Tidur di Kasur Rumah Juragan');
+  assert.equal(resolveInteractionLabel({ id: 'bed', kind: 'owner_room_bed', label: '' }, st), 'Tidur');
   st.timeOfDay = 10;
-  assert.equal(resolveInteractionLabel({ id: 'bed', kind: 'owner_room_bed', label: '' }, st), 'Kasur Rumah Juragan');
+  assert.equal(resolveInteractionLabel({ id: 'bed', kind: 'owner_room_bed', label: '' }, st), 'Tidur');
 });
 
 test('Rumah Juragan: aturan skip & alasan terkunci memakai batas interior', () => {

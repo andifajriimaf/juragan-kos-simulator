@@ -45,11 +45,9 @@ export function resolveInteractionLabel(info: InteractableInfo, state: GameState
     return room.lampBroken ? `Perbaiki Lampu Kamar ${room.id}` : `Sakelar Lampu Kamar ${room.id}`;
   }
 
-  if (info.kind === 'owner_room_entry') return 'Masuk Rumah Juragan';
-  if (info.kind === 'owner_room_exit') return 'Keluar Rumah Juragan';
-  if (info.kind === 'owner_room_bed') {
-    return isBedtimeHour(state.timeOfDay) ? 'Tidur di Kasur Rumah Juragan' : 'Kasur Rumah Juragan';
-  }
+  if (info.kind === 'owner_room_entry') return 'Masuk Rumah';
+  if (info.kind === 'owner_room_exit') return 'Keluar Rumah';
+  if (info.kind === 'owner_room_bed') return 'Tidur';
   if (info.kind === 'owner_room_desk') return 'Baca Buku Catatan Juragan';
 
   if (info.kind === 'bed_sleep' && room) {

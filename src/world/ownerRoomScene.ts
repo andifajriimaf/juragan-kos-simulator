@@ -15,6 +15,9 @@ const WALL_H = 3.0;
 const WALL_T = 0.12;
 const FRONT_DOOR_Z = 2.62;
 const BACK_WALL_Z = -ROOM_HALF_D + 0.08;
+/** Terang lampu ruangan (candela): hangat terang saat malam, lembut saat siang sudah terang matahari. */
+const LAMP_NIGHT_INTENSITY = 7.5;
+const LAMP_DAY_INTENSITY = 2.4;
 
 /** Material standar seragam untuk seluruh perabot rumah. */
 function std(
@@ -294,6 +297,9 @@ export class OwnerRoomScene {
   private readonly backWallGroup = new THREE.Group();
   private readonly leftWallGroup = new THREE.Group();
   private readonly rightWallGroup = new THREE.Group();
+  /** Lampu utama ruangan — dinyalakan terang saat gelap, lembut saat siang. */
+  private readonly lamp = new THREE.PointLight(0xffe2b0, LAMP_DAY_INTENSITY, 18, 1.1);
+  private lampNight = false;
 
   constructor() {
     this.group.name = 'ownerRoomGroup';
@@ -384,10 +390,16 @@ export class OwnerRoomScene {
     g.add(doorGroup);
     this.interactables.push(doorGroup);
 
-    // Lampu gantung hangat di tengah ruangan.
-    const lamp = new THREE.PointLight(0xffe2b0, 1.35, 11, 1.4);
-    lamp.position.set(0, 2.5, 0.1);
-    g.add(lamp);
+    // Lampu gantung hangat di tengah ruangan (terang saat malam, lembut saat siang).
+    this.lamp.position.set(0, 2.5, 0.1);
+    g.add(this.lamp);
+    const bulb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.11, 12, 10),
+      std(0xfff6dc, 0.4, 0, 0xffd9a1, 1.4)
+    );
+    bulb.position.set(0, 2.58, 0.1);
+    bulb.castShadow = false;
+    g.add(bulb);
     const ceilingPlate = new THREE.Mesh(
       new THREE.CylinderGeometry(0.22, 0.26, 0.05, 16),
       std(0xfff3d6, 0.5, 0, 0xffe0a3, 0.85)
@@ -452,6 +464,15 @@ export class OwnerRoomScene {
   /** Objek interaktif rumah (pintu keluar, kasur, meja) untuk didaftarkan ke dunia. */
   public getInteractables(): THREE.Object3D[] {
     return this.interactables;
+  }
+
+  /** Lampu rumah ikut jam in-game: terang hangat saat gelap, lembut saat siang terang. */
+  public setLampForHour(hour: number): void {
+    const h = ((hour % 24) + 24) % 24;
+    const dark = h < 6.5 || h >= 17;
+    if (dark === this.lampNight) return;
+    this.lampNight = dark;
+    this.lamp.intensity = dark ? LAMP_NIGHT_INTENSITY : LAMP_DAY_INTENSITY;
   }
 
   /**
