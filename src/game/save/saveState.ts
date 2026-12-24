@@ -155,10 +155,42 @@ export function createDefaultUpgrades(
   return out;
 }
 
+export type FurnitureSlot = 'bed' | 'desk' | 'wardrobe' | 'rug' | 'cooling';
+
+export interface OwnerRoomState {
+  ownedFurnitureIds: string[];
+  equippedItems: Record<FurnitureSlot, string | null>;
+}
+
+declare module '../../types.ts' {
+  interface GameState {
+    ownerRoom?: OwnerRoomState;
+  }
+}
+
+export function normalizeOwnerRoom(room?: OwnerRoomState): OwnerRoomState {
+  const equippedItems: OwnerRoomState['equippedItems'] = {
+    bed: 'thin-bed', desk: 'wooden-desk', wardrobe: null, rug: null, cooling: 'basic-fan',
+  };
+  const owned = new Set(Object.values(equippedItems).filter(id => id !== null));
+  if (Array.isArray(room?.ownedFurnitureIds)) {
+    for (const id of room.ownedFurnitureIds) {
+      if (typeof id === 'string' && id.trim()) owned.add(id);
+    }
+  }
+  const slots: FurnitureSlot[] = ['bed', 'desk', 'wardrobe', 'rug', 'cooling'];
+  for (const slot of slots) {
+    const id = room?.equippedItems?.[slot];
+    if (id === null || (typeof id === 'string' && owned.has(id))) equippedItems[slot] = id;
+  }
+  return { ownedFurnitureIds: Array.from(owned), equippedItems };
+}
+
 export function createInitialState(difficulty: DifficultyId = 'normal'): GameState {
   const preset = DIFFICULTY_PRESETS[difficulty];
   return {
     saveVersion: CURRENT_SAVE_VERSION,
+    ownerRoom: normalizeOwnerRoom(),
     kosName: 'Kos Berkah',
     player: { ...DEFAULT_PLAYER_APPEARANCE },
     money: preset.startingMoney,
@@ -285,6 +317,7 @@ export function migrateSave(raw: string): GameState | null {
     const unknownParsed: unknown = JSON.parse(stateJson);
     if (!isPlausibleGameState(unknownParsed)) return null;
     const parsed = unknownParsed;
+    parsed.ownerRoom = normalizeOwnerRoom(parsed.ownerRoom);
     if (!Array.isArray(parsed.rooms) || parsed.rooms.length < 3) return null;
     const fromVersion = detectSaveVersion(parsed);
 

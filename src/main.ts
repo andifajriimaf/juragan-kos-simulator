@@ -98,7 +98,8 @@ import {
   WeeklyChallengeState,
   YardDecorId,
 } from './types';
-import { createDefaultLaundryState, createDefaultRiskState, createInitialState, createRoom, loadStateDetailed, type SaveLoadSource } from './game/save/saveState';
+import { createDefaultLaundryState, createDefaultRiskState, createInitialState, createRoom, loadStateDetailed, normalizeOwnerRoom, type SaveLoadSource } from './game/save/saveState';
+import { OWNER_ENTRY, OwnerRoomScene, ownerDoorTarget } from './world/ownerRoomScene';
 import {
   canUseKosTheme,
   groundFloorFullyOccupied,
@@ -465,6 +466,7 @@ class JuraganKosGame {
   private mobileFrameCount = 0;
   private camera!: THREE.PerspectiveCamera;
   private world!: KosWorld;
+  private ownerRoom?: OwnerRoomScene;
   private controls!: PlayerControls;
   private raycaster = new THREE.Raycaster();
   private timer = new THREE.Timer();
@@ -841,7 +843,8 @@ class JuraganKosGame {
       this.aaResetPending = true;
       this.renderer.shadowMap.needsUpdate = true;
       this.rebuildEnvironmentMap();
-      if (!document.hidden && !this.isBackgrounded) this.renderer.render(this.scene(), this.camera);
+      if (this.ownerRoom?.active) this.ownerRoom.render(this.renderer, this.camera.aspect, true);
+      else if (!document.hidden && !this.isBackgrounded) this.renderer.render(this.scene(), this.camera);
       this.toast('Tampilan 3D berhasil dipulihkan!', 'ok');
     }, { signal: this.uiAbort.signal });
     // pagehide/visibilitychange sudah ditangani sekali di bawah lewat flushSaveNow() (simpan sinkron),
@@ -872,6 +875,9 @@ class JuraganKosGame {
     setTextureQualityScale(this.isMobileDevice ? 1 : 1.5);
     setMaxProceduralTextureSize(this.isMobileDevice ? 256 : 768);
     this.world = new KosWorld();
+    const ownerDoor = ownerDoorTarget();
+    this.world.scene.add(ownerDoor);
+    this.world.interactables.push(ownerDoor);
     this.world.onTenantPetWarmMoment = (roomIndex, petKind) => {
       const room = this.state.rooms[roomIndex];
       const tenant = room?.tenant;
@@ -1087,6 +1093,7 @@ class JuraganKosGame {
         this.camera.updateProjectionMatrix();
         this.renderer.setPixelRatio(nextDpr);
         this.renderer.setSize(w, h, false);
+        this.ownerRoom?.render(this.renderer, this.camera.aspect, true);
         this.postProcess?.resize(w, h, nextDpr);
         this.aaResetPending = true;
         this.renderer.domElement.style.width = '100%';
@@ -2517,7 +2524,7 @@ class JuraganKosGame {
     const self = this;
     return {
       get started() {
-        return self.started;
+        return self.started && (!self.ownerRoom?.active || self.modalOpen) && !self.zoneTransitioning;
       },
       get modalOpen() {
         return self.modalOpen;
@@ -3412,6 +3419,11 @@ class JuraganKosGame {
   }
 
   private performInteraction(target: InteractableInfo) {
+    if (this.ownerRoom?.active || this.zoneTransitioning) return;
+    if (target.id === OWNER_ENTRY.id) {
+      this.toggleOwnerRoom();
+      return;
+    }
     dispatchWorldInteraction(
       {
         roomDoorHost: () => this.roomDoorHost(),
@@ -4203,6 +4215,45 @@ class JuraganKosGame {
     openSideBusinessModal(this.sideBusinessHost());
   }
 
+  private toggleOwnerRoom(): void {
+    if (this.activeZone !== 'kos' || this.zoneTransitioning || this.isSleepingWalk ||
+        this.modalOpen || this.phone.visible || this.pakRtIntroLocked) return;
+    const container = this.renderer.domElement.parentElement;
+    if (!container) return;
+    const entering = !this.ownerRoom?.active;
+    this.zoneTransitioning = true;
+    this.controls.setEnabled(false);
+    this.controls.releasePointerLock();
+    this.currentTarget = null;
+    const fade = this.ensureZoneFadeEl();
+    fade.textContent = entering ? 'Kamar Pemilik Kos' : 'Halaman Kos';
+    fade.style.transitionDuration = '150ms';
+    fade.classList.add('visible');
+    sfx.playZoneTransition();
+    window.setTimeout(() => {
+      if (this.disposed) return;
+      if (entering) {
+        this.ownerRoom ??= new OwnerRoomScene(
+          this.world.scene, container,
+          () => this.toggleOwnerRoom(),
+          () => { if (!this.zoneTransitioning) this.startSleepSequence(); },
+        );
+        this.state.ownerRoom ??= normalizeOwnerRoom();
+        this.ownerRoom.enter(this.state.ownerRoom.equippedItems);
+      } else {
+        this.ownerRoom?.leave();
+        this.controls.resetToYard();
+      }
+      fade.classList.remove('visible');
+      window.setTimeout(() => {
+        if (this.disposed) return;
+        fade.style.transitionDuration = '';
+        this.zoneTransitioning = false;
+        this.controls.setEnabled(!entering && !this.modalOpen);
+      }, 150);
+    }, 150);
+  }
+
   private startSleepSequence(force = false) {
     if (this.modalOpen || this.isSleepingWalk || this.pakRtIntroLocked) return;
     const canSleep =
@@ -4245,8 +4296,7 @@ class JuraganKosGame {
     }
     this.returnToKosZoneImmediate();
     this.isSleepingWalk = true;
-    this.toast(`${this.state.player.name} berjalan pulang beristirahat...`);
-    this.controls.startDepartureWalk(() => {
+    const rest = () => {
       const fadeEl = this.elSleepFade;
       const labelEl = this.elSleepFadeLabel;
       // Satu-satunya jalan bangun: timer fade dan fallback tanpa overlay tidak boleh
@@ -4255,6 +4305,10 @@ class JuraganKosGame {
       const finishWake = () => {
         if (woke) return;
         woke = true;
+        if (this.ownerRoom?.active) {
+          this.ownerRoom.leave();
+          this.controls.setEnabled(true);
+        }
         this.isSleepingWalk = false;
         this.controls.resetToYard();
         this.advanceToNextDay();
@@ -4273,7 +4327,13 @@ class JuraganKosGame {
       } else {
         finishWake();
       }
-    });
+    };
+    if (this.ownerRoom?.active) {
+      rest();
+      return;
+    }
+    this.toast(`${this.state.player.name} berjalan pulang beristirahat...`);
+    this.controls.startDepartureWalk(rest);
   }
 
   private refreshTenantActivities() {
@@ -6257,6 +6317,7 @@ class JuraganKosGame {
     this.uiAbort.abort();
     this.phone.dispose();
     this.controls.dispose();
+    this.ownerRoom?.dispose();
     this.world.dispose();
     this.leftLotZone?.dispose();
     this.leftLotZone = null;
@@ -6276,6 +6337,11 @@ class JuraganKosGame {
     // Battery-saver: pause 3D rendering when tab/app is hidden; cap mobile to smooth ~36 FPS!
     if (document.hidden || this.isBackgrounded || this.contextLost) {
       this.timer.update(now);
+      return;
+    }
+    if (this.ownerRoom?.active) {
+      this.timer.update(now);
+      this.ownerRoom.render(this.renderer, this.camera.aspect);
       return;
     }
     const isPaused = this.started && !this.elPauseOverlay.classList.contains('hidden');
@@ -7577,4 +7643,3 @@ requestAnimationFrame(() => {
     }
   });
 });
-
