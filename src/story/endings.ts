@@ -1,6 +1,6 @@
 // Ending cerita: ringkasan akhir, koleksi ending di HP, dan pencatatan ending pertama kali tercapai.
 // Dipindah dari story.ts supaya teks & syarat ending bisa diedit tanpa membuka logika bab cerita.
-// Isinya tidak diubah sama sekali, hanya pindah file.
+// Outcome dihitung saat milestone, bukan di setiap autosave.
 
 import type { GameState } from '../types';
 import { ensureStoryProgress, getRivalStats } from './story.ts';
@@ -64,7 +64,7 @@ export function getEndingSummary(state: GameState): EndingSummary {
   }
 
   // 5) Ending bisnis keras
-  if (rep < 40 || arcsFailed >= 3) {
+  if ((rep < 40 || arcsFailed >= 3) && state.money >= 0 && state.totalEarned >= 5_000_000) {
     return {
       id: 'bisnis',
       title: 'Ending Bisnis: Taipan Kos Bertangan Besi',
@@ -95,18 +95,34 @@ export interface EndingCatalogEntry {
 export const ENDING_CATALOG: EndingCatalogEntry[] = [
   { id: 'emas', title: 'Ending Emas: Juragan Panutan', hint: 'Reputasi ≥ 75 & 3 cerita pribadi selesai' },
   { id: 'seimbang', title: 'Ending Seimbang: Juragan Sukses', hint: 'Bisnis lancar & reputasi terjaga' },
-  { id: 'bisnis', title: 'Ending Bisnis: Taipan Bertangan Besi', hint: 'Reputasi < 40 atau 3 cerita pribadi gagal' },
+  { id: 'bisnis', title: 'Ending Bisnis: Taipan Bertangan Besi', hint: 'Reputasi < 40 atau 3 arc gagal; kas tidak minus dan pendapatan ≥ Rp 5 juta' },
   { id: 'sahabat', title: 'Ending Sahabat: Keluarga Besar Kos', hint: '5 cerita arc & 8 cerita pribadi tuntas' },
   { id: 'kalah_rival', title: 'Ending Kalah Rival: Kos Melati Unggul', hint: 'Kos Melati unggul & Rating < 3,4' },
   { id: 'bangkrut', title: 'Ending Bangkrut: Kos Disita', hint: 'Kas minus dengan utang menumpuk' },
 ];
 
-/** Catat ending yang baru pertama kali tercapai (hanya setelah ending benar-benar tampil). */
+export type EndingMilestone = 'rival' | 'epilogue' | 'bankruptcy';
+
+/** Dipanggil hanya ketika modal ending nyata dibuka. Koleksi tetap unik. */
+export function recordEndingAtMilestone(state: GameState, milestone: EndingMilestone): EndingId | null {
+  if (state.testMode) return null;
+  const sp = ensureStoryProgress(state);
+  const history = (sp.endingHistory ??= []);
+  if (history.some((entry) => entry.milestone === milestone)) return null;
+  const id = milestone === 'bankruptcy' ? 'bangkrut' : getEndingSummary(state).id;
+  history.push({ milestone, id, day: state.day, reputation: state.reputation ?? 60,
+    arcsDone: sp.completedCharacterArcs?.length ?? 0, arcsFailed: sp.failedCharacterArcs?.length ?? 0,
+    sideStories: sp.completedSideStories.length, money: state.money });
+  const seen = (sp.seenEndings ??= []);
+  if (seen.includes(id)) return null;
+  seen.push(id);
+  return id;
+}
+
+/** Kompatibilitas self-check lama; runtime memanggil milestone secara eksplisit. */
 export function recordEndingIfNeeded(state: GameState): EndingId | null {
   const sp = ensureStoryProgress(state);
-  if (!sp.endingSeen && !sp.epilogueSeen) return null;
-  const id = getEndingSummary(state).id;
-  if (sp.seenEndings!.includes(id)) return null;
-  sp.seenEndings!.push(id);
-  return id;
+  if (sp.epilogueSeen) return recordEndingAtMilestone(state, 'epilogue');
+  if (sp.endingSeen) return recordEndingAtMilestone(state, 'rival');
+  return null;
 }

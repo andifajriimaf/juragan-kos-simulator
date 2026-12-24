@@ -6,6 +6,8 @@ export interface RaycastTargetHost {
   readonly state: GameState;
   readonly started: boolean;
   readonly modalOpen: boolean;
+  /** True selama cutscene/dialog intro Pak RT: sembunyikan prompt & target info. */
+  readonly pakRtIntroLocked?: boolean;
   readonly camera: THREE.Camera;
   readonly raycaster: THREE.Raycaster;
   readonly cameraMode: string;
@@ -58,7 +60,12 @@ function isPetKind(kind: InteractableInfo['kind']): boolean {
 }
 
 function isDoorKind(kind: InteractableInfo['kind']): boolean {
-  return kind === 'door' || kind === 'bath_door';
+  return (
+    kind === 'door' ||
+    kind === 'bath_door' ||
+    kind === 'owner_room_entry' ||
+    kind === 'owner_room_exit'
+  );
 }
 
 /** Jangkauan interaksi (meter) untuk satu jenis objek pada mode kamera saat ini. */
@@ -90,7 +97,7 @@ export function isPlayerNearBenchFront(obj: THREE.Object3D, playerPos: THREE.Vec
 export function updateRaycastTarget(host: RaycastTargetHost): void {
   const isIso = host.cameraMode === 'isometric';
 
-  if (!host.started || host.modalOpen) {
+  if (!host.started || host.modalOpen || host.pakRtIntroLocked) {
     host.currentTarget = null;
     host.setInteractHighlight(null);
     if (lastPromptVisible) {

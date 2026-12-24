@@ -799,6 +799,12 @@ export function createRiggedGlbNpc(
       // Release this clone's mixer bindings; shared GLB geometry/materials belong to the cached template.
       mixer.stopAllAction();
       mixer.uncacheRoot(root);
+      // SkeletonUtils clones own their bone textures, unlike the shared mesh buffers.
+      const skeletons = new Set<THREE.Skeleton>();
+      cloned.traverse(obj => {
+        if (obj instanceof THREE.SkinnedMesh && obj.skeleton) skeletons.add(obj.skeleton);
+      });
+      for (const skeleton of skeletons) skeleton.dispose();
     },
   };
   return character;

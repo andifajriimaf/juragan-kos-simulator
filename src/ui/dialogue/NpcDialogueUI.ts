@@ -99,14 +99,15 @@ export class NpcDialogueUI {
     const isMobile =
       window.matchMedia?.('(pointer: coarse)').matches ||
       /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+    const isAndroid = /Android/i.test(navigator.userAgent);
     try {
       this.renderer = new THREE.WebGLRenderer({
         canvas: this.portraitCanvas,
         alpha: true,
-        antialias: true,
+        antialias: !isAndroid,
         powerPreference: isMobile ? 'low-power' : 'high-performance',
       });
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.25 : 2));
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isAndroid ? 1.0 : 2));
       this.renderer.setSize(240, 290, false);
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;

@@ -1,5 +1,5 @@
 import { formatRp as formatRupiah } from '../../../data/data.ts';
-import { computeRoomEffectiveRentForState, finalizeBillingCycleForTenant } from '../../../game/economy/rentUpgrade.ts';
+import { canRenewQuarterly, computeRoomEffectiveRentForState, finalizeBillingCycleForTenant } from '../../../game/economy/rentUpgrade.ts';
 import { ECONOMY_CONFIG, politePayDelayDays } from '../../../data/economyConfig.ts';
 import {
   buildRentContractOptions,
@@ -62,7 +62,7 @@ export function addRentChoices(ctx: TenantChoiceCtx): void {
         host.closeModal();
       },
     });
-    if (t.contractType !== 'quarterly') {
+    if (canRenewQuarterly(t)) {
       const monthlyBaseForRenewal =
         t.contractType === 'weekly' ? computeRoomEffectiveRentForState(st, room) : rent;
       const qOpt = buildRentContractOptions(monthlyBaseForRenewal, st.day).find((o) => o.type === 'quarterly');
@@ -73,7 +73,8 @@ export function addRentChoices(ctx: TenantChoiceCtx): void {
           tone: 'primary',
           onSelect: () => {
             // Idempotensi: perpanjangan hanya sekali per tagihan jatuh tempo.
-            if (t.rentStatus !== 'due') return;
+            if (st.rooms[roomIndex]?.tenant !== t || !canRenewQuarterly(t)) return;
+            finalizeBillingCycleForTenant(st, roomIndex);
             t.contractType = 'quarterly';
             t.agreedRent = qOpt.cycleRent;
             t.rentStatus = 'paid';

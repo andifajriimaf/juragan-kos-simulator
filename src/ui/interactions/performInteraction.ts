@@ -1,6 +1,6 @@
 import type { InteractableInfo, LeftLotExpansionPlotId } from '../../types.ts';
 /** Titik mendarat saat pindah zona (mis. lewat Gang Pasar ↔ Danau). */
-export type ZoneSpawnPoint = 'default' | 'lake_top' | 'market_gang';
+export type ZoneSpawnPoint = 'default' | 'lake_top' | 'market_gang_west';
 import { sfx } from '../../audio/index.ts';
 import { performBathDoorInteraction, performRoomDoorInteraction, type RoomDoorHost } from './roomDoor.ts';
 import {
@@ -50,12 +50,19 @@ import {
 import { performDispenserInteraction, type KioskHost } from './kiosk.ts';
 import { performNoticeBoardInteraction, type TerraceNoticeHost } from './terraceNotice.ts';
 import {
+  performOwnerRoomDeskInteraction,
+  performOwnerRoomSwitchInteraction,
+  type OwnerRoomDeskHost,
+  type OwnerRoomSwitchHost,
+} from './ownerRoom.ts';
+import {
   performAcInteraction,
   performFurnitureSlotInteraction,
   performLampInteraction,
   performWifiInteraction,
   type RoomFacilitiesHost,
 } from './roomFacilities.ts';
+import { performMarketShopNoticeInteraction } from './marketNotice.ts';
 
 export interface PerformInteractionHost {
   roomDoorHost(): RoomDoorHost;
@@ -68,18 +75,15 @@ export interface PerformInteractionHost {
   outdoorHost(): OutdoorHost;
   businessInteractionHost(): BusinessInteractionHost;
   plantsPetsAndNpcsHost(): PlantsPetsAndNpcsHost;
+  ownerRoomDeskHost(): OwnerRoomDeskHost;
+  ownerRoomSwitchHost(): OwnerRoomSwitchHost;
+  enterOwnerRoom(): void;
+  exitOwnerRoom(): void;
   transitionToZone(zone: 'kos' | 'left_lot' | 'market', spawn?: ZoneSpawnPoint): void;
   openLeftLotGarden(plotIndex: number): void;
   openLeftLotFishing(): void;
   openLeftLotShippingBin(): void;
   openLeftLotExpansion(plotId: LeftLotExpansionPlotId): void;
-  openMarketSeedShop(): void;
-  openMarketFishingShop(): void;
-  openMarketFurnitureShop(): void;
-  openMarketElectronicsShop(): void;
-  openMarketSanitationShop(): void;
-  openMarketDecorMaterialShop(): void;
-  openMarketPetShop(): void;
   toast(msg: string, kind?: 'ok' | 'warn' | 'danger'): void;
 }
 
@@ -141,37 +145,9 @@ export function dispatchWorldInteraction(
       host.transitionToZone('left_lot', 'lake_top');
       break;
     }
-    case 'zone_portal_market_in': {
-      // Danau bagian atas → Gang Pasar.
-      host.transitionToZone('market', 'market_gang');
-      break;
-    }
-    case 'market_seed_shop': {
-      host.openMarketSeedShop();
-      break;
-    }
-    case 'market_fishing_shop': {
-      host.openMarketFishingShop();
-      break;
-    }
-    case 'market_furniture_shop': {
-      host.openMarketFurnitureShop();
-      break;
-    }
-    case 'market_electronics_shop': {
-      host.openMarketElectronicsShop();
-      break;
-    }
-    case 'market_sanitation_shop': {
-      host.openMarketSanitationShop();
-      break;
-    }
-    case 'market_decor_material_shop': {
-      host.openMarketDecorMaterialShop();
-      break;
-    }
-    case 'market_pet_shop': {
-      host.openMarketPetShop();
+    case 'zone_portal_market_west': {
+      // Gapura barat jalan Lahan Kiri → Gang Kecil Pasar Kampung RT 04.
+      host.transitionToZone('market', 'market_gang_west');
       break;
     }
     case 'street_end_locked': {
@@ -237,6 +213,27 @@ export function dispatchWorldInteraction(
       performBedSleepInteraction(host.tenantsAndGuestsHost());
       break;
     }
+    case 'owner_room_entry': {
+      host.enterOwnerRoom();
+      break;
+    }
+    case 'owner_room_exit': {
+      host.exitOwnerRoom();
+      break;
+    }
+    case 'owner_room_bed': {
+      sfx.playClick();
+      host.tenantsAndGuestsHost().startSleepSequence();
+      break;
+    }
+    case 'owner_room_desk': {
+      performOwnerRoomDeskInteraction(host.ownerRoomDeskHost());
+      break;
+    }
+    case 'owner_room_switch': {
+      performOwnerRoomSwitchInteraction(host.ownerRoomSwitchHost());
+      break;
+    }
     case 'garden_bench': {
       performBenchInteraction(host.outdoorHost(), target);
       break;
@@ -299,6 +296,10 @@ export function dispatchWorldInteraction(
     }
     case 'street_npc': {
       performStreetNpcInteraction(host.plantsPetsAndNpcsHost(), target);
+      break;
+    }
+    case 'market_shop_notice': {
+      performMarketShopNoticeInteraction(host.plantsPetsAndNpcsHost(), target);
       break;
     }
   }

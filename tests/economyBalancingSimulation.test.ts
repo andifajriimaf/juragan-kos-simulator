@@ -10,12 +10,12 @@ import {
   type EconomySimulationResult,
 } from '../src/game/economy/economySimulator.ts';
 
-const allCombos = (): EconomySimulationResult[] => {
+const allCombos = (stressArrears = false): EconomySimulationResult[] => {
   const results: EconomySimulationResult[] = [];
   for (const difficulty of DIFFICULTY_ORDER) {
     for (const playStyle of SIM_PLAY_STYLES) {
       results.push(
-        simulateEconomy({ difficulty, playStyle, days: 365, seed: 20261212 })
+        simulateEconomy({ difficulty, playStyle, days: 365, seed: 20261212, stressArrears })
       );
     }
   }
@@ -78,7 +78,7 @@ test('P4-56: pertambahan kamar mengikuti kemampuan keuangan pemain', () => {
 });
 
 test('P4-57: penghuni benar-benar pindah, kamar kosong, dan menunggak', () => {
-  for (const res of allCombos()) {
+  for (const res of allCombos(true)) {
     assert.ok(res.final.tenantsMovedIn >= 2, `${res.difficulty}/${res.playStyle}: tenant masuk`);
     assert.ok(res.totalFled >= 1, `${res.difficulty}/${res.playStyle}: ada yang kabur`);
     assert.ok(res.totalMovedOut >= 1, `${res.difficulty}/${res.playStyle}: ada yang pindah`);

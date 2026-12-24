@@ -2,7 +2,14 @@ import * as THREE from 'three';
 import type { GameState } from '../types';
 import { isBuDewiOpenTime } from '../game/economy/businessHours.ts';
 import { disposeSprite } from './kosUtils.ts';
-import { isPlayerOnZebraCross, ZEBRA_CROSS_HALF_X } from './roadTraffic.ts';
+import {
+  isPlayerOnZebraCross,
+  STREET_TRAFFIC_PROFILE,
+  ZEBRA_CROSS_HALF_X,
+  type TrafficPlayerPosition,
+  type TrafficRoadProfile,
+} from './roadTraffic.ts';
+import { activeActorCount } from './streetCrowdSchedule.ts';
 import type { AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
 
 export interface StreetWalkerEntity {
@@ -77,9 +84,24 @@ export function updateStreetWalkersSystem(
   ctx: StreetWalkerUpdateContext,
   dt: number,
   state: GameState,
-  playerPos: THREE.Vector3
+  playerPos: THREE.Vector3,
+  /** 0..1 keramaian trotoar dari `computeStreetCrowdLevels`; default semua aktif. */
+  pedestrianDensity = 1,
+  /** Batas jumlah pejalan kaki dari preset grafis (mis. Hemat); default semua slot. */
+  maxWalkers = Number.POSITIVE_INFINITY
 ): void {
   const { walkers, talkingStreetNpcId, animFrameParity } = ctx;
+  const activeWalkers = activeActorCount(walkers.length, pedestrianDensity, maxWalkers);
+  for (let i = 0; i < walkers.length; i++) {
+    const w = walkers[i];
+    if (i >= activeWalkers || w.rig.group.visible) continue;
+    // Warga yang diparkir dini hari/hujan masuk lagi dari ujung trotoar begitu jalan ramai,
+    // supaya tidak ada yang muncul mendadak di tengah jalan.
+    w.rig.group.visible = true;
+    w.rig.group.position.set(w.dir === 1 ? -29 : 29, 0.12, w.laneZ);
+    w.spawnT = 0;
+    w.kresekMesh.visible = false;
+  }
   const warungOpenNow = isBuDewiOpenTime(state.timeOfDay) && ctx.buDewiPresent;
   let warungOccupants = 0;
   if (warungOpenNow) {
@@ -172,6 +194,7 @@ export function updateStreetWalkersSystem(
     for (let j = 0; j < walkers.length; j++) {
       if (i === j) continue;
       const other = walkers[j];
+      if (!other.rig.group.visible) continue;
       const ox = other.rig.group.position.x;
       const oz = other.rig.group.position.z;
       const ahead = (ox - wx) * w.dir;
@@ -196,15 +219,87 @@ export function updateStreetWalkersSystem(
       w.rig.update(dt * 2);
     }
     if (w.dir === 1 && w.rig.group.position.x > 28) {
-      w.rig.group.position.x = -28;
       w.kresekMesh.visible = false;
-      ctx.rotateStreetWalker(w, -28);
+      if (i >= activeWalkers) {
+        // Parkir di luar layar: trotoar menyusut jadi lebih sepi tanpa pop-in.
+        w.rig.group.position.x = -60;
+        w.rig.group.visible = false;
+      } else {
+        w.rig.group.position.x = -28;
+        ctx.rotateStreetWalker(w, -28);
+      }
     }
     if (w.dir === -1 && w.rig.group.position.x < -28) {
-      w.rig.group.position.x = 28;
       w.kresekMesh.visible = false;
-      ctx.rotateStreetWalker(w, 28);
+      if (i >= activeWalkers) {
+        w.rig.group.position.x = 60;
+        w.rig.group.visible = false;
+      } else {
+        w.rig.group.position.x = 28;
+        ctx.rotateStreetWalker(w, 28);
+      }
     }
+  }
+}
+
+/** Scratch status aktif per kendaraan (dipakai ulang tiap frame, tanpa alokasi array baru). */
+const activeVehicleScratch: boolean[] = [];
+
+/**
+ * Tandai kendaraan yang boleh tampil untuk keramaian 0..1. Penjatahan dilakukan
+ * per arah lajur, jadi jalan yang lengang tetap punya kendaraan dari kedua arah
+ * (bukan hanya satu lajur yang ramai).
+ */
+function markActiveVehicles(
+  vehicles: readonly TrafficVehicleEntity[],
+  density: number,
+  out: boolean[],
+  maxVehicles = Number.POSITIVE_INFINITY
+): void {
+  out.length = vehicles.length;
+  let countForward = 0;
+  let countBackward = 0;
+  for (let i = 0; i < vehicles.length; i++) {
+    if (vehicles[i].dir === 1) countForward++;
+    else countBackward++;
+  }
+  let limitForward = activeActorCount(countForward, density);
+  let limitBackward = activeActorCount(countBackward, density);
+  // Batas preset grafis berlaku untuk total kendaraan kedua arah lajur.
+  if (Number.isFinite(maxVehicles) && limitForward + limitBackward > maxVehicles) {
+    const total = vehicles.length;
+    const cap = Math.max(0, Math.min(total, Math.floor(maxVehicles)));
+    let capForward = countForward > 0 ? Math.floor((cap * countForward) / total) : 0;
+    let capBackward = cap - capForward;
+    if (countForward > 0 && countBackward > 0 && cap >= 2) {
+      // Kedua arah tetap terwakili selama batas preset mencukupi.
+      if (capForward < 1) {
+        capForward = 1;
+        capBackward = cap - 1;
+      }
+      if (capBackward < 1) {
+        capBackward = 1;
+        capForward = cap - 1;
+      }
+    }
+    capForward = Math.max(0, Math.min(countForward, capForward));
+    capBackward = Math.max(0, Math.min(countBackward, capBackward));
+    let spare = cap - capForward - capBackward;
+    if (spare > 0) {
+      const addForward = Math.min(spare, countForward - capForward);
+      capForward += addForward;
+      spare -= addForward;
+      capBackward += Math.min(spare, countBackward - capBackward);
+    }
+    limitForward = Math.min(limitForward, capForward);
+    limitBackward = Math.min(limitBackward, capBackward);
+  }
+  let rankForward = 0;
+  let rankBackward = 0;
+  for (let i = 0; i < vehicles.length; i++) {
+    const forward = vehicles[i].dir === 1;
+    const rank = forward ? rankForward++ : rankBackward++;
+    out[i] = rank < (forward ? limitForward : limitBackward);
   }
 }
 
@@ -212,16 +307,43 @@ export function updateStreetWalkersSystem(
 export function updateTrafficSystem(
   ctx: TrafficUpdateContext,
   dt: number,
-  playerPos: THREE.Vector3
+  playerPos: TrafficPlayerPosition,
+  /** 0..1 keramaian jalan dari `computeStreetCrowdLevels`; default semua kendaraan aktif. */
+  trafficDensity = 1,
+  /** Pengali laju kendaraan (jalan lengang → lebih kencang); default 1. */
+  speedMultiplier = 1,
+  /** Batas jumlah kendaraan dari preset grafis (mis. Hemat); default semua slot. */
+  maxVehicles = Number.POSITIVE_INFINITY,
+  /** Profil batas jalan (default: jalan raya depan KosKita; Pasar memakai profilnya sendiri). */
+  road: TrafficRoadProfile = STREET_TRAFFIC_PROFILE
 ): number {
   const { vehicles, activeOjolScooter } = ctx;
+  const safeSpeedMul = Number.isFinite(speedMultiplier) && speedMultiplier > 0 ? speedMultiplier : 1;
+  markActiveVehicles(vehicles, trafficDensity, activeVehicleScratch, maxVehicles);
   let ojolHonkCooldown = ctx.ojolHonkCooldown;
   if (ojolHonkCooldown > 0) ojolHonkCooldown -= dt;
 
+  // Kendaraan yang diparkir saat jalan lengang masuk lagi dari ujung jalan yang jauh;
+  // kendaraan nonaktif tetap menunggu giliran, bukan ikut muncul kembali.
+  let visibleCount = 0;
+  for (const v of vehicles) if (v.group.visible) visibleCount++;
+  const visibleCap = Number.isFinite(maxVehicles) ? Math.max(0, Math.floor(maxVehicles)) : vehicles.length;
+  for (let i = 0; i < vehicles.length; i++) {
+    const v = vehicles[i];
+    if (activeVehicleScratch[i] !== true || v.group.visible || visibleCount >= visibleCap) continue;
+    v.group.visible = true;
+    visibleCount++;
+    v.currentSpeed = v.baseSpeed * safeSpeedMul;
+    const respawnFar = road.respawnFarX + (i % 3) * road.respawnStaggerX;
+    v.group.position.x = v.dir === 1 ? -respawnFar : respawnFar;
+  }
+
   const playerOnZebra = isPlayerOnZebraCross(playerPos.x, playerPos.z);
 
-  for (const v of vehicles) {
+  for (let vi = 0; vi < vehicles.length; vi++) {
+    const v = vehicles[vi];
     if (!v.group.visible) continue;
+    const cruiseSpeed = v.baseSpeed * safeSpeedMul;
     const vx = v.group.position.x;
     let brakedForPlayer = false;
     let yieldedAtZebra = false;
@@ -259,7 +381,7 @@ export function updateTrafficSystem(
     }
 
     let minGapAhead = Infinity;
-    let leadSpeed = v.baseSpeed;
+    let leadSpeed = cruiseSpeed;
     for (const other of vehicles) {
       if (other === v || !other.group.visible || other.dir !== v.dir || Math.abs(other.laneZ - v.laneZ) > 0.75) continue;
       const dx = v.dir === 1 ? other.group.position.x - vx : vx - other.group.position.x;
@@ -278,16 +400,16 @@ export function updateTrafficSystem(
       v.group.position.x -= v.dir * Math.min(0.6, 0.85 - minGapAhead);
     }
 
-    let targetSpeed = v.baseSpeed;
+    let targetSpeed = cruiseSpeed;
     if (brakedForPlayer) {
       targetSpeed = 0;
     } else if (yieldedAtZebra) {
-      targetSpeed = zebraYieldGap <= 2.4 ? 0 : v.baseSpeed * Math.max(0, Math.min(1, (zebraYieldGap - 2.2) / 5.2));
+      targetSpeed = zebraYieldGap <= 2.4 ? 0 : cruiseSpeed * Math.max(0, Math.min(1, (zebraYieldGap - 2.2) / 5.2));
     } else if (brakedForOjol) {
-      targetSpeed = ojolGap < 2.4 ? 0 : v.baseSpeed * Math.max(0, Math.min(1, (ojolGap - 2.2) / 3.0));
+      targetSpeed = ojolGap < 2.4 ? 0 : cruiseSpeed * Math.max(0, Math.min(1, (ojolGap - 2.2) / 3.0));
     } else if (minGapAhead < 6.5) {
       const factor = Math.max(0, Math.min(1, (minGapAhead - 2.0) / 4.5));
-      targetSpeed = factor <= 0.02 ? 0 : Math.min(v.baseSpeed, leadSpeed + (v.baseSpeed - leadSpeed) * factor);
+      targetSpeed = factor <= 0.02 ? 0 : Math.min(cruiseSpeed, leadSpeed + (cruiseSpeed - leadSpeed) * factor);
     }
 
     const dampRate = targetSpeed < v.currentSpeed ? (brakedForPlayer ? 11.0 : yieldedAtZebra ? 7.5 : 5.5) : 2.8;
@@ -354,8 +476,15 @@ export function updateTrafficSystem(
         }
       }
     }
-    if (v.dir === 1 && v.group.position.x > 48) {
-      let spawnX = -(78 + Math.random() * 52);
+    if (v.dir === 1 && v.group.position.x > road.wrapX) {
+      if (activeVehicleScratch[vi] !== true) {
+        // Jalan lengang: sebagian kendaraan diparkir di luar peta, bukan diputar lagi.
+        v.group.visible = false;
+        v.group.position.x = -road.parkedX;
+        v.currentSpeed = 0;
+        continue;
+      }
+      let spawnX = -(road.respawnFarX + Math.random() * road.respawnSpreadX);
       for (const other of vehicles) {
         if (other !== v && other.dir === 1 && Math.abs(other.laneZ - v.laneZ) <= 0.75) {
           if (Math.abs(other.group.position.x - spawnX) < 16) {
@@ -365,8 +494,14 @@ export function updateTrafficSystem(
       }
       v.group.position.x = spawnX;
     }
-    if (v.dir === -1 && v.group.position.x < -48) {
-      let spawnX = 78 + Math.random() * 52;
+    if (v.dir === -1 && v.group.position.x < -road.wrapX) {
+      if (activeVehicleScratch[vi] !== true) {
+        v.group.visible = false;
+        v.group.position.x = road.parkedX;
+        v.currentSpeed = 0;
+        continue;
+      }
+      let spawnX = road.respawnFarX + Math.random() * road.respawnSpreadX;
       for (const other of vehicles) {
         if (other !== v && other.dir === -1 && Math.abs(other.laneZ - v.laneZ) <= 0.75) {
           if (Math.abs(other.group.position.x - spawnX) < 16) {

@@ -121,3 +121,21 @@ export function perfOverlayRefreshCount(): number {
 export function formatPerfStatsLine(s: PerfStats): string {
   return formatLine(s);
 }
+
+/** Hitung frame per waktu nyata, terpisah dari batas delta simulasi (50 ms). */
+export class RenderFpsCounter {
+  private elapsed = 0;
+  private frames = 0;
+  fps = 0;
+
+  record(seconds: number): void {
+    if (!(seconds > 0) || !Number.isFinite(seconds)) return;
+    this.elapsed += seconds;
+    this.frames++;
+    if (this.elapsed >= 0.5) {
+      this.fps = this.frames / this.elapsed;
+      this.frames = 0;
+      this.elapsed = 0;
+    }
+  }
+}

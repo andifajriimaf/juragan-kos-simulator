@@ -5,12 +5,13 @@ import { SAVE_BACKUP_KEYS, SAVE_KEY, type SaveStorage } from './saveBackup.ts';
 import { getDefaultSaveStorage } from './saveStorage.ts';
 import { clearCheckpoint, stripLegacyCheckpoint, writeCheckpoint, type CheckpointStorage } from './checkpoint.ts';
 import { DIFFICULTY_PRESETS, isDifficultyId, type DifficultyId } from '../core/difficulty.ts';
+import { normalizeTenantImmersionMemory } from '../tenant/tenantImmersionMemory.ts';
 import { applyVersionedSaveMigrations, CURRENT_SAVE_VERSION, detectSaveVersion } from './saveMigration.ts';
 import { isPlausibleGameState, unwrapStateJson } from './saveManager.ts';
 import { ONBOARDING_GUIDE_KEYS } from '../core/onboardingGuide.ts';
 
 const DEFAULT_PLAYER_APPEARANCE: PlayerAppearance = {
-  name: 'Pemilik Pria',
+  name: 'Pria',
   gender: 'male',
   useIbuKosModel: false,
   bodyBuild: 70,
@@ -407,6 +408,7 @@ export function migrateSave(raw: string): GameState | null {
         matchScore: parsed.prospectiveTenant.matchScore ?? 0,
       };
     }
+    normalizeTenantImmersionMemory(parsed);
     return applyVersionedSaveMigrations(parsed, fromVersion);
   } catch {
     return null;

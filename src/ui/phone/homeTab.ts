@@ -3,7 +3,6 @@
 import { newApp } from './hubData.ts';
 import type { GameState } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
-import { computeBulkRoomMaintenanceSummary, getRoomBlock } from '../../game/economy/roomRent.ts';
 import { getCommunityOrderProgress } from '../../game/sideZone/communityOrderRules.ts';
 import { ACHIEVEMENTS } from '../../story/achievements.ts';
 import { getCollectionBookSummary } from '../../story/collectionBook.ts';
@@ -11,6 +10,8 @@ import { ensureStoryProgress } from '../../story/story.ts';
 import { escapeHtml } from '../html.ts';
 import { getCalendarDate } from './calendarTab.ts';
 import type { PhoneTheme } from './themeTab.ts';
+import { renderQuickActionsCard } from './quickActionsCard.ts';
+import { renderActionRecommendationsCard } from './actionRecommendationsCard.ts';
 
 export interface PhoneGuideStep {
   appId: string;
@@ -209,15 +210,16 @@ export function renderHomeTab(st: GameState, view: HomeTabView): string {
 
   const ctx: HomeSectionCtx = { st, theme, cal, weatherLabel, kosTitle, occCount, totalRooms, unreadWa, dueCount, claimableAchCount, tugasBadgeCount, highlightAppId: activeStep?.appId ?? null, svgWa, svgCal, svgBill, svgBank, svgShop, svgTheme, svgRival };
   const heroHtml = renderHomeHero(ctx);
-  const opsHtml = renderOperationalSummaryCard(st, dueCount, unreadWa);
-  const appsHtml = renderHomeApps(ctx);
+  const apps = renderHomeApps(ctx);
 
   return `
       <div class="phone-home theme-${theme}${tourActive ? ' tour-active' : ''}">
         ${heroHtml}
         <div class="hp-tools"><button data-app="notices">🔔 Notifikasi</button><button id="hp-settings">⚙ Pengaturan</button></div>
-        ${opsHtml}
-        ${appsHtml}
+        ${apps.primary}
+        ${renderQuickActionsCard(st)}
+        ${renderActionRecommendationsCard(st)}
+        ${apps.more}
         ${guideHtml}
         <div class="phone-quick-note">
           <div class="phone-quick-text">
@@ -269,71 +271,7 @@ function renderHomeHero(ctx: HomeSectionCtx): string {
         `;
 }
 
-/** #10 Kartu Ringkasan Operasional Juragan: okupansi Blok A/B, tagihan, keluhan, & status Laundry + aksi cepat. */
-export function renderOperationalSummaryCard(
-  st: GameState,
-  dueCount: number,
-  unreadWa: number
-): string {
-  const blockARooms = st.rooms.filter((r) => getRoomBlock(r) === 'A');
-  const blockBRooms = st.rooms.filter((r) => getRoomBlock(r) === 'B');
-  const occA = blockARooms.filter((r) => Boolean(r.tenant)).length;
-  const occB = blockBRooms.filter((r) => Boolean(r.tenant)).length;
-  const complaintCount = st.rooms.filter(
-    (r) => Boolean(r.tenant?.complaint && !r.tenant.complaint.resolved)
-  ).length;
-  const bulkMaint = computeBulkRoomMaintenanceSummary(st);
-
-  const hasLaundry = st.sideBusiness === 'laundry' || Boolean(st.laundry);
-  const laundryMachines = st.laundry?.machines ?? [];
-  const laundryCustomers = st.laundry?.customers ?? [];
-  const laundryDone = laundryMachines.filter((m) => m.status === 'done').length;
-  const laundryQueue = laundryCustomers.length;
-  const detergentStock = st.risk?.laundrySupplies ?? 0;
-
-  const occText =
-    blockBRooms.length > 0
-      ? `Blok A ${occA}/${blockARooms.length} · Blok B ${occB}/${blockBRooms.length}`
-      : `Blok A ${occA}/${blockARooms.length}`;
-
-  const laundryLine = hasLaundry
-    ? `<div class="phone-ops-mini-laundry">🧺 <b>${laundryDone} selesai</b> · <b>${laundryQueue} antre</b> · Deterjen <b>${detergentStock} pcs</b>${detergentStock < 8 ? ' ⚠️' : ''}</div>`
-    : '';
-
-  // Ikon aksi kecil (satu baris) supaya kartu tetap mini tapi pintasan ke aplikasi HP tetap ada.
-  const quickBtns: string[] = [];
-  if (dueCount > 0) {
-    quickBtns.push(`<button type="button" class="phone-ops-mini-btn" data-app="billing" title="Tagihan (${dueCount})" aria-label="Buka Tagihan">💰</button>`);
-  }
-  if (complaintCount > 0 || unreadWa > 0) {
-    quickBtns.push(`<button type="button" class="phone-ops-mini-btn" data-app="wa" title="WhatsApp (${complaintCount > 0 ? `${complaintCount} keluhan` : unreadWa})" aria-label="Buka WhatsApp">💬</button>`);
-  }
-  if (bulkMaint.totalItems > 0) {
-    quickBtns.push(`<button type="button" class="phone-ops-mini-btn" data-app="rooms" title="Kamar perlu servis (${bulkMaint.totalItems})" aria-label="Buka Kamar Kos">🔧</button>`);
-  }
-  quickBtns.push(`<button type="button" class="phone-ops-mini-btn" data-app="tugas" title="Agenda & Album" aria-label="Buka Agenda & Album">📋</button>`);
-  if (hasLaundry && detergentStock < 8) {
-    quickBtns.push(`<button type="button" class="phone-ops-mini-btn" data-app="usaha" title="Restok Deterjen" aria-label="Buka Usaha Saya">🧴</button>`);
-  }
-  // Akses cepat m-Banking tetap ada di kartu ringkasan operasional.
-  quickBtns.push(`<button type="button" class="phone-ops-mini-btn" data-app="bank" title="m-Banking" aria-label="Buka m-Banking">🏦</button>`);
-
-  // Mini: satu strip ringkas saja supaya grid aplikasi di Beranda tidak terdorong ke bawah.
-  return `
-          <div class="phone-ops-card phone-ops-mini" data-ops-summary="1">
-            <span class="phone-ops-mini-title">📊 Ringkasan Operasional</span>
-            <span class="phone-ops-mini-pill">🏠 ${occText}</span>
-            <span class="phone-ops-mini-pill ${dueCount > 0 ? 'warn' : 'ok'}" title="Tagihan jatuh tempo">💰 ${dueCount}</span>
-            <span class="phone-ops-mini-pill ${complaintCount > 0 ? 'danger' : 'ok'}" title="Keluhan aktif">🔧 ${complaintCount}</span>
-            ${bulkMaint.totalItems > 0 ? `<span class="phone-ops-mini-pill warn" title="Kamar perlu servis">🛠 ${bulkMaint.totalItems}</span>` : ''}
-            ${unreadWa > 0 ? `<span class="phone-ops-mini-pill" title="Pesan WA belum dibaca">💬 ${unreadWa}</span>` : ''}
-            ${quickBtns.join('')}
-            ${laundryLine}
-          </div>
-        `;
-}
-
-function renderHomeApps(ctx: HomeSectionCtx): string {
+function renderHomeApps(ctx: HomeSectionCtx): { primary: string; more: string } {
   const { st, unreadWa, dueCount, claimableAchCount, tugasBadgeCount, highlightAppId, svgWa, svgCal, svgBill, svgBank, svgShop, svgTheme, svgRival } = ctx;
   const svgRenov = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M7 18.5 18 8l11 10.5" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.5 16v13h15V16" fill="#fff" fill-opacity="0.2" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/><path d="M15.5 29v-6.5h5V29M22.5 9.5h4v4" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const svgStaff = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><circle cx="15" cy="13" r="4.5" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.1"/><path d="M7.5 27.5c.8-4.2 3.8-6.5 7.5-6.5s6.7 2.3 7.5 6.5" fill="#fff" fill-opacity="0.2" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/><circle cx="24.5" cy="14.5" r="3.2" stroke="#fff" stroke-width="1.9"/><path d="M23.5 21.3c2.5.4 4.5 2.1 5.2 5.2" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></svg>`;
@@ -362,10 +300,10 @@ function renderHomeApps(ctx: HomeSectionCtx): string {
   ];
   // Ikon dikelompokkan per fungsi supaya beranda HP Juragan rapi & gampang dicari (UX-56).
   const sections: { title: string; ids: readonly string[] }[] = [
-    { title: 'Komunikasi & Harian', ids: ['wa', 'calendar', 'billing', 'cuaca'] },
-    { title: 'Kelola Kos', ids: ['rooms', 'peta', 'bank', 'laporan'] },
+    { title: 'Operasional Harian', ids: ['wa', 'billing', 'rooms', 'tugas'] },
+    { title: 'Kelola Kos', ids: ['bank', 'laporan', 'calendar', 'peta'] },
     { title: 'Usaha & Toko', ids: ['shop', 'renovasi', 'staf', 'usaha'] },
-    { title: 'Agenda & Personalisasi', ids: ['tugas', 'rival', 'panduan', 'theme'] },
+    { title: 'Lainnya', ids: ['rival', 'cuaca', 'panduan', 'theme'] },
   ];
   const renderApp = ({ id, color, label, short, icon, count = 0 }: (typeof apps)[number]) => {
     const name = escapeHtml(label);
@@ -379,17 +317,16 @@ function renderHomeApps(ctx: HomeSectionCtx): string {
       </button>`;
   };
   const used = new Set<string>();
-  const groupsHtml = sections
+  const groups = sections
     .map((sec) => {
-      const items = apps.filter((app) => sec.ids.includes(app.id));
+      const items = sec.ids.flatMap(id => apps.filter(app => app.id === id));
       for (const item of items) used.add(item.id);
       if (items.length === 0) return '';
       return `<div class="phone-app-section">
         <div class="phone-app-section-title" aria-hidden="true">${escapeHtml(sec.title)}</div>
         <div class="phone-app-grid hp-four">${items.map((app) => renderApp(app)).join('')}</div>
       </div>`;
-    })
-    .join('');
+    });
   const rest = apps.filter((app) => !used.has(app.id));
   const restHtml =
     rest.length > 0
@@ -398,6 +335,6 @@ function renderHomeApps(ctx: HomeSectionCtx): string {
         <div class="phone-app-grid">${rest.map((app) => renderApp(app)).join('')}</div>
       </div>`
       : '';
-  return `${groupsHtml}${restHtml}`;
+  return { primary: groups[0] ?? '', more: groups.slice(1).join('') + restHtml };
 }
 

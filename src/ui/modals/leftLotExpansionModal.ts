@@ -111,6 +111,8 @@ export function openLeftLotExpansionModal(
           host.logBankTx(`Beli Lahan: ${spec.name}`, -res.costPaid, 'belanja');
         }
         sfx.playCash();
+        sfx.playPlace();
+        host.playExpansionAnim?.('plant', plotId, 0xfde68a);
         host.toast(`🎉 ${spec.name} resmi terbuka! Hasil akan siap panen besok/lusa.`, 'ok');
         host.syncExpansionVisuals();
         host.syncAndSave();

@@ -17,6 +17,7 @@ import {
 } from './tenantWaypoints';
 import { FLOOR2_Y, type RoomVisuals } from './KosWorld';
 import { isRoomLeakActive } from './roomDamageFx';
+import { applyRoomStatusIndicator, resolveRoomStatusVisual } from './roomStatusIndicator';
 
 type RoomState = GameState['rooms'][number];
 
@@ -136,6 +137,11 @@ export function syncRoomShellState(
     rv.slotMeshes[ft].visible = !installed && (state.inventory[ft] ?? 0) > 0;
   }
 
+  // 6.1.3: lampu + ikon status kamar di depan pintu (rusak/kotor/terisi/kosong).
+  if (rv.statusIndicator) {
+    applyRoomStatusIndicator(rv.statusIndicator, resolveRoomStatusVisual(rState, idx, state.trashSpots));
+  }
+
   // 3D visual feedback for broken furniture (<30% condition) & active leak/repair complaints
   const hasBrokenItem = Object.entries(rState.furnitureCondition || {}).some(
     ([k, v]) => Boolean(rState.furniture[k as FurnitureType]) && typeof v === 'number' && v < 30
@@ -238,12 +244,6 @@ export function syncTenantPlacementState(
   }
   if (rv.tenantRig && rState.tenant) {
     const act = rState.tenant.activity || 'in_room';
-    if (rv.tenantBadge) {
-      rv.tenantRig.group.remove(rv.tenantBadge);
-      disposeSprite(rv.tenantBadge);
-      rv.tenantBadge = null;
-    }
-
     // Rebuilding waypoints is the allocation-heavy part of placement; when the tenant's
     // activity/room context is unchanged and a roam state already exists, only the badge
     // needs refreshing (movement itself is driven per-frame by updateRoamWalking).
@@ -252,11 +252,21 @@ export function syncTenantPlacementState(
       syncTenantBadgeFor(host, state, rState, rv, act, hasBrokenItem, hasRepairComplaint);
       return;
     }
+    if (rv.tenantBadge) {
+      rv.tenantRig.group.remove(rv.tenantBadge);
+      disposeSprite(rv.tenantBadge);
+      rv.tenantBadge = null;
+    }
     host.tenantPlacementKeys[idx] = placementKey;
 
     // Dynamic tenant activity placement (in_room, sleeping, out, garden_bench, shopping_kios, chatting_yard, strolling_yard, waiting_ojol)
     let walkingBackToRoom = false;
-    if (act !== 'chatting_yard' && act !== 'garden_bench' && act !== 'strolling_yard' && act !== 'shopping_kios') {
+    if (act === 'waiting_ojol') {
+      rv.tenantRig.setSitting(false);
+      rv.tenantRoam = undefined;
+      rv.tenantRig.group.position.set(1.2, 0.001, 4.95);
+      rv.tenantRig.group.rotation.set(0, 0, 0);
+    } else if (act !== 'chatting_yard' && act !== 'garden_bench' && act !== 'strolling_yard' && act !== 'shopping_kios') {
       if (
         (act === 'sleeping' || act === 'in_room') &&
         rv.tenantRoam &&
@@ -445,6 +455,8 @@ function syncTenantBadgeFor(
     badge = makeBadgeSprite('Rp', '#16a34a');
   } else if (act === 'garden_bench') {
     badge = makeBadgeSprite('☕', '#0d9488');
+  } else if (act === 'waiting_ojol') {
+    badge = makeBadgeSprite('🍱', '#f97316');
   } else if (act === 'shopping_kios') {
     badge = makeBadgeSprite('🛍', '#ea580c');
   } else if (act === 'chatting_yard') {

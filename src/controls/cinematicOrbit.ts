@@ -2,6 +2,7 @@
 // Dipisah dari PlayerControls supaya kontrol pemain tidak memegang logika kamera khusus.
 
 import * as THREE from 'three';
+import { isReducedMotionActive } from '../ui/settings/motionPref.ts';
 
 interface OrbitState {
   targetX: number;
@@ -27,6 +28,10 @@ export class CinematicOrbit {
     height: number,
     duration: number
   ): void {
+    if (isReducedMotionActive()) {
+      this.orbit = null;
+      return;
+    }
     this.orbit = {
       targetX,
       targetY,

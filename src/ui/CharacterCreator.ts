@@ -3,10 +3,29 @@ import { PlayerAppearance } from '../types';
 import { sfx } from '../audio';
 import { quaterniusChars, type AnimatedFbxCharacter } from '../world/QuaterniusCharacterLoader';
 import { escapeHtml as escHtml } from '../ui/html';
+import { renderUiState } from './uiStates.ts';
 
 let cachedIbuSnapshot: string | null = null;
 let cachedBapakSnapshot: string | null = null;
 let snapshotPromise: Promise<void> | null = null;
+
+type CreatorRole = 'ibu_daster' | 'bapak';
+
+const ROLE_DISPLAY_NAME: Record<CreatorRole, string> = {
+  ibu_daster: 'Wanita',
+  bapak: 'Pria',
+};
+
+function isLegacyDefaultPlayerName(name: string): boolean {
+  return (
+    !name ||
+    name === 'Juragan' ||
+    name === 'Bapak Kos' ||
+    name === 'Ibu Kos' ||
+    name === 'Pemilik Pria' ||
+    name === 'Pemilik Wanita'
+  );
+}
 
 function createRoleRig(isIbu: boolean): Promise<AnimatedFbxCharacter> {
   return quaterniusChars.createAsync({
@@ -86,7 +105,7 @@ async function ensureRoleSnapshots(): Promise<void> {
 }
 
 export const IBU_KOS_APPEARANCE: PlayerAppearance = {
-  name: 'Pemilik Wanita',
+  name: 'Wanita',
   gender: 'female',
   useIbuKosModel: true,
   bodyBuild: 76,
@@ -101,7 +120,7 @@ export const IBU_KOS_APPEARANCE: PlayerAppearance = {
 };
 
 export const IBU_KOS_CASUAL_APPEARANCE: PlayerAppearance = {
-  name: 'Pemilik Wanita',
+  name: 'Wanita',
   gender: 'female',
   useIbuKosModel: false,
   bodyBuild: 52,
@@ -116,7 +135,7 @@ export const IBU_KOS_CASUAL_APPEARANCE: PlayerAppearance = {
 };
 
 export const BAPAK_KOS_APPEARANCE: PlayerAppearance = {
-  name: 'Pemilik Pria',
+  name: 'Pria',
   gender: 'male',
   useIbuKosModel: false,
   bodyBuild: 70,
@@ -139,8 +158,8 @@ export class CharacterCreatorUI {
   private confirmBtn: HTMLButtonElement;
   private backBtn: HTMLButtonElement | null;
 
-  private selectedRole: 'ibu_daster' | 'bapak' = 'ibu_daster';
-  private customName = 'Pemilik Wanita';
+  private selectedRole: CreatorRole = 'ibu_daster';
+  private customName = ROLE_DISPLAY_NAME.ibu_daster;
   private customKosName = 'Kos Berkah';
   private onComplete: ((a: PlayerAppearance, kosName: string) => void) | null = null;
   private onCancel: (() => void) | null = null;
@@ -172,7 +191,7 @@ export class CharacterCreatorUI {
     this.confirmBtn.addEventListener('click', () => {
       sfx.playCash();
       const base = this.selectedRole === 'ibu_daster' ? IBU_KOS_APPEARANCE : BAPAK_KOS_APPEARANCE;
-      const fallbackName = this.selectedRole === 'bapak' ? 'Pemilik Pria' : 'Pemilik Wanita';
+      const fallbackName = ROLE_DISPLAY_NAME[this.selectedRole];
       const result: PlayerAppearance = {
         ...base,
         name: this.customName.trim() || fallbackName,
@@ -191,23 +210,16 @@ export class CharacterCreatorUI {
     onCancel?: () => void
   ) {
     this.selectedRole = initial.gender === 'female' ? 'ibu_daster' : 'bapak';
-    const isLegacyDefaultName =
-      !initial.name ||
-      initial.name === 'Juragan' ||
-      initial.name === 'Bapak Kos' ||
-      initial.name === 'Ibu Kos';
-    this.customName = !isLegacyDefaultName
+    this.customName = !isLegacyDefaultPlayerName(initial.name)
       ? initial.name
-      : this.selectedRole === 'bapak'
-        ? 'Pemilik Pria'
-        : 'Pemilik Wanita';
+      : ROLE_DISPLAY_NAME[this.selectedRole];
     this.customKosName = initialKosName || 'Kos Berkah';
     this.onComplete = onComplete;
     this.onCancel = onCancel ?? null;
     this.titleEl.textContent = isEdit ? 'Ganti Karakter' : 'Pilih Karakter';
     this.confirmBtn.textContent = isEdit
       ? 'Simpan Karakter'
-      : `Mulai sebagai ${this.selectedRole === 'bapak' ? 'Pemilik Pria' : 'Pemilik Wanita'}`;
+      : `Mulai sebagai ${ROLE_DISPLAY_NAME[this.selectedRole]}`;
     this.overlay.classList.remove('hidden');
     this.isOpen = true;
     this.renderPicker(isEdit);
@@ -217,10 +229,10 @@ export class CharacterCreatorUI {
         const wrapIbu = document.getElementById('picker-wrap-ibu');
         const wrapBapak = document.getElementById('picker-wrap-bapak');
         if (wrapIbu && cachedIbuSnapshot && this.selectedRole !== 'ibu_daster') {
-          wrapIbu.innerHTML = `<img id="picker-img-ibu" src="${cachedIbuSnapshot}" alt="Pemilik Wanita" />`;
+          wrapIbu.innerHTML = `<img id="picker-img-ibu" src="${cachedIbuSnapshot}" alt="${ROLE_DISPLAY_NAME.ibu_daster}" />`;
         }
         if (wrapBapak && cachedBapakSnapshot && this.selectedRole !== 'bapak') {
-          wrapBapak.innerHTML = `<img id="picker-img-bapak" src="${cachedBapakSnapshot}" alt="Pemilik Pria" />`;
+          wrapBapak.innerHTML = `<img id="picker-img-bapak" src="${cachedBapakSnapshot}" alt="${ROLE_DISPLAY_NAME.bapak}" />`;
         }
       });
     }
@@ -267,8 +279,17 @@ export class CharacterCreatorUI {
         canvas.style.height = '100%';
         canvas.style.objectFit = 'contain';
         canvas.style.display = 'block';
-        const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+        const isMobile =
+          window.matchMedia?.('(pointer: coarse)').matches ||
+          /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+        const isAndroid = /Android/i.test(navigator.userAgent);
+        const renderer = new THREE.WebGLRenderer({
+          canvas,
+          alpha: true,
+          antialias: !isAndroid,
+          powerPreference: isMobile ? 'low-power' : 'high-performance',
+        });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isAndroid ? 1.0 : 1.5));
         renderer.setSize(240, 280, false);
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -342,31 +363,34 @@ export class CharacterCreatorUI {
   }
 
   private renderPicker(isEdit: boolean) {
-    const loadingPlaceholder = `<div class="picker-loading">Memuat karakter...</div>`;
+    const loadingPlaceholder = renderUiState('loading', 'Memuat karakter...', {
+      hint: 'Menyiapkan pratinjau 3D',
+      extraClass: 'picker-loading',
+    });
     const isWanita = this.selectedRole === 'ibu_daster';
     const isPria = this.selectedRole === 'bapak';
     this.controlsHost.innerHTML = `
-      <p class="picker-sub">Pilih tampilan pemilik kos untuk memulai perjalanan di <b>KosKita</b>.</p>
+      <p class="picker-sub">Pilih tampilan karakter untuk memulai perjalanan di <b>KosKita</b>.</p>
       <div class="picker-grid">
         <button type="button" class="picker-card ${isWanita ? 'active' : ''}" data-role="ibu_daster">
           ${isWanita ? '<span class="picker-card-badge">Dipilih ✓</span>' : ''}
           <div class="picker-img-wrap" id="picker-wrap-ibu">
-            ${cachedIbuSnapshot ? `<img id="picker-img-ibu" src="${cachedIbuSnapshot}" alt="Pemilik Wanita" />` : loadingPlaceholder}
+            ${cachedIbuSnapshot ? `<img id="picker-img-ibu" src="${cachedIbuSnapshot}" alt="${ROLE_DISPLAY_NAME.ibu_daster}" />` : loadingPlaceholder}
           </div>
-          <div class="picker-card-title">Pemilik Wanita</div>
+          <div class="picker-card-title">${ROLE_DISPLAY_NAME.ibu_daster}</div>
           <div class="picker-card-desc">Ramah, telaten, &amp; sigap merawat tiap sudut kos.</div>
         </button>
         <button type="button" class="picker-card ${isPria ? 'active' : ''}" data-role="bapak">
           ${isPria ? '<span class="picker-card-badge">Dipilih ✓</span>' : ''}
           <div class="picker-img-wrap" id="picker-wrap-bapak">
-            ${cachedBapakSnapshot ? `<img id="picker-img-bapak" src="${cachedBapakSnapshot}" alt="Pemilik Pria" />` : loadingPlaceholder}
+            ${cachedBapakSnapshot ? `<img id="picker-img-bapak" src="${cachedBapakSnapshot}" alt="${ROLE_DISPLAY_NAME.bapak}" />` : loadingPlaceholder}
           </div>
-          <div class="picker-card-title">Pemilik Pria</div>
+          <div class="picker-card-title">${ROLE_DISPLAY_NAME.bapak}</div>
           <div class="picker-card-desc">Santai, cekatan, &amp; jago mengatur urusan kos.</div>
         </button>
       </div>
       <div class="picker-name-row">
-        <label for="picker-name-input">Nama Pemilik</label>
+        <label for="picker-name-input">Nama Karakter</label>
         <input id="picker-name-input" type="text" maxlength="18" value="${escHtml(this.customName)}" placeholder="Contoh: Sari / Budi" />
       </div>
       ${
@@ -391,20 +415,15 @@ export class CharacterCreatorUI {
     this.controlsHost.querySelectorAll('.picker-card').forEach((card) => {
       card.addEventListener('click', () => {
         sfx.playClick();
-        const role = (card as HTMLElement).dataset.role as 'ibu_daster' | 'bapak';
-        const prevDefault = this.selectedRole === 'bapak' ? 'Pemilik Pria' : 'Pemilik Wanita';
+        const role = (card as HTMLElement).dataset.role as CreatorRole;
+        const prevDefault = ROLE_DISPLAY_NAME[this.selectedRole];
         this.selectedRole = role;
-        if (
-          !this.customName.trim() ||
-          this.customName === prevDefault ||
-          this.customName === 'Bapak Kos' ||
-          this.customName === 'Ibu Kos'
-        ) {
-          this.customName = role === 'bapak' ? 'Pemilik Pria' : 'Pemilik Wanita';
+        if (isLegacyDefaultPlayerName(this.customName.trim()) || this.customName === prevDefault) {
+          this.customName = ROLE_DISPLAY_NAME[role];
         }
         this.confirmBtn.textContent = isEdit
           ? 'Simpan Karakter'
-          : `Mulai sebagai ${role === 'bapak' ? 'Pemilik Pria' : 'Pemilik Wanita'}`;
+          : `Mulai sebagai ${ROLE_DISPLAY_NAME[role]}`;
         this.renderPicker(isEdit);
         this.startLiveSelectedPreview();
       });

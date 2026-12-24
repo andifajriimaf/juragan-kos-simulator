@@ -60,7 +60,7 @@ test('no tenant in the room opens nothing', () => {
 
 test('due rent: collecting it pays the room rent and schedules the next bill', () => {
   const { st, dialogue, labels, pick } = open((s) => { s.rooms[0].tenant = tenant({ rentStatus: 'due' }); });
-  assert.match(dialogue.text, /uang kos hari ini/);
+  assert.match(dialogue.text, /sewa untuk 10 hari, Rp 300[.]000/);
   assert.equal(labels.at(-1), 'Tutup obrolan');
   const before = st.money;
   pick(/^Terima uang sewa/);

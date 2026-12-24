@@ -24,6 +24,7 @@ import {
 import { getTenantBirthdayDate } from '../../story/socialLifeEvents.ts';
 import { pushPhoneBadge } from '../../game/core/phoneBadge.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
+import { countStockedBeds, hasPendingBedOrder } from '../../game/core/shopPurchaseProgress.ts';
 import { escapeHtml } from '../html.ts';
 import { sfx } from '../../audio/index.ts';
 import type { DialogueChoice, DialogueOpenConfig } from '../dialogue/NpcDialogueUI.ts';
@@ -239,7 +240,7 @@ function handleProspectiveReply(host: ProspectiveModalHost, st: GameState, pt: N
           speakerName: pt.name,
           speakerRole: `${pt.archetypeLabel} · Menolak`,
           text: `"${detailText}"`,
-          metaHtml: `<b style="color:#b91c1c;">Alasan menolak &amp; kekurangan kos:</b><br/>${metaList}`,
+          metaHtml: `<b style="color:#fca5a5;">Alasan menolak &amp; kekurangan kos:</b><br/>${metaList}`,
           portrait,
           portraitImage,
           choices: [
@@ -346,15 +347,34 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
     satisfiedWishKeys.has(`${w.kind}:${w.id}`)
   ).length;
   if (readyRooms.length === 0) {
+    const stockedBeds = countStockedBeds(st);
+    const bedPending = hasPendingBedOrder(st);
     choices.push({
-      label: '🛏️ Belum ada kamar berkasur — Buka Toko Online (HP) untuk beli Kasur',
-      sublabel: 'Beli Kasur di Toko Online → masuk ke kamar kosong & pasang di slot kasur, lalu temui calon penghuni lagi',
+      label:
+        stockedBeds > 0
+          ? '🛏️ Pasang Kasur dari stok ke kamar kosong'
+          : bedPending
+            ? '🛏️ Kasur sedang dikirim — tiba besok pagi'
+            : '🛏️ Belum ada kamar berkasur — Buka Toko Online (HP) untuk beli Kasur',
+      sublabel:
+        stockedBeds > 0
+          ? 'Buka HP → Toko Online → pilih kamar kosong → ketuk Pasang, lalu temui calon penghuni lagi'
+          : bedPending
+            ? 'Pesanan Toko Online tiba besok pagi di stok gudang — pasang kasur ke kamar kosong, lalu temui calon penghuni lagi'
+            : 'Beli Kasur di Toko Online / Pasar RT 04, lalu pasang ke kamar kosong dan temui calon penghuni lagi',
       tone: 'primary',
       onSelect: () => {
         sfx.playClick();
         host.closeModal();
         host.openShop();
-        host.toast('Pilih "Kasur Dasar" di Toko Online, lalu masuk kamar kosong & ketuk slot kasur untuk memasang!', 'ok');
+        host.toast(
+          stockedBeds > 0
+            ? 'Pilih kamar kosong di Toko Online, lalu ketuk tombol Pasang untuk memasang kasur dari stok!'
+            : bedPending
+              ? 'Kasur pesanan online sedang dikirim dan tiba besok pagi — pasang ke kamar kosong ya!'
+              : 'Pilih "Kasur Dasar" di Toko Online / Pasar RT 04, lalu pasang ke kamar kosong lewat HP → Toko Online!',
+          'ok'
+        );
       },
     });
   } else {

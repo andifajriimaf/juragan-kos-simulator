@@ -1,15 +1,16 @@
+import { nextContractBillDay } from './economy/rentContracts.ts';
 import {
   computeRoomRent,
   evaluateTenantRoomMatch,
   FURNITURE_CATALOG,
   generateProspectiveTenant,
   getWallPaint,
-} from '../data/data';
-import { ensureStoryProgress } from '../story/story';
-import { createDefaultLaundryState, createDefaultUpgrades, createRoom } from './save/saveState';
-import { ALL_FURNITURE_TYPES } from './core/furniture';
-import type { TestModeVariant, TestScenarioConfig } from './testScenarios';
-import type { GameState, RoomState, TenantActivity, TenantComplaint } from '../types';
+} from '../data/data.ts';
+import { ensureStoryProgress } from '../story/story.ts';
+import { createDefaultLaundryState, createDefaultUpgrades, createRoom } from './save/saveState.ts';
+import { ALL_FURNITURE_TYPES } from './core/furniture.ts';
+import type { TestModeVariant, TestScenarioConfig } from './testScenarios.ts';
+import type { GameState, RoomState, TenantActivity, TenantComplaint } from '../types.ts';
 
 export interface TestModeUnlockHost {
   readonly state: GameState;
@@ -23,8 +24,8 @@ export interface TestModeUnlockHost {
   toast(msg: string, tone?: 'ok' | 'warn' | 'danger'): void;
 }
 
-export type { TestModeVariant } from './testScenarios';
-export { TEST_SCENARIOS } from './testScenarios';
+export type { TestModeVariant } from './testScenarios.ts';
+export { TEST_SCENARIOS } from './testScenarios.ts';
 
 /** Lengkapi semua furnitur di satu kamar (untuk skenario penuh). */
 function furnishRoomComplete(room: RoomState): void {
@@ -33,7 +34,7 @@ function furnishRoomComplete(room: RoomState): void {
 }
 
 /** Isi kamar dengan penghuni demo (dipakai semua skenario "penuh"). */
-function fillRoomWithDemoTenant(host: TestModeUnlockHost, room: RoomState): void {
+export function fillRoomWithDemoTenant(host: Pick<TestModeUnlockHost, "state">, room: RoomState): void {
   if (room.tenant) return;
   const t = generateProspectiveTenant(true);
   const match = evaluateTenantRoomMatch(t, room);
@@ -41,7 +42,7 @@ function fillRoomWithDemoTenant(host: TestModeUnlockHost, room: RoomState): void
   t.matchScore = match.matchedCount;
   t.rentStatus = 'paid';
   t.missedPayments = 0;
-  t.nextBillDay = host.state.day + 30;
+  t.nextBillDay = nextContractBillDay(host.state.day, t.contractType);
   t.daysStayed = 3;
   t.activity = 'in_room';
   room.doorOpen = false;

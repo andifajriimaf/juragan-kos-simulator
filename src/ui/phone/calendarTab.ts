@@ -124,7 +124,11 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
   }
   const selDate = selectedCalDate;
 
-  // Map billing date (1..30) -> room entries due on that date
+  // Kalender hanya menampilkan bulan berjalan (30 hari). Tagihan yang jatuh tempo
+  // bulan depan (mis. kontrak 3 bulan/30 hari) tidak ditandai di bulan ini dulu
+  // supaya tidak terlihat seperti peringatan dini.
+  const monthStartDay = Math.floor((Math.max(1, st.day) - 1) / 30) * 30 + 1;
+  const monthEndDay = monthStartDay + 29;
   const lateLimit = ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays;
   const dueByDate = new Map<
     number,
@@ -141,16 +145,30 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
       status: string;
       remain: number;
       lateDays: number;
+      reminderSent: boolean;
+      reminderTooEarly: boolean;
     }[]
   >();
   st.rooms.forEach((r, roomIdx) => {
     if (!r.tenant) return;
     const t = r.tenant;
     const billDay = t.nextBillDay ?? st.day;
-    // Kalender memakai bulan 30 hari; tanggal tagih dipetakan ke tanggal bulan berjalan.
-    const d = ((billDay - 1) % 30) + 1;
+    const overdue = t.rentStatus === 'due' || t.rentStatus === 'late';
+    let d: number;
+    if (billDay < monthStartDay) {
+      // Tunggakan dari bulan lalu tetap tampil di tanggal hari ini agar tidak hilang.
+      if (!overdue) return;
+      d = cal.date;
+    } else if (billDay > monthEndDay) {
+      return;
+    } else {
+      d = billDay - monthStartDay + 1;
+    }
     const rent = t.agreedRent || computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme, getRoomBlock(r));
     const partialPaid = Math.max(0, t.partialRentPaid ?? 0);
+    const remain = billDay - st.day;
+    const reminderSent = t.rentStatus === 'paid' && t.lastScheduleReminderBillDay === billDay;
+    const reminderTooEarly = t.rentStatus === 'paid' && remain > 2;
     const arr = dueByDate.get(d) || [];
     arr.push({
       roomIdx,
@@ -162,8 +180,10 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
       periodShort: getContractPeriodShort(t.contractType),
       periodLabel: getContractPeriodLabel(t.contractType),
       status: t.rentStatus,
-      remain: billDay - st.day,
+      remain,
       lateDays: Math.max(1, t.missedPayments ?? 1),
+      reminderSent,
+      reminderTooEarly,
     });
     dueByDate.set(d, arr);
   });
@@ -262,7 +282,17 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
                     ? 'Jatuh tempo hari ini'
                     : `Jatuh tempo ${item.remain} hari lagi`
               } · ${item.periodLabel}</span>
-              <button type="button" class="cal-remind-btn" data-cal-remind="${item.roomIdx}">Ingatkan WA</button>
+              <button type="button" class="cal-remind-btn" data-cal-remind="${item.roomIdx}"${
+                item.reminderSent || item.reminderTooEarly
+                  ? ' disabled style="background:#cbd5e1;color:#475569;cursor:not-allowed;"'
+                  : ''
+              }>${
+                item.reminderSent
+                  ? '✓ Terkirim'
+                  : item.reminderTooEarly
+                    ? '📅 Pengingat H-2'
+                    : 'Ingatkan WA'
+              }</button>
             </div>
           </div>
         `

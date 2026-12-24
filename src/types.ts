@@ -192,7 +192,7 @@ export interface PendingRentNegotiation {
 export type RentContractType = 'monthly' | 'quarterly' | 'weekly';
 
 /** Target investasi akhir permainan yang opsional (berbiaya besar untuk kas berlebih). */
-export type LateGameInvestmentGoalId = 'reksa_kos' | 'dana_renovasi_megah';
+export type LateGameInvestmentGoalId = 'reksa_kos' | 'dana_renovasi_megah' | 'dana_abadi_koskita';
 
 /** P4-03: fokus target aktivitas harian pilihan pemain sesuai strategi. */
 export type DailyTaskFocusId = 'seimbang' | 'bersih' | 'sosial';
@@ -262,6 +262,8 @@ export interface TenantData {
   storyArcDone?: boolean;
   storyArcFailed?: boolean;
   storyArcOutcome?: string;
+  storyArcReconciled?: boolean;
+  storyArcFollowupSeen?: boolean;
   politePayDay?: number; // Hari janji bayar jika ditagih baik-baik / dikasih tempo
   partialRentPaid?: number; // Cicilan 50% yang sudah dibayar agar pelunasan hanya menagih sisa
   politeEvictOnMiss?: boolean; // Janji "bayar besok" tidak ditepati → dipersilakan keluar
@@ -275,6 +277,10 @@ export interface TenantData {
   referredByName?: string;
   /** #38 Tanggal ulang tahun penghuni (1..30 pada kalender RT 04). */
   birthdayDate?: number;
+  /** P4-30: loyalitas penghuni 0..100 (opsional agar save lama tetap kompatibel). */
+  loyalty?: number;
+  /** C-23: hari terakhir ngobrol & bantu tetangga kamar (maks. 1×/hari, opsional). */
+  lastInteractionDay?: number;
 }
 
 export interface RoomState {
@@ -416,8 +422,39 @@ export type EndgameGoalId =
   | 'legend_mewah_rooms'
   | 'legend_side_stories'
   | 'legend_hearts'
-  | 'legend_laundry_3000';
+  | 'legend_laundry_3000'
+  | 'legend_income_500'
+  | 'legend_tenants_100'
+  | 'legend_reputation_100'
+  | 'legend_accreditation_4'
+  | 'legend_branch_2'
+  | 'legend_service_30'
+  | 'legend_community_project';
 
+/** P4-39..P4-45: catatan random event & dunia (batas negatif harian, jeda perbaikan, keseimbangan positif/negatif). */
+export interface RandomEventTrackerState {
+  /** Hari pemilik angka `negativeCount` / `positiveCount` di bawah. */
+  day: number;
+  negativeCount: number;
+  positiveCount: number;
+  /** Hari terakhir WiFi rusak & hari pertama terlihat sudah diperbaiki (masa jeda P4-42). */
+  lastWifiBreakDay?: number;
+  lastWifiFixDay?: number;
+  /** Kamar yang lampunya terakhir putus karena event acak (deteksi perbaikan P4-42). */
+  brokenLampRoomId?: number;
+  lastLampBreakDay?: number;
+  lastLampFixDay?: number;
+  /** Riwayat hitungan event per hari (maks 14 hari) untuk evaluasi keseimbangan P4-43. */
+  history?: { day: number; positive: number; negative: number }[];
+}
+
+export interface AlumniEntry {
+  name: string; roomId: number; day: number; archetype: string;
+  relationship?: number; reason?: 'pindah_baik' | 'tidak_diketahui';
+}
+export interface DepartureEntry {
+  name: string; roomId: number; day: number; reason: string;
+}
 export interface StoryProgress {
   prologueSeen: boolean;
   claimedChapters: number[];
@@ -425,7 +462,20 @@ export interface StoryProgress {
   missionDoneLatch?: string[];
   /** P4-21/22: ID target akhir (setelah fasilitas lengkap & pasca level maksimal) yang sudah diklaim. */
   claimedEndgameGoals?: string[];
+  endgameService?: { day: number; streak: number; best: number };
+  /** P4-25: riwayat jenis drama terakhir agar drama yang sama tidak berulang dalam waktu dekat. */
+  recentDramaKinds?: { kind: string; day: number }[];
+  /** P4-30: catatan keputusan Juragan terhadap penghuni (efek jangka panjang loyalitas). */
+  tenantDecisionLog?: {
+    tenantName: string;
+    roomId: number;
+    kind: string;
+    day: number;
+    loyaltyDelta: number;
+  }[];
   completedSideStories: string[];
+  /** Pilihan cerita pribadi, untuk dialog lanjutan dan kenangan. */
+  sideStoryChoices?: Record<string, 'A' | 'B'>;
   complaintsResolvedCount: number;
   rentsCollectedCount: number;
   claimedAchievements?: string[];
@@ -438,6 +488,14 @@ export interface StoryProgress {
   lastComplaintDay?: number;
   /** Hari terakhir calon penghuni arc cerita sempat datang (maks 1×/hari). */
   namedArcProspectDay?: number;
+  /** 6.5.3: fasilitas yang reaksinya sudah dikirim ke penghuni (sekali per fasilitas). */
+  seenFacilityReactions?: string[];
+  /** 6.5.4: tanda kerusakan/kebersihan terakhir per kamar untuk mendeteksi keluhan & ucapan syukur. */
+  roomDefectSignatures?: Record<string, string>;
+  /** 6.5.4: hari terakhir reaksi penghuni per kunci (maks 1 WA per kamar/hari). */
+  tenantReactionDayByKey?: Record<string, number>;
+  /** 6.5.7: kalimat sapaan terakhir per penghuni agar tidak berulang. */
+  recentTenantLines?: Record<string, string[]>;
   rivalSomadStage?: number;
   buDewiEpisode?: number;
   kangUjangEpisode?: number;
@@ -452,6 +510,9 @@ export interface StoryProgress {
   spawnedNamedTenants?: NamedArcId[];
   lastDilemmaDay?: number;
   completedDilemmas?: string[];
+  recentDilemmas?: string[];
+  recentWeeklyEvents?: string[];
+  cheapRepairDueDay?: number;
   lastWeeklyEventDay?: number;
   seenWeeklyEvents?: string[];
   seenSeasonalFestivals?: string[];
@@ -460,10 +521,16 @@ export interface StoryProgress {
   kosMelatiDefeated?: boolean;
   endingSeen?: boolean;
   seenEndings?: string[];
+  /** Snapshot pada momen ending nyata, tidak berubah saat pemain melanjutkan. */
+  endingHistory?: { milestone: 'rival' | 'epilogue' | 'bankruptcy'; id: string; day: number; reputation: number; arcsDone: number; arcsFailed: number; sideStories: number; money: number }[];
   /** Snapshot nama penghuni per kamar untuk mendeteksi alumni yang pindah */
   tenantRoster?: Record<string, string>;
   /** Riwayat alumni kos (penghuni yang sudah pindah/keluar) */
-  alumni?: { name: string; roomId: number; day: number; archetype: string }[];
+  alumni?: AlumniEntry[];
+  /** Perpisahan yang bukan rekomendasi positif: tidak menambah jumlah alumni. */
+  departures?: DepartureEntry[];
+  /** Snapshot identitas dan hubungan penghuni untuk mendeteksi keluar dengan aman. */
+  tenantRosterDetails?: Record<string, { id: string; relationship: number; satisfaction: number }>;
   mbahDarmiRecipeUnlocked?: boolean;
   ucokCourierActive?: boolean;
   curfewAllowedForUcok?: boolean;
@@ -497,6 +564,10 @@ export interface StoryProgress {
   bestLaundryDayRevenue?: number;
   /** #43 Indeks musim terakhir yang sudah diterbitkan Koran RT 04-nya. */
   lastNewspaperSeasonIndex?: number;
+  /** P4-39..P4-45: catatan random event & dunia (opsional agar save lama tetap kompatibel). */
+  randomEvents?: RandomEventTrackerState;
+  /** B-14: hari terakhir kejadian acak kontekstual muncul (maks. 1×/hari, opsional). */
+  lastContextualEventDay?: number;
 }
 
 export interface RetentionState {
@@ -689,7 +760,12 @@ export interface GameState {
   day: number;
   timeOfDay: number; // 0..24 (starts 7.0)
   weather?: 'sunny' | 'rain' | 'snow';
-  branchCount?: number; // New Game+ Prestige branch multiplier (1 = Cabang 1, 2 = Cabang 2 +25% rent, etc.)
+  branchCount?: number; // Nomor cabang Prestige (mulai 1); tidak menambah tarif sewa otomatis.
+  runStats?: import("./game/core/lifetimeStats.ts").RunStats;
+  monthlyCare?: import("./game/core/monthlyGoals.ts").MonthlyCareProgress;
+  startScenario?: { id: 'standar' | 'renovasi' | 'utang' | 'komunitas'; seed: number };
+  prestigeScenario?: 'renovasi' | 'komunitas' | 'usaha';
+  prestigeHistory?: { branch: number; day: number; rating: number; revenue: number; tenants: number; endings: string[]; trophies: string[] }[];
   bannerInstalled?: boolean; // Spanduk "TERIMA KOS" di pagar depan (mempercepat calon penghuni di awal game)
   plantStock?: { bonsai: number; maple: number };
   /** Pesanan Toko Online HP (+15% ongkir) yang dikirim kurir dan tiba besok pagi (opsional demi kompatibilitas save lama). */
@@ -839,7 +915,7 @@ export type YardDecorId = 'motor_canopy' | 'gazebo_taman' | 'lonceng_angin' | 'j
 
 export interface SocialDramaState {
   id: string;
-  kind: 'musik_malam' | 'rebutan_kamar_mandi' | 'parkir_motor' | 'teras_berantakan' | 'jemuran_hilang' | 'masak_bareng';
+  kind: 'musik_malam' | 'rebutan_kamar_mandi' | 'parkir_motor' | 'teras_berantakan' | 'jemuran_hilang' | 'masak_bareng' | 'piring_numpuk' | 'antre_jemuran';
   title: string;
   desc: string;
   roomIndex: number;
@@ -876,7 +952,21 @@ export interface WeeklyChallengeState {
   rewardRating: number;
   rewardLabel: string;
   claimed: boolean;
+  /** B-18: true bila tantangan dipilih dinamis mengikuti kondisi kos (opsional). */
+  dynamic?: boolean;
+  /** B-18: alasan pemilihan dinamis (opsional, aman untuk save lama). */
+  dynamicReason?: string;
 }
+
+/** Toko Pasar Kampung RT 04 (kategori yang sama dengan Promo Harian Pasar). */
+export type MarketShopId =
+  | 'seed'
+  | 'fishing'
+  | 'furniture'
+  | 'electronics'
+  | 'sanitation'
+  | 'decor_material'
+  | 'pet';
 
 export interface InteractableInfo {
   id: string;
@@ -909,6 +999,7 @@ export interface InteractableInfo {
     | 'staff_npc'
     | 'rival_somad'
     | 'street_npc'
+    | 'market_shop_notice'
     | 'banner_kos'
     | 'adjacent_lot_sale'
     | 'future_lot_sale'
@@ -919,19 +1010,17 @@ export interface InteractableInfo {
     | 'zone_portal_market'
     | 'zone_portal_kos'
     | 'zone_portal_left_top'
-    | 'zone_portal_market_in'
+    | 'zone_portal_market_west'
     | 'street_end_locked'
     | 'left_lot_garden_plot'
     | 'left_lot_fishing_spot'
     | 'left_lot_shipping_bin'
     | 'left_lot_expansion_plot'
-    | 'market_seed_shop'
-    | 'market_fishing_shop'
-    | 'market_furniture_shop'
-    | 'market_electronics_shop'
-    | 'market_sanitation_shop'
-    | 'market_decor_material_shop'
-    | 'market_pet_shop';
+    | 'owner_room_entry'
+    | 'owner_room_exit'
+    | 'owner_room_bed'
+    | 'owner_room_desk'
+    | 'owner_room_switch';
   label: string;
   roomIndex?: number;
   trashId?: string;
@@ -943,4 +1032,6 @@ export interface InteractableInfo {
   expansionPlotId?: LeftLotExpansionPlotId;
   npcName?: string;
   npcRole?: string;
+  /** Toko Pasar RT 04 yang dijaga NPC penjual ini (pembelian lewat dialognya). */
+  marketShop?: MarketShopId;
 }

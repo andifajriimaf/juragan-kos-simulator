@@ -3,6 +3,8 @@
 
 import type { GameState, PlayerAppearance } from '../types.ts';
 import { sfx } from '../audio/index.ts';
+import { createScenarioState } from '../game/core/newRunScenario.ts';
+import { renderStartScenarioFields, readStartScenarioFields } from './startScenarioSelect.ts';
 import { createInitialState } from '../game/save/saveState.ts';
 import {
   DIFFICULTY_PRESETS,
@@ -41,6 +43,8 @@ export interface TitleScreenBindingsHost {
   worldSyncState(state: GameState): void;
   setSleepingWalk(value: boolean): void;
   setPakRtIntroLocked(value: boolean): void;
+  /** Kosongkan riwayat notifikasi HUD saat mulai run baru atau memuat slot. */
+  resetNotifications(): void;
 
   openCharacterCreator(
     appearance: PlayerAppearance,
@@ -52,11 +56,18 @@ export interface TitleScreenBindingsHost {
 }
 
 export function bindTitleScreenButtons(host: TitleScreenBindingsHost): void {
+  const scenarioBox = document.getElementById('title-start-scenario');
+  const scenarioFields = document.getElementById('title-start-scenario-fields');
+  if (scenarioBox) scenarioBox.classList.toggle('hidden', host.hasExistingSave);
+  if (scenarioFields && !host.hasExistingSave) scenarioFields.innerHTML = renderStartScenarioFields();
   document.getElementById('btn-play')!.addEventListener('click', () => {
     sfx.playClick();
     if (host.hasExistingSave) {
       host.enterGame();
     } else {
+      const scenario = readStartScenarioFields();
+      host.setState(createScenarioState(getDifficulty(host.state).id, scenario.choice, scenario.seed));
+      host.worldSyncState(host.state);
       host.lockLandscapeNow();
       host.elStartOverlay.classList.add('hidden');
       host.openCharacterCreator(
@@ -150,10 +161,12 @@ export function bindTitleScreenButtons(host: TitleScreenBindingsHost): void {
       host.setPakRtIntroLocked(false);
       host.setSleepingWalk(false);
       document.body.classList.remove('cutscene-locked');
+      host.resetNotifications();
       host.worldResetTransientActors();
       host.worldSetKosName(kosName);
       host.worldSyncState(freshState);
     },
+    resetNotifications: () => host.resetNotifications(),
     setKosName: (kosName) => host.worldSetKosName(kosName),
     setPlayerAppearance: (appearance) => host.worldSetPlayerAppearance(appearance),
     updateHUD: () => host.updateHUD(),

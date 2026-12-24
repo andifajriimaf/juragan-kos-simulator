@@ -1,3 +1,4 @@
+import { recordTenantDeparture } from '../../game/tenant/tenantDeparture.ts';
 import type { GameState, RoomState } from '../../types.ts';
 import { computeRoomRent, formatRp as formatRupiah } from '../../data/data.ts';
 import {
@@ -26,6 +27,11 @@ import { finalizeBillingCycleForTenant } from '../../game/economy/rentUpgrade.ts
 import { getRoomBlock } from '../../game/economy/roomRent.ts';
 import { getFrontOfRoomTrashCoords } from '../../game/save/saveState.ts';
 import { shouldWarnMoveOut } from '../../game/tenant/tenantRules.ts';
+import {
+  computeTenantLoyalty,
+  describeMoveOutReason,
+  loyaltyLateChanceMultiplier,
+} from '../../game/tenant/tenantLoyalty.ts';
 import { applyDailyYardPetHarmony } from '../../game/tenant/yardPetHarmony.ts';
 import { CHARACTER_ARCS } from '../../story/arcs.ts';
 import { getCurrentPlayerLevel, getRivalStats } from '../../story/story.ts';
@@ -149,6 +155,8 @@ function settleRoomRentDay(
 
   // Keputusan harian sewa dihitung modul murni `decideRentDay` (bisa dites), efeknya tetap di sini.
   const dayReachesBill = t.rentStatus !== 'late' && typeof t.nextBillDay === 'number' && st.day >= t.nextBillDay;
+  // P4-29: penghuni yang loyal lebih jarang telat bayar (0.6×–1.15× dari peluang dasarnya).
+  const loyaltyMult = loyaltyLateChanceMultiplier(computeTenantLoyalty(st, r.id, t));
   const rentDay = decideRentDay({
     day: st.day,
     rentStatus: t.rentStatus,
@@ -158,7 +166,8 @@ function settleRoomRentDay(
     nextBillDay: t.nextBillDay,
     // Undian hanya diambil saat tagihan benar-benar jatuh tempo, supaya urutan acak tidak bergeser.
     isLateRoll: dayReachesBill
-      ? Math.random() < scaleLateChance(effectiveLateChance(t.trait, t.lateChance, disciplineActive), difficulty)
+      ? Math.random() <
+        scaleLateChance(effectiveLateChance(t.trait, t.lateChance, disciplineActive) * loyaltyMult, difficulty)
       : false,
   });
 
@@ -170,16 +179,17 @@ function settleRoomRentDay(
       st.totalEarned += deposit;
       host.logBankTx(`Deposit Penghuni Keluar Kamar ${r.id} (${t.name})`, deposit, 'sewa');
     }
-    events.push(
-      `🚪 ${t.name} (Kamar ${r.id}) dipersilakan keluar karena tidak menepati janji bayar besoknya. Deposit +${formatRupiah(deposit)} jadi pengaman.`
-    );
+    // P4-28: teks perpisahan mengikuti alasan pindah yang sebenarnya.
+    const leaveTexts = describeMoveOutReason('janji_dilanggar', t.name, r.id);
+    const depositNote = deposit > 0 ? ` Deposit ${formatRupiah(deposit)} jadi pengaman.` : '';
+    events.push(`${leaveTexts.icon} ${leaveTexts.eventText}${depositNote}`);
     // Kabari juga lewat WA, jangan cuma di ringkasan pagi, biar Juragan tahu kamar kosong.
-    host.pushWaSimple(
-      rIdx,
-      'Maaf Juragan, saya belum bisa bayar sampai besok. Saya pamit keluar dulu ya. Terima kasih selama ini 🙏',
-      { name: t.name, role: t.archetypeLabel || 'Anak Kos' }
-    );
+    host.pushWaSimple(rIdx, leaveTexts.waText, {
+      name: t.name,
+      role: t.archetypeLabel || 'Anak Kos',
+    });
     // Sama seperti diusir: yang keluar karena nunggak BUKAN alumni yang merekomendasikan kos.
+    recordTenantDeparture(st, r, 'janji_dilanggar');
     if (sp.tenantRoster) delete sp.tenantRoster[String(r.id)];
     r.tenant = null;
     return;
@@ -209,12 +219,13 @@ function settleRoomRentDay(
     t.graceBonusEligible = false;
     const cycleRes = finalizeBillingCycleForTenant(st, rIdx);
     if (cycleRes.movedOut) {
-      events.push(`👋 ${cycleRes.tenantName} (Kamar ${r.id}) pamit pindah sopan setelah siklus tagihannya lunas.`);
-      host.pushWaSimple(
-        rIdx,
-        'Terima kasih Juragan, sewa siklus terakhir sudah lunas. Saya pamit pindah hari ini ya, semoga kosnya makin ramai 🙏',
-        { name: cycleRes.tenantName, role: t.archetypeLabel || 'Anak Kos' }
-      );
+      // P4-28: alasan pindah "menolak kenaikan tarif" punya teks sendiri.
+      const leaveTexts = describeMoveOutReason('tarif_naik', cycleRes.tenantName, r.id);
+      events.push(`${leaveTexts.icon} ${leaveTexts.eventText}`);
+      host.pushWaSimple(rIdx, leaveTexts.waText, {
+        name: cycleRes.tenantName,
+        role: t.archetypeLabel || 'Anak Kos',
+      });
       return;
     } else if (cycleRes.promotedRent) {
       events.push(`📈 Tarif baru Kamar ${r.id} (${cycleRes.tenantName}) mulai aktif: ${formatRupiah(cycleRes.promotedRent)}/${getContractPeriodText(t.contractType)}.`);
@@ -230,15 +241,13 @@ function settleRoomRentDay(
       st.totalEarned += deposit;
       host.logBankTx(`Deposit Penghuni Kabur Kamar ${r.id} (${t.name})`, deposit, 'sewa');
     }
-    events.push(
-      `🏃 ${t.name} (Kamar ${r.id}) KABUR diam-diam setelah nunggak ${ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays} hari! Deposit +${formatRupiah(deposit)} jadi pengaman.`
-    );
+    // P4-28: teks "kabur karena nunggak" konsisten dengan alasannya.
+    const leaveTexts = describeMoveOutReason('nunggak', t.name, r.id);
+    const depositNote = deposit > 0 ? ` Deposit ${formatRupiah(deposit)} jadi pengaman.` : '';
+    events.push(`${leaveTexts.icon} ${leaveTexts.eventText}${depositNote}`);
     // Pesan perpisahan di WA supaya kaburnya kelihatan di HP, bukan cuma di ringkasan pagi.
-    host.pushWaSimple(
-      rIdx,
-      'Juragan, maaf banget saya harus pergi diam-diam. Tunggakan belum bisa saya bayar 🙏',
-      { name: t.name, role: t.archetypeLabel || 'Anak Kos' }
-    );
+    host.pushWaSimple(rIdx, leaveTexts.waText, { name: t.name, role: t.archetypeLabel || 'Anak Kos' });
+    recordTenantDeparture(st, r, 'nunggak');
     // Kabur tanpa bayar juga bukan alumni: jangan sampai dapat bonus +0,05★ rekomendasi.
     if (sp.tenantRoster) delete sp.tenantRoster[String(r.id)];
     r.tenant = null;

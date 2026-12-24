@@ -9,6 +9,7 @@ import type {
   GardenCropId,
   GlobalUpgradeType,
   KosThemeId,
+  MarketShopId,
   YardDecorId,
 } from '../../types.ts';
 import {
@@ -78,6 +79,8 @@ import {
   formatPaybackCompact,
   FULL_OCCUPANCY_NOTE,
 } from '../../game/economy/renovationPayback.ts';
+import { getMarketShopStatus } from '../../game/sideZone/marketHours.ts';
+import { openMarketShopClosedModal } from './marketShopClosedModal.ts';
 
 export type MarketBankTxCategory = 'sewa' | 'perbaikan' | 'usaha' | 'belanja' | 'lainnya';
 
@@ -1013,4 +1016,36 @@ export function openMarketPetShopModal(host: MarketShopModalHost): void {
     });
   });
   document.getElementById('btn-market-cat-close')?.addEventListener('click', () => host.closeModal());
+}
+
+/** Buka dagangan ruko Pasar RT 04 sesuai penjual yang sedang diajak ngobrol. */
+export function openMarketShopModalByKind(host: MarketShopModalHost, shop: MarketShopId): void {
+  // Di luar jam buka, penjaga toko sudah pulang & ruko menampilkan kartu info tutup.
+  if (getMarketShopStatus(shop, host.currentState().timeOfDay) !== 'open') {
+    openMarketShopClosedModal(host, shop);
+    return;
+  }
+  switch (shop) {
+    case 'seed':
+      openMarketSeedShopModal(host);
+      break;
+    case 'fishing':
+      openMarketFishingShopModal(host);
+      break;
+    case 'furniture':
+      openMarketFurnitureShopModal(host);
+      break;
+    case 'electronics':
+      openMarketElectronicsShopModal(host);
+      break;
+    case 'sanitation':
+      openMarketSanitationShopModal(host);
+      break;
+    case 'decor_material':
+      openMarketDecorMaterialShopModal(host);
+      break;
+    case 'pet':
+      openMarketPetShopModal(host);
+      break;
+  }
 }

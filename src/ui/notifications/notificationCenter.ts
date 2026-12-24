@@ -2,6 +2,9 @@
 // riwayat yang bisa dibuka ulang. Murni (tanpa DOM/Three.js) & nol alokasi di
 // loop render: `tickNotificationCenter` mengisi array output yang dipakai ulang.
 
+import type { NotificationAction } from './notificationActions.ts';
+import { classifyNotificationAction } from './notificationActions.ts';
+
 export type NotificationLevel = 'sukses' | 'info' | 'peringatan' | 'mendesak' | 'kritis' | 'pencapaian';
 
 export interface NotificationEntry {
@@ -14,6 +17,8 @@ export interface NotificationEntry {
   incomeLabel?: string;
   incomeCount?: number;
   incomeTotal?: number;
+  /** D-32: tindakan terkait (aplikasi HP tujuan) untuk notifikasi penting. */
+  action?: NotificationAction;
 }
 
 export interface NotificationCenter {
@@ -53,6 +58,18 @@ export function createNotificationCenter(): NotificationCenter {
   };
 }
 
+/** Kosongkan antrean, aktif, & riwayat notifikasi saat mulai run baru atau memuat save lain. */
+export function resetNotificationCenter(center: NotificationCenter): void {
+  center.nextId = 1;
+  center.queue.length = 0;
+  center.active.length = 0;
+  center.history.length = 0;
+  center.lastMsg = '';
+  center.lastMsgAt = -1e9;
+  center.lastShownAt = -1e9;
+  center.lastIncomeAt = -1e9;
+}
+
 function rememberHistory(center: NotificationCenter, entry: NotificationEntry): void {
   center.history.unshift(entry);
   while (center.history.length > HISTORY_LIMIT) center.history.pop();
@@ -63,18 +80,25 @@ export function pushNotification(
   center: NotificationCenter,
   level: NotificationLevel,
   message: string,
-  nowMs: number
+  nowMs: number,
+  dedupe = true
 ): NotificationEntry | null {
   if (!message) return null;
-  if (message === center.lastMsg && nowMs - center.lastMsgAt < DEDUPE_WINDOW_MS) return null;
+  // Compare across interleaved messages; never suppress a severity escalation.
+  if (dedupe && center.history.some(e =>
+    e.level === level && e.message === message &&
+    nowMs >= e.atMs && nowMs - e.atMs < DEDUPE_WINDOW_MS
+  )) return null;
   center.lastMsg = message;
   center.lastMsgAt = nowMs;
+  const action = classifyNotificationAction(level, message);
   const entry: NotificationEntry = {
     id: center.nextId++,
     level,
     message,
     atMs: nowMs,
     shownAtMs: 0,
+    ...(action ? { action } : {}),
   };
   center.queue.push(entry);
   rememberHistory(center, entry);
@@ -105,7 +129,7 @@ export function pushIncomeNotification(
       return e;
     }
   }
-  const entry = pushNotification(center, 'sukses', `${incomeLabel} masuk +${formatMoney(amount)}`, nowMs);
+  const entry = pushNotification(center, 'sukses', `${incomeLabel} masuk +${formatMoney(amount)}`, nowMs, false);
   if (!entry) return null;
   entry.incomeLabel = incomeLabel;
   entry.incomeCount = 1;

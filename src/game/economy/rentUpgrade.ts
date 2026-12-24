@@ -1,3 +1,4 @@
+import { recordTenantDeparture } from '../tenant/tenantDeparture.ts';
 import type {
   FurnitureType,
   GameState,
@@ -17,6 +18,7 @@ import {
 } from './roomRent.ts';
 import { syncPhoneBadgeSeen } from '../core/phoneBadge.ts';
 import { getAccreditationRentCapBonus } from '../core/accreditation.ts';
+import { recordTenantDecision } from '../tenant/tenantLoyalty.ts';
 
 export interface RentUpgradeOptions {
   furnitureId?: FurnitureType;
@@ -460,6 +462,8 @@ export function resolveRentNegotiation(
     tenant.rentNegotiation = null;
     tenant.moveOutOnCycleEnd = false;
     adjustSatisfactionClamped(tenant, 6);
+    // P4-30: menuruti tawaran penghuni membangun loyalitas jangka panjang.
+    recordTenantDecision(st, room.id, tenant, 'turunkan_tarif');
     pushFollowUp(
       `Boleh, khusus buat ${tenant.name} saya kasih ${formatRp(nego.offerRent)}/${periodText} mulai tagihan depan ya 👍`,
       `Asik makasih banget Juragan baik hati! Deal ${formatRp(nego.offerRent)} mulai tagihan depan ya 😊🙏`
@@ -558,6 +562,8 @@ export function resolveRentNegotiation(
     tenant.rentNegotiation = null;
     tenant.moveOutOnCycleEnd = true;
     adjustSatisfactionClamped(tenant, -8);
+    // P4-30: tetap menagih harga penuh sampai penghuni memilih pergi → loyalitas turun.
+    recordTenantDecision(st, room.id, tenant, 'naikkan_tarif');
     pushFollowUp(
       `Maaf ya ${tenant.name}, tarif Kamar ${room.id} sudah fix di ${formatRp(nego.proposedRent)}/${periodText} mulai tagihan depan.`,
       `Waduh berat banget buat kantong saya Juragan 😅 Saya lanjut sampai siklus tagihan ini selesai dulu, habis itu saya pamit pindah ya. Makasih selama ini 🙏`
@@ -575,6 +581,8 @@ export function resolveRentNegotiation(
   tenant.rentNegotiation = null;
   tenant.moveOutOnCycleEnd = false;
   adjustSatisfactionClamped(tenant, -8);
+  // P4-30: penghuni tetap setuju walau berat — catat sebagai kenaikan tarif.
+  recordTenantDecision(st, room.id, tenant, 'naikkan_tarif');
   pushFollowUp(
     `Maaf ya ${tenant.name}, tarif Kamar ${room.id} tetap ${formatRp(nego.proposedRent)}/${periodText} mulai tagihan depan.`,
     `Baik Juragan, agak berat sih tapi kamarnya memang makin nyaman. Saya coba usahakan ${formatRp(nego.proposedRent)} mulai tagihan depan ya.`
@@ -667,6 +675,7 @@ export function finalizeBillingCycleForTenant(
   // Siklus berjalan sudah lunas → reset catatan cicilan agar tidak mengurangi tagihan siklus berikutnya.
   tenant.partialRentPaid = 0;
   if (tenant.moveOutOnCycleEnd) {
+    recordTenantDeparture(st, room, 'tarif_naik');
     room.tenant = null;
     if (st.story?.tenantRoster) {
       delete st.story.tenantRoster[String(room.id)];
@@ -680,4 +689,10 @@ export function finalizeBillingCycleForTenant(
     return { movedOut: false, tenantName, promotedRent: tenant.agreedRent };
   }
   return { movedOut: false, tenantName, promotedRent: null };
+}
+
+/** Selesaikan dulu tagihan lama jika tarif berubah, ada cicilan, atau penghuni akan pindah. */
+export function canRenewQuarterly(t: TenantData): boolean {
+  return t.rentStatus === 'due' && t.contractType !== 'quarterly' && !t.moveOutOnCycleEnd &&
+    (t.pendingRent ?? 0) <= 0 && (t.partialRentPaid ?? 0) <= 0;
 }

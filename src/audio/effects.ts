@@ -1,6 +1,19 @@
 import type { AudioCore, FootstepSurface } from './core.ts';
 import { triggerHaptic } from '../ui/settings/touchControlsPref.ts';
 
+/** Tingkat notifikasi antrean yang punya bunyi sendiri (susunan sama dengan NotificationLevel di UI). */
+export type NotificationSfxLevel = 'sukses' | 'info' | 'peringatan' | 'mendesak' | 'kritis' | 'pencapaian';
+
+/** Jarak minimum antar bunyi notifikasi per tingkat supaya beberapa toast beruntun tidak menumpuk. */
+const NOTIF_SFX_COOLDOWN_MS: Readonly<Record<NotificationSfxLevel, number>> = {
+  sukses: 700,
+  info: 700,
+  peringatan: 1500,
+  mendesak: 1500,
+  kritis: 0,
+  pencapaian: 2000,
+};
+
 /** Profil suara guntur prosedural berdasarkan jarak kilat (0 = dekat, 1 = jauh). */
 export interface ThunderProfile {
   delay: number;
@@ -35,6 +48,7 @@ export function buildThunderProfile(distance: number, pan = 0): ThunderProfile {
 /** One-shot gameplay sound effects. */
 export class SoundEffects {
   protected readonly core: AudioCore;
+  private readonly lastNotifSfxAt: Partial<Record<NotificationSfxLevel, number>> = {};
 
   constructor(core: AudioCore) {
     this.core = core;
@@ -177,6 +191,46 @@ export class SoundEffects {
     triggerHaptic('warn');
     this.core.tone(520, 0.12, 'sine', 0.1, 0);
     this.core.tone(390, 0.18, 'sine', 0.1, 0.13);
+  }
+
+  /**
+   * Bunyi singkat untuk notifikasi antrean sesuai tingkatnya: pop lembut (sukses/info),
+   * dua nada turun (peringatan/mendesak), tiga nada rendah (kritis), dan fanfare pendek
+   * (pencapaian). Cooldown per tingkat mencegah bunyi bertumpuk saat beberapa notifikasi
+   * masuk beruntun.
+   */
+  playNotification(level: NotificationSfxLevel = 'info') {
+    if (this.core.settings.muted) return;
+    const now = Date.now();
+    const cooldown = NOTIF_SFX_COOLDOWN_MS[level] ?? 700;
+    if (cooldown > 0 && now - (this.lastNotifSfxAt[level] ?? 0) < cooldown) return;
+    this.lastNotifSfxAt[level] = now;
+
+    if (level === 'kritis') {
+      for (let i = 0; i < 3; i++) {
+        this.core.tone(392, 0.12, 'triangle', 0.12, i * 0.16, 330, false, 900, 'sfx', 0, 0.004, false);
+      }
+      return;
+    }
+    if (level === 'mendesak' || level === 'peringatan') {
+      const v = level === 'mendesak' ? 0.11 : 0.095;
+      this.core.tone(520, 0.1, 'sine', v, 0, undefined, false, 2000, 'sfx', -0.05, 0.004, true);
+      this.core.tone(392, 0.16, 'sine', v, 0.1, undefined, false, 1700, 'sfx', 0.05, 0.004, true);
+      return;
+    }
+    if (level === 'pencapaian') {
+      const notes = [659.25, 783.99, 1046.5];
+      for (let i = 0; i < notes.length; i++) {
+        const last = i === notes.length - 1;
+        this.core.tone(notes[i], last ? 0.3 : 0.14, 'sine', 0.1, i * 0.08, undefined, false, 3400, 'sfx', -0.12 + i * 0.12, 0.006, true);
+      }
+      return;
+    }
+    // Sukses & info: pop marimba lembut; info sedikit lebih rendah & lirih.
+    const base = level === 'sukses' ? 880 : 740;
+    const vol = level === 'sukses' ? 0.085 : 0.07;
+    this.core.tone(base, 0.09, 'sine', vol, 0, base * 1.18, false, 2800, 'sfx', -0.04, 0.004, true);
+    this.core.tone(base * 1.5, 0.16, 'triangle', vol * 0.8, 0.06, undefined, false, 3200, 'sfx', 0.06, 0.004, true);
   }
 
   /** Ceria arpeggio naik (C-E-G-B-C) ala Harvest Moon untuk perayaan / event / naik level. */

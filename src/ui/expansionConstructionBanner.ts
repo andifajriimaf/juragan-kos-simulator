@@ -6,11 +6,17 @@ import { sfx } from '../audio/index';
 import { escapeHtml } from './html';
 import { CONSTRUCTION_DURATION_SEC, type ConstructionKind } from '../world/constructionAnimation';
 import { beginHudActivity, endHudActivity } from './hud/activityProgress';
+import { isActionJuiceReducedMotion } from './hud/actionJuice';
+
+let buildBannerSeq = 0;
 
 /** Bagian JuraganKosGame yang dipakai animasi konstruksi ekspansi. */
 export interface ExpansionConstructionHost {
   readonly world: {
-    playConstructionAnimation(kind: ConstructionKind): {
+    playConstructionAnimation(
+      kind: ConstructionKind,
+      durationSec?: number
+    ): {
       targetX: number;
       targetY: number;
       targetZ: number;
@@ -39,21 +45,28 @@ export function triggerExpansionConstructionFx(
   label: string,
   durationSec: number = CONSTRUCTION_DURATION_SEC
 ): void {
-  const focus = host.world.playConstructionAnimation(kind);
-  host.controls.startCinematicOrbit(
-    focus.targetX,
-    focus.targetY,
-    focus.targetZ,
-    focus.radius,
-    focus.height,
-    durationSec,
-  );
+  const reduced = isActionJuiceReducedMotion();
+  const effectiveDuration = reduced ? 0.25 : durationSec;
+  const focus = host.world.playConstructionAnimation(kind, effectiveDuration);
+  if (!reduced) {
+    host.controls.startCinematicOrbit(
+      focus.targetX,
+      focus.targetY,
+      focus.targetZ,
+      focus.radius,
+      focus.height,
+      effectiveDuration,
+    );
+  }
   sfx.playRepair();
 
   // Floating construction progress banner on HUD with optional Skip button
-  document.getElementById('hud-build-progress')?.remove();
+  document.querySelectorAll('.hud-build-progress').forEach((el) => el.remove());
+  const bannerId = `hud-build-progress-${++buildBannerSeq}`;
+  const skipId = `btn-skip-construction-${buildBannerSeq}`;
+  const fillId = `hud-build-fill-${buildBannerSeq}`;
   const banner = document.createElement('div');
-  banner.id = 'hud-build-progress';
+  banner.id = bannerId;
   banner.className = 'hud-build-progress';
   const actionVerb =
     kind === 'cat_bangunan'
@@ -68,18 +81,22 @@ export function triggerExpansionConstructionFx(
   banner.innerHTML = `
       <div class="hud-build-head">
         <div class="hud-build-title">🏗️ ${actionVerb} ${escapeHtml(label)}...</div>
-        <button type="button" class="hud-build-skip" id="btn-skip-construction">Lewati</button>
+        <button type="button" class="hud-build-skip" id="${skipId}">Lewati</button>
       </div>
-      <div class="hud-build-track"><div class="hud-build-fill" id="hud-build-fill"></div></div>
+      <div class="hud-build-track"><div class="hud-build-fill" id="${fillId}"></div></div>
     `;
   document.body.appendChild(banner);
+  const fill = document.getElementById(fillId);
   // Bar progres kecil di HUD: nama aktivitas + sisa waktu (hilang saat selesai/dilewati).
-  beginHudActivity(`🏗️ ${actionVerb} ${label}`, durationSec);
+  beginHudActivity(`🏗️ ${actionVerb} ${label}`, effectiveDuration);
 
   let finished = false;
+  let rafId = 0;
   const startAt = performance.now();
-  const durationMs = durationSec * 1000;
-  const hammerDelays = [400, 1250, 2150, 3050, 3950, 4650].filter((ms) => ms < durationMs - 300);
+  const durationMs = effectiveDuration * 1000;
+  const hammerDelays = reduced
+    ? []
+    : [400, 1250, 2150, 3050, 3950, 4650].filter((ms) => ms < durationMs - 300);
   const timers: number[] = [];
   for (const ms of hammerDelays) {
     timers.push(window.setTimeout(() => {
@@ -90,10 +107,11 @@ export function triggerExpansionConstructionFx(
   const finishConstruction = (skipped: boolean) => {
     if (finished) return;
     finished = true;
+    if (rafId) window.cancelAnimationFrame(rafId);
     endHudActivity();
     for (const tid of timers) window.clearTimeout(tid);
     banner.remove();
-    if (skipped) {
+    if (skipped || reduced) {
       host.world.cancelConstructionAnimation();
       host.controls.stopCinematicOrbit();
     }
@@ -121,7 +139,7 @@ export function triggerExpansionConstructionFx(
     }
   };
 
-  document.getElementById('btn-skip-construction')?.addEventListener('click', () => {
+  document.getElementById(skipId)?.addEventListener('click', () => {
     sfx.playClick();
     finishConstruction(true);
   });
@@ -129,13 +147,12 @@ export function triggerExpansionConstructionFx(
   const tickBar = () => {
     if (finished) return;
     const pct = Math.min(100, Math.round(((performance.now() - startAt) / durationMs) * 100));
-    const fill = document.getElementById('hud-build-fill');
     if (fill) fill.style.width = `${pct}%`;
     if (pct < 100) {
-      window.requestAnimationFrame(tickBar);
+      rafId = window.requestAnimationFrame(tickBar);
     } else {
       finishConstruction(false);
     }
   };
-  window.requestAnimationFrame(tickBar);
+  rafId = window.requestAnimationFrame(tickBar);
 }

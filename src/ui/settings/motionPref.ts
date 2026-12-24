@@ -48,3 +48,18 @@ export function applyReducedMotionToBody(
   if (reduced) target.add('reduce-motion');
   else target.remove('reduce-motion');
 }
+
+/** Cek langsung preferensi kurang-animasi (body, OS, & setelan) untuk UI maupun FX 3D. */
+export function isReducedMotionActive(storage?: Pick<Storage, 'getItem'>): boolean {
+  const bodyReduced =
+    typeof document !== 'undefined' && Boolean(document.body?.classList.contains('reduce-motion'));
+  const osReduced =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Tanpa argumen (dipanggil efek 3D), baca preferensi tersimpan langsung agar tidak
+  // bergantung pada class body yang mungkin belum terpasang.
+  const store =
+    storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined);
+  return bodyReduced || resolveReducedMotion(getMotionPreference(store), osReduced);
+}

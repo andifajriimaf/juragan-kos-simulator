@@ -1,26 +1,23 @@
 // Retensi D1–D7: Daily Login Streak (7 hari) & Offline Income (kap 8 jam).
 // Pure logic tanpa DOM/Three.js, 100% backward-compatible dengan save lama.
 
-import type { GameState, RetentionState } from '../../types.ts';
+import type { GameState, RetentionState, TenantData } from '../../types.ts';
 import { createDefaultRiskState } from '../save/saveState.ts';
 import { applyRatingDelta } from '../../data/economyConfig.ts';
+import {
+  buildScaledLoginRewardTier,
+  type DailyLoginRewardTier,
+} from './loginRewardScaling.ts';
+
+export { buildScaledLoginRewardTier, getLoginRewardProgressMultiplier } from './loginRewardScaling.ts';
+export type { DailyLoginRewardTier } from './loginRewardScaling.ts';
 
 export const OFFLINE_MIN_MINUTES = 30;
 export const OFFLINE_MAX_HOURS = 8;
 export const OFFLINE_PER_OCCUPIED_ROOM_PER_HOUR = 12_000;
-export const OFFLINE_WARUNG_PER_HOUR = 15_000;
 export const OFFLINE_LAUNDRY_PER_HOUR = 18_000;
-
-export interface DailyLoginRewardTier {
-  readonly day: 1 | 2 | 3 | 4 | 5 | 6 | 7;
-  readonly label: string;
-  readonly money: number;
-  readonly reputationDelta: number;
-  readonly ratingDelta: number;
-  readonly warungSupplies: number;
-  readonly laundrySupplies: number;
-  readonly summary: string;
-}
+/** P4-48: penghuni yang sedang menunggak hanya memberi 50% tarif offline kamarnya. */
+export const OFFLINE_LATE_TENANT_RATE_FACTOR = 0.5;
 
 export const DAILY_LOGIN_REWARDS: readonly DailyLoginRewardTier[] = [
   {
@@ -107,9 +104,71 @@ export interface OfflineIncomePreview {
   elapsedMinutes: number;
   cappedHours: number;
   occupiedRooms: number;
-  hasWarung: boolean;
+  /** Kamar terisi yang penghuninya bayar lancar (tarif penuh). */
+  regularRooms: number;
+  /** Kamar terisi yang penghuninya sedang menunggak (tarif 50%). */
+  lateRooms: number;
   hasLaundry: boolean;
+  /** Tarif offline per jam setelah memperhitungkan kamar menunggak & Laundry. */
+  hourlyRate: number;
   amount: number;
+}
+
+export interface OfflineHourlyBreakdown {
+  readonly occupiedRooms: number;
+  readonly regularRooms: number;
+  readonly lateRooms: number;
+  readonly hasLaundry: boolean;
+  readonly regularRoomRate: number;
+  readonly lateRoomRate: number;
+  readonly laundryRate: number;
+  readonly totalRate: number;
+}
+
+/** P4-48: penghuni dianggap menunggak bila telat bayar atau punya tunggakan sebelumnya. */
+export function isTenantInArrears(tenant: Pick<TenantData, 'rentStatus' | 'missedPayments'>): boolean {
+  return tenant.rentStatus === 'late' || tenant.missedPayments > 0;
+}
+
+/**
+ * P4-46..P4-49/P4-54: rincian tarif offline per jam.
+ * - Kamar terisi lancar: Rp 12.000/jam/kamar.
+ * - Kamar menunggak: 50% tarif kamar.
+ * - Laundry aktif: Rp 18.000/jam.
+ * - Warung Pecel sudah dinonaktifkan → tidak ada tarif offline warung.
+ */
+export function computeOfflineHourlyBreakdown(
+  state: Pick<GameState, 'rooms' | 'sideBusiness'>
+): OfflineHourlyBreakdown {
+  let regularRooms = 0;
+  let lateRooms = 0;
+  for (let i = 0; i < state.rooms.length; i++) {
+    const tenant = state.rooms[i].tenant;
+    if (!tenant) continue;
+    if (isTenantInArrears(tenant)) lateRooms += 1;
+    else regularRooms += 1;
+  }
+  const regularRoomRate = regularRooms * OFFLINE_PER_OCCUPIED_ROOM_PER_HOUR;
+  const lateRoomRate = Math.round(
+    lateRooms * OFFLINE_PER_OCCUPIED_ROOM_PER_HOUR * OFFLINE_LATE_TENANT_RATE_FACTOR
+  );
+  const hasLaundry = state.sideBusiness === 'laundry';
+  const laundryRate = hasLaundry ? OFFLINE_LAUNDRY_PER_HOUR : 0;
+  return {
+    occupiedRooms: regularRooms + lateRooms,
+    regularRooms,
+    lateRooms,
+    hasLaundry,
+    regularRoomRate,
+    lateRoomRate,
+    laundryRate,
+    totalRate: regularRoomRate + lateRoomRate + laundryRate,
+  };
+}
+
+function scaledTierFor(state: GameState, tierDay: number): DailyLoginRewardTier {
+  const base = DAILY_LOGIN_REWARDS[Math.max(0, Math.min(DAILY_LOGIN_REWARDS.length - 1, tierDay - 1))];
+  return buildScaledLoginRewardTier(base, state);
 }
 
 /** Format tanggal lokal YYYY-MM-DD dari timestamp ms. */
@@ -162,7 +221,7 @@ export function checkDailyLoginReward(state: GameState, nowMs = Date.now()): Dai
       canClaim: false,
       todayKey,
       nextStreak: activeDay,
-      tier: DAILY_LOGIN_REWARDS[activeDay - 1],
+      tier: scaledTierFor(state, activeDay),
     };
   }
 
@@ -178,7 +237,7 @@ export function checkDailyLoginReward(state: GameState, nowMs = Date.now()): Dai
         canClaim: false,
         todayKey,
         nextStreak: activeDay,
-        tier: DAILY_LOGIN_REWARDS[activeDay - 1],
+        tier: scaledTierFor(state, activeDay),
       };
     }
   }
@@ -187,7 +246,7 @@ export function checkDailyLoginReward(state: GameState, nowMs = Date.now()): Dai
     canClaim: true,
     todayKey,
     nextStreak,
-    tier: DAILY_LOGIN_REWARDS[nextStreak - 1],
+    tier: scaledTierFor(state, nextStreak),
   };
 }
 
@@ -231,17 +290,12 @@ export function claimDailyLoginReward(
 
 /**
  * Hitung pendapatan pasif ringan saat pemain offline ≥30 menit (maksimal kap 8 jam),
- * berdasarkan jumlah kamar terisi & usaha sampingan aktif.
+ * berdasarkan kamar terisi (menunggak ×50%) & Laundry aktif. Warung Pecel sudah nonaktif.
  */
 export function computeOfflineIncome(state: GameState, nowMs = Date.now()): OfflineIncomePreview {
   const lastSeen = state.retention?.lastSeenTimestamp;
-  const occupiedRooms = state.rooms.filter((r) => Boolean(r.tenant)).length;
-  const hasWarung = false;
-  const hasLaundry = state.sideBusiness === 'laundry';
-  const hourlyRate =
-    occupiedRooms * OFFLINE_PER_OCCUPIED_ROOM_PER_HOUR +
-    (hasWarung ? OFFLINE_WARUNG_PER_HOUR : 0) +
-    (hasLaundry ? OFFLINE_LAUNDRY_PER_HOUR : 0);
+  const bd = computeOfflineHourlyBreakdown(state);
+  const hourlyRate = bd.totalRate;
 
   if (
     !lastSeen ||
@@ -254,9 +308,11 @@ export function computeOfflineIncome(state: GameState, nowMs = Date.now()): Offl
       eligible: false,
       elapsedMinutes: 0,
       cappedHours: 0,
-      occupiedRooms,
-      hasWarung,
-      hasLaundry,
+      occupiedRooms: bd.occupiedRooms,
+      regularRooms: bd.regularRooms,
+      lateRooms: bd.lateRooms,
+      hasLaundry: bd.hasLaundry,
+      hourlyRate,
       amount: 0,
     };
   }
@@ -267,9 +323,11 @@ export function computeOfflineIncome(state: GameState, nowMs = Date.now()): Offl
       eligible: false,
       elapsedMinutes,
       cappedHours: 0,
-      occupiedRooms,
-      hasWarung,
-      hasLaundry,
+      occupiedRooms: bd.occupiedRooms,
+      regularRooms: bd.regularRooms,
+      lateRooms: bd.lateRooms,
+      hasLaundry: bd.hasLaundry,
+      hourlyRate,
       amount: 0,
     };
   }
@@ -280,9 +338,11 @@ export function computeOfflineIncome(state: GameState, nowMs = Date.now()): Offl
     eligible: rawAmount > 0,
     elapsedMinutes,
     cappedHours: Math.round(cappedHours * 10) / 10,
-    occupiedRooms,
-    hasWarung,
-    hasLaundry,
+    occupiedRooms: bd.occupiedRooms,
+    regularRooms: bd.regularRooms,
+    lateRooms: bd.lateRooms,
+    hasLaundry: bd.hasLaundry,
+    hourlyRate,
     amount: rawAmount,
   };
 }

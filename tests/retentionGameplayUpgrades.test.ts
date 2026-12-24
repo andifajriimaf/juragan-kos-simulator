@@ -20,7 +20,6 @@ import {
   OFFLINE_LAUNDRY_PER_HOUR,
   OFFLINE_MAX_HOURS,
   OFFLINE_PER_OCCUPIED_ROOM_PER_HOUR,
-  OFFLINE_WARUNG_PER_HOUR,
   touchLastSeenTimestamp,
 } from '../src/game/core/retentionRules.ts';
 import { renderRt04FestivalCalendarCard } from '../src/ui/phone/calendarTab.ts';

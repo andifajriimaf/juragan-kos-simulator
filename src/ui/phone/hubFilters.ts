@@ -7,8 +7,23 @@ export function filterPhoneRows(root: HTMLElement, st: GameState) {
   )?.value.trim().toLowerCase() ?? '';
   const flow = value('flow'), cat = value('cat'), days = Number(value('age'));
   const query = value('room'), status = value('status');
+  const txQuery = value('txquery'), txSort = value('txsort'), waQuery = value('waquery');
+  const includesWords = (haystack: string, needle: string) =>
+    needle.split(/\s+/).every(word => haystack.toLowerCase().includes(word));
+  const txRows = Array.from(root.querySelectorAll<HTMLElement>('[data-flow]'));
+  // Stable ordering within the original list; restore the initial order on reset.
+  txRows.forEach((row, index) => { row.dataset.txOrder ??= String(index); });
+  if (txRows.length > 1) {
+    const original = (a: HTMLElement, b: HTMLElement) => Number(a.dataset.txOrder) - Number(b.dataset.txOrder);
+    const sorted = [...txRows].sort((a, b) => txSort === 'amount' ? Number(b.dataset.txAmount) - Number(a.dataset.txAmount) || original(a, b) :
+      txSort === 'old' ? Number(b.dataset.age) - Number(a.dataset.age) || original(b, a) : original(a, b));
+    const parent = txRows[0].parentElement;
+    if (parent && sorted.some((row, i) => row !== txRows[i])) {
+      for (const row of sorted) parent.appendChild(row);
+    }
+  }
   let matches = 0;
-  root.querySelectorAll<HTMLElement>('[data-flow], [data-room-card]').forEach(row => {
+  root.querySelectorAll<HTMLElement>('[data-flow], [data-room-card], [data-wa-search]').forEach(row => {
     const d = row.dataset;
     let show = false;
     if (d.roomCard) {
@@ -17,14 +32,16 @@ export function filterPhoneRows(root: HTMLElement, st: GameState) {
         const search = [r.id, r.name, r.tenant?.name, 'Blok ' + (r.block ?? 'A')].join(' ').toLowerCase();
         const broken = r.lampBroken || Object.entries(r.furnitureCondition ?? {}).some(([key, condition]) =>
           r.furniture[key as keyof typeof r.furniture] && Number(condition) < ECONOMY_CONFIG.maintenance.brokenThreshold);
-        show = search.includes(query) && (!status || (status === 'broken' ? broken : r.tenant?.rentStatus === status));
+        show = includesWords(search, query) && (!status || (status === 'broken' ? broken : r.tenant?.rentStatus === status));
       }
+    } else if (d.waSearch !== undefined) {
+      show = includesWords(d.waSearch, waQuery);
     } else {
-      show = (!flow || d.flow === flow) && (!cat || d.cat === cat) && (!days || Number(d.age) < days);
+      show = includesWords(row.textContent ?? '', txQuery) && (!flow || d.flow === flow) && (!cat || d.cat === cat) && (!days || Number(d.age) < days);
     }
     row.hidden = !show;
     if (show) matches++;
   });
   const empty = root.querySelector<HTMLElement>('[data-hp-empty]');
-  if (empty) empty.hidden = matches > 0;
+  if (empty) empty.hidden = matches > 0 || (!!root.querySelector('[data-hp-filter="waquery"]') && !waQuery);
 }

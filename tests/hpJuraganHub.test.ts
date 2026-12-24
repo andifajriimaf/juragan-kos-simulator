@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { GameState, BankTransaction } from '../src/types.ts';
 import { businessSummary, newApp, visitApp } from '../src/ui/phone/hubData.ts';
+import { renderBusiness } from '../src/ui/phone/hubViews.ts';
+import { createInitialState } from '../src/game/save/saveState.ts';
 import { readFileSync } from 'node:fs';
 
 test('HP: notifikasi mengikuti pusat notifikasi HUD dan teks aman', async () => {
@@ -17,6 +19,17 @@ test('HP: badge usaha mengikuti pembukaan fitur', () => {
   st.sideBusiness = 'laundry';
   visitApp(st,'usaha');
   assert.equal(newApp(st,'usaha'), false);
+});
+
+test('HP: Usaha Saya belum menampilkan tombol beli stok sebelum usaha Laundry dibuka', () => {
+  const st = createInitialState();
+  const closed = renderBusiness(st);
+  assert.doesNotMatch(closed, /phone-buy-supplies/);
+  assert.match(closed, /Lihat renovasi Laundry/);
+  st.sideBusiness = 'laundry';
+  const open = renderBusiness(st);
+  assert.match(open, /phone-buy-supplies/);
+  assert.match(open, /Beli stok \+/);
 });
 
 test('HP: arus kas tidak menghitung sewa, pinjaman atau bonus sebagai usaha', () => {

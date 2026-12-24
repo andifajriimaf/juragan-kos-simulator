@@ -12,6 +12,12 @@ import { getNightCliffhanger, getTomorrowTargets } from '../../story/hints.ts';
 import { getDailyHotItem } from '../../game/sideZone/shippingBinRules.ts';
 import { getSeasonForDay } from '../../game/core/seasons.ts';
 import { SEASONAL_FESTIVAL_DAY } from '../../story/events.ts';
+import {
+  buildDayChangeMoneyReport,
+  formatMoneyChangeRow,
+  type DayChangeMoneyReport,
+} from '../../game/economy/dayChangeMoneyReport.ts';
+import { escapeHtml } from '../html.ts';
 import { sfx } from '../../audio/index.ts';
 
 const FESTIVAL_LABELS: Readonly<Record<'spring' | 'summer' | 'autumn' | 'winter', string>> = {
@@ -40,6 +46,23 @@ export function buildMorningHighlightHtml(day: number): string {
         ${festPill}
       </div>
     `;
+}
+
+/** D-33: rincian perubahan uang (per kategori, transaksi terbesar, saldo sebelum → sesudah). */
+export function buildMoneyChangeReportHtml(report: DayChangeMoneyReport): string {
+  const head = `<b>🧾 Rincian Perubahan Uang Hari ${report.day}:</b> ${escapeHtml(report.summary)}`;
+  if (report.txCount === 0) {
+    return `<div class="ds-bill-note" style="background:#f8fafc;">${head}</div>`;
+  }
+  const rowsHtml = report.rows
+    .map((row) => `<div style="font-size:11.5px;line-height:1.4;">${escapeHtml(formatMoneyChangeRow(row))}</div>`)
+    .join('');
+  return `<div class="ds-bill-note" style="background:#f8fafc;">
+    ${head}
+    <div style="margin:4px 0;">${rowsHtml}</div>
+    <div style="font-size:11.5px;">Saldo sebelum → sesudah: <b>${formatRupiah(report.balanceBefore)}</b> → <b>${formatRupiah(report.balanceAfter)}</b></div>
+    <div style="font-size:11.5px;color:#475569;margin-top:2px;">${escapeHtml(report.advice)}</div>
+  </div>`;
 }
 
 /** Bagian `JuraganKosGame` yang dipakai kartu ringkasan malam. */
@@ -91,6 +114,8 @@ export function openDaySummaryModal(
   const cliffhanger = getNightCliffhanger(st);
   const listHtml = events.map((e) => `<li>${e}</li>`).join('');
   const morningHighlightHtml = buildMorningHighlightHtml(st.day);
+  const moneyReport = buildDayChangeMoneyReport(st, prevDay);
+  const moneyChangeHtml = buildMoneyChangeReportHtml(moneyReport);
 
   sfx.playMorningChime();
 
@@ -115,6 +140,7 @@ export function openDaySummaryModal(
             <div class="ds-val">${formatRupiah(st.money)} &bull; ★${st.rating.toFixed(2)}</div>
           </div>
         </div>
+        ${moneyChangeHtml}
         <div class="ds-bill-note" style="border-left:4px solid ${tierFinal.badgeColor};background:#f8fafc;">
           <b style="color:${tierFinal.badgeColor};">${tierFinal.label}</b> — ${tierFinal.effectsSummary}
         </div>

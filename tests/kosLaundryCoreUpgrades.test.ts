@@ -18,7 +18,7 @@ import {
   getHighestAvailableRoomClass,
   performBulkRoomMaintenance,
 } from '../src/game/economy/roomRent.ts';
-import { renderHomeTab, renderOperationalSummaryCard } from '../src/ui/phone/homeTab.ts';
+import { renderHomeTab } from '../src/ui/phone/homeTab.ts';
 import { buildRoomsListHtml } from '../src/ui/modals/roomsModal.ts';
 import { ensureActiveCommunityOrder } from '../src/game/sideZone/communityOrderRules.ts';
 
@@ -141,7 +141,7 @@ test('#7 Kelas Kamar otomatis (Ekonomis/Nyaman/VIP), segmen calon penyewa, & Aks
   assert.match(modalHtml, /Remote Worker/);
 });
 
-test('#10 & QA Fix: Beranda HP punya ikon Tugas & Album (data-app="tugas") + Kartu Ringkasan Operasional', () => {
+test('#10 & QA Fix: Beranda HP punya ikon Tugas & Album (data-app="tugas") tanpa kartu Ringkasan Operasional', () => {
   const st = createInitialState();
   st.day = 3;
   st.sideBusiness = 'laundry';
@@ -215,16 +215,7 @@ test('#10 & QA Fix: Beranda HP punya ikon Tugas & Album (data-app="tugas") + Kar
   const html = renderHomeTab(st, { phoneTheme: 'daylight', showPhoneGuide: false });
   assert.match(html, /data-app="tugas"/);
   assert.match(html, /Tugas &amp; Album|Tugas/);
-  assert.match(html, /data-ops-summary="1"/);
-  assert.match(html, /Ringkasan Operasional/);
-  assert.match(html, /Blok A 1\/3/);
-  assert.match(html, /1 selesai/);
-  assert.match(html, /1 antre/);
-  assert.match(html, /Deterjen <b>5 pcs<\/b> ⚠️/);
-
-  const opsCard = renderOperationalSummaryCard(st, 1, 2);
-  assert.match(opsCard, /data-app="billing"/);
-  assert.match(opsCard, /data-app="wa"/);
-  assert.match(opsCard, /data-app="tugas"/);
-  assert.match(opsCard, /data-app="bank"/);
+  // Kartu Ringkasan Operasional sudah dihapus dari Beranda HP Juragan.
+  assert.doesNotMatch(html, /data-ops-summary/);
+  assert.doesNotMatch(html, /Ringkasan Operasional/);
 });

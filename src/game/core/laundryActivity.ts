@@ -5,6 +5,7 @@
 import { LAUNDRY_WASH_SECONDS } from '../../data/data.ts';
 import { getRiniLaundrySpeedMultiplier } from './automationUpgrades.ts';
 import { isStaffOnStrike } from '../economy/staffSalary.ts';
+import { isPointInsideLaundryInterior } from '../../world/laundryBounds.ts';
 import type { GameState } from '../../types.ts';
 
 export interface ActiveLaundryProgress {
@@ -12,6 +13,16 @@ export interface ActiveLaundryProgress {
   label: string;
   pct: number;
   remainingSec: number;
+}
+
+/** Bar progres mesin Laundry hanya relevan saat Juragan berada di dalam ruang Laundry (zona KosKita). */
+export function isPlayerInsideLaundryZone(
+  activeZone: 'kos' | 'left_lot' | 'market',
+  x: number,
+  z: number,
+  isLux: boolean
+): boolean {
+  return activeZone === 'kos' && isPointInsideLaundryInterior(x, z, isLux);
 }
 
 /** Isi snapshot dari mesin yang sedang mencuci/mengering; idle semua → active=false. */

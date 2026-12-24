@@ -87,6 +87,7 @@ export function bindHudTopButtons(host: HudTopBindingsHost): void {
   const btnTimeSpeed = document.getElementById('btn-time-speed');
   btnTimeSpeed?.addEventListener('click', (e) => {
     e.stopPropagation();
+    if (!host.started || host.pakRtIntroLocked) return;
     sfx.playClick();
     const cur = host.getTimeSpeed();
     const next: 1 | 2 | 3 = cur === 1 ? 2 : cur === 2 ? 3 : 1;
@@ -99,7 +100,7 @@ export function bindHudTopButtons(host: HudTopBindingsHost): void {
   });
 
   const openClockCalendar = () => {
-    if (!host.started || host.modalOpen) return;
+    if (!host.started || host.modalOpen || host.pakRtIntroLocked) return;
     sfx.playClick();
     host.openPhone('calendar');
   };
@@ -113,7 +114,7 @@ export function bindHudTopButtons(host: HudTopBindingsHost): void {
   });
 
   const openReputationPopup = () => {
-    if (!host.started || host.modalOpen) return;
+    if (!host.started || host.modalOpen || host.pakRtIntroLocked) return;
     sfx.playClick();
     const rating = host.state.rating;
     const tier = getRatingTierInfo(rating);
@@ -196,6 +197,7 @@ export function bindHudTopButtons(host: HudTopBindingsHost): void {
 
   document.getElementById('btn-coffee')?.addEventListener('click', (e) => {
     e.stopPropagation();
+    if (!host.started || host.pakRtIntroLocked) return;
     const cur = Math.round(host.state.energy ?? 100);
     const coffeePrice = host.state.testMode ? 0 : 15_000;
     const canBuy = host.state.money >= coffeePrice;

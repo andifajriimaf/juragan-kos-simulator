@@ -130,3 +130,30 @@ test('penghuni lantai 2 melewati waypoint lobi lift (y=0) dan lanjut ke halaman 
   assert.ok(Math.abs(rig.group.position.x - 12.4) < 0.05, `x=${rig.group.position.x}`);
   assert.ok(Math.abs(rig.group.position.z - 4.45) < 0.05, `z=${rig.group.position.z}`);
 });
+
+
+test('F6-13/15: penghuni menghadap teman di dekatnya dan tidak mengulang gestur berturut-turut', () => {
+  const scene = new THREE.Scene();
+  const gestures: string[] = [];
+  const first = fakeRig(0, 0, 0).rig;
+  first.playGesture = (gesture) => { gestures.push(gesture); };
+  const second = fakeRig(2, 0, 0).rig;
+  const rv: TenantRoamRoomVisual = {
+    floor: 1, block: 'A', centerX: 0, baseY: 0, door: {targetAngle: 0}, tenantRig: first,
+    tenantRoam: {mode: 'hangout', waypoints: [], wpIdx: 0, timer: 60, faceYaw: 0, doorAutoClose: false, gestureCooldown: 0},
+  };
+  const other: TenantRoamRoomVisual = {...rv, tenantRig: second, tenantRoam: {...rv.tenantRoam!}};
+  const host = {...makeHost(scene, rv), rooms: [rv, other]};
+  const st = {...makeYardState(false), day: 1};
+  const room = {tenant: {activity: 'chatting_yard'}} as GameState['rooms'][number];
+  updateTenantRoamStep(host, rv, 0, room, st, 0.25);
+  assert.ok(Math.abs(first.group.rotation.y - Math.PI / 2) < 0.01);
+  rv.tenantRoam!.gestureCooldown = 0;
+  updateTenantRoamStep(host, rv, 0, room, st, 0.25);
+  assert.equal(gestures.length, 2);
+  assert.notEqual(gestures[0], gestures[1]);
+  // Lantai lain bukan peer walau koordinat horizontal berdekatan.
+  second.group.position.y = 3.28;
+  updateTenantRoamStep(host, rv, 0, room, st, 0.25);
+  assert.equal(first.group.rotation.y, 0);
+});

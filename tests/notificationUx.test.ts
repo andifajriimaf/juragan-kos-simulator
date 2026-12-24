@@ -1,3 +1,5 @@
+import { computeDailyUtilityBill } from '../src/game/economy/greenUtilities.ts';
+import { ECONOMY_CONFIG } from '../src/data/economyConfig.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -10,6 +12,7 @@ import {
   pushNotification,
   recentHistory,
   reopenNotification,
+  resetNotificationCenter,
   tickNotificationCenter,
   DEDUPE_WINDOW_MS,
   HISTORY_LIMIT,
@@ -225,6 +228,48 @@ test('wiring: pusat notifikasi, peringatan harian, & riwayat dialog terpasang di
   assert.ok(css.includes('.rpg-history-panel {'));
 });
 
+test('reset pusat notifikasi saat mulai game baru mengosongkan riwayat & antrean lama', () => {
+  const c = createNotificationCenter();
+  const out: NotificationEntry[] = [];
+  assert.ok(pushNotification(c, 'sukses', 'Sewa masuk +Rp 500.000', 1000));
+  assert.ok(pushNotification(c, 'peringatan', 'Kipas Kamar 102 tinggal 35%', 2000));
+  const inc = pushIncomeNotification(c, 'Sewa', 500_000, 30000, rp)!;
+  tickNotificationCenter(c, 31000, out);
+  assert.ok(c.history.length > 0);
+
+  resetNotificationCenter(c);
+  assert.equal(c.history.length, 0, 'riwayat lama harus kosong');
+  assert.equal(c.queue.length, 0, 'antrean lama harus kosong');
+  assert.equal(c.active.length, 0, 'toast aktif lama harus kosong');
+  assert.equal(c.nextId, 1);
+  assert.equal(c.lastMsg, '');
+
+  // Pesan yang sama persis tetap boleh muncul lagi & pemasukan tidak digabung dengan run lama.
+  const again = pushNotification(c, 'sukses', 'Sewa masuk +Rp 500.000', 32000);
+  assert.ok(again, 'dedupe pesan lama tidak boleh memblokir run baru');
+  const freshInc = pushIncomeNotification(c, 'Sewa', 750_000, 32000, rp)!;
+  assert.notEqual(freshInc.id, inc.id);
+  assert.equal(freshInc.incomeCount, 1, 'pemasukan run baru tidak digabung dengan run lama');
+  assert.equal(recentHistory(c, 10).length, 2);
+});
+
+test('semua jalur mulai baru / muat save mereset riwayat notifikasi HUD', () => {
+  const mainSrc = readFileSync(resolve('src/main.ts'), 'utf8');
+  assert.ok(mainSrc.includes('resetNotificationCenter(this._notifications)'));
+  assert.ok(mainSrc.includes('resetNotifications: () => this.resetNotificationHistory(),'));
+  const replaceBlock = mainSrc.match(/replaceState: \(next\) => \{[\s\S]*?\n      \},/);
+  assert.ok(replaceBlock && replaceBlock[0].includes('this.resetNotificationHistory()'), 'replaceState (muat slot / reset Hari 1 / skenario tes) wajib reset notifikasi');
+  const importBlock = mainSrc.match(/applyLoadedSave\(state: GameState\) \{[\s\S]*?\n  \}/);
+  assert.ok(importBlock && importBlock[0].includes('this.resetNotificationHistory()'), 'impor save wajib reset notifikasi');
+  const bankruptBlock = mainSrc.match(/btn-bankrupt-new[\s\S]*?\n    \}\);/);
+  assert.ok(bankruptBlock && bankruptBlock[0].includes('this.resetNotificationHistory()'), 'mulai baru setelah bangkrut wajib reset notifikasi');
+
+  const titleSrc = readFileSync(resolve('src/ui/titleScreen.ts'), 'utf8');
+  assert.ok(titleSrc.includes('host.resetNotifications();'));
+  const bindingsSrc = readFileSync(resolve('src/ui/titleScreenBindings.ts'), 'utf8');
+  assert.ok(bindingsSrc.includes('host.resetNotifications();'));
+});
+
 test('saldo rutin besok mencakup tunggakan dan autodebit hanya saat jatuh tempo', () => {
   const st = createInitialState('normal');
   st.money = 0;
@@ -239,4 +284,24 @@ test('saldo rutin besok mencakup tunggakan dan autodebit hanya saat jatuh tempo'
   assert.ok(predictCashShortfall(st)!.shortfall > 120000);
   st.testMode = true;
   assert.equal(predictCashShortfall(st), null);
+});
+
+test('peringatan saldo memperhitungkan lampu dan kebersihan pada hari biasa', () => {
+  const st = createInitialState('normal');
+  st.day = 3;
+  st.money = computeDailyUtilityBill(st).total;
+  assert.equal(predictCashShortfall(st)?.shortfall, ECONOMY_CONFIG.monthlyBills.dailyMinorOpCost);
+});
+
+test('8C: pesan berselang tetap dedupe, eskalasi dan pemasukan asli tidak hilang', () => {
+  const c = createNotificationCenter();
+  assert.ok(pushNotification(c, 'peringatan', 'Lampu rusak', 1000));
+  assert.ok(pushNotification(c, 'info', 'Hari baru', 1200));
+  assert.equal(pushNotification(c, 'peringatan', 'Lampu rusak', 1300), null);
+  assert.ok(pushNotification(c, 'kritis', 'Lampu rusak', 1400));
+  assert.ok(pushNotification(c, 'peringatan', 'Lampu rusak', 6000));
+  const first = pushIncomeNotification(c, 'Sewa', 100, 7000, rp)!;
+  tickNotificationCenter(c, 7200, []);
+  c.queue.splice(c.queue.indexOf(first), 1);
+  assert.ok(pushIncomeNotification(c, 'Sewa', 100, 7300, rp));
 });

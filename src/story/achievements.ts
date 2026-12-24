@@ -11,6 +11,9 @@ export interface AchievementDef {
   desc: string;
   rewardMoney: number;
   rewardRating: number;
+  trophy?: string;
+  secret?: boolean;
+  progress?: (state: GameState) => { current: number; target: number };
   isUnlocked: (state: GameState) => boolean;
 }
 
@@ -175,5 +178,39 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     rewardMoney: 600_000,
     rewardRating: 0.2,
     isUnlocked: (st) => Boolean(st.story?.seenEndings?.includes('sahabat')),
+  },
+  {
+    id: 'level_75', title: 'Maestro Properti (Lv. 75)',
+    desc: 'Capai level 75.', trophy: 'Medali Maestro', rewardMoney: 0, rewardRating: 0,
+    progress: (st) => ({ current: getCurrentPlayerLevel(st), target: 75 }),
+    isUnlocked: (st) => getCurrentPlayerLevel(st) >= 75,
+  },
+  {
+    id: 'level_100_complete', title: 'Legenda Abadi (Lv. 100)',
+    desc: 'Tuntaskan seluruh 100 bab.', trophy: 'Piala Legenda Abadi', rewardMoney: 0, rewardRating: 0,
+    progress: (st) => ({ current: new Set((st.story?.claimedChapters ?? []).filter((id) => id >= 1 && id <= 100)).size, target: 100 }),
+    isUnlocked: (st) => Array.from({ length: 100 }, (_, i) => i + 1).every((id) => st.story?.claimedChapters.includes(id)),
+  },
+  {
+    id: 'warung_100', title: 'Langganan Warung', desc: 'Layani 100 pesanan Warung.',
+    trophy: 'Medali Warung', rewardMoney: 0, rewardRating: 0,
+    progress: (st) => ({ current: st.story?.warungServedCount ?? 0, target: 100 }),
+    isUnlocked: (st) => (st.story?.warungServedCount ?? 0) >= 100,
+  },
+  {
+    id: 'laundry_100', title: 'Ahli Laundry', desc: 'Layani 100 pelanggan Laundry.',
+    trophy: 'Medali Laundry', rewardMoney: 0, rewardRating: 0,
+    progress: (st) => ({ current: st.story?.laundryServedCount ?? 0, target: 100 }),
+    isUnlocked: (st) => (st.story?.laundryServedCount ?? 0) >= 100,
+  },
+  {
+    id: 'prestige_first', title: 'Juragan Generasi Kedua', desc: 'Mulai cabang Prestige kedua.',
+    trophy: 'Medali Warisan Kos', rewardMoney: 0, rewardRating: 0,
+    isUnlocked: (st) => (st.branchCount ?? 1) >= 2,
+  },
+  {
+    id: 'story_master' , title: 'Penutur Segala Kisah', desc: 'Tuntaskan sembilan arc penghuni.',
+    trophy: 'Piala Sahabat Kos', secret: true, rewardMoney: 0, rewardRating: 0,
+    isUnlocked: (st) => new Set(st.story?.completedCharacterArcs ?? []).size >= 9,
   },
 ];

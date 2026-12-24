@@ -7,6 +7,7 @@ import type { GameState, InteractableInfo } from '../../types.ts';
 import { WALK_AREA } from '../../world/walkArea.ts';
 import { isPlayerOnFishingPier } from '../sideZone/gardenAnimState.ts';
 import type { InteractionProbe } from './interactionRules.ts';
+import { isInsideOwnerRoomBounds } from './ownerRoom.ts';
 
 export function interactionUnavailableReason(
   info: InteractableInfo,
@@ -51,6 +52,18 @@ export function interactionUnavailableReason(
 
   if (info.kind === 'placed_plant') {
     return probe.carryingPlant ? 'Turunkan tanaman yang sedang dibawa dulu' : null;
+  }
+
+  if (info.kind === 'owner_room_entry') {
+    return isInsideOwnerRoomBounds(p.x, p.z) ? 'Sudah di dalam Rumah Juragan' : null;
+  }
+  if (
+    info.kind === 'owner_room_exit' ||
+    info.kind === 'owner_room_bed' ||
+    info.kind === 'owner_room_desk' ||
+    info.kind === 'owner_room_switch'
+  ) {
+    return isInsideOwnerRoomBounds(p.x, p.z) ? null : 'Masuk ke Rumah Juragan dulu';
   }
 
   // Pemain di dalam kamar: objek luar tidak boleh mencuri fokus lewat dinding.

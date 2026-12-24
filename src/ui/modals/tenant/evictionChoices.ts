@@ -1,3 +1,4 @@
+import { recordTenantDeparture } from '../../../game/tenant/tenantDeparture.ts';
 import { formatRp as formatRupiah } from '../../../data/data.ts';
 import { cleanupBuDewiOrderForVacatedRoom } from '../../../game/economy/buDewiErrand.ts';
 import { ECONOMY_CONFIG } from '../../../data/economyConfig.ts';
@@ -50,6 +51,7 @@ export function addEvictionChoices(ctx: TenantChoiceCtx): void {
     }
     // Evicted/kicked-out tenants must NEVER be counted as happy alumni recommending the kos!
     const spEvict = ensureStoryProgress(st);
+    recordTenantDeparture(st, room, 'diusir');
     if (spEvict.tenantRoster) delete spEvict.tenantRoster[String(room.id)];
     room.tenant = null;
     const cleanedBd = cleanupBuDewiOrderForVacatedRoom(st, roomIndex);

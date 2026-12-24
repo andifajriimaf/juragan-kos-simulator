@@ -1,6 +1,6 @@
 import type { GameState } from '../../types';
 import { ensureStoryProgress } from '../../story/story';
-import { getEndingSummary, recordEndingIfNeeded } from '../../story/endings';
+import { getEndingSummary, recordEndingAtMilestone } from '../../story/endings';
 import {
   addNpcAffinity,
   applyNpcGift,
@@ -353,16 +353,16 @@ export function openEpilogueEndingModal(host: StoryEpisodesHost): void {
   const sp = ensureStoryProgress(state);
   sp.epilogueSeen = true;
   const summary = getEndingSummary(state);
-  recordEndingIfNeeded(state);
+  recordEndingAtMilestone(state, 'epilogue');
   host.save();
   const kosName = escapeHtml(state.kosName || 'Kos Berkah');
   const tenants = state.rooms.filter((r) => r.tenant).map((r) => r.tenant!);
   const endingTitle = escapeHtml(summary.title);
   const endingDesc = `${escapeHtml(summary.subtitle)} — ${escapeHtml(summary.body)}`;
 
-  const tenantLines = tenants.slice(0, 6).map(
+  const tenantLines = tenants.map(
     (t) =>
-      `<li><b>${t.name}</b> (${t.archetypeLabel}) — betah di ${kosName} dengan kepuasan <b>${Math.round(t.satisfaction ?? 80)}%</b>.</li>`
+      `<li><b>${escapeHtml(t.name)}</b> (${escapeHtml(t.archetypeLabel)}) — ${t.storyArcDone ? 'cerita pribadinya tuntas; siap melangkah ke masa depan' : t.storyArcFailed ? 'masih menyimpan kenangan yang belum selesai' : (t.satisfaction ?? 80) >= 75 ? 'merasa kos ini rumah kedua' : 'berharap keadaan kos makin baik'} · kepuasan <b>${Math.round(t.satisfaction ?? 80)}%</b>.</li>`
   );
   const npcLines = [
     (sp.buDewiEpisode ?? 0) >= 3
@@ -391,8 +391,9 @@ export function openEpilogueEndingModal(host: StoryEpisodesHost): void {
         <div style="font-size:11px;font-weight:800;color:#92400e;letter-spacing:0.6px;text-transform:uppercase;">ENDING UTAMA TERCAPAI · HARI KE-${state.day}</div>
         <div style="font-size:17px;font-weight:900;color:#78350f;margin:4px 0;">${endingTitle}</div>
         <div style="font-size:12.5px;color:#451a03;line-height:1.45;">${endingDesc}</div>
+        <div style="font-size:12px;margin-top:6px;">${state.tenantsServed} penghuni terlayani · ${sp.alumni?.length ?? 0} alumni · ${sp.completedCharacterArcs?.length ?? 0} arc tuntas</div>
       </div>
-      <div style="font-size:12px;font-weight:800;color:#0f172a;margin-bottom:5px;">📖 Kabar Anak Kos & Sahabat Sekitar:</div>
+      <div style="font-size:12px;font-weight:800;color:#0f172a;margin-bottom:5px;">📖 Kabar Anak Kos ${kosName} & Sahabat Sekitar:</div>
       <ul style="margin:0 0 12px 16px;padding:0;font-size:12px;color:#334155;line-height:1.5;">
         ${tenantLines.join('')}
         ${npcLines}

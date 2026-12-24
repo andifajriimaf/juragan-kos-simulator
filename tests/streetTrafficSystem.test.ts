@@ -8,6 +8,7 @@ import {
   type TrafficUpdateContext,
   type TrafficVehicleEntity,
 } from '../src/world/streetTrafficSystem.ts';
+import { MARKET_TRAFFIC_PROFILE } from '../src/world/roadTraffic.ts';
 import { createInitialState } from '../src/game/save/saveState.ts';
 
 function makeVehicle(overrides: Partial<TrafficVehicleEntity> = {}): TrafficVehicleEntity {
@@ -192,4 +193,166 @@ test('pejalan kaki tidak mampir beli di Warung Bu Dewi sebelum Bu Dewi sampai di
   assert.equal(approaching.pecelPhase, 'from_warung');
   assert.equal(passing.kresekMesh.visible, false);
   assert.equal(approaching.kresekMesh.visible, false);
+});
+
+test('F6-01: kendaraan aktif yang terparkir muncul kembali & kendaraan nonaktif tetap terparkir', () => {
+  const active = makeVehicle({ dir: 1, laneZ: 9.45 });
+  const inactive = makeVehicle({ dir: 1, laneZ: 9.45 });
+  active.group.position.set(-400, 0, 9.45);
+  inactive.group.position.set(-400, 0, 9.45);
+  active.group.visible = false;
+  inactive.group.visible = false;
+  const ctx: TrafficUpdateContext = {
+    vehicles: [active, inactive],
+    activeOjolScooter: null,
+    ojolHonkCooldown: 0,
+    makeOmelanSprite: () => new THREE.Sprite(),
+    onTrafficHonk: null,
+  };
+
+  // Keramaian 0.5 → satu dari dua kendaraan searah masih aktif (indeks 0).
+  updateTrafficSystem(ctx, 0.1, new THREE.Vector3(0, 0, 0), 0.5);
+
+  assert.equal(active.group.visible, true, 'kendaraan aktif masuk lagi dari ujung jalan');
+  assert.ok(active.group.position.x < -70, 'posisi awal dari ujung jalan yang jauh');
+  assert.equal(inactive.group.visible, false, 'kendaraan nonaktif tetap terparkir');
+});
+
+test('F6-02: batas kendaraan preset grafis Hemat membatasi keramaian kedua arah lajur', () => {
+  const forwardA = makeVehicle({ dir: 1, laneZ: 9.45 });
+  const forwardB = makeVehicle({ dir: 1, laneZ: 9.45 });
+  const backwardA = makeVehicle({ dir: -1, laneZ: 12.95 });
+  const backwardB = makeVehicle({ dir: -1, laneZ: 12.95 });
+  forwardA.group.position.set(47.9, 0, 9.45);
+  forwardB.group.position.set(47.9, 0, 9.45);
+  backwardA.group.position.set(-47.9, 0, 12.95);
+  backwardB.group.position.set(-47.9, 0, 12.95);
+  const ctx: TrafficUpdateContext = {
+    vehicles: [forwardA, forwardB, backwardA, backwardB],
+    activeOjolScooter: null,
+    ojolHonkCooldown: 0,
+    makeOmelanSprite: () => new THREE.Sprite(),
+    onTrafficHonk: null,
+  };
+
+  // Preset Hemat: maksimal 2 kendaraan → satu kendaraan per arah lajur.
+  updateTrafficSystem(ctx, 0.1, new THREE.Vector3(0, 0, 0), 1, 1, 2);
+
+  assert.equal(forwardA.group.visible, true);
+  assert.ok(forwardA.group.position.x <= -78, 'kendaraan aktif arah +x berputar ke ujung jauh');
+  assert.equal(forwardB.group.visible, false, 'kendaraan kedua arah +x melebihi batas preset');
+  assert.equal(backwardA.group.visible, true);
+  assert.ok(backwardA.group.position.x >= 78, 'kendaraan aktif arah -x berputar ke ujung jauh');
+  assert.equal(backwardB.group.visible, false, 'kendaraan kedua arah -x melebihi batas preset');
+});
+
+test('F6-02: batas NPC preset grafis Hemat menahan jumlah pejalan kaki', () => {
+  const makeWalker = (id: string, x: number): StreetWalkerEntity => {
+    const group = new THREE.Group();
+    group.position.set(x, 0.12, 16.0);
+    return {
+      id,
+      rig: {
+        group,
+        setWalking: () => {},
+        update: () => {},
+      } as unknown as StreetWalkerEntity['rig'],
+      dir: 1,
+      speed: 1.5,
+      laneZ: 16.0,
+      zOffset: 0,
+      spawnT: 1,
+      pecelPhase: 'walk',
+      pecelTimer: 0,
+      pecelCooldown: 0,
+      kresekMesh: new THREE.Object3D(),
+      umbrellaColor: 0x0ea5e9,
+    };
+  };
+  const w0 = makeWalker('w0', 28.4);
+  const w1 = makeWalker('w1', 28.4);
+  const state = createInitialState();
+  state.timeOfDay = 12;
+
+  // Dua pejalan kaki di ujung trotoar, tetapi preset Hemat hanya mengizinkan 1 NPC.
+  updateStreetWalkersSystem(
+    {
+      walkers: [w0, w1],
+      talkingStreetNpcId: null,
+      animFrameParity: 0,
+      buDewiPresent: false,
+      rotateStreetWalker: () => {},
+    },
+    0.1,
+    state,
+    new THREE.Vector3(0, 0, 0),
+    1,
+    1
+  );
+
+  assert.equal(w0.rig.group.visible, true, 'slot aktif tetap berjalan & berputar normal');
+  assert.equal(w0.rig.group.position.x, -28);
+  assert.equal(w1.rig.group.visible, false, 'slot di atas batas preset Hemat diparkir');
+});
+
+test('F6-02: pergantian preset dengan kendaraan masih melintas tidak melampaui cap Hemat', () => {
+  const vehicles = Array.from({ length: 6 }, (_, i) => {
+    const v = makeVehicle({ dir: i < 3 ? 1 : -1, laneZ: i < 3 ? 9.45 : 12.95 });
+    v.group.position.set([-24, -6, 14, 26, 8, -12][i], 0, v.laneZ);
+    v.group.visible = i < 2; // state setelah setGraphicsPreset('hemat')
+    return v;
+  });
+  const ctx: TrafficUpdateContext = { vehicles, activeOjolScooter: null, ojolHonkCooldown: 0, makeOmelanSprite: () => new THREE.Sprite() };
+  updateTrafficSystem(ctx, 0.016, new THREE.Vector3(), 1, 1, 2);
+  assert.equal(vehicles.filter(v => v.group.visible).length, 2);
+  vehicles[1].group.position.x = 49; // keluar layar, slot tersedia
+  updateTrafficSystem(ctx, 0.1, new THREE.Vector3(), 1, 1, 2);
+  updateTrafficSystem(ctx, 0.1, new THREE.Vector3(), 1, 1, 2);
+  assert.equal(vehicles.filter(v => v.group.visible).length, 2);
+  assert.ok(vehicles[3].group.visible, 'lajur sebaliknya mendapat slot ketika tersedia');
+});
+
+test('kendaraan Pasar RT 04 mengikuti aturan KosKita: rem + omelan, zebra cross, & putar di ujung pasar', () => {
+  // 1) Rem mendadak + balon omelan saat Juragan berdiri di lajur pasar (z = 9.65).
+  const braking = makeVehicle({ dir: 1, laneZ: 9.65, baseSpeed: 5, currentSpeed: 5 });
+  braking.group.position.set(0, 0, 9.65);
+  const ctx: TrafficUpdateContext = {
+    vehicles: [braking],
+    activeOjolScooter: null,
+    ojolHonkCooldown: 0,
+    makeOmelanSprite: () => new THREE.Sprite(),
+    onTrafficHonk: null,
+  };
+  updateTrafficSystem(ctx, 0.25, { x: 3.0, z: 9.65 }, 1, 1, Number.POSITIVE_INFINITY, MARKET_TRAFFIC_PROFILE);
+  assert.ok(braking.currentSpeed < 5, 'mobil pasar mengerem untuk Juragan di lajurnya');
+  assert.ok(braking.omelanSprite !== null, 'balon omelan supir muncul seperti di jalan kos');
+
+  // 2) Berhenti ramah sebelum zebra cross pasar saat Juragan menyeberang di x = 0.
+  const zebra = makeVehicle({ dir: 1, laneZ: 9.65, baseSpeed: 5, currentSpeed: 5, halfLen: 2.25 });
+  zebra.group.position.set(-6.5, 0, 9.65);
+  const zebraCtx: TrafficUpdateContext = {
+    vehicles: [zebra],
+    activeOjolScooter: null,
+    ojolHonkCooldown: 0,
+    makeOmelanSprite: () => new THREE.Sprite(),
+    onTrafficHonk: null,
+  };
+  for (let i = 0; i < 40; i++) {
+    updateTrafficSystem(zebraCtx, 0.05, { x: 0, z: 11 }, 1, 1, Number.POSITIVE_INFINITY, MARKET_TRAFFIC_PROFILE);
+  }
+  assert.ok(zebra.currentSpeed < 0.85, `mobil pasar harus melambat/berhenti di zebra cross, aktual=${zebra.currentSpeed}`);
+  assert.ok(zebra.group.position.x < 0, 'mobil pasar tidak menabrak Juragan di zebra cross');
+
+  // 3) Kendaraan pasar berputar di ujung jalan pasar (±32), bukan batas jalan kos (±48).
+  const wrap = makeVehicle({ dir: 1, laneZ: 9.65, baseSpeed: 5, currentSpeed: 5 });
+  wrap.group.position.set(31.9, 0, 9.65);
+  const wrapCtx: TrafficUpdateContext = {
+    vehicles: [wrap],
+    activeOjolScooter: null,
+    ojolHonkCooldown: 0,
+    makeOmelanSprite: () => new THREE.Sprite(),
+    onTrafficHonk: null,
+  };
+  updateTrafficSystem(wrapCtx, 0.1, { x: 0, z: 0 }, 1, 1, Number.POSITIVE_INFINITY, MARKET_TRAFFIC_PROFILE);
+  assert.equal(wrap.group.position.x, -32);
 });

@@ -9,7 +9,9 @@
  *     glError === 0, & kanvas 3D tidak hitam pekat/kosong.
  *  3. Start game baru → Character Creator → Intro → masuk halaman Kos utama.
  *  4. Buka HP Juragan, cek aplikasi utama (Kamar, Toko, Tugas), tutup HP.
- *  5. Simpan & muat ulang save (verifikasi persistensi state di localStorage).
+ *  5. Simpan & muat ulang save lengkap (saldo, penghuni menunggak, furnitur,
+ *     progres bab, Laundry, usaha sampingan, fokus, area) lalu klik Lanjutkan
+ *     Main sampai masuk gameplay & HP Juragan menampilkan data tersebut.
  */
 
 import { spawn, spawnSync } from 'node:child_process';
@@ -17,8 +19,11 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import net from 'node:net';
+import { checkPhone } from './phone-e2e.mjs';
+import { resolveSmokeViewport } from './e2e-viewports.ts';
 
-const VIEWPORT = { width: 844, height: 390 };
+const viewportArg = process.argv.find((s) => s.startsWith('--viewport='))?.split('=')[1] ?? 'landscape';
+const VIEWPORT = resolveSmokeViewport(viewportArg);
 const SKIP_BUILD = process.argv.includes('--skip-build');
 const SAVE_KEY = 'juragan_kos_save_v1';
 
@@ -40,13 +45,17 @@ function getFreePort() {
 }
 
 function findChromeBinary() {
-  if (process.env.CHROME_PATH && existsSync(process.env.CHROME_PATH)) {
-    return process.env.CHROME_PATH;
+  const usable = (bin) => {
+    const probe = spawnSync(bin, ['--version'], { encoding: 'utf8', timeout: 5_000 });
+    return probe.status === 0 && /Chrom/i.test(probe.stdout ?? '');
+  };
+  if (process.env.CHROME_PATH) {
+    return existsSync(process.env.CHROME_PATH) && usable(process.env.CHROME_PATH) ? process.env.CHROME_PATH : null;
   }
   const candidates = ['google-chrome', 'chromium', 'chromium-browser', 'google-chrome-stable'];
   for (const bin of candidates) {
     const res = spawnSync('which', [bin], { encoding: 'utf8' });
-    if (res.status === 0 && res.stdout.trim()) {
+    if (res.status === 0 && res.stdout.trim() && usable(res.stdout.trim())) {
       return res.stdout.trim();
     }
   }
@@ -124,7 +133,8 @@ class CdpClient {
         const ok = await this.eval(`Boolean(${predicateExpr})`);
         if (ok) return;
       } catch (err) {
-        if (!String(err).includes('navigated or closed')) throw err;
+        // CDP may invalidate the execution context while the document is reloading.
+        if (!/navigated or closed|execution context was destroyed|cannot find context with specified id/i.test(String(err))) throw err;
       }
       await sleep(intervalMs);
     }
@@ -173,7 +183,7 @@ class CdpClient {
   }
 }
 
-async function connectCdp(cdpPort) {
+async function connectCdp(cdpPort, targetId) {
   const listUrl = `http://127.0.0.1:${cdpPort}/json/list`;
   // Chrome di runner CI bersama kadang butuh puluhan detik untuk membuka target pertamanya.
   const deadline = Date.now() + 45_000;
@@ -185,7 +195,7 @@ async function connectCdp(cdpPort) {
       if (res.ok) {
         const targets = await res.json();
         lastTargets = Array.isArray(targets) ? targets.map((t) => `${t.type}:${t.url}`) : [];
-        const page = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
+        const page = targets.find((t) => t.type === 'page' && (!targetId || t.id === targetId) && t.webSocketDebuggerUrl);
         if (page) {
           wsUrl = page.webSocketDebuggerUrl;
           break;
@@ -269,9 +279,14 @@ async function sampleCanvasNonBlack(cdp) {
 }
 
 async function run() {
+  if (process.argv.includes('--android')) {
+    if (!process.argv.includes('--benchmark')) throw Error('--android memerlukan --benchmark');
+    const { runAndroid } = await import('./android-benchmark.mjs');
+    return runAndroid(connectCdp);
+  }
   const chromeBin = findChromeBinary();
   if (!chromeBin) {
-    console.error('Chrome/Chromium tidak ditemukan. Set CHROME_PATH atau instal google-chrome/chromium.');
+    console.error('Chrome/Chromium tidak ditemukan atau tidak dapat dijalankan. Set CHROME_PATH ke executable yang valid atau instal google-chrome/chromium.');
     process.exit(1);
   }
 
@@ -338,6 +353,10 @@ async function run() {
     await cdp.send('Runtime.enable');
     await cdp.send('Network.enable');
     await cdp.send('Network.setBypassServiceWorker', { bypass: true });
+    // Installed before app scripts in every fresh document; no instrumentation in normal gameplay.
+    await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: 'window.__kosE2EAssetDiagnostics = true;',
+    });
     // Service worker situs mendaftar saat load pertama lalu me-reload halaman begitu ia
     // mengambil kendali (`controllerchange`). Reload itu membuat navigasi CDP gagal
     // "-32000 Inspected target navigated or closed" dan ringkasan self-test ter-reset di
@@ -359,9 +378,13 @@ async function run() {
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: VIEWPORT.width,
       height: VIEWPORT.height,
-      deviceScaleFactor: 2,
-      mobile: true,
-      screenOrientation: { type: 'landscapePrimary', angle: 90 },
+      deviceScaleFactor: VIEWPORT.deviceScaleFactor,
+      mobile: VIEWPORT.mobile,
+      screenOrientation: VIEWPORT.screenOrientation,
+    });
+    await cdp.send('Emulation.setTouchEmulationEnabled', {
+      enabled: VIEWPORT.mobile,
+      ...(VIEWPORT.mobile ? { maxTouchPoints: 5 } : {}),
     });
 
     cdp.on('Runtime.exceptionThrown', (params) => {
@@ -374,6 +397,48 @@ async function run() {
         consoleErrors.push(text);
       }
     });
+
+    if (process.argv.includes('--benchmark') || process.argv.includes('--gameplay')) {
+      const { benchmark } = await import('./phase2-benchmark.mjs');
+      await benchmark(cdp);
+      if (pageErrors.length || consoleErrors.length) throw new Error([...pageErrors, ...consoleErrors].join('\n'));
+      return;
+    }
+    if (process.argv.includes('--phone-only')) {
+      await checkPhone(cdp, { includeDesktop: viewportArg === 'desktop' });
+      if (pageErrors.length || consoleErrors.length) throw new Error('Error browser saat tes HP');
+      return;
+    }
+
+    // CDP network events can lose terminal events for cached/blob resources.
+    // The actual Three LoadingManager balances starts/ends through model parse +
+    // embedded textures; use that lifecycle, not raw network request IDs.
+    const waitForAssets = async () => {
+      const stallLimitMs = 45_000;
+      const hardLimitMs = 120_000;
+      const quietMs = 2_000;
+      const startedAt = Date.now();
+      let nextLogAt = startedAt + 10_000;
+      await cdp.waitFor("typeof window.__kosAssetLoadSnapshot === 'function'", 'diagnostik loader 3D aktif', 30_000);
+      while (true) {
+        const snapshot = await cdp.eval('window.__kosAssetLoadSnapshot()');
+        const now = Date.now();
+        if (!snapshot || snapshot.errors.length || snapshot.unmatchedEnds.length) {
+          throw new Error('Lifecycle aset 3D gagal: ' + JSON.stringify(snapshot));
+        }
+        if (snapshot.totalStarted > 0 && snapshot.pending.length === 0
+          && now - Math.max(snapshot.lastActivityMs, startedAt) >= quietMs) return;
+        const pending = snapshot.pending.map(item => `${item.url} (${item.count})`);
+        if (now >= nextLogAt) {
+          console.log(`      ⏳ Menunggu loader 3D (${pending.length} tersisa: ${pending.slice(0, 3).join(', ')})...`);
+          nextLogAt = now + 10_000;
+        }
+        if (now - Math.max(snapshot.lastActivityMs, startedAt) >= stallLimitMs || now - startedAt >= hardLimitMs) {
+          throw new Error('Loader 3D belum stabil: ' + JSON.stringify(snapshot));
+        }
+        await sleep(150);
+      }
+    };
 
     // --- CHECK 1: ?selftest=1 & WebGL Canvas ---
     console.log('[3/6] Cek ?selftest=1, WebGL glError === 0, & kanvas 3D tidak hitam...');
@@ -424,8 +489,13 @@ async function run() {
 
     // --- CHECK 2: Start Game Baru → Intro → Masuk Halaman Kos Utama ---
     console.log('[4/6] Uji alur Start Game Baru → Intro → Halaman Kos utama...');
-    await cdp.eval(`localStorage.clear()`);
+    await waitForAssets();
+    // Gunakan origin/profil yang sama tanpa menghapus save setelah self-test.
+    // Regresi yang ingin dibuktikan: lifecycle pada preview title tidak boleh
+    // membuat save palsu ketika pemain belum memilih karakter.
+    const selftestTimeOrigin = await cdp.eval('performance.timeOrigin');
     await cdp.navigate(baseUrl);
+    await cdp.waitFor(`performance.timeOrigin !== ${JSON.stringify(selftestTimeOrigin)} && location.search === ''`, 'dokumen game baru', 60_000);
     // Tombol Mulai sudah ada di HTML statis, jadi tunggu kanvas 3D (tanda game selesai init
     // dan handler tombol sudah terpasang) sebelum mengklik — kalau tidak, klik bisa hilang.
     await cdp.waitFor(
@@ -433,6 +503,23 @@ async function run() {
       'tombol Mulai di Layar Judul',
       60_000
     );
+    const freshTitle = await cdp.eval(`({
+      hasSave: Boolean(localStorage.getItem(${JSON.stringify(SAVE_KEY)})),
+      isContinue: document.getElementById('btn-play')?.classList.contains('is-continue')
+    })`);
+    if (freshTitle.hasSave || freshTitle.isContinue) {
+      throw new Error('Preview title membuat autosave sebelum konfirmasi karakter: ' + JSON.stringify(freshTitle));
+    }
+    await cdp.waitFor("Boolean(document.getElementById('start-scenario-choice') && document.getElementById('start-scenario-seed'))", 'pilihan skenario awal');
+    await cdp.click('#title-start-scenario summary', 'Skenario awal');
+    await cdp.eval(`(() => {
+      const choice = document.getElementById('start-scenario-choice');
+      const seed = document.getElementById('start-scenario-seed');
+      choice.value = 'komunitas';
+      seed.value = '42';
+      if (choice.value !== 'komunitas' || seed.value !== '42') throw new Error('Skenario/seed tidak bisa dipilih');
+    })()`);
+    await cdp.click('#title-start-scenario summary', 'Tutup pilihan skenario');
     await cdp.click('#btn-play', 'Mulai Bermain');
 
     // Tunggu layar berikutnya: Character Creator (pemain baru) atau langsung modal intro Hari 1.
@@ -454,9 +541,11 @@ async function run() {
     // Alur intro Hari 1 berlapis: surat wasiat → jalan masuk gerbang → cutscene → dialog prolog
     // → tur HUD. Lapisan mana pun bisa muncul lebih dulu (atau langsung selesai bila save lama),
     // jadi setiap tombol lewati/tekan ditekan bergantian sampai HUD halaman Kos benar-benar aktif.
-    const introDeadline = Date.now() + 45_000;
+    // Runner CI bisa lambat (SwiftShader): beri waktu longgar & simpan snapshot terakhir untuk diagnosis.
+    const introDeadline = Date.now() + 150_000;
     let clickedStartWalk = false;
     let enteredGame = false;
+    let lastIntroSnapshot = null;
     while (Date.now() < introDeadline) {
       const snapshot = await cdp.eval(`(() => {
         const vis = (id) => {
@@ -467,14 +556,30 @@ async function run() {
           return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0;
         };
         return {
-          inGame: Boolean(document.getElementById('start-overlay')?.classList.contains('hidden') && document.getElementById('hud-day-val')?.textContent),
+          inGame: Boolean(document.getElementById('start-overlay')?.classList.contains('hidden')
+            && document.getElementById('creator-overlay')?.classList.contains('hidden')
+            && !document.body.classList.contains('on-title-screen')
+            && document.getElementById('hud-day-val')?.textContent
+            && vis('btn-phone')
+            && getComputedStyle(document.getElementById('btn-phone')).pointerEvents !== 'none'
+            && !document.body.classList.contains('cutscene-locked')
+            && !document.body.classList.contains('hud-tour-active')
+            && document.getElementById('modal-backdrop')?.classList.contains('hidden')
+            && document.getElementById('rpg-dialogue-overlay')?.classList.contains('hidden')),
+          onTitleScreen: document.body.classList.contains('on-title-screen'),
+          creatorVisible: vis('btn-creator-confirm'),
+          cutsceneLocked: document.body.classList.contains('cutscene-locked'),
           startWalk: vis('btn-start-intro-walk'),
           skipCin: vis('btn-skip-intro-cin'),
           skipPrologue: vis('btn-skip-prologue'),
           skipGuide: vis('btn-onboarding-guide-skip'),
           closeDialogue: vis('rpg-dialogue-close'),
+          hudTourSkip: vis('hud-tour-skip'),
+          modalTitle: document.getElementById('modal-title')?.textContent || '',
+          modalOpen: !document.getElementById('modal-backdrop')?.classList.contains('hidden'),
         };
       })()`);
+      lastIntroSnapshot = snapshot;
       const press = async (id) => {
         await cdp.eval(`(() => { const el = document.getElementById(${JSON.stringify(id)}); if (el) el.click(); })()`);
       };
@@ -489,24 +594,21 @@ async function run() {
         await press('btn-onboarding-guide-skip');
       } else if (snapshot.closeDialogue) {
         await press('rpg-dialogue-close');
-      } else if (snapshot.inGame) {
+      } else if (snapshot.hudTourSkip) {
+        await press('hud-tour-skip');
+      } else if (clickedStartWalk && snapshot.inGame) {
         enteredGame = true;
         break;
       }
       await sleep(200);
     }
     if (!enteredGame) {
-      throw new Error('Timeout menunggu masuk halaman Kos utama setelah alur intro Hari 1.');
+      throw new Error(
+        `Timeout menunggu masuk halaman Kos utama setelah alur intro Hari 1 (snapshot terakhir: ${JSON.stringify(lastIntroSnapshot)}).`
+      );
     }
+    console.log('      ✓ Character Creator dan intro Hari 1 selesai; HUD tidak terkunci.');
     await sleep(800);
-
-    // Tutup dialog/modal pembuka bila sedang tampil agar HUD interaktif
-    await cdp.eval(`(() => {
-      const closeBtn = document.getElementById('modal-close');
-      if (closeBtn && !closeBtn.closest('.hidden')) closeBtn.click();
-      const rpgClose = document.getElementById('rpg-dialogue-close');
-      if (rpgClose && !rpgClose.closest('.hidden')) rpgClose.click();
-    })()`);
 
     // Pastikan kanvas 3D in-game juga render dengan baik (tidak hitam pekat)
     const inGameCanvas = await sampleCanvasNonBlack(cdp);
@@ -552,46 +654,332 @@ async function run() {
     );
     console.log(`      ✓ HP Juragan OK (${appIds.length} aplikasi, rooms/shop/bank/calendar dirender & ditutup mulus)`);
 
-    // --- CHECK 4: Simpan & Muat Ulang Save ---
-    console.log('[6/6] Uji simpan & muat ulang save (persistensi localStorage)...');
+    // --- CHECK 4: Simpan & Muat Ulang Save (FINAL-03) ---
+    console.log('[6/6] Uji simpan, muat ulang save lengkap, & lanjutkan ke gameplay...');
+    // Tunggu streaming aset ketika simulasi masih aktif; pause/modal dapat menahan
+    // antrean loader sehingga menunggu stabil di dalam modal tidak mencerminkan gameplay.
+    await waitForAssets();
     await cdp.click('#btn-settings', 'Menu Pause');
-    await sleep(300);
-    const hasPauseSave = await cdp.eval(
-      `Boolean(document.getElementById('btn-pause-save') && !document.getElementById('btn-pause-save').closest('.hidden'))`
-    );
-    if (hasPauseSave) {
-      await cdp.click('#btn-pause-save', 'Simpan Game');
-      await sleep(400);
+    await cdp.click('#btn-pause-save', 'Simpan Game');
+    await cdp.waitFor("!document.getElementById('modal-backdrop')?.classList.contains('hidden')", 'modal pengaturan save');
+    await cdp.click('#modal-close', 'Tutup pengaturan save');
+    if (await cdp.eval("!document.getElementById('pause-overlay')?.classList.contains('hidden')")) {
+      await cdp.click('#btn-pause-resume', 'Lanjutkan Main');
     }
-    const savedBefore = await cdp.eval(`(() => {
+    await cdp.waitFor("document.getElementById('pause-overlay')?.classList.contains('hidden') && document.getElementById('modal-backdrop')?.classList.contains('hidden')", 'simulasi aktif kembali');
+    // Isi save dengan kondisi perwakilan: saldo, penghuni menunggak, furnitur, progres bab,
+    // Laundry + usaha sampingan, fokus harian, & area Kos — lalu reload untuk membuktikan
+    // seluruh data bisa dimuat kembali sampai benar-benar masuk gameplay.
+    await waitForAssets();
+    const expectedSave = await cdp.eval(`(() => {
       const raw = localStorage.getItem(${JSON.stringify(SAVE_KEY)});
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      const st = typeof parsed?.state === 'string' ? JSON.parse(parsed.state) : (parsed?.state ?? parsed);
-      return { kosName: st?.kosName, day: st?.day, money: st?.money };
+      const hasEnvelope = Boolean(parsed && typeof parsed.state === 'string');
+      const st = hasEnvelope ? JSON.parse(parsed.state) : parsed;
+      if (!st || !Array.isArray(st.rooms) || st.rooms.length === 0) return { error: 'rooms kosong' };
+      if (st.startScenario?.id !== 'komunitas' || st.startScenario.seed !== 42) return { error: 'skenario awal/seed tidak tersimpan' };
+      const day = 4;
+      st.day = day;
+      st.runStats = { activeSeconds: 180, bestRating: 4.25, transactions: 12, trackingSinceDay: 1 };
+      st.monthlyCare = { month: 1, qualifyingDays: 3, lastDay: 3, badges: 0 };
+      st.money = 1234000;
+      st.kosName = 'Kos Harmoni E2E';
+      st.timeOfDay = 9.5;
+      st.rooms[0].tenant = {
+        id: 'tenant_e2e_1',
+        name: 'Budi E2E',
+        gender: 'male',
+        archetype: 'karyawan',
+        archetypeLabel: 'Karyawan',
+        bio: 'Penghuni uji E2E',
+        wishSummary: 'Kamar nyaman',
+        preferredFurniture: [],
+        excuse: 'Lagi kerja',
+        dailyBudget: 600000,
+        shirtColor: 0x3b82f6,
+        pantsColor: 0x1e293b,
+        skinColor: 0xf1c27d,
+        hairColor: 0x1f2937,
+        hasHijab: false,
+        hasCap: false,
+        needsAC: false,
+        wifiSensitive: false,
+        messiness: 0.1,
+        lateChance: 0.05,
+        rentStatus: 'late',
+        daysStayed: 5,
+        missedPayments: 2,
+        agreedRent: 500000,
+        pendingRent: 250000,
+        nextBillDay: day,
+        matchScore: 0,
+        trait: 'rapi',
+        satisfaction: 70,
+        lastSatisfactionDelta: 0,
+        depositPaid: 500000,
+      };
+      st.rooms[0].furniture = Object.assign({}, st.rooms[0].furniture || {}, { kasur: true, lemari: true });
+      st.rooms[0].furnitureCondition = Object.assign({}, st.rooms[0].furnitureCondition || {}, { kasur: 62 });
+      st.story = Object.assign({}, st.story || {}, {
+        prologueSeen: true,
+        claimedChapters: [1],
+      });
+      st.dailyTaskFocus = { day: day, focusId: 'bersih' };
+      st.sideBusiness = 'laundry';
+      st.laundry = Object.assign({}, st.laundry || {}, {
+        customers: [],
+        held: null,
+        todayCustomersServed: 2,
+        todayClothesWashed: 7,
+        todayRevenue: 55000,
+        totalRevenue: 77000,
+      });
+      if (!Array.isArray(st.laundry.machines) || st.laundry.machines.length === 0) {
+        st.laundry.machines = [{ status: 'idle', customerId: null, customerName: '', clothesCount: 0, progress: 0 }];
+      }
+      const now = new Date();
+      const todayKey = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+      st.retention = Object.assign({}, st.retention || {}, {
+        lastSeenTimestamp: Date.now(),
+        lastLoginDate: todayKey,
+        loginStreak: 3,
+      });
+      const envelope = {
+        schemaVersion: hasEnvelope && typeof parsed.schemaVersion === 'number' ? parsed.schemaVersion : 3,
+        savedAt: Date.now(),
+        state: JSON.stringify(st),
+      };
+      localStorage.setItem(${JSON.stringify(SAVE_KEY)}, JSON.stringify(envelope));
+      // Saat reload, handler pagehide memanggil flushSaveNow (menulis state lama dari memori).
+      // Kunci tulis SAVE_KEY sebentar supaya save perwakilan ini tidak tertimpa sebelum halaman baru dimuat.
+      const origSetItem = Storage.prototype.setItem;
+      const guardKey = ${JSON.stringify(SAVE_KEY)};
+      Storage.prototype.setItem = function (k, v) {
+        if (window.__e2eKeepInjectedSave && k === guardKey) return;
+        return origSetItem.call(this, k, v);
+      };
+      window.__e2eKeepInjectedSave = true;
+      return {
+        kosName: st.kosName,
+        day: st.day,
+        money: st.money,
+        tenantName: st.rooms[0].tenant.name,
+        rentStatus: st.rooms[0].tenant.rentStatus,
+        missedPayments: st.rooms[0].tenant.missedPayments,
+        pendingRent: st.rooms[0].tenant.pendingRent,
+        furnitureKasur: Boolean(st.rooms[0].furniture.kasur),
+        furnitureLemari: Boolean(st.rooms[0].furniture.lemari),
+        furnitureCondition: st.rooms[0].furnitureCondition.kasur,
+        claimedChapter1: st.story.claimedChapters.includes(1),
+        focusId: st.dailyTaskFocus.focusId,
+        sideBusiness: st.sideBusiness,
+        startScenario: st.startScenario,
+        runStats: st.runStats,
+        monthlyCare: st.monthlyCare,
+        laundryRevenue: st.laundry.totalRevenue,
+        totalRooms: st.rooms.length,
+      };
     })()`);
-    if (!savedBefore || typeof savedBefore.day !== 'number' || !savedBefore.kosName) {
-      throw new Error(`Save tidak tersimpan di localStorage[${SAVE_KEY}]: ${JSON.stringify(savedBefore)}`);
+    if (!expectedSave || expectedSave.error) {
+      throw new Error(`Gagal menyiapkan save perwakilan: ${JSON.stringify(expectedSave)}`);
     }
 
-    // Muat ulang halaman dan verifikasi save tetap utuh & tombol Lanjutkan muncul
+    // Muat ulang sungguhan. Jangan menganggap DOM halaman sebelumnya sebagai hasil reload.
+    // SwiftShader CI terutama desktop dapat butuh lebih dari 30 detik untuk boot ulang.
+    const previousTimeOrigin = await cdp.eval('performance.timeOrigin');
     await cdp.reload();
     await cdp.waitFor(
-      `(() => { const el = document.getElementById('btn-play'); return el && !el.closest('.hidden'); })()`,
-      'Layar Judul muncul kembali setelah reload',
-      15_000
+      `performance.timeOrigin !== ${JSON.stringify(previousTimeOrigin)} && !window.__e2eKeepInjectedSave`,
+      'dokumen baru setelah reload',
+      60_000
     );
+    await cdp.waitFor(
+      `(() => {
+        const el = document.getElementById('btn-play');
+        return document.body.classList.contains('on-title-screen')
+          && Boolean(document.querySelector('#game-container canvas'))
+          && el && !el.closest('.hidden');
+      })()`,
+      'boot layar judul setelah reload',
+      90_000
+    );
+    // Boot berhasil bukan berarti save berhasil; pertahankan pemeriksaan Lanjutkan Main.
+    const resumeTitle = await cdp.eval(`({
+      label: document.getElementById('title-play-lbl')?.textContent || '',
+      details: document.getElementById('title-play-sub')?.textContent || '',
+      isContinue: document.getElementById('btn-play')?.classList.contains('is-continue')
+    })`);
+    if (!resumeTitle.isContinue || !/Lanjutkan/i.test(resumeTitle.label)) {
+      throw new Error('Save tidak dikenali setelah boot ulang: ' + JSON.stringify(resumeTitle));
+    }
+    console.log('      ✓ Boot ulang selesai; ' + resumeTitle.details);
     const savedAfter = await cdp.eval(`(() => {
       const raw = localStorage.getItem(${JSON.stringify(SAVE_KEY)});
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       const st = typeof parsed?.state === 'string' ? JSON.parse(parsed.state) : (parsed?.state ?? parsed);
-      return { kosName: st?.kosName, day: st?.day, money: st?.money };
+      if (!st) return null;
+      const t = st.rooms && st.rooms[0] ? st.rooms[0].tenant : null;
+      const r0 = st.rooms && st.rooms[0] ? st.rooms[0] : null;
+      return {
+        kosName: st.kosName,
+        day: st.day,
+        money: st.money,
+        tenantName: t ? t.name : null,
+        rentStatus: t ? t.rentStatus : null,
+        missedPayments: t ? t.missedPayments : null,
+        pendingRent: t ? t.pendingRent : null,
+        furnitureKasur: Boolean(r0 && r0.furniture && r0.furniture.kasur),
+        furnitureLemari: Boolean(r0 && r0.furniture && r0.furniture.lemari),
+        furnitureCondition: r0 && r0.furnitureCondition ? r0.furnitureCondition.kasur : null,
+        claimedChapter1: Boolean(st.story && Array.isArray(st.story.claimedChapters) && st.story.claimedChapters.includes(1)),
+        focusId: st.dailyTaskFocus ? st.dailyTaskFocus.focusId : null,
+        sideBusiness: st.sideBusiness,
+        startScenario: st.startScenario,
+        runStats: st.runStats,
+        monthlyCare: st.monthlyCare,
+        laundryRevenue: st.laundry ? st.laundry.totalRevenue : null,
+      };
     })()`);
-    if (savedAfter?.kosName !== savedBefore.kosName || savedAfter?.day !== savedBefore.day) {
-      throw new Error(`Persistensi save tidak cocok setelah reload: before=${JSON.stringify(savedBefore)} after=${JSON.stringify(savedAfter)}`);
+    if (!savedAfter) throw new Error('Save hilang setelah reload.');
+    const mismatch = [];
+    const compareKeys = [
+      'kosName', 'day', 'money', 'tenantName', 'rentStatus', 'missedPayments', 'pendingRent',
+      'furnitureKasur', 'furnitureLemari', 'furnitureCondition', 'claimedChapter1', 'focusId',
+      'sideBusiness', 'laundryRevenue', 'startScenario', 'runStats', 'monthlyCare',
+    ];
+    for (const key of compareKeys) {
+      if (JSON.stringify(savedAfter[key]) !== JSON.stringify(expectedSave[key])) {
+        mismatch.push(key + ': ' + JSON.stringify(savedAfter[key]) + ' != ' + JSON.stringify(expectedSave[key]));
+      }
     }
-    console.log(`      ✓ Save tersimpan & bertahan setelah reload ("${savedAfter.kosName}", Hari ${savedAfter.day})`);
+    if (mismatch.length > 0) {
+      throw new Error('Save tidak utuh setelah reload: ' + mismatch.join('; '));
+    }
+    console.log(`      ✓ Save lengkap bertahan setelah reload ("${savedAfter.kosName}", Hari ${savedAfter.day}, Rp ${savedAfter.money}, penghuni ${savedAfter.tenantName} menunggak, bab 1, Laundry)`);
+
+    // Lanjutkan Main: save harus benar-benar dimuat ke gameplay & tampil di HUD.
+    const moneyDigits = String(expectedSave.money).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    await cdp.click('#btn-play', 'Lanjutkan Main');
+    const loadDeadline = Date.now() + 60_000;
+    let enteredLoadedGame = false;
+    while (Date.now() < loadDeadline) {
+      const snap = await cdp.eval(`(() => {
+        const vis = (id) => {
+          const el = document.getElementById(id);
+          if (!el || el.closest('.hidden')) return false;
+          const cs = getComputedStyle(el);
+          const r = el.getBoundingClientRect();
+          return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+        };
+        return {
+          inGame: Boolean(document.getElementById('start-overlay')?.classList.contains('hidden') && document.getElementById('hud-day-val')?.textContent),
+          dayText: document.getElementById('hud-day-val')?.textContent || '',
+          moneyText: document.getElementById('hud-money-val')?.textContent || '',
+          closeModal: vis('modal-close'),
+          skipGuide: vis('btn-onboarding-guide-skip'),
+        };
+      })()`);
+      if (snap.closeModal) {
+        await cdp.eval(`(() => { const el = document.getElementById('modal-close'); if (el) el.click(); })()`);
+        await sleep(200);
+        continue;
+      }
+      if (snap.skipGuide) {
+        await cdp.eval(`(() => { const el = document.getElementById('btn-onboarding-guide-skip'); if (el) el.click(); })()`);
+        await sleep(200);
+        continue;
+      }
+      if (snap.inGame && snap.dayText.includes('Hari ' + expectedSave.day) && snap.moneyText.includes(moneyDigits)) {
+        enteredLoadedGame = true;
+        break;
+      }
+      await sleep(200);
+    }
+    if (!enteredLoadedGame) {
+      throw new Error('Save tidak masuk ke gameplay setelah klik Lanjutkan Main.');
+    }
+    const hudAfter = await cdp.eval(`({
+      dayText: document.getElementById('hud-day-val')?.textContent || '',
+      moneyText: document.getElementById('hud-money-val')?.textContent || '',
+      roomsText: document.getElementById('hud-rooms-val')?.textContent || '',
+      zoneText: document.getElementById('hud-zone-badge')?.textContent || '',
+    })`);
+    if (!hudAfter.dayText.includes('Hari ' + expectedSave.day)) {
+      throw new Error('HUD hari salah setelah lanjut: ' + hudAfter.dayText);
+    }
+    if (!hudAfter.moneyText.includes(moneyDigits)) {
+      throw new Error('HUD saldo tidak cocok setelah lanjut: ' + hudAfter.moneyText);
+    }
+    if (!hudAfter.roomsText.includes('1/' + expectedSave.totalRooms)) {
+      throw new Error('HUD kamar terisi tidak cocok setelah lanjut: ' + hudAfter.roomsText);
+    }
+    if (!/KosKita|Kos/i.test(hudAfter.zoneText)) {
+      throw new Error('Area pemain tidak di Kos setelah lanjut: ' + hudAfter.zoneText);
+    }
+
+    // Buka HP Juragan: penghuni & tunggakan, progres bab, fokus harian, & usaha Laundry harus termuat.
+    await cdp.click('#btn-phone', 'HP Juragan (setelah lanjut)');
+    await cdp.waitFor(
+      `!document.getElementById('phone-overlay')?.classList.contains('hidden')`,
+      'HP Juragan terbuka setelah lanjut',
+      10_000
+    );
+    await sleep(250);
+    const hasPhoneGuide2 = await cdp.eval(`Boolean(document.getElementById('btn-dismiss-phone-guide'))`);
+    if (hasPhoneGuide2) {
+      await cdp.click('#btn-dismiss-phone-guide', 'Lewati Panduan HP');
+      await sleep(150);
+    }
+    await cdp.click('button.phone-app-icon[data-app="rooms"]', 'Kamar Kos (lanjut)');
+    await sleep(300);
+    const roomsBody = await cdp.eval(`document.getElementById('phone-screen-body')?.textContent || ''`);
+    if (!roomsBody.includes(expectedSave.tenantName)) {
+      throw new Error('Nama penghuni tidak termuat di HP → Kamar Kos.');
+    }
+    if (!/Nunggak/i.test(roomsBody)) {
+      throw new Error('Status menunggak tidak termuat di HP → Kamar Kos.');
+    }
+    await cdp.click('#phone-home-bar', 'Beranda HP');
+    await sleep(200);
+    await cdp.click('button.phone-app-icon[data-app="tugas"]', 'Tugas & Album (lanjut)');
+    await sleep(300);
+    const tugasBody = await cdp.eval(`document.getElementById('phone-screen-body')?.textContent || ''`);
+    if (!/Bab 2/.test(tugasBody)) {
+      throw new Error('Progres bab tidak termuat di HP → Tugas.');
+    }
+    if (!/Bersih & Rapi/.test(tugasBody)) {
+      throw new Error('Fokus harian tidak termuat di HP → Tugas.');
+    }
+    if (!tugasBody.includes('Target Bulanan: Kos Nyaman') || !tugasBody.includes('3/5 hari')) {
+      throw new Error('Target bulanan tidak termuat dengan benar di HP → Tugas.');
+    }
+    await cdp.click('#phone-home-bar', 'Beranda HP');
+    await cdp.click('button.phone-app-icon[data-app="rival"]', 'Prestasi & Rival (lanjut)');
+    await cdp.click('[data-rival-tab="cerita"]', 'Cerita & Statistik');
+    const statsBody = await cdp.eval(`document.getElementById('phone-screen-body')?.textContent || ''`);
+    if (!statsBody.includes('Statistik Cabang') || !statsBody.includes('12 transaksi') || !statsBody.includes('4.25')) {
+      throw new Error('Statistik Phase 7 tidak termuat di HP → Rival.');
+    }
+    await cdp.click('#phone-home-bar', 'Beranda HP');
+    await sleep(200);
+    await cdp.click('button.phone-app-icon[data-app="usaha"]', 'Usaha Saya (lanjut)');
+    await sleep(300);
+    const usahaBody = await cdp.eval(`document.getElementById('phone-screen-body')?.textContent || ''`);
+    if (!/Laundry/.test(usahaBody)) {
+      throw new Error('Usaha sampingan Laundry tidak termuat di HP → Usaha Saya.');
+    }
+    await cdp.click('#phone-nav-close', 'Tutup HP Juragan');
+    await cdp.waitFor(
+      `document.getElementById('phone-overlay')?.classList.contains('hidden')`,
+      'HP Juragan tertutup',
+      5_000
+    );
+    console.log(`      ✓ Lanjut Main masuk gameplay (${hudAfter.dayText}, ${hudAfter.moneyText}, kamar ${hudAfter.roomsText}, ${hudAfter.zoneText}) & HP memuat penghuni/tunggakan, Bab 2, fokus, Laundry`);
+
+    await waitForAssets();
+    await checkPhone(cdp, { includeDesktop: viewportArg === 'desktop' });
 
     // --- FINAL GATE: 0 pageerror & 0 console.error ---
     if (pageErrors.length > 0) {
@@ -605,7 +993,28 @@ async function run() {
   } catch (err) {
     if (cdp) {
       try {
-        const diag = await cdp.eval(`({ url: location.href, modalTitle: document.getElementById('modal-title')?.textContent, modalBody: (document.getElementById('modal-body')?.textContent || '').slice(0, 200), toast: document.getElementById('toast-container')?.textContent?.slice(0, 200) })`);
+        const diag = await cdp.eval(`(() => {
+          let save;
+          try {
+            const raw = localStorage.getItem(${JSON.stringify(SAVE_KEY)});
+            const parsed = raw ? JSON.parse(raw) : null;
+            const st = typeof parsed?.state === 'string' ? JSON.parse(parsed.state) : parsed;
+            save = st ? { day: st.day, kosName: st.kosName, money: st.money } : null;
+          } catch { save = 'invalid JSON'; }
+          return {
+            url: location.href, readyState: document.readyState,
+            timeOrigin: performance.timeOrigin,
+            stillOldDocument: Boolean(window.__e2eKeepInjectedSave),
+            canvas: Boolean(document.querySelector('#game-container canvas')),
+            titleVisible: !document.getElementById('start-overlay')?.classList.contains('hidden'),
+            playLabel: document.getElementById('title-play-lbl')?.textContent,
+            titleDetails: document.getElementById('title-play-sub')?.textContent,
+            save,
+            modalTitle: document.getElementById('modal-title')?.textContent,
+            modalBody: (document.getElementById('modal-body')?.textContent || '').slice(0, 200),
+            toast: document.getElementById('toast-container')?.textContent?.slice(0, 200),
+          };
+        })()`);
         console.error('DOM diagnostics:', diag);
       } catch {
         // ignore diagnostic errors

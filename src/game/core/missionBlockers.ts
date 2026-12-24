@@ -19,6 +19,7 @@ import {
   laundryMewahMissingRequirements,
 } from '../progressionRules.ts';
 import { isMissionDone } from './missionProgress.ts';
+import { countStockedBeds, hasPendingBedOrder } from './shopPurchaseProgress.ts';
 
 export type BlockerSeverity = 'blocked' | 'slow';
 
@@ -81,6 +82,8 @@ export function findChapterBlockers(state: GameState, chapter: StoryChapter): Ch
   const rooms = roomsOf(state);
   const roomCapacity = rooms.length;
   const bedRooms = rooms.filter((r) => Boolean(r.furniture?.kasur || r.furniture?.kasur_mewah)).length;
+  const stockedBeds = countStockedBeds(state);
+  const pendingBedOrder = hasPendingBedOrder(state);
   const occupied = rooms.filter((r) => r.tenant !== null).length;
   const out: ChapterBlocker[] = [];
 
@@ -101,10 +104,16 @@ export function findChapterBlockers(state: GameState, chapter: StoryChapter): Ch
         continue;
       }
       if (required > bedRooms) {
+        const bedFix =
+          stockedBeds > 0
+            ? 'Pasang kasur dari stok ke kamar kosong (HP → Toko Online → pilih kamar → Pasang, atau HP → Kamar Kos).'
+            : pendingBedOrder
+              ? 'Kasur pesanan Toko Online tiba besok pagi — pasang di kamar kosong setelah tiba.'
+              : 'Beli kasur di HP → Toko Online atau Pasar RT 04 → Furnitur, lalu pasang di kamar yang masih kosong.';
         push(
           'slow',
           `${required - bedRooms} kamar belum ada kasurnya, jadi belum bisa diisi penghuni (${bedRooms}/${roomCapacity} kamar siap).`,
-          'Beli kasur di HP → Toko Online → Furnitur untuk kamar yang masih kosong.'
+          bedFix
         );
       }
       continue;
