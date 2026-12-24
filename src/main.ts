@@ -6205,11 +6205,20 @@ class JuraganKosGame {
     return interactionUnavailableReason(info, this.state, this.fillSkipProbe(worldPos, dist));
   }
 
-  private readonly checkRoadCrossing = (x: number, z: number): boolean =>
-    this.world.isVehicleNearRoadCrossing(x, z);
+  /** Jenis kendaraan terdekat di zona aktif (kos atau pasar) saat Juragan menyeberang. */
+  private getNearestRoadVehicleKind(x: number, z: number): 'motor' | 'car' | null {
+    if (this.activeZone === 'market' && this.marketZone) return this.marketZone.getNearestRoadVehicleKind(x, z);
+    return this.world.getNearestRoadVehicleKind(x, z);
+  }
+
+  private readonly checkRoadCrossing = (x: number, z: number): boolean => {
+    if (this.activeZone === 'market' && this.marketZone) return this.marketZone.isVehicleNearRoadCrossing(x, z);
+    if (this.activeZone !== 'kos') return false;
+    return this.world.isVehicleNearRoadCrossing(x, z);
+  };
 
   private readonly handleRoadCrossingHonk = (): void => {
-    const vehKind = this.world.getNearestRoadVehicleKind(this.controls.playerPos.x, this.controls.playerPos.z) ?? 'car';
+    const vehKind = this.getNearestRoadVehicleKind(this.controls.playerPos.x, this.controls.playerPos.z) ?? 'car';
     sfx.playHorn(vehKind);
     this.toast(
       vehKind === 'motor'
@@ -6440,7 +6449,7 @@ class JuraganKosGame {
       const zoneWeather = this.state.weather ?? 'sunny';
       this.marketZone.syncLighting(this.state.timeOfDay, zoneWeather);
       this.world.syncSharedEnvironmentIntensity(this.marketZone.scene, this.state.timeOfDay, zoneWeather);
-      this.marketZone.update(photoModeNow ? 0 : dt);
+      this.marketZone.update(photoModeNow ? 0 : dt, this.controls.playerPos);
       if (this.marketPortalMarker) {
         pulsePortalFloorMarker(this.marketPortalMarker, this.elapsed);
       }
@@ -6937,10 +6946,14 @@ class JuraganKosGame {
         set lastSprintVisual(v) { self.lastSprintVisual = v; },
         get lastSprintLockedVisual() { return self.lastSprintLockedVisual; },
         set lastSprintLockedVisual(v) { self.lastSprintLockedVisual = v; },
-        checkRoadCrossing: (x, z) => (self.activeZone !== 'kos' ? false : self.checkRoadCrossing(x, z)),
+        checkRoadCrossing: (x, z) => self.checkRoadCrossing(x, z),
         handleRoadCrossingHonk: () => {
-          if (self.activeZone === 'kos') self.handleRoadCrossingHonk();
+          if (self.activeZone === 'kos' || self.activeZone === 'market') self.handleRoadCrossingHonk();
         },
+        getPassingVehicleSound: (px, pz) =>
+          self.activeZone === 'market' && self.marketZone
+            ? self.marketZone.getPassingVehicleSound(px, pz)
+            : self.world.getPassingVehicleSound(px, pz),
         updateAutoCloseDoors: () => {
           if (self.activeZone === 'kos') this.updateAutoCloseDoors();
         },

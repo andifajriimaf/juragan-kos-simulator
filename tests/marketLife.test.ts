@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const marketScene = readFileSync(resolve('src/world/sideZone/marketScene.ts'), 'utf8');
+const marketTraffic = readFileSync(resolve('src/world/sideZone/marketTraffic.ts'), 'utf8');
 const villagers = readFileSync(resolve('src/world/sideZone/marketVillagers.ts'), 'utf8');
 const leftLot = readFileSync(resolve('src/world/sideZone/leftLotScene.ts'), 'utf8');
 const gangGate = readFileSync(resolve('src/world/sideZone/gangGate.ts'), 'utf8');
@@ -22,7 +23,7 @@ test('pasar punya warga: pedagang berdiri & pejalan mondar-mandir, animasi lewat
   assert.match(villagers, /dispose\(\)/);
 
   // Pasar membangun warga sekali, memperbaruinya di update(), & membersihkannya di dispose().
-  assert.match(marketScene, /buildMarketVillagers\(\{ scene: this\.scene, interactables: this\.interactables \}\)/);
+  assert.match(marketScene, /buildMarketVillagers\(\{[\s\S]*?scene: this\.scene,[\s\S]*?interactables: this\.interactables,[\s\S]*?colliders: this\.colliders,[\s\S]*?\}\)/);
   assert.match(marketScene, /this\.villagers\.update\(safeDt\)/);
   assert.match(marketScene, /this\.villagers\.setRaining\(isRain\)/);
   assert.match(marketScene, /this\.villagers\.dispose\(\)/);
@@ -136,4 +137,49 @@ test('gang Pasar memakai hiasan, pagar bambu, pohon, & lampu yang sama dengan ga
     /this\.addBox\(0\.24, 0\.28, 0\.24, -1\.32, 2\.35, lz, this\.lampBulbMat, g, false, false\)/
   );
   assert.match(marketScene, /this\.nightPointLights\.push\(alleyLight\)/);
+});
+
+test('semua objek padat di pasar punya collider solid: mobil, gapura, tiang lentera, & warga', () => {
+  // Mobil pasar: AABB dibuat saat build, didorong ke colliders, & ikut posisi mobil tiap update.
+  assert.match(marketTraffic, /const CAR_HALF_LEN = 2\.25;/);
+  assert.match(marketTraffic, /const CAR_HALF_WIDTH = 1\.02;/);
+  assert.match(marketTraffic, /this\.host\.colliders\.push\(collider\);/);
+  assert.match(marketTraffic, /c\.minX = x - CAR_HALF_LEN;/);
+  assert.match(marketTraffic, /c\.maxX = x \+ CAR_HALF_LEN;/);
+  // Mobil mengerem untuk pemain di depan bumper supaya tidak menembus pemain yang diam.
+  assert.match(marketScene, /public update\(dt: number, playerPos\?: \{ readonly x: number; readonly z: number \}\): void/);
+  assert.match(marketScene, /this\.traffic\.update\(safeDt, playerPos\)/);
+  assert.match(main, /this\.marketZone\.update\(photoModeNow \? 0 : dt, this\.controls\.playerPos\)/);
+
+  // Tiang gapura barat/timur, tiang lentera gang, & tiang gapura gang semuanya solid.
+  assert.match(marketScene, /for \(const postZ of \[4\.4, 7\.8, 14\.7\]\)/);
+  assert.match(marketScene, /for \(const postZ of \[4\.6, 7\.8, 14\.7, 17\.6\]\)/);
+  assert.match(marketScene, /minX: cx - 1\.44,[\s\S]*?maxX: cx - 1\.2,/);
+  assert.match(marketScene, /minX: cx - 1\.46, maxX: cx - 1\.18, minZ: -5\.64, maxZ: -5\.36/);
+  // Jalan kerikil & lentera gang berada di tengah gang (bukan di sela toko lain).
+  assert.match(marketScene, /g\.position\.set\(cx, 0, 0\);/);
+
+  // Warga pasar (pedagang & pejalan) juga solid dan kotaknya ikut bergerak saat berjalan.
+  assert.match(villagers, /const VILLAGER_COLLIDER_HALF = 0\.28;/);
+  assert.match(villagers, /host\.colliders\.push\(collider\);/);
+  assert.match(villagers, /v\.collider\.minX = g\.position\.x - VILLAGER_COLLIDER_HALF;/);
+  assert.match(villagers, /v\.collider\.maxX = g\.position\.x \+ VILLAGER_COLLIDER_HALF;/);
+  assert.match(villagers, /host\.colliders\.splice\(idx, 1\)/);
+});
+
+test('kendaraan pasar memakai aturan kendaraan jalan KosKita: klakson, rem, zebra cross, & suara', () => {
+  // Mesin lalu lintas KosKita dipakai ulang dengan profil batas jalan Pasar.
+  assert.match(marketTraffic, /updateTrafficSystem/);
+  assert.match(marketTraffic, /MARKET_TRAFFIC_PROFILE/);
+  assert.match(marketTraffic, /isVehicleNearRoadCrossing/);
+  assert.match(marketTraffic, /getNearestRoadVehicleKind/);
+  assert.match(marketTraffic, /getPassingVehicleSound/);
+  assert.match(marketTraffic, /makeOmelanSprite/);
+
+  // Pasar menanyakan kendaraannya sendiri saat Juragan menyeberang, bukan kendaraan kos.
+  const playerAudio = readFileSync(resolve('src/ui/playerAudioEnergy.ts'), 'utf8');
+  assert.match(main, /this\.marketZone\.isVehicleNearRoadCrossing\(x, z\)/);
+  assert.match(main, /this\.marketZone\.getNearestRoadVehicleKind\(x, z\)/);
+  assert.match(main, /this\.marketZone\.getPassingVehicleSound\(px, pz\)/);
+  assert.match(playerAudio, /host\.getPassingVehicleSound/);
 });

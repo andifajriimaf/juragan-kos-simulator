@@ -18,8 +18,8 @@ import {
   makeWarmFloorTexture,
   makeWoodTexture,
 } from '../stylized';
-import { buildRealisticCar, type VehicleFactoryHost } from '../vehicleFactory';
-import { upgradeGroupWithCarGlb } from '../streetLifeBuilder';
+import type { VehicleFactoryHost } from '../vehicleFactory';
+import { MarketTraffic } from './marketTraffic';
 import { buildMarketVillagers, type MarketVillagers } from './marketVillagers';
 import { buildGangGate, makeGangGravelMaterial } from './gangGate';
 import {
@@ -71,12 +71,7 @@ export class MarketZone {
   private readonly treeLeafMats: THREE.MeshStandardMaterial[] = [];
   private readonly shopWindowMats: THREE.MeshStandardMaterial[] = [];
   private readonly pennantMeshes: THREE.Mesh[] = [];
-  private readonly trafficVehicles: {
-    group: THREE.Group;
-    dir: 1 | -1;
-    speed: number;
-    wheels: THREE.Object3D[];
-  }[] = [];
+  private readonly traffic: MarketTraffic;
   private readonly isMobileGpu =
     (typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches)) ||
     (typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent));
@@ -133,11 +128,19 @@ export class MarketZone {
     this.buildPortalsAndBarriers();
     this.buildGangAlley();
     this.buildRainPuddles();
-    this.buildPassingVehicles();
+    this.traffic = new MarketTraffic({
+      scene: this.scene,
+      colliders: this.colliders,
+      vehicleHost: this.getVehicleHost(),
+    });
     this.buildWeatherParticles();
 
     // Warga pasar (pedagang + pembeli) supaya pasar tidak terasa sepi.
-    this.villagers = buildMarketVillagers({ scene: this.scene, interactables: this.interactables });
+    this.villagers = buildMarketVillagers({
+      scene: this.scene,
+      interactables: this.interactables,
+      colliders: this.colliders,
+    });
     this.villagers.load();
 
     this.roofSnowCaps.visible = false;
@@ -1288,6 +1291,11 @@ export class MarketZone {
     this.addBox(0.14, 0.81, 0.07, 0.16, 2.35, 7.08, gateBeamMat, westGate, false, false);
     this.scene.add(westGate);
 
+    // Tiga tiang gapura barat solid supaya pemain tidak bisa menembusnya.
+    for (const postZ of [4.4, 7.8, 14.7]) {
+      this.colliders.push({ minX: -21.74, maxX: -21.46, minZ: postZ - 0.14, maxZ: postZ + 0.14, floor: 1 });
+    }
+
     const backTrigger = new THREE.Mesh(
       new THREE.BoxGeometry(2.6, 2.4, 3.8),
       new THREE.MeshBasicMaterial({ visible: false })
@@ -1313,6 +1321,13 @@ export class MarketZone {
     this.addBox(0.2, 1.05, 0.2, 0, 0.52, 17.6, eastPostMat, eastGate, false, false);
     this.addBox(0.12, 0.14, 2.9, 0, 0.82, 16.15, warnMat, eastGate, false, false);
     this.scene.add(eastGate);
+
+    // Tiang & palang batas ujung timur juga solid (termasuk bila batas jalan diperlebar).
+    for (const postZ of [4.6, 7.8, 14.7, 17.6]) {
+      this.colliders.push({ minX: 22.26, maxX: 22.54, minZ: postZ - 0.14, maxZ: postZ + 0.14, floor: 1 });
+    }
+    this.colliders.push({ minX: 22.26, maxX: 22.54, minZ: 4.6, maxZ: 7.8, floor: 1 });
+    this.colliders.push({ minX: 22.26, maxX: 22.54, minZ: 14.7, maxZ: 17.6, floor: 1 });
   }
 
   /**
@@ -1325,6 +1340,8 @@ export class MarketZone {
   private buildGangAlley(): void {
     const g = new THREE.Group();
     const cx = -10.4;
+    // Jalan kerikil & tiang lentera ikut posisi gang (di antara Kios Bibit & Toko Pancing).
+    g.position.set(cx, 0, 0);
 
     // Jalan kerikil gang (tekstur, lebar, & tinggi permukaan sama dengan gang samping kos).
     // Diteruskan sampai belakang gapura supaya ujung gang tidak berhenti di hamparan rumput.
@@ -1350,6 +1367,14 @@ export class MarketZone {
       this.addBox(0.11, 2.25, 0.11, -1.32, 1.12, lz, lampPostMat, g, false, false);
       this.addBox(0.24, 0.28, 0.24, -1.32, 2.35, lz, this.lampBulbMat, g, false, false);
       this.addBox(0.34, 0.08, 0.34, -1.32, 2.52, lz, lampCapMat, g, false, false);
+      // Tiang lentera solid supaya tidak bisa ditembus saat menyusuri gang.
+      this.colliders.push({
+        minX: cx - 1.44,
+        maxX: cx - 1.2,
+        minZ: lz - 0.12,
+        maxZ: lz + 0.12,
+        floor: 1,
+      });
     }
     this.scene.add(g);
 
@@ -1371,6 +1396,9 @@ export class MarketZone {
       subtitle: 'Tanam Sayur & Mancing',
       lamps: false,
     });
+    // Dua tiang gapura gang solid.
+    this.colliders.push({ minX: cx - 1.46, maxX: cx - 1.18, minZ: -5.64, maxZ: -5.36, floor: 1 });
+    this.colliders.push({ minX: cx + 1.18, maxX: cx + 1.46, minZ: -5.64, maxZ: -5.36, floor: 1 });
 
     const trigger = new THREE.Mesh(
       new THREE.BoxGeometry(2.4, 2.3, 1.8),
@@ -1458,39 +1486,6 @@ export class MarketZone {
     }
     this.puddleGroup.visible = false;
     this.scene.add(this.puddleGroup);
-  }
-
-  /** 2 mobil realistis (model & GLB sama dengan kendaraan jalan raya KosKita) melintas di jalan Pasar. */
-  private buildPassingVehicles(): void {
-    const host = this.getVehicleHost();
-    const specs: readonly {
-      x: number;
-      z: number;
-      dir: 1 | -1;
-      speed: number;
-      color: number;
-      isMpv: boolean;
-      glb: string;
-    }[] = [
-      // Lajur kiri (arah +X di sisi utara) & lajur kanan (arah -X di sisi selatan), senada jalan KosKita
-      { x: -18, z: 9.65, dir: 1, speed: 5.0, color: 0xdc2626, isMpv: false, glb: './models/vehicles/audi_rs_q8.glb' },
-      { x: 20, z: 12.85, dir: -1, speed: 5.0, color: 0x1d4ed8, isMpv: true, glb: './models/vehicles/jeep_compass.glb' },
-    ];
-    for (const sp of specs) {
-      const built = buildRealisticCar(host, sp.color, sp.isMpv);
-      built.group.position.set(sp.x, 0.02, sp.z);
-      built.group.rotation.y = sp.dir === 1 ? 0 : Math.PI;
-      this.scene.add(built.group);
-      const v = { group: built.group, dir: sp.dir, speed: sp.speed, wheels: built.wheels };
-      this.trafficVehicles.push(v);
-      void upgradeGroupWithCarGlb(built.group, sp.glb, sp.color, this.isMobileGpu)
-        .then((wheels) => {
-          if (wheels.length > 0) v.wheels = wheels;
-        })
-        .catch(() => {
-          // Tetap pakai mobil prosedural bila GLB gagal dimuat.
-        });
-    }
   }
 
   private getVehicleHost(): VehicleFactoryHost {
@@ -1658,7 +1653,7 @@ export class MarketZone {
     }
   }
 
-  public update(dt: number): void {
+  public update(dt: number, playerPos?: { readonly x: number; readonly z: number }): void {
     if (!Number.isFinite(dt) || dt <= 0) return;
     const safeDt = dt < 0.2 ? dt : 0.016;
     this.animPhase += safeDt;
@@ -1671,22 +1666,9 @@ export class MarketZone {
       this.pennantMeshes[i].rotation.x = Math.sin(this.animPhase * 2.4 + i * 0.7) * 0.18;
     }
 
-    // Kendaraan melintas periodik di jalan raya Pasar + roda berputar (nol alokasi)
-    for (let i = 0; i < this.trafficVehicles.length; i++) {
-      const v = this.trafficVehicles[i];
-      v.group.position.x += v.dir * v.speed * safeDt;
-      const spin = v.speed * safeDt * 2.8;
-      for (let w = 0; w < v.wheels.length; w++) {
-        const wheel = v.wheels[w];
-        if (wheel.userData.spinAxis === 'x') {
-          wheel.rotation.x += (wheel.userData.spinDir ?? 1) * spin;
-        } else {
-          wheel.rotation.z -= spin;
-        }
-      }
-      if (v.dir === 1 && v.group.position.x > 32) v.group.position.x = -32;
-      else if (v.dir === -1 && v.group.position.x < -32) v.group.position.x = 32;
-    }
+    // Kendaraan pasar mengikuti aturan jalan raya KosKita: rem mendadak + balon omelan,
+    // berhenti ramah di zebra cross, antre, klakson saat Juragan nyebrang, & collider solid.
+    this.traffic.update(safeDt, playerPos);
 
     if (this.activeWeather === 'rain' && this.rainPoints.visible) {
       const fall = safeDt * 15.5;
@@ -1715,6 +1697,21 @@ export class MarketZone {
       }
       (this.snowPoints.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
     }
+  }
+
+  /** Jenis kendaraan pasar terdekat saat Juragan menyeberang (untuk klakson & toast zona). */
+  public getNearestRoadVehicleKind(x: number, z: number): 'motor' | 'car' | null {
+    return this.traffic.getNearestRoadVehicleKind(x, z);
+  }
+
+  /** Suara mesin kendaraan pasar yang melintas dekat Juragan (sinkron dengan ambience). */
+  public getPassingVehicleSound(px: number, pz: number): { kind: 'motor' | 'car'; proximity: number } | null {
+    return this.traffic.getPassingVehicleSound(px, pz);
+  }
+
+  /** True bila ada kendaraan pasar yang terlalu dekat untuk menyeberang di (x, z). */
+  public isVehicleNearRoadCrossing(x: number, z: number): boolean {
+    return this.traffic.isVehicleNearRoadCrossing(x, z);
   }
 
   /** Pre-allocated banner penanda "🏷️ DISKON 15%" untuk 7 ruko Pasar RT 04 (1 tekstur bersama, nol alokasi di sync/update). */
@@ -1776,7 +1773,7 @@ export class MarketZone {
     this.treeLeafMats.length = 0;
     this.shopWindowMats.length = 0;
     this.pennantMeshes.length = 0;
-    this.trafficVehicles.length = 0;
+    this.traffic.dispose();
     this.promoBanners.length = 0;
   }
 }
