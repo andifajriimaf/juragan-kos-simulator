@@ -18,6 +18,9 @@ const BACK_WALL_Z = -ROOM_HALF_D + 0.08;
 /** Terang lampu ruangan (candela): hangat terang saat malam, lembut saat siang sudah terang matahari. */
 const LAMP_NIGHT_INTENSITY = 7.5;
 const LAMP_DAY_INTENSITY = 2.4;
+/** Pendar bohlam: terang saat lampu menyala, redup saat dimatikan lewat saklar. */
+const BULB_ON_EMISSIVE = 1.4;
+const BULB_OFF_EMISSIVE = 0.06;
 
 /** Material standar seragam untuk seluruh perabot rumah. */
 function std(
@@ -300,6 +303,9 @@ export class OwnerRoomScene {
   /** Lampu utama ruangan — dinyalakan terang saat gelap, lembut saat siang. */
   private readonly lamp = new THREE.PointLight(0xffe2b0, LAMP_DAY_INTENSITY, 18, 1.1);
   private lampNight = false;
+  /** Status saklar lampu (bawaan menyala, sama seperti kamar kos). */
+  private lampOn = true;
+  private bulbMat: THREE.MeshStandardMaterial | null = null;
 
   constructor() {
     this.group.name = 'ownerRoomGroup';
@@ -390,13 +396,24 @@ export class OwnerRoomScene {
     g.add(doorGroup);
     this.interactables.push(doorGroup);
 
+    // Saklar lampu di dinding kiri dekat pintu (seperti saklar kamar kos).
+    const switchGroup = new THREE.Group();
+    switchGroup.position.set(-ROOM_HALF_W + 0.13, 1.32, 2.0);
+    box(switchGroup, 0.03, 0.2, 0.13, 0, 0, 0, std(0xf1f5f9, 0.55), false);
+    box(switchGroup, 0.05, 0.085, 0.055, 0.03, 0.02, 0, std(0x334155, 0.5, 0.2), false);
+    tagInteractable(switchGroup, {
+      id: 'owner_room_light_switch',
+      kind: 'owner_room_switch',
+      label: 'Saklar Lampu Rumah',
+    });
+    this.leftWallGroup.add(switchGroup);
+    this.interactables.push(switchGroup);
+
     // Lampu gantung hangat di tengah ruangan (terang saat malam, lembut saat siang).
     this.lamp.position.set(0, 2.5, 0.1);
     g.add(this.lamp);
-    const bulb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.11, 12, 10),
-      std(0xfff6dc, 0.4, 0, 0xffd9a1, 1.4)
-    );
+    this.bulbMat = std(0xfff6dc, 0.4, 0, 0xffd9a1, BULB_ON_EMISSIVE);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), this.bulbMat);
     bulb.position.set(0, 2.58, 0.1);
     bulb.castShadow = false;
     g.add(bulb);
@@ -472,7 +489,23 @@ export class OwnerRoomScene {
     const dark = h < 6.5 || h >= 17;
     if (dark === this.lampNight) return;
     this.lampNight = dark;
-    this.lamp.intensity = dark ? LAMP_NIGHT_INTENSITY : LAMP_DAY_INTENSITY;
+    this.applyLampIntensity();
+  }
+
+  /** Tekan saklar lampu rumah; mengembalikan status baru (true = menyala). */
+  public toggleLamp(): boolean {
+    this.lampOn = !this.lampOn;
+    this.applyLampIntensity();
+    return this.lampOn;
+  }
+
+  private applyLampIntensity(): void {
+    const target = this.lampOn ? (this.lampNight ? LAMP_NIGHT_INTENSITY : LAMP_DAY_INTENSITY) : 0;
+    if (this.lamp.intensity !== target) this.lamp.intensity = target;
+    if (this.bulbMat) {
+      const emissive = this.lampOn ? BULB_ON_EMISSIVE : BULB_OFF_EMISSIVE;
+      if (this.bulbMat.emissiveIntensity !== emissive) this.bulbMat.emissiveIntensity = emissive;
+    }
   }
 
   /**

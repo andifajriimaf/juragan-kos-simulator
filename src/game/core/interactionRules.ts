@@ -57,13 +57,18 @@ export function isInteractionSkipped(
   if (info.kind === 'adjacent_lot_sale' && Boolean(state.upgrades.lahan_baru)) return true;
   if (info.kind === 'placed_plant' && probe.carryingPlant) return true;
 
-  // Rumah Juragan: pintu masuk hanya di luar rumah, pintu keluar/kasur/meja hanya di dalam.
+  // Rumah Juragan: pintu masuk hanya di luar rumah; pintu keluar, kasur, meja, & saklar hanya di dalam.
   if (info.kind === 'owner_room_entry') {
     if (isInsideOwnerRoomBounds(p.x, p.z)) return true;
     // Dari dalam kamar kos (di balik dinding teras) pintu rumah tidak bisa dijangkau.
     return p.z < WALK_AREA.frontWallZ;
   }
-  if (info.kind === 'owner_room_exit' || info.kind === 'owner_room_bed' || info.kind === 'owner_room_desk') {
+  if (
+    info.kind === 'owner_room_exit' ||
+    info.kind === 'owner_room_bed' ||
+    info.kind === 'owner_room_desk' ||
+    info.kind === 'owner_room_switch'
+  ) {
     return !isInsideOwnerRoomBounds(p.x, p.z);
   }
 

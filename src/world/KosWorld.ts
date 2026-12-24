@@ -3686,6 +3686,11 @@ export class KosWorld {
     return this.ownerRoomScene.colliders;
   }
 
+  /** Tekan saklar lampu Rumah Juragan; true = lampu menyala. */
+  public toggleOwnerRoomLamp(): boolean {
+    return this.ownerRoomScene.toggleLamp();
+  }
+
   /** Tampilkan interior Rumah Juragan & sembunyikan dunia luar sampai pemain keluar. */
   public enterOwnerRoom(): void {
     if (!this.ownerRoomActive) {

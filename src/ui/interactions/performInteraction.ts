@@ -49,7 +49,12 @@ import {
 } from './yardTrash.ts';
 import { performDispenserInteraction, type KioskHost } from './kiosk.ts';
 import { performNoticeBoardInteraction, type TerraceNoticeHost } from './terraceNotice.ts';
-import { performOwnerRoomDeskInteraction, type OwnerRoomDeskHost } from './ownerRoom.ts';
+import {
+  performOwnerRoomDeskInteraction,
+  performOwnerRoomSwitchInteraction,
+  type OwnerRoomDeskHost,
+  type OwnerRoomSwitchHost,
+} from './ownerRoom.ts';
 import {
   performAcInteraction,
   performFurnitureSlotInteraction,
@@ -70,6 +75,7 @@ export interface PerformInteractionHost {
   businessInteractionHost(): BusinessInteractionHost;
   plantsPetsAndNpcsHost(): PlantsPetsAndNpcsHost;
   ownerRoomDeskHost(): OwnerRoomDeskHost;
+  ownerRoomSwitchHost(): OwnerRoomSwitchHost;
   enterOwnerRoom(): void;
   exitOwnerRoom(): void;
   transitionToZone(zone: 'kos' | 'left_lot' | 'market', spawn?: ZoneSpawnPoint): void;
@@ -221,6 +227,10 @@ export function dispatchWorldInteraction(
     }
     case 'owner_room_desk': {
       performOwnerRoomDeskInteraction(host.ownerRoomDeskHost());
+      break;
+    }
+    case 'owner_room_switch': {
+      performOwnerRoomSwitchInteraction(host.ownerRoomSwitchHost());
       break;
     }
     case 'garden_bench': {

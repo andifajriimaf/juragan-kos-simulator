@@ -57,7 +57,12 @@ export function interactionUnavailableReason(
   if (info.kind === 'owner_room_entry') {
     return isInsideOwnerRoomBounds(p.x, p.z) ? 'Sudah di dalam Rumah Juragan' : null;
   }
-  if (info.kind === 'owner_room_exit' || info.kind === 'owner_room_bed' || info.kind === 'owner_room_desk') {
+  if (
+    info.kind === 'owner_room_exit' ||
+    info.kind === 'owner_room_bed' ||
+    info.kind === 'owner_room_desk' ||
+    info.kind === 'owner_room_switch'
+  ) {
     return isInsideOwnerRoomBounds(p.x, p.z) ? null : 'Masuk ke Rumah Juragan dulu';
   }
 

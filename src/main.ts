@@ -367,7 +367,7 @@ import {
   OWNER_ROOM_GROUND_Y,
   OWNER_ROOM_WALK_BOUNDS,
 } from './game/core/ownerRoom';
-import type { OwnerRoomDeskHost } from './ui/interactions/ownerRoom';
+import type { OwnerRoomDeskHost, OwnerRoomSwitchHost } from './ui/interactions/ownerRoom';
 import {
   defaultGraphicsPresetForDevice,
   DESKTOP_PIXEL_RATIO_CAP,
@@ -3309,6 +3309,14 @@ class JuraganKosGame {
     };
   }
 
+  /** Bagian kelas yang dipakai saklar lampu Rumah Juragan. */
+  private ownerRoomSwitchHost(): OwnerRoomSwitchHost {
+    return {
+      toggleOwnerRoomLamp: () => this.world.toggleOwnerRoomLamp(),
+      toast: (msg, variant) => this.toast(msg, variant),
+    };
+  }
+
   /** Bagian kelas yang dipakai interaksi WiFi, saklar lampu, & furnitur kamar. */
   private roomFacilitiesHost(): RoomFacilitiesHost {
     return {
@@ -3465,6 +3473,7 @@ class JuraganKosGame {
         businessInteractionHost: () => this.businessInteractionHost(),
         plantsPetsAndNpcsHost: () => this.plantsPetsAndNpcsHost(),
         ownerRoomDeskHost: () => this.ownerRoomDeskHost(),
+        ownerRoomSwitchHost: () => this.ownerRoomSwitchHost(),
         enterOwnerRoom: () => this.enterOwnerRoom(),
         exitOwnerRoom: () => this.exitOwnerRoom(),
         transitionToZone: (zone) => this.transitionToZone(zone),

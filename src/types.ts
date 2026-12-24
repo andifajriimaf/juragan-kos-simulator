@@ -1018,7 +1018,8 @@ export interface InteractableInfo {
     | 'owner_room_entry'
     | 'owner_room_exit'
     | 'owner_room_bed'
-    | 'owner_room_desk';
+    | 'owner_room_desk'
+    | 'owner_room_switch';
   label: string;
   roomIndex?: number;
   trashId?: string;
