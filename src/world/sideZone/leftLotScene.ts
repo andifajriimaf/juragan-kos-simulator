@@ -26,7 +26,7 @@ import type { GardenActionKind } from '../../game/sideZone/gardenAnimState';
 import { LightningStorm } from '../lightningStorm';
 import { computeLeftLotStreetLampLevels } from './leftLotLighting';
 import { buildKampungGateFrame } from './kampungGate';
-import { drawGateSignBoard } from './gateSignBoard';
+import { makeGateSignTexture } from './gateSignBoard';
 
 export interface ZoneWalkBounds {
   readonly minX: number;
@@ -476,31 +476,21 @@ export class LeftLotZone {
       beamLength: 6.2,
       roofLength: 6.55,
       materials: gateMaterials,
-      sign: { offsetX: 1.55, z: -0.18, y: 2.35, width: 1.85, height: 0.68 },
+      sign: { offsetX: 0, z: -0.18, y: 2.35, width: 4.4, height: 0.72 },
     });
 
-    // Papan penunjuk arah "KOSKITA →" menghadap Lahan Kiri
-    const returnSignTex = makeCanvasTexture(320, 120, (ctx, w, h) => {
-      drawGateSignBoard(ctx, w, h);
-      ctx.textAlign = 'center';
-      ctx.font = 'bold 36px sans-serif';
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-      ctx.fillText('KOSKITA  →', w / 2 + 2, 76);
-      ctx.fillStyle = '#fff7e0';
-      ctx.fillText('KOSKITA  →', w / 2, 74);
-      ctx.fillStyle = 'rgba(251, 191, 36, 0.7)';
-      ctx.fillRect(w / 2 - 26, 90, 52, 3);
-    });
+    // Papan penunjuk arah "KOSKITA →" panjang & rata tengah gapura, menghadap Lahan Kiri
+    const returnSignTex = makeGateSignTexture(4.4, 0.72, { title: 'KOSKITA  →' });
     const returnSignMat = new THREE.MeshStandardMaterial({ map: returnSignTex, roughness: 0.68 });
     const rg = new THREE.Group();
     rg.position.set(rx, 0, 0);
-    this.addBox(0.12, 0.68, 1.85, -0.18, 2.35, 6.25, returnSignMat, rg, false, false);
+    this.addBox(0.12, 0.72, 4.4, -0.18, 2.35, 7.8, returnSignMat, rg, false, false);
     this.scene.add(rg);
 
-    // Trigger interaktif untuk pulang ke KosKita
+    // Trigger interaktif untuk pulang ke KosKita: pita tipis di ambang gapura (bukan menyapu jalan).
     const triggerMat = new THREE.MeshBasicMaterial({ visible: false });
-    const trigger = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.4, 3.4), triggerMat);
-    trigger.position.set(rx - 1.3, 1.2, 6.25);
+    const trigger = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.4, 5.4), triggerMat);
+    trigger.position.set(rx - 1.05, 1.2, 7.8);
     tagInteractable(trigger, { id: 'zone_portal_kos', kind: 'zone_portal_kos', label: 'Pulang ke KosKita →' });
     this.scene.add(trigger);
     this.interactables.push(trigger);
@@ -517,30 +507,21 @@ export class LeftLotZone {
       beamLength: 6.2,
       roofLength: 6.55,
       materials: gateMaterials,
-      sign: { offsetX: 1.55, z: -0.18, y: 2.35, width: 1.85, height: 0.68 },
+      sign: { offsetX: 0, z: -0.18, y: 2.35, width: 4.4, height: 0.72 },
     });
 
-    // Papan penunjuk arah "← PASAR" menghadap Lahan Kiri (gaya sama persis dengan papan "KOSKITA →")
-    const pasarSignTex = makeCanvasTexture(320, 120, (ctx, w, h) => {
-      drawGateSignBoard(ctx, w, h);
-      ctx.textAlign = 'center';
-      ctx.font = 'bold 36px sans-serif';
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-      ctx.fillText('←  PASAR', w / 2 + 2, 76);
-      ctx.fillStyle = '#fff7e0';
-      ctx.fillText('←  PASAR', w / 2, 74);
-      ctx.fillStyle = 'rgba(251, 191, 36, 0.7)';
-      ctx.fillRect(w / 2 - 26, 90, 52, 3);
-    });
+    // Papan penunjuk arah "← PASAR" panjang & rata tengah gapura, menghadap Lahan Kiri
+    // (gaya sama persis dengan papan "KOSKITA →")
+    const pasarSignTex = makeGateSignTexture(4.4, 0.72, { title: '←  PASAR' });
     const pasarSignMat = new THREE.MeshStandardMaterial({ map: pasarSignTex, roughness: 0.68 });
     const lg = new THREE.Group();
     lg.position.set(lx, 0, 0);
-    this.addBox(0.12, 0.68, 1.85, 0.18, 2.35, 9.35, pasarSignMat, lg, false, false);
+    this.addBox(0.12, 0.72, 4.4, 0.18, 2.35, 7.8, pasarSignMat, lg, false, false);
     this.scene.add(lg);
 
-    // Trigger interaktif menuju Pasar Kampung RT 04 lewat gang kecilnya
-    const pasarTrigger = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.3, 5.4), triggerMat);
-    pasarTrigger.position.set(lx + 1.25, 1.15, 7.8);
+    // Trigger interaktif menuju Pasar Kampung RT 04 lewat gang kecilnya: pita tipis di ambang gapura barat.
+    const pasarTrigger = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.3, 5.4), triggerMat);
+    pasarTrigger.position.set(lx + 1.05, 1.15, 7.8);
     tagInteractable(pasarTrigger, {
       id: 'zone_portal_market_west',
       kind: 'zone_portal_market_west',

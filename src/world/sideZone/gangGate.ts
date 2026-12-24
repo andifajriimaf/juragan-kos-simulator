@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { makeCanvasTexture } from '../kosUtils';
 import { makeRoofTexture, makeWallTexture, makeWoodTexture } from '../stylized';
 import { buildKampungGateFrame } from './kampungGate';
-import { drawGateSignBoard } from './gateSignBoard';
+import { makeGateSignTexture } from './gateSignBoard';
 
 export interface GangGateOptions {
   /** Titik tengah gapura di dunia. */
@@ -121,20 +121,7 @@ export function buildGangGate(scene: THREE.Scene, opts: GangGateOptions): THREE.
     sign: { offsetX: 0, z: 0.15, y: 2.35, width: 2.35, height: 0.72 },
   });
 
-  const signTex = makeCanvasTexture(360, 140, (ctx, w, h) => {
-    drawGateSignBoard(ctx, w, h);
-    ctx.textAlign = 'center';
-    ctx.font = 'bold 34px sans-serif';
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-    ctx.fillText(opts.title, w / 2 + 2, 66);
-    ctx.fillStyle = '#fff7e0';
-    ctx.fillText(opts.title, w / 2, 64);
-    ctx.font = 'bold 21px sans-serif';
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
-    ctx.fillText(opts.subtitle, w / 2 + 1.5, 109.5);
-    ctx.fillStyle = '#fde68a';
-    ctx.fillText(opts.subtitle, w / 2, 108);
-  });
+  const signTex = makeGateSignTexture(2.35, 0.72, { title: opts.title, subtitle: opts.subtitle });
   const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.68 });
   addBox(gate, 2.35, 0.72, 0.12, 0, 2.35, 0.15, signMat, false, false);
 

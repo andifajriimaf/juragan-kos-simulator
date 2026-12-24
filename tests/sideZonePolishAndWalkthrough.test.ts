@@ -8,6 +8,7 @@ import {
   SIDE_ZONE_IDLE_DISPOSE_MOBILE_MS,
   SideZoneIdleDisposer,
   SideZoneLightOcclusion,
+  type ActiveZoneId,
 } from '../src/world/sideZone/sideZonePerf.ts';
 import {
   createPortalFloorMarker,
@@ -15,6 +16,7 @@ import {
   PORTAL_WALKTHROUGH_DWELL_SEC,
   pulsePortalFloorMarker,
   ZonePortalWalkthroughTracker,
+  ZONE_PORTAL_BOXES,
 } from '../src/world/zonePortalWalkthrough.ts';
 import { playActionJuice, triggerActionHaptic } from '../src/ui/hud/actionJuice.ts';
 
@@ -66,6 +68,45 @@ test('ZonePortalWalkthroughTracker mendukung gapura Pasar RT 04 & reset dwell sa
   // Kembali aktif -> butuh dwell penuh lagi
   assert.equal(tracker.update(0.2, 'kos', 34.4, 6.25, true), null);
   assert.equal(tracker.update(0.25, 'kos', 34.4, 6.25, true), 'market');
+});
+
+test('pita portal sempit & semua titik spawn aman di luar pita portal pulang (anti mental balik)', () => {
+  const spawns: ReadonlyArray<{ zone: ActiveZoneId; x: number; z: number }> = [
+    { zone: 'kos', x: -10.2, z: 4.4 }, // pulang dari Lahan Kiri (gang samping)
+    { zone: 'kos', x: 33.5, z: 6.25 }, // pulang dari Pasar (ujung jalan kanan)
+    { zone: 'left_lot', x: 11.4, z: 6.25 }, // masuk dari Kos (default)
+    { zone: 'left_lot', x: -10.6, z: 7.8 }, // pulang dari gang Pasar (lake_top)
+    { zone: 'market', x: -18.8, z: 6.1 }, // masuk dari Kos (default)
+    { zone: 'market', x: -10.4, z: -3.2 }, // masuk dari gapura barat Lahan Kiri
+  ];
+  for (const spawn of spawns) {
+    for (const box of ZONE_PORTAL_BOXES) {
+      if (box.fromZone !== spawn.zone) continue;
+      const inside =
+        spawn.x >= box.minX && spawn.x <= box.maxX && spawn.z >= box.minZ && spawn.z <= box.maxZ;
+      assert.equal(
+        inside,
+        false,
+        `spawn ${spawn.zone} (${spawn.x}, ${spawn.z}) tidak boleh di dalam pita portal ${box.id}`
+      );
+    }
+  }
+  // Setiap pita portal wajib tipis (kedalaman <= 1,8 m) supaya hanya terpicu tepat di ambang.
+  for (const box of ZONE_PORTAL_BOXES) {
+    const depth = Math.min(box.maxX - box.minX, box.maxZ - box.minZ);
+    assert.ok(depth <= 1.8, `${box.id} terlalu lebar (kedalaman ${depth.toFixed(2)} m)`);
+  }
+});
+
+test('cooldown portal tidak berkurang saat pemain terkunci (transisi/modal)', () => {
+  const tracker = new ZonePortalWalkthroughTracker();
+  assert.equal(tracker.update(PORTAL_WALKTHROUGH_DWELL_SEC, 'kos', -10.2, -4.6, true), 'left_lot');
+  // Selama transisi (canTrigger = false) cooldown tetap penuh.
+  assert.equal(tracker.update(1.5, 'left_lot', 0, 0, false), null);
+  assert.ok(tracker.getCooldownRemaining() >= PORTAL_SPAWN_COOLDOWN_SEC - 0.01);
+  // Begitu pemain bisa berjalan lagi, cooldown baru mulai berkurang.
+  assert.equal(tracker.update(0.5, 'left_lot', 0, 0, true), null);
+  assert.ok(tracker.getCooldownRemaining() <= PORTAL_SPAWN_COOLDOWN_SEC - 0.5 + 0.01);
 });
 
 test('createPortalFloorMarker memakai polygonOffset & noOcclusion agar bebas z-fighting & occlusion', () => {

@@ -16,6 +16,7 @@ import {
   type NotificationLevel,
 } from './ui/notifications/notificationCenter';
 import { isNotificationEnabled, type NotificationCategory } from './ui/settings/notificationPrefs';
+import { ZoneFadeOverlay } from './ui/zoneFade';
 import {
   findNearBrokenFurniture,
   forecastLeavingTenants,
@@ -499,7 +500,7 @@ class JuraganKosGame {
   /** Penanda asal masuk Pasar dari gapura barat Lahan Kiri, agar gapura gang kembali ke gapura yang sama. */
   private marketEnteredFromWestGate = false;
   private sideZoneIdleCheckTimer = 0;
-  private elZoneFade: HTMLDivElement | null = null;
+  private readonly zoneFade = new ZoneFadeOverlay();
   private modalOpen = false;
   private modalBackToPause = false;
   private lastFocusedBeforeModal: HTMLElement | null = null;
@@ -6309,6 +6310,7 @@ class JuraganKosGame {
     this.marketZone?.dispose();
     this.marketZone = null;
     this.dialogue.dispose();
+    this.zoneFade.dispose();
     this.postProcess?.dispose();
     this.postProcess = null;
     this.proceduralEnv.dispose();
@@ -7175,16 +7177,6 @@ class JuraganKosGame {
     updateAutoCloseDoorsState(host);
   }
 
-  private ensureZoneFadeEl(): HTMLDivElement {
-    if (!this.elZoneFade) {
-      const el = document.createElement('div');
-      el.id = 'zone-transition-overlay';
-      document.body.appendChild(el);
-      this.elZoneFade = el;
-    }
-    return this.elZoneFade;
-  }
-
   private enterOwnerRoom(): void {
     if (this.ownerRoomActive || this.ownerRoomTransitioning || this.activeZone !== 'kos') return;
     this.ownerRoomTransitioning = true;
@@ -7192,11 +7184,9 @@ class JuraganKosGame {
     this.controls.standUp();
     this.world.setPlayerSitting(false);
     this.currentTarget = null;
-    const fade = this.ensureZoneFadeEl();
-    fade.textContent = 'Memasuki Kamar Pemilik...';
-    fade.classList.add('visible');
     sfx.playDoor(true);
-    window.setTimeout(() => {
+    this.zoneFade.toBlack(() => {
+      if (this.disposed) return;
       this.ownerRoomActive = true;
       this.world.enterOwnerRoom(this.state);
       this.controls.customWalkBounds = OWNER_ROOM_WALK_BOUNDS;
@@ -7209,13 +7199,10 @@ class JuraganKosGame {
       );
       this.renderer.shadowMap.needsUpdate = true;
       this.aaResetPending = true;
-      requestAnimationFrame(() => {
-        fade.classList.remove('visible');
-        window.setTimeout(() => {
-          this.ownerRoomTransitioning = false;
-        }, 260);
+      this.zoneFade.fromBlack(() => {
+        this.ownerRoomTransitioning = false;
       });
-    }, 300);
+    });
   }
 
   private exitOwnerRoom(): void {
@@ -7225,19 +7212,14 @@ class JuraganKosGame {
     this.controls.standUp();
     this.world.setPlayerSitting(false);
     this.currentTarget = null;
-    const fade = this.ensureZoneFadeEl();
-    fade.textContent = 'Keluar Kamar Pemilik...';
-    fade.classList.add('visible');
     sfx.playDoor(true);
-    window.setTimeout(() => {
+    this.zoneFade.toBlack(() => {
+      if (this.disposed) return;
       this.finishExitOwnerRoom();
-      requestAnimationFrame(() => {
-        fade.classList.remove('visible');
-        window.setTimeout(() => {
-          this.ownerRoomTransitioning = false;
-        }, 260);
+      this.zoneFade.fromBlack(() => {
+        this.ownerRoomTransitioning = false;
       });
-    }, 300);
+    });
   }
 
   private finishExitOwnerRoom(): void {
@@ -7383,7 +7365,7 @@ class JuraganKosGame {
       const { LeftLotZone } = await import('./world/sideZone/leftLotScene');
       if (this.disposed || this.leftLotZone) return;
       this.leftLotZone = new LeftLotZone();
-      this.leftLotPortalMarker = createPortalFloorMarker(12.15, 0.05, 6.25, Math.PI / 2, 0xfbbf24);
+      this.leftLotPortalMarker = createPortalFloorMarker(11.85, 0.05, 7.8, Math.PI / 2, 0xfbbf24);
       this.leftLotZone.scene.add(this.leftLotPortalMarker.group);
       this.leftLotWestPortalMarker = createPortalFloorMarker(-12.15, 0.05, 9.35, -Math.PI / 2, 0x38bdf8);
       this.leftLotZone.scene.add(this.leftLotWestPortalMarker.group);
@@ -7397,7 +7379,7 @@ class JuraganKosGame {
       const { MarketZone } = await import('./world/sideZone/marketScene');
       if (this.disposed || this.marketZone) return;
       this.marketZone = new MarketZone();
-      this.marketPortalMarker = createPortalFloorMarker(-16.2, 0.06, 6.1, -Math.PI / 2, 0x38bdf8);
+      this.marketPortalMarker = createPortalFloorMarker(-20.85, 0.06, 6.1, -Math.PI / 2, 0x38bdf8);
       this.marketZone.scene.add(this.marketPortalMarker.group);
       applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment, this.isMobileDevice);
       this.marketZone.setWeatherFxEnabled(this.weatherFxEnabled);
@@ -7585,116 +7567,123 @@ class JuraganKosGame {
     }
     this.controls.walkTarget = null;
     this.controls.standUp();
-    const fade = this.ensureZoneFadeEl();
-    fade.textContent =
-      target === 'left_lot'
-        ? '↑ Menuju Kebun & Danau...'
-        : target === 'market'
-          ? '→ Menuju Pasar Kampung RT 04...'
-          : '← Kembali ke KosKita...';
-    fade.classList.add('visible');
     sfx.playZoneTransition();
     sfx.pulseZoneCrossfade(400);
 
-    window.setTimeout(async () => {
-      if (this.disposed) return;
-      try {
-        if (target !== 'kos') await this.buildSideZone(target);
-      } catch {
-        if (!this.disposed) {
-          fade.classList.remove('visible');
-          this.zoneTransitioning = false;
-          this.toast('Area belum berhasil dimuat. Coba masuk lagi.', 'warn');
-        }
+    // Harvest Moon-style: layar menggelap cepat dulu, peta baru disiapkan saat layar hitam,
+    // lalu layar menguat perlahan ke peta tujuan.
+    this.zoneFade.toBlack(() => {
+      void this.performZoneSwitch(target, spawn, prevZone);
+    });
+  }
+
+  private async performZoneSwitch(
+    target: 'kos' | 'left_lot' | 'market',
+    spawn: 'default' | 'lake_top' | 'market_gang_west',
+    prevZone: 'kos' | 'left_lot' | 'market'
+  ): Promise<void> {
+    if (this.disposed) return;
+    try {
+      if (target !== 'kos') await this.buildSideZone(target);
+    } catch {
+      if (!this.disposed) {
+        this.zoneTransitioning = false;
+        this.zoneFade.fromBlack();
+        this.toast('Area belum berhasil dimuat. Coba masuk lagi.', 'warn');
+      }
+      return;
+    }
+    if (this.disposed) return;
+    closeLeftLotFishingOverlay();
+    this.leftLotZone?.cancelGardenActionAnim(this.world.playerRoot);
+    if (target === 'left_lot') {
+      if (!this.leftLotZone) {
+        this.zoneTransitioning = false;
+        this.zoneFade.fromBlack();
         return;
       }
-      if (this.disposed) return;
-      closeLeftLotFishingOverlay();
-      this.leftLotZone?.cancelGardenActionAnim(this.world.playerRoot);
-      if (target === 'left_lot') {
-        if (!this.leftLotZone) return;
-        this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment, this.isMobileDevice);
-        this.leftLotZone.setWeatherFxEnabled(this.weatherFxEnabled);
-        this.sideZoneDisposer.touch('left_lot', Date.now());
-        this.activeZone = 'left_lot';
-        this.leftLotZone.scene.add(this.world.playerRoot);
-        syncRainAutoWater(this.state);
-        this.leftLotZone.syncGarden(ensureLeftLotGarden(this.state));
-        this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
-        this.leftLotZone.syncHotItem(this.state.day, this.state);
-        this.leftLotZone.syncExpansion(ensureLeftLotExpansion(this.state));
-        this.leftLotZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
-        this.world.applySharedEnvironmentTo(
-          this.leftLotZone.scene,
-          this.state.timeOfDay,
-          this.state.weather ?? 'sunny'
-        );
-        this.controls.customWalkBounds = this.leftLotZone.walkBounds;
-        this.controls.customGroundY = (x, z) =>
-          this.leftLotZone ? this.leftLotZone.getGroundY(x, z) : 0;
-        this.controls.playerPos.set(11.4, 0, 6.25);
-        this.controls.charFacingYaw = -Math.PI / 2;
-        if (spawn === 'lake_top') {
-          // Kembali dari gang kecil pasar lewat gapura barat -> mendarat di depan gapura barat Lahan Kiri.
-          this.marketEnteredFromWestGate = false;
-          this.controls.playerPos.set(-10.6, 0, 7.8);
-          this.controls.charFacingYaw = Math.PI / 2;
-        }
-        this.toast('🌱 Kebun & Danau KosKita — siap tanam & panen!', 'ok');
-      } else if (target === 'market') {
-        if (!this.marketZone) return;
-        applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment, this.isMobileDevice);
-        this.marketZone.setWeatherFxEnabled(this.weatherFxEnabled);
-        this.sideZoneDisposer.touch('market', Date.now());
-        this.activeZone = 'market';
-        this.marketZone.scene.add(this.world.playerRoot);
-        this.marketZone.syncDailyPromo(this.state.day);
-        this.marketZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny', this.state.day);
-        this.world.applySharedEnvironmentTo(
-          this.marketZone.scene,
-          this.state.timeOfDay,
-          this.state.weather ?? 'sunny'
-        );
-        this.controls.customWalkBounds = this.marketZone.walkBounds;
-        this.controls.customGroundY = null;
-        this.controls.playerPos.set(-18.8, 0, 6.1);
+      this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment, this.isMobileDevice);
+      this.leftLotZone.setWeatherFxEnabled(this.weatherFxEnabled);
+      this.sideZoneDisposer.touch('left_lot', Date.now());
+      this.activeZone = 'left_lot';
+      this.leftLotZone.scene.add(this.world.playerRoot);
+      syncRainAutoWater(this.state);
+      this.leftLotZone.syncGarden(ensureLeftLotGarden(this.state));
+      this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
+      this.leftLotZone.syncHotItem(this.state.day, this.state);
+      this.leftLotZone.syncExpansion(ensureLeftLotExpansion(this.state));
+      this.leftLotZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
+      this.world.applySharedEnvironmentTo(
+        this.leftLotZone.scene,
+        this.state.timeOfDay,
+        this.state.weather ?? 'sunny'
+      );
+      this.controls.customWalkBounds = this.leftLotZone.walkBounds;
+      this.controls.customGroundY = (x, z) =>
+        this.leftLotZone ? this.leftLotZone.getGroundY(x, z) : 0;
+      this.controls.playerPos.set(11.4, 0, 6.25);
+      this.controls.charFacingYaw = -Math.PI / 2;
+      if (spawn === 'lake_top') {
+        // Kembali dari gang kecil pasar lewat gapura barat -> mendarat di depan gapura barat Lahan Kiri.
+        this.marketEnteredFromWestGate = false;
+        this.controls.playerPos.set(-10.6, 0, 7.8);
         this.controls.charFacingYaw = Math.PI / 2;
-        this.marketEnteredFromWestGate = false;
-        if (spawn === 'market_gang_west') {
-          // Muncul di mulut gang kecil pasar (di luar kotak portal balik), menghadap jalan pasar.
-          this.controls.playerPos.set(-10.4, 0, -3.2);
-          this.controls.charFacingYaw = 0;
-          this.marketEnteredFromWestGate = true;
-        }
-        this.toast('🏪 Pasar Kampung RT 04 — 7 ruko belanja buka tanpa ongkir!', 'ok');
-      } else {
-        this.activeZone = 'kos';
-        this.marketEnteredFromWestGate = false;
-        this.world.scene.add(this.world.playerRoot);
-        this.controls.customWalkBounds = null;
-        this.controls.customGroundY = null;
-        if (prevZone === 'market') {
-          this.controls.playerPos.set(33.5, 0, 6.25);
-          this.controls.charFacingYaw = -Math.PI / 2;
-          this.toast('🏠 Kembali ke KosKita (Ujung Jalan Kanan)', 'ok');
-        } else {
-          this.controls.playerPos.set(-10.2, 0, 4.4);
-          this.controls.charFacingYaw = 0;
-          this.toast('🏠 Kembali ke KosKita (Gang Samping)', 'ok');
-        }
       }
-      this.controls.syncCameraImmediate();
-      this.currentTarget = null;
-      this.renderer.shadowMap.needsUpdate = true;
-      this.aaResetPending = true;
+      this.toast('🌱 Kebun & Danau KosKita — siap tanam & panen!', 'ok');
+    } else if (target === 'market') {
+      if (!this.marketZone) {
+        this.zoneTransitioning = false;
+        this.zoneFade.fromBlack();
+        return;
+      }
+      applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment, this.isMobileDevice);
+      this.marketZone.setWeatherFxEnabled(this.weatherFxEnabled);
+      this.sideZoneDisposer.touch('market', Date.now());
+      this.activeZone = 'market';
+      this.marketZone.scene.add(this.world.playerRoot);
+      this.marketZone.syncDailyPromo(this.state.day);
+      this.marketZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny', this.state.day);
+      this.world.applySharedEnvironmentTo(
+        this.marketZone.scene,
+        this.state.timeOfDay,
+        this.state.weather ?? 'sunny'
+      );
+      this.controls.customWalkBounds = this.marketZone.walkBounds;
+      this.controls.customGroundY = null;
+      this.controls.playerPos.set(-18.8, 0, 6.1);
+      this.controls.charFacingYaw = Math.PI / 2;
+      this.marketEnteredFromWestGate = false;
+      if (spawn === 'market_gang_west') {
+        // Muncul di mulut gang kecil pasar (di luar kotak portal balik), menghadap jalan pasar.
+        this.controls.playerPos.set(-10.4, 0, -3.2);
+        this.controls.charFacingYaw = 0;
+        this.marketEnteredFromWestGate = true;
+      }
+      this.toast('🏪 Pasar Kampung RT 04 — 7 ruko belanja buka tanpa ongkir!', 'ok');
+    } else {
+      this.activeZone = 'kos';
+      this.marketEnteredFromWestGate = false;
+      this.world.scene.add(this.world.playerRoot);
+      this.controls.customWalkBounds = null;
+      this.controls.customGroundY = null;
+      if (prevZone === 'market') {
+        this.controls.playerPos.set(33.5, 0, 6.25);
+        this.controls.charFacingYaw = -Math.PI / 2;
+        this.toast('🏠 Kembali ke KosKita (Ujung Jalan Kanan)', 'ok');
+      } else {
+        this.controls.playerPos.set(-10.2, 0, 4.4);
+        this.controls.charFacingYaw = 0;
+        this.toast('🏠 Kembali ke KosKita (Gang Samping)', 'ok');
+      }
+    }
+    this.controls.syncCameraImmediate();
+    this.currentTarget = null;
+    this.renderer.shadowMap.needsUpdate = true;
+    this.aaResetPending = true;
 
-      requestAnimationFrame(() => {
-        fade.classList.remove('visible');
-        window.setTimeout(() => {
-          this.zoneTransitioning = false;
-        }, 260);
-      });
-    }, 260);
+    this.zoneFade.fromBlack(() => {
+      this.zoneTransitioning = false;
+    });
   }
 
   private scene() {
