@@ -8,6 +8,7 @@ import {
   type TrafficUpdateContext,
   type TrafficVehicleEntity,
 } from '../src/world/streetTrafficSystem.ts';
+import { MARKET_TRAFFIC_PROFILE } from '../src/world/roadTraffic.ts';
 import { createInitialState } from '../src/game/save/saveState.ts';
 
 function makeVehicle(overrides: Partial<TrafficVehicleEntity> = {}): TrafficVehicleEntity {
@@ -309,4 +310,49 @@ test('F6-02: pergantian preset dengan kendaraan masih melintas tidak melampaui c
   updateTrafficSystem(ctx, 0.1, new THREE.Vector3(), 1, 1, 2);
   assert.equal(vehicles.filter(v => v.group.visible).length, 2);
   assert.ok(vehicles[3].group.visible, 'lajur sebaliknya mendapat slot ketika tersedia');
+});
+
+test('kendaraan Pasar RT 04 mengikuti aturan KosKita: rem + omelan, zebra cross, & putar di ujung pasar', () => {
+  // 1) Rem mendadak + balon omelan saat Juragan berdiri di lajur pasar (z = 9.65).
+  const braking = makeVehicle({ dir: 1, laneZ: 9.65, baseSpeed: 5, currentSpeed: 5 });
+  braking.group.position.set(0, 0, 9.65);
+  const ctx: TrafficUpdateContext = {
+    vehicles: [braking],
+    activeOjolScooter: null,
+    ojolHonkCooldown: 0,
+    makeOmelanSprite: () => new THREE.Sprite(),
+    onTrafficHonk: null,
+  };
+  updateTrafficSystem(ctx, 0.25, { x: 3.0, z: 9.65 }, 1, 1, Number.POSITIVE_INFINITY, MARKET_TRAFFIC_PROFILE);
+  assert.ok(braking.currentSpeed < 5, 'mobil pasar mengerem untuk Juragan di lajurnya');
+  assert.ok(braking.omelanSprite !== null, 'balon omelan supir muncul seperti di jalan kos');
+
+  // 2) Berhenti ramah sebelum zebra cross pasar saat Juragan menyeberang di x = 0.
+  const zebra = makeVehicle({ dir: 1, laneZ: 9.65, baseSpeed: 5, currentSpeed: 5, halfLen: 2.25 });
+  zebra.group.position.set(-6.5, 0, 9.65);
+  const zebraCtx: TrafficUpdateContext = {
+    vehicles: [zebra],
+    activeOjolScooter: null,
+    ojolHonkCooldown: 0,
+    makeOmelanSprite: () => new THREE.Sprite(),
+    onTrafficHonk: null,
+  };
+  for (let i = 0; i < 40; i++) {
+    updateTrafficSystem(zebraCtx, 0.05, { x: 0, z: 11 }, 1, 1, Number.POSITIVE_INFINITY, MARKET_TRAFFIC_PROFILE);
+  }
+  assert.ok(zebra.currentSpeed < 0.85, `mobil pasar harus melambat/berhenti di zebra cross, aktual=${zebra.currentSpeed}`);
+  assert.ok(zebra.group.position.x < 0, 'mobil pasar tidak menabrak Juragan di zebra cross');
+
+  // 3) Kendaraan pasar berputar di ujung jalan pasar (±32), bukan batas jalan kos (±48).
+  const wrap = makeVehicle({ dir: 1, laneZ: 9.65, baseSpeed: 5, currentSpeed: 5 });
+  wrap.group.position.set(31.9, 0, 9.65);
+  const wrapCtx: TrafficUpdateContext = {
+    vehicles: [wrap],
+    activeOjolScooter: null,
+    ojolHonkCooldown: 0,
+    makeOmelanSprite: () => new THREE.Sprite(),
+    onTrafficHonk: null,
+  };
+  updateTrafficSystem(wrapCtx, 0.1, { x: 0, z: 0 }, 1, 1, Number.POSITIVE_INFINITY, MARKET_TRAFFIC_PROFILE);
+  assert.equal(wrap.group.position.x, -32);
 });

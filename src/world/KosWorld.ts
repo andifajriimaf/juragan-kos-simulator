@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GRAPHICS_PRESETS, type GraphicsPresetId } from '../game/core/graphicsPreset';
+import { GRAPHICS_PRESETS, MOBILE_SHADOW_MAP_SIZE, resolveShadowMapSize, type GraphicsPresetId } from '../game/core/graphicsPreset';
 import { createGltfLoader } from './gltfLoader';
 import { syncSceneMetalnessFallback, type SkyEnvParams } from './proceduralEnvMap';
 import { computeLighting, computeMorningMist, type MistWeather } from './lighting';
@@ -33,6 +33,7 @@ import {
 import {
   makeBlockBSignTexture as makeBlockBSignTextureImpl,
   makeGateSignTexture as makeGateSignTextureImpl,
+  makeKosBannerTexture,
   makeOmelanSprite as makeOmelanSpriteImpl,
   makeResidenceSignTexture as makeResidenceSignTextureImpl,
 } from './signTextures';
@@ -654,6 +655,8 @@ export class KosWorld {
   private gateSignPainted = false;
   private gateSignThemeId: string | null = null;
   private gateSignStyleKey = '';
+  /** Tema kos yang dipakai kain spanduk "TERIMA KOS" (awal: palet klasik). */
+  private gateBannerThemeId = 'klasik';
   private upgradeTierEmblem: UpgradeLevelEmblemRefs | null = null;
   private resSignMesh!: THREE.Mesh;
   private currentKosName = 'Kos Berkah';
@@ -915,7 +918,9 @@ export class KosWorld {
     // moves or the layout changes (renderer.shadowMap.autoUpdate = false), so a phone pays a
     // depth pass a handful of times per in-game hour instead of every frame.
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(isMobileGpu ? 1024 : 2048, isMobileGpu ? 1024 : 2048);
+    // Mobile/tablet (mis. Adreno 610) memakai shadow map 512px; desktop tetap 2048px.
+    const sunShadowSize = isMobileGpu ? MOBILE_SHADOW_MAP_SIZE : 2048;
+    this.sunLight.shadow.mapSize.set(sunShadowSize, sunShadowSize);
     // Pool 2 dynamic room PointLights across ALL devices (PC + Mobile) instead of 32 static per-room PointLights!
     // Cuts active PointLights in WebGL fragment shaders from ~36 down to 5 — massive late-game FPS boost when kos is huge!
     this.mobileRoomLight = new THREE.PointLight(0xffe9bd, 0.0, 7.5);
@@ -1130,13 +1135,11 @@ export class KosWorld {
       v.group.visible = idx < cfg.maxTrafficVehicles;
     });
     this.sunLight.castShadow = cfg.shadowsEnabled;
-    if (cfg.shadowsEnabled && cfg.shadowMapSize > 0) {
-      const targetSize = this.isMobileGpu ? Math.min(cfg.shadowMapSize, 1024) : cfg.shadowMapSize;
-      if (this.sunLight.shadow.mapSize.x !== targetSize || this.sunLight.shadow.mapSize.y !== targetSize) {
-        this.sunLight.shadow.map?.dispose();
-        this.sunLight.shadow.map = null;
-        this.sunLight.shadow.mapSize.set(targetSize, targetSize);
-      }
+    const targetSize = resolveShadowMapSize(preset, this.isMobileGpu);
+    if (targetSize > 0 && (this.sunLight.shadow.mapSize.x !== targetSize || this.sunLight.shadow.mapSize.y !== targetSize)) {
+      this.sunLight.shadow.map?.dispose();
+      this.sunLight.shadow.map = null;
+      this.sunLight.shadow.mapSize.set(targetSize, targetSize);
     }
     this.shadowDirty = true;
   }
@@ -1729,13 +1732,18 @@ export class KosWorld {
     }
   }
 
-  /** Disables shadow casting on small static decor meshes across mobile (<0.75m) & desktop (<0.45m); characters keep their shadows. */
+  /**
+   * Nonaktifkan bayangan pada dekorasi statis kecil: castShadow (<0.75m mobile / <0.45m desktop)
+   * dan receiveShadow (<0.45m mobile / <0.3m desktop) — memangkas draw call shadow pass sekaligus
+   * sampling bayangan per fragmen. Karakter (SkinnedMesh) tidak disentuh.
+   */
   public pruneMobileShadowCasters() {
     const minRadius = this.isMobileGpu ? 0.75 : 0.45;
+    const minReceiveRadius = this.isMobileGpu ? 0.45 : 0.3;
     const sphere = new THREE.Sphere();
     const ws = new THREE.Vector3();
     this.scene.traverse((o) => {
-      if (!(o instanceof THREE.Mesh) || !o.castShadow || o.userData.shadowPruned) return;
+      if (!(o instanceof THREE.Mesh) || o.userData.shadowPruned) return;
       o.userData.shadowPruned = true;
       if (o instanceof THREE.SkinnedMesh) return;
       const g = o.geometry as THREE.BufferGeometry;
@@ -1744,7 +1752,8 @@ export class KosWorld {
       sphere.copy(g.boundingSphere);
       o.getWorldScale(ws);
       const radius = sphere.radius * Math.max(Math.abs(ws.x), Math.abs(ws.y), Math.abs(ws.z));
-      if (radius < minRadius) o.castShadow = false;
+      if (o.castShadow && radius < minRadius) o.castShadow = false;
+      if (o.receiveShadow && radius < minReceiveRadius) o.receiveShadow = false;
     });
   }
 
@@ -2548,6 +2557,7 @@ export class KosWorld {
         refreshBedSheets: (themeId) => this.refreshBedSheets(themeId),
         syncGateSignAppearance: (painted, themeId) => this.syncGateSignAppearance(painted, themeId),
         syncBlockBSignAppearance: (painted, themeId) => this.syncBlockBSignAppearance(painted, themeId),
+        syncGateBannerAppearance: (themeId) => this.syncGateBannerAppearance(themeId),
         syncYardDecor3D: (s) => this.syncYardDecor3D(s),
         syncDramaBadge3D: (s) => this.syncDramaBadge3D(s),
         setKosName: (name) => this.setKosName(name),
@@ -2880,6 +2890,27 @@ export class KosWorld {
     back.map = tex;
     front.needsUpdate = true;
     back.needsUpdate = true;
+    if (oldMap && oldMap !== tex) oldMap.dispose();
+  }
+
+  /**
+   * Spanduk "TERIMA KOS" ikut palet tema kos aktif supaya warna kainnya menyatu
+   * dengan dinding & genteng (krem-terakota di tema klasik, emas gelap di Sultan, dst.).
+   * Tekstur hanya digambar ulang saat tema benar-benar berubah.
+   */
+  public syncGateBannerAppearance(themeId?: string | null): void {
+    if (!this.gateBannerMesh) return;
+    const theme = themeId && themeId !== 'klasik' ? themeId : 'klasik';
+    if (theme === this.gateBannerThemeId) return;
+    const cloth = this.gateBannerMesh.getObjectByName('gateBannerCloth');
+    if (!(cloth instanceof THREE.Mesh)) return;
+    const mat = cloth.material;
+    if (!(mat instanceof THREE.MeshStandardMaterial)) return;
+    this.gateBannerThemeId = theme;
+    const oldMap = mat.map;
+    const tex = makeKosBannerTexture(theme);
+    mat.map = tex;
+    mat.needsUpdate = true;
     if (oldMap && oldMap !== tex) oldMap.dispose();
   }
 
@@ -3650,7 +3681,8 @@ export class KosWorld {
     this.updateElevator(dt, playerPos);
     this.updatePlayerHandProp(dt, elapsed, state);
     this.updateQuestMarker(dt, elapsed, state);
-    const { inRoom, playerFloor, showRoofA, showRoofB } = this.updateRoomCutaway(dt, playerPos, cameraPos, isIsometric, state);
+    const cutaway = this.updateRoomCutaway(dt, playerPos, cameraPos, isIsometric, state);
+    const { inRoom, playerFloor, showRoofA, showRoofB } = cutaway;
     this.updateKoiPond(elapsed, playerPos);
     this.updateFountain(elapsed, playerPos);
     this.updateGardenLife(elapsed, playerPos);
@@ -4450,6 +4482,14 @@ export class KosWorld {
     }
     updateQuestMarkerSystem(host, dt, elapsed, state);
   }
+  /** State cutaway dipakai ulang tiap frame (tanpa objek hasil baru di render loop). */
+  private readonly _roomCutaway = {
+    inRoom: false,
+    playerFloor: 1 as 1 | 2,
+    showRoofA: true,
+    showRoofB: true,
+  };
+
   private updateRoomCutaway(
     dt: number,
     playerPos: THREE.Vector3,
@@ -4504,7 +4544,12 @@ export class KosWorld {
     this.blockBFloor1BasePillars.visible = !hasFasadMewah;
     this.blockBFloor2LuxPillars.visible = hasFasadMewah && !hideFloor2B;
     this.blockBFloor2BasePillars.visible = !hasFasadMewah;
-    return { inRoom, playerFloor, showRoofA, showRoofB };
+    const out = this._roomCutaway;
+    out.inRoom = inRoom;
+    out.playerFloor = playerFloor;
+    out.showRoofA = showRoofA;
+    out.showRoofB = showRoofB;
+    return out;
   }
 
   private _koiPondHost: KoiPondAnimHost | null = null;
@@ -4597,7 +4642,8 @@ export class KosWorld {
 
     this.feedback.update(dt, this.scene);
 
-    this.rooms.forEach((rv, idx) => {
+    for (let idx = 0; idx < this.rooms.length; idx++) {
+      const rv = this.rooms[idx];
       rv.door.currentAngle += (rv.door.targetAngle - rv.door.currentAngle) * Math.min(1, dt * 8);
       rv.door.pivot.rotation.y = rv.door.currentAngle;
       rv.bathDoor.currentAngle += (rv.bathDoor.targetAngle - rv.bathDoor.currentAngle) * Math.min(1, dt * 8);
@@ -4689,7 +4735,7 @@ export class KosWorld {
           }
         }
       }
-    });
+    }
   }
 
   private _pakRtIntroHost: PakRtIntroHost | null = null;

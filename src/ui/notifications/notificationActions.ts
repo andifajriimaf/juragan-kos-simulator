@@ -13,6 +13,7 @@ export type NotificationActionApp =
   | 'tugas'
   | 'peta'
   | 'laporan'
+  | 'cuaca'
   | 'calendar'
   | 'home';
 
@@ -33,6 +34,10 @@ interface ActionRule {
 
 /** Aturan berurutan: yang pertama cocok menentukan tujuan tindakan. */
 const ACTION_RULES: readonly ActionRule[] = [
+  { pattern: /keluhan|whatsapp|\bwa\b|chat|balas/i, app: 'wa', label: 'Buka WhatsApp' },
+  { pattern: /paket|kurir|ongkir|pesanan/i, app: 'shop', label: 'Buka Toko Online' },
+  { pattern: /wifi|router/i, app: 'peta', label: 'Buka Peta Kos' },
+  { pattern: /cuaca|hujan|badai/i, app: 'cuaca', label: 'Buka Cuaca' },
   {
     pattern: /m-banking|mutasi|saldo|pinjaman|utang|cicil|bunga|investasi|kredit|\bkur\b|\bbank\b|masuk \+/i,
     app: 'bank',
@@ -49,17 +54,12 @@ const ACTION_RULES: readonly ActionRule[] = [
     label: 'Buka Tagihan',
   },
   {
-    pattern: /keluhan|whatsapp|\bwa\b|chat|balas/i,
-    app: 'wa',
-    label: 'Buka WhatsApp',
-  },
-  {
     pattern: /kamar|lampu|servis|rusak|kondisi|perawatan/i,
     app: 'rooms',
     label: 'Buka Kamar Kos',
   },
   {
-    pattern: /furnitur|kasur|springbed|\bac\b|\bcat\b|toko|pesanan|paket|kurir|ongkir/i,
+    pattern: /furnitur|kasur|springbed|\bac\b|\bcat\b|toko/i,
     app: 'shop',
     label: 'Buka Toko Online',
   },
@@ -79,11 +79,6 @@ const ACTION_RULES: readonly ActionRule[] = [
     label: 'Buka Tugas Harian',
   },
   {
-    pattern: /wifi|router|cuaca|hujan|badai/i,
-    app: 'peta',
-    label: 'Buka Peta Kos',
-  },
-  {
     pattern: /kalender|tanggal|festival|musim|ulang tahun/i,
     app: 'calendar',
     label: 'Buka Kalender',
@@ -97,7 +92,7 @@ const ACTION_RULES: readonly ActionRule[] = [
 
 /** Ambil nomor kamar (mis. "Kamar 102" / "K.102") dari teks notifikasi, bila ada. */
 export function extractRoomIdFromMessage(message: string): number | undefined {
-  const m = message.match(/(?:Kamar|K\.)\s*(\d{3})\b/);
+  const m = message.match(/(?:\bkamar|\bkmr|\bk\.)\s*(\d{3})\b/i);
   if (!m) return undefined;
   const id = Number(m[1]);
   return Number.isFinite(id) ? id : undefined;
@@ -113,7 +108,7 @@ export function classifyNotificationAction(level: string, message: string): Noti
   if (level === 'info') return null;
   for (const rule of ACTION_RULES) {
     if (!rule.pattern.test(message)) continue;
-    const roomId = rule.app === 'rooms' ? extractRoomIdFromMessage(message) : undefined;
+    const roomId = (['rooms', 'billing', 'wa'].includes(rule.app) ? extractRoomIdFromMessage(message) : undefined);
     return roomId !== undefined
       ? { app: rule.app, label: rule.label, roomId }
       : { app: rule.app, label: rule.label };

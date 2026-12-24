@@ -8,11 +8,17 @@ import * as THREE from 'three';
 import type { MarketShopId } from '../../types';
 import { type AnimatedFbxCharacter, quaterniusChars } from '../QuaterniusCharacterLoader';
 import { tagInteractable } from '../kosUtils';
+import type { AABB } from '../KosWorld';
 
 export interface MarketVillagerHost {
   readonly scene: THREE.Scene;
   readonly interactables: THREE.Object3D[];
+  /** Daftar collider zona pasar; tiap warga menambahkan kotak solidnya sendiri. */
+  readonly colliders: AABB[];
 }
+
+/** Setengah lebar kotak tabrakan warga (sama dengan aktor ber-rig di KosKita). */
+const VILLAGER_COLLIDER_HALF = 0.28;
 
 /** Satu warga pasar: pedagang yang berdiri atau pejalan yang mondar-mandir. */
 interface MarketVillagerSpec {
@@ -249,6 +255,7 @@ interface MarketVillagerEntity {
   spec: MarketVillagerSpec;
   dir: 1 | -1;
   umbrellaColor: number;
+  collider: AABB;
 }
 
 export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers {
@@ -279,7 +286,16 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
     rig.setUmbrella(raining, umbrellaColor);
     host.scene.add(rig.group);
     host.interactables.push(rig.group);
-    villagers.push({ rig, spec, dir: spec.yaw > 0 ? -1 : 1, umbrellaColor });
+    // Warga solid: pemain tidak bisa menembus pedagang/pejalan pasar.
+    const collider: AABB = {
+      minX: spec.x - VILLAGER_COLLIDER_HALF,
+      maxX: spec.x + VILLAGER_COLLIDER_HALF,
+      minZ: spec.z - VILLAGER_COLLIDER_HALF,
+      maxZ: spec.z + VILLAGER_COLLIDER_HALF,
+      floor: 1,
+    };
+    host.colliders.push(collider);
+    villagers.push({ rig, spec, dir: spec.yaw > 0 ? -1 : 1, umbrellaColor, collider });
   };
 
   const spawn = (spec: MarketVillagerSpec, index: number) => {
@@ -342,6 +358,8 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
           v.dir = -1;
           g.rotation.y = -Math.PI / 2;
         }
+        v.collider.minX = g.position.x - VILLAGER_COLLIDER_HALF;
+        v.collider.maxX = g.position.x + VILLAGER_COLLIDER_HALF;
       }
     },
     setRaining(isRaining: boolean) {
@@ -361,6 +379,8 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
         const v = villagers[i];
         v.rig.dispose?.();
         v.rig.group.removeFromParent();
+        const idx = host.colliders.indexOf(v.collider);
+        if (idx >= 0) host.colliders.splice(idx, 1);
       }
       villagers.length = 0;
     },

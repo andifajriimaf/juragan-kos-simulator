@@ -5,6 +5,8 @@ import {
   gateSignText,
   makeBlockBSignTexture,
   makeGateSignTexture,
+  makeKosBannerTexture,
+  resolveBannerPalette,
   resolveGateSignPalette,
 } from '../src/world/signTextures.ts';
 import { WEED_INTERACT_MAX_DIST, interactMaxDistance } from '../src/ui/interactions/raycastTargetSystem.ts';
@@ -61,6 +63,45 @@ test('plang kosan punya palet per tema dan jatuh ke palet klasik tanpa tema', ()
   const sultan = resolveGateSignPalette('sultan');
   assert.equal(sultan.ink, '#fde68a');
   assert.ok(sultan.boardDark < '#222222', 'papan sultan gelap (obsidian)');
+});
+
+test('spanduk TERIMA KOS punya palet per tema yang senada dengan warna kos', () => {
+  const klasik = resolveBannerPalette(null);
+  assert.deepEqual(resolveBannerPalette('klasik'), klasik);
+  assert.deepEqual(resolveBannerPalette(undefined), klasik);
+  assert.deepEqual(resolveBannerPalette('tema-tidak-dikenal'), klasik);
+
+  const themes = ['klasik', 'minimalis', 'industrial', 'japandi', 'sultan'];
+  const kain = new Set<string>();
+  for (const id of themes) {
+    const pal = resolveBannerPalette(id);
+    for (const key of ['clothLight', 'clothDark', 'title', 'ribbon', 'ribbonInk', 'trim'] as const) {
+      assert.match(pal[key], /^#[0-9a-f]{6}$/i, `${id}.${key} harus warna hex`);
+    }
+    kain.add(pal.clothDark);
+  }
+  // Tiap tema punya kain yang benar-benar berbeda (bukan palet sama semua).
+  assert.equal(kain.size, themes.length);
+
+  // Tema klasik: kain krem hangat seperti dinding kos & pita terakota seperti gentengnya.
+  assert.ok(klasik.clothLight > '#dddddd', 'kain klasik terang/krem');
+  assert.equal(klasik.ribbon, '#9a3412');
+
+  // Tema Sultan: kain gelap dengan judul emas, senada fasad mewahnya.
+  const sultan = resolveBannerPalette('sultan');
+  assert.equal(sultan.title, '#fde68a');
+  assert.ok(sultan.clothDark < '#222222', 'kain sultan gelap');
+});
+
+test('spanduk TERIMA KOS menggambar tekstur baru mengikuti tema kos', () => {
+  withMockCanvas(() => {
+    const klasik = makeKosBannerTexture();
+    const sultan = makeKosBannerTexture('sultan');
+    assert.notEqual(klasik, sultan);
+    assert.equal(klasik.image instanceof Object, true);
+    klasik.dispose();
+    sultan.dispose();
+  });
 });
 
 test('plang lapuk sebelum dicat dan plang rapi setelah dicat memakai tekstur terpisah', () => {

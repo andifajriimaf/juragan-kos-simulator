@@ -3,7 +3,6 @@
 import { newApp } from './hubData.ts';
 import type { GameState } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
-import { computeBulkRoomMaintenanceSummary, getRoomBlock } from '../../game/economy/roomRent.ts';
 import { getCommunityOrderProgress } from '../../game/sideZone/communityOrderRules.ts';
 import { ACHIEVEMENTS } from '../../story/achievements.ts';
 import { getCollectionBookSummary } from '../../story/collectionBook.ts';
@@ -211,7 +210,6 @@ export function renderHomeTab(st: GameState, view: HomeTabView): string {
 
   const ctx: HomeSectionCtx = { st, theme, cal, weatherLabel, kosTitle, occCount, totalRooms, unreadWa, dueCount, claimableAchCount, tugasBadgeCount, highlightAppId: activeStep?.appId ?? null, svgWa, svgCal, svgBill, svgBank, svgShop, svgTheme, svgRival };
   const heroHtml = renderHomeHero(ctx);
-  const opsHtml = renderOperationalSummaryCard(st, dueCount, unreadWa);
   const apps = renderHomeApps(ctx);
 
   return `
@@ -219,7 +217,6 @@ export function renderHomeTab(st: GameState, view: HomeTabView): string {
         ${heroHtml}
         <div class="hp-tools"><button data-app="notices">🔔 Notifikasi</button><button id="hp-settings">⚙ Pengaturan</button></div>
         ${apps.primary}
-        ${opsHtml}
         ${renderQuickActionsCard(st)}
         ${renderActionRecommendationsCard(st)}
         ${apps.more}
@@ -270,70 +267,6 @@ function renderHomeHero(ctx: HomeSectionCtx): string {
               <div class="phone-hero-bal">${formatRp(st.money)}</div>
               <div class="phone-hero-meta">${occCount}/${totalRooms} Kamar${unreadWa > 0 ? ` · ${unreadWa} WA` : ''}</div>
             </div>
-          </div>
-        `;
-}
-
-/** #10 Kartu Ringkasan Operasional Juragan: okupansi Blok A/B, tagihan, keluhan, & status Laundry + aksi cepat. */
-export function renderOperationalSummaryCard(
-  st: GameState,
-  dueCount: number,
-  unreadWa: number
-): string {
-  const blockARooms = st.rooms.filter((r) => getRoomBlock(r) === 'A');
-  const blockBRooms = st.rooms.filter((r) => getRoomBlock(r) === 'B');
-  const occA = blockARooms.filter((r) => Boolean(r.tenant)).length;
-  const occB = blockBRooms.filter((r) => Boolean(r.tenant)).length;
-  const complaintCount = st.rooms.filter(
-    (r) => Boolean(r.tenant?.complaint && !r.tenant.complaint.resolved)
-  ).length;
-  const bulkMaint = computeBulkRoomMaintenanceSummary(st);
-
-  const hasLaundry = st.sideBusiness === 'laundry' || Boolean(st.laundry);
-  const laundryMachines = st.laundry?.machines ?? [];
-  const laundryCustomers = st.laundry?.customers ?? [];
-  const laundryDone = laundryMachines.filter((m) => m.status === 'done').length;
-  const laundryQueue = laundryCustomers.length;
-  const detergentStock = st.risk?.laundrySupplies ?? 0;
-
-  const occText =
-    blockBRooms.length > 0
-      ? `Blok A ${occA}/${blockARooms.length} · Blok B ${occB}/${blockBRooms.length}`
-      : `Blok A ${occA}/${blockARooms.length}`;
-
-  const laundryLine = hasLaundry
-    ? `<div class="phone-ops-mini-laundry">🧺 <b>${laundryDone} selesai</b> · <b>${laundryQueue} antre</b> · Deterjen <b>${detergentStock} pcs</b>${detergentStock < 8 ? ' ⚠️' : ''}</div>`
-    : '';
-
-  // Ikon aksi kecil (satu baris) supaya kartu tetap mini tapi pintasan ke aplikasi HP tetap ada.
-  const quickBtns: string[] = [];
-  if (dueCount > 0) {
-    quickBtns.push(`<button type="button" class="phone-ops-mini-btn" data-app="billing" title="Tagihan (${dueCount})" aria-label="Buka Tagihan">💰</button>`);
-  }
-  if (complaintCount > 0 || unreadWa > 0) {
-    quickBtns.push(`<button type="button" class="phone-ops-mini-btn" data-app="wa" title="WhatsApp (${complaintCount > 0 ? `${complaintCount} keluhan` : unreadWa})" aria-label="Buka WhatsApp">💬</button>`);
-  }
-  if (bulkMaint.totalItems > 0) {
-    quickBtns.push(`<button type="button" class="phone-ops-mini-btn" data-app="rooms" title="Kamar perlu servis (${bulkMaint.totalItems})" aria-label="Buka Kamar Kos">🔧</button>`);
-  }
-  quickBtns.push(`<button type="button" class="phone-ops-mini-btn" data-app="tugas" title="Agenda & Album" aria-label="Buka Agenda & Album">📋</button>`);
-  if (hasLaundry && detergentStock < 8) {
-    quickBtns.push(`<button type="button" class="phone-ops-mini-btn" data-app="usaha" title="Restok Deterjen" aria-label="Buka Usaha Saya">🧴</button>`);
-  }
-  // Akses cepat m-Banking tetap ada di kartu ringkasan operasional.
-  quickBtns.push(`<button type="button" class="phone-ops-mini-btn" data-app="bank" title="m-Banking" aria-label="Buka m-Banking">🏦</button>`);
-
-  // Mini: satu strip ringkas saja supaya grid aplikasi di Beranda tidak terdorong ke bawah.
-  return `
-          <div class="phone-ops-card phone-ops-mini" data-ops-summary="1">
-            <span class="phone-ops-mini-title">📊 Ringkasan Operasional</span>
-            <span class="phone-ops-mini-pill">🏠 ${occText}</span>
-            <span class="phone-ops-mini-pill ${dueCount > 0 ? 'warn' : 'ok'}" title="Tagihan jatuh tempo">💰 ${dueCount}</span>
-            <span class="phone-ops-mini-pill ${complaintCount > 0 ? 'danger' : 'ok'}" title="Keluhan aktif">🔧 ${complaintCount}</span>
-            ${bulkMaint.totalItems > 0 ? `<span class="phone-ops-mini-pill warn" title="Kamar perlu servis">🛠 ${bulkMaint.totalItems}</span>` : ''}
-            ${unreadWa > 0 ? `<span class="phone-ops-mini-pill" title="Pesan WA belum dibaca">💬 ${unreadWa}</span>` : ''}
-            ${quickBtns.join('')}
-            ${laundryLine}
           </div>
         `;
 }

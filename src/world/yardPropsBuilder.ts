@@ -5,6 +5,7 @@ import { tagInteractable } from './kosUtils';
 import { addPropContactShadow } from './buildingContactShadows';
 import { buildUpgradeLevelEmblem, type UpgradeLevelEmblemRefs } from './upgradeLevelEmblem';
 import { buildYardAmbientDetails } from './yardAmbientDetails';
+import { makeKosBannerTexture } from './signTextures';
 
 export interface YardPropCollider {
   minX: number;
@@ -222,24 +223,9 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
   host.questMarker.visible = false;
   host.scene.add(host.questMarker);
 
-  const bannerCanvas = document.createElement('canvas');
-  bannerCanvas.width = 512;
-  bannerCanvas.height = 192;
-  const bctx = bannerCanvas.getContext('2d')!;
-  bctx.fillStyle = '#dc2626';
-  bctx.fillRect(0, 0, 512, 192);
-  bctx.strokeStyle = '#facc15';
-  bctx.lineWidth = 10;
-  bctx.strokeRect(8, 8, 496, 176);
-  bctx.fillStyle = '#fef08a';
-  bctx.font = 'bold 54px system-ui, sans-serif';
-  bctx.textAlign = 'center';
-  bctx.fillText('TERIMA KOS', 256, 86);
-  bctx.fillStyle = '#ffffff';
-  bctx.font = 'bold 26px system-ui, sans-serif';
-  bctx.fillText('KAMAR BERSIH • WIFI • STRATEGIS', 256, 140);
-  const bannerTex = new THREE.CanvasTexture(bannerCanvas);
-  bannerTex.colorSpace = THREE.SRGBColorSpace;
+  // Spanduk "TERIMA KOS": kain krem-terakota senada dinding & genteng kos;
+  // teksturnya diganti lagi oleh syncGateBannerAppearance saat tema kos berganti.
+  const bannerTex = makeKosBannerTexture();
 
   const bannerMount = new THREE.Group();
   bannerMount.position.set(-3.6, 1.74, 5.92);
@@ -253,6 +239,7 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
     new THREE.PlaneGeometry(2.15, 0.8),
     new THREE.MeshStandardMaterial({ map: bannerTex, roughness: 0.55, side: THREE.DoubleSide })
   );
+  installedMesh.name = 'gateBannerCloth';
   installedGroup.add(installedMesh, poleL, poleR);
   installedGroup.visible = false;
   host.gateBannerMesh = installedGroup;

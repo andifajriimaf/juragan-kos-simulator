@@ -25,6 +25,8 @@ import { GardenActionAnimator, type GardenAnimTargetCallbacks } from './gardenAc
 import type { GardenActionKind } from '../../game/sideZone/gardenAnimState';
 import { LightningStorm } from '../lightningStorm';
 import { computeLeftLotStreetLampLevels } from './leftLotLighting';
+import { buildKampungGateFrame } from './kampungGate';
+import { drawGateSignBoard } from './gateSignBoard';
 
 export interface ZoneWalkBounds {
   readonly minX: number;
@@ -163,6 +165,21 @@ export class LeftLotZone {
     this.roofSnowCaps.name = 'left-lot-roof-snow-caps';
     this.roofSnowCaps.visible = false;
     this.scene.add(this.roofSnowCaps);
+
+    // Material bohlam PJU dibuat lebih dulu agar lentera gantung gapura ikut menyala
+    // bersama lampu jalan saat senja/malam/hujan (dikendalikan di syncLighting).
+    this.lampBulbMat = new THREE.MeshStandardMaterial({
+      color: 0xfffbeb,
+      emissive: 0xffc857,
+      emissiveIntensity: 0.12,
+      roughness: 0.2,
+    });
+    this.lampGlowDiscMat = new THREE.MeshBasicMaterial({
+      color: 0xffe4a0,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
 
     this.buildGroundAndVillagePath(plasterTex);
     this.buildEmptyLotFenceAndSign();
@@ -427,45 +444,57 @@ export class LeftLotZone {
     const woodBeamMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       roughness: 0.82,
-      map: makeWoodTexture('#9a6337', '#6f4723'),
+      map: makeWoodTexture('#8a5a34', '#5e3c1e'),
     });
+    const darkWoodMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.88,
+      map: makeWoodTexture('#4c2d17', '#2f1a0b'),
+    });
+    const stoneMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.94,
+      map: makeWallTexture(),
+    });
+    const gateMaterials = {
+      post: woodPostMat,
+      beam: woodBeamMat,
+      roof: this.roofMat,
+      darkWood: darkWoodMat,
+      stone: stoneMat,
+      bulb: this.lampBulbMat,
+    };
 
     // Gapura kayu kampung di ujung kanan gang menuju KosKita (x = +13.5)
     const rx = 13.5;
-    const rg = new THREE.Group();
-    rg.position.set(rx, 0, 0);
-    this.addBox(0.22, 3.1, 0.22, 0, 1.55, 4.95, woodPostMat, rg, true, true);
-    this.addBox(0.22, 3.1, 0.22, 0, 1.55, 10.65, woodPostMat, rg, true, true);
-    this.addBox(0.26, 0.22, 6.2, 0, 3.05, 7.8, woodBeamMat, rg, true, true);
-    // Atap genteng kampung di atas gapura (ikut kilau basah saat hujan & tutup salju saat salju)
-    const gateRoofWest = this.addBox(0.86, 0.09, 6.55, -0.36, 3.3, 7.8, this.roofMat, rg, true, true);
-    gateRoofWest.rotation.z = 0.3;
-    const gateRoofEast = this.addBox(0.86, 0.09, 6.55, 0.36, 3.3, 7.8, this.roofMat, rg, true, true);
-    gateRoofEast.rotation.z = -0.3;
-    this.addBox(0.18, 0.12, 6.6, 0, 3.45, 7.8, this.roofMat, rg, true, true);
+    buildKampungGateFrame({
+      scene: this.scene,
+      x: rx,
+      z: 7.8,
+      rotY: Math.PI / 2,
+      span: 5.7,
+      beamLength: 6.2,
+      roofLength: 6.55,
+      materials: gateMaterials,
+      sign: { offsetX: 1.55, z: -0.18, y: 2.35, width: 1.85, height: 0.68 },
+    });
 
     // Papan penunjuk arah "KOSKITA →" menghadap Lahan Kiri
     const returnSignTex = makeCanvasTexture(320, 120, (ctx, w, h) => {
-      const grad = ctx.createLinearGradient(0, 0, w, h);
-      grad.addColorStop(0, '#451a03');
-      grad.addColorStop(1, '#6b3410');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#f59e0b';
-      ctx.lineWidth = 8;
-      ctx.strokeRect(6, 6, w - 12, h - 12);
-      ctx.fillStyle = '#fef3c7';
-      ctx.font = 'bold 36px sans-serif';
+      drawGateSignBoard(ctx, w, h);
       ctx.textAlign = 'center';
+      ctx.font = 'bold 36px sans-serif';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.fillText('KOSKITA  →', w / 2 + 2, 76);
+      ctx.fillStyle = '#fff7e0';
       ctx.fillText('KOSKITA  →', w / 2, 74);
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.7)';
+      ctx.fillRect(w / 2 - 26, 90, 52, 3);
     });
-    const returnSignMat = new THREE.MeshStandardMaterial({ map: returnSignTex, roughness: 0.65 });
+    const returnSignMat = new THREE.MeshStandardMaterial({ map: returnSignTex, roughness: 0.68 });
+    const rg = new THREE.Group();
+    rg.position.set(rx, 0, 0);
     this.addBox(0.12, 0.68, 1.85, -0.18, 2.35, 6.25, returnSignMat, rg, false, false);
-    // Bingkai kayu tipis di sekeliling papan arah (lebih tebal 1 cm agar tidak z-fighting dengan papan)
-    this.addBox(0.14, 0.07, 2.05, -0.18, 2.72, 6.25, woodBeamMat, rg, false, false);
-    this.addBox(0.14, 0.07, 2.05, -0.18, 1.98, 6.25, woodBeamMat, rg, false, false);
-    this.addBox(0.14, 0.81, 0.07, -0.18, 2.35, 5.27, woodBeamMat, rg, false, false);
-    this.addBox(0.14, 0.81, 0.07, -0.18, 2.35, 7.23, woodBeamMat, rg, false, false);
     this.scene.add(rg);
 
     // Trigger interaktif untuk pulang ke KosKita
@@ -479,40 +508,34 @@ export class LeftLotZone {
     // Gapura kayu kampung di ujung kiri gang menuju Pasar Kampung RT 04 (x = -13.5).
     // Dicerminkan 180° dari gapura "KOSKITA →" supaya bentuk, tiang, atap genteng, & papan arahnya identik.
     const lx = -13.5;
-    const lg = new THREE.Group();
-    lg.position.set(lx, 0, 0);
-    this.addBox(0.22, 3.1, 0.22, 0, 1.55, 4.95, woodPostMat, lg, true, true);
-    this.addBox(0.22, 3.1, 0.22, 0, 1.55, 10.65, woodPostMat, lg, true, true);
-    this.addBox(0.26, 0.22, 6.2, 0, 3.05, 7.8, woodBeamMat, lg, true, true);
-    // Atap genteng kampung di atas gapura (ikut kilau basah saat hujan & tutup salju saat salju)
-    const pasarRoofSouth = this.addBox(0.86, 0.09, 6.55, 0.36, 3.3, 7.8, this.roofMat, lg, true, true);
-    pasarRoofSouth.rotation.z = -0.3;
-    const pasarRoofNorth = this.addBox(0.86, 0.09, 6.55, -0.36, 3.3, 7.8, this.roofMat, lg, true, true);
-    pasarRoofNorth.rotation.z = 0.3;
-    this.addBox(0.18, 0.12, 6.6, 0, 3.45, 7.8, this.roofMat, lg, true, true);
+    buildKampungGateFrame({
+      scene: this.scene,
+      x: lx,
+      z: 7.8,
+      rotY: -Math.PI / 2,
+      span: 5.7,
+      beamLength: 6.2,
+      roofLength: 6.55,
+      materials: gateMaterials,
+      sign: { offsetX: 1.55, z: -0.18, y: 2.35, width: 1.85, height: 0.68 },
+    });
 
     // Papan penunjuk arah "← PASAR" menghadap Lahan Kiri (gaya sama persis dengan papan "KOSKITA →")
     const pasarSignTex = makeCanvasTexture(320, 120, (ctx, w, h) => {
-      const grad = ctx.createLinearGradient(0, 0, w, h);
-      grad.addColorStop(0, '#451a03');
-      grad.addColorStop(1, '#6b3410');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#f59e0b';
-      ctx.lineWidth = 8;
-      ctx.strokeRect(6, 6, w - 12, h - 12);
-      ctx.fillStyle = '#fef3c7';
-      ctx.font = 'bold 36px sans-serif';
+      drawGateSignBoard(ctx, w, h);
       ctx.textAlign = 'center';
+      ctx.font = 'bold 36px sans-serif';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.fillText('←  PASAR', w / 2 + 2, 76);
+      ctx.fillStyle = '#fff7e0';
       ctx.fillText('←  PASAR', w / 2, 74);
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.7)';
+      ctx.fillRect(w / 2 - 26, 90, 52, 3);
     });
-    const pasarSignMat = new THREE.MeshStandardMaterial({ map: pasarSignTex, roughness: 0.65 });
+    const pasarSignMat = new THREE.MeshStandardMaterial({ map: pasarSignTex, roughness: 0.68 });
+    const lg = new THREE.Group();
+    lg.position.set(lx, 0, 0);
     this.addBox(0.12, 0.68, 1.85, 0.18, 2.35, 9.35, pasarSignMat, lg, false, false);
-    // Bingkai kayu tipis di sekeliling papan arah (lebih tebal 1 cm agar tidak z-fighting dengan papan)
-    this.addBox(0.14, 0.07, 2.05, 0.18, 2.72, 9.35, woodBeamMat, lg, false, false);
-    this.addBox(0.14, 0.07, 2.05, 0.18, 1.98, 9.35, woodBeamMat, lg, false, false);
-    this.addBox(0.14, 0.81, 0.07, 0.18, 2.35, 8.37, woodBeamMat, lg, false, false);
-    this.addBox(0.14, 0.81, 0.07, 0.18, 2.35, 10.33, woodBeamMat, lg, false, false);
     this.scene.add(lg);
 
     // Trigger interaktif menuju Pasar Kampung RT 04 lewat gang kecilnya
@@ -752,18 +775,6 @@ export class LeftLotZone {
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.58, metalness: 0.35 });
     const baseMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.72 });
     const capMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
-    this.lampBulbMat = new THREE.MeshStandardMaterial({
-      color: 0xfffbeb,
-      emissive: 0xffc857,
-      emissiveIntensity: 0.12,
-      roughness: 0.2,
-    });
-    this.lampGlowDiscMat = new THREE.MeshBasicMaterial({
-      color: 0xffe4a0,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-    });
 
     // 6 tiang lampu jalan tinggi (4.4 m) di sepanjang jalan kerikil, depan kebun/Kotak Kirim, & tepi dermaga
     // [x, z, armDirX, armDirZ]
@@ -949,8 +960,8 @@ export class LeftLotZone {
   }
 
   /** Terapkan 3 Preset Grafis (Hemat / Standar / Tinggi) ke Lahan Usaha (shadow, partikel, fog, envMap). */
-  public setGraphicsPreset(preset: GraphicsPresetId, envMap?: THREE.Texture | null): void {
-    applyGraphicsPresetToScene(this.scene, preset, envMap);
+  public setGraphicsPreset(preset: GraphicsPresetId, envMap?: THREE.Texture | null, isMobileGpu = false): void {
+    applyGraphicsPresetToScene(this.scene, preset, envMap, isMobileGpu);
   }
 
   /** Opsi "Efek cuaca" OFF: sembunyikan hujan & salju zona ini (mekanik tetap jalan). */

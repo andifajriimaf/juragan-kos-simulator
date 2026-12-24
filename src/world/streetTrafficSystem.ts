@@ -2,7 +2,13 @@ import * as THREE from 'three';
 import type { GameState } from '../types';
 import { isBuDewiOpenTime } from '../game/economy/businessHours.ts';
 import { disposeSprite } from './kosUtils.ts';
-import { isPlayerOnZebraCross, ZEBRA_CROSS_HALF_X } from './roadTraffic.ts';
+import {
+  isPlayerOnZebraCross,
+  STREET_TRAFFIC_PROFILE,
+  ZEBRA_CROSS_HALF_X,
+  type TrafficPlayerPosition,
+  type TrafficRoadProfile,
+} from './roadTraffic.ts';
 import { activeActorCount } from './streetCrowdSchedule.ts';
 import type { AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
 
@@ -301,13 +307,15 @@ function markActiveVehicles(
 export function updateTrafficSystem(
   ctx: TrafficUpdateContext,
   dt: number,
-  playerPos: THREE.Vector3,
+  playerPos: TrafficPlayerPosition,
   /** 0..1 keramaian jalan dari `computeStreetCrowdLevels`; default semua kendaraan aktif. */
   trafficDensity = 1,
   /** Pengali laju kendaraan (jalan lengang → lebih kencang); default 1. */
   speedMultiplier = 1,
   /** Batas jumlah kendaraan dari preset grafis (mis. Hemat); default semua slot. */
-  maxVehicles = Number.POSITIVE_INFINITY
+  maxVehicles = Number.POSITIVE_INFINITY,
+  /** Profil batas jalan (default: jalan raya depan KosKita; Pasar memakai profilnya sendiri). */
+  road: TrafficRoadProfile = STREET_TRAFFIC_PROFILE
 ): number {
   const { vehicles, activeOjolScooter } = ctx;
   const safeSpeedMul = Number.isFinite(speedMultiplier) && speedMultiplier > 0 ? speedMultiplier : 1;
@@ -326,7 +334,8 @@ export function updateTrafficSystem(
     v.group.visible = true;
     visibleCount++;
     v.currentSpeed = v.baseSpeed * safeSpeedMul;
-    v.group.position.x = v.dir === 1 ? -(78 + (i % 3) * 22) : 78 + (i % 3) * 22;
+    const respawnFar = road.respawnFarX + (i % 3) * road.respawnStaggerX;
+    v.group.position.x = v.dir === 1 ? -respawnFar : respawnFar;
   }
 
   const playerOnZebra = isPlayerOnZebraCross(playerPos.x, playerPos.z);
@@ -467,15 +476,15 @@ export function updateTrafficSystem(
         }
       }
     }
-    if (v.dir === 1 && v.group.position.x > 48) {
+    if (v.dir === 1 && v.group.position.x > road.wrapX) {
       if (activeVehicleScratch[vi] !== true) {
         // Jalan lengang: sebagian kendaraan diparkir di luar peta, bukan diputar lagi.
         v.group.visible = false;
-        v.group.position.x = -400;
+        v.group.position.x = -road.parkedX;
         v.currentSpeed = 0;
         continue;
       }
-      let spawnX = -(78 + Math.random() * 52);
+      let spawnX = -(road.respawnFarX + Math.random() * road.respawnSpreadX);
       for (const other of vehicles) {
         if (other !== v && other.dir === 1 && Math.abs(other.laneZ - v.laneZ) <= 0.75) {
           if (Math.abs(other.group.position.x - spawnX) < 16) {
@@ -485,14 +494,14 @@ export function updateTrafficSystem(
       }
       v.group.position.x = spawnX;
     }
-    if (v.dir === -1 && v.group.position.x < -48) {
+    if (v.dir === -1 && v.group.position.x < -road.wrapX) {
       if (activeVehicleScratch[vi] !== true) {
         v.group.visible = false;
-        v.group.position.x = 400;
+        v.group.position.x = road.parkedX;
         v.currentSpeed = 0;
         continue;
       }
-      let spawnX = 78 + Math.random() * 52;
+      let spawnX = road.respawnFarX + Math.random() * road.respawnSpreadX;
       for (const other of vehicles) {
         if (other !== v && other.dir === -1 && Math.abs(other.laneZ - v.laneZ) <= 0.75) {
           if (Math.abs(other.group.position.x - spawnX) < 16) {

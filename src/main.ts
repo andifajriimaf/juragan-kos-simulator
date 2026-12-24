@@ -362,7 +362,9 @@ import { updateAutoCloseDoorsState, type AutoCloseDoorsHost } from './ui/autoClo
 import { buildFastTravelSpots, type FastTravelTargetId } from './game/core/kosMap';
 import {
   defaultGraphicsPresetForDevice,
+  DESKTOP_PIXEL_RATIO_CAP,
   GRAPHICS_PRESETS,
+  MOBILE_PIXEL_RATIO_CAP,
   parseGraphicsPreset,
   type GraphicsPresetId,
 } from './game/core/graphicsPreset';
@@ -409,7 +411,12 @@ import { openProspectiveModal, type ProspectiveModalHost } from './ui/modals/pro
 import { openLaundryCashierModal, type LaundryCashierModalHost } from './ui/modals/laundryCashierModal';
 import { openLaundryPanelModal, type LaundryPanelModalHost } from './ui/modals/laundryPanelModal';
 import { updateHUD, type HudUpdateHost } from './ui/hud/updateHud';
-import { computeOffscreenArrow, resolveActiveObjectiveTarget } from './ui/hud/objectiveArrow';
+import {
+  computeOffscreenArrowInto,
+  fillActiveObjectiveTarget,
+  type MutableOffscreenArrowResult,
+  type MutableObjectiveWorldTarget,
+} from './ui/hud/objectiveArrow';
 import { updateRoomDoorLabel, type RoomDoorLabelHost } from './ui/hud/roomDoorLabel';
 import { openDaySummaryModal, type DaySummaryModalHost } from './ui/modals/daySummaryModal';
 import { openBuDewiWarungModal, type BuDewiWarungModalHost } from './ui/modals/buDewiWarungModal';
@@ -591,7 +598,14 @@ class JuraganKosGame {
   private elHudZoneBadge = document.getElementById('hud-zone-badge');
   private elHudObjArrow = document.getElementById('hud-obj-arrow');
   private readonly _objArrowVec = new THREE.Vector3();
-  private lastObjArrowKey = '';
+  private readonly _objArrowTarget: MutableObjectiveWorldTarget = { label: '', x: 0, y: 0, z: 0 };
+  private readonly _objArrowResult: MutableOffscreenArrowResult = { visible: false, leftPx: 0, topPx: 0, angleDeg: 0 };
+  private lastObjArrowVisible = false;
+  private lastObjArrowLabel = '';
+  private lastObjArrowDistance: number | null = null;
+  private lastObjArrowLeft = -1;
+  private lastObjArrowTop = -1;
+  private lastObjArrowAngle = -1;
   private elHudBagBtn = document.getElementById('btn-hud-bag');
   private elHudBagVal = document.getElementById('hud-bag-val');
   private elHudWeatherChip = document.getElementById('hud-weather-chip');
@@ -790,11 +804,14 @@ class JuraganKosGame {
     }
   );
 
-  private calcPixelRatio(w: number, h: number): number {
-    if (!this.isMobileDevice) return Math.min(window.devicePixelRatio, 1.5);
-    // Crisp, anti-aliased graphics on iOS & Android (never pixelated) with lower GPU thermal load
-    const isLargeTablet = w * h >= 700_000;
-    return Math.min(window.devicePixelRatio, isLargeTablet ? 1.25 : 1.35);
+  /**
+   * Batas pixel ratio statis per kelas perangkat — TIDAK pernah diturunkan dinamis saat frame drop.
+   * Mobile/tablet (mis. Redmi Pad SE 1920×1200, Adreno 610) dibatasi 1.0 sehingga fill-rate turun
+   * ~36–45% dibanding 1.25–1.35; desktop tetap 1.5 agar tajam.
+   */
+  private calcPixelRatio(): number {
+    const cap = this.isMobileDevice ? MOBILE_PIXEL_RATIO_CAP : DESKTOP_PIXEL_RATIO_CAP;
+    return Math.min(window.devicePixelRatio || 1, cap);
   }
 
   private initRenderer(): void {
@@ -803,12 +820,14 @@ class JuraganKosGame {
       window.matchMedia?.('(pointer: coarse)').matches ||
       /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
     this.isAndroidDevice = /Android/i.test(navigator.userAgent);
+    // Mobile/touch: MSAA dimatikan (mahal di GPU tile seperti Adreno 610) & low-power untuk
+    // menekan panas; desktop tetap MSAA + high-performance.
     this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: !this.isMobileDevice,
       powerPreference: this.isMobileDevice ? 'low-power' : 'high-performance',
     });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.basePixelRatio = this.calcPixelRatio(window.innerWidth, window.innerHeight);
+    this.basePixelRatio = this.calcPixelRatio();
     this.renderer.setPixelRatio(this.basePixelRatio);
     // Soft real-time sun shadows (PCF = soft penumbra; PCFSoftShadowMap sudah tidak didukung di three 0.187).
     // The shadow map is only re-rendered when the sun moves or the layout changes (autoUpdate=false),
@@ -933,10 +952,10 @@ class JuraganKosGame {
       const tex = this.proceduralEnv.rebuild(this.renderer, this.world.getSkyEnv());
       this.world.scene.environment = tex ?? null;
       if (this.leftLotZone) {
-        this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment);
+        this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment, this.isMobileDevice);
       }
       if (this.marketZone) {
-        applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment);
+        applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment, this.isMobileDevice);
       }
       // environmentIntensity diatur weatherSkySystem (mengikuti fase & kekuatan matahari).
     } catch {
@@ -1078,7 +1097,7 @@ class JuraganKosGame {
         document.body.style.top = '';
         document.body.style.left = '';
       }
-      const nextDpr = (this.basePixelRatio = this.calcPixelRatio(w, h));
+      const nextDpr = (this.basePixelRatio = this.calcPixelRatio());
       if (w !== lastViewportW || h !== lastViewportH || Math.abs(nextDpr - lastAppliedDpr) > 0.001) {
         lastViewportW = w;
         lastViewportH = h;
@@ -3622,11 +3641,11 @@ class JuraganKosGame {
     this.world.setGraphicsPreset(preset);
     this.world.setWeatherFxEnabled(this.weatherFxEnabled);
     if (this.leftLotZone) {
-      this.leftLotZone.setGraphicsPreset(preset, this.world.scene.environment);
+      this.leftLotZone.setGraphicsPreset(preset, this.world.scene.environment, this.isMobileDevice);
       this.leftLotZone.setWeatherFxEnabled(this.weatherFxEnabled);
     }
     if (this.marketZone) {
-      applyGraphicsPresetToScene(this.marketZone.scene, preset, this.world.scene.environment);
+      applyGraphicsPresetToScene(this.marketZone.scene, preset, this.world.scene.environment, this.isMobileDevice);
       this.marketZone.setWeatherFxEnabled(this.weatherFxEnabled);
     }
     this.proceduralEnv.setMaxCachedPhases(this.graphicsLite ? 2 : this.isMobileDevice ? 3 : 6);
@@ -6194,11 +6213,20 @@ class JuraganKosGame {
     return interactionUnavailableReason(info, this.state, this.fillSkipProbe(worldPos, dist));
   }
 
-  private readonly checkRoadCrossing = (x: number, z: number): boolean =>
-    this.world.isVehicleNearRoadCrossing(x, z);
+  /** Jenis kendaraan terdekat di zona aktif (kos atau pasar) saat Juragan menyeberang. */
+  private getNearestRoadVehicleKind(x: number, z: number): 'motor' | 'car' | null {
+    if (this.activeZone === 'market' && this.marketZone) return this.marketZone.getNearestRoadVehicleKind(x, z);
+    return this.world.getNearestRoadVehicleKind(x, z);
+  }
+
+  private readonly checkRoadCrossing = (x: number, z: number): boolean => {
+    if (this.activeZone === 'market' && this.marketZone) return this.marketZone.isVehicleNearRoadCrossing(x, z);
+    if (this.activeZone !== 'kos') return false;
+    return this.world.isVehicleNearRoadCrossing(x, z);
+  };
 
   private readonly handleRoadCrossingHonk = (): void => {
-    const vehKind = this.world.getNearestRoadVehicleKind(this.controls.playerPos.x, this.controls.playerPos.z) ?? 'car';
+    const vehKind = this.getNearestRoadVehicleKind(this.controls.playerPos.x, this.controls.playerPos.z) ?? 'car';
     sfx.playHorn(vehKind);
     this.toast(
       vehKind === 'motor'
@@ -6429,7 +6457,7 @@ class JuraganKosGame {
       const zoneWeather = this.state.weather ?? 'sunny';
       this.marketZone.syncLighting(this.state.timeOfDay, zoneWeather);
       this.world.syncSharedEnvironmentIntensity(this.marketZone.scene, this.state.timeOfDay, zoneWeather);
-      this.marketZone.update(photoModeNow ? 0 : dt);
+      this.marketZone.update(photoModeNow ? 0 : dt, this.controls.playerPos);
       if (this.marketPortalMarker) {
         pulsePortalFloorMarker(this.marketPortalMarker, this.elapsed);
       }
@@ -6926,10 +6954,14 @@ class JuraganKosGame {
         set lastSprintVisual(v) { self.lastSprintVisual = v; },
         get lastSprintLockedVisual() { return self.lastSprintLockedVisual; },
         set lastSprintLockedVisual(v) { self.lastSprintLockedVisual = v; },
-        checkRoadCrossing: (x, z) => (self.activeZone !== 'kos' ? false : self.checkRoadCrossing(x, z)),
+        checkRoadCrossing: (x, z) => self.checkRoadCrossing(x, z),
         handleRoadCrossingHonk: () => {
-          if (self.activeZone === 'kos') self.handleRoadCrossingHonk();
+          if (self.activeZone === 'kos' || self.activeZone === 'market') self.handleRoadCrossingHonk();
         },
+        getPassingVehicleSound: (px, pz) =>
+          self.activeZone === 'market' && self.marketZone
+            ? self.marketZone.getPassingVehicleSound(px, pz)
+            : self.world.getPassingVehicleSound(px, pz),
         updateAutoCloseDoors: () => {
           if (self.activeZone === 'kos') this.updateAutoCloseDoors();
         },
@@ -7260,7 +7292,7 @@ class JuraganKosGame {
       this.leftLotZone.onLightningThunder = (distance, pan) => {
         sfx.playThunder(distance, pan);
       };
-      this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment);
+      this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment, this.isMobileDevice);
       this.leftLotZone.setWeatherFxEnabled(this.weatherFxEnabled);
       this.sideZoneDisposer.touch('left_lot', Date.now());
     } else if (target === 'market' && !this.marketZone) {
@@ -7269,7 +7301,7 @@ class JuraganKosGame {
       this.marketZone = new MarketZone();
       this.marketPortalMarker = createPortalFloorMarker(-16.2, 0.06, 6.1, -Math.PI / 2, 0x38bdf8);
       this.marketZone.scene.add(this.marketPortalMarker.group);
-      applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment);
+      applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment, this.isMobileDevice);
       this.marketZone.setWeatherFxEnabled(this.weatherFxEnabled);
       this.sideZoneDisposer.touch('market', Date.now());
     }
@@ -7382,22 +7414,23 @@ class JuraganKosGame {
     document.body.classList.toggle('hud-focus-dim', near);
   }
 
+  private hideOffscreenObjectiveArrow(el: HTMLElement): void {
+    if (!this.lastObjArrowVisible) return;
+    this.lastObjArrowVisible = false;
+    el.classList.add('hidden');
+  }
+
   private updateOffscreenObjectiveArrow(hide: boolean): void {
     const el = this.elHudObjArrow;
     if (!el) return;
     if (hide || !this.started) {
-      if (this.lastObjArrowKey !== 'hidden') {
-        this.lastObjArrowKey = 'hidden';
-        el.classList.add('hidden');
-      }
+      this.hideOffscreenObjectiveArrow(el);
       return;
     }
-    const target = resolveActiveObjectiveTarget(this.state, this.activeZone);
-    if (!target) {
-      if (this.lastObjArrowKey !== 'hidden') {
-        this.lastObjArrowKey = 'hidden';
-        el.classList.add('hidden');
-      }
+    // Scratch dipakai ulang tiap frame: tanpa objek target/arrow/string key baru di render loop.
+    const target = this._objArrowTarget;
+    if (!fillActiveObjectiveTarget(this.state, this.activeZone, target)) {
+      this.hideOffscreenObjectiveArrow(el);
       return;
     }
     this._objArrowVec.set(target.x, target.y, target.z);
@@ -7406,25 +7439,35 @@ class JuraganKosGame {
     this._objArrowVec.set(target.x, target.y, target.z).project(this.camera);
     const stageW = document.body.clientWidth || window.innerWidth;
     const stageH = document.body.clientHeight || window.innerHeight;
-    const arrow = computeOffscreenArrow(
+    const arrow = this._objArrowResult;
+    computeOffscreenArrowInto(
       this._objArrowVec.x,
       this._objArrowVec.y,
       behind,
       stageW,
-      stageH
+      stageH,
+      arrow
     );
     if (!arrow.visible) {
-      if (this.lastObjArrowKey !== 'hidden') {
-        this.lastObjArrowKey = 'hidden';
-        el.classList.add('hidden');
-      }
+      this.hideOffscreenObjectiveArrow(el);
       return;
     }
     const distance = this.activeZone === 'kos' && activePin(this.state)
       ? Math.round(Math.hypot(target.x - this.controls.playerPos.x, target.z - this.controls.playerPos.z)) : null;
-    const key = `${distance}:${target.label}:${arrow.leftPx}:${arrow.topPx}:${arrow.angleDeg}`;
-    if (key !== this.lastObjArrowKey) {
-      this.lastObjArrowKey = key;
+    if (
+      !this.lastObjArrowVisible ||
+      distance !== this.lastObjArrowDistance ||
+      target.label !== this.lastObjArrowLabel ||
+      arrow.leftPx !== this.lastObjArrowLeft ||
+      arrow.topPx !== this.lastObjArrowTop ||
+      arrow.angleDeg !== this.lastObjArrowAngle
+    ) {
+      this.lastObjArrowVisible = true;
+      this.lastObjArrowDistance = distance;
+      this.lastObjArrowLabel = target.label;
+      this.lastObjArrowLeft = arrow.leftPx;
+      this.lastObjArrowTop = arrow.topPx;
+      this.lastObjArrowAngle = arrow.angleDeg;
       el.classList.remove('hidden');
       el.style.left = `${arrow.leftPx}px`;
       el.style.top = `${arrow.topPx}px`;
@@ -7471,7 +7514,7 @@ class JuraganKosGame {
       this.leftLotZone?.cancelGardenActionAnim(this.world.playerRoot);
       if (target === 'left_lot') {
         if (!this.leftLotZone) return;
-        this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment);
+        this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment, this.isMobileDevice);
         this.leftLotZone.setWeatherFxEnabled(this.weatherFxEnabled);
         this.sideZoneDisposer.touch('left_lot', Date.now());
         this.activeZone = 'left_lot';
@@ -7501,7 +7544,7 @@ class JuraganKosGame {
         this.toast('🌱 Kebun & Danau KosKita — siap tanam & panen!', 'ok');
       } else if (target === 'market') {
         if (!this.marketZone) return;
-        applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment);
+        applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment, this.isMobileDevice);
         this.marketZone.setWeatherFxEnabled(this.weatherFxEnabled);
         this.sideZoneDisposer.touch('market', Date.now());
         this.activeZone = 'market';

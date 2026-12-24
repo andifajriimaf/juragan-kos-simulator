@@ -396,3 +396,10 @@ test('kartu retensi & motivasi bermain tampil di HP Juragan → Tugas', () => {
   const tasksHtml = renderTasksTab(st);
   assert.match(tasksHtml, /Evaluasi Retensi & Motivasi Bermain/);
 });
+
+test('8C: tunggakan prioritas dan hanya sisa pembayaran dihitung', () => {
+  const st = withTenants(2, { rentStatus: 'late', agreedRent: 500_000, partialRentPaid: 200_000 });
+  const target = buildReturnSummary(st).items[0];
+  assert.match(target.id, /^arrears_/);
+  assert.match(target.detail, /600[.,]000/);
+});

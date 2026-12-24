@@ -6,6 +6,23 @@ export type GraphicsPresetId = 'hemat' | 'standar' | 'tinggi';
 
 export const GRAPHICS_PRESET_ORDER: readonly GraphicsPresetId[] = ['hemat', 'standar', 'tinggi'];
 
+/** Batas pixel ratio statis per kelas perangkat (tidak diturunkan dinamis saat frame drop). */
+export const MOBILE_PIXEL_RATIO_CAP = 1.0;
+export const DESKTOP_PIXEL_RATIO_CAP = 1.5;
+
+/** Batas ukuran shadow map matahari: 512px di mobile/tablet (hemat fill-rate), 2048px di desktop. */
+export const MOBILE_SHADOW_MAP_SIZE = 512;
+export const DESKTOP_SHADOW_MAP_SIZE = 2048;
+
+/** Ukuran shadow map efektif untuk preset & kelas perangkat (0 = bayangan nonaktif). */
+export function resolveShadowMapSize(preset: GraphicsPresetId, isMobileGpu: boolean): number {
+  const cfg = GRAPHICS_PRESETS[preset];
+  if (!cfg.shadowsEnabled || cfg.shadowMapSize <= 0) return 0;
+  return isMobileGpu
+    ? Math.min(cfg.shadowMapSize, MOBILE_SHADOW_MAP_SIZE)
+    : Math.min(cfg.shadowMapSize, DESKTOP_SHADOW_MAP_SIZE);
+}
+
 export interface GraphicsPresetConfig {
   readonly id: GraphicsPresetId;
   readonly label: string;
