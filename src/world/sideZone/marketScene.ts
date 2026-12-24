@@ -40,8 +40,11 @@ import {
 import { addContactShadowDecal } from '../buildingContactShadows';
 import { disposeObject3D } from '../disposeObject';
 import type { GraphicsPresetId } from '../../game/core/graphicsPreset';
+import type { MarketShopId } from '../../types';
+import { getMarketShopStatus, MARKET_SHOP_INFO } from '../../game/sideZone/marketHours';
 import { getDailyMarketPromo, type MarketPromoCategoryId } from '../../game/sideZone/marketRules';
 import { applyMarketTreeSeason, attachMarketTreeSnowCaps, createMarketTreeLeafMats } from './marketTreeFoliage';
+import { makeMarketClosedSignTexture } from './marketClosedSign';
 
 const RAIN_PARTICLE_COUNT = 220;
 const SNOW_PARTICLE_COUNT = 150;
@@ -120,7 +123,9 @@ export class MarketZone {
     (typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent));
   private vehicleHost: VehicleFactoryHost | null = null;
   private readonly promoBanners: { category: MarketPromoCategoryId; group: THREE.Group }[] = [];
+  private readonly marketNotices: { shop: MarketShopId; mesh: THREE.Mesh }[] = [];
   private lastPromoDay = -1;
+  private lastMarketOpenMinute = -1;
   private stringBulbMat!: THREE.MeshStandardMaterial;
   private puddleMat!: THREE.MeshStandardMaterial;
   private readonly puddleGroup = new THREE.Group();
@@ -253,6 +258,33 @@ export class MarketZone {
       mount
     );
     this.shopSignMats.push(mat);
+  }
+
+  /**
+   * Papan gantung "TUTUP — BUKA 07.00 – 17.00" di pintu ruko. Papan hanya tampil
+   * saat tokonya tutup, menggantikan penjual yang sudah pulang ke rumah.
+   */
+  private addShopClosedNotice(g: THREE.Group, shop: MarketShopId, x: number, y: number, z: number): void {
+    const tex = makeMarketClosedSignTexture(shop);
+    const mat = new THREE.MeshStandardMaterial({
+      map: tex,
+      roughness: 0.58,
+      emissive: 0xffffff,
+      emissiveMap: tex,
+      emissiveIntensity: 0,
+    });
+    mat.userData.mutable = true;
+    this.shopSignMats.push(mat);
+    const board = this.addBox(1.18, 0.52, 0.06, x, y, z, mat, g, false, false);
+    board.visible = false;
+    tagInteractable(board, {
+      id: `market_shop_notice_${shop}`,
+      kind: 'market_shop_notice',
+      label: `${MARKET_SHOP_INFO[shop].name} — Cek Jam Buka`,
+      marketShop: shop,
+    });
+    this.marketNotices.push({ shop, mesh: board });
+    this.interactables.push(board);
   }
 
   private buildRoadAndGround(): void {
@@ -445,6 +477,7 @@ export class MarketZone {
 
     // Pintu kayu & jendela etalase
     this.addBox(1.25, 2.25, 0.12, -1.65, 1.15, 2.02, woodMat, g, false, true);
+    this.addShopClosedNotice(g, 'seed', -1.65, 1.48, 2.13);
     this.addBox(2.4, 1.35, 0.12, 1.15, 1.55, 2.02, windowMat, g, false, false);
     this.addBox(2.55, 0.14, 0.35, 1.15, 0.85, 2.15, woodMat, g, false, true);
 
@@ -551,6 +584,7 @@ export class MarketZone {
 
     // Pintu kayu & jendela toko
     this.addBox(1.25, 2.25, 0.12, 1.65, 1.15, 2.02, woodMat, g, false, true);
+    this.addShopClosedNotice(g, 'fishing', 1.65, 1.48, 2.13);
     this.addBox(2.4, 1.35, 0.12, -1.15, 1.55, 2.02, windowMat, g, false, false);
 
     // Pajangan 4 joran pancing di rak kayu depan toko
@@ -623,6 +657,7 @@ export class MarketZone {
           frameColor: 0x9a3412,
         } satisfies MarketSignSpec,
         id: 'market_furniture_shop',
+        shop: 'furniture',
       },
       {
         cx: 15.6,
@@ -643,6 +678,7 @@ export class MarketZone {
           frameColor: 0x0f766e,
         } satisfies MarketSignSpec,
         id: 'market_electronics_shop',
+        shop: 'electronics',
       },
     ] as const;
 
@@ -682,6 +718,7 @@ export class MarketZone {
 
       // Pintu & etalase kaca
       this.addBox(1.25, 2.2, 0.12, -2.0, 1.1, 2.02, woodMat, g, false, true);
+      this.addShopClosedNotice(g, spec.shop, -2.0, 1.45, 2.13);
       this.addBox(3.5, 1.38, 0.1, 1.1, 1.65, 2.02, windowMat, g, false, false);
       this.addBox(3.66, 0.12, 0.28, 1.1, 0.94, 2.08, woodMat, g, false, true);
 
@@ -728,6 +765,7 @@ export class MarketZone {
           frameColor: 0x0d9488,
         } satisfies MarketSignSpec,
         id: 'market_sanitation_shop',
+        shop: 'sanitation',
       },
       {
         x: 0.0,
@@ -745,6 +783,7 @@ export class MarketZone {
           frameColor: 0xb45309,
         } satisfies MarketSignSpec,
         id: 'market_decor_material_shop',
+        shop: 'decor_material',
       },
       {
         x: 11.5,
@@ -762,6 +801,7 @@ export class MarketZone {
           frameColor: 0xbe123c,
         } satisfies MarketSignSpec,
         id: 'market_pet_shop',
+        shop: 'pet',
       },
     ] as const;
 
@@ -796,6 +836,7 @@ export class MarketZone {
       this.addBox(8.2, 4.4, 5.2, 0, 2.2, 0, wallMat, g, false, true);
       this.addShopUpperFloor(g, 8.2, 5.2, wallMat, awningMat, rukoWinMat, 4.4);
       this.addBox(4.4, 2.5, 0.14, 0, 1.25, -2.62, shutterMat, g, false, true);
+      this.addShopClosedNotice(g, spec.shop, 0, 1.48, -2.72);
       // Etalase jendela hangat kiri-kanan pintu ruko seberang
       this.addBox(1.3, 1.2, 0.1, -2.95, 1.6, -2.62, rukoWinMat, g, false, false);
       this.addBox(1.3, 1.2, 0.1, 2.95, 1.6, -2.62, rukoWinMat, g, false, false);
@@ -1586,7 +1627,22 @@ export class MarketZone {
     this.scene.add(this.snowPoints);
   }
 
+  /** Penjual datang saat tokonya buka, pulang saat tutup; papan "TUTUP" tampil saat tutup. */
+  private syncMarketOpenHours(timeOfDay: number): void {
+    if (!Number.isFinite(timeOfDay)) return;
+    const normalized = ((timeOfDay % 24) + 24) % 24;
+    const minute = Math.floor(normalized * 60);
+    if (minute === this.lastMarketOpenMinute) return;
+    this.lastMarketOpenMinute = minute;
+    this.villagers.syncOpenHours(normalized);
+    for (let i = 0; i < this.marketNotices.length; i++) {
+      const notice = this.marketNotices[i];
+      notice.mesh.visible = getMarketShopStatus(notice.shop, normalized) !== 'open';
+    }
+  }
+
   public syncLighting(timeOfDay: number, weather: LeftLotWeather = 'sunny', day = 1): void {
+    this.syncMarketOpenHours(timeOfDay);
     const quantized = Math.round(timeOfDay * 6) / 6;
     const safeDay = Number.isFinite(day) && day >= 1 ? Math.floor(day) : 1;
     if (quantized === this.lastSyncedHour && weather === this.lastSyncedWeather && safeDay === this.lastSyncedDay) {
@@ -1832,5 +1888,6 @@ export class MarketZone {
     this.pennantMeshes.length = 0;
     this.traffic.dispose();
     this.promoBanners.length = 0;
+    this.marketNotices.length = 0;
   }
 }

@@ -7698,7 +7698,7 @@ class JuraganKosGame {
         this.controls.charFacingYaw = 0;
         this.marketEnteredFromWestGate = true;
       }
-      this.toast('🏪 Pasar Kampung RT 04 — 7 ruko belanja buka tanpa ongkir!', 'ok');
+      this.toast('🏪 Pasar Kampung RT 04 — 7 ruko belanja tanpa ongkir (cek jam buka tiap ruko ya)!', 'ok');
     } else {
       this.activeZone = 'kos';
       this.marketEnteredFromWestGate = false;

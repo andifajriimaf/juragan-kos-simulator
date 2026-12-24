@@ -9,6 +9,7 @@ import type { MarketShopId } from '../../types';
 import { type AnimatedFbxCharacter, quaterniusChars } from '../QuaterniusCharacterLoader';
 import { tagInteractable } from '../kosUtils';
 import type { AABB } from '../KosWorld';
+import { isMarketShopOpen } from '../../game/sideZone/marketHours';
 
 export interface MarketVillagerHost {
   readonly scene: THREE.Scene;
@@ -49,6 +50,8 @@ export interface MarketVillagers {
   load(): void;
   /** Animasi jalan/idle + giliran arah pejalan (nol alokasi). */
   update(dt: number): void;
+  /** Penjual datang saat tokonya buka & pulang (sembunyi) saat tokonya tutup. */
+  syncOpenHours(timeOfDay: number): void;
   /** Payung muncul saat hujan, sama seperti pejalan kaki depan kos. */
   setRaining(isRaining: boolean): void;
   /** Lepas mixer & karakter saat scene pasar dibuang. */
@@ -256,6 +259,8 @@ interface MarketVillagerEntity {
   dir: 1 | -1;
   umbrellaColor: number;
   collider: AABB;
+  /** True bila warga sedang tampil di pasar (penjual: hanya saat tokonya buka). */
+  present: boolean;
 }
 
 export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers {
@@ -263,14 +268,38 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
   let raining = false;
   let disposed = false;
   let loadTimer = 0;
+  let lastOpenMinute = -1;
+  let currentTimeOfDay = 9;
+
+  const attachCollider = (collider: AABB): void => {
+    if (host.colliders.indexOf(collider) < 0) host.colliders.push(collider);
+  };
+
+  const setVillagerPresent = (v: MarketVillagerEntity, present: boolean): void => {
+    if (v.present === present) return;
+    v.present = present;
+    v.rig.group.visible = present;
+    if (present) {
+      v.rig.group.position.set(v.spec.x, 0.12, v.spec.z);
+      v.rig.group.rotation.y = v.spec.yaw;
+      attachCollider(v.collider);
+    } else {
+      const idx = host.colliders.indexOf(v.collider);
+      if (idx >= 0) host.colliders.splice(idx, 1);
+    }
+  };
 
   const mount = (rig: AnimatedFbxCharacter, spec: MarketVillagerSpec, index: number) => {
     if (disposed) {
       rig.dispose?.();
       return;
     }
+    // Penjual hanya datang saat jam buka tokonya; di luar jam buka dia sudah pulang.
+    const sellerShop = spec.marketShop;
+    const present = !sellerShop || isMarketShopOpen(sellerShop, currentTimeOfDay);
     rig.group.position.set(spec.x, 0.12, spec.z);
     rig.group.rotation.y = spec.yaw;
+    rig.group.visible = present;
     rig.setWalking(spec.speed > 0);
     tagInteractable(rig.group, {
       id: spec.id,
@@ -294,8 +323,8 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
       maxZ: spec.z + VILLAGER_COLLIDER_HALF,
       floor: 1,
     };
-    host.colliders.push(collider);
-    villagers.push({ rig, spec, dir: spec.yaw > 0 ? -1 : 1, umbrellaColor, collider });
+    if (present) attachCollider(collider);
+    villagers.push({ rig, spec, dir: spec.yaw > 0 ? -1 : 1, umbrellaColor, collider, present });
   };
 
   const spawn = (spec: MarketVillagerSpec, index: number) => {
@@ -344,6 +373,7 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
       if (dt <= 0) return;
       for (let i = 0; i < villagers.length; i++) {
         const v = villagers[i];
+        if (!v.rig.group.visible) continue;
         v.rig.update(dt);
         if (v.spec.speed <= 0) continue;
         const step = v.spec.speed * dt * v.dir;
@@ -360,6 +390,20 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
         }
         v.collider.minX = g.position.x - VILLAGER_COLLIDER_HALF;
         v.collider.maxX = g.position.x + VILLAGER_COLLIDER_HALF;
+      }
+    },
+    syncOpenHours(timeOfDay: number) {
+      if (!Number.isFinite(timeOfDay)) return;
+      const normalized = ((timeOfDay % 24) + 24) % 24;
+      const minute = Math.floor(normalized * 60);
+      if (minute === lastOpenMinute) return;
+      lastOpenMinute = minute;
+      currentTimeOfDay = normalized;
+      for (let i = 0; i < villagers.length; i++) {
+        const v = villagers[i];
+        const shop = v.spec.marketShop;
+        if (!shop) continue;
+        setVillagerPresent(v, isMarketShopOpen(shop, normalized));
       }
     },
     setRaining(isRaining: boolean) {

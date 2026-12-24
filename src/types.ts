@@ -999,6 +999,7 @@ export interface InteractableInfo {
     | 'staff_npc'
     | 'rival_somad'
     | 'street_npc'
+    | 'market_shop_notice'
     | 'banner_kos'
     | 'adjacent_lot_sale'
     | 'future_lot_sale'
