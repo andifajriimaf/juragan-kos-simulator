@@ -222,7 +222,9 @@ export class JuraganPhoneUI {
     }, { signal: this.abort.signal });
     this.screenEl.addEventListener('change', (e) => {
       const target = e.target;
-      if (target instanceof HTMLSelectElement && target.id === 'phone-shop-room-select') {
+      if (this.state && target instanceof HTMLSelectElement && target.matches('[data-hp-filter]')) {
+        filterPhoneRows(this.screenEl, this.state);
+      } else if (target instanceof HTMLSelectElement && target.id === 'phone-shop-room-select') {
         sfx.playClick();
         this.shopRoomIdx = Number(target.value);
         this.render();
