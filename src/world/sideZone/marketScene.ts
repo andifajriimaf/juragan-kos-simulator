@@ -1372,7 +1372,7 @@ export class MarketZone {
     // Tepian batu, semak, pagar bambu, & semak belakang: builder yang sama dengan gang samping kos.
     const decorHost: GangAlleyDressingHost = {
       scene: this.scene,
-      mat: (color, roughness = 0.78, map) => new THREE.MeshStandardMaterial({ color, roughness, map }),
+      mat: (color, roughness = 0.78, map) => new THREE.MeshStandardMaterial({ color, roughness, map: map ?? null }),
     };
     buildGangAlleyDressing(decorHost, MARKET_ALLEY_DRESSING);
     buildGangAlleyBackTrees(this.scene, cx, this.treeLeafMats);
