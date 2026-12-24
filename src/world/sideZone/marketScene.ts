@@ -58,10 +58,27 @@ const KOS_ROAD_TILE_WIDTH_M = 14.75 / 4;
 const KOS_ROAD_TILE_DEPTH_M = 7 / 2;
 
 /**
- * Titik tengah celah kosong antar ruko utara (Toko Pancing–Furnitur & Furnitur–Elektronik)
- * yang ditutup tembok penghubung supaya tidak terbaca seperti jalan tanah di samping Furnitur.
+ * Titik pohon Pasar RT 04: [x, z, skala]. Selain ujung barat/timur jalan, pohon juga
+ * ditanam di celah ruko kedua sisi supaya celah antar toko tidak gersang:
+ * Toko Pancing ↔ Furnitur (x = 0), Furnitur ↔ Elektronik (x = 10.4),
+ * Sanitasi ↔ Cat & Dekor (x = -5.75), & Cat & Dekor ↔ Pet Shop (x = 5.75).
  */
-const NORTH_CLOSED_GAP_XS = [0, 10.4] as const;
+const MARKET_TREE_SPOTS: readonly [number, number, number][] = [
+  [-20.8, 2.2, 1.0],
+  [0.0, 1.5, 1.05],
+  [10.4, 1.5, 1.05],
+  [20.8, 2.2, 1.0],
+  [-19.5, 19.2, 1.0],
+  [-5.75, 20.3, 1.05],
+  [5.75, 20.3, 1.05],
+  [19.5, 19.2, 1.0],
+];
+
+/** Tajuk samping pohon pasar: [offset X, Y, Z, skala] relatif terhadap skala pohon. */
+const MARKET_TREE_SIDE_PUFFS: readonly [number, number, number, number][] = [
+  [0.58, 2.3, 0.26, 0.68],
+  [-0.56, 2.26, -0.24, 0.66],
+];
 
 export class MarketZone {
   public readonly scene = new THREE.Scene();
@@ -145,7 +162,6 @@ export class MarketZone {
     this.buildSeedShop();
     this.buildFishingShop();
     this.buildNorthCategoryRukos();
-    this.buildClosedNorthGapWalls();
     this.buildAcrossStreetRukos();
     this.buildPromoBanners();
     this.buildStreetLamps();
@@ -690,64 +706,6 @@ export class MarketZone {
     }
   }
 
-  /**
-   * Tembok penghubung di celah kosong antar ruko utara (x = 0 & 10,4) supaya deretan toko
-   * rapat dan celah di samping Toko Furnitur tidak lagi terbaca seperti jalan tanah.
-   * Dengan begitu satu-satunya celah di deretan utara adalah gang kerikil di antara
-   * Kios Bibit & Tani dan Toko Pancing & Tas.
-   */
-  private buildClosedNorthGapWalls(): void {
-    const wallTex = makeWallTexture();
-    const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, color: 0xe9dcc7, roughness: 0.84 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0x8a6a4f, roughness: 0.72 });
-    const doorMat = new THREE.MeshStandardMaterial({ map: makeWoodTexture('#8a5a36'), roughness: 0.78 });
-    const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x5c4326, roughness: 0.8 });
-    const potMat = new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.82 });
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.72 });
-
-    for (const cx of NORTH_CLOSED_GAP_XS) {
-      const g = new THREE.Group();
-      // Koordinat lokal mengikuti ruko utara (cz = 0,8) supaya fasad & atap sejajar.
-      g.position.set(cx, 0, 0.8);
-      addContactShadowDecal(g, { centerX: 0, centerZ: 0, halfWidth: 1.7, halfDepth: 2.1 });
-
-      // Badan tembok pengisi celah 3,2 m setinggi badan ruko, lalu lantai atas penghubung.
-      this.addBox(3.2, 3.3, 3.96, 0, 1.65, 0, wallMat, g, true, true);
-      this.addBox(3.7, 1.95, 3.6, 0, 4.28, 0.05, wallMat, g, false, true);
-      // Lis bawah, lis pemisah lantai, & mahkota atas senada ruko kiri-kanannya.
-      this.addBox(3.06, 0.45, 4.08, 0, 0.22, 0, trimMat, g, false, true);
-      this.addBox(3.45, 0.14, 3.85, 0, 3.32, 0.05, trimMat, g, false, true);
-      this.addBox(3.45, 0.2, 3.85, 0, 5.36, 0.05, trimMat, g, false, true);
-
-      // Pintu samping kayu tertutup menghadap jalan supaya tembok tidak tampak polos.
-      this.addBox(1.5, 2.15, 0.12, 0, 1.12, 2.02, doorMat, g, false, true);
-      this.addBox(1.64, 0.12, 0.2, 0, 2.26, 2.02, darkWoodMat, g, false, true);
-      this.addBox(0.08, 2.15, 0.16, -0.54, 1.12, 2.02, darkWoodMat, g, false, false);
-      this.addBox(0.08, 2.15, 0.16, 0.54, 1.12, 2.02, darkWoodMat, g, false, false);
-      this.addBox(0.16, 0.1, 0.1, 0.6, 1.18, 2.12, darkWoodMat, g, false, false);
-
-      // Dua pot tanaman hias di kaki tembok.
-      for (const px of [-1.05, 1.05]) {
-        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.38, 8), potMat);
-        pot.position.set(px, 0.19, 2.35);
-        g.add(pot);
-        const plant = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 0), leafMat);
-        plant.position.set(px, 0.55, 2.35);
-        g.add(plant);
-      }
-
-      this.scene.add(g);
-      // Tembok solid supaya pemain tidak bisa menyelinap ke celah yang sudah ditutup.
-      this.colliders.push({
-        minX: cx - 1.7,
-        maxX: cx + 1.7,
-        minZ: -1.4,
-        maxZ: 3.45,
-        floor: 1,
-      });
-    }
-  }
-
   private buildAcrossStreetRukos(): void {
     // 3 ruko kategori interaktif di seberang jalan (Z = 21.4): Sanitasi, Cat/Dekor/Material, & Pet Shop RT 04
     const rukoSpecs = [
@@ -1252,29 +1210,40 @@ export class MarketZone {
     const trunkGeo = new THREE.CylinderGeometry(0.16, 0.24, 2.2, 7);
     const canopyGeo = new THREE.IcosahedronGeometry(1.15, 1);
 
-    const treeCoords: readonly [number, number][] = [
-      [-20.8, 2.2],
-      [20.8, 2.2],
-      [-19.5, 19.2],
-      [19.5, 19.2],
-    ];
-    for (let i = 0; i < treeCoords.length; i++) {
-      const [tx, tz] = treeCoords[i];
+    for (let i = 0; i < MARKET_TREE_SPOTS.length; i++) {
+      const [tx, tz, scale] = MARKET_TREE_SPOTS[i];
       const tg = new THREE.Group();
       tg.position.set(tx, 0, tz);
+      tg.rotation.y = (tx * 3.1 + tz * 5.7) % 6.28;
+
       const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-      trunk.position.y = 1.1;
+      trunk.position.y = 1.1 * scale;
+      trunk.scale.setScalar(scale);
+      trunk.castShadow = true;
       tg.add(trunk);
-      const canopy = new THREE.Mesh(canopyGeo, this.treeLeafMats[i % this.treeLeafMats.length]);
-      canopy.position.y = 2.65;
-      canopy.scale.set(1.08, 0.92, 1.08);
+
+      // Tajuk utama + dua tajuk samping: pohon di sela ruko tampak rimbun, bukan lolipop.
+      const mainLeaf = this.treeLeafMats[i % this.treeLeafMats.length];
+      const sideLeaf = this.treeLeafMats[(i + 1) % this.treeLeafMats.length];
+      const canopy = new THREE.Mesh(canopyGeo, mainLeaf);
+      canopy.position.y = 2.65 * scale;
+      canopy.scale.set(1.08 * scale, 0.92 * scale, 1.08 * scale);
+      canopy.castShadow = true;
       tg.add(canopy);
+      for (const [ox, oy, oz, s] of MARKET_TREE_SIDE_PUFFS) {
+        const puff = new THREE.Mesh(canopyGeo, sideLeaf);
+        puff.position.set(ox * scale, oy * scale, oz * scale);
+        puff.scale.set(s * scale, s * 0.88 * scale, s * scale);
+        puff.castShadow = true;
+        tg.add(puff);
+      }
+
       this.scene.add(tg);
       this.colliders.push({
-        minX: tx - 0.35,
-        maxX: tx + 0.35,
-        minZ: tz - 0.35,
-        maxZ: tz + 0.35,
+        minX: tx - 0.35 * scale,
+        maxX: tx + 0.35 * scale,
+        minZ: tz - 0.35 * scale,
+        maxZ: tz + 0.35 * scale,
         floor: 1,
       });
     }

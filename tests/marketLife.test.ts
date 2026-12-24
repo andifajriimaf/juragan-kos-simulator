@@ -113,6 +113,19 @@ test('bentuk toko pasar lebih menarik: lantai atas, lis, jendela, & talang untuk
   assert.match(marketScene, /snowCap\.position\.set\(cx, 5\.7, cz \+ 0\.1\)/);
 });
 
+test('pohon ditanam di sela-sela toko pasar supaya celah antar ruko tidak gersang', () => {
+  // Titik pohon pasar mencakup celah ruko utara & ruko seberang jalan, bukan cuma ujung jalan.
+  assert.match(marketScene, /const MARKET_TREE_SPOTS/);
+  for (const spot of ['[0.0, 1.5, 1.05]', '[10.4, 1.5, 1.05]', '[-5.75, 20.3, 1.05]', '[5.75, 20.3, 1.05]']) {
+    assert.ok(marketScene.includes(spot), `pohon sela toko ${spot} harus ada`);
+  }
+  // Tajuk rimbun (tajuk utama + tajuk samping) tetap memakai material daun yang ikut salju,
+  // dan batang pohon tetap punya collider.
+  assert.match(marketScene, /const MARKET_TREE_SIDE_PUFFS/);
+  assert.match(marketScene, /this\.treeLeafMats\[i % this\.treeLeafMats\.length\]/);
+  assert.match(marketScene, /minX: tx - 0\.35 \* scale,/);
+});
+
 test('gang Pasar memakai hiasan, pagar bambu, pohon, & lampu yang sama dengan gang samping kos', () => {
   const dressing = readFileSync(resolve('src/world/gangAlleyDressing.ts'), 'utf8');
   const envBuilder = readFileSync(resolve('src/world/environmentBuilder.ts'), 'utf8');
@@ -184,14 +197,13 @@ test('kendaraan pasar memakai aturan kendaraan jalan KosKita: klakson, rem, zebr
   assert.match(playerAudio, /host\.getPassingVehicleSound/);
 });
 
-test('celah kosong di samping Toko Furnitur ditutup tembok; jalan tanah tetap di antara Kios Bibit & Toko Pancing', () => {
-  // Celah x = 0 (Pancing–Furnitur) & x = 10,4 (Furnitur–Elektronik) ditutup tembok + collider solid.
-  assert.match(marketScene, /const NORTH_CLOSED_GAP_XS = \[0, 10\.4\] as const;/);
-  assert.match(marketScene, /private buildClosedNorthGapWalls\(\): void/);
-  assert.match(marketScene, /this\.buildClosedNorthGapWalls\(\)/);
-  assert.match(marketScene, /minX: cx - 1\.7,[\s\S]*?maxX: cx \+ 1\.7,/);
+test('celah antar toko pasar ditanami pohon, bukan bangunan pintu; gang kerikil tetap di antara Kios Bibit & Toko Pancing', () => {
+  // Celah x = 0 (Pancing–Furnitur) & x = 10,4 (Furnitur–Elektronik) diisi pohon, bukan tembok
+  // penghubung berpintu yang dulu membuat celah itu terbaca seperti bangunan pintu.
+  assert.doesNotMatch(marketScene, /NORTH_CLOSED_GAP_XS|buildClosedNorthGapWalls/);
+  for (const spot of ['[0.0, 1.5, 1.05]', '[10.4, 1.5, 1.05]']) {
+    assert.ok(marketScene.includes(spot), `pohon celah utara ${spot} harus ada`);
+  }
   // Gang kerikil tetap di x = -10,4, yaitu di antara Kios Bibit & Toko Pancing.
   assert.match(marketScene, /const cx = -10\.4;[\s\S]*?g\.position\.set\(cx, 0, 0\);/);
-  // Pohon yang dulu berdiri di celah Furnitur pindah/tiada supaya celah itu tak terbaca seperti gang.
-  assert.doesNotMatch(marketScene, /\[0\.0, 1\.4\],/);
 });

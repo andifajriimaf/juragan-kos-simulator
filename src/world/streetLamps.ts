@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { NightLampHalos } from './nightLampHalos.ts';
+import { makeGroundGlowTexture } from './stylized.ts';
 
 /**
  * Tiang lampu jalan di sepanjang jalan depan kos: tiap tiang (kos & seberang)
@@ -46,10 +47,14 @@ export const STREET_LAMP_ARM_REACH = 1.15 + 0.26;
 const GLOBE_RADIUS = 0.22;
 const POLE_COLLIDER_HALF = 0.19;
 
-/** Tiang sisi kos (z = 6.22): termasuk tiang PLN yang sudah ada, semua diberi lampu. */
-const KOS_SIDE_POLE_XS: readonly number[] = [-20.5, -7.2, 8.2, 22.0];
-/** Tiang baru di seberang jalan (trotoar utara, z = 16.6) — lengan mengarah ke jalan. */
-const ACROSS_POLE_XS: readonly number[] = [-13.5, 1.5, 15.5];
+/**
+ * Tiang sisi kos (z = 6.22): termasuk tiang PLN yang sudah ada, semua diberi lampu.
+ * Tiang paling ujung (-31.5 & 34) menerangi mulut gapura/batas jalan supaya ujung jalan
+ * tidak gelap pekat saat malam.
+ */
+const KOS_SIDE_POLE_XS: readonly number[] = [-31.5, -20.5, -7.2, 8.2, 22.0, 34.0];
+/** Tiang baru di seberang jalan (trotoar utara, z = 16.6) — lengan mengarah ke jalan, termasuk ujung. */
+const ACROSS_POLE_XS: readonly number[] = [-31.5, -13.5, 1.5, 15.5, 34.0];
 const KOS_SIDE_POLE_Z = 6.22;
 const ACROSS_POLE_Z = 16.6;
 
@@ -66,12 +71,16 @@ const STREET_LAMP_LIGHT_Y = 4.5;
 const STREET_LAMP_LIGHT_DISTANCE = 30;
 const STREET_LAMP_LIGHT_DECAY = 1;
 
-/** Titik sumber cahaya di tengah aspal depan kos: 4 di desktop, 2 di HP. */
-const ROAD_LIGHT_XS_DESKTOP: readonly number[] = [-17.0, -6.0, 5.6, 17.0];
-const ROAD_LIGHT_XS_MOBILE: readonly number[] = [-9.5, 8.5];
+/**
+ * Titik sumber cahaya di tengah aspal depan kos: 6 di desktop, 4 di HP.
+ * Dibentang sampai ujung jalan (±30 / ±24) supaya mulut gapura Pasar di kanan dan
+ * batas jalan di kiri ikut terang, bukan cuma depan kos.
+ */
+const ROAD_LIGHT_XS_DESKTOP: readonly number[] = [-30.0, -17.0, -6.0, 5.6, 17.0, 30.0];
+const ROAD_LIGHT_XS_MOBILE: readonly number[] = [-24.0, -8.5, 8.5, 24.0];
 
 /** Piringan pendar tanah (additive, 1 draw call): di tengah aspal & di trotoar bawah lampu. */
-const ROAD_POOL_RX = 4.6;
+const ROAD_POOL_RX = 5.4;
 const ROAD_POOL_RZ = 3.35;
 /** Trotoar: 6.075..7.60 (sisi kos) & 14.84..18.22 (seberang), permukaan atas y = 0.12. */
 const KOS_SIDEWALK_Z = 6.84;
@@ -151,7 +160,7 @@ export function buildStreetLamps(host: StreetLampHost): StreetLampRefs {
   // Seberang jalan: tiang baru supaya jalan tidak gelap saat malam, lengan menghadap jalan (-Z).
   for (const x of ACROSS_POLE_XS) placeLamp(x, ACROSS_POLE_Z, -1);
 
-  // Titik cahaya di tengah aspal depan kos; intensitas & jumlahnya diatur hemat GPU (2 di HP).
+  // Titik cahaya di tengah aspal depan kos; intensitas & jumlahnya diatur hemat GPU (4 di HP).
   const roadLightXs = host.isMobileGpu ? ROAD_LIGHT_XS_MOBILE : ROAD_LIGHT_XS_DESKTOP;
   for (const lx of roadLightXs) {
     const pl = new THREE.PointLight(0xffcf77, 0, STREET_LAMP_LIGHT_DISTANCE, STREET_LAMP_LIGHT_DECAY);
@@ -165,7 +174,8 @@ export function buildStreetLamps(host: StreetLampHost): StreetLampRefs {
   }
 
   // Satu material + satu InstancedMesh untuk semua piringan pendar (1 draw call, 0 PointLight baru).
-  const glowMat = new THREE.MeshBasicMaterial({
+  // Tekstur radial lembut membuat tepi pendar memudar ke aspal, bukan lingkaran datar bertepi tajam.
+  const glowParams: THREE.MeshBasicMaterialParameters = {
     color: STREET_LAMP_GLOW_COLOR,
     transparent: true,
     opacity: 0,
@@ -174,7 +184,9 @@ export function buildStreetLamps(host: StreetLampHost): StreetLampRefs {
     polygonOffset: true,
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
-  });
+  };
+  if (typeof document !== 'undefined') glowParams.map = makeGroundGlowTexture();
+  const glowMat = new THREE.MeshBasicMaterial(glowParams);
   glowMat.userData.mutable = true;
   host.glowMats?.push(glowMat);
 

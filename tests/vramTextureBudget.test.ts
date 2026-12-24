@@ -11,6 +11,7 @@ import {
   makeAsphaltTexture,
   makeBrickTexture,
   makeGrassTexture,
+  makeGroundGlowTexture,
   makePuddleTexture,
   makeRoofTexture,
   makeWallTexture,
@@ -158,6 +159,13 @@ test('stylized procedural textures are deduplicated in cache, respect mobile cap
     assert.equal(puddle.generateMipmaps, false);
     assert.equal(puddle.minFilter, THREE.LinearFilter);
     assert.equal(puddle.image.width, 256);
+
+    const groundGlow = makeGroundGlowTexture();
+    assert.strictEqual(groundGlow, makeGroundGlowTexture());
+    assert.equal(groundGlow.generateMipmaps, false);
+    assert.equal(groundGlow.minFilter, THREE.LinearFilter);
+    assert.equal(groundGlow.image.width, 128);
+    assert.equal(groundGlow.userData.shared, true);
 
     assert.strictEqual(makeBrickTexture(), makeBrickTexture());
     assert.strictEqual(makeAbandonedBrickTexture(), makeAbandonedBrickTexture());

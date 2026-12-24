@@ -595,6 +595,40 @@ export function makePuddleTexture(): THREE.CanvasTexture {
   });
 }
 
+/**
+ * Pendar cahaya tanah (radial gradient): inti putih pekat lalu memudar mulus ke tepi
+ * yang transparan penuh. Dipakai piringan pendar lampu jalan supaya tidak terbaca
+ * sebagai lingkaran datar bertepi tajam di atas aspal.
+ */
+export function makeGroundGlowTexture(): THREE.CanvasTexture {
+  return getOrCreateCachedTex('groundGlow', () => {
+    const canvas = document.createElement('canvas');
+    const { cw, ch, scaleX, scaleY } = computeProceduralCanvasDimensions(128, 128, 1);
+    canvas.width = cw;
+    canvas.height = ch;
+    const ctx = canvas.getContext('2d')!;
+    if (scaleX !== 1 || scaleY !== 1) ctx.scale(scaleX, scaleY);
+    ctx.clearRect(0, 0, 128, 128);
+
+    // Berhenti beberapa kali supaya penurunannya halus (tidak ada cincin/tepi terlihat).
+    const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    grad.addColorStop(0.35, 'rgba(255, 255, 255, 0.82)');
+    grad.addColorStop(0.6, 'rgba(255, 255, 255, 0.44)');
+    grad.addColorStop(0.82, 'rgba(255, 255, 255, 0.14)');
+    grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
+    tex.anisotropy = 1;
+    return tex;
+  });
+}
+
 export function makeWarmFloorTexture(
   base = '#f2d3b8',
   alt = '#ecc9aa',

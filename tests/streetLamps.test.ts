@@ -88,24 +88,38 @@ test('setiap tiang jalan (sisi kos & seberang) punya lengan dan bola lampu', () 
 test('lampu jalan diletakkan di tengah aspal depan kos; HP lebih hemat titik cahaya', () => {
   const desktop = makeHost(false);
   buildStreetLamps(desktop);
-  assert.equal(desktop.lights.length, 4, 'desktop: 4 titik cahaya di sepanjang jalan depan kos');
+  assert.equal(desktop.lights.length, 6, 'desktop: 6 titik cahaya di sepanjang jalan depan kos sampai ujung');
   for (const pl of desktop.lights) {
     assert.equal(pl.intensity, 0, 'siang mati, weatherSky yang menyalakan');
     assert.ok(Math.abs(pl.position.z - STREET_LAMP_LIGHT_Z) < 1e-6, 'cahaya tepat di tengah aspal, bukan di trotoar seberang');
     assert.ok(pl.distance >= 26, `jangkauan cukup untuk seluruh lebar jalan: ${pl.distance}`);
     assert.ok(pl.position.y < 5, 'tinggi lampu jalan tetap di bawah ujung atas tiang');
   }
-  // Cahaya tersebar sepanjang depan kos (bukan menumpuk di satu sisi).
+  // Cahaya tersebar dari ujung kiri sampai ujung kanan jalan (mulut gapura), bukan cuma depan kos.
   const minX = Math.min(...desktop.lights.map((pl) => pl.position.x));
   const maxX = Math.max(...desktop.lights.map((pl) => pl.position.x));
-  assert.ok(minX < -12 && maxX > 12, `cahaya menjangkau ujung kiri & kanan depan kos (${minX}..${maxX})`);
+  assert.ok(minX <= -28 && maxX >= 28, `cahaya menjangkau ujung kiri & kanan jalan (${minX}..${maxX})`);
 
   const mobile = makeHost(true);
   buildStreetLamps(mobile);
-  assert.equal(mobile.lights.length, 2, 'HP hanya dua titik cahaya tambahan');
+  assert.equal(mobile.lights.length, 4, 'HP hemat: 4 titik cahaya, tetap sampai ujung jalan');
   for (const pl of mobile.lights) {
     assert.ok(Math.abs(pl.position.z - STREET_LAMP_LIGHT_Z) < 1e-6);
   }
+  const mobileMinX = Math.min(...mobile.lights.map((pl) => pl.position.x));
+  const mobileMaxX = Math.max(...mobile.lights.map((pl) => pl.position.x));
+  assert.ok(mobileMinX <= -22 && mobileMaxX >= 22, `cahaya HP juga sampai ujung jalan (${mobileMinX}..${mobileMaxX})`);
+});
+
+test('tiang lampu berdiri di ujung kiri & kanan jalan supaya mulut gapura tidak gelap', () => {
+  const host = makeHost(false);
+  buildStreetLamps(host);
+  const poleXs = [...KOS_SIDE_LAMP_XS, ...ACROSS_LAMP_XS];
+  assert.ok(Math.min(...poleXs) <= -31, 'ada tiang di ujung kiri jalan');
+  assert.ok(Math.max(...poleXs) >= 34, 'ada tiang di ujung kanan jalan (depan gapura Pasar)');
+  const globes = globesOf(host);
+  const globeXs = globes.map((g) => g.position.x);
+  assert.ok(Math.min(...globeXs) <= -31 && Math.max(...globeXs) >= 34, 'bola lampu ujung ikut menyala di ujung jalan');
 });
 
 test('piringan pendar tanah menutup aspal depan kos & ikut nyala malam lewat material bersama', () => {
