@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GRAPHICS_PRESETS, resolveShadowMapSize, type GraphicsPresetId } from '../../game/core/graphicsPreset.ts';
+import { GRAPHICS_PRESETS, type GraphicsPresetId } from '../../game/core/graphicsPreset.ts';
 
 export type SideZoneId = 'left_lot' | 'market';
 export type ActiveZoneId = 'kos' | SideZoneId;
@@ -46,8 +46,7 @@ export function disposeSideZoneGpuExtras(scene: THREE.Scene): void {
 export function applyGraphicsPresetToScene(
   scene: THREE.Scene,
   preset: GraphicsPresetId,
-  envMap?: THREE.Texture | null,
-  isMobileGpu = false
+  envMap?: THREE.Texture | null
 ): void {
   const cfg = GRAPHICS_PRESETS[preset];
   const fogRange = SIDE_ZONE_FOG_RANGE[preset];
@@ -61,8 +60,9 @@ export function applyGraphicsPresetToScene(
     scene.environment = cfg.envRefreshEnabled ? envMap : null;
   }
 
-  // Mobile/tablet: bayangan zona samping dibatasi 512px; desktop mengikuti preset (1024/2048).
-  const targetMapSize = resolveShadowMapSize(preset, isMobileGpu);
+  const targetMapSize = cfg.shadowsEnabled
+    ? Math.max(512, Math.min(2048, cfg.shadowMapSize || 1024))
+    : 0;
 
   scene.traverse((obj) => {
     if (obj instanceof THREE.DirectionalLight) {

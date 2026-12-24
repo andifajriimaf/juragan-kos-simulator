@@ -19,8 +19,7 @@ interface CachedFoliageEntry {
  */
 export class SeasonalFoliageSystem {
   private readonly foliageEntries: CachedFoliageEntry[] = [];
-  private lastTintSeason: SeasonId | null = null;
-  private lastTintRain = false;
+  private lastTintKey = '';
   private lastTreeChildCount = -1;
 
   public init(_scene: THREE.Scene): void {
@@ -65,13 +64,12 @@ export class SeasonalFoliageSystem {
     for (let i = 0; i < treeMounts.length; i++) {
       loadedChildren += treeMounts[i].group.children.length;
     }
-    const tintChanged = meta.id !== this.lastTintSeason || isRain !== this.lastTintRain;
+    const tintKey = `${meta.id}:${isRain ? 'rain' : 'dry'}`;
     if (loadedChildren !== this.lastTreeChildCount) {
       this.rebuildFoliageCache(treeMounts);
     }
-    if (tintChanged || loadedChildren !== this.lastTreeChildCount) {
-      this.lastTintSeason = meta.id;
-      this.lastTintRain = isRain;
+    if (tintKey !== this.lastTintKey || loadedChildren !== this.lastTreeChildCount) {
+      this.lastTintKey = tintKey;
       this.lastTreeChildCount = loadedChildren;
       const targetHex = isRain ? meta.foliageRainTintHex : meta.foliageTintHex;
       for (let i = 0; i < this.foliageEntries.length; i++) {
