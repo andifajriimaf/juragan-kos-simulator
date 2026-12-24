@@ -97,3 +97,26 @@ test('eksposur & fog menyesuaikan: siang tidak over-bright, malam tidak gelap to
   assert.ok(rain.fogFar < day.fogFar);
   assert.ok(rain.exposure > day.exposure);
 });
+
+test('malam tetap terang bulanan: ujung jalan terbaca dari jauh, bukan hitam pekat', () => {
+  const night = computeLighting(23);
+  // Jarak pandang malam cukup panjang supaya ujung jalan & mulut gapura tidak tenggelam.
+  assert.ok(night.fogFar >= 72, `fog malam tidak terlalu rapat (${night.fogFar})`);
+  assert.ok(night.fogNear >= 26);
+  // Cahaya bulan menerangi aspal & bangunan di luar lingkaran lampu jalan.
+  assert.ok(night.sunIntensity >= 0.24, `bulan malam cukup terang (${night.sunIntensity})`);
+  assert.ok(night.hemiIntensity >= 0.3, `langit malam tetap mengisi bayangan (${night.hemiIntensity})`);
+  // Tetap lebih redup dari siang agar lampu hangat & jendela tetap mendominasi.
+  assert.ok(computeLighting(12).sunIntensity > night.sunIntensity * 4);
+  assert.ok(computeLighting(12).hemiIntensity > night.hemiIntensity);
+});
+
+test('transisi fase menyambung mulus: senja→malam tidak melompat di 21.00', () => {
+  const before = computeLighting(20.999);
+  const after = computeLighting(21.001);
+  assert.ok(Math.abs(before.sunIntensity - after.sunIntensity) < 0.01);
+  assert.ok(Math.abs(before.hemiIntensity - after.hemiIntensity) < 0.01);
+  assert.ok(Math.abs(before.fogNear - after.fogNear) < 0.01);
+  assert.ok(Math.abs(before.fogFar - after.fogFar) < 0.01);
+  assert.ok(Math.abs(before.exposure - after.exposure) < 0.01);
+});

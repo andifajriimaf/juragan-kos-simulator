@@ -103,7 +103,11 @@ export class WeatherSkySystem {
   private readonly skyColorDay = new THREE.Color(0x9bd6f2);
   private readonly skyColorMorning = new THREE.Color(0xffdcb5);
   private readonly skyColorEvening = new THREE.Color(0xf59d67);
-  private readonly skyColorNight = new THREE.Color(0x18233d);
+  /**
+   * Biru malam = pita horizon kubah langit malam (0x1f2e4f). Kabut & ujung jalan jadi
+   * menyatu dengan horizon, bukan hitam pekat di kejauhan.
+   */
+  private readonly skyColorNight = new THREE.Color(0x1f2e4f);
   public readonly currentSky = new THREE.Color(0x9bd6f2);
   private readonly tmpSkyHorizon = new THREE.Color();
   private readonly tmpSkyZenith = new THREE.Color();
