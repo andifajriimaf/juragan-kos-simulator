@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialState } from '../src/game/save/saveState.ts';
 import { generateProspectiveTenant } from '../src/data/data.ts';
-import { getActiveChapter } from '../src/story/story.ts';
+import { getActiveChapter, STORY_CHAPTERS } from '../src/story/story.ts';
 import { computeObjectiveHint } from '../src/game/core/objectiveHint.ts';
 
 const base = () => createInitialState('normal');
@@ -64,15 +64,19 @@ test('tanpa gangguan lain, petunjuk jatuh ke sampah / bab / fallback', () => {
   // Misi furnitur Bab 1 (l1_upgrade) sudah selesai supaya tidak menutupi petunjuk bab.
   st.rooms[0].furniture.kipas = true;
   const chap = getActiveChapter(st);
-  assert.equal(
-    computeObjectiveHint({
-      state: st,
-      activeChap: chap,
-      chapReady: false,
-      day1Prefix: '',
-      activeTrash: 0,
-    }),
-    `${chap!.title}: ${chap!.objectiveLabel} (ketuk kotak ini)`
+  const chapHint = computeObjectiveHint({
+    state: st,
+    activeChap: chap,
+    chapReady: false,
+    day1Prefix: '',
+    activeTrash: 0,
+  });
+  assert.equal(chapHint, `Lv ${chap!.id} · ${chap!.objectiveLabel}`);
+  // Kotak misi HUD hanya 2–3 baris di HP landscape: ringkas, tanpa judul bab yang dobel.
+  assert.ok(chapHint.length <= 90, `petunjuk bab terlalu panjang (${chapHint.length} karakter)`);
+  assert.ok(
+    STORY_CHAPTERS.every((ch) => `Lv ${ch.id} · ${ch.objectiveLabel}`.length <= 90),
+    'semua petunjuk bab harus muat di kotak misi HUD'
   );
 
   assert.equal(

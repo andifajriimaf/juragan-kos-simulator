@@ -585,6 +585,8 @@ function updateHudObjectiveBanner(host: HudUpdateHost): void {
   if (nextObjText !== cache.obj) {
     cache.obj = nextObjText;
     els.obj.textContent = nextObjText;
+    // Simpan teks lengkap di tooltip: di layar HP pendek kotak misi dipotong rapi (line-clamp).
+    if (els.objective) els.objective.title = nextObjText;
   }
 }
 

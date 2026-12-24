@@ -35,6 +35,7 @@ import {
 } from './homeTab.ts';
 import type { BankSubTab } from './bankTab.ts';
 import type { FastTravelTargetId } from '../../game/core/kosMap.ts';
+import { isMapPinId, type MapPinId } from './mapLayout.ts';
 import { isDailyTaskId } from '../../game/core/dailyTaskList.ts';
 import { isDailyTaskFocusId } from '../../game/core/dailyTaskVariety.ts';
 import { createTapDebounce } from '../../game/core/qaResilience.ts';
@@ -54,6 +55,8 @@ export interface PhoneScreenHost {
   reportWeekOffset: number;
   selectedReportDay: number | null;
   roomsFocusRoomId: number | null;
+  /** Pin lokasi terpilih di layar Peta Kos. */
+  mapSelectedPin: MapPinId | null;
   billingBlock: BillingBlockFilter;
   shopCategory: ShopCategoryTab;
   shopRoomIdx: number;
@@ -108,7 +111,7 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
   if (clickedBtn) {
     const ds = clickedBtn.dataset;
     const isNavOnly = Boolean(
-      ds.openApp || ds.app || ds.waFilter || ds.shopCat || ds.shopRoom || ds.billingBlock || ds.bankTab || ds.rivalTab || ds.renovasiFilter || ds.calDate || ds.waOpen || ds.mapRoom || clickedBtn.id === 'phone-go-home' || clickedBtn.id === 'btn-next-phone-guide' || clickedBtn.id === 'btn-prev-phone-guide' || clickedBtn.id === 'btn-dismiss-phone-guide' || clickedBtn.id === 'btn-open-phone-guide'
+      ds.openApp || ds.app || ds.waFilter || ds.shopCat || ds.shopRoom || ds.billingBlock || ds.bankTab || ds.rivalTab || ds.renovasiFilter || ds.calDate || ds.waOpen || ds.mapRoom || ds.mapPin || ds.mapPinClose || clickedBtn.id === 'phone-go-home' || clickedBtn.id === 'btn-next-phone-guide' || clickedBtn.id === 'btn-prev-phone-guide' || clickedBtn.id === 'btn-dismiss-phone-guide' || clickedBtn.id === 'btn-open-phone-guide'
     );
     if (!isNavOnly) {
       const tapKey = `${clickedBtn.id || ''}|${JSON.stringify(ds)}|${clickedBtn.textContent?.trim().slice(0, 24) || ''}`;
@@ -419,6 +422,39 @@ function handlePhoneWeatherSection(ctx: PhoneClickCtx): boolean {
 function handlePhoneMapSection(ctx: PhoneClickCtx): boolean {
   const { host, pick, click } = ctx;
   // ── Peta Kos ──
+  const closePin = pick('[data-map-pin-close]');
+  if (closePin) {
+    click();
+    host.mapSelectedPin = null;
+    host.render();
+    return true;
+  }
+  const pinBtn = pick('[data-map-pin]');
+  if (pinBtn) {
+    if (pinBtn.hasAttribute('disabled')) return true;
+    const pinId = pinBtn.dataset.mapPin;
+    if (!isMapPinId(pinId)) return true;
+    click();
+    host.mapSelectedPin = host.mapSelectedPin === pinId ? null : pinId;
+    host.render();
+    return true;
+  }
+  const openRoomsBtn = pick('[data-map-open-rooms]');
+  if (openRoomsBtn) {
+    click();
+    host.roomsFocusRoomId = null;
+    host.activeTab = 'rooms';
+    host.activeWaMsgId = null;
+    host.render();
+    return true;
+  }
+  const ownerBtn = pick('[data-map-owner-room]');
+  if (ownerBtn) {
+    if (ownerBtn.hasAttribute('disabled')) return true;
+    click();
+    host.cb.onOpenOwnerRoom?.();
+    return true;
+  }
   const ftBtn = pick('[data-fast-travel]');
   if (ftBtn) {
     if (ftBtn.hasAttribute('disabled')) return true;

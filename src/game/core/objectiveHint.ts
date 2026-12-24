@@ -66,7 +66,7 @@ export function computeObjectiveHint(input: ObjectiveHintInput): string {
 
   const { activeChap, chapReady } = input;
   if (chapReady && activeChap) {
-    return `Selesai! Ketuk kotak ini untuk KLAIM ${activeChap.title} (+${formatRp(activeChap.rewardMoney)})`;
+    return `✅ Selesai! Ketuk untuk klaim Lv ${activeChap.id} (+${formatRp(activeChap.rewardMoney)})`;
   }
   if (state.nightGuest.active) return 'Ada tamu lewat jam malam di teras! Segera tegur & usir.';
   if (state.wifiBroken) return 'Router WiFi di dinding teras merah! Dekati lalu restart.';
@@ -80,12 +80,12 @@ export function computeObjectiveHint(input: ObjectiveHintInput): string {
       .map((t) => state.rooms[t.roomIndex!]?.id)
       .filter(Boolean);
     const locParts: string[] = [];
-    if (yardCount > 0) locParts.push(`${yardCount} di halaman/teras`);
-    if (roomNums.length > 0) locParts.push(`depan Kamar ${roomNums.join(', ')}`);
-    return `${input.day1Prefix}Bersihkan ${input.activeTrash} tumpukan sampah (${locParts.join(' & ')}).`;
+    if (yardCount > 0) locParts.push(`${yardCount} di halaman`);
+    if (roomNums.length > 0) locParts.push(`${roomNums.length} di Kamar ${roomNums.join(', ')}`);
+    return `${input.day1Prefix}Bersihkan ${input.activeTrash} tumpukan sampah: ${locParts.join(' & ')}.`;
   }
   if (input.brokenLamp) {
-    return `${input.day1Prefix}Perbaiki lampu rusak di Kamar ${input.brokenLamp.id} (masuk kamar lalu ketuk saklar lampu).`;
+    return `${input.day1Prefix}Perbaiki lampu rusak di Kamar ${input.brokenLamp.id} (ketuk saklarnya).`;
   }
   if (
     !state.rooms.some((r) => !r.tenant && roomHasBed(r)) &&
@@ -95,12 +95,12 @@ export function computeObjectiveHint(input: ObjectiveHintInput): string {
     const needBedRoom = state.rooms.find((r) => !r.tenant && !roomHasBed(r));
     const bedRoomId = needBedRoom?.id ?? 101;
     if (countStockedBeds(state) > 0) {
-      return `🛏️ Pasang Kasur dari stok ke Kamar ${bedRoomId} (HP → Toko Online → pilih Kamar → Pasang) biar calon penyewa bisa masuk!`;
+      return `🛏️ Pasang Kasur dari stok ke Kamar ${bedRoomId} (HP → Toko Online)`;
     }
     if (hasPendingBedOrder(state)) {
-      return `🛏️ Kasur untuk Kamar ${bedRoomId} sedang dikirim Toko Online — tiba besok pagi, lalu pasang di kamar!`;
+      return `🛏️ Kasur Kamar ${bedRoomId} sedang dikirim — tiba besok pagi.`;
     }
-    return `🛏️ Buka HP → Toko Online → Furnitur (atau Pasar RT 04), pilih Kamar ${bedRoomId} & beli Kasur dulu biar calon penyewa bisa masuk!`;
+    return `🛏️ Beli Kasur untuk Kamar ${bedRoomId} di HP → Toko Online (atau Pasar RT 04)`;
   }
   // Urutan Hari 1 mengikuti alur 10 menit pertama: rapikan halaman → perbaiki lampu →
   // beli furnitur pertama → baru sambut calon penghuni, wawancara, & tentukan harga sewa.
@@ -108,22 +108,22 @@ export function computeObjectiveHint(input: ObjectiveHintInput): string {
     activeChap?.id === 1 &&
     !activeChap.missions.find((m) => m.id === 'l1_upgrade')?.isDone(state)
   ) {
-    return `${input.day1Prefix}🛋️ Panduan Toko Online: ketuk HP → Toko Online (atau beli di Pasar RT 04), lalu beli furnitur pertama (Kipas Angin Berdiri / Lukisan & Wall Art) sebelum menyambut calon penghuni!`;
+    return `${input.day1Prefix}🛋️ Panduan Toko Online: HP → Toko Online, beli furnitur pertama sebelum menyambut calon penghuni!`;
   }
   if (state.prospectiveTenant && state.rooms.some((r) => !r.tenant && roomHasBed(r))) {
     return `${input.day1Prefix}Temui calon anak kos (${state.prospectiveTenant.name}) di gerbang depan.`;
   }
   if (activeChap?.id === 2 && (ensureStoryProgress(state).waOpenedCount ?? 0) < 1) {
-    return 'Panduan Chat WA: ketuk tombol HP → WhatsApp untuk cek pesan, keluhan, & info paket anak kos!';
+    return 'Panduan Chat WA: buka HP → WhatsApp untuk cek pesan, keluhan, & paket anak kos!';
   }
   if (activeChap?.id === 2 && (ensureStoryProgress(state).dailyActivityCount ?? 0) < 1) {
-    return 'Panduan Aktivitas Harian: sapu halaman dekat pilar teras kiri atau traktir kopi saat ngobrol anak kos (+Rating & Kepuasan)!';
+    return 'Panduan Aktivitas Harian: sapu halaman atau traktir kopi ke anak kos (+Rating)!';
   }
   if (state.timeOfDay >= 21.5) {
-    return 'Sudah malam — ketuk tombol Tidur di kanan bawah untuk istirahat, ganti hari, & pulihkan Energi 100%!';
+    return 'Sudah malam — ketuk tombol Tidur di kanan bawah untuk pulihkan Energi & ganti hari!';
   }
   if (activeChap) {
-    return `${activeChap.title}: ${activeChap.objectiveLabel} (ketuk kotak ini)`;
+    return `Lv ${activeChap.id} · ${activeChap.objectiveLabel}`;
   }
   if (input.readyArcRoom?.tenant) {
     return `★! ${input.readyArcRoom.tenant.name} (Kamar ${input.readyArcRoom.id}) mau bicara soal ceritanya — dekati & ajak ngobrol!`;

@@ -30,6 +30,7 @@ import { renderReportTab } from './reportTab.ts';
 import { renderWeatherApp } from './weatherTab.ts';
 import { renderMapTab } from './mapTab.ts';
 import type { FastTravelTargetId, KosMapPlayerPos } from '../../game/core/kosMap.ts';
+import type { MapPinId, MapZoneId } from './mapLayout.ts';
 import type { DailyTaskId } from '../../game/core/dailyTaskList.ts';
 import { renderRivalTab } from './rivalTab.ts';
 import { handlePhoneScreenClick } from './screenActions.ts';
@@ -121,6 +122,8 @@ export interface PhoneCallbacks {
   onOpenRooms?: (roomId?: number) => void;
   /** Lompat cepat (fast travel) dari Peta Kos ke titik strategis. */
   onFastTravel?: (targetId: FastTravelTargetId) => void;
+  /** Masuk ke Rumah Juragan (Kamar Pemilik) dari pin Peta Kos. */
+  onOpenOwnerRoom?: () => void;
   /** Ketuk baris tugas di aplikasi Tugas (langsung kerjakan / diarahkan ke lokasinya). */
   onTapDailyTask?: (taskId: DailyTaskId, roomId?: number) => void;
   /** P4-03: pilih fokus target aktivitas harian (seimbang / bersih / sosial). */
@@ -161,8 +164,12 @@ export class JuraganPhoneUI {
   showInstallmentForm = false;
   phoneTheme: PhoneTheme = 'daylight';
   state: GameState | null = null;
+  /** Pin lokasi yang sedang dipilih di Peta Kos (menampilkan kartu aksi ringkas). */
+  mapSelectedPin: MapPinId | null = null;
   /** Posisi pemain di dunia untuk penanda "Kamu" di Peta Kos (referensi langsung, tanpa alokasi). */
   private playerPos: KosMapPlayerPos | null = null;
+  private mapZone: MapZoneId = 'kos';
+  private mapOwnerRoom = false;
   cb: PhoneCallbacks;
 
   public navigateBack(): void {
@@ -246,8 +253,14 @@ export class JuraganPhoneUI {
   }
 
   /** Simpan referensi posisi pemain agar Peta Kos bisa menampilkan penanda "Kamu". */
-  public setPlayerPosition(pos: KosMapPlayerPos | null): void {
+  public setPlayerPosition(
+    pos: KosMapPlayerPos | null,
+    zone: MapZoneId = 'kos',
+    ownerRoom = false
+  ): void {
     this.playerPos = pos;
+    this.mapZone = zone;
+    this.mapOwnerRoom = ownerRoom;
   }
 
   public open(state: GameState, tab: PhoneAppTab = 'home') {
@@ -258,6 +271,7 @@ export class JuraganPhoneUI {
     this.state = state;
     this.activeTab = tab;
     this.activeWaMsgId = null;
+    this.mapSelectedPin = null;
     if (tab !== 'rooms') this.roomsFocusRoomId = null;
     // Buka lagi saat animasi tutup masih berjalan: batalkan, jangan sampai HP yang baru
     // dibuka ikut disembunyikan oleh timer tutup yang tertunda.
@@ -425,7 +439,12 @@ export class JuraganPhoneUI {
     } else if (this.activeTab === 'cuaca') {
       this.screenEl.innerHTML = renderWeatherApp(st);
     } else if (this.activeTab === 'peta') {
-      this.screenEl.innerHTML = renderMapTab(st, { playerPos: this.playerPos });
+      this.screenEl.innerHTML = renderMapTab(st, {
+        playerPos: this.playerPos,
+        zone: this.mapZone,
+        ownerRoom: this.mapOwnerRoom,
+        selectedPin: this.mapSelectedPin,
+      });
     } else if (this.activeTab === 'rooms') {
       this.screenEl.innerHTML = renderRoomsTab(st, this.roomsFocusRoomId);
       const focusId = this.roomsFocusRoomId;
