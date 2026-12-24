@@ -1,6 +1,7 @@
 import type { GameState, GlobalUpgradeType, LaundryState, PlayerAppearance, RoomState, TrashSpotState } from '../../types.ts';
 import { computeRoomRent, WALL_PAINT_CATALOG } from '../../data/data.ts';
 import { createEmptyFurniture, createEmptyInventory, migrateFurniture } from '../core/furniture.ts';
+import { createDefaultOwnerRoomState, normalizeOwnerRoomState } from '../core/ownerRoom.ts';
 import { SAVE_BACKUP_KEYS, SAVE_KEY, type SaveStorage } from './saveBackup.ts';
 import { getDefaultSaveStorage } from './saveStorage.ts';
 import { clearCheckpoint, stripLegacyCheckpoint, writeCheckpoint, type CheckpointStorage } from './checkpoint.ts';
@@ -180,6 +181,7 @@ export function createInitialState(difficulty: DifficultyId = 'normal'): GameSta
     upgrades: createDefaultUpgrades(false),
     sideBusiness: 'none',
     laundry: createDefaultLaundryState(),
+    ownerRoom: createDefaultOwnerRoomState(),
     wifiBroken: false,
     trashSpots: TRASH_CANDIDATES.map((t) => ({
       ...t,
@@ -396,6 +398,7 @@ export function migrateSave(raw: string): GameState | null {
         ? parsed.pulledWeedIds.filter((id): id is string => typeof id === 'string')
         : [];
     }
+    parsed.ownerRoom = normalizeOwnerRoomState(parsed.ownerRoom);
     if (parsed.prospectiveTenant) {
       parsed.prospectiveTenant = {
         ...parsed.prospectiveTenant,

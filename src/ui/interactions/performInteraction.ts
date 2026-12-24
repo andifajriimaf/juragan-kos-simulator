@@ -69,6 +69,8 @@ export interface PerformInteractionHost {
   businessInteractionHost(): BusinessInteractionHost;
   plantsPetsAndNpcsHost(): PlantsPetsAndNpcsHost;
   transitionToZone(zone: 'kos' | 'left_lot' | 'market', spawn?: ZoneSpawnPoint): void;
+  enterOwnerRoom(): void;
+  exitOwnerRoom(): void;
   openLeftLotGarden(plotIndex: number): void;
   openLeftLotFishing(): void;
   openLeftLotShippingBin(): void;
@@ -200,6 +202,19 @@ export function dispatchWorldInteraction(
     }
     case 'bed_sleep': {
       performBedSleepInteraction(host.tenantsAndGuestsHost());
+      break;
+    }
+    case 'owner_room_entry': {
+      host.enterOwnerRoom();
+      break;
+    }
+    case 'owner_room_exit': {
+      host.exitOwnerRoom();
+      break;
+    }
+    case 'owner_room_bed': {
+      sfx.playClick();
+      host.tenantsAndGuestsHost().startSleepSequence();
       break;
     }
     case 'garden_bench': {
