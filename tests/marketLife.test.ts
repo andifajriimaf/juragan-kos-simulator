@@ -21,6 +21,10 @@ test('pasar punya warga: pedagang berdiri & pejalan mondar-mandir, animasi lewat
   // Payung ikut cuaca & sumber daya dibersihkan saat scene dibuang.
   assert.match(villagers, /setUmbrella\(raining/);
   assert.match(villagers, /dispose\(\)/);
+  // Pejalan pasar menghadap searah jalannya (yaw +π/2 = hadap +X & jalan ke +X), bukan mundur.
+  assert.match(villagers, /dir: spec\.yaw > 0 \? 1 : -1/);
+  assert.match(villagers, /v\.dir = 1;\s*g\.rotation\.y = Math\.PI \/ 2;/);
+  assert.match(villagers, /v\.dir = -1;\s*g\.rotation\.y = -Math\.PI \/ 2;/);
 
   // Pasar membangun warga sekali, memperbaruinya di update(), & membersihkannya di dispose().
   assert.match(marketScene, /buildMarketVillagers\(\{[\s\S]*?scene: this\.scene,[\s\S]*?interactables: this\.interactables,[\s\S]*?colliders: this\.colliders,[\s\S]*?\}\)/);

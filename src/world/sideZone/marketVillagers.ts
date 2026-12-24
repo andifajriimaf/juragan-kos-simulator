@@ -324,7 +324,8 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
       floor: 1,
     };
     if (present) attachCollider(collider);
-    villagers.push({ rig, spec, dir: spec.yaw > 0 ? -1 : 1, umbrellaColor, collider, present });
+    // Hadapan +π/2 berarti menghadap +X (jalan ke +X), -π/2 menghadap -X.
+    villagers.push({ rig, spec, dir: spec.yaw > 0 ? 1 : -1, umbrellaColor, collider, present });
   };
 
   const spawn = (spec: MarketVillagerSpec, index: number) => {
