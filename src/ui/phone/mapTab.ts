@@ -28,7 +28,7 @@ export interface MapTabView {
   playerPos?: KosMapPlayerPos | null;
   /** Zona dunia yang sedang aktif; dipakai agar penanda "Kamu" tepat di zonanya. */
   zone?: MapZoneId;
-  /** True saat pemain berada di dalam Rumah Juragan (Kamar Pemilik). */
+  /** True saat pemain berada di dalam Rumah Juragan (rumah seberang, samping Warung Bu Dewi). */
   ownerRoom?: boolean;
   /** Pin yang sedang dipilih untuk menampilkan kartu aksi ringkas. */
   selectedPin?: MapPinId | null;
@@ -112,7 +112,7 @@ function renderOwnerPinHtml(selectedPin: MapPinId | null, ownerRoom: boolean): s
   const point = MAP_PIN_POINTS.rumah_juragan;
   const selected = selectedPin === 'rumah_juragan';
   const hereNote = ownerRoom ? ', kamu di sini' : '';
-  return `<button type="button" class="map-pin map-pin--rumah_juragan${selected ? ' selected' : ''}" data-map-pin="rumah_juragan" style="left:${point.left}%;top:${point.top}%" aria-pressed="${selected}" aria-label="Rumah Juragan, Kamar Pemilik${hereNote}"><span class="map-pin-badge" aria-hidden="true">🏡</span><span class="map-pin-name">Rumah Juragan</span></button>`;
+  return `<button type="button" class="map-pin map-pin--rumah_juragan${selected ? ' selected' : ''}" data-map-pin="rumah_juragan" style="left:${point.left}%;top:${point.top}%" aria-pressed="${selected}" aria-label="Rumah Juragan, rumah seberang samping Warung Bu Dewi${hereNote}"><span class="map-pin-badge" aria-hidden="true">🏡</span><span class="map-pin-name">Rumah Juragan</span></button>`;
 }
 
 function renderTooltipCard(title: string, subtitle: string, actionHtml: string): string {
@@ -144,7 +144,7 @@ function renderTooltipHtml(
     return renderTooltipCard(selectedSpot.label, subtitle, action);
   }
   if (selectedPin === 'rumah_juragan') {
-    const subtitle = ownerRoom ? 'Kamu sedang di sini' : 'Kamar Pemilik · masuk lewat pintu';
+    const subtitle = ownerRoom ? 'Kamu sedang di sini' : 'Rumah seberang · samping Warung Bu Dewi';
     const action = '<button type="button" class="map-tooltip-go" data-map-owner-room>Lompat ke Sini</button>';
     return renderTooltipCard('Rumah Juragan', subtitle, action);
   }

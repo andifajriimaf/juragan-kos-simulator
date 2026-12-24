@@ -337,11 +337,10 @@ function buildKosFacadeDetails(host: KosBuildingHost, darkWoodMat: THREE.Materia
     }
   }
 
-  // 4. Main PLN distribution / MCB panel box + vertical PVC conduit pipe on left veranda wall,
-  //    tepat di atas pintu Rumah Juragan supaya pintu & papan namanya tidak tertutup.
-  host.addBox(0.32, 0.42, 0.12, -5.42, 2.72, -3.36, mcbBoxMat, host.scene, false, true);
-  host.addBox(0.18, 0.1, 0.02, -5.42, 2.79, -3.29, mcbScreenMat, host.scene, false, false);
-  host.addBox(0.05, 0.22, 0.05, -5.42, 3.04, -3.38, mcbPipeMat, host.scene, false, false);
+  // 4. Main PLN distribution / MCB panel box + vertical PVC conduit pipe on left veranda wall
+  host.addBox(0.32, 0.42, 0.12, -5.58, 2.05, -3.36, mcbBoxMat, host.scene, false, true);
+  host.addBox(0.18, 0.1, 0.02, -5.58, 2.12, -3.29, mcbScreenMat, host.scene, false, false);
+  host.addBox(0.05, 0.92, 0.05, -5.58, 2.68, -3.38, mcbPipeMat, host.scene, false, false);
 }
 
 function buildStarterRoomsAndWifi(host: KosBuildingHost, wallCream: THREE.Material, woodMat: THREE.Material, darkWoodMat: THREE.Material, roofTileMat: THREE.Material): void {
