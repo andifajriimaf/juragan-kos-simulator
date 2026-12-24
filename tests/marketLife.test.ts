@@ -188,8 +188,10 @@ test('semua objek padat di pasar punya collider solid: mobil, gapura, tiang lent
   assert.match(marketScene, /this\.traffic\.update\(safeDt, playerPos\)/);
   assert.match(main, /this\.marketZone\.update\(photoModeNow \? 0 : dt, this\.controls\.playerPos\)/);
 
-  // Tiang gapura barat/timur, tiang lentera gang, & tiang gapura gang semuanya solid.
-  assert.match(marketScene, /for \(const postZ of \[4\.4, 7\.8, 14\.7\]\)/);
+  // Empat tiang gapura barat (trotoar utara s/d trotoar selatan), tiang gapura timur, tiang lentera gang, & tiang gapura gang semuanya solid.
+  assert.match(marketScene, /const westPostZs = \[4\.4, 7\.8, 14\.7, 17\.9\] as const;/);
+  assert.match(marketScene, /for \(const postZ of westPostZs\)/);
+  assert.match(marketScene, /const westSignW = 6\.4;/);
   assert.match(marketScene, /for \(const postZ of \[4\.6, 7\.8, 14\.7, 17\.6\]\)/);
   assert.match(marketScene, /minX: cx - 1\.44,[\s\S]*?maxX: cx - 1\.2,/);
   assert.match(marketScene, /minX: cx - 1\.46, maxX: cx - 1\.18, minZ: -5\.64, maxZ: -5\.36/);

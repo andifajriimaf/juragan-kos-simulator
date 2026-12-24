@@ -362,6 +362,13 @@ import { isPointInsideLaundryInterior, LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from './
 import { updateAutoCloseDoorsState, type AutoCloseDoorsHost } from './ui/autoCloseDoors';
 import { buildFastTravelSpots, type FastTravelTargetId } from './game/core/kosMap';
 import {
+  OWNER_ROOM_ENTRY,
+  OWNER_ROOM_EXTERIOR_SPAWN,
+  OWNER_ROOM_GROUND_Y,
+  OWNER_ROOM_WALK_BOUNDS,
+} from './game/core/ownerRoom';
+import type { OwnerRoomDeskHost } from './ui/interactions/ownerRoom';
+import {
   defaultGraphicsPresetForDevice,
   DESKTOP_PIXEL_RATIO_CAP,
   GRAPHICS_PRESETS,
@@ -482,6 +489,9 @@ class JuraganKosGame {
   private leftLotZone: LeftLotZone | null = null;
   private marketZone: MarketZone | null = null;
   private zoneTransitioning = false;
+  /** True saat Juragan berada di dalam Rumah Juragan (interior terpisah dari halaman kos). */
+  private ownerRoomActive = false;
+  private ownerRoomTransitioning = false;
   private readonly portalWalkthrough = new ZonePortalWalkthroughTracker();
   private readonly sideZoneDisposer = new SideZoneIdleDisposer();
   /** Detik tanpa input saat menunggu preload zona berikutnya (OPT-50). */
@@ -2708,7 +2718,7 @@ class JuraganKosGame {
     this.modalOpen = true;
     this.controls.setEnabled(false);
     this.controls.releasePointerLock();
-    this.phone.setPlayerPosition(this.controls.playerPos, this.activeZone);
+    this.phone.setPlayerPosition(this.controls.playerPos, this.activeZone, this.ownerRoomActive);
     this.phone.open(this.state, tab);
     this.world.setPlayerWalking(false);
     this.world.setPlayerHoldingPhone(true, true);
@@ -3290,6 +3300,15 @@ class JuraganKosGame {
     };
   }
 
+  /** Bagian kelas yang dipakai buku catatan di meja Rumah Juragan. */
+  private ownerRoomDeskHost(): OwnerRoomDeskHost {
+    return {
+      currentState: () => this.state,
+      openModal: (title, html) => this.openModal(title, html),
+      closeModal: () => this.closeModal(),
+    };
+  }
+
   /** Bagian kelas yang dipakai interaksi WiFi, saklar lampu, & furnitur kamar. */
   private roomFacilitiesHost(): RoomFacilitiesHost {
     return {
@@ -3445,6 +3464,9 @@ class JuraganKosGame {
         outdoorHost: () => this.outdoorHost(),
         businessInteractionHost: () => this.businessInteractionHost(),
         plantsPetsAndNpcsHost: () => this.plantsPetsAndNpcsHost(),
+        ownerRoomDeskHost: () => this.ownerRoomDeskHost(),
+        enterOwnerRoom: () => this.enterOwnerRoom(),
+        exitOwnerRoom: () => this.exitOwnerRoom(),
         transitionToZone: (zone) => this.transitionToZone(zone),
         openLeftLotGarden: (plotIndex) => openLeftLotGardenModal(this.leftLotGardenHost(), plotIndex),
         openLeftLotFishing: () => openLeftLotFishingModal(this.leftLotFishingHost()),
@@ -4264,10 +4286,7 @@ class JuraganKosGame {
       });
       return;
     }
-    this.returnToKosZoneImmediate();
-    this.isSleepingWalk = true;
-    this.toast(`${this.state.player.name} berjalan pulang beristirahat...`);
-    this.controls.startDepartureWalk(() => {
+    const runWake = () => {
       const fadeEl = this.elSleepFade;
       const labelEl = this.elSleepFadeLabel;
       // Satu-satunya jalan bangun: timer fade dan fallback tanpa overlay tidak boleh
@@ -4277,6 +4296,8 @@ class JuraganKosGame {
         if (woke) return;
         woke = true;
         this.isSleepingWalk = false;
+        // Tidur di Rumah Juragan: bangun pagi sudah di halaman kos seperti biasa.
+        this.exitOwnerRoomImmediate();
         this.controls.resetToYard();
         this.advanceToNextDay();
         if (labelEl) labelEl.textContent = `☀️ Selamat Pagi · Hari ${this.state.day}`;
@@ -4294,6 +4315,21 @@ class JuraganKosGame {
       } else {
         finishWake();
       }
+    };
+    if (this.ownerRoomActive || this.ownerRoomTransitioning) {
+      // Sudah di kamar sendiri: tidak perlu jalan pulang, langsung tidur.
+      this.isSleepingWalk = true;
+      this.controls.walkTarget = null;
+      this.controls.standUp();
+      this.world.setPlayerSitting(false);
+      runWake();
+      return;
+    }
+    this.returnToKosZoneImmediate();
+    this.isSleepingWalk = true;
+    this.toast(`${this.state.player.name} berjalan pulang beristirahat...`);
+    this.controls.startDepartureWalk(() => {
+      runWake();
     });
   }
 
@@ -4383,6 +4419,7 @@ class JuraganKosGame {
 
   /** Pasang save hasil import: state, tampilan pemain, nama kos, lalu autosave. */
   applyLoadedSave(state: GameState) {
+    if (this.ownerRoomActive || this.ownerRoomTransitioning) this.exitOwnerRoomImmediate();
     this.state = state;
     this.hasExistingSave = true;
     this.resetNotificationHistory();
@@ -5847,6 +5884,7 @@ class JuraganKosGame {
         if (this.titleScreenFrozen) this.renderScene();
       }
     }, 120);
+    if (this.ownerRoomActive || this.ownerRoomTransitioning) this.exitOwnerRoomImmediate();
   }
 
   private expandedStoryLevels = new Set<number>();
@@ -6085,7 +6123,7 @@ class JuraganKosGame {
         get state() { return self.state; },
         get started() { return self.started; },
         get hidden() {
-          return self.modalOpen || self.dialogue.visible || self.photoModeActive || self.pakRtIntroLocked;
+          return self.modalOpen || self.dialogue.visible || self.photoModeActive || self.pakRtIntroLocked || self.ownerRoomActive;
         },
         get isIsometric() { return self.controls.cameraMode === 'isometric'; },
         camera: this.camera,
@@ -6397,8 +6435,9 @@ class JuraganKosGame {
     let isSprintingNow = false;
     if (photoModeNow) {
       // Mode Foto: waktu & simulasi beku, hanya kamera bebas yang bergerak.
-      const activeColliders =
-        this.activeZone === 'left_lot' && this.leftLotZone
+      const activeColliders = this.ownerRoomActive
+        ? this.world.ownerRoomColliders
+        : this.activeZone === 'left_lot' && this.leftLotZone
           ? this.leftLotZone.colliders
           : this.activeZone === 'market' && this.marketZone
             ? this.marketZone.colliders
@@ -6437,7 +6476,7 @@ class JuraganKosGame {
       }
       this.world.updatePlayerRigOnly(photoModeNow ? 0 : dt);
       const zoneWeather = this.state.weather ?? 'sunny';
-      this.leftLotZone.syncLighting(this.state.timeOfDay, zoneWeather);
+      this.leftLotZone.syncLighting(this.state.timeOfDay, zoneWeather, this.state.day);
       this.world.syncSharedEnvironmentIntensity(this.leftLotZone.scene, this.state.timeOfDay, zoneWeather);
       this.leftLotZone.update(photoModeNow ? 0 : dt, this.world.playerRoot);
       if (this.leftLotPortalMarker) {
@@ -6489,6 +6528,8 @@ class JuraganKosGame {
       this.started &&
       !photoModeNow &&
       !this.zoneTransitioning &&
+      !this.ownerRoomActive &&
+      !this.ownerRoomTransitioning &&
       !this.modalOpen &&
       !this.controls.isSitting &&
       !this.isSleepingWalk &&
@@ -6525,7 +6566,7 @@ class JuraganKosGame {
     if (this.activeZone === 'kos') {
       this.updateRoomDoorLabel();
     }
-    this.updateOffscreenObjectiveArrow(onTitleScreen || photoModeNow || this.modalOpen || this.phone.visible);
+    this.updateOffscreenObjectiveArrow(onTitleScreen || photoModeNow || this.modalOpen || this.phone.visible || this.ownerRoomActive);
     this.updateHudFocusDim(onTitleScreen || photoModeNow || this.modalOpen || this.phone.visible);
     this.updateActivityBar(now, onTitleScreen || photoModeNow || this.modalOpen || this.phone.visible);
     this.tickNotifications(now);
@@ -6936,12 +6977,13 @@ class JuraganKosGame {
         get timeSpeed() { return self.timeSpeed; },
         get combinedColliders() { return self.combinedColliders; },
         get overrideColliders() {
+          if (self.ownerRoomActive) return self.world.ownerRoomColliders;
           if (self.activeZone === 'left_lot' && self.leftLotZone) return self.leftLotZone.colliders;
           if (self.activeZone === 'market' && self.marketZone) return self.marketZone.colliders;
           return null;
         },
         get activeZone() { return self.activeZone; },
-        get forceMovementLocked() { return self.zoneTransitioning; },
+        get forceMovementLocked() { return self.zoneTransitioning || self.ownerRoomTransitioning; },
         get introWalkActive() { return self.introWalkActive; },
         get isStarted() { return self.started; },
         get isModalOpen() { return self.modalOpen; },
@@ -7158,6 +7200,7 @@ class JuraganKosGame {
   }
 
   private fastTravelTo(targetId: FastTravelTargetId): void {
+    if (this.ownerRoomActive || this.ownerRoomTransitioning) this.exitOwnerRoomImmediate();
     const spots = buildFastTravelSpots(this.state);
     const spot = spots.find((s) => s.id === targetId);
     if (!spot) return;
@@ -7200,21 +7243,85 @@ class JuraganKosGame {
     this.toast(`Tiba di ${spot.label}!`, 'ok');
   }
 
-  /** Lompat cepat ke Rumah Juragan (sisi kiri depan Kompleks Kos). */
+  /** Lompat cepat ke Rumah Juragan dari pin Peta Kos: langsung masuk lewat pintu rumah. */
   private fastTravelToOwnerRoom(): void {
-    if (this.zoneTransitioning) return;
+    if (this.ownerRoomActive || this.ownerRoomTransitioning) {
+      this.toast('Kamu sudah di Rumah Juragan.', 'ok');
+      return;
+    }
+    this.enterOwnerRoom();
+  }
+
+  /** Masuk ke dalam Rumah Juragan (kamar pribadi pemilik kos) lewat pintu teras. */
+  private enterOwnerRoom(): void {
+    if (this.ownerRoomActive || this.ownerRoomTransitioning || this.zoneTransitioning) return;
     if (this.activeZone !== 'kos') {
       this.returnToKosZoneImmediate();
     }
+    this.ownerRoomTransitioning = true;
     this.controls.walkTarget = null;
     this.controls.standUp();
     this.world.setPlayerSitting(false);
-    this.controls.teleportTo(-5.52, 0, -1.8, Math.PI / 2);
-    this.controls.syncCameraImmediate();
     this.currentTarget = null;
+    sfx.playDoor(true);
+    this.zoneFade.toBlack(() => {
+      if (!this.ownerRoomTransitioning) return;
+      this.ownerRoomActive = true;
+      this.world.enterOwnerRoom();
+      this.controls.customWalkBounds = OWNER_ROOM_WALK_BOUNDS;
+      this.controls.customGroundY = () => OWNER_ROOM_GROUND_Y;
+      this.controls.teleportTo(
+        OWNER_ROOM_ENTRY.x,
+        OWNER_ROOM_ENTRY.y,
+        OWNER_ROOM_ENTRY.z,
+        OWNER_ROOM_ENTRY.facingYaw
+      );
+      this.renderer.shadowMap.needsUpdate = true;
+      this.aaResetPending = true;
+      this.zoneFade.fromBlack(() => {
+        this.ownerRoomTransitioning = false;
+      });
+    });
+  }
+
+  /** Keluar dari Rumah Juragan kembali ke teras depan pintu. */
+  private exitOwnerRoom(): void {
+    if (!this.ownerRoomActive || this.ownerRoomTransitioning) return;
+    this.ownerRoomTransitioning = true;
+    this.controls.walkTarget = null;
+    this.controls.standUp();
+    this.world.setPlayerSitting(false);
+    this.currentTarget = null;
+    sfx.playDoor(true);
+    this.zoneFade.toBlack(() => {
+      if (!this.ownerRoomTransitioning) return;
+      this.finishExitOwnerRoom();
+      this.zoneFade.fromBlack(() => {
+        this.ownerRoomTransitioning = false;
+      });
+    });
+  }
+
+  private finishExitOwnerRoom(): void {
+    this.ownerRoomActive = false;
+    this.ownerRoomTransitioning = false;
+    this.world.exitOwnerRoom();
+    this.controls.customWalkBounds = null;
+    this.controls.customGroundY = null;
+    this.controls.teleportTo(
+      OWNER_ROOM_EXTERIOR_SPAWN.x,
+      OWNER_ROOM_EXTERIOR_SPAWN.y,
+      OWNER_ROOM_EXTERIOR_SPAWN.z,
+      OWNER_ROOM_EXTERIOR_SPAWN.facingYaw
+    );
     this.renderer.shadowMap.needsUpdate = true;
     this.aaResetPending = true;
-    this.toast('Tiba di Rumah Juragan!', 'ok');
+  }
+
+  private exitOwnerRoomImmediate(): void {
+    if (!this.ownerRoomActive && !this.ownerRoomTransitioning) return;
+    this.zoneFade.fromBlack();
+    this.finishExitOwnerRoom();
   }
 
   private marketShopHost(): MarketShopModalHost {
@@ -7317,7 +7424,9 @@ class JuraganKosGame {
     }
   }
 
-  private returnToKosZoneImmediate(): void {    if (this.activeZone === 'kos') return;
+  private returnToKosZoneImmediate(): void {
+    if (this.ownerRoomActive || this.ownerRoomTransitioning) this.exitOwnerRoomImmediate();
+    if (this.activeZone === 'kos') return;
     const prevZone = this.activeZone;
     this.sideZoneOcclusion.restoreAll();
     this.sideZoneDisposer.touch(prevZone, Date.now());
@@ -7487,6 +7596,7 @@ class JuraganKosGame {
 
   private transitionToZone(target: 'kos' | 'left_lot' | 'market', spawn: 'default' | 'lake_top' | 'market_gang_west' = 'default'): void {
     if (this.zoneTransitioning || this.activeZone === target) return;
+    if (this.ownerRoomActive || this.ownerRoomTransitioning) this.exitOwnerRoomImmediate();
     const prevZone = this.activeZone;
     this.zoneTransitioning = true;
     this.portalWalkthrough.armSpawnCooldown();
@@ -7541,7 +7651,7 @@ class JuraganKosGame {
       this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
       this.leftLotZone.syncHotItem(this.state.day, this.state);
       this.leftLotZone.syncExpansion(ensureLeftLotExpansion(this.state));
-      this.leftLotZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
+      this.leftLotZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny', this.state.day);
       this.world.applySharedEnvironmentTo(
         this.leftLotZone.scene,
         this.state.timeOfDay,

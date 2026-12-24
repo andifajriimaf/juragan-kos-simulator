@@ -49,6 +49,7 @@ import {
 } from './yardTrash.ts';
 import { performDispenserInteraction, type KioskHost } from './kiosk.ts';
 import { performNoticeBoardInteraction, type TerraceNoticeHost } from './terraceNotice.ts';
+import { performOwnerRoomDeskInteraction, type OwnerRoomDeskHost } from './ownerRoom.ts';
 import {
   performAcInteraction,
   performFurnitureSlotInteraction,
@@ -68,6 +69,9 @@ export interface PerformInteractionHost {
   outdoorHost(): OutdoorHost;
   businessInteractionHost(): BusinessInteractionHost;
   plantsPetsAndNpcsHost(): PlantsPetsAndNpcsHost;
+  ownerRoomDeskHost(): OwnerRoomDeskHost;
+  enterOwnerRoom(): void;
+  exitOwnerRoom(): void;
   transitionToZone(zone: 'kos' | 'left_lot' | 'market', spawn?: ZoneSpawnPoint): void;
   openLeftLotGarden(plotIndex: number): void;
   openLeftLotFishing(): void;
@@ -200,6 +204,23 @@ export function dispatchWorldInteraction(
     }
     case 'bed_sleep': {
       performBedSleepInteraction(host.tenantsAndGuestsHost());
+      break;
+    }
+    case 'owner_room_entry': {
+      host.enterOwnerRoom();
+      break;
+    }
+    case 'owner_room_exit': {
+      host.exitOwnerRoom();
+      break;
+    }
+    case 'owner_room_bed': {
+      sfx.playClick();
+      host.tenantsAndGuestsHost().startSleepSequence();
+      break;
+    }
+    case 'owner_room_desk': {
+      performOwnerRoomDeskInteraction(host.ownerRoomDeskHost());
       break;
     }
     case 'garden_bench': {

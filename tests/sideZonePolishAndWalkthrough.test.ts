@@ -70,6 +70,19 @@ test('ZonePortalWalkthroughTracker mendukung gapura Pasar RT 04 & reset dwell sa
   assert.equal(tracker.update(0.25, 'kos', 34.4, 6.25, true), 'market');
 });
 
+test('gapura Pasar bisa dilewati dari sisi kanan maupun kiri (trotoar, jalan, & seberang)', () => {
+  // Masuk Pasar dari Kos: mulut trotoar, tengah jalan, & trotoar seberang.
+  for (const z of [6.25, 11.0, 16.5]) {
+    const fromKos = new ZonePortalWalkthroughTracker();
+    assert.equal(fromKos.update(PORTAL_WALKTHROUGH_DWELL_SEC, 'kos', 34.4, z, true), 'market');
+  }
+  // Pulang ke Kos dari Pasar: trotoar utara, tengah jalan, & trotoar selatan.
+  for (const z of [6.1, 11.0, 16.0]) {
+    const fromMarket = new ZonePortalWalkthroughTracker();
+    assert.equal(fromMarket.update(PORTAL_WALKTHROUGH_DWELL_SEC, 'market', -21.75, z, true), 'kos');
+  }
+});
+
 test('pita portal sempit & semua titik spawn aman di luar pita portal pulang (anti mental balik)', () => {
   const spawns: ReadonlyArray<{ zone: ActiveZoneId; x: number; z: number }> = [
     { zone: 'kos', x: -10.2, z: 4.4 }, // pulang dari Lahan Kiri (gang samping)

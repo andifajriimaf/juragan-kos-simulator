@@ -34,14 +34,15 @@ export const ZONE_PORTAL_BOXES: readonly ZonePortalBox[] = [
     maxZ: -4.55,
   },
   {
-    // Trotoar ujung kanan jalan Kos → Pasar RT 04 (pita tipis di batas peta).
+    // Ambang gapura ujung kanan jalan Kos → Pasar RT 04: pita tipis selebar penuh mulut
+    // gapura (trotoar kos, jalan, & trotoar seberang) supaya bisa masuk dari kanan/kiri.
     id: 'kos_to_market',
     fromZone: 'kos',
     toZone: 'market',
     minX: 34.25,
     maxX: 34.9,
-    minZ: 6.2,
-    maxZ: 7.9,
+    minZ: 6.15,
+    maxZ: 17.9,
   },
   {
     // Pita tipis tepat di dalam gapura "KOSKITA →" Lahan Kiri.
@@ -54,14 +55,15 @@ export const ZONE_PORTAL_BOXES: readonly ZonePortalBox[] = [
     maxZ: 10.6,
   },
   {
-    // Pita tipis tepat di dalam gapura barat Pasar ("← PULANG KE KOSKITA").
+    // Pita tipis di ambang gapura barat Pasar ("← PULANG KE KOSKITA") selebar penuh mulut
+    // gapura: trotoar utara, jalan, & trotoar selatan semuanya bisa dipakai pulang.
     id: 'market_to_kos',
     fromZone: 'market',
     toZone: 'kos',
     minX: -22.25,
     maxX: -21.25,
     minZ: 4.45,
-    maxZ: 7.8,
+    maxZ: 17.6,
   },
   {
     // Gapura barat jalan Lahan Kiri (← PASAR) menuju gang kecil Pasar RT 04.
