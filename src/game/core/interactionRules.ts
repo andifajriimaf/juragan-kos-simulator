@@ -5,7 +5,6 @@ import type { GameState, InteractableInfo } from '../../types';
 import { WALK_AREA } from '../../world/walkArea.ts';
 import { isPlayerOnFishingPier } from '../sideZone/gardenAnimState.ts';
 import { roomAcNeedsRepair } from './roomAcState.ts';
-import { isInsideOwnerRoomBounds } from './ownerRoom.ts';
 
 export interface InteractionProbe {
   player: { x: number; y: number; z: number };
@@ -56,11 +55,6 @@ export function isInteractionSkipped(
 
   if (info.kind === 'adjacent_lot_sale' && Boolean(state.upgrades.lahan_baru)) return true;
   if (info.kind === 'placed_plant' && probe.carryingPlant) return true;
-
-  if (info.kind === 'owner_room_entry') return isInsideOwnerRoomBounds(p.x, p.z);
-  if (info.kind === 'owner_room_exit' || info.kind === 'owner_room_bed') {
-    return !isInsideOwnerRoomBounds(p.x, p.z);
-  }
 
   // Saat Juragan di dalam kamar (di balik dinding depan), objek luar (sapu halaman,
   // bangku, galon, warga luar, dll.) tidak boleh mencuri fokus lewat dinding.
