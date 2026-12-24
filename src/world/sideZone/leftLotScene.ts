@@ -805,10 +805,16 @@ export class LeftLotZone {
       this.scene.add(glow);
     }
 
-    // Lampu taman pendek di sisi jalan masuk kebun (rapi, cozy)
+    // Lampu taman pendek di sisi jalan masuk kebun & bahu utara jalan kerikil (di luar badan jalan z = 5.0..10.6)
     const gardenPostMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2e, roughness: 0.86, map: makeWoodTexture('#7a4a26', '#553018') });
     const gardenLampCapMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 });
-    for (const [lx, lz] of [[-3.35, 2.6], [3.35, 2.6], [-3.35, 9.2], [3.35, 9.2]] as const) {
+    const gardenLampSpots: readonly (readonly [number, number])[] = [
+      [-3.35, 2.6],
+      [3.35, 2.6],
+      [-3.35, 10.9],
+      [3.35, 10.9],
+    ];
+    for (const [lx, lz] of gardenLampSpots) {
       this.addBox(0.1, 1.1, 0.1, lx, 0.55, lz, gardenPostMat, this.scene, true, true);
       this.addBox(0.2, 0.16, 0.2, lx, 1.16, lz, this.lampBulbMat, this.scene, false, false);
       this.addBox(0.28, 0.06, 0.28, lx, 1.28, lz, gardenLampCapMat, this.scene, false, false);
