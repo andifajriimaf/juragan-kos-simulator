@@ -5,6 +5,7 @@ import type { GameState } from '../types';
 import type { StoryChapter } from './story.ts';
 import { ensureStoryProgress, makeChapter } from './story.ts';
 import { roomEssentialsCount } from '../game/progressionRules.ts';
+import { hasAnyRenovationPurchase, hasFurniturePurchaseOrPaint } from '../game/core/shopPurchaseProgress.ts';
 
 /** Kamar Blok A pada satu lantai. */
 function blockARooms(st: GameState, floor: 1 | 2): GameState['rooms'] {
@@ -37,14 +38,9 @@ function premiumCount(st: GameState): number {
   );
 }
 
-/** Renovasi apa pun dianggap sah: upgrade, cat luar, tema fasad, atau tanaman hias (stok/terpasang) */
+/** Renovasi apa pun dianggap sah: upgrade, cat luar, tema fasad, atau tanaman hias (stok/kiriman/terpasang) */
 function hasAnyRenovation(st: GameState): boolean {
-  if (Object.values(st.upgrades).some(Boolean)) return true;
-  if (st.exteriorPaint && st.exteriorPaint !== 'default') return true;
-  if (st.kosTheme && st.kosTheme !== 'klasik') return true;
-  if ((st.plantStock?.bonsai ?? 0) + (st.plantStock?.maple ?? 0) > 0) return true;
-  if ((st.customPlants?.length ?? 0) > 0) return true;
-  return false;
+  return hasAnyRenovationPurchase(st);
 }
 
 export const CORE_LEVELS: StoryChapter[] = [
@@ -98,22 +94,9 @@ export const CORE_LEVELS: StoryChapter[] = [
       },
       {
         id: 'l1_upgrade',
-        label: 'Beli & pasang min. 1 furnitur atau cat kamar (HP → Toko Online → Furnitur / Dekor & Cat)',
-        progressText: (st) => {
-          const totalFurn = st.rooms.reduce(
-            (sum, r) => sum + Object.values(r.furniture).filter(Boolean).length,
-            0
-          );
-          const ok = totalFurn >= 2 || st.rooms.some((r) => r.wallPaint !== 'krem');
-          return ok ? '1/1' : '0/1';
-        },
-        isDone: (st) => {
-          const totalFurn = st.rooms.reduce(
-            (sum, r) => sum + Object.values(r.furniture).filter(Boolean).length,
-            0
-          );
-          return totalFurn >= 2 || st.rooms.some((r) => r.wallPaint !== 'krem');
-        },
+        label: 'Beli min. 1 furnitur atau cat kamar (HP → Toko Online / Pasar RT 04 → Furnitur / Dekor & Cat)',
+        progressText: (st) => (hasFurniturePurchaseOrPaint(st) ? '1/1' : '0/1'),
+        isDone: (st) => hasFurniturePurchaseOrPaint(st),
       },
     ],
   }),
@@ -174,14 +157,14 @@ export const CORE_LEVELS: StoryChapter[] = [
     missions: [
       {
         id: 'l3_full_f1',
-        label: 'Isi seluruh 3 kamar Lantai 1 Blok A (belikan kasur di HP → Toko Online → Furnitur)',
+        label: 'Isi seluruh 3 kamar Lantai 1 Blok A (belikan kasur di HP → Toko Online / Pasar RT 04 → Furnitur)',
         progressText: (st) => `${Math.min(3, filledRooms(st, 1))}/3`,
         isDone: (st) => filledRooms(st, 1) >= 3,
       },
       {
         id: 'l3_renovate',
         label:
-          'Beli 1 Upgrade / Renovasi apa saja (Cat luar, Taman, Fasad, WiFi, Rak Sepatu, Tema Kos, atau Tanaman Hias di HP → Renovasi)',
+          'Beli 1 Upgrade / Renovasi apa saja (Cat luar, Taman, Fasad, WiFi, Rak Sepatu, Tema Kos, atau Tanaman Hias di HP → Renovasi / Pasar RT 04)',
         progressText: (st) => (hasAnyRenovation(st) ? '1/1' : '0/1'),
         isDone: (st) => hasAnyRenovation(st),
       },
@@ -233,7 +216,7 @@ export const CORE_LEVELS: StoryChapter[] = [
       },
       {
         id: 'l5_pet',
-        label: 'Adopsi 1 peliharaan kos (Kucing / Anjing Pug) di HP → Toko Online → Peliharaan',
+        label: 'Adopsi 1 peliharaan kos (Kucing / Anjing Pug) di HP → Toko Online atau Pasar RT 04 → Peliharaan',
         progressText: (st) => (st.hasPetCat || st.hasPetDog ? '1/1' : '0/1'),
         isDone: (st) => Boolean(st.hasPetCat || st.hasPetDog),
       },

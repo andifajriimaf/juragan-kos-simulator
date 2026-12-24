@@ -412,8 +412,9 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
           <h4>Panduan Toko Online</h4>
           <ul class="phone-guide-list">
             <li><b>1. Pilih Kamar:</b> Pilih kamar lewat menu dropdown di atas (kamar kosong butuh Kasur dulu biar bisa dihuni).</li>
-            <li><b>2. Beli &amp; Langsung Pasang:</b> Ketuk tombol harga — barang otomatis terpasang di kamar terpilih!</li>
-            <li><b>3. Renovasi &amp; Staf:</b> Sekarang punya aplikasi sendiri di Beranda HP Juragan supaya lebih lega.</li>
+            <li><b>2. Pesan / Beli:</b> Pesan di Toko Online (+15% ongkir, tiba besok pagi) atau beli langsung tanpa ongkir di Pasar RT 04 — barang masuk stok gudang.</li>
+            <li><b>3. Pasang ke Kamar:</b> Ketuk tombol <b>Pasang</b> di kartu barang untuk kamar terpilih, atau lewat HP → Kamar Kos.</li>
+            <li><b>4. Renovasi &amp; Staf:</b> Sekarang punya aplikasi sendiri di Beranda HP Juragan supaya lebih lega.</li>
           </ul>
           <button type="button" class="phone-guide-btn" id="btn-dismiss-shop-guide">Tutup Panduan</button>
         </div>

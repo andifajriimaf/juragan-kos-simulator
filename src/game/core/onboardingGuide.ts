@@ -135,7 +135,7 @@ export function firstTenantTutorialCard(
       step: 'Panduan Penghuni Pertama (1/2)',
       title: 'Siapkan kamar & sambut calon penghuni',
       desc:
-        'Calon anak kos sudah menunggu di gerbang depan (datang jam 08.00–20.00). Lengkapi dulu 1 furnitur kamar (HP → Toko Online → Furnitur), lalu dekati & ketuk dia untuk wawancara singkat.',
+        'Calon anak kos sudah menunggu di gerbang depan (datang jam 08.00–20.00). Lengkapi dulu 1 furnitur kamar (HP → Toko Online atau Pasar RT 04 → Furnitur), lalu dekati & ketuk dia untuk wawancara singkat.',
       actionLabel: 'Siap!',
     };
   }

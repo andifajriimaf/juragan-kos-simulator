@@ -10,6 +10,7 @@ import { TRAIT_LABELS } from './traits.ts';
 import { CHARACTER_ARCS } from './arcs.ts';
 import { CORE_LEVELS, EXPANSION_LEVELS } from './coreLevels.ts';
 import { withChapterRewardFloor } from '../game/core/chapterDifficulty.ts';
+import { countYardDecorAndPlants } from '../game/core/shopPurchaseProgress.ts';
 
 export interface StoryMission {
   id: string;
@@ -141,11 +142,10 @@ function addFacilityMissions(level: number, objective: string, lower: string, ou
   const decorMatch = objective.match(/(\d+)\s+dekor/i);
   const decorCount = decorMatch ? Number(decorMatch[1]) : lower.includes('dekor halaman') ? 1 : 0;
   if (decorCount > 0) {
-    const getDecor = (st: GameState) =>
-      Object.values(st.yardDecor ?? {}).filter(Boolean).length + (st.customPlants?.length ?? 0);
+    const getDecor = (st: GameState) => countYardDecorAndPlants(st);
     out.push({
       id: `l${level}_decor`,
-      label: `Pasang minimal ${decorCount} dekor/tanaman halaman (HP → Toko Online → Dekor & Cat)`,
+      label: `Beli/pasang minimal ${decorCount} dekor/tanaman halaman (HP → Toko Online / Pasar RT 04 → Dekor & Cat)`,
       progressText: (st) => `${Math.min(decorCount, getDecor(st))}/${decorCount}`,
       isDone: (st) => getDecor(st) >= decorCount,
     });
@@ -156,7 +156,7 @@ function addFacilityMissions(level: number, objective: string, lower: string, ou
       Boolean(st.bannerInstalled || (st.exteriorPaint && st.exteriorPaint !== 'default') || st.upgrades.fasad_mewah);
     out.push({
       id: `l${level}_facade`,
-      label: 'Rapikan fasad depan (pasang spanduk pagar / cat luar / Fasad Mewah di HP → Renovasi → Cat & Fasad)',
+      label: 'Rapikan fasad depan (pasang spanduk pagar / cat luar / Fasad Mewah di HP → Renovasi atau Pasar RT 04 → Cat & Fasad)',
       progressText: (st) => (isDone(st) ? '1/1' : '0/1'),
       isDone,
     });
