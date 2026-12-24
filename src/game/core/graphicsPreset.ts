@@ -6,6 +6,50 @@ export type GraphicsPresetId = 'hemat' | 'standar' | 'tinggi';
 
 export const GRAPHICS_PRESET_ORDER: readonly GraphicsPresetId[] = ['hemat', 'standar', 'tinggi'];
 
+/**
+ * Batas pixel ratio statis per kelas perangkat & preset (tidak pernah diturunkan dinamis saat frame drop).
+ * Android kelas menengah/bawah (mis. Redmi Pad SE, Adreno 610) memakai cap hemat; iOS/iPadOS & desktop
+ * tetap tajam 1,5–2,0× supaya layar Retina tidak tampak buram.
+ */
+export const ANDROID_PIXEL_RATIO_CAP: Readonly<Record<GraphicsPresetId, number>> = {
+  hemat: 1.0,
+  standar: 1.25,
+  tinggi: 1.5,
+};
+export const MOBILE_PIXEL_RATIO_CAP: Readonly<Record<GraphicsPresetId, number>> = {
+  hemat: 1.0,
+  standar: 1.5,
+  tinggi: 2.0,
+};
+export const DESKTOP_PIXEL_RATIO_CAP = 1.5;
+
+/** Batas pixel ratio efektif untuk kelas perangkat & preset. */
+export function resolvePixelRatioCap(
+  preset: GraphicsPresetId,
+  isMobile: boolean,
+  isAndroid: boolean
+): number {
+  if (!isMobile) return DESKTOP_PIXEL_RATIO_CAP;
+  return isAndroid ? ANDROID_PIXEL_RATIO_CAP[preset] : MOBILE_PIXEL_RATIO_CAP[preset];
+}
+
+/** Budget tekstur prosedural per kelas perangkat (anisotropi, skala kanvas, batas dimensi). */
+export interface TextureBudget {
+  readonly anisotropyCap: number;
+  readonly qualityScale: number;
+  readonly maxSize: number;
+}
+
+export const DESKTOP_TEXTURE_BUDGET: TextureBudget = { anisotropyCap: 8, qualityScale: 1.5, maxSize: 768 };
+export const MOBILE_TEXTURE_BUDGET: TextureBudget = { anisotropyCap: 4, qualityScale: 1, maxSize: 512 };
+export const ANDROID_TEXTURE_BUDGET: TextureBudget = { anisotropyCap: 2, qualityScale: 1, maxSize: 256 };
+
+/** Budget tekstur efektif: desktop paling tajam, iOS/iPad menengah, Android low-end paling hemat. */
+export function resolveTextureBudget(isMobile: boolean, isAndroid: boolean): TextureBudget {
+  if (!isMobile) return DESKTOP_TEXTURE_BUDGET;
+  return isAndroid ? ANDROID_TEXTURE_BUDGET : MOBILE_TEXTURE_BUDGET;
+}
+
 export interface GraphicsPresetConfig {
   readonly id: GraphicsPresetId;
   readonly label: string;
@@ -24,6 +68,8 @@ export interface GraphicsPresetConfig {
   readonly cameraFar: number;
   /** Post-processing hanya aktif di desktop pada preset Tinggi. */
   readonly postProcessDesktop: boolean;
+  /** Post-processing aktif di HP/iPadOS modern (bukan Android low-end) pada preset ini. */
+  readonly postProcessMobile: boolean;
   /** Refresh berkala PMREM environment map saat fase langit berubah. */
   readonly envRefreshEnabled: boolean;
   /** Batas FPS bawaan preset ini (dipakai saat pemain memilih "Otomatis"). */
@@ -32,6 +78,21 @@ export interface GraphicsPresetConfig {
   readonly tenantAnimNearDist: number;
   /** Ambang jarak (meter) animasi penghuni seperempat laju. */
   readonly tenantAnimMidDist: number;
+}
+
+/**
+ * Post-processing (bloom tipis, grade, FXAA, temporal AA) hanya untuk perangkat yang sanggup:
+ * desktop preset Tinggi, & HP/iPadOS (non-Android) preset Standar/Tinggi.
+ */
+export function resolvePostProcessEnabled(
+  preset: GraphicsPresetId,
+  isMobile: boolean,
+  isAndroid: boolean
+): boolean {
+  const cfg = GRAPHICS_PRESETS[preset];
+  if (!isMobile) return cfg.postProcessDesktop;
+  if (isAndroid) return false;
+  return cfg.postProcessMobile;
 }
 
 export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, GraphicsPresetConfig>> = {
@@ -48,6 +109,7 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, GraphicsPresetC
     roomCullDistSq: 121,
     cameraFar: 145,
     postProcessDesktop: false,
+    postProcessMobile: false,
     envRefreshEnabled: false,
     targetFps: 30,
     tenantAnimNearDist: 8,
@@ -66,6 +128,7 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, GraphicsPresetC
     roomCullDistSq: 196,
     cameraFar: 185,
     postProcessDesktop: false,
+    postProcessMobile: true,
     envRefreshEnabled: true,
     targetFps: 45,
     tenantAnimNearDist: 11,
@@ -75,7 +138,7 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, GraphicsPresetC
     id: 'tinggi',
     label: 'Tinggi',
     shortLabel: 'Tinggi',
-    desc: 'Kualitas maksimal: bayangan tajam 2048px, lalu lintas & partikel penuh, & jarak pandang jauh.',
+    desc: 'Kualitas maksimal: bayangan tajam 2048px (1024px di HP), lalu lintas & partikel penuh, & jarak pandang jauh.',
     shadowsEnabled: true,
     shadowMapSize: 2048,
     maxStreetWalkers: 99,
@@ -84,6 +147,7 @@ export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, GraphicsPresetC
     roomCullDistSq: 400,
     cameraFar: 220,
     postProcessDesktop: true,
+    postProcessMobile: true,
     envRefreshEnabled: true,
     targetFps: 60,
     tenantAnimNearDist: 14,

@@ -372,6 +372,9 @@ import {
   defaultGraphicsPresetForDevice,
   GRAPHICS_PRESETS,
   parseGraphicsPreset,
+  resolvePixelRatioCap,
+  resolvePostProcessEnabled,
+  resolveTextureBudget,
   type GraphicsPresetId,
 } from './game/core/graphicsPreset';
 import {
@@ -527,6 +530,8 @@ class JuraganKosGame {
   private readonly _rayTargets: THREE.Object3D[] = [];
   private graphicsLite = false;
   private graphicsPreset: GraphicsPresetId = 'standar';
+  /** Preset pilihan pemain — tidak ikut tertimpa mode hemat baterai / auto-drop sesi. */
+  private preferredGraphicsPreset: GraphicsPresetId = 'standar';
   /** Batas FPS pilihan pemain (OPT-61). `auto` mengikuti preset grafis. */
   private fpsCap: FpsCap = 'auto';
   /** Mode hemat baterai (OPT-62): memaksa 30 FPS & preset Hemat. */
@@ -801,11 +806,14 @@ class JuraganKosGame {
     }
   );
 
-  private calcPixelRatio(w: number, h: number): number {
-    if (!this.isMobileDevice) return Math.min(window.devicePixelRatio, 1.5);
-    // Crisp, anti-aliased graphics on iOS & Android (never pixelated) with lower GPU thermal load
-    const isLargeTablet = w * h >= 700_000;
-    return Math.min(window.devicePixelRatio, isLargeTablet ? 1.25 : 1.35);
+  /**
+   * Batas pixel ratio statis per kelas perangkat & preset — TIDAK pernah diturunkan dinamis saat frame drop.
+   * Android kelas menengah/bawah (mis. Redmi Pad SE 1920×1200, Adreno 610) memakai cap lebih hemat;
+   * iOS/iPadOS & desktop tetap tajam 1,5–2,0× supaya layar Retina tidak buram.
+   */
+  private calcPixelRatio(): number {
+    const cap = resolvePixelRatioCap(this.graphicsPreset, this.isMobileDevice, this.isAndroidDevice);
+    return Math.min(window.devicePixelRatio || 1, cap);
   }
 
   private initRenderer(): void {
@@ -814,12 +822,14 @@ class JuraganKosGame {
       window.matchMedia?.('(pointer: coarse)').matches ||
       /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
     this.isAndroidDevice = /Android/i.test(navigator.userAgent);
+    // Android low-end: MSAA dimatikan (mahal di GPU tile seperti Adreno 610) & low-power untuk
+    // menekan panas; iOS/iPadOS & desktop tetap MSAA agar tepi objek tidak bergerigi.
     this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: !this.isAndroidDevice,
       powerPreference: this.isMobileDevice ? 'low-power' : 'high-performance',
     });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.basePixelRatio = this.calcPixelRatio(window.innerWidth, window.innerHeight);
+    this.basePixelRatio = this.calcPixelRatio();
     this.renderer.setPixelRatio(this.basePixelRatio);
     // Soft real-time sun shadows (PCF = soft penumbra; PCFSoftShadowMap sudah tidak didukung di three 0.187).
     // The shadow map is only re-rendered when the sun moves or the layout changes (autoUpdate=false),
@@ -875,13 +885,13 @@ class JuraganKosGame {
       220
     );
 
-    // Desktop boleh anisotropi 8 (tekstur tajam saat dilihat miring); HP dibatasi 2 demi VRAM & suhu.
+    // Budget tekstur prosedural per kelas perangkat: desktop 1,5× (cap 768px), iOS/iPad 1× (cap 512px),
+    // Android low-end 1× (cap 256px) — anisotropi & ketajaman ikut kelasnya.
+    const texBudget = resolveTextureBudget(this.isMobileDevice, this.isAndroidDevice);
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
-    setTextureMaxAnisotropy(this.isMobileDevice ? Math.min(2, maxAniso) : maxAniso);
-    // Desktop: tekstur prosedural digambar 1.5× (cap 768px) supaya tajam saat kamera dekat.
-    // HP/iOS (RAM 3–4 GB): skala 1× dengan batas maksimum 256px agar VRAM hemat tanpa menurunkan pixelRatio.
-    setTextureQualityScale(this.isMobileDevice ? 1 : 1.5);
-    setMaxProceduralTextureSize(this.isMobileDevice ? 256 : 768);
+    setTextureMaxAnisotropy(Math.min(texBudget.anisotropyCap, maxAniso));
+    setTextureQualityScale(texBudget.qualityScale);
+    setMaxProceduralTextureSize(texBudget.maxSize);
     this.world = new KosWorld();
     this.world.onTenantPetWarmMoment = (roomIndex, petKind) => {
       const room = this.state.rooms[roomIndex];
@@ -910,7 +920,8 @@ class JuraganKosGame {
       savedGfx = null;
     }
     const defaultPreset = defaultGraphicsPresetForDevice(this.isAndroidDevice, this.isMobileDevice);
-    this.graphicsPreset = parseGraphicsPreset(savedGfx, defaultPreset);
+    this.preferredGraphicsPreset = parseGraphicsPreset(savedGfx, defaultPreset);
+    this.graphicsPreset = this.preferredGraphicsPreset;
     this.fpsCap = getFpsCap(localStorage);
     this.batterySaver = getBatterySaver(localStorage);
     try {
@@ -921,7 +932,8 @@ class JuraganKosGame {
     if (this.batterySaver) this.graphicsPreset = 'hemat';
     this.graphicsLite = this.graphicsPreset === 'hemat';
     this.proceduralEnv.setMaxCachedPhases(this.graphicsLite ? 2 : this.isMobileDevice ? 3 : 6);
-    this.applyGraphicsPreset(this.graphicsPreset, false);
+    // Mode hemat baterai hanya override sesi — preset pilihan pemain di localStorage tidak ditimpa.
+    this.applyGraphicsPreset(this.graphicsPreset, false, !this.batterySaver);
     // Sebelum PMREM selesai dibangun, clamp metalness tinggi agar material logam tidak sempat gelap.
     syncSceneMetalnessFallback(this.world.scene);
     // Procedural HDRI Sky Environment Map via PMREMGenerator (deferred after first frame so boot loader stays smooth).
@@ -983,12 +995,11 @@ class JuraganKosGame {
     }
   }
 
-  /** Render satu frame lewat post-processing (desktop preset Tinggi) atau langsung (HP & preset Hemat/Standar). */
+  /** Render satu frame lewat post-processing (desktop / HP modern sesuai preset) atau langsung. */
   private renderScene(): void {
     if (
       this.activeZone === 'kos' &&
-      GRAPHICS_PRESETS[this.graphicsPreset].postProcessDesktop &&
-      !this.isMobileDevice &&
+      resolvePostProcessEnabled(this.graphicsPreset, this.isMobileDevice, this.isAndroidDevice) &&
       !this.postProcessDisabled
     ) {
       if (!this.postProcess) {
@@ -1089,7 +1100,7 @@ class JuraganKosGame {
         document.body.style.top = '';
         document.body.style.left = '';
       }
-      const nextDpr = (this.basePixelRatio = this.calcPixelRatio(w, h));
+      const nextDpr = (this.basePixelRatio = this.calcPixelRatio());
       if (w !== lastViewportW || h !== lastViewportH || Math.abs(nextDpr - lastAppliedDpr) > 0.001) {
         lastViewportW = w;
         lastViewportH = h;
@@ -3619,15 +3630,18 @@ class JuraganKosGame {
 
   private settingsTab: SettingsTab = 'audio';
 
-  private applyGraphicsPreset(preset: GraphicsPresetId, showToast = false) {
+  private applyGraphicsPreset(preset: GraphicsPresetId, showToast = false, persist = true) {
     const cfg = GRAPHICS_PRESETS[preset];
     const lite = preset === 'hemat';
     this.graphicsPreset = preset;
     this.graphicsLite = lite;
-    try {
-      localStorage.setItem(GFX_PRESET_KEY, preset);
-    } catch {
-      // ignore storage errors
+    if (persist) {
+      this.preferredGraphicsPreset = preset;
+      try {
+        localStorage.setItem(GFX_PRESET_KEY, preset);
+      } catch {
+        // ignore storage errors
+      }
     }
     this.renderer.shadowMap.enabled = cfg.shadowsEnabled;
     if (cfg.shadowsEnabled) {
@@ -3638,8 +3652,17 @@ class JuraganKosGame {
       this.camera.far = cfg.cameraFar;
       this.camera.updateProjectionMatrix();
     }
-    // Non-Tinggi: buang composer post-processing supaya GPU tidak menanggung pass tambahan.
-    if (!cfg.postProcessDesktop && this.postProcess) {
+    // Pixel ratio statis mengikuti preset & kelas perangkat (iOS preset Tinggi boleh 2,0×).
+    const nextDpr = this.calcPixelRatio();
+    if (Math.abs(nextDpr - this.renderer.getPixelRatio()) > 0.001) {
+      this.basePixelRatio = nextDpr;
+      this.renderer.setPixelRatio(nextDpr);
+      const size = this.renderer.getSize(new THREE.Vector2());
+      this.postProcess?.resize(size.x, size.y, nextDpr);
+      this.aaResetPending = true;
+    }
+    // Post-processing hanya untuk perangkat yang sanggup; selain itu composer dibuang.
+    if (!resolvePostProcessEnabled(preset, this.isMobileDevice, this.isAndroidDevice) && this.postProcess) {
       this.postProcess.dispose();
       this.postProcess = null;
       // Matikan jitter subpiksel temporal AA agar proyeksi kamera kembali normal.
@@ -3705,7 +3728,10 @@ class JuraganKosGame {
         this.batterySaver = !this.batterySaver;
         setBatterySaver(localStorage, this.batterySaver);
         if (this.batterySaver) {
-          this.applyGraphicsPreset('hemat', false);
+          // Override sesi saja: preset pilihan pemain tetap tersimpan untuk dikembalikan nanti.
+          this.applyGraphicsPreset('hemat', false, false);
+        } else {
+          this.applyGraphicsPreset(this.preferredGraphicsPreset, false, false);
         }
         this.toast(
           this.batterySaver
@@ -6382,7 +6408,8 @@ class JuraganKosGame {
       else this.slowFrameAcc = Math.max(0, this.slowFrameAcc - dt * 0.6);
       if (!this.autoPresetDropped && this.slowFrameAcc > 4 && this.graphicsPreset !== 'hemat') {
         this.autoPresetDropped = true;
-        this.applyGraphicsPreset('hemat', false);
+        // Hanya sesi ini — jangan timpa preset pilihan pemain yang tersimpan.
+        this.applyGraphicsPreset('hemat', false, false);
         this.toast('Grafis diturunkan otomatis ke Hemat biar lancar. Bisa diubah di Pause → Pengaturan.', 'warn');
       }
     }
