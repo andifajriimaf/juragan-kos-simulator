@@ -1014,7 +1014,11 @@ export interface InteractableInfo {
     | 'left_lot_garden_plot'
     | 'left_lot_fishing_spot'
     | 'left_lot_shipping_bin'
-    | 'left_lot_expansion_plot';
+    | 'left_lot_expansion_plot'
+    | 'owner_room_entry'
+    | 'owner_room_exit'
+    | 'owner_room_bed'
+    | 'owner_room_desk';
   label: string;
   roomIndex?: number;
   trashId?: string;

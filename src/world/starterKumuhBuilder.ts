@@ -317,9 +317,9 @@ export function buildStarterKumuhDetailsGroup(host: StarterKumuhBuilderHost): vo
     false,
     false
   );
-  // Wall water faucet on far-left veranda wall
-  host.addBox(0.04, 0.62, 0.04, -5.58, 0.45, -3.36, host.mat(0x64748b, 0.55), host.starterRenovatedGroup, false, false);
-  host.addBox(0.04, 0.04, 0.15, -5.58, 0.74, -3.28, host.mat(0x334155, 0.4), host.starterRenovatedGroup, false, false);
+  // Wall water faucet on far-left veranda wall (di kiri kusen pintu Rumah Juragan)
+  host.addBox(0.04, 0.62, 0.04, -5.92, 0.45, -3.36, host.mat(0x64748b, 0.55), host.starterRenovatedGroup, false, false);
+  host.addBox(0.04, 0.04, 0.15, -5.92, 0.74, -3.28, host.mat(0x334155, 0.4), host.starterRenovatedGroup, false, false);
   host.starterRenovatedGroup.visible = false;
   host.scene.add(host.starterRenovatedGroup);
 }

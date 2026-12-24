@@ -60,7 +60,12 @@ function isPetKind(kind: InteractableInfo['kind']): boolean {
 }
 
 function isDoorKind(kind: InteractableInfo['kind']): boolean {
-  return kind === 'door' || kind === 'bath_door';
+  return (
+    kind === 'door' ||
+    kind === 'bath_door' ||
+    kind === 'owner_room_entry' ||
+    kind === 'owner_room_exit'
+  );
 }
 
 /** Jangkauan interaksi (meter) untuk satu jenis objek pada mode kamera saat ini. */
