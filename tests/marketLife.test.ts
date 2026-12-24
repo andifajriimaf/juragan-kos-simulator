@@ -180,6 +180,6 @@ test('kendaraan pasar memakai aturan kendaraan jalan KosKita: klakson, rem, zebr
   const playerAudio = readFileSync(resolve('src/ui/playerAudioEnergy.ts'), 'utf8');
   assert.match(main, /this\.marketZone\.isVehicleNearRoadCrossing\(x, z\)/);
   assert.match(main, /this\.marketZone\.getNearestRoadVehicleKind\(x, z\)/);
-  assert.match(main, /this\.marketZone\.getPassingVehicleSound\(px, pz\)/);
+  assert.match(main, /(?:self|this)\.marketZone\.getPassingVehicleSound\(px, pz\)/);
   assert.match(playerAudio, /host\.getPassingVehicleSound/);
 });
