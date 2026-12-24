@@ -18,6 +18,16 @@ export function ownerDoorTarget(): THREE.Mesh {
   return target;
 }
 
+function shadeFaces(geometry: THREE.BufferGeometry): void {
+  const normal = geometry.getAttribute('normal');
+  const colors = new Float32Array(normal.count * 3);
+  for (let i = 0; i < normal.count; i++) {
+    const light = 0.82 + 0.16 * normal.getY(i) + 0.07 * normal.getZ(i) - 0.05 * normal.getX(i);
+    colors.fill(light, i * 3, i * 3 + 3);
+  }
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+}
+
 export class OwnerRoomScene {
   readonly ownerRoomGroup = new THREE.Group();
   private readonly camera = new THREE.OrthographicCamera(-4, 4, 3, -3, 0.1, 40);
@@ -26,7 +36,7 @@ export class OwnerRoomScene {
   private readonly fan = new THREE.Group();
   private readonly door = new THREE.Group();
   private readonly cube = new THREE.BoxGeometry();
-  private readonly materials = new Map<number, THREE.MeshStandardMaterial>();
+  private readonly materials = new Map<number, THREE.MeshBasicMaterial>();
   private readonly background = new THREE.Color(0x473330);
   private readonly hidden: THREE.Object3D[] = [];
   private previousBackground: THREE.Scene['background'] = null;
@@ -53,9 +63,8 @@ export class OwnerRoomScene {
     const group = this.ownerRoomGroup;
     group.name = 'ownerRoomGroup';
     group.visible = false;
-    const sun = new THREE.DirectionalLight(0xffe2bc, 2.1);
-    sun.position.set(-3, 6, 4);
-    group.add(new THREE.HemisphereLight(0xfff5de, 0xe4b997, 1.75), sun);
+    // Bake face shading so this static room doesn't need new light or PBR shader variants.
+    shadeFaces(this.cube);
     group.add(this.bed, this.desk, this.fan, this.door);
     this.camera.position.set(0, 6.6, 10);
     this.camera.lookAt(0, 0.95, 0);
@@ -78,10 +87,10 @@ export class OwnerRoomScene {
     this.panel.addEventListener('click', this.onClick, { signal });
   }
 
-  private material(color: number): THREE.MeshStandardMaterial {
+  private material(color: number): THREE.MeshBasicMaterial {
     let material = this.materials.get(color);
     if (!material) {
-      material = new THREE.MeshStandardMaterial({ color, roughness: 0.78, fog: false });
+      material = new THREE.MeshBasicMaterial({ color, vertexColors: true, fog: false, toneMapped: false });
       this.materials.set(color, material);
     }
     return material;
@@ -145,7 +154,9 @@ export class OwnerRoomScene {
     this.fan.position.set(2.25, 0, 0.68);
     this.box(this.fan, 0x446b62, 0.58, 0.09, 0.48, 0, 0.05, 0);
     this.box(this.fan, 0x74998b, 0.08, 1.08, 0.08, 0, 0.62, 0);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.035, 6, 32), this.material(0x446b62));
+    const rimGeometry = new THREE.TorusGeometry(0.43, 0.035, 6, 32);
+    shadeFaces(rimGeometry);
+    const rim = new THREE.Mesh(rimGeometry, this.material(0x446b62));
     rim.position.set(0, 1.24, 0.08);
     this.fan.add(rim);
     for (let i = 0; i < 3; i++) {

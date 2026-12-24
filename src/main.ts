@@ -467,6 +467,7 @@ class JuraganKosGame {
   private camera!: THREE.PerspectiveCamera;
   private world!: KosWorld;
   private ownerRoom?: OwnerRoomScene;
+  private ownerRoomFading = false;
   private controls!: PlayerControls;
   private raycaster = new THREE.Raycaster();
   private timer = new THREE.Timer();
@@ -4222,6 +4223,7 @@ class JuraganKosGame {
     if (!container) return;
     const entering = !this.ownerRoom?.active;
     this.zoneTransitioning = true;
+    this.ownerRoomFading = true;
     this.controls.setEnabled(false);
     this.controls.releasePointerLock();
     this.currentTarget = null;
@@ -4240,15 +4242,19 @@ class JuraganKosGame {
         );
         this.state.ownerRoom ??= normalizeOwnerRoom();
         this.ownerRoom.enter(this.state.ownerRoom.equippedItems);
+        this.ownerRoom.render(this.renderer, this.camera.aspect);
       } else {
         this.ownerRoom?.leave();
         this.controls.resetToYard();
+        this.controls.setEnabled(false);
+        this.renderer.render(this.world.scene, this.camera);
       }
       fade.classList.remove('visible');
       window.setTimeout(() => {
         if (this.disposed) return;
         fade.style.transitionDuration = '';
         this.zoneTransitioning = false;
+        this.ownerRoomFading = false;
         this.controls.setEnabled(!entering && !this.modalOpen);
       }, 150);
     }, 150);
@@ -4312,7 +4318,7 @@ class JuraganKosGame {
         this.isSleepingWalk = false;
         this.controls.resetToYard();
         this.advanceToNextDay();
-        if (labelEl) labelEl.textContent = `☀️ Selamat Pagi · Hari ${this.state.day}`;
+        if (labelEl) labelEl.textContent = '☀️ Selamat Pagi';
         sfx.playBell();
         if (fadeEl) {
           window.setTimeout(() => {
@@ -6342,6 +6348,10 @@ class JuraganKosGame {
     if (this.ownerRoom?.active) {
       this.timer.update(now);
       this.ownerRoom.render(this.renderer, this.camera.aspect);
+      return;
+    }
+    if (this.ownerRoomFading) {
+      this.timer.update(now);
       return;
     }
     const isPaused = this.started && !this.elPauseOverlay.classList.contains('hidden');
