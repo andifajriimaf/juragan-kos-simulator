@@ -1,6 +1,5 @@
-// Interaksi meja di Rumah Juragan: membuka "Buku Catatan Juragan" — catatan
-// hangat berisi ringkasan rumah kita (nama kos, hari, kamar terisi, rating).
-// Murni UI: membaca state & membuka modal, tanpa mengubah data permainan.
+// Interaksi di Rumah Juragan: meja (Buku Catatan Juragan) & saklar lampu rumah
+// (mirip saklar lampu kamar kos: sekali tekan langsung nyala/mati).
 
 import type { GameState } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
@@ -11,6 +10,19 @@ export interface OwnerRoomDeskHost {
   currentState(): GameState;
   openModal(title: string, html: string): void;
   closeModal(): void;
+}
+
+/** Saklar lampu Rumah Juragan. */
+export interface OwnerRoomSwitchHost {
+  /** Balik status lampu rumah; mengembalikan status baru (true = menyala). */
+  toggleOwnerRoomLamp(): boolean;
+  toast(msg: string, variant?: 'ok' | 'warn' | 'danger'): void;
+}
+
+export function performOwnerRoomSwitchInteraction(host: OwnerRoomSwitchHost): void {
+  const on = host.toggleOwnerRoomLamp();
+  sfx.playSwitch(on);
+  host.toast(on ? '💡 Lampu rumah dinyalakan.' : '🌙 Lampu rumah dimatikan.');
 }
 
 export function performOwnerRoomDeskInteraction(host: OwnerRoomDeskHost): void {

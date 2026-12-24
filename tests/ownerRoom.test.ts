@@ -49,16 +49,18 @@ test('Rumah Juragan: batas interior, gerbang seberang jalan, & titik masuk/kelua
   assert.equal(isInsideOwnerRoomBounds(OWNER_ROOM_EXTERIOR_SPAWN.x, OWNER_ROOM_EXTERIOR_SPAWN.z), false);
 });
 
-test('Rumah Juragan: label interaksi mengikuti konteks (pintu, kasur, meja)', () => {
+test('Rumah Juragan: label interaksi ringkas (pintu, kasur, meja)', () => {
   const st = createInitialState();
-  assert.equal(resolveInteractionLabel({ id: 'owner_room_entry', kind: 'owner_room_entry', label: '' }, st), 'Masuk Rumah Juragan');
-  assert.equal(resolveInteractionLabel({ id: 'owner_room_exit', kind: 'owner_room_exit', label: '' }, st), 'Keluar Rumah Juragan');
+  assert.equal(resolveInteractionLabel({ id: 'owner_room_entry', kind: 'owner_room_entry', label: '' }, st), 'Masuk Rumah');
+  assert.equal(resolveInteractionLabel({ id: 'owner_room_exit', kind: 'owner_room_exit', label: '' }, st), 'Keluar Rumah');
   assert.equal(resolveInteractionLabel({ id: 'owner_room_desk', kind: 'owner_room_desk', label: '' }, st), 'Baca Buku Catatan Juragan');
+  assert.equal(resolveInteractionLabel({ id: 'owner_room_switch', kind: 'owner_room_switch', label: '' }, st), 'Saklar Lampu Rumah');
 
+  // Tombol kasur selalu ringkas "Tidur" (malam maupun siang).
   st.timeOfDay = 22;
-  assert.equal(resolveInteractionLabel({ id: 'bed', kind: 'owner_room_bed', label: '' }, st), 'Tidur di Kasur Rumah Juragan');
+  assert.equal(resolveInteractionLabel({ id: 'bed', kind: 'owner_room_bed', label: '' }, st), 'Tidur');
   st.timeOfDay = 10;
-  assert.equal(resolveInteractionLabel({ id: 'bed', kind: 'owner_room_bed', label: '' }, st), 'Kasur Rumah Juragan');
+  assert.equal(resolveInteractionLabel({ id: 'bed', kind: 'owner_room_bed', label: '' }, st), 'Tidur');
 });
 
 test('Rumah Juragan: aturan skip & alasan terkunci memakai batas interior', () => {
@@ -70,17 +72,21 @@ test('Rumah Juragan: aturan skip & alasan terkunci memakai batas interior', () =
   const exit = { id: 'owner_exit', kind: 'owner_room_exit' as const, label: '' };
   const bed = { id: 'owner_bed', kind: 'owner_room_bed' as const, label: '' };
   const desk = { id: 'owner_desk', kind: 'owner_room_desk' as const, label: '' };
+  const switchBtn = { id: 'owner_switch', kind: 'owner_room_switch' as const, label: '' };
 
   assert.equal(isInteractionSkipped(entry, st, outside), false);
   assert.equal(isInteractionSkipped(exit, st, outside), true);
   assert.equal(isInteractionSkipped(bed, st, outside), true);
   assert.equal(isInteractionSkipped(desk, st, outside), true);
+  assert.equal(isInteractionSkipped(switchBtn, st, outside), true);
   assert.equal(interactionUnavailableReason(exit, st, outside), 'Masuk ke Rumah Juragan dulu');
 
   assert.equal(isInteractionSkipped(entry, st, inside), true);
   assert.equal(isInteractionSkipped(exit, st, inside), false);
   assert.equal(isInteractionSkipped(bed, st, inside), false);
   assert.equal(isInteractionSkipped(desk, st, inside), false);
+  assert.equal(isInteractionSkipped(switchBtn, st, inside), false);
   assert.equal(interactionUnavailableReason(entry, st, inside), 'Sudah di dalam Rumah Juragan');
   assert.equal(interactionUnavailableReason(bed, st, inside), null);
+  assert.equal(interactionUnavailableReason(switchBtn, st, inside), null);
 });
