@@ -7,6 +7,7 @@
 // Murni tanpa DOM/Three.js; semua status dibaca dari state saat ini.
 
 import type { GameState } from '../../types.ts';
+import { hasFurniturePurchaseOrPaint } from './shopPurchaseProgress.ts';
 
 export const FIRST_SESSION_TARGET_MINUTES = 30;
 
@@ -43,15 +44,6 @@ export interface First30MinutesAudit {
   readonly key: string;
 }
 
-function totalFurnitureCount(state: GameState): number {
-  let count = 0;
-  for (const room of state.rooms ?? []) {
-    const owned = Object.values(room.furniture ?? {});
-    for (const ownedFlag of owned) if (ownedFlag) count += 1;
-  }
-  return count;
-}
-
 function hasFirstTenant(state: GameState): boolean {
   return (
     (state.tenantsServed ?? 0) > 0 ||
@@ -60,8 +52,7 @@ function hasFirstTenant(state: GameState): boolean {
 }
 
 function hasFirstFurniturePurchase(state: GameState): boolean {
-  if (totalFurnitureCount(state) >= 2) return true;
-  return (state.rooms ?? []).some((r) => r.wallPaint && r.wallPaint !== 'krem');
+  return hasFurniturePurchaseOrPaint(state);
 }
 
 /** B-11: evaluasi 7 tonggak pengalaman 30 menit pertama beserta langkah berikutnya. */
@@ -83,7 +74,7 @@ export function evaluateFirst30Minutes(state: GameState): First30MinutesAudit {
       id: 'furniture',
       icon: '🛋️',
       label: 'Beli furnitur pertama',
-      hint: 'Buka HP → Toko Online → Furnitur, lalu beli Kipas/Poster untuk Kamar 102.',
+      hint: 'Buka HP → Toko Online atau Pasar RT 04 → Furnitur, lalu beli Kipas/Poster untuk Kamar 102.',
       targetMinute: 6,
       done: hasFirstFurniturePurchase(state),
     },
