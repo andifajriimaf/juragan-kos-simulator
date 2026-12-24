@@ -1,12 +1,22 @@
 // Detail dekorasi lingkungan kos (Batch 6.1.7): kotak surat di tiang gerbang &
-// pot tanaman hias di sudut pagar halaman. Tanpa collider, tanpa cast shadow
-// berlebih, geometri/material dibagi supaya ringan di HP.
+// pot tanaman hias di sudut pagar halaman. Pot punya collider solid agar pemain
+// tidak bisa menembusnya; tanpa cast shadow berlebih, geometri/material dibagi
+// supaya ringan di HP.
 
 import * as THREE from 'three';
 import { addPropContactShadow } from './buildingContactShadows.ts';
 
+export interface YardAmbientCollider {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  floor?: 1 | 2;
+}
+
 export interface YardAmbientHost {
   readonly scene: THREE.Scene;
+  readonly colliders: YardAmbientCollider[];
   mat(color: number, roughness?: number, map?: THREE.Texture): THREE.Material;
   addBox(
     w: number,
@@ -34,6 +44,8 @@ export const YARD_PLANT_SPOTS = [
 ] as const;
 
 const POT_BASE_Y = 0.02;
+/** Setengah sisi collider pot (sebelum skala) — menutup bibir pot terlebar. */
+export const YARD_POT_COLLIDER_HALF = 0.25;
 
 export function buildYardAmbientDetails(host: YardAmbientHost): void {
   const scene = host.scene;
@@ -96,5 +108,13 @@ export function buildYardAmbientDetails(host: YardAmbientHost): void {
     g.scale.setScalar(spot.scale);
     addPropContactShadow(g, 0, 0, 0.42);
     scene.add(g);
+    const half = YARD_POT_COLLIDER_HALF * spot.scale;
+    host.colliders.push({
+      minX: spot.x - half,
+      maxX: spot.x + half,
+      minZ: spot.z - half,
+      maxZ: spot.z + half,
+      floor: 1,
+    });
   }
 }

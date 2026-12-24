@@ -6,7 +6,9 @@ import { resolve } from 'node:path';
 import {
   YARD_MAILBOX_POS,
   YARD_PLANT_SPOTS,
+  YARD_POT_COLLIDER_HALF,
   buildYardAmbientDetails,
+  type YardAmbientCollider,
   type YardAmbientHost,
 } from '../src/world/yardAmbientDetails.ts';
 
@@ -36,12 +38,14 @@ function withMockCanvas<T>(fn: () => T): T {
   }
 }
 
-test('6.1.7: kotak surat & pot hias ditambahkan di halaman tanpa collider', () => {
+test('6.1.7: kotak surat & pot hias ditambahkan di halaman, pot punya collider solid', () => {
   withMockCanvas(() => {
     const scene = new THREE.Scene();
     const boxes: { x: number; y: number; z: number; castShadow: boolean }[] = [];
+    const colliders: YardAmbientCollider[] = [];
     const host: YardAmbientHost = {
       scene,
+      colliders,
       mat: (color, roughness) => new THREE.MeshStandardMaterial({ color, roughness }),
       addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) => {
         const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
@@ -79,6 +83,19 @@ test('6.1.7: kotak surat & pot hias ditambahkan di halaman tanpa collider', () =
       assert.equal(potGroup.children.length, 7);
       const shadow = potGroup.getObjectByName('__propContactShadow');
       assert.ok(shadow, 'pot punya bayangan kontak lembut');
+    }
+
+    // Setiap pot punya collider lantai 1 yang menutup seluruh bibir pot, jadi tidak bisa ditembus.
+    assert.equal(colliders.length, YARD_PLANT_SPOTS.length, 'tiap pot hias punya collider');
+    for (let i = 0; i < YARD_PLANT_SPOTS.length; i++) {
+      const spot = YARD_PLANT_SPOTS[i];
+      const box = colliders[i];
+      assert.ok(box);
+      assert.equal(box.floor, 1);
+      assert.equal((box.minX + box.maxX) / 2, spot.x);
+      assert.equal((box.minZ + box.maxZ) / 2, spot.z);
+      assert.equal(box.maxX - box.minX, YARD_POT_COLLIDER_HALF * 2 * spot.scale);
+      assert.equal(box.maxZ - box.minZ, YARD_POT_COLLIDER_HALF * 2 * spot.scale);
     }
 
     // Pot ditempatkan di dalam pagar halaman (x ±8, z ±5.9), tidak menabrak lorong tengah.
