@@ -105,6 +105,8 @@ export interface LayoutFacadeSyncHost {
   syncGateSignAppearance(painted: boolean, themeId?: string | null): void;
   /** Plang Blok B: gaya sama dengan plang Blok A. */
   syncBlockBSignAppearance(painted: boolean, themeId?: string | null): void;
+  /** Spanduk "TERIMA KOS": kainnya ikut palet tema kos aktif. */
+  syncGateBannerAppearance(themeId?: string | null): void;
   syncYardDecor3D(state: GameState): void;
   syncDramaBadge3D(state: GameState): void;
   setKosName(name: string): void;
@@ -205,6 +207,7 @@ export function syncLayoutFacadeState(host: LayoutFacadeSyncHost, state: GameSta
   }
   host.syncGateSignAppearance(isCleanedUp, activeTheme?.id);
   host.syncBlockBSignAppearance(isCleanedUp, activeTheme?.id);
+  host.syncGateBannerAppearance(activeTheme?.id);
   // Emblem "Tingkat Kos" di atas plang gerbang: 5 bintang menyala per milestone upgrade.
   if (host.upgradeTierEmblem) syncUpgradeLevelEmblem(host.upgradeTierEmblem, state);
   if (host.starterVerandaMat) {

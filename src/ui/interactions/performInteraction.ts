@@ -73,13 +73,6 @@ export interface PerformInteractionHost {
   openLeftLotFishing(): void;
   openLeftLotShippingBin(): void;
   openLeftLotExpansion(plotId: LeftLotExpansionPlotId): void;
-  openMarketSeedShop(): void;
-  openMarketFishingShop(): void;
-  openMarketFurnitureShop(): void;
-  openMarketElectronicsShop(): void;
-  openMarketSanitationShop(): void;
-  openMarketDecorMaterialShop(): void;
-  openMarketPetShop(): void;
   toast(msg: string, kind?: 'ok' | 'warn' | 'danger'): void;
 }
 
@@ -144,34 +137,6 @@ export function dispatchWorldInteraction(
     case 'zone_portal_market_west': {
       // Gapura barat jalan Lahan Kiri → Gang Kecil Pasar Kampung RT 04.
       host.transitionToZone('market', 'market_gang_west');
-      break;
-    }
-    case 'market_seed_shop': {
-      host.openMarketSeedShop();
-      break;
-    }
-    case 'market_fishing_shop': {
-      host.openMarketFishingShop();
-      break;
-    }
-    case 'market_furniture_shop': {
-      host.openMarketFurnitureShop();
-      break;
-    }
-    case 'market_electronics_shop': {
-      host.openMarketElectronicsShop();
-      break;
-    }
-    case 'market_sanitation_shop': {
-      host.openMarketSanitationShop();
-      break;
-    }
-    case 'market_decor_material_shop': {
-      host.openMarketDecorMaterialShop();
-      break;
-    }
-    case 'market_pet_shop': {
-      host.openMarketPetShop();
       break;
     }
     case 'street_end_locked': {

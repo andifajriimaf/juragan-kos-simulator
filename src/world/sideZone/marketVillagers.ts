@@ -1,9 +1,11 @@
-// Warga & pedagang di Pasar Kampung RT 04: sebagian berdiri menjaga dagangan di depan
-// kios, sebagian lagi berjalan mondar-mandir di trotoar utara & selatan pasar.
+// Warga & pedagang di Pasar Kampung RT 04: satu penjual berdiri di depan tiap kios/ruko
+// (pembelian lewat obrolan dengan penjualnya), sisanya warga yang berjalan mondar-mandir
+// di trotoar utara & selatan pasar.
 // Karakter memakai loader yang sama dengan pejalan kaki depan kos, dan pembaruan
 // animasi memakai satu `update(dt)` tanpa alokasi per frame.
 
 import * as THREE from 'three';
+import type { MarketShopId } from '../../types';
 import { type AnimatedFbxCharacter, quaterniusChars } from '../QuaterniusCharacterLoader';
 import { tagInteractable } from '../kosUtils';
 import type { AABB } from '../KosWorld';
@@ -38,6 +40,8 @@ interface MarketVillagerSpec {
   /** Batas kiri-kanan saat berjalan (hanya untuk pejalan). */
   minX: number;
   maxX: number;
+  /** Toko Pasar RT 04 yang dijaga penjual ini (khusus pedagang yang berdiri). */
+  marketShop?: MarketShopId;
 }
 
 export interface MarketVillagers {
@@ -54,7 +58,9 @@ export interface MarketVillagers {
 const UMBRELLA_COLORS = [0xef4444, 0x3b82f6, 0xf59e0b, 0x10b981] as const;
 
 /**
- * Warga pasar: 3 pedagang berdiri di depan kios + 4 pejalan di kedua trotoar.
+ * Warga pasar: 7 penjual berdiri menjaga tiap kios/ruko + 4 pejalan di kedua trotoar.
+ * Satu penjual per toko: Bibit & Tani, Pancing & Tas, Furnitur & Mebel, Elektronik,
+ * Sanitasi, Cat/Dekor/Material, & Pet Shop.
  * Posisi mengikuti tata letak pasar (kios utara di z≈3.6, trotoar utara z≈6.9,
  * ruko seberang di z≈17.6, trotoar selatan z≈15.2).
  */
@@ -74,6 +80,7 @@ const MARKET_VILLAGER_SPECS: readonly MarketVillagerSpec[] = [
     speed: 0,
     minX: -13.4,
     maxX: -13.4,
+    marketShop: 'seed',
   },
   {
     id: 'market_villager_fishing',
@@ -90,6 +97,7 @@ const MARKET_VILLAGER_SPECS: readonly MarketVillagerSpec[] = [
     speed: 0,
     minX: -3.1,
     maxX: -3.1,
+    marketShop: 'fishing',
   },
   {
     id: 'market_villager_furniture',
@@ -106,6 +114,75 @@ const MARKET_VILLAGER_SPECS: readonly MarketVillagerSpec[] = [
     speed: 0,
     minX: 7.0,
     maxX: 7.0,
+    marketShop: 'furniture',
+  },
+  {
+    id: 'market_villager_electronics',
+    name: 'Pak Darma',
+    role: 'Penjual Toko Elektronik',
+    gender: 'male',
+    shirt: 0x0e7490,
+    pants: 0x1e293b,
+    skin: 0xd6a271,
+    hair: 0x1f2937,
+    x: 14.4,
+    z: 3.6,
+    yaw: 0,
+    speed: 0,
+    minX: 14.4,
+    maxX: 14.4,
+    marketShop: 'electronics',
+  },
+  {
+    id: 'market_villager_sanitation',
+    name: 'Bu Lilis',
+    role: 'Penjual Toko Sanitasi',
+    gender: 'female',
+    shirt: 0x14b8a6,
+    pants: 0x334155,
+    skin: 0xe0b184,
+    hair: 0x1f2937,
+    x: -12.7,
+    z: 17.35,
+    yaw: Math.PI,
+    speed: 0,
+    minX: -12.7,
+    maxX: -12.7,
+    marketShop: 'sanitation',
+  },
+  {
+    id: 'market_villager_decor_material',
+    name: 'Bu Wati',
+    role: 'Penjual Toko Cat & Material',
+    gender: 'female',
+    shirt: 0xc2410c,
+    pants: 0x44403c,
+    skin: 0xd9a066,
+    hair: 0x111827,
+    x: 0.9,
+    z: 17.35,
+    yaw: Math.PI,
+    speed: 0,
+    minX: 0.9,
+    maxX: 0.9,
+    marketShop: 'decor_material',
+  },
+  {
+    id: 'market_villager_pet',
+    name: 'Mbak Sinta',
+    role: 'Penjaga Pet Shop',
+    gender: 'female',
+    shirt: 0x9333ea,
+    pants: 0x1e293b,
+    skin: 0xe8bd93,
+    hair: 0x3f2a1d,
+    x: 10.3,
+    z: 17.35,
+    yaw: Math.PI,
+    speed: 0,
+    minX: 10.3,
+    maxX: 10.3,
+    marketShop: 'pet',
   },
   {
     id: 'market_villager_walk_1',
@@ -198,9 +275,12 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
     tagInteractable(rig.group, {
       id: spec.id,
       kind: 'street_npc',
-      label: `Ngobrol dengan ${spec.name} (${spec.role})`,
+      label: spec.marketShop
+        ? `🛒 Beli di ${spec.name} (${spec.role})`
+        : `Ngobrol dengan ${spec.name} (${spec.role})`,
       npcName: spec.name,
       npcRole: spec.role,
+      ...(spec.marketShop ? { marketShop: spec.marketShop } : {}),
     });
     const umbrellaColor = UMBRELLA_COLORS[index % UMBRELLA_COLORS.length];
     rig.setUmbrella(raining, umbrellaColor);

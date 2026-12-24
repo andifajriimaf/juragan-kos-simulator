@@ -147,9 +147,10 @@ export function renderFinanceBody(st: GameState): string {
             </div>
           </div>
           <div class="fin-net-row ${month.net >= 0 ? 'in' : 'out'}">
-            <span>Arus Kas Bersih</span>
+            <span>Arus Kas Bersih (masuk − keluar)</span>
             <b>${month.net >= 0 ? '+' : '−'}${formatRp(Math.abs(month.net))}</b>
           </div>
+          <small>Saldo saat ini: <b>${formatRp(st.money)}</b> · Arus kas dihitung dari mutasi tercatat bulan ini, bukan laba usaha atau saldo.</small>
         </div>
         ${renderFinanceTrend(trend, currentIdx)}
         <div class="bill-card fin-card">

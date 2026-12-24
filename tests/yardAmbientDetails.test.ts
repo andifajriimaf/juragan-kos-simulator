@@ -92,10 +92,11 @@ test('6.1.7: kotak surat & pot hias ditambahkan di halaman, pot punya collider s
       const box = colliders[i];
       assert.ok(box);
       assert.equal(box.floor, 1);
-      assert.equal((box.minX + box.maxX) / 2, spot.x);
-      assert.equal((box.minZ + box.maxZ) / 2, spot.z);
-      assert.equal(box.maxX - box.minX, YARD_POT_COLLIDER_HALF * 2 * spot.scale);
-      assert.equal(box.maxZ - box.minZ, YARD_POT_COLLIDER_HALF * 2 * spot.scale);
+      const half = YARD_POT_COLLIDER_HALF * spot.scale;
+      assert.equal(box.minX, spot.x - half);
+      assert.equal(box.maxX, spot.x + half);
+      assert.equal(box.minZ, spot.z - half);
+      assert.equal(box.maxZ, spot.z + half);
     }
 
     // Pot ditempatkan di dalam pagar halaman (x ±8, z ±5.9), tidak menabrak lorong tengah.

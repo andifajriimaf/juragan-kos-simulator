@@ -80,10 +80,15 @@ export function pushNotification(
   center: NotificationCenter,
   level: NotificationLevel,
   message: string,
-  nowMs: number
+  nowMs: number,
+  dedupe = true
 ): NotificationEntry | null {
   if (!message) return null;
-  if (message === center.lastMsg && nowMs - center.lastMsgAt < DEDUPE_WINDOW_MS) return null;
+  // Compare across interleaved messages; never suppress a severity escalation.
+  if (dedupe && center.history.some(e =>
+    e.level === level && e.message === message &&
+    nowMs >= e.atMs && nowMs - e.atMs < DEDUPE_WINDOW_MS
+  )) return null;
   center.lastMsg = message;
   center.lastMsgAt = nowMs;
   const action = classifyNotificationAction(level, message);
@@ -124,7 +129,7 @@ export function pushIncomeNotification(
       return e;
     }
   }
-  const entry = pushNotification(center, 'sukses', `${incomeLabel} masuk +${formatMoney(amount)}`, nowMs);
+  const entry = pushNotification(center, 'sukses', `${incomeLabel} masuk +${formatMoney(amount)}`, nowMs, false);
   if (!entry) return null;
   entry.incomeLabel = incomeLabel;
   entry.incomeCount = 1;

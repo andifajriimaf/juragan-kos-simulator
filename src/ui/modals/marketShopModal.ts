@@ -9,6 +9,7 @@ import type {
   GardenCropId,
   GlobalUpgradeType,
   KosThemeId,
+  MarketShopId,
   YardDecorId,
 } from '../../types.ts';
 import {
@@ -1013,4 +1014,31 @@ export function openMarketPetShopModal(host: MarketShopModalHost): void {
     });
   });
   document.getElementById('btn-market-cat-close')?.addEventListener('click', () => host.closeModal());
+}
+
+/** Buka dagangan ruko Pasar RT 04 sesuai penjual yang sedang diajak ngobrol. */
+export function openMarketShopModalByKind(host: MarketShopModalHost, shop: MarketShopId): void {
+  switch (shop) {
+    case 'seed':
+      openMarketSeedShopModal(host);
+      break;
+    case 'fishing':
+      openMarketFishingShopModal(host);
+      break;
+    case 'furniture':
+      openMarketFurnitureShopModal(host);
+      break;
+    case 'electronics':
+      openMarketElectronicsShopModal(host);
+      break;
+    case 'sanitation':
+      openMarketSanitationShopModal(host);
+      break;
+    case 'decor_material':
+      openMarketDecorMaterialShopModal(host);
+      break;
+    case 'pet':
+      openMarketPetShopModal(host);
+      break;
+  }
 }
