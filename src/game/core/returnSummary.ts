@@ -8,6 +8,7 @@ import { formatRp } from '../../data/data.ts';
 import { getActiveChapter } from '../../story/story.ts';
 import { isMissionDone } from './missionProgress.ts';
 import { computeDailyTaskSummary } from './dailyTaskList.ts';
+import { computeRemainingCycleDue } from '../economy/rentContracts.ts';
 import { getEndgamePlan } from './endgameGoals.ts';
 
 export const MAX_RETURN_TARGETS = 4;
@@ -34,7 +35,7 @@ export interface ReturnSummary {
 export function buildReturnSummary(state: GameState): ReturnSummary {
   const items: ReturnTarget[] = [];
   const add = (target: ReturnTarget): void => {
-    if (items.length < MAX_RETURN_TARGETS) items.push(target);
+    items.push(target);
   };
 
   // 1) Bab cerita aktif: klaim bila semua misi selesai, atau lanjutkan misi berikutnya.
@@ -68,23 +69,26 @@ export function buildReturnSummary(state: GameState): ReturnSummary {
     (r) => r.tenant && (r.tenant.rentStatus === 'late' || r.tenant.missedPayments > 0)
   );
   if (lateRooms.length > 0) {
+    const remaining = (r: typeof lateRooms[number]) =>
+      computeRemainingCycleDue(r.tenant?.agreedRent ?? 0, r.tenant?.partialRentPaid);
+    lateRooms.sort((a, b) => (b.tenant?.missedPayments ?? 0) - (a.tenant?.missedPayments ?? 0) || remaining(b) - remaining(a) || a.id - b.id);
     const first = lateRooms[0];
-    const totalDue = lateRooms.reduce((sum, r) => sum + Math.max(0, r.tenant?.agreedRent ?? 0), 0);
+    const totalDue = lateRooms.reduce((sum, r) => sum + remaining(r), 0);
     add({
       id: `arrears_${first.id}_${lateRooms.length}`,
       icon: '💸',
       title: `Tagih sewa ${lateRooms.length} kamar menunggak`,
-      detail: `Mis. ${first.tenant?.name ?? 'Penghuni'} (Kamar ${first.id}) · total ${formatRp(totalDue)}`,
+      detail: `Mis. ${first.tenant?.name ?? 'Penghuni'} (Kamar ${first.id}) · sisa tagihan ${formatRp(totalDue)}`,
       menuHint: 'HP → Tagihan / WA',
     });
   } else {
-    const dueSoon = state.rooms.find(
+    const dueSoon = state.rooms.filter(
       (r) =>
         r.tenant &&
         typeof r.tenant.nextBillDay === 'number' &&
         r.tenant.nextBillDay >= state.day &&
         r.tenant.nextBillDay - state.day <= 1
-    );
+    ).sort((a, b) => (a.tenant?.nextBillDay ?? Infinity) - (b.tenant?.nextBillDay ?? Infinity) || a.id - b.id)[0];
     const dueBillDay = dueSoon?.tenant?.nextBillDay;
     if (dueSoon?.tenant && typeof dueBillDay === 'number') {
       const daysLeft = Math.max(0, dueBillDay - state.day);
@@ -92,7 +96,7 @@ export function buildReturnSummary(state: GameState): ReturnSummary {
         id: `due_${dueSoon.id}_${dueBillDay}`,
         icon: '⏳',
         title: `Tagihan Kamar ${dueSoon.id} jatuh tempo${daysLeft === 0 ? ' hari ini' : ' besok'}`,
-        detail: `${dueSoon.tenant.name} · ${formatRp(dueSoon.tenant.agreedRent)}`,
+        detail: `${dueSoon.tenant.name} · ${formatRp(dueSoon.tenant.rentStatus === 'due' ? computeRemainingCycleDue(dueSoon.tenant.agreedRent, dueSoon.tenant.partialRentPaid) : dueSoon.tenant.agreedRent)}`,
         menuHint: 'HP → Tagihan',
       });
     }
@@ -156,6 +160,12 @@ export function buildReturnSummary(state: GameState): ReturnSummary {
     });
   }
 
+  // Urgent operations before routine progress; still retain story and daily targets.
+  const priority = (id: string) => id.startsWith('arrears_') || id.startsWith('due_') ? 0 :
+    id.startsWith('prospect_') ? 1 : id.startsWith('chapter_') ? 2 :
+    id.startsWith('weekly_claim_') ? 3 : id.startsWith('daily_') ? 4 : 5;
+  items.sort((a, b) => priority(a.id) - priority(b.id));
+  items.splice(MAX_RETURN_TARGETS);
   return {
     items,
     headline:

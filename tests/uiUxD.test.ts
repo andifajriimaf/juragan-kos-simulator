@@ -477,3 +477,11 @@ test('Anggaran 10 hari di Toko dan Renovasi mengikuti kas tanpa memblokir belanj
   st.testMode = true;
   assert.doesNotMatch(renderShopTab(st, view), /data-shop-reserve/);
 });
+
+test('8C: notifikasi yang menyebut banyak konteks menuju tindakan spesifik', () => {
+  assert.equal(classifyNotificationAction('peringatan', 'Keluhan bayar sewa kamar 102')?.app, 'wa');
+  assert.equal(classifyNotificationAction('peringatan', 'Paket Kamar 101 tiba')?.app, 'shop');
+  assert.equal(classifyNotificationAction('peringatan', 'WiFi rusak')?.app, 'peta');
+  assert.equal(classifyNotificationAction('peringatan', 'Cuaca badai')?.app, 'cuaca');
+  assert.match(renderNotices([{level: 'peringatan', message: 'Tagihan Kamar 201 telat'}]), /data-rec-app="billing" data-rec-room="201"/);
+});

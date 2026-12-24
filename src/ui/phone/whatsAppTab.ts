@@ -116,6 +116,8 @@ export function renderWhatsAppTab(st: GameState, view: WhatsAppTabView): WhatsAp
       </div>
       <div class="wa-list">
         ${filterChipsHtml}
+        <div class="hp-tools"><input type="search" aria-label="Cari chat" placeholder="Nama, kamar, pesan" data-hp-filter="waquery"></div>
+        <small data-hp-empty hidden>Tidak ada obrolan yang cocok.</small>
         ${waGuideHtml}
         ${pkgBannerHtml}
         ${listHtml}
@@ -611,7 +613,7 @@ function renderWhatsAppThreadList(st: GameState, threads: WaThread[]): string {
               room?.tenant?.skinColor
             );
             return `
-                <button class="wa-list-item${unreadInThread > 0 ? ' wa-list-item--unread' : ''}" data-mid="${key.replace(/"/g, '&quot;')}">
+                <button class="wa-list-item${unreadInThread > 0 ? ' wa-list-item--unread' : ''}" data-wa-search="${escapeHtml(title + ' ' + (latest.text || latest.replyText || ''))}" data-mid="${key.replace(/"/g, '&quot;')}">
                   <img class="wa-avatar" src="${avatarSrc}" alt="${escapeHtml(title)}" />
                   <div class="wa-list-body">
                     <div class="wa-list-top">

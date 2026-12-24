@@ -34,7 +34,9 @@ export function renderNotices(
       const visual = resolveNotificationVisual(n.level);
       const action = n.action ?? classifyNotificationAction(n.level, n.message);
       const actionHtml = action
-        ? action.roomId !== undefined
+        ? action.roomId !== undefined && action.app !== 'rooms'
+          ? `<button type="button" class="phone-ops-mini-btn phone-notice-action" data-rec-app="${escapeHtml(action.app)}" data-rec-room="${action.roomId}">${escapeHtml(action.label)} →</button>`
+          : action.roomId !== undefined
           ? `<button type="button" class="phone-ops-mini-btn phone-notice-action" data-map-room="${action.roomId}">${escapeHtml(action.label)} →</button>`
           : `<button type="button" class="phone-ops-mini-btn phone-notice-action" data-app="${escapeHtml(action.app)}">${escapeHtml(action.label)} →</button>`
         : '';

@@ -96,6 +96,33 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
     body.querySelector('.phone-app-icon[data-app="tugas"]').click();
     check(body.querySelector('[data-phone-section="story"]').open, 'Bagian cerita menutup saat kembali');
     document.getElementById('phone-home-bar').click();
+    // Phase 8C: pencarian chat, pencarian dan pengurutan mutasi.
+    body.querySelector('.phone-app-icon[data-app="wa"]').click();
+    const waSearch = body.querySelector('[data-hp-filter="waquery"]');
+    waSearch.value = 'Hendra navigasi';
+    waSearch.dispatchEvent(new Event('input', { bubbles: true }));
+    check([...body.querySelectorAll('[data-wa-search]')].some(el => !el.hidden), 'Cari WA gagal menemukan chat');
+    waSearch.value = 'tidak-ada-pesan';
+    waSearch.dispatchEvent(new Event('input', { bubbles: true }));
+    check([...body.querySelectorAll('[data-wa-search]')].every(el => el.hidden) &&
+      !body.querySelector('[data-hp-empty]').hidden, 'Cari WA tidak menyaring chat');
+    document.getElementById('phone-home-bar').click();
+    st.bankHistory = [
+      { id: 'c1', day: 1, title: 'Sewa uji', amount: 500000, category: 'sewa' },
+      { id: 'c2', day: 1, title: 'Belanja uji', amount: -10000, category: 'belanja' },
+    ];
+    body.querySelector('.phone-app-icon[data-app="bank"]').click();
+    body.querySelector('[data-bank-tab="mutasi"]').click();
+    const sort = body.querySelector('[data-hp-filter="txsort"]');
+    sort.value = 'amount';
+    sort.dispatchEvent(new Event('change', { bubbles: true }));
+    check(body.querySelector('[data-flow]').dataset.txAmount === '500000', 'Urutkan mutasi gagal');
+    const txSearch = body.querySelector('[data-hp-filter="txquery"]');
+    txSearch.value = 'belanja uji';
+    txSearch.dispatchEvent(new Event('input', { bubbles: true }));
+    check([...body.querySelectorAll('[data-flow]')].filter(el => !el.hidden).length === 1 &&
+      !body.querySelector('[data-flow="out"]').hidden, 'Cari mutasi gagal');
+    document.getElementById('phone-home-bar').click();
     // Modal panjang harus menggulir isi, dengan tombol tutup tetap terlihat.
     if (expectedHeight <= 520) {
       const backdrop = document.getElementById('modal-backdrop');

@@ -292,3 +292,16 @@ test('peringatan saldo memperhitungkan lampu dan kebersihan pada hari biasa', ()
   st.money = computeDailyUtilityBill(st).total;
   assert.equal(predictCashShortfall(st)?.shortfall, ECONOMY_CONFIG.monthlyBills.dailyMinorOpCost);
 });
+
+test('8C: pesan berselang tetap dedupe, eskalasi dan pemasukan asli tidak hilang', () => {
+  const c = createNotificationCenter();
+  assert.ok(pushNotification(c, 'peringatan', 'Lampu rusak', 1000));
+  assert.ok(pushNotification(c, 'info', 'Hari baru', 1200));
+  assert.equal(pushNotification(c, 'peringatan', 'Lampu rusak', 1300), null);
+  assert.ok(pushNotification(c, 'kritis', 'Lampu rusak', 1400));
+  assert.ok(pushNotification(c, 'peringatan', 'Lampu rusak', 6000));
+  const first = pushIncomeNotification(c, 'Sewa', 100, 7000, rp)!;
+  tickNotificationCenter(c, 7200, []);
+  c.queue.splice(c.queue.indexOf(first), 1);
+  assert.ok(pushIncomeNotification(c, 'Sewa', 100, 7300, rp));
+});
