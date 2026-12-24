@@ -183,3 +183,15 @@ test('kendaraan pasar memakai aturan kendaraan jalan KosKita: klakson, rem, zebr
   assert.match(main, /(?:self|this)\.marketZone\.getPassingVehicleSound\(px, pz\)/);
   assert.match(playerAudio, /host\.getPassingVehicleSound/);
 });
+
+test('celah kosong di samping Toko Furnitur ditutup tembok; jalan tanah tetap di antara Kios Bibit & Toko Pancing', () => {
+  // Celah x = 0 (Pancing–Furnitur) & x = 10,4 (Furnitur–Elektronik) ditutup tembok + collider solid.
+  assert.match(marketScene, /const NORTH_CLOSED_GAP_XS = \[0, 10\.4\] as const;/);
+  assert.match(marketScene, /private buildClosedNorthGapWalls\(\): void/);
+  assert.match(marketScene, /this\.buildClosedNorthGapWalls\(\)/);
+  assert.match(marketScene, /minX: cx - 1\.7,[\s\S]*?maxX: cx \+ 1\.7,/);
+  // Gang kerikil tetap di x = -10,4, yaitu di antara Kios Bibit & Toko Pancing.
+  assert.match(marketScene, /const cx = -10\.4;[\s\S]*?g\.position\.set\(cx, 0, 0\);/);
+  // Pohon yang dulu berdiri di celah Furnitur pindah/tiada supaya celah itu tak terbaca seperti gang.
+  assert.doesNotMatch(marketScene, /\[0\.0, 1\.4\],/);
+});
