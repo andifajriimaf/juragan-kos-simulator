@@ -47,6 +47,16 @@ const SNOW_PARTICLE_COUNT = 150;
 const LEAF_NORMAL_COLORS = [0x2e6f38, 0x418d40, 0x5ca647] as const;
 const LEAF_SNOW_COLORS = [0x82a097, 0x9cb9b0, 0xb8d3ca] as const;
 
+/** Jalan aspal Pasar RT 04 (x = -28..28, celah antar kanstin z = 8,0..14,5). */
+const MARKET_ROAD_LENGTH = 56;
+const MARKET_ROAD_DEPTH = 8.6;
+/**
+ * Ukuran dunia satu ulangan tekstur aspal jalan raya depan KosKita: tile highway_road.glb
+ * 14,75 m × 7 m dengan repeat 4×2 → 3,69 m × 3,5 m per ulangan.
+ */
+const KOS_ROAD_TILE_WIDTH_M = 14.75 / 4;
+const KOS_ROAD_TILE_DEPTH_M = 7 / 2;
+
 export class MarketZone {
   public readonly scene = new THREE.Scene();
   public readonly colliders: AABB[] = [];
@@ -234,20 +244,26 @@ export class MarketZone {
     ground.receiveShadow = true;
     this.scene.add(ground);
 
-    // Jalan aspal Pasar RT 04 — material, tekstur, bump, & roughness sama persis dengan
-    // jalan raya depan KosKita (repeat 7×2 = 8 m × 4,3 m per tile, sama seperti 20×2 di jalan kos).
+    // Jalan aspal Pasar RT 04 — resep material & skala teksturnya disamakan dengan tile aspal
+    // jalan raya depan KosKita (highway_road.glb): repeat 4×2 tiap 14,75 m × 7 m, tanpa garis
+    // tepi/jalur ban bawaan (withEdgeLines = false), bump 0,24.
     // Tanpa polygonOffset negatif pada aspal agar marka & zebra cross tidak tertutup saat kamera menunduk.
+    const roadRepX = MARKET_ROAD_LENGTH / KOS_ROAD_TILE_WIDTH_M;
+    const roadRepY = MARKET_ROAD_DEPTH / KOS_ROAD_TILE_DEPTH_M;
     this.asphaltMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      map: makeAsphaltTexture(7, 2, true),
-      bumpMap: makeAsphaltBumpTexture(7, 2),
-      bumpScale: 0.22,
-      roughnessMap: makeAsphaltRoughnessTexture(7, 2),
+      map: makeAsphaltTexture(roadRepX, roadRepY, false),
+      bumpMap: makeAsphaltBumpTexture(roadRepX, roadRepY),
+      bumpScale: 0.24,
+      roughnessMap: makeAsphaltRoughnessTexture(roadRepX, roadRepY),
       roughness: 0.92,
       metalness: 0.03,
     });
     this.asphaltMat.userData.mutable = true;
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(56, 8.6), this.asphaltMat);
+    const road = new THREE.Mesh(
+      new THREE.PlaneGeometry(MARKET_ROAD_LENGTH, MARKET_ROAD_DEPTH),
+      this.asphaltMat
+    );
     road.rotation.x = -Math.PI / 2;
     road.position.set(0, 0.014, 11.25);
     road.receiveShadow = true;
