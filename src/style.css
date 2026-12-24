@@ -4678,8 +4678,13 @@ body.reduce-motion .btn-back:active {
     width: 18px;
     height: 18px;
   }
-  .phone-app-badge {
+  .phone-app-badge,
+  .hp-new {
     right: calc(50% - 19px);
+  }
+  .hp-new {
+    font-size: 9px;
+    padding: 1px 3px;
   }
   .phone-app-label { font-size: 9px; }
   .phone-quick-note {
