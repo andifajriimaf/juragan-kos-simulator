@@ -191,7 +191,8 @@ export class MarketZone {
     this.addBox(upperW + 0.25, 0.2, upperD + 0.25, 0, baseH + 2.06, 0.05, trimMat, g, false, true);
   }
 
-  private buildRoadAndGround(): void {    const grassTex = makeGrassTexture(14, 12);
+  private buildRoadAndGround(): void {
+    const grassTex = makeGrassTexture(14, 12);
     this.grassMat = new THREE.MeshStandardMaterial({
       map: grassTex,
       color: 0x86c465,
@@ -205,14 +206,47 @@ export class MarketZone {
     ground.receiveShadow = true;
     this.scene.add(ground);
 
-    // Jalan tanah pasar (senada tanah/ground, bukan aspal)
+    // Jalan aspal Pasar RT 04 — material, tekstur, bump, & roughness sama persis dengan
+    // jalan raya depan KosKita (repeat 7×2 = 8 m × 4,3 m per tile, sama seperti 20×2 di jalan kos).
+    // Tanpa polygonOffset negatif pada aspal agar marka & zebra cross tidak tertutup saat kamera menunduk.
     this.asphaltMat = new THREE.MeshStandardMaterial({
-      color: 0xb8895a,
-      roughness: 0.96,
-      metalness: 0.01,
+      color: 0xffffff,
+      map: makeAsphaltTexture(7, 2, true),
+      bumpMap: makeAsphaltBumpTexture(7, 2),
+      bumpScale: 0.22,
+      roughnessMap: makeAsphaltRoughnessTexture(7, 2),
+      roughness: 0.92,
+      metalness: 0.03,
     });
     this.asphaltMat.userData.mutable = true;
-    this.addBox(56, 0.04, 6.5, 0, 0.0, 11.25, this.asphaltMat, this.scene, false, true);
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(56, 8.6), this.asphaltMat);
+    road.rotation.x = -Math.PI / 2;
+    road.position.set(0, 0.014, 11.25);
+    road.receiveShadow = true;
+    this.scene.add(road);
+
+    // Marka jalan: garis putus-putus tengah + zebra cross (bahan & ketinggian sama dengan depan kos).
+    const stripeMat = new THREE.MeshStandardMaterial({ color: 0xf5efe6, roughness: 0.85 });
+    stripeMat.polygonOffset = true;
+    stripeMat.polygonOffsetFactor = -2;
+    stripeMat.polygonOffsetUnits = -2;
+    const centerStripeGeo = new THREE.PlaneGeometry(2.2, 0.2);
+    for (let x = -24.75; x <= 24.75; x += 4.5) {
+      if (Math.abs(x) < 3.5) continue; // kosongkan area zebra cross
+      const stripe = new THREE.Mesh(centerStripeGeo, stripeMat);
+      stripe.rotation.x = -Math.PI / 2;
+      stripe.position.set(x, 0.032, 11.25);
+      stripe.receiveShadow = true;
+      this.scene.add(stripe);
+    }
+    const zebraBarGeo = new THREE.PlaneGeometry(2.8, 0.46);
+    for (let i = 0; i < 6; i++) {
+      const zbar = new THREE.Mesh(zebraBarGeo, stripeMat);
+      zbar.rotation.x = -Math.PI / 2;
+      zbar.position.set(0, 0.034, 8.75 + i * 1.0);
+      zbar.receiveShadow = true;
+      this.scene.add(zbar);
+    }
 
     // Trotoar utara (depan Kios Bibit & Toko Pancing) dan trotoar selatan (depan ruko seberang)
     // memakai ubin beton hangat yang sama dengan trotoar depan & seberang KosKita
@@ -231,9 +265,55 @@ export class MarketZone {
     this.addBox(56, 0.12, 4.1, 0, 0.06, 5.95, this.sidewalkMat, this.scene, false, true);
     this.addBox(56, 0.12, 3.6, 0, 0.06, 16.3, this.sidewalkSouthMat, this.scene, false, true);
 
+    // Kanstin hitam-putih di kedua tepi jalan (sama seperti jalan depan KosKita)
+    this.buildKanstinCurbs();
+
     // Area lapak semen hangat di bawah deretan 4 kios utara
     const patioMat = new THREE.MeshStandardMaterial({ color: 0xc8beb0, roughness: 0.9 });
     this.addBox(44, 0.06, 6.2, 0, 0.01, 0.9, patioMat, this.scene, false, true);
+  }
+
+  /**
+   * Kanstin hitam-putih di tepi trotoar utara (z = 8,0) & selatan (z = 14,5).
+   * Ukuran kotak (0,95 × 0,18 × 0,24 m), tinggi, jarak 0,96 m, & warna sama dengan kanstin
+   * jalan raya depan KosKita — diinstansiasi jadi 2 draw call.
+   */
+  private buildKanstinCurbs(): void {
+    const curbBlack = new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.8 });
+    const curbWhite = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8 });
+    const curbGeo = new THREE.BoxGeometry(0.95, 0.18, 0.24);
+    const curbZs = [8.0, 14.5] as const;
+    let blackCount = 0;
+    let whiteCount = 0;
+    for (let i = -28; i <= 28; i++) {
+      if (i % 2 === 0) blackCount += curbZs.length;
+      else whiteCount += curbZs.length;
+    }
+    const curbBlackInst = new THREE.InstancedMesh(curbGeo, curbBlack, blackCount);
+    curbBlackInst.name = 'market-curb-black-instanced';
+    curbBlackInst.castShadow = true;
+    curbBlackInst.receiveShadow = true;
+    curbBlackInst.userData.noOcclusion = true;
+    const curbWhiteInst = new THREE.InstancedMesh(curbGeo, curbWhite, whiteCount);
+    curbWhiteInst.name = 'market-curb-white-instanced';
+    curbWhiteInst.castShadow = true;
+    curbWhiteInst.receiveShadow = true;
+    curbWhiteInst.userData.noOcclusion = true;
+    const dummy = new THREE.Object3D();
+    let bIdx = 0;
+    let wIdx = 0;
+    for (let i = -28; i <= 28; i++) {
+      const isBlack = i % 2 === 0;
+      const target = isBlack ? curbBlackInst : curbWhiteInst;
+      for (const cz of curbZs) {
+        dummy.position.set(i * 0.96, 0.09, cz);
+        dummy.updateMatrix();
+        target.setMatrixAt(isBlack ? bIdx++ : wIdx++, dummy.matrix);
+      }
+    }
+    curbBlackInst.instanceMatrix.needsUpdate = true;
+    curbWhiteInst.instanceMatrix.needsUpdate = true;
+    this.scene.add(curbBlackInst, curbWhiteInst);
   }
 
   private buildSeedShop(): void {
@@ -1543,9 +1623,11 @@ export class MarketZone {
       this.shopWindowMats[i].emissiveIntensity = winEmissive;
     }
 
-    // Respons material & genangan air terhadap cuaca (jalan tanah pasar + trotoar)
-    this.asphaltMat.roughness = isRain ? 0.55 : isSnow ? 0.84 : 0.96;
-    this.asphaltMat.color.setHex(isSnow ? 0xd8cfc2 : isRain ? 0x8a6544 : 0xb8895a);
+    // Respons material & genangan air terhadap cuaca (aspal jalan pasar + trotoar)
+    // Nilai basah/kering mengikuti jalan raya depan kos (aspal digelapkan & dibuat kilap saat hujan).
+    this.asphaltMat.roughness = isRain ? 0.2 : isSnow ? 0.86 : 0.92;
+    this.asphaltMat.metalness = isRain ? 0.27 : 0.03;
+    this.asphaltMat.color.setHex(isSnow ? 0xd9e2ec : isRain ? 0xb2bac9 : 0xffffff);
     this.sidewalkMat.roughness = isRain ? 0.32 : 0.86;
     this.sidewalkMat.color.setHex(isSnow ? 0xeef3f9 : isRain ? 0xd9dee6 : 0xffffff);
     this.sidewalkSouthMat.roughness = isRain ? 0.32 : 0.86;
