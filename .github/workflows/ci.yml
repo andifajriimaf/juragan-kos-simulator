@@ -40,7 +40,15 @@ jobs:
         run: npm run build
 
       - name: Test
-        run: npm test
+        run: |
+          set +e
+          npm test > /tmp/test.log 2>&1
+          status=$?
+          if [ "$status" -ne 0 ]; then
+            grep -n -E "^not ok" /tmp/test.log | head -n 40
+            grep -n -B 20 -A 40 "^not ok" /tmp/test.log | head -n 160
+          fi
+          exit "$status"
 
   smoke-e2e:
     runs-on: ubuntu-latest
