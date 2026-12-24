@@ -2365,41 +2365,6 @@ export class KosWorld {
 
   private buildClouds() {
     this.clouds.build(this.scene);
-
-    // Iconic Indonesian roadside PLN concrete utility poles & sagging power lines (Warung Life Simulator vibe!)
-    const poleMat = this.mat(0x9ca3af, 0.88);
-    const armMat = this.mat(0x475569, 0.6);
-    const wireMat = new THREE.LineBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.72 });
-    const poleXs = [-24, -8.5, 9.2, 26];
-    const poleZ = 7.55;
-    for (const px of poleXs) {
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 7.6, 10), poleMat);
-      pole.position.set(px, 3.8, poleZ);
-      pole.castShadow = true;
-      this.scene.add(pole);
-      // Crossbar + ceramic insulators
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.08, 0.08), armMat);
-      arm.position.set(px, 7.15, poleZ);
-      this.scene.add(arm);
-      for (const ix of [-0.45, 0, 0.45]) {
-        const ins = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.12, 8), this.mat(0xe2e8f0, 0.35));
-        ins.position.set(px + ix, 7.24, poleZ);
-        this.scene.add(ins);
-      }
-    }
-    for (let i = 0; i < poleXs.length - 1; i++) {
-      const x1 = poleXs[i];
-      const x2 = poleXs[i + 1];
-      for (const dz of [-0.18, 0.18]) {
-        const curve = new THREE.QuadraticBezierCurve3(
-          new THREE.Vector3(x1, 7.22, poleZ + dz),
-          new THREE.Vector3((x1 + x2) / 2, 6.45, poleZ + dz),
-          new THREE.Vector3(x2, 7.22, poleZ + dz)
-        );
-        const geo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(14));
-        this.scene.add(new THREE.Line(geo, wireMat));
-      }
-    }
   }
 
   private isFemaleName(name: string, hasHijab: boolean, gender?: 'male' | 'female'): boolean {
