@@ -6476,7 +6476,7 @@ class JuraganKosGame {
       }
       this.world.updatePlayerRigOnly(photoModeNow ? 0 : dt);
       const zoneWeather = this.state.weather ?? 'sunny';
-      this.leftLotZone.syncLighting(this.state.timeOfDay, zoneWeather);
+      this.leftLotZone.syncLighting(this.state.timeOfDay, zoneWeather, this.state.day);
       this.world.syncSharedEnvironmentIntensity(this.leftLotZone.scene, this.state.timeOfDay, zoneWeather);
       this.leftLotZone.update(photoModeNow ? 0 : dt, this.world.playerRoot);
       if (this.leftLotPortalMarker) {
@@ -7651,7 +7651,7 @@ class JuraganKosGame {
       this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
       this.leftLotZone.syncHotItem(this.state.day, this.state);
       this.leftLotZone.syncExpansion(ensureLeftLotExpansion(this.state));
-      this.leftLotZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
+      this.leftLotZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny', this.state.day);
       this.world.applySharedEnvironmentTo(
         this.leftLotZone.scene,
         this.state.timeOfDay,

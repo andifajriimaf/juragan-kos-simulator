@@ -27,6 +27,7 @@ import { LightningStorm } from '../lightningStorm';
 import { computeLeftLotStreetLampLevels } from './leftLotLighting';
 import { buildKampungGateFrame } from './kampungGate';
 import { makeGateSignTexture } from './gateSignBoard';
+import { LeftLotTrees } from './leftLotTrees';
 
 export interface ZoneWalkBounds {
   readonly minX: number;
@@ -41,10 +42,6 @@ const RAIN_PARTICLE_COUNT = 260;
 const SNOW_PARTICLE_COUNT = 180;
 const POLLEN_PARTICLE_COUNT = 14;
 const LIGHTNING_BOLT_POINTS = 6;
-
-/** Warna dedaunan pohon saat cerah & saat tertutup salju (dipakai ulang, tanpa alokasi). */
-const LEAF_NORMAL_COLORS = [0x2c6a34, 0x3f8a3d, 0x59a544] as const;
-const LEAF_SNOW_COLORS = [0x7c9a90, 0x97b6ad, 0xb3d0c7] as const;
 
 /** Satu helai rumput liar melengkung — dibuat sekali lalu dipakai bersama semua instance. */
 function makeWildBladeGeometry(height: number): THREE.BufferGeometry {
@@ -111,7 +108,7 @@ export class LeftLotZone {
   private roofMat!: THREE.MeshStandardMaterial;
   private roofSnowMat!: THREE.MeshStandardMaterial;
   private readonly roofSnowCaps = new THREE.Group();
-  private treeLeafMats: THREE.MeshStandardMaterial[] = [];
+  private readonly leftLotTrees: LeftLotTrees;
   private rainPoints!: THREE.Points;
   private snowPoints!: THREE.Points;
   private pollenPoints!: THREE.Points;
@@ -185,7 +182,9 @@ export class LeftLotZone {
     this.buildEmptyLotFenceAndSign();
     this.buildReturnPortal();
     this.buildRoofSnowCaps();
-    this.buildPerimeterTrees();
+    this.leftLotTrees = new LeftLotTrees();
+    this.scene.add(this.leftLotTrees.group);
+    this.colliders.push(...this.leftLotTrees.colliders);
     this.buildLotNatureDetails(plasterTex);
     this.buildGardenLanterns();
     this.buildWeatherParticles();
@@ -569,79 +568,6 @@ export class LeftLotZone {
     signBackSnow.rotation.x = -0.28;
   }
 
-  private buildPerimeterTrees(): void {
-    const trunkMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.92,
-      map: makeWoodTexture('#6b4423', '#452a15'),
-    });
-    const leafMats = [
-      new THREE.MeshStandardMaterial({ color: LEAF_NORMAL_COLORS[0], roughness: 0.88 }), // bawah gelap
-      new THREE.MeshStandardMaterial({ color: LEAF_NORMAL_COLORS[1], roughness: 0.84 }), // hijau sedang
-      new THREE.MeshStandardMaterial({ color: LEAF_NORMAL_COLORS[2], roughness: 0.8 }), // puncak kena matahari
-    ];
-    this.treeLeafMats = leafMats;
-    const rootGeo = new THREE.CylinderGeometry(0.24, 0.42, 0.55, 10);
-    const trunkGeo = new THREE.CylinderGeometry(0.17, 0.27, 2.1, 10);
-    const branchGeo = new THREE.CylinderGeometry(0.055, 0.1, 1.05, 7);
-    const leafGeo = new THREE.DodecahedronGeometry(1, 1);
-
-    const spots: readonly [number, number, number][] = [
-      [-15.5, -6.5, 1.05],
-      [-15.2, 1.2, 0.95],
-      [-8.5, -12.2, 1.15],
-      [0.5, -12.5, 1.0],
-      [3.6, -11.8, 1.08],
-      [-11.5, 16.5, 1.0],
-      [-1.5, 17.2, 1.12],
-      [9.5, 16.2, 0.96],
-    ];
-    const branches: readonly [number, number, number, number, number][] = [
-      [0.32, 2.05, 0.16, 0.35, -0.58],
-      [-0.34, 2.1, 0.2, 0.42, 0.56],
-    ];
-    const clusters: readonly [number, number, number, number, number, number, number][] = [
-      [0, 2.95, 0, 1.15, 0.72, 1.12, 1],
-      [-0.78, 2.5, 0.38, 0.86, 0.62, 0.82, 0],
-      [0.82, 2.55, 0.32, 0.84, 0.64, 0.8, 0],
-      [0.14, 2.52, -0.78, 0.88, 0.62, 0.84, 0],
-      [-0.6, 2.62, -0.5, 0.78, 0.58, 0.76, 1],
-      [-0.34, 3.2, 0.36, 0.72, 0.54, 0.7, 2],
-    ];
-    for (const [tx, tz, sc] of spots) {
-      const tree = new THREE.Group();
-      tree.position.set(tx, 0, tz);
-      tree.scale.setScalar(sc);
-      const root = new THREE.Mesh(rootGeo, trunkMat);
-      root.position.y = 0.27;
-      root.castShadow = true;
-      root.receiveShadow = true;
-      tree.add(root);
-      const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-      trunk.position.y = 1.25;
-      trunk.castShadow = true;
-      trunk.receiveShadow = true;
-      tree.add(trunk);
-      for (const [bx, by, bz, rx, rz] of branches) {
-        const branch = new THREE.Mesh(branchGeo, trunkMat);
-        branch.position.set(bx, by, bz);
-        branch.rotation.set(rx, 0, rz);
-        branch.castShadow = true;
-        tree.add(branch);
-      }
-      for (const [px, py, pz, sx, sy, sz, mi] of clusters) {
-        const puff = new THREE.Mesh(leafGeo, leafMats[mi]);
-        puff.position.set(px, py, pz);
-        puff.scale.set(sx, sy, sz);
-        puff.rotation.set(px * 0.7, py * 1.1, pz * 0.6);
-        puff.castShadow = true;
-        puff.receiveShadow = true;
-        tree.add(puff);
-      }
-      this.scene.add(tree);
-    }
-  }
-
   /** Rumput liar berumpun (satu InstancedMesh) & batu alam di tepi lahan. */
   private buildLotNatureDetails(plasterTex: THREE.Texture): void {
     const bladeGeo = makeWildBladeGeometry(1);
@@ -985,11 +911,14 @@ export class LeftLotZone {
   ): void {
     this.fishingPond.setFishingAnimState(phase, rarityColorHex, reelTension);
   }
-  /** Sinkronkan warna langit, kabut, matahari, partikel & nuansa cuaca ('sunny' | 'rain' | 'snow'). */
-  public syncLighting(timeOfDay: number, weather: string): void {
+  /** Sinkronkan warna langit, kabut, matahari, partikel, musim pohon, & nuansa cuaca ('sunny' | 'rain' | 'snow'). */
+  public syncLighting(timeOfDay: number, weather: string, day = 1): void {
     const safeHour = Number.isFinite(timeOfDay) ? timeOfDay : 10;
     this.lastTimeOfDay = safeHour;
+    const safeDay = Number.isFinite(day) && day >= 1 ? Math.floor(day) : 1;
     const w: LeftLotWeather = weather === 'rain' ? 'rain' : weather === 'snow' ? 'snow' : 'sunny';
+    // Pohon biasa & cemara kebun/danau mengikuti musim, sama seperti pohon kos & pasar.
+    this.leftLotTrees.applySeason(safeDay, w, this.weatherFxEnabled);
     const isRain = w === 'rain';
     const isSnow = w === 'snow';
     const isNight = safeHour < 5.5 || safeHour >= 19.2;
@@ -1012,14 +941,8 @@ export class LeftLotZone {
       if (isSnow) {
         this.grassMat.color.setHex(0xdcebf7);
         this.pavingMat.color.setHex(0xdce8f4);
-        for (let i = 0; i < this.treeLeafMats.length; i++) {
-          this.treeLeafMats[i].color.setHex(LEAF_SNOW_COLORS[i % LEAF_SNOW_COLORS.length]);
-        }
       } else {
         this.grassMat.color.setHex(0xffffff);
-        for (let i = 0; i < this.treeLeafMats.length; i++) {
-          this.treeLeafMats[i].color.setHex(LEAF_NORMAL_COLORS[i % LEAF_NORMAL_COLORS.length]);
-        }
       }
     }
 
