@@ -53,6 +53,8 @@ import { RainParticles } from './rainParticles';
 import { RainWetness } from './rainWetness';
 import { appendKolamSafeWaypoints, buildExitRoomWaypointsInRoom, isUnderRoofInBounds } from './roomNavigation';
 import { FeedbackSystem } from './feedback';
+import { OwnerRoomScene, buildExteriorOwnerDoor } from './ownerRoomScene';
+import { normalizeOwnerRoomState } from '../game/core/ownerRoom';
 import { InteractionRing } from './interactionRing';
 import { NightLampHalos } from './nightLampHalos';
 import { ConstructionAnimation, type ConstructionKind } from './constructionAnimation';
@@ -670,6 +672,9 @@ export class KosWorld {
   private lastWalkerRotateAt = 0;
   private clouds = new CloudSystem();
   private rooms: RoomVisuals[] = [];
+  private readonly ownerRoomScene = new OwnerRoomScene();
+  private ownerRoomActive = false;
+  private readonly ownerRoomHiddenVisible = new Map<THREE.Object3D, boolean>();
 
   private wifiLedMat!: THREE.MeshStandardMaterial;
   private wifiAlertSprite!: THREE.Sprite;
@@ -920,6 +925,9 @@ export class KosWorld {
     this.terraceHangingPot = buildTerraceHangingPot(this.scene);
     this.collectRainWetGroup(this.blockBRoof);
     this.buildYardAndProps();
+    buildExteriorOwnerDoor(this.scene, this.interactables);
+    this.scene.add(this.ownerRoomScene.group);
+    for (const obj of this.ownerRoomScene.getInteractables()) this.interactables.push(obj);
     // Papan pengumuman kecil di dinding teras (dibuat sekali, teks diperbarui saat pengingat berubah).
     this.noticeBoard = buildTerraceNoticeBoard(this.scene, this.interactables);
     // Jam dinding teras: dial digambar sekali, jarum hanya diputar saat menit in-game berubah.
@@ -2406,6 +2414,7 @@ export class KosWorld {
     this.syncRooms(state);
     this.syncVisitorsAndTrash(state);
     this.syncOjolActor(state);
+    if (state.ownerRoom) this.ownerRoomScene.refresh(state.ownerRoom);
   }
 
   private _layoutFacadeHost: LayoutFacadeSyncHost | null = null;
@@ -3644,6 +3653,43 @@ export class KosWorld {
       playerPos.z
     );
     this.updateAmbientWindAndSteam(dt, raining);
+    if (this.ownerRoomActive) this.hideExteriorForOwnerRoom();
+  }
+
+  public isOwnerRoomActive(): boolean {
+    return this.ownerRoomActive;
+  }
+
+  public enterOwnerRoom(state: GameState): void {
+    if (!this.ownerRoomActive) {
+      this.ownerRoomActive = true;
+      this.ownerRoomHiddenVisible.clear();
+    }
+    this.ownerRoomScene.refresh(normalizeOwnerRoomState(state.ownerRoom));
+    this.ownerRoomScene.group.visible = true;
+    this.hideExteriorForOwnerRoom();
+    this.shadowDirty = true;
+  }
+
+  public exitOwnerRoom(): void {
+    if (!this.ownerRoomActive) return;
+    this.ownerRoomActive = false;
+    this.ownerRoomScene.group.visible = false;
+    this.ownerRoomHiddenVisible.forEach((visible, obj) => {
+      obj.visible = visible;
+    });
+    this.ownerRoomHiddenVisible.clear();
+    this.shadowDirty = true;
+  }
+
+  private hideExteriorForOwnerRoom(): void {
+    const children = this.scene.children;
+    for (let i = 0; i < children.length; i++) {
+      const c = children[i];
+      if (c === this.ownerRoomScene.group || c === this.playerRoot || (c as THREE.Light).isLight) continue;
+      if (!this.ownerRoomHiddenVisible.has(c)) this.ownerRoomHiddenVisible.set(c, c.visible);
+      c.visible = false;
+    }
   }
 
   /** Animasi zero-alloc: pohon bergoyang angin, jemuran bergoyang & diangkat saat hujan, serta uap masakan Warung Bu Dewi. */

@@ -13,6 +13,13 @@ export type FurnitureType =
   | 'shower'
   | 'wastafel';
 
+export type FurnitureSlot = 'bed' | 'desk' | 'wardrobe' | 'rug' | 'cooling';
+
+export interface OwnerRoomState {
+  ownedFurnitureIds: string[];
+  equippedItems: Record<FurnitureSlot, string | null>;
+}
+
 export type WallPaintId = 'krem' | 'pink' | 'sage' | 'biru' | 'lavender' | 'modern';
 
 export interface WallPaintCatalogItem {
@@ -708,6 +715,8 @@ export interface GameState {
   upgrades: Record<GlobalUpgradeType, boolean>;
   sideBusiness: SideBusinessType;
   laundry?: LaundryState;
+  /** Kamar pribadi pemilik kos (opsional agar save lama tetap kompatibel). */
+  ownerRoom?: OwnerRoomState;
   /** Kebun sayur mini di Lahan Kiri (opsional agar save lama tetap kompatibel). */
   leftLotGarden?: LeftLotGardenState;
   /** Aktivitas mancing di sungai Lahan Kiri (opsional agar save lama tetap kompatibel). */
@@ -931,7 +940,10 @@ export interface InteractableInfo {
     | 'market_electronics_shop'
     | 'market_sanitation_shop'
     | 'market_decor_material_shop'
-    | 'market_pet_shop';
+    | 'market_pet_shop'
+    | 'owner_room_entry'
+    | 'owner_room_exit'
+    | 'owner_room_bed';
   label: string;
   roomIndex?: number;
   trashId?: string;
