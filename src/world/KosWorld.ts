@@ -33,6 +33,7 @@ import {
 import {
   makeBlockBSignTexture as makeBlockBSignTextureImpl,
   makeGateSignTexture as makeGateSignTextureImpl,
+  makeKosBannerTexture,
   makeOmelanSprite as makeOmelanSpriteImpl,
   makeResidenceSignTexture as makeResidenceSignTextureImpl,
 } from './signTextures';
@@ -654,6 +655,8 @@ export class KosWorld {
   private gateSignPainted = false;
   private gateSignThemeId: string | null = null;
   private gateSignStyleKey = '';
+  /** Tema kos yang dipakai kain spanduk "TERIMA KOS" (awal: palet klasik). */
+  private gateBannerThemeId = 'klasik';
   private upgradeTierEmblem: UpgradeLevelEmblemRefs | null = null;
   private resSignMesh!: THREE.Mesh;
   private currentKosName = 'Kos Berkah';
@@ -2548,6 +2551,7 @@ export class KosWorld {
         refreshBedSheets: (themeId) => this.refreshBedSheets(themeId),
         syncGateSignAppearance: (painted, themeId) => this.syncGateSignAppearance(painted, themeId),
         syncBlockBSignAppearance: (painted, themeId) => this.syncBlockBSignAppearance(painted, themeId),
+        syncGateBannerAppearance: (themeId) => this.syncGateBannerAppearance(themeId),
         syncYardDecor3D: (s) => this.syncYardDecor3D(s),
         syncDramaBadge3D: (s) => this.syncDramaBadge3D(s),
         setKosName: (name) => this.setKosName(name),
@@ -2880,6 +2884,27 @@ export class KosWorld {
     back.map = tex;
     front.needsUpdate = true;
     back.needsUpdate = true;
+    if (oldMap && oldMap !== tex) oldMap.dispose();
+  }
+
+  /**
+   * Spanduk "TERIMA KOS" ikut palet tema kos aktif supaya warna kainnya menyatu
+   * dengan dinding & genteng (krem-terakota di tema klasik, emas gelap di Sultan, dst.).
+   * Tekstur hanya digambar ulang saat tema benar-benar berubah.
+   */
+  public syncGateBannerAppearance(themeId?: string | null): void {
+    if (!this.gateBannerMesh) return;
+    const theme = themeId && themeId !== 'klasik' ? themeId : 'klasik';
+    if (theme === this.gateBannerThemeId) return;
+    const cloth = this.gateBannerMesh.getObjectByName('gateBannerCloth');
+    if (!(cloth instanceof THREE.Mesh)) return;
+    const mat = cloth.material;
+    if (!(mat instanceof THREE.MeshStandardMaterial)) return;
+    this.gateBannerThemeId = theme;
+    const oldMap = mat.map;
+    const tex = makeKosBannerTexture(theme);
+    mat.map = tex;
+    mat.needsUpdate = true;
     if (oldMap && oldMap !== tex) oldMap.dispose();
   }
 
