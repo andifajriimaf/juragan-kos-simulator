@@ -118,6 +118,8 @@ export interface PhoneCallbacksHost {
   openPhone(tab: 'home' | 'wa' | 'calendar' | 'tugas' | 'peta' | 'billing' | 'bank' | 'shop' | 'renovasi' | 'staf' | 'rival'): void;
   openRoomsModal(roomId?: number): void;
   fastTravelTo?(targetId: FastTravelTargetId): void;
+  /** Masuk ke Rumah Juragan (Kamar Pemilik) dari pin Peta Kos. */
+  enterOwnerRoom?(): void;
   openTenantModal(roomIndex: number): void;
   openAdoptPetModal(kind: 'cat' | 'dog', price: number): void;
   openLaundryPanelModal(): void;
@@ -1027,6 +1029,10 @@ function phoneThemeCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
     onFastTravel: (targetId) => {
       host.closePhone();
       host.fastTravelTo?.(targetId);
+    },
+    onOpenOwnerRoom: () => {
+      host.closePhone();
+      host.enterOwnerRoom?.();
     },
     onClose: () => {
       host.setModalOpen(false);

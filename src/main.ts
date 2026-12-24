@@ -1349,6 +1349,7 @@ class JuraganKosGame {
       openPhone: (tab) => this.openPhone(tab),
       openRoomsModal: (roomId) => this.openRoomsModal(roomId),
       fastTravelTo: (targetId) => this.fastTravelTo(targetId),
+      enterOwnerRoom: () => this.fastTravelToOwnerRoom(),
       openTenantModal: (roomIdx) => this.openTenantModal(roomIdx),
       openAdoptPetModal: (kind, price) => this.openAdoptPetModal(kind, price),
       openLaundryPanelModal: () => this.openLaundryPanelModal(),
@@ -2707,7 +2708,7 @@ class JuraganKosGame {
     this.modalOpen = true;
     this.controls.setEnabled(false);
     this.controls.releasePointerLock();
-    this.phone.setPlayerPosition(this.controls.playerPos);
+    this.phone.setPlayerPosition(this.controls.playerPos, this.activeZone);
     this.phone.open(this.state, tab);
     this.world.setPlayerWalking(false);
     this.world.setPlayerHoldingPhone(true, true);
@@ -7197,6 +7198,23 @@ class JuraganKosGame {
     this.renderer.shadowMap.needsUpdate = true;
     this.aaResetPending = true;
     this.toast(`Tiba di ${spot.label}!`, 'ok');
+  }
+
+  /** Lompat cepat ke Rumah Juragan (sisi kiri depan Kompleks Kos). */
+  private fastTravelToOwnerRoom(): void {
+    if (this.zoneTransitioning) return;
+    if (this.activeZone !== 'kos') {
+      this.returnToKosZoneImmediate();
+    }
+    this.controls.walkTarget = null;
+    this.controls.standUp();
+    this.world.setPlayerSitting(false);
+    this.controls.teleportTo(-5.52, 0, -1.8, Math.PI / 2);
+    this.controls.syncCameraImmediate();
+    this.currentTarget = null;
+    this.renderer.shadowMap.needsUpdate = true;
+    this.aaResetPending = true;
+    this.toast('Tiba di Rumah Juragan!', 'ok');
   }
 
   private marketShopHost(): MarketShopModalHost {

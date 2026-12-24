@@ -11,7 +11,12 @@ import { NOTIFICATION_CATEGORIES, getDisabledNotificationCategories, setNotifica
 import type { GameState } from '../../types.ts';
 import { buildPrestigeState, getPrestigeEligibility, getPrestigeScenarioLabel } from '../../game/core/prestige.ts';
 import { clearCheckpoint } from '../../game/save/checkpoint.ts';
-import { renderSettingsModalHtml, type SettingsTab } from '../settings/settingsContent.ts';
+import {
+  isSettingsGroupId,
+  renderSettingsModalHtml,
+  type SettingsGroupOpenState,
+  type SettingsTab,
+} from '../settings/settingsContent.ts';
 import { escapeHtml } from '../html.ts';
 import { applyTextScaleToBody, getTextScaleId, setTextScale, TEXT_SCALE_ORDER, TEXT_SCALES } from '../settings/textScale.ts';
 import { applyHudModeToBody, getHudModeId, HUD_MODE_ORDER, HUD_MODES, setHudMode } from '../settings/hudMode.ts';
@@ -129,11 +134,13 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
   const activeTab = host.getSettingsTab();
   const st = host.currentState();
   const s = sfx.settings;
+  const openGroups = readOpenSettingsGroups();
 
   host.openModal(
     'Pengaturan',
     renderSettingsModalHtml({
       activeTab,
+      openGroups,
       audio: { master: s.master, sfx: s.sfx, bgm: s.bgm, muted: s.muted, ambience: s.ambience },
       kosName: st.kosName || 'Kos Berkah',
       cameraMode: host.cameraMode(),
@@ -190,6 +197,16 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
     sfx.playClick();
     host.closeModal();
   });
+}
+
+/** Bagian lipat yang sedang terbuka dipertahankan saat modal digambar ulang. */
+function readOpenSettingsGroups(): SettingsGroupOpenState {
+  const openGroups: SettingsGroupOpenState = {};
+  document.querySelectorAll<HTMLDetailsElement>('.settings-shell details[data-set-group]').forEach((el) => {
+    const id = el.dataset.setGroup;
+    if (isSettingsGroupId(id)) openGroups[id] = el.open;
+  });
+  return openGroups;
 }
 
 function bindSettingsTextPrefs(host: SettingsModalHost): void {

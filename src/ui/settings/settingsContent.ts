@@ -14,6 +14,22 @@ import { NOTIFICATION_CATEGORIES, type NotificationCategory } from './notificati
 
 export type SettingsTab = 'audio' | 'kos' | 'save' | 'tes';
 
+/** Grup lipat (accordion) di tab Kos & Kamera agar tidak perlu banyak gulir. */
+export const SETTINGS_GROUP_IDS = ['tampilan', 'kontrol', 'aksesibilitas', 'notifikasi'] as const;
+export type SettingsGroupId = (typeof SETTINGS_GROUP_IDS)[number];
+export type SettingsGroupOpenState = Partial<Record<SettingsGroupId, boolean>>;
+
+export function isSettingsGroupId(value: string | undefined): value is SettingsGroupId {
+  return SETTINGS_GROUP_IDS.some((id) => id === value);
+}
+
+const DEFAULT_OPEN_GROUPS: Record<SettingsGroupId, boolean> = {
+  tampilan: true,
+  kontrol: false,
+  aksesibilitas: false,
+  notifikasi: false,
+};
+
 export interface SettingsSaveSlotInfo {
   index: number;
   kosName: string;
@@ -91,6 +107,8 @@ export interface SettingsContentInput {
   weatherFxEnabled?: boolean;
   /** Tab Mode Tes hanya tampil di build dev. */
   showTestMode?: boolean;
+  /** Bagian/grup lipat yang sedang terbuka (dipertahankan saat modal digambar ulang). */
+  openGroups?: SettingsGroupOpenState;
 }
 
 /** Tabs and body of the settings modal. Pure: every value comes from the input. */
@@ -177,10 +195,173 @@ function renderSettingsAudioTab(input: SettingsContentInput): string {
       `;
 }
 
+function renderSettingGroup(
+  input: SettingsContentInput,
+  id: SettingsGroupId,
+  title: string,
+  bodyHtml: string,
+  note = ''
+): string {
+  const open = input.openGroups?.[id] ?? DEFAULT_OPEN_GROUPS[id];
+  return `<details class="setting-group" data-set-group="${id}"${open ? ' open' : ''}>
+    <summary class="setting-group-head">
+      <span class="setting-group-title">${title}</span>
+      ${note ? `<span class="setting-group-note">${escapeHtml(note)}</span>` : ''}
+    </summary>
+    <div class="setting-group-body">${bodyHtml}</div>
+  </details>`;
+}
+
 function renderSettingsKosTab(input: SettingsContentInput): string {
     const diffPreset = DIFFICULTY_PRESETS[input.difficulty ?? 'normal'];
     const activeGfxPreset: GraphicsPresetId = input.graphicsPreset ?? (input.graphicsLite ? 'hemat' : 'standar');
     const activeGfxInfo = GRAPHICS_PRESETS[activeGfxPreset];
+    const notifDisabled = input.notifDisabled ?? [];
+    const notifActive = NOTIFICATION_CATEGORIES.length - notifDisabled.length;
+    const joystickMode = input.joystickMode ?? 'dynamic';
+    const handedness = input.handedness ?? 'right';
+    const a11yActive = Number(Boolean(input.highContrast)) + Number(Boolean(input.steadyCamera));
+
+    const tampilanBody = `
+      <div class="setting-inline-row">
+        <span class="setting-inline-lbl">Ukuran Teks</span>
+        <div class="setting-seg">
+          ${TEXT_SCALE_ORDER.map((id) => {
+            const active = (input.textScale ?? 'normal') === id;
+            return `<button id="btn-text-scale-${id}" class="${active ? 'btn-primary' : 'btn-secondary'}">${TEXT_SCALES[id].label}</button>`;
+          }).join('')}
+        </div>
+      </div>
+
+      <div class="setting-inline-row">
+        <span class="setting-inline-lbl">Tampilan HUD</span>
+        <div class="setting-seg">
+          ${HUD_MODE_ORDER.map((id) => {
+            const active = (input.hudMode ?? 'lengkap') === id;
+            return `<button id="btn-hud-mode-${id}" class="${active ? 'btn-primary' : 'btn-secondary'}" title="${escapeHtml(HUD_MODES[id].desc)}">${HUD_MODES[id].label}</button>`;
+          }).join('')}
+        </div>
+      </div>
+
+      <div class="setting-inline-row">
+        <span class="setting-inline-lbl">Ukuran HUD</span>
+        <div class="setting-seg">
+          ${HUD_SIZE_ORDER.map((id) => {
+            const active = (input.hudSize ?? 'normal') === id;
+            return `<button id="btn-hud-size-${id}" class="${active ? 'btn-primary' : 'btn-secondary'}">${HUD_SIZES[id].label}</button>`;
+          }).join('')}
+        </div>
+      </div>
+
+      <div class="setting-inline-row">
+        <span class="setting-inline-lbl">Kecepatan Teks Dialog</span>
+        <div class="setting-seg" role="group" aria-label="Kecepatan teks dialog">
+          ${TEXT_SPEED_ORDER.map(
+            (id) =>
+              `<button id="btn-text-speed-${id}" class="${(input.textSpeed ?? 'cepat') === id ? 'btn-primary' : 'btn-secondary'}" aria-pressed="${(input.textSpeed ?? 'cepat') === id}">${TEXT_SPEEDS[id].label}</button>`
+          ).join('')}
+        </div>
+      </div>
+
+      <div class="setting-inline-row">
+        <span class="setting-inline-lbl">Lewati Dialog Terbaca</span>
+        <div class="setting-seg">
+          <button id="btn-autoskip-dialog-on" class="${input.autoSkipReadDialogs ? 'btn-primary' : 'btn-secondary'}">Otomatis</button>
+          <button id="btn-autoskip-dialog-off" class="${!input.autoSkipReadDialogs ? 'btn-primary' : 'btn-secondary'}">Manual</button>
+        </div>
+      </div>
+
+      <div class="setting-inline-row">
+        <span class="setting-inline-lbl">Animasi UI</span>
+        <div class="setting-seg">
+          <button id="btn-motion-auto" class="${(input.motion ?? 'auto') === 'auto' ? 'btn-primary' : 'btn-secondary'}">Ikut HP</button>
+          <button id="btn-motion-reduce" class="${(input.motion ?? 'auto') === 'reduce' ? 'btn-primary' : 'btn-secondary'}">Kurangi</button>
+        </div>
+      </div>`;
+
+    const kontrolBody = `
+      <div class="setting-inline-row">
+        <span class="setting-inline-lbl">Sensitivitas Kamera (<strong id="lbl-cam-sens">${(input.cameraSensitivity ?? 1.0).toFixed(1)}×</strong>)</span>
+        <input id="rng-cam-sens" type="range" min="6" max="16" step="1" value="${Math.round((input.cameraSensitivity ?? 1.0) * 10)}" style="max-width:130px;accent-color:#f97316;" />
+        <button id="btn-reset-cam-sens" class="btn-secondary" type="button" title="Reset sensitivitas kamera ke 1.0×">↺ 1.0×</button>
+      </div>
+
+      <div class="setting-inline-row">
+        <span class="setting-inline-lbl">Balik Arah Kamera</span>
+        <button id="btn-camera-invert" class="${input.cameraInvertY ? 'btn-primary' : 'btn-secondary'}" type="button">
+          Invert Y: ${input.cameraInvertY ? 'Aktif' : 'Mati'}
+        </button>
+      </div>
+
+      <div class="setting-inline-row">
+        <span class="setting-inline-lbl">Mode Joystick</span>
+        <div class="setting-seg">
+          <button id="btn-joymode-dynamic" class="${joystickMode === 'dynamic' ? 'btn-primary' : 'btn-secondary'}">Dinamis</button>
+          <button id="btn-joymode-fixed" class="${joystickMode === 'fixed' ? 'btn-primary' : 'btn-secondary'}">Tetap</button>
+        </div>
+      </div>
+
+      <div class="setting-inline-row">
+        <span class="setting-inline-lbl">Ukuran Joystick</span>
+        <div class="setting-seg">
+          <button id="btn-joy-compact" class="${(input.joystickSize ?? 'normal') === 'compact' ? 'btn-primary' : 'btn-secondary'}">Kompak</button>
+          <button id="btn-joy-normal" class="${(input.joystickSize ?? 'normal') === 'normal' ? 'btn-primary' : 'btn-secondary'}">Normal</button>
+          <button id="btn-joy-large" class="${(input.joystickSize ?? 'normal') === 'large' ? 'btn-primary' : 'btn-secondary'}">Besar</button>
+        </div>
+      </div>
+
+      <div class="setting-inline-row">
+        <span class="setting-inline-lbl">Ukuran Tombol</span>
+        <div class="setting-seg">
+          ${CONTROL_BUTTON_SIZE_ORDER.map((id) => {
+            const active = (input.controlButtonSize ?? 'normal') === id;
+            return `<button id="btn-ctrl-size-${id}" class="${active ? 'btn-primary' : 'btn-secondary'}">${CONTROL_BUTTON_SIZES[id].label}</button>`;
+          }).join('')}
+        </div>
+      </div>
+
+      <div class="setting-inline-row">
+        <span class="setting-inline-lbl">Tata Letak Kontrol</span>
+        <div class="setting-seg">
+          <button id="btn-hand-right" class="${handedness === 'right' ? 'btn-primary' : 'btn-secondary'}">Tangan Kanan</button>
+          <button id="btn-hand-left" class="${handedness === 'left' ? 'btn-primary' : 'btn-secondary'}">Tangan Kiri</button>
+        </div>
+      </div>
+
+      <div class="setting-inline-row">
+        <span class="setting-inline-lbl">Getar Haptik</span>
+        <div class="setting-seg">
+          <button id="btn-haptics-on" class="${(input.hapticsEnabled ?? true) ? 'btn-primary' : 'btn-secondary'}">Aktif</button>
+          <button id="btn-haptics-off" class="${!(input.hapticsEnabled ?? true) ? 'btn-primary' : 'btn-secondary'}">Mati</button>
+        </div>
+      </div>`;
+
+    const aksesBody = `
+      ${([['contrast', 'Kontras tinggi', input.highContrast], ['steady', 'Kamera stabil', input.steadyCamera]] as const).map(([key, label, enabled]) =>
+        `<div class="setting-inline-row">
+          <span class="setting-inline-lbl">${label}</span>
+          <button type="button" id="btn-access-${key}" class="${enabled ? 'btn-primary' : 'btn-secondary'}" aria-label="${label}" aria-pressed="${!!enabled}">${enabled ? '✓ Aktif' : 'Mati'}</button>
+        </div>`).join('')}
+      <p class="setting-hint">Kamera stabil meniadakan putaran konstruksi dan perubahan sudut pandang saat berlari.</p>
+      <details class="access-reset"><summary>Atur ulang aksesibilitas</summary>
+        <p>Teks, HUD, ukuran tombol, animasi, getaran, kontras dan kamera stabil kembali ke setelan awal. Progres tetap aman.</p>
+        <button id="btn-access-reset" type="button" class="btn-secondary">Kembalikan setelan awal</button>
+      </details>`;
+
+    const notifBody = `
+      <div class="setting-notif-grid">
+        ${NOTIFICATION_CATEGORIES.map((cat) => {
+          const on = !notifDisabled.includes(cat.id);
+          return `<div class="setting-notif-item" title="${escapeHtml(cat.desc)}">
+            <span class="setting-notif-lbl">${escapeHtml(cat.label)}</span>
+            <div class="setting-seg">
+              <button id="btn-notif-${cat.id}-on" class="${on ? 'btn-primary' : 'btn-secondary'}">Aktif</button>
+              <button id="btn-notif-${cat.id}-off" class="${on ? 'btn-secondary' : 'btn-primary'}">Mati</button>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>`;
+
     return `
       <div class="settings-cols-2">
         <div class="settings-col-stack">
@@ -192,7 +373,6 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
             </div>
             <div class="setting-desc">Nama kos, karakter Juragan, &amp; kesulitan ditetapkan saat awal main baru.</div>
           </div>
-
 
           <div class="setting-card">
             <div class="setting-card-head">${input.showDevWeatherControls ? 'Kamera, Grafis &amp; Cuaca' : 'Kamera &amp; Grafis'}</div>
@@ -227,7 +407,7 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
               }
               <button id="btn-photo-mode" class="btn-secondary">Mode Foto</button>
             </div>
-            <div class="setting-inline-row" style="margin-top:8px;">
+            <div class="setting-inline-row">
               <span class="setting-inline-lbl">Preset Grafis</span>
               <div class="setting-seg">
                 ${GRAPHICS_PRESET_ORDER.map((pid) => {
@@ -236,14 +416,14 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
                 }).join('')}
               </div>
             </div>
-            <div class="setting-inline-row" style="margin-top:8px;">
+            <div class="setting-inline-row">
               <span class="setting-inline-lbl">Batas FPS</span>
               <button id="btn-fps-cap" class="btn-secondary">${input.fpsCapLabel ?? 'Otomatis'}</button>
               <button id="btn-battery-saver" class="${input.batterySaver ? 'btn-primary' : 'btn-secondary'}">
                 Hemat Baterai: ${input.batterySaver ? 'Aktif' : 'Mati'}
               </button>
             </div>
-            <div class="setting-inline-row" style="margin-top:8px;">
+            <div class="setting-inline-row">
               <span class="setting-inline-lbl">Efek Cuaca</span>
               <button id="btn-weather-fx" class="${input.weatherFxEnabled ? 'btn-primary' : 'btn-secondary'}">
                 ${input.weatherFxEnabled ? 'Tampil' : 'Disembunyikan'}
@@ -252,142 +432,29 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
           </div>
         </div>
 
-        <div class="setting-card">
-          <div class="setting-card-head">Teks &amp; Tampilan</div>
-          ${([['contrast', 'Kontras tinggi', input.highContrast], ['steady', 'Kamera stabil', input.steadyCamera]] as const).map(([key, label, enabled]) =>
-            `<div class="setting-inline-row">
-              <span class="setting-inline-lbl">${label}</span>
-              <button type="button" id="btn-access-${key}" class="${enabled ? 'btn-primary' : 'btn-secondary'}" aria-label="${label}" aria-pressed="${!!enabled}">${enabled ? '✓ Aktif' : 'Mati'}</button>
-            </div>`).join('')}
-          <p class="setting-hint">Kamera stabil meniadakan putaran konstruksi dan perubahan sudut pandang saat berlari.</p>
-          <details class="access-reset"><summary>Atur ulang aksesibilitas</summary>
-            <p>Teks, HUD, ukuran tombol, animasi, getaran, kontras dan kamera stabil kembali ke setelan awal. Progres tetap aman.</p>
-            <button id="btn-access-reset" type="button" class="btn-secondary">Kembalikan setelan awal</button>
-          </details>
-
-          <div class="setting-inline-row">
-            <span class="setting-inline-lbl">Ukuran Teks</span>
-            <div class="setting-seg">
-              ${TEXT_SCALE_ORDER.map((id) => {
-                const active = (input.textScale ?? 'normal') === id;
-                return `<button id="btn-text-scale-${id}" class="${active ? 'btn-primary' : 'btn-secondary'}">${TEXT_SCALES[id].label}</button>`;
-              }).join('')}
-            </div>
-          </div>
-
-          <div class="setting-inline-row">
-            <span class="setting-inline-lbl">Tampilan HUD</span>
-            <div class="setting-seg">
-              ${HUD_MODE_ORDER.map((id) => {
-                const active = (input.hudMode ?? 'lengkap') === id;
-                return `<button id="btn-hud-mode-${id}" class="${active ? 'btn-primary' : 'btn-secondary'}" title="${escapeHtml(HUD_MODES[id].desc)}">${HUD_MODES[id].label}</button>`;
-              }).join('')}
-            </div>
-          </div>
-
-          <div class="setting-inline-row">
-            <span class="setting-inline-lbl">Ukuran HUD</span>
-            <div class="setting-seg">
-              ${HUD_SIZE_ORDER.map((id) => {
-                const active = (input.hudSize ?? 'normal') === id;
-                return `<button id="btn-hud-size-${id}" class="${active ? 'btn-primary' : 'btn-secondary'}">${HUD_SIZES[id].label}</button>`;
-              }).join('')}
-            </div>
-          </div>
-
-          <div class="setting-inline-row">
-            <span class="setting-inline-lbl">Kecepatan Teks Dialog</span>
-            <div class="setting-seg" role="group" aria-label="Kecepatan teks dialog">
-              ${TEXT_SPEED_ORDER.map(
-                (id) =>
-                  `<button id="btn-text-speed-${id}" class="${(input.textSpeed ?? 'cepat') === id ? 'btn-primary' : 'btn-secondary'}" aria-pressed="${(input.textSpeed ?? 'cepat') === id}">${TEXT_SPEEDS[id].label}</button>`
-              ).join('')}
-            </div>
-          </div>
-
-          <div class="setting-inline-row">
-            <span class="setting-inline-lbl">Lewati Dialog Terbaca</span>
-            <div class="setting-seg">
-              <button id="btn-autoskip-dialog-on" class="${input.autoSkipReadDialogs ? 'btn-primary' : 'btn-secondary'}">Otomatis</button>
-              <button id="btn-autoskip-dialog-off" class="${!input.autoSkipReadDialogs ? 'btn-primary' : 'btn-secondary'}">Manual</button>
-            </div>
-          </div>
-
-          <div class="setting-inline-row">
-            <span class="setting-inline-lbl">Animasi UI</span>
-            <div class="setting-seg">
-              <button id="btn-motion-auto" class="${(input.motion ?? 'auto') === 'auto' ? 'btn-primary' : 'btn-secondary'}">Ikut HP</button>
-              <button id="btn-motion-reduce" class="${(input.motion ?? 'auto') === 'reduce' ? 'btn-primary' : 'btn-secondary'}">Kurangi</button>
-            </div>
-          </div>
-
-          <div class="setting-inline-row">
-            <span class="setting-inline-lbl">Getar Haptik</span>
-            <div class="setting-seg">
-              <button id="btn-haptics-on" class="${(input.hapticsEnabled ?? true) ? 'btn-primary' : 'btn-secondary'}">Aktif</button>
-              <button id="btn-haptics-off" class="${!(input.hapticsEnabled ?? true) ? 'btn-primary' : 'btn-secondary'}">Mati</button>
-            </div>
-          </div>
-
-          <div class="setting-block-title" style="font-size:11px;font-weight:800;color:#64748b;margin-top:2px;">Jenis Notifikasi</div>
-          ${NOTIFICATION_CATEGORIES.map((cat) => {
-            const on = !(input.notifDisabled ?? []).includes(cat.id);
-            return `<div class="setting-inline-row">
-            <span class="setting-inline-lbl" title="${escapeHtml(cat.desc)}">Notif ${escapeHtml(cat.label)}</span>
-            <div class="setting-seg">
-              <button id="btn-notif-${cat.id}-on" class="${on ? 'btn-primary' : 'btn-secondary'}">Aktif</button>
-              <button id="btn-notif-${cat.id}-off" class="${on ? 'btn-secondary' : 'btn-primary'}">Mati</button>
-            </div>
-          </div>`;
-          }).join('')}
-
-          <div class="setting-inline-row">
-            <span class="setting-inline-lbl">Tata Letak Kontrol</span>
-            <div class="setting-seg">
-              <button id="btn-hand-right" class="${(input.handedness ?? 'right') === 'right' ? 'btn-primary' : 'btn-secondary'}">Tangan Kanan</button>
-              <button id="btn-hand-left" class="${(input.handedness ?? 'right') === 'left' ? 'btn-primary' : 'btn-secondary'}">Tangan Kiri</button>
-            </div>
-          </div>
-
-          <div class="setting-inline-row">
-            <span class="setting-inline-lbl">Sensitivitas Kamera (<strong id="lbl-cam-sens">${(input.cameraSensitivity ?? 1.0).toFixed(1)}×</strong>)</span>
-            <input id="rng-cam-sens" type="range" min="6" max="16" step="1" value="${Math.round((input.cameraSensitivity ?? 1.0) * 10)}" style="max-width:130px;accent-color:#f97316;" />
-            <button id="btn-reset-cam-sens" class="btn-secondary" type="button" title="Reset sensitivitas kamera ke 1.0×">↺ 1.0×</button>
-          </div>
-
-          <div class="setting-inline-row">
-            <span class="setting-inline-lbl">Balik Arah Kamera</span>
-            <button id="btn-camera-invert" class="${input.cameraInvertY ? 'btn-primary' : 'btn-secondary'}" type="button">
-              Invert Y: ${input.cameraInvertY ? 'Aktif' : 'Mati'}
-            </button>
-          </div>
-
-          <div class="setting-inline-row">
-            <span class="setting-inline-lbl">Mode Joystick</span>
-            <div class="setting-seg">
-              <button id="btn-joymode-dynamic" class="${(input.joystickMode ?? 'dynamic') === 'dynamic' ? 'btn-primary' : 'btn-secondary'}">Dinamis</button>
-              <button id="btn-joymode-fixed" class="${(input.joystickMode ?? 'dynamic') === 'fixed' ? 'btn-primary' : 'btn-secondary'}">Tetap</button>
-            </div>
-          </div>
-
-          <div class="setting-inline-row">
-            <span class="setting-inline-lbl">Ukuran Tombol</span>
-            <div class="setting-seg">
-              ${CONTROL_BUTTON_SIZE_ORDER.map((id) => {
-                const active = (input.controlButtonSize ?? 'normal') === id;
-                return `<button id="btn-ctrl-size-${id}" class="${active ? 'btn-primary' : 'btn-secondary'}">${CONTROL_BUTTON_SIZES[id].label}</button>`;
-              }).join('')}
-            </div>
-          </div>
-
-          <div class="setting-inline-row">
-            <span class="setting-inline-lbl">Ukuran Joystick</span>
-            <div class="setting-seg">
-              <button id="btn-joy-compact" class="${(input.joystickSize ?? 'normal') === 'compact' ? 'btn-primary' : 'btn-secondary'}">Kompak</button>
-              <button id="btn-joy-normal" class="${(input.joystickSize ?? 'normal') === 'normal' ? 'btn-primary' : 'btn-secondary'}">Normal</button>
-              <button id="btn-joy-large" class="${(input.joystickSize ?? 'normal') === 'large' ? 'btn-primary' : 'btn-secondary'}">Besar</button>
-            </div>
-          </div>
+        <div class="settings-col-stack settings-group-stack">
+          ${renderSettingGroup(input, 'tampilan', 'Tampilan &amp; Teks', tampilanBody)}
+          ${renderSettingGroup(
+            input,
+            'kontrol',
+            'Kontrol &amp; Kamera',
+            kontrolBody,
+            `${joystickMode === 'fixed' ? 'Tetap' : 'Dinamis'} · ${handedness === 'left' ? 'Kiri' : 'Kanan'}`
+          )}
+          ${renderSettingGroup(
+            input,
+            'aksesibilitas',
+            'Aksesibilitas',
+            aksesBody,
+            a11yActive > 0 ? `${a11yActive} aktif` : 'Standar'
+          )}
+          ${renderSettingGroup(
+            input,
+            'notifikasi',
+            'Jenis Notifikasi',
+            notifBody,
+            `${notifActive}/${NOTIFICATION_CATEGORIES.length} aktif`
+          )}
         </div>
       </div>
       `;
