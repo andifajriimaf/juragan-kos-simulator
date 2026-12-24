@@ -8679,26 +8679,22 @@ body.photo-mode #toast-container {
   100% { opacity: 0; }
 }
 
-/* Zone transition fade (Harvest Moon-style screen swap between KosKita & Lahan Kiri) */
+/* Harvest Moon-style zone fade: layar menggelap cepat di gapura, lalu menguat perlahan ke peta baru */
 #zone-transition-overlay {
   position: fixed;
   inset: 0;
   z-index: 950;
-  background: #0f172a;
+  background: #05070b;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.26s ease;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fef3c7;
-  font-weight: 800;
-  font-size: 15px;
-  letter-spacing: 0.04em;
+  /* Dipakai saat fade-in (class `visible` dilepas) — sinkron dengan ZONE_FADE_IN_MS. */
+  transition: opacity 0.34s ease-in-out;
 }
 #zone-transition-overlay.visible {
   opacity: 1;
   pointer-events: auto;
+  /* Dipakai saat fade-out ke hitam — sinkron dengan ZONE_FADE_OUT_MS. */
+  transition: opacity 0.2s ease-out;
 }
 
 /* Mobile & Mode Ringan: avoid per-frame backdrop-filter compositing over WebGL canvas on iOS/Android */
@@ -8742,6 +8738,7 @@ body.auto-landscape-rotated > #interact-prompt,
 body.auto-landscape-rotated > #room-door-label,
 body.auto-landscape-rotated > #camera-panel,
 body.auto-landscape-rotated > #toast-container,
+body.auto-landscape-rotated > #zone-transition-overlay,
 body.auto-landscape-rotated > #sleep-fade-overlay,
 body.auto-landscape-rotated > #float-feedback-layer,
 body.auto-landscape-rotated > #start-overlay,

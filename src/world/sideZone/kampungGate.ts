@@ -39,6 +39,8 @@ export interface KampungGateFrameOptions {
   readonly rotY?: number;
   /** Jarak antar titik tengah tiang (default 2.64 m). */
   readonly span?: number;
+  /** Posisi tiang tambahan di antara dua tiang ujung (meter lokal sepanjang bentang). */
+  readonly innerPosts?: readonly number[];
   /** Panjang balok utama (default span + 0.5 m). */
   readonly beamLength?: number;
   /** Panjang atap sepanjang bubungan (default span + 0.85 m). */
@@ -195,14 +197,19 @@ export function buildKampungGateFrame(opts: KampungGateFrameOptions): THREE.Grou
   // 1. Umpak batu, tiang kayu, & kerah kayu bawah/atas.
   const postSize = Math.min(0.3, Math.max(0.22, span * 0.05));
   const postH = POST_TOP_Y - POST_BOTTOM_Y;
+  const postXs: number[] = [-span / 2, span / 2];
+  if (opts.innerPosts) {
+    for (const innerX of opts.innerPosts) postXs.push(innerX);
+  }
+  const postCount = postXs.length;
   const postGeo = new THREE.BoxGeometry(postSize, postH, postSize);
   addInstanced(
     root,
     postGeo,
     mats.post,
-    2,
+    postCount,
     (d, i) => {
-      d.position.set(i === 0 ? -span / 2 : span / 2, POST_BOTTOM_Y + postH / 2, 0);
+      d.position.set(postXs[i], POST_BOTTOM_Y + postH / 2, 0);
     },
     true,
     true
@@ -213,9 +220,9 @@ export function buildKampungGateFrame(opts: KampungGateFrameOptions): THREE.Grou
     root,
     plinthGeo,
     stone,
-    2,
+    postCount,
     (d, i) => {
-      d.position.set(i === 0 ? -span / 2 : span / 2, PLINTH_HEIGHT / 2, 0);
+      d.position.set(postXs[i], PLINTH_HEIGHT / 2, 0);
     },
     true,
     true
@@ -226,14 +233,16 @@ export function buildKampungGateFrame(opts: KampungGateFrameOptions): THREE.Grou
     PLINTH_CAP_HEIGHT,
     postSize + 0.23
   );
-  addInstanced(root, plinthCapGeo, stone, 2, (d, i) => {
-    d.position.set(i === 0 ? -span / 2 : span / 2, PLINTH_HEIGHT + PLINTH_CAP_HEIGHT / 2, 0);
+  addInstanced(root, plinthCapGeo, stone, postCount, (d, i) => {
+    d.position.set(postXs[i], PLINTH_HEIGHT + PLINTH_CAP_HEIGHT / 2, 0);
   });
 
   const collarGeo = new THREE.BoxGeometry(postSize + 0.055, COLLAR_HEIGHT, postSize + 0.055);
-  addInstanced(root, collarGeo, mats.beam, 4, (d, i) => {
-    const x = i % 2 === 0 ? -span / 2 : span / 2;
-    const y = i < 2 ? PLINTH_HEIGHT + PLINTH_CAP_HEIGHT + COLLAR_HEIGHT / 2 : BEAM_Y - BEAM_HEIGHT / 2 - COLLAR_HEIGHT / 2;
+  addInstanced(root, collarGeo, mats.beam, postCount * 2, (d, i) => {
+    const x = postXs[i % postCount];
+    const y = i < postCount
+      ? PLINTH_HEIGHT + PLINTH_CAP_HEIGHT + COLLAR_HEIGHT / 2
+      : BEAM_Y - BEAM_HEIGHT / 2 - COLLAR_HEIGHT / 2;
     d.position.set(x, y, 0);
   });
 

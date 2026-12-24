@@ -58,8 +58,8 @@ test('jalan barat Lahan Kiri dibuka dengan gapura "← PASAR" dan menembus ke ga
   // Pagar penutup lama dihapus, diganti gapura kayu beratap genteng kembar gapura KOSKITA.
   assert.doesNotMatch(leftLot, /Pagar kayu penutup ujung gang kiri/);
   assert.match(leftLot, /const lx = -13\.5;/);
-  assert.match(leftLot, /ctx\.fillText\('←  PASAR', w \/ 2, 74\)/);
-  assert.match(leftLot, /this\.addBox\(0\.12, 0\.68, 1\.85, 0\.18, 2\.35, 9\.35, pasarSignMat/);
+  assert.match(leftLot, /makeGateSignTexture\(4\.4, 0\.72, \{ title: '←  PASAR' \}\)/);
+  assert.match(leftLot, /this\.addBox\(0\.12, 0\.72, 4\.4, 0\.18, 2\.35, 7\.8, pasarSignMat/);
   assert.match(leftLot, /id: 'zone_portal_market_west'/);
   assert.match(leftLot, /kind: 'zone_portal_market_west'/);
   assert.match(leftLot, /label: '← Pasar Kampung RT 04 \(lewat Gang Kecil\)'/);
@@ -71,7 +71,7 @@ test('jalan barat Lahan Kiri dibuka dengan gapura "← PASAR" dan menembus ke ga
   assert.match(interactions, /case 'zone_portal_market_west': \{[\s\S]*?transitionToZone\('market', 'market_gang_west'\)/);
   const walkthrough = readFileSync(resolve('src/world/zonePortalWalkthrough.ts'), 'utf8');
   assert.match(walkthrough, /id: 'left_lot_west_to_market'/);
-  assert.match(walkthrough, /minX: -13\.0,[\s\S]*?maxX: -11\.8,[\s\S]*?minZ: 5\.0,[\s\S]*?maxZ: 10\.6,/);
+  assert.match(walkthrough, /minX: -12\.9,[\s\S]*?maxX: -12\.05,[\s\S]*?minZ: 5\.0,[\s\S]*?maxZ: 10\.6,/);
 
   // Muncul di gang kecil pasar; pulang lewat gang pasar selalu mendarat di depan gapura barat Lahan Kiri.
   assert.match(main, /spawn === 'market_gang_west'\)[\s\S]*?this\.controls\.playerPos\.set\(-10\.4, 0, -3\.2\)/);
@@ -91,7 +91,7 @@ test('gapura & jalan gang Pasar sama persis dengan gang samping kos', () => {
   assert.match(gangGate, /export function makeGangGravelMaterial\(/);
   assert.match(gangGate, /makeWoodTexture\('#6b4423', '#452a15'\)/);
   assert.match(gangGate, /makeRoofTexture\(\)/);
-  assert.match(gangGate, /ctx\.fillText\(opts\.title/);
+  assert.match(gangGate, /makeGateSignTexture\(2\.35, 0\.72, \{ title: opts\.title, subtitle: opts\.subtitle \}\)/);
 
   // Gang pasar memakai gapura bersama + jalan kerikil yang sama (bukan ubin hangat lagi).
   assert.match(marketScene, /import \{ buildGangGate, makeGangGravelMaterial \} from '\.\/gangGate'/);
@@ -101,6 +101,30 @@ test('gapura & jalan gang Pasar sama persis dengan gang samping kos', () => {
 
   // Gapura kecil di kebun sudah dihapus; akses pasar lewat gapura barat Lahan Kiri.
   assert.doesNotMatch(leftLot, /buildGangGate/);
+});
+
+test('semua gapura kampung memakai papan nama panjang & rata tengah dari resep yang sama', () => {
+  const gateSignBoard = readFileSync(resolve('src/world/sideZone/gateSignBoard.ts'), 'utf8');
+  const pasarGate = readFileSync(resolve('src/world/sideZone/pasarGate.ts'), 'utf8');
+  const envBuilder = readFileSync(resolve('src/world/environmentBuilder.ts'), 'utf8');
+
+  // Satu resep papan: papan kayu berbingkai + huruf yang menyesuaikan ukuran papan.
+  assert.match(gateSignBoard, /export function makeGateSignTexture\(/);
+  assert.match(gateSignBoard, /export function drawGateSign\(/);
+
+  // Gapura KOSKITA & PASAR: papan panjang 4,4 m rata tengah (bukan kotak kecil di sisi kanan).
+  assert.match(leftLot, /sign: \{ offsetX: 0, z: -0\.18, y: 2\.35, width: 4\.4, height: 0\.72 \}/);
+  assert.match(leftLot, /makeGateSignTexture\(4\.4, 0\.72, \{ title: 'KOSKITA  →' \}\)/);
+  assert.match(leftLot, /this\.addBox\(0\.12, 0\.72, 4\.4, -0\.18, 2\.35, 7\.8, returnSignMat/);
+
+  // Gapura Pasar RT 04, gapura barat Pasar, & gapura gang memakai resep papan yang sama.
+  assert.match(pasarGate, /makeGateSignTexture\(BOARD_WIDTH, BOARD_HEIGHT, \{/);
+  assert.match(marketScene, /makeGateSignTexture\(westSignW, westSignH, \{/);
+  assert.match(envBuilder, /makeGateSignTexture\(2\.35, 0\.72, \{/);
+  assert.match(gangGate, /makeGateSignTexture\(2\.35, 0\.72, \{ title: opts\.title/);
+  // Tidak ada lagi papan gapura yang digambar manual dengan kotak gradient lama.
+  assert.doesNotMatch(envBuilder, /drawGateSignBoard/);
+  assert.doesNotMatch(pasarGate, /drawGateSignBoard/);
 });
 
 test('bentuk toko pasar lebih menarik: lantai atas, lis, jendela, & talang untuk semua ruko', () => {

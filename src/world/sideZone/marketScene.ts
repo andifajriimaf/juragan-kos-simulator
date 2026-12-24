@@ -22,6 +22,7 @@ import type { VehicleFactoryHost } from '../vehicleFactory';
 import { MarketTraffic } from './marketTraffic';
 import { buildMarketVillagers, type MarketVillagers } from './marketVillagers';
 import { buildGangGate, makeGangGravelMaterial } from './gangGate';
+import { makeGateSignTexture } from './gateSignBoard';
 import {
   addMarketSignboard,
   makeMarketPromoTexture,
@@ -40,12 +41,10 @@ import { addContactShadowDecal } from '../buildingContactShadows';
 import { disposeObject3D } from '../disposeObject';
 import type { GraphicsPresetId } from '../../game/core/graphicsPreset';
 import { getDailyMarketPromo, type MarketPromoCategoryId } from '../../game/sideZone/marketRules';
+import { applyMarketTreeSeason, attachMarketTreeSnowCaps, createMarketTreeLeafMats } from './marketTreeFoliage';
 
 const RAIN_PARTICLE_COUNT = 220;
 const SNOW_PARTICLE_COUNT = 150;
-
-const LEAF_NORMAL_COLORS = [0x2e6f38, 0x418d40, 0x5ca647] as const;
-const LEAF_SNOW_COLORS = [0x82a097, 0x9cb9b0, 0xb8d3ca] as const;
 
 /** Jalan aspal Pasar RT 04 (x = -28..28, celah antar kanstin z = 8,0..14,5). */
 const MARKET_ROAD_LENGTH = 56;
@@ -110,6 +109,8 @@ export class MarketZone {
   private readonly nightPointLights: THREE.PointLight[] = [];
   private readonly roofSnowCaps = new THREE.Group();
   private readonly treeLeafMats: THREE.MeshStandardMaterial[] = [];
+  /** Tutup salju tajuk pohon pasar (tampil hanya saat musim salju). */
+  private readonly treeSnowCaps: THREE.Mesh[] = [];
   private readonly shopWindowMats: THREE.MeshStandardMaterial[] = [];
   private readonly shopSignMats: THREE.MeshStandardMaterial[] = [];
   private readonly pennantMeshes: THREE.Mesh[] = [];
@@ -135,6 +136,7 @@ export class MarketZone {
   private weatherFxEnabled = true;
   private lastSyncedHour = -999;
   private lastSyncedWeather: LeftLotWeather | null = null;
+  private lastSyncedDay = -1;
 
   constructor() {
     this.scene.background = this.skyColor.clone();
@@ -169,6 +171,7 @@ export class MarketZone {
     this.buildRoadsideTrees();
     this.buildPortalsAndBarriers();
     this.buildGangAlley();
+    this.buildTreeSnowCaps();
     this.buildRainPuddles();
     this.traffic = new MarketTraffic({
       scene: this.scene,
@@ -1202,11 +1205,7 @@ export class MarketZone {
 
   private buildRoadsideTrees(): void {
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.9 });
-    for (let i = 0; i < LEAF_NORMAL_COLORS.length; i++) {
-      const m = new THREE.MeshStandardMaterial({ color: LEAF_NORMAL_COLORS[i], roughness: 0.85 });
-      m.userData.mutable = true;
-      this.treeLeafMats.push(m);
-    }
+    this.treeLeafMats.push(...createMarketTreeLeafMats());
     const trunkGeo = new THREE.CylinderGeometry(0.16, 0.24, 2.2, 7);
     const canopyGeo = new THREE.IcosahedronGeometry(1.15, 1);
 
@@ -1249,6 +1248,12 @@ export class MarketZone {
     }
   }
 
+  /** Tutup salju di semua tajuk pohon pasar: tampil hanya saat musim salju (sama dengan pohon kos). */
+  private buildTreeSnowCaps(): void {
+    const snowMat = new THREE.MeshStandardMaterial({ color: 0xf4f8fd, roughness: 0.94 });
+    attachMarketTreeSnowCaps(this.scene, this.treeLeafMats, snowMat, this.treeSnowCaps);
+  }
+
   private buildPortalsAndBarriers(): void {
     // Gapura kayu & portal pulang di ujung kiri (X = -21.6) → kembali ke KosKita
     // Bentuk, material, atap genteng, papan, & bingkai sama dengan gapura Kebun & Danau.
@@ -1279,30 +1284,30 @@ export class MarketZone {
     gateRoofB.rotation.z = 0.3;
     this.addBox(0.18, 0.12, 10.8, 0, 3.45, 9.55, gateRoofMat, westGate, false, true);
 
-    const backSignTex = makeCanvasTexture(384, 128, (ctx, w, h) => {
-      const grad = ctx.createLinearGradient(0, 0, w, h);
-      grad.addColorStop(0, '#451a03');
-      grad.addColorStop(1, '#6b3410');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#f59e0b';
-      ctx.lineWidth = 8;
-      ctx.strokeRect(6, 6, w - 12, h - 12);
-      ctx.fillStyle = '#fef3c7';
-      ctx.font = 'bold 30px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('← PULANG KE KOSKITA', w / 2, 58);
-      ctx.fillStyle = '#fde68a';
-      ctx.font = 'bold 20px sans-serif';
-      ctx.fillText('Jalan Raya Kos RT 04', w / 2, 98);
+    // Papan penunjuk arah panjang selebar mulut gapura barat + bingkai kayu
+    // (resep papan gapura kampung yang sama dengan gapura lain).
+    const westSignW = 2.85;
+    const westSignH = 0.72;
+    const westSignY = 2.35;
+    const westSignZ = 6.1;
+    const backSignTex = makeGateSignTexture(westSignW, westSignH, {
+      title: '← PULANG KE KOSKITA',
+      subtitle: 'Jalan Raya Kos RT 04',
     });
-    const backSignMat = new THREE.MeshStandardMaterial({ map: backSignTex, roughness: 0.65 });
-    // Papan penunjuk arah + bingkai kayu (senada gapura Kebun & Danau)
-    this.addBox(0.12, 0.68, 1.85, 0.16, 2.35, 6.1, backSignMat, westGate, false, false);
-    this.addBox(0.14, 0.07, 2.05, 0.16, 2.72, 6.1, gateBeamMat, westGate, false, false);
-    this.addBox(0.14, 0.07, 2.05, 0.16, 1.98, 6.1, gateBeamMat, westGate, false, false);
-    this.addBox(0.14, 0.81, 0.07, 0.16, 2.35, 5.12, gateBeamMat, westGate, false, false);
-    this.addBox(0.14, 0.81, 0.07, 0.16, 2.35, 7.08, gateBeamMat, westGate, false, false);
+    const backSignMat = new THREE.MeshStandardMaterial({ map: backSignTex, roughness: 0.68 });
+    this.addBox(0.12, westSignH, westSignW, 0.16, westSignY, westSignZ, backSignMat, westGate, false, false);
+    const westFrameW = westSignW + 0.17;
+    const westFrameH = westSignH + 0.17;
+    const westFrameBar = 0.085;
+    const westFrameTopY = westSignY + westFrameH / 2 - westFrameBar / 2;
+    const westFrameBottomY = westSignY - westFrameH / 2 + westFrameBar / 2;
+    const westFrameLeftZ = westSignZ - westFrameW / 2 + westFrameBar / 2;
+    const westFrameRightZ = westSignZ + westFrameW / 2 - westFrameBar / 2;
+    const westFrameSideH = westFrameH - westFrameBar * 2;
+    this.addBox(0.14, westFrameBar, westFrameW, 0.16, westFrameTopY, westSignZ, gateBeamMat, westGate, false, false);
+    this.addBox(0.14, westFrameBar, westFrameW, 0.16, westFrameBottomY, westSignZ, gateBeamMat, westGate, false, false);
+    this.addBox(0.14, westFrameSideH, westFrameBar, 0.16, westSignY, westFrameLeftZ, gateBeamMat, westGate, false, false);
+    this.addBox(0.14, westFrameSideH, westFrameBar, 0.16, westSignY, westFrameRightZ, gateBeamMat, westGate, false, false);
     this.scene.add(westGate);
 
     // Tiga tiang gapura barat solid supaya pemain tidak bisa menembusnya.
@@ -1310,11 +1315,13 @@ export class MarketZone {
       this.colliders.push({ minX: -21.74, maxX: -21.46, minZ: postZ - 0.14, maxZ: postZ + 0.14, floor: 1 });
     }
 
+    // Pita tipis tepat di ambang gapura barat (bukan di tengah jalan) supaya berjalan maju
+    // dari Kos tidak memicu portal pulang.
     const backTrigger = new THREE.Mesh(
-      new THREE.BoxGeometry(2.6, 2.4, 3.8),
+      new THREE.BoxGeometry(1.0, 2.4, 3.35),
       new THREE.MeshBasicMaterial({ visible: false })
     );
-    backTrigger.position.set(-20.5, 1.2, 6.1);
+    backTrigger.position.set(-21.75, 1.2, 6.125);
     tagInteractable(backTrigger, {
       id: 'zone_portal_kos_from_market',
       kind: 'zone_portal_kos',
@@ -1415,10 +1422,10 @@ export class MarketZone {
     this.colliders.push({ minX: cx + 1.18, maxX: cx + 1.46, minZ: -5.64, maxZ: -5.36, floor: 1 });
 
     const trigger = new THREE.Mesh(
-      new THREE.BoxGeometry(2.4, 2.3, 1.8),
+      new THREE.BoxGeometry(2.3, 2.3, 1.6),
       new THREE.MeshBasicMaterial({ visible: false })
     );
-    trigger.position.set(cx, 1.15, -4.7);
+    trigger.position.set(cx, 1.15, -5.1);
     tagInteractable(trigger, {
       id: 'zone_portal_left_top',
       kind: 'zone_portal_left_top',
@@ -1574,11 +1581,15 @@ export class MarketZone {
     this.scene.add(this.snowPoints);
   }
 
-  public syncLighting(timeOfDay: number, weather: LeftLotWeather = 'sunny'): void {
+  public syncLighting(timeOfDay: number, weather: LeftLotWeather = 'sunny', day = 1): void {
     const quantized = Math.round(timeOfDay * 6) / 6;
-    if (quantized === this.lastSyncedHour && weather === this.lastSyncedWeather) return;
+    const safeDay = Number.isFinite(day) && day >= 1 ? Math.floor(day) : 1;
+    if (quantized === this.lastSyncedHour && weather === this.lastSyncedWeather && safeDay === this.lastSyncedDay) {
+      return;
+    }
     this.lastSyncedHour = quantized;
     this.lastSyncedWeather = weather;
+    this.lastSyncedDay = safeDay;
     this.activeWeather = weather;
 
     const isRain = weather === 'rain';
@@ -1650,10 +1661,9 @@ export class MarketZone {
     this.puddleGroup.visible = isRain;
     this.puddleMat.opacity = isRain ? 0.55 : 0;
 
-    this.roofSnowCaps.visible = isSnow;
-    for (let i = 0; i < this.treeLeafMats.length; i++) {
-      this.treeLeafMats[i].color.setHex(isSnow ? LEAF_SNOW_COLORS[i] : LEAF_NORMAL_COLORS[i]);
-    }
+    this.roofSnowCaps.visible = isSnow && this.weatherFxEnabled;
+    // Dedaunan & tutup salju pohon pasar mengikuti musim yang sama dengan pohon kos.
+    applyMarketTreeSeason(this.treeLeafMats, this.treeSnowCaps, safeDay, weather, this.weatherFxEnabled);
     this.rainPoints.visible = isRain && this.weatherFxEnabled;
     this.snowPoints.visible = isSnow && this.weatherFxEnabled;
     this.villagers.setRaining(isRain);
@@ -1667,9 +1677,14 @@ export class MarketZone {
       this.snowPoints.visible = false;
       this.puddleGroup.visible = false;
       this.roofSnowCaps.visible = false;
+      for (let i = 0; i < this.treeSnowCaps.length; i++) {
+        this.treeSnowCaps[i].visible = false;
+      }
     } else {
       this.activeWeather = 'sunny';
     }
+    // Paksa syncLighting berikutnya menerapkan ulang tampilan cuaca/musim (partikel, atap, & pohon).
+    this.lastSyncedWeather = null;
   }
 
   public update(dt: number, playerPos?: { readonly x: number; readonly z: number }): void {
@@ -1806,6 +1821,7 @@ export class MarketZone {
     this.interactables.length = 0;
     this.nightPointLights.length = 0;
     this.treeLeafMats.length = 0;
+    this.treeSnowCaps.length = 0;
     this.shopWindowMats.length = 0;
     this.shopSignMats.length = 0;
     this.pennantMeshes.length = 0;

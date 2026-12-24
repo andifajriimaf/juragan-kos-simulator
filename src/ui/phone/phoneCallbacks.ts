@@ -903,6 +903,11 @@ function phoneRepayCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
       host.syncAndSave();
     },
     onBuySupplies: (kind) => {
+      if (kind === 'laundry' && host.state.sideBusiness !== 'laundry') {
+        sfx.playAlert();
+        host.toast('Buka usaha Laundry dulu sebelum beli stok deterjen!', 'warn');
+        return;
+      }
       const risk = host.ensureRisk();
       const cost = host.state.testMode ? 0 : supplyPackCost(kind, Boolean(host.state.story?.ucokCourierActive));
       if (host.state.money < cost) {

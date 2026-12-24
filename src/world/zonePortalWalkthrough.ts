@@ -17,64 +17,71 @@ export interface ZonePortalBox {
 }
 
 /**
- * Koordinat kotak walk-through portal antar zona (diselaraskan dengan trigger manual
- * dan dipisahkan aman dari titik spawn masing-masing zona).
+ * Koordinat pita ambang walk-through antar zona (diselaraskan dengan trigger manual).
+ * Sengaja dibuat tipis & menempel di batas jalan/gapura (bukan kotak lebar ke tengah peta)
+ * supaya pindah zona hanya terpicu saat pemain benar-benar melewati ambang, dan titik
+ * spawn tiap zona selalu berada di luar pita pulang (tidak mental balik).
  */
 export const ZONE_PORTAL_BOXES: readonly ZonePortalBox[] = [
   {
+    // Ambang gapura ujung gang kerikil Kos → Lahan Usaha.
     id: 'kos_to_left_lot',
     fromZone: 'kos',
     toZone: 'left_lot',
-    minX: -11.55,
-    maxX: -8.85,
-    minZ: -6.1,
-    maxZ: -3.5,
+    minX: -11.35,
+    maxX: -9.05,
+    minZ: -6.2,
+    maxZ: -4.55,
   },
   {
+    // Trotoar ujung kanan jalan Kos → Pasar RT 04 (pita tipis di batas peta).
     id: 'kos_to_market',
     fromZone: 'kos',
     toZone: 'market',
-    minX: 33.9,
-    maxX: 35.6,
-    minZ: 4.5,
-    maxZ: 8.0,
+    minX: 34.25,
+    maxX: 34.9,
+    minZ: 6.2,
+    maxZ: 7.9,
   },
   {
+    // Pita tipis tepat di dalam gapura "KOSKITA →" Lahan Kiri.
     id: 'left_lot_to_kos',
     fromZone: 'left_lot',
     toZone: 'kos',
-    minX: 11.75,
-    maxX: 13.5,
-    minZ: 4.6,
-    maxZ: 7.9,
+    minX: 12.1,
+    maxX: 12.9,
+    minZ: 5.0,
+    maxZ: 10.6,
   },
   {
+    // Pita tipis tepat di dalam gapura barat Pasar ("← PULANG KE KOSKITA").
     id: 'market_to_kos',
     fromZone: 'market',
     toZone: 'kos',
-    minX: -17.8,
-    maxX: -15.35,
-    minZ: 4.3,
-    maxZ: 7.9,
+    minX: -22.25,
+    maxX: -21.25,
+    minZ: 4.45,
+    maxZ: 7.8,
   },
   {
     // Gapura barat jalan Lahan Kiri (← PASAR) menuju gang kecil Pasar RT 04.
     id: 'left_lot_west_to_market',
     fromZone: 'left_lot',
     toZone: 'market',
-    minX: -13.0,
-    maxX: -11.8,
+    minX: -12.9,
+    maxX: -12.05,
     minZ: 5.0,
     maxZ: 10.6,
   },
   {
+    // Mulut gang kecil Pasar (gapura "↑ KEBUN & DANAU") → Lahan Kiri.
     id: 'market_to_left_lot',
     fromZone: 'market',
     toZone: 'left_lot',
-    minX: -11.6,
-    maxX: -9.2,
-    minZ: -5.6,
-    maxZ: -3.8,
+    minX: -11.55,
+    maxX: -9.25,
+    minZ: -5.9,
+    maxZ: -4.3,
   },
 ];
 
@@ -121,14 +128,16 @@ export class ZonePortalWalkthroughTracker {
   ): ActiveZoneId | null {
     if (dt <= 0) return null;
 
-    if (this.cooldownRemaining > 0) {
-      this.cooldownRemaining = Math.max(0, this.cooldownRemaining - dt);
+    // Saat pemain terkunci (transisi/modal/cutscene), dwell di-reset dan cooldown
+    // tidak ikut berkurang — jeda aman penuh terpakai setelah pemain bisa berjalan lagi.
+    if (!canTrigger) {
       this.activePortalId = null;
       this.dwellElapsed = 0;
       return null;
     }
 
-    if (!canTrigger) {
+    if (this.cooldownRemaining > 0) {
+      this.cooldownRemaining = Math.max(0, this.cooldownRemaining - dt);
       this.activePortalId = null;
       this.dwellElapsed = 0;
       return null;
