@@ -47,6 +47,29 @@ const SNOW_PARTICLE_COUNT = 150;
 const LEAF_NORMAL_COLORS = [0x2e6f38, 0x418d40, 0x5ca647] as const;
 const LEAF_SNOW_COLORS = [0x82a097, 0x9cb9b0, 0xb8d3ca] as const;
 
+/**
+ * Titik pohon Pasar RT 04: [x, z, skala]. Selain ujung barat/timur jalan, pohon juga
+ * ditanam di sela-sela ruko kedua sisi supaya celah antar toko tidak gersang:
+ * Toko Pancing ↔ Furnitur (x = 0), Furnitur ↔ Elektronik (x = 10.4),
+ * Sanitasi ↔ Cat & Dekor (x = -5.75), & Cat & Dekor ↔ Pet Shop (x = 5.75).
+ */
+const MARKET_TREE_SPOTS: readonly [number, number, number][] = [
+  [-20.8, 2.2, 1.0],
+  [0.0, 1.5, 1.05],
+  [10.4, 1.5, 1.05],
+  [20.8, 2.2, 1.0],
+  [-19.5, 19.2, 1.0],
+  [-5.75, 20.3, 1.05],
+  [5.75, 20.3, 1.05],
+  [19.5, 19.2, 1.0],
+];
+
+/** Tajuk samping pohon pasar: [offset X, Y, Z, skala] relatif terhadap skala pohon. */
+const MARKET_TREE_SIDE_PUFFS: readonly [number, number, number, number][] = [
+  [0.58, 2.3, 0.26, 0.68],
+  [-0.56, 2.26, -0.24, 0.66],
+];
+
 export class MarketZone {
   public readonly scene = new THREE.Scene();
   public readonly colliders: AABB[] = [];
@@ -1168,30 +1191,40 @@ export class MarketZone {
     const trunkGeo = new THREE.CylinderGeometry(0.16, 0.24, 2.2, 7);
     const canopyGeo = new THREE.IcosahedronGeometry(1.15, 1);
 
-    const treeCoords: readonly [number, number][] = [
-      [-20.8, 2.2],
-      [0.0, 1.4],
-      [20.8, 2.2],
-      [-19.5, 19.2],
-      [19.5, 19.2],
-    ];
-    for (let i = 0; i < treeCoords.length; i++) {
-      const [tx, tz] = treeCoords[i];
+    for (let i = 0; i < MARKET_TREE_SPOTS.length; i++) {
+      const [tx, tz, scale] = MARKET_TREE_SPOTS[i];
       const tg = new THREE.Group();
       tg.position.set(tx, 0, tz);
+      tg.rotation.y = (tx * 3.1 + tz * 5.7) % 6.28;
+
       const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-      trunk.position.y = 1.1;
+      trunk.position.y = 1.1 * scale;
+      trunk.scale.setScalar(scale);
+      trunk.castShadow = true;
       tg.add(trunk);
-      const canopy = new THREE.Mesh(canopyGeo, this.treeLeafMats[i % this.treeLeafMats.length]);
-      canopy.position.y = 2.65;
-      canopy.scale.set(1.08, 0.92, 1.08);
+
+      // Tajuk utama + dua tajuk samping: pohon di sela ruko tampak rimbun, bukan lolipop.
+      const mainLeaf = this.treeLeafMats[i % this.treeLeafMats.length];
+      const sideLeaf = this.treeLeafMats[(i + 1) % this.treeLeafMats.length];
+      const canopy = new THREE.Mesh(canopyGeo, mainLeaf);
+      canopy.position.y = 2.65 * scale;
+      canopy.scale.set(1.08 * scale, 0.92 * scale, 1.08 * scale);
+      canopy.castShadow = true;
       tg.add(canopy);
+      for (const [ox, oy, oz, s] of MARKET_TREE_SIDE_PUFFS) {
+        const puff = new THREE.Mesh(canopyGeo, sideLeaf);
+        puff.position.set(ox * scale, oy * scale, oz * scale);
+        puff.scale.set(s * scale, s * 0.88 * scale, s * scale);
+        puff.castShadow = true;
+        tg.add(puff);
+      }
+
       this.scene.add(tg);
       this.colliders.push({
-        minX: tx - 0.35,
-        maxX: tx + 0.35,
-        minZ: tz - 0.35,
-        maxZ: tz + 0.35,
+        minX: tx - 0.35 * scale,
+        maxX: tx + 0.35 * scale,
+        minZ: tz - 0.35 * scale,
+        maxZ: tz + 0.35 * scale,
         floor: 1,
       });
     }

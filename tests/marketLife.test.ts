@@ -112,6 +112,19 @@ test('bentuk toko pasar lebih menarik: lantai atas, lis, jendela, & talang untuk
   assert.match(marketScene, /snowCap\.position\.set\(cx, 5\.7, cz \+ 0\.1\)/);
 });
 
+test('pohon ditanam di sela-sela toko pasar supaya celah antar ruko tidak gersang', () => {
+  // Titik pohon pasar mencakup celah ruko utara & ruko seberang jalan, bukan cuma ujung jalan.
+  assert.match(marketScene, /const MARKET_TREE_SPOTS/);
+  for (const spot of ['[0.0, 1.5, 1.05]', '[10.4, 1.5, 1.05]', '[-5.75, 20.3, 1.05]', '[5.75, 20.3, 1.05]']) {
+    assert.ok(marketScene.includes(spot), `pohon sela toko ${spot} harus ada`);
+  }
+  // Tajuk rimbun (tajuk utama + tajuk samping) tetap memakai material daun yang ikut salju,
+  // dan batang pohon tetap punya collider.
+  assert.match(marketScene, /const MARKET_TREE_SIDE_PUFFS/);
+  assert.match(marketScene, /this\.treeLeafMats\[i % this\.treeLeafMats\.length\]/);
+  assert.match(marketScene, /minX: tx - 0\.35 \* scale,/);
+});
+
 test('gang Pasar memakai hiasan, pagar bambu, pohon, & lampu yang sama dengan gang samping kos', () => {
   const dressing = readFileSync(resolve('src/world/gangAlleyDressing.ts'), 'utf8');
   const envBuilder = readFileSync(resolve('src/world/environmentBuilder.ts'), 'utf8');
