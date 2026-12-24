@@ -370,9 +370,7 @@ import {
 import type { OwnerRoomDeskHost } from './ui/interactions/ownerRoom';
 import {
   defaultGraphicsPresetForDevice,
-  DESKTOP_PIXEL_RATIO_CAP,
   GRAPHICS_PRESETS,
-  MOBILE_PIXEL_RATIO_CAP,
   parseGraphicsPreset,
   type GraphicsPresetId,
 } from './game/core/graphicsPreset';
@@ -419,12 +417,7 @@ import { openProspectiveModal, type ProspectiveModalHost } from './ui/modals/pro
 import { openLaundryCashierModal, type LaundryCashierModalHost } from './ui/modals/laundryCashierModal';
 import { openLaundryPanelModal, type LaundryPanelModalHost } from './ui/modals/laundryPanelModal';
 import { updateHUD, type HudUpdateHost } from './ui/hud/updateHud';
-import {
-  computeOffscreenArrowInto,
-  fillActiveObjectiveTarget,
-  type MutableOffscreenArrowResult,
-  type MutableObjectiveWorldTarget,
-} from './ui/hud/objectiveArrow';
+import { computeOffscreenArrow, resolveActiveObjectiveTarget } from './ui/hud/objectiveArrow';
 import { updateRoomDoorLabel, type RoomDoorLabelHost } from './ui/hud/roomDoorLabel';
 import { openDaySummaryModal, type DaySummaryModalHost } from './ui/modals/daySummaryModal';
 import { openBuDewiWarungModal, type BuDewiWarungModalHost } from './ui/modals/buDewiWarungModal';
@@ -609,14 +602,7 @@ class JuraganKosGame {
   private elHudZoneBadge = document.getElementById('hud-zone-badge');
   private elHudObjArrow = document.getElementById('hud-obj-arrow');
   private readonly _objArrowVec = new THREE.Vector3();
-  private readonly _objArrowTarget: MutableObjectiveWorldTarget = { label: '', x: 0, y: 0, z: 0 };
-  private readonly _objArrowResult: MutableOffscreenArrowResult = { visible: false, leftPx: 0, topPx: 0, angleDeg: 0 };
-  private lastObjArrowVisible = false;
-  private lastObjArrowLabel = '';
-  private lastObjArrowDistance: number | null = null;
-  private lastObjArrowLeft = -1;
-  private lastObjArrowTop = -1;
-  private lastObjArrowAngle = -1;
+  private lastObjArrowKey = '';
   private elHudBagBtn = document.getElementById('btn-hud-bag');
   private elHudBagVal = document.getElementById('hud-bag-val');
   private elHudWeatherChip = document.getElementById('hud-weather-chip');
@@ -815,14 +801,11 @@ class JuraganKosGame {
     }
   );
 
-  /**
-   * Batas pixel ratio statis per kelas perangkat — TIDAK pernah diturunkan dinamis saat frame drop.
-   * Mobile/tablet (mis. Redmi Pad SE 1920×1200, Adreno 610) dibatasi 1.0 sehingga fill-rate turun
-   * ~36–45% dibanding 1.25–1.35; desktop tetap 1.5 agar tajam.
-   */
-  private calcPixelRatio(): number {
-    const cap = this.isMobileDevice ? MOBILE_PIXEL_RATIO_CAP : DESKTOP_PIXEL_RATIO_CAP;
-    return Math.min(window.devicePixelRatio || 1, cap);
+  private calcPixelRatio(w: number, h: number): number {
+    if (!this.isMobileDevice) return Math.min(window.devicePixelRatio, 1.5);
+    // Crisp, anti-aliased graphics on iOS & Android (never pixelated) with lower GPU thermal load
+    const isLargeTablet = w * h >= 700_000;
+    return Math.min(window.devicePixelRatio, isLargeTablet ? 1.25 : 1.35);
   }
 
   private initRenderer(): void {
@@ -831,14 +814,12 @@ class JuraganKosGame {
       window.matchMedia?.('(pointer: coarse)').matches ||
       /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
     this.isAndroidDevice = /Android/i.test(navigator.userAgent);
-    // Mobile/touch: MSAA dimatikan (mahal di GPU tile seperti Adreno 610) & low-power untuk
-    // menekan panas; desktop tetap MSAA + high-performance.
     this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isMobileDevice,
+      antialias: true,
       powerPreference: this.isMobileDevice ? 'low-power' : 'high-performance',
     });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.basePixelRatio = this.calcPixelRatio();
+    this.basePixelRatio = this.calcPixelRatio(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(this.basePixelRatio);
     // Soft real-time sun shadows (PCF = soft penumbra; PCFSoftShadowMap sudah tidak didukung di three 0.187).
     // The shadow map is only re-rendered when the sun moves or the layout changes (autoUpdate=false),
@@ -963,10 +944,10 @@ class JuraganKosGame {
       const tex = this.proceduralEnv.rebuild(this.renderer, this.world.getSkyEnv());
       this.world.scene.environment = tex ?? null;
       if (this.leftLotZone) {
-        this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment, this.isMobileDevice);
+        this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment);
       }
       if (this.marketZone) {
-        applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment, this.isMobileDevice);
+        applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment);
       }
       // environmentIntensity diatur weatherSkySystem (mengikuti fase & kekuatan matahari).
     } catch {
@@ -1108,7 +1089,7 @@ class JuraganKosGame {
         document.body.style.top = '';
         document.body.style.left = '';
       }
-      const nextDpr = (this.basePixelRatio = this.calcPixelRatio());
+      const nextDpr = (this.basePixelRatio = this.calcPixelRatio(w, h));
       if (w !== lastViewportW || h !== lastViewportH || Math.abs(nextDpr - lastAppliedDpr) > 0.001) {
         lastViewportW = w;
         lastViewportH = h;
@@ -3665,11 +3646,11 @@ class JuraganKosGame {
     this.world.setGraphicsPreset(preset);
     this.world.setWeatherFxEnabled(this.weatherFxEnabled);
     if (this.leftLotZone) {
-      this.leftLotZone.setGraphicsPreset(preset, this.world.scene.environment, this.isMobileDevice);
+      this.leftLotZone.setGraphicsPreset(preset, this.world.scene.environment);
       this.leftLotZone.setWeatherFxEnabled(this.weatherFxEnabled);
     }
     if (this.marketZone) {
-      applyGraphicsPresetToScene(this.marketZone.scene, preset, this.world.scene.environment, this.isMobileDevice);
+      applyGraphicsPresetToScene(this.marketZone.scene, preset, this.world.scene.environment);
       this.marketZone.setWeatherFxEnabled(this.weatherFxEnabled);
     }
     this.proceduralEnv.setMaxCachedPhases(this.graphicsLite ? 2 : this.isMobileDevice ? 3 : 6);
@@ -7409,7 +7390,7 @@ class JuraganKosGame {
       this.leftLotZone.onLightningThunder = (distance, pan) => {
         sfx.playThunder(distance, pan);
       };
-      this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment, this.isMobileDevice);
+      this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment);
       this.leftLotZone.setWeatherFxEnabled(this.weatherFxEnabled);
       this.sideZoneDisposer.touch('left_lot', Date.now());
     } else if (target === 'market' && !this.marketZone) {
@@ -7418,7 +7399,7 @@ class JuraganKosGame {
       this.marketZone = new MarketZone();
       this.marketPortalMarker = createPortalFloorMarker(-20.85, 0.06, 6.1, -Math.PI / 2, 0x38bdf8);
       this.marketZone.scene.add(this.marketPortalMarker.group);
-      applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment, this.isMobileDevice);
+      applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment);
       this.marketZone.setWeatherFxEnabled(this.weatherFxEnabled);
       this.sideZoneDisposer.touch('market', Date.now());
     }
@@ -7533,23 +7514,22 @@ class JuraganKosGame {
     document.body.classList.toggle('hud-focus-dim', near);
   }
 
-  private hideOffscreenObjectiveArrow(el: HTMLElement): void {
-    if (!this.lastObjArrowVisible) return;
-    this.lastObjArrowVisible = false;
-    el.classList.add('hidden');
-  }
-
   private updateOffscreenObjectiveArrow(hide: boolean): void {
     const el = this.elHudObjArrow;
     if (!el) return;
     if (hide || !this.started) {
-      this.hideOffscreenObjectiveArrow(el);
+      if (this.lastObjArrowKey !== 'hidden') {
+        this.lastObjArrowKey = 'hidden';
+        el.classList.add('hidden');
+      }
       return;
     }
-    // Scratch dipakai ulang tiap frame: tanpa objek target/arrow/string key baru di render loop.
-    const target = this._objArrowTarget;
-    if (!fillActiveObjectiveTarget(this.state, this.activeZone, target)) {
-      this.hideOffscreenObjectiveArrow(el);
+    const target = resolveActiveObjectiveTarget(this.state, this.activeZone);
+    if (!target) {
+      if (this.lastObjArrowKey !== 'hidden') {
+        this.lastObjArrowKey = 'hidden';
+        el.classList.add('hidden');
+      }
       return;
     }
     this._objArrowVec.set(target.x, target.y, target.z);
@@ -7558,35 +7538,25 @@ class JuraganKosGame {
     this._objArrowVec.set(target.x, target.y, target.z).project(this.camera);
     const stageW = document.body.clientWidth || window.innerWidth;
     const stageH = document.body.clientHeight || window.innerHeight;
-    const arrow = this._objArrowResult;
-    computeOffscreenArrowInto(
+    const arrow = computeOffscreenArrow(
       this._objArrowVec.x,
       this._objArrowVec.y,
       behind,
       stageW,
-      stageH,
-      arrow
+      stageH
     );
     if (!arrow.visible) {
-      this.hideOffscreenObjectiveArrow(el);
+      if (this.lastObjArrowKey !== 'hidden') {
+        this.lastObjArrowKey = 'hidden';
+        el.classList.add('hidden');
+      }
       return;
     }
     const distance = this.activeZone === 'kos' && activePin(this.state)
       ? Math.round(Math.hypot(target.x - this.controls.playerPos.x, target.z - this.controls.playerPos.z)) : null;
-    if (
-      !this.lastObjArrowVisible ||
-      distance !== this.lastObjArrowDistance ||
-      target.label !== this.lastObjArrowLabel ||
-      arrow.leftPx !== this.lastObjArrowLeft ||
-      arrow.topPx !== this.lastObjArrowTop ||
-      arrow.angleDeg !== this.lastObjArrowAngle
-    ) {
-      this.lastObjArrowVisible = true;
-      this.lastObjArrowDistance = distance;
-      this.lastObjArrowLabel = target.label;
-      this.lastObjArrowLeft = arrow.leftPx;
-      this.lastObjArrowTop = arrow.topPx;
-      this.lastObjArrowAngle = arrow.angleDeg;
+    const key = `${distance}:${target.label}:${arrow.leftPx}:${arrow.topPx}:${arrow.angleDeg}`;
+    if (key !== this.lastObjArrowKey) {
+      this.lastObjArrowKey = key;
       el.classList.remove('hidden');
       el.style.left = `${arrow.leftPx}px`;
       el.style.top = `${arrow.topPx}px`;
@@ -7641,7 +7611,7 @@ class JuraganKosGame {
         this.zoneFade.fromBlack();
         return;
       }
-      this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment, this.isMobileDevice);
+      this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment);
       this.leftLotZone.setWeatherFxEnabled(this.weatherFxEnabled);
       this.sideZoneDisposer.touch('left_lot', Date.now());
       this.activeZone = 'left_lot';
@@ -7675,7 +7645,7 @@ class JuraganKosGame {
         this.zoneFade.fromBlack();
         return;
       }
-      applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment, this.isMobileDevice);
+      applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment);
       this.marketZone.setWeatherFxEnabled(this.weatherFxEnabled);
       this.sideZoneDisposer.touch('market', Date.now());
       this.activeZone = 'market';

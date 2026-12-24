@@ -103,10 +103,10 @@ export class NpcDialogueUI {
       this.renderer = new THREE.WebGLRenderer({
         canvas: this.portraitCanvas,
         alpha: true,
-        antialias: !isMobile,
+        antialias: true,
         powerPreference: isMobile ? 'low-power' : 'high-performance',
       });
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.0 : 2));
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.25 : 2));
       this.renderer.setSize(240, 290, false);
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
