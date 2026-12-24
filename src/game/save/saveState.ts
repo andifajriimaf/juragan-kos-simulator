@@ -180,6 +180,7 @@ export function createInitialState(difficulty: DifficultyId = 'normal'): GameSta
     upgrades: createDefaultUpgrades(false),
     sideBusiness: 'none',
     laundry: createDefaultLaundryState(),
+    ownerRoom: createDefaultOwnerRoomState(),
     wifiBroken: false,
     trashSpots: TRASH_CANDIDATES.map((t) => ({
       ...t,
