@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GRAPHICS_PRESETS, MOBILE_SHADOW_MAP_SIZE, resolveShadowMapSize, type GraphicsPresetId } from '../game/core/graphicsPreset';
+import { GRAPHICS_PRESETS, type GraphicsPresetId } from '../game/core/graphicsPreset';
 import { createGltfLoader } from './gltfLoader';
 import { syncSceneMetalnessFallback, type SkyEnvParams } from './proceduralEnvMap';
 import { computeLighting, computeMorningMist, type MistWeather } from './lighting';
@@ -926,9 +926,7 @@ export class KosWorld {
     // moves or the layout changes (renderer.shadowMap.autoUpdate = false), so a phone pays a
     // depth pass a handful of times per in-game hour instead of every frame.
     this.sunLight.castShadow = true;
-    // Mobile/tablet memakai shadow map 1024px (tajam); desktop 2048px.
-    const sunShadowSize = isMobileGpu ? MOBILE_SHADOW_MAP_SIZE : 2048;
-    this.sunLight.shadow.mapSize.set(sunShadowSize, sunShadowSize);
+    this.sunLight.shadow.mapSize.set(isMobileGpu ? 1024 : 2048, isMobileGpu ? 1024 : 2048);
     // Pool 2 dynamic room PointLights across ALL devices (PC + Mobile) instead of 32 static per-room PointLights!
     // Cuts active PointLights in WebGL fragment shaders from ~36 down to 5 — massive late-game FPS boost when kos is huge!
     this.mobileRoomLight = new THREE.PointLight(0xffe9bd, 0.0, 7.5);
@@ -1148,11 +1146,13 @@ export class KosWorld {
       v.group.visible = idx < cfg.maxTrafficVehicles;
     });
     this.sunLight.castShadow = cfg.shadowsEnabled;
-    const targetSize = resolveShadowMapSize(preset, this.isMobileGpu);
-    if (targetSize > 0 && (this.sunLight.shadow.mapSize.x !== targetSize || this.sunLight.shadow.mapSize.y !== targetSize)) {
-      this.sunLight.shadow.map?.dispose();
-      this.sunLight.shadow.map = null;
-      this.sunLight.shadow.mapSize.set(targetSize, targetSize);
+    if (cfg.shadowsEnabled && cfg.shadowMapSize > 0) {
+      const targetSize = this.isMobileGpu ? Math.min(cfg.shadowMapSize, 1024) : cfg.shadowMapSize;
+      if (this.sunLight.shadow.mapSize.x !== targetSize || this.sunLight.shadow.mapSize.y !== targetSize) {
+        this.sunLight.shadow.map?.dispose();
+        this.sunLight.shadow.map = null;
+        this.sunLight.shadow.mapSize.set(targetSize, targetSize);
+      }
     }
     this.shadowDirty = true;
   }
@@ -1745,17 +1745,13 @@ export class KosWorld {
     }
   }
 
-  /**
-   * Nonaktifkan castShadow pada dekorasi statis kecil (<0.75m mobile / <0.45m desktop) —
-   * memangkas draw call shadow pass. Karakter (SkinnedMesh) tidak disentuh, dan receiveShadow
-   * dibiarkan aktif supaya properti kecil tidak tampak melayang tanpa bayangan.
-   */
+  /** Disables shadow casting on small static decor meshes across mobile (<0.75m) & desktop (<0.45m); characters keep their shadows. */
   public pruneMobileShadowCasters() {
     const minRadius = this.isMobileGpu ? 0.75 : 0.45;
     const sphere = new THREE.Sphere();
     const ws = new THREE.Vector3();
     this.scene.traverse((o) => {
-      if (!(o instanceof THREE.Mesh) || o.userData.shadowPruned) return;
+      if (!(o instanceof THREE.Mesh) || !o.castShadow || o.userData.shadowPruned) return;
       o.userData.shadowPruned = true;
       if (o instanceof THREE.SkinnedMesh) return;
       const g = o.geometry as THREE.BufferGeometry;
@@ -1764,7 +1760,7 @@ export class KosWorld {
       sphere.copy(g.boundingSphere);
       o.getWorldScale(ws);
       const radius = sphere.radius * Math.max(Math.abs(ws.x), Math.abs(ws.y), Math.abs(ws.z));
-      if (o.castShadow && radius < minRadius) o.castShadow = false;
+      if (radius < minRadius) o.castShadow = false;
     });
   }
 
@@ -3738,8 +3734,7 @@ export class KosWorld {
     this.updateElevator(dt, playerPos);
     this.updatePlayerHandProp(dt, elapsed, state);
     this.updateQuestMarker(dt, elapsed, state);
-    const cutaway = this.updateRoomCutaway(dt, playerPos, cameraPos, isIsometric, state);
-    const { inRoom, playerFloor, showRoofA, showRoofB } = cutaway;
+    const { inRoom, playerFloor, showRoofA, showRoofB } = this.updateRoomCutaway(dt, playerPos, cameraPos, isIsometric, state);
     this.updateKoiPond(elapsed, playerPos);
     this.updateFountain(elapsed, playerPos);
     this.updateGardenLife(elapsed, playerPos);
@@ -4544,14 +4539,6 @@ export class KosWorld {
     }
     updateQuestMarkerSystem(host, dt, elapsed, state);
   }
-  /** State cutaway dipakai ulang tiap frame (tanpa objek hasil baru di render loop). */
-  private readonly _roomCutaway = {
-    inRoom: false,
-    playerFloor: 1 as 1 | 2,
-    showRoofA: true,
-    showRoofB: true,
-  };
-
   private updateRoomCutaway(
     dt: number,
     playerPos: THREE.Vector3,
@@ -4606,12 +4593,7 @@ export class KosWorld {
     this.blockBFloor1BasePillars.visible = !hasFasadMewah;
     this.blockBFloor2LuxPillars.visible = hasFasadMewah && !hideFloor2B;
     this.blockBFloor2BasePillars.visible = !hasFasadMewah;
-    const out = this._roomCutaway;
-    out.inRoom = inRoom;
-    out.playerFloor = playerFloor;
-    out.showRoofA = showRoofA;
-    out.showRoofB = showRoofB;
-    return out;
+    return { inRoom, playerFloor, showRoofA, showRoofB };
   }
 
   private _koiPondHost: KoiPondAnimHost | null = null;
@@ -4704,8 +4686,7 @@ export class KosWorld {
 
     this.feedback.update(dt, this.scene);
 
-    for (let idx = 0; idx < this.rooms.length; idx++) {
-      const rv = this.rooms[idx];
+    this.rooms.forEach((rv, idx) => {
       rv.door.currentAngle += (rv.door.targetAngle - rv.door.currentAngle) * Math.min(1, dt * 8);
       rv.door.pivot.rotation.y = rv.door.currentAngle;
       rv.bathDoor.currentAngle += (rv.bathDoor.targetAngle - rv.bathDoor.currentAngle) * Math.min(1, dt * 8);
@@ -4797,7 +4778,7 @@ export class KosWorld {
           }
         }
       }
-    }
+    });
   }
 
   private _pakRtIntroHost: PakRtIntroHost | null = null;

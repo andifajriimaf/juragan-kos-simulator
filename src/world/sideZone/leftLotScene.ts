@@ -867,8 +867,8 @@ export class LeftLotZone {
   }
 
   /** Terapkan 3 Preset Grafis (Hemat / Standar / Tinggi) ke Lahan Usaha (shadow, partikel, fog, envMap). */
-  public setGraphicsPreset(preset: GraphicsPresetId, envMap?: THREE.Texture | null, isMobileGpu = false): void {
-    applyGraphicsPresetToScene(this.scene, preset, envMap, isMobileGpu);
+  public setGraphicsPreset(preset: GraphicsPresetId, envMap?: THREE.Texture | null): void {
+    applyGraphicsPresetToScene(this.scene, preset, envMap);
   }
 
   /** Opsi "Efek cuaca" OFF: sembunyikan hujan & salju zona ini (mekanik tetap jalan). */

@@ -8,7 +8,6 @@ import {
   parseGraphicsPreset,
   resolvePixelRatioCap,
   resolvePostProcessEnabled,
-  resolveShadowMapSize,
   resolveTextureBudget,
 } from '../src/game/core/graphicsPreset.ts';
 import { AmbiencePlayer } from '../src/audio/ambience.ts';
@@ -50,12 +49,6 @@ test('kualitas grafis HP: iOS/iPadOS tidak diperlakukan seperti Android low-end'
   assert.equal(resolvePixelRatioCap('tinggi', true, false), 2.0);
   assert.equal(resolvePixelRatioCap('standar', true, true), 1.25);
   assert.ok(resolvePixelRatioCap('tinggi', true, false) > resolvePixelRatioCap('tinggi', true, true));
-
-  // Shadow map: HP/tablet 1024px (tajam), desktop 2048px, preset hemat tanpa bayangan.
-  assert.equal(resolveShadowMapSize('standar', true), 1024);
-  assert.equal(resolveShadowMapSize('tinggi', true), 1024);
-  assert.equal(resolveShadowMapSize('tinggi', false), 2048);
-  assert.equal(resolveShadowMapSize('hemat', false), 0);
 
   // Post-processing: aktif di iOS preset Standar/Tinggi & desktop Tinggi; Android low-end tanpa post-process.
   assert.equal(resolvePostProcessEnabled('standar', true, false), true);

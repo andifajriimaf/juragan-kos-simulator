@@ -33,19 +33,6 @@ export function resolvePixelRatioCap(
   return isAndroid ? ANDROID_PIXEL_RATIO_CAP[preset] : MOBILE_PIXEL_RATIO_CAP[preset];
 }
 
-/** Batas ukuran shadow map matahari: 1024px di HP/tablet (tajam), 2048px di desktop. */
-export const MOBILE_SHADOW_MAP_SIZE = 1024;
-export const DESKTOP_SHADOW_MAP_SIZE = 2048;
-
-/** Ukuran shadow map efektif untuk preset & kelas perangkat (0 = bayangan nonaktif). */
-export function resolveShadowMapSize(preset: GraphicsPresetId, isMobileGpu: boolean): number {
-  const cfg = GRAPHICS_PRESETS[preset];
-  if (!cfg.shadowsEnabled || cfg.shadowMapSize <= 0) return 0;
-  return isMobileGpu
-    ? Math.min(cfg.shadowMapSize, MOBILE_SHADOW_MAP_SIZE)
-    : Math.min(cfg.shadowMapSize, DESKTOP_SHADOW_MAP_SIZE);
-}
-
 /** Budget tekstur prosedural per kelas perangkat (anisotropi, skala kanvas, batas dimensi). */
 export interface TextureBudget {
   readonly anisotropyCap: number;

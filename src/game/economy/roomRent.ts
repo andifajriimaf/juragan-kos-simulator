@@ -276,22 +276,13 @@ export interface HudAlertSummary {
 export function isRivalSomadAtGate(
   state: Pick<GameState, 'story' | 'upgrades' | 'rating'>
 ): boolean {
-  return isRivalSomadStageReady(state.story, state.upgrades, state.rating);
-}
-
-/** Varian tanpa objek argumen (dipakai jalur per-frame agar bebas alokasi). */
-export function isRivalSomadStageReady(
-  story: GameState['story'] | undefined,
-  upgrades: GameState['upgrades'] | undefined,
-  rating: number | undefined
-): boolean {
-  if (story?.kosMelatiBought) return false;
-  const claimedCnt = story?.claimedChapters?.length ?? 0;
-  const somadStage = story?.rivalSomadStage ?? 0;
+  if (state.story?.kosMelatiBought) return false;
+  const claimedCnt = state.story?.claimedChapters?.length ?? 0;
+  const somadStage = state.story?.rivalSomadStage ?? 0;
   return (
     (somadStage === 0 && claimedCnt >= 2) ||
-    (somadStage === 1 && (claimedCnt >= 5 || Boolean(upgrades?.lahan_baru))) ||
-    (somadStage === 2 && claimedCnt >= 6 && (rating ?? 0) >= 4.25)
+    (somadStage === 1 && (claimedCnt >= 5 || Boolean(state.upgrades?.lahan_baru))) ||
+    (somadStage === 2 && claimedCnt >= 6 && (state.rating ?? 0) >= 4.25)
   );
 }
 
