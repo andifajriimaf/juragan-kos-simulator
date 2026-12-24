@@ -958,6 +958,16 @@ export interface WeeklyChallengeState {
   dynamicReason?: string;
 }
 
+/** Toko Pasar Kampung RT 04 (kategori yang sama dengan Promo Harian Pasar). */
+export type MarketShopId =
+  | 'seed'
+  | 'fishing'
+  | 'furniture'
+  | 'electronics'
+  | 'sanitation'
+  | 'decor_material'
+  | 'pet';
+
 export interface InteractableInfo {
   id: string;
   kind:
@@ -1004,14 +1014,7 @@ export interface InteractableInfo {
     | 'left_lot_garden_plot'
     | 'left_lot_fishing_spot'
     | 'left_lot_shipping_bin'
-    | 'left_lot_expansion_plot'
-    | 'market_seed_shop'
-    | 'market_fishing_shop'
-    | 'market_furniture_shop'
-    | 'market_electronics_shop'
-    | 'market_sanitation_shop'
-    | 'market_decor_material_shop'
-    | 'market_pet_shop';
+    | 'left_lot_expansion_plot';
   label: string;
   roomIndex?: number;
   trashId?: string;
@@ -1023,4 +1026,6 @@ export interface InteractableInfo {
   expansionPlotId?: LeftLotExpansionPlotId;
   npcName?: string;
   npcRole?: string;
+  /** Toko Pasar RT 04 yang dijaga NPC penjual ini (pembelian lewat dialognya). */
+  marketShop?: MarketShopId;
 }
