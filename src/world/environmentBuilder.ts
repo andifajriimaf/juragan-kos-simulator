@@ -15,6 +15,8 @@ import {
 import { getPropTexture } from './propTextures';
 import { addPropContactShadow } from './buildingContactShadows';
 import { buildGangAlleyDressing, KOS_SIDE_ALLEY_DRESSING } from './gangAlleyDressing';
+import { buildKampungGateFrame } from './sideZone/kampungGate';
+import { drawGateSignBoard } from './sideZone/gateSignBoard';
 import {
   attachNeighborCanopySnowCap,
   attachNeighborRoofSnowCap,
@@ -536,50 +538,19 @@ function buildLahanUsahaAlley(host: EnvironmentBuilderHost): void {
   const beamMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     roughness: 0.82,
-    map: makeWoodTexture('#9a6337', '#6f4723'),
+    map: makeWoodTexture('#8a5a34', '#5e3c1e'),
+  });
+  const darkWoodMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.88,
+    map: makeWoodTexture('#4c2d17', '#2f1a0b'),
   });
   const roofMat = host.mat(0xffffff, 0.84, makeRoofTexture(), true);
   host.addRainWetExt?.(roofMat);
   host.addRainWetExt?.(beamMat);
-  const gateGroup = new THREE.Group();
-  gateGroup.position.set(alleyCenterX, 0, -5.5);
-  host.addBox(0.22, 3.1, 0.22, -1.32, 1.55, 0, postMat, gateGroup, true, true);
-  host.addBox(0.22, 3.1, 0.22, 1.32, 1.55, 0, postMat, gateGroup, true, true);
-  host.addBox(3.1, 0.22, 0.26, 0, 3.05, 0, beamMat, gateGroup, true, true);
-  // Atap genteng kampung di atas gapura (senada gapura Kebun & Danau)
-  const roofSlopeA = host.addBox(3.25, 0.09, 0.86, 0, 3.3, 0.36, roofMat, gateGroup, true, true);
-  roofSlopeA.rotation.x = -0.3;
-  const roofSlopeB = host.addBox(3.25, 0.09, 0.86, 0, 3.3, -0.36, roofMat, gateGroup, true, true);
-  roofSlopeB.rotation.x = 0.3;
-  host.addBox(3.3, 0.12, 0.18, 0, 3.45, 0, roofMat, gateGroup, true, true);
 
-  const alleySignTex = makeCanvasTexture(360, 140, (ctx, w, h) => {
-    const grad = ctx.createLinearGradient(0, 0, w, h);
-    grad.addColorStop(0, '#451a03');
-    grad.addColorStop(1, '#6b3410');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#f59e0b';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(6, 6, w - 12, h - 12);
-    ctx.fillStyle = '#fef3c7';
-    ctx.font = 'bold 34px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('↑ KEBUN & DANAU', w / 2, 64);
-    ctx.fillStyle = '#fde68a';
-    ctx.font = 'bold 21px sans-serif';
-    ctx.fillText('Tanam Sayur & Mancing', w / 2, 108);
-  });
-  const alleySignMat = host.mat(0xffffff, 0.65, alleySignTex);
-  host.addBox(2.35, 0.72, 0.12, 0, 2.35, 0.15, alleySignMat, gateGroup, false, false);
-  // Bingkai kayu di sekeliling papan arah (senada gapura Kebun & Danau)
-  host.addBox(2.55, 0.08, 0.16, 0, 2.75, 0.15, beamMat, gateGroup, false, false);
-  host.addBox(2.55, 0.08, 0.16, 0, 1.95, 0.15, beamMat, gateGroup, false, false);
-  host.addBox(0.08, 0.88, 0.16, -1.235, 2.35, 0.15, beamMat, gateGroup, false, false);
-  host.addBox(0.08, 0.88, 0.16, 1.235, 2.35, 0.15, beamMat, gateGroup, false, false);
-  host.scene.add(gateGroup);
-
-  // Dua tiang lentera kampung hangat di sepanjang gang kecil (ikut siklus senja/malam/hujan)
+  // Bohlam lentera gapura & tiang lentera gang memakai material yang sama agar ikut
+  // menyala hangat saat senja, malam, & hujan.
   const alleyBulbMat = new THREE.MeshStandardMaterial({
     color: 0xfef3c7,
     emissive: 0xf59e0b,
@@ -588,6 +559,40 @@ function buildLahanUsahaAlley(host: EnvironmentBuilderHost): void {
   });
   alleyBulbMat.userData.mutable = true;
   host.porchBulbMats?.push(alleyBulbMat);
+
+  const gateGroup = buildKampungGateFrame({
+    scene: host.scene,
+    x: alleyCenterX,
+    z: -5.5,
+    materials: {
+      post: postMat,
+      beam: beamMat,
+      roof: roofMat,
+      darkWood: darkWoodMat,
+      stone: host.mat(0xffffff, 0.94, makeWallTexture()),
+      bulb: alleyBulbMat,
+    },
+    sign: { offsetX: 0, z: 0.15, y: 2.35, width: 2.35, height: 0.72 },
+  });
+
+  const alleySignTex = makeCanvasTexture(360, 140, (ctx, w, h) => {
+    drawGateSignBoard(ctx, w, h);
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 34px sans-serif';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.fillText('↑ KEBUN & DANAU', w / 2 + 2, 66);
+    ctx.fillStyle = '#fff7e0';
+    ctx.fillText('↑ KEBUN & DANAU', w / 2, 64);
+    ctx.font = 'bold 21px sans-serif';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+    ctx.fillText('Tanam Sayur & Mancing', w / 2 + 1.5, 109.5);
+    ctx.fillStyle = '#fde68a';
+    ctx.fillText('Tanam Sayur & Mancing', w / 2, 108);
+  });
+  const alleySignMat = host.mat(0xffffff, 0.68, alleySignTex);
+  host.addBox(2.35, 0.72, 0.12, 0, 2.35, 0.15, alleySignMat, gateGroup, false, false);
+
+  // Dua tiang lentera kampung hangat di sepanjang gang kecil (ikut siklus senja/malam/hujan)
   const alleyCapMat = host.mat(0x334155, 0.7);
   for (const lz of [2.6, -2.6]) {
     const lx = alleyCenterX - 1.32;
