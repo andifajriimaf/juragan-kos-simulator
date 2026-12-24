@@ -40,12 +40,10 @@ import { addContactShadowDecal } from '../buildingContactShadows';
 import { disposeObject3D } from '../disposeObject';
 import type { GraphicsPresetId } from '../../game/core/graphicsPreset';
 import { getDailyMarketPromo, type MarketPromoCategoryId } from '../../game/sideZone/marketRules';
+import { applyMarketTreeSeason, attachMarketTreeSnowCaps, createMarketTreeLeafMats } from './marketTreeFoliage';
 
 const RAIN_PARTICLE_COUNT = 220;
 const SNOW_PARTICLE_COUNT = 150;
-
-const LEAF_NORMAL_COLORS = [0x2e6f38, 0x418d40, 0x5ca647] as const;
-const LEAF_SNOW_COLORS = [0x82a097, 0x9cb9b0, 0xb8d3ca] as const;
 
 /** Jalan aspal Pasar RT 04 (x = -28..28, celah antar kanstin z = 8,0..14,5). */
 const MARKET_ROAD_LENGTH = 56;
@@ -110,6 +108,8 @@ export class MarketZone {
   private readonly nightPointLights: THREE.PointLight[] = [];
   private readonly roofSnowCaps = new THREE.Group();
   private readonly treeLeafMats: THREE.MeshStandardMaterial[] = [];
+  /** Tutup salju tajuk pohon pasar (tampil hanya saat musim salju). */
+  private readonly treeSnowCaps: THREE.Mesh[] = [];
   private readonly shopWindowMats: THREE.MeshStandardMaterial[] = [];
   private readonly shopSignMats: THREE.MeshStandardMaterial[] = [];
   private readonly pennantMeshes: THREE.Mesh[] = [];
@@ -135,6 +135,7 @@ export class MarketZone {
   private weatherFxEnabled = true;
   private lastSyncedHour = -999;
   private lastSyncedWeather: LeftLotWeather | null = null;
+  private lastSyncedDay = -1;
 
   constructor() {
     this.scene.background = this.skyColor.clone();
@@ -169,6 +170,7 @@ export class MarketZone {
     this.buildRoadsideTrees();
     this.buildPortalsAndBarriers();
     this.buildGangAlley();
+    this.buildTreeSnowCaps();
     this.buildRainPuddles();
     this.traffic = new MarketTraffic({
       scene: this.scene,
@@ -1202,11 +1204,7 @@ export class MarketZone {
 
   private buildRoadsideTrees(): void {
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.9 });
-    for (let i = 0; i < LEAF_NORMAL_COLORS.length; i++) {
-      const m = new THREE.MeshStandardMaterial({ color: LEAF_NORMAL_COLORS[i], roughness: 0.85 });
-      m.userData.mutable = true;
-      this.treeLeafMats.push(m);
-    }
+    this.treeLeafMats.push(...createMarketTreeLeafMats());
     const trunkGeo = new THREE.CylinderGeometry(0.16, 0.24, 2.2, 7);
     const canopyGeo = new THREE.IcosahedronGeometry(1.15, 1);
 
@@ -1247,6 +1245,12 @@ export class MarketZone {
         floor: 1,
       });
     }
+  }
+
+  /** Tutup salju di semua tajuk pohon pasar: tampil hanya saat musim salju (sama dengan pohon kos). */
+  private buildTreeSnowCaps(): void {
+    const snowMat = new THREE.MeshStandardMaterial({ color: 0xf4f8fd, roughness: 0.94 });
+    attachMarketTreeSnowCaps(this.scene, this.treeLeafMats, snowMat, this.treeSnowCaps);
   }
 
   private buildPortalsAndBarriers(): void {
@@ -1574,11 +1578,15 @@ export class MarketZone {
     this.scene.add(this.snowPoints);
   }
 
-  public syncLighting(timeOfDay: number, weather: LeftLotWeather = 'sunny'): void {
+  public syncLighting(timeOfDay: number, weather: LeftLotWeather = 'sunny', day = 1): void {
     const quantized = Math.round(timeOfDay * 6) / 6;
-    if (quantized === this.lastSyncedHour && weather === this.lastSyncedWeather) return;
+    const safeDay = Number.isFinite(day) && day >= 1 ? Math.floor(day) : 1;
+    if (quantized === this.lastSyncedHour && weather === this.lastSyncedWeather && safeDay === this.lastSyncedDay) {
+      return;
+    }
     this.lastSyncedHour = quantized;
     this.lastSyncedWeather = weather;
+    this.lastSyncedDay = safeDay;
     this.activeWeather = weather;
 
     const isRain = weather === 'rain';
@@ -1650,10 +1658,9 @@ export class MarketZone {
     this.puddleGroup.visible = isRain;
     this.puddleMat.opacity = isRain ? 0.55 : 0;
 
-    this.roofSnowCaps.visible = isSnow;
-    for (let i = 0; i < this.treeLeafMats.length; i++) {
-      this.treeLeafMats[i].color.setHex(isSnow ? LEAF_SNOW_COLORS[i] : LEAF_NORMAL_COLORS[i]);
-    }
+    this.roofSnowCaps.visible = isSnow && this.weatherFxEnabled;
+    // Dedaunan & tutup salju pohon pasar mengikuti musim yang sama dengan pohon kos.
+    applyMarketTreeSeason(this.treeLeafMats, this.treeSnowCaps, safeDay, weather, this.weatherFxEnabled);
     this.rainPoints.visible = isRain && this.weatherFxEnabled;
     this.snowPoints.visible = isSnow && this.weatherFxEnabled;
     this.villagers.setRaining(isRain);
@@ -1667,9 +1674,14 @@ export class MarketZone {
       this.snowPoints.visible = false;
       this.puddleGroup.visible = false;
       this.roofSnowCaps.visible = false;
+      for (let i = 0; i < this.treeSnowCaps.length; i++) {
+        this.treeSnowCaps[i].visible = false;
+      }
     } else {
       this.activeWeather = 'sunny';
     }
+    // Paksa syncLighting berikutnya menerapkan ulang tampilan cuaca/musim (partikel, atap, & pohon).
+    this.lastSyncedWeather = null;
   }
 
   public update(dt: number, playerPos?: { readonly x: number; readonly z: number }): void {
@@ -1806,6 +1818,7 @@ export class MarketZone {
     this.interactables.length = 0;
     this.nightPointLights.length = 0;
     this.treeLeafMats.length = 0;
+    this.treeSnowCaps.length = 0;
     this.shopWindowMats.length = 0;
     this.shopSignMats.length = 0;
     this.pennantMeshes.length = 0;

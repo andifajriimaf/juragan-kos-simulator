@@ -6455,7 +6455,7 @@ class JuraganKosGame {
     } else if (this.activeZone === 'market' && this.marketZone) {
       this.world.updatePlayerRigOnly(photoModeNow ? 0 : dt);
       const zoneWeather = this.state.weather ?? 'sunny';
-      this.marketZone.syncLighting(this.state.timeOfDay, zoneWeather);
+      this.marketZone.syncLighting(this.state.timeOfDay, zoneWeather, this.state.day);
       this.world.syncSharedEnvironmentIntensity(this.marketZone.scene, this.state.timeOfDay, zoneWeather);
       this.marketZone.update(photoModeNow ? 0 : dt, this.controls.playerPos);
       if (this.marketPortalMarker) {
@@ -7550,7 +7550,7 @@ class JuraganKosGame {
         this.activeZone = 'market';
         this.marketZone.scene.add(this.world.playerRoot);
         this.marketZone.syncDailyPromo(this.state.day);
-        this.marketZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
+        this.marketZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny', this.state.day);
         this.world.applySharedEnvironmentTo(
           this.marketZone.scene,
           this.state.timeOfDay,
