@@ -425,10 +425,14 @@ test('D-36: aksi cepat sesuai kondisi & hemat klik', () => {
   const html = renderQuickActionsCard(st);
   assert.match(html, /data-quick-actions="1"/);
   assert.match(html, /data-quick-action="chase_rent"/);
-  assert.match(html, /data-quick-action="coffee"/);
+  // Sapu, siram, kopi, & servis tidak lagi ditawarkan di Beranda HP.
+  for (const hidden of ['sweep', 'water', 'coffee', 'bulk_maintain']) {
+    assert.doesNotMatch(html, new RegExp(`data-quick-action="${hidden}"`));
+  }
   const home = renderHomeTab(st, { phoneTheme: 'daylight', showPhoneGuide: false });
   assert.match(home, /data-quick-actions="1"/);
-  assert.match(home, /data-quick-action="water"/);
+  assert.match(home, /data-quick-action="buy_supplies"/);
+  assert.doesNotMatch(home, /data-quick-action="water"/);
 });
 
 test('D: wiring kartu rekomendasi, aksi cepat, aksi massal kamar, & notifikasi terpasang', () => {

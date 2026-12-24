@@ -1,15 +1,19 @@
 import { getFavoriteTasks } from './favoriteTasks.ts';
 // D-36: Strip "Aksi Cepat" di Beranda HP Juragan.
-// Satu ketukan untuk aktivitas yang sering dilakukan (sapu, siram, kopi,
-// tagih semua, servis semua, restok deterjen) tanpa membuka menu lain dulu.
+// Satu ketukan untuk aksi kontekstual (paket, tagih semua, restok deterjen)
+// tanpa membuka menu lain dulu. Aktivitas rutin disembunyikan di Beranda.
 
 import type { GameState } from '../../types.ts';
-import { getQuickActions } from '../../game/core/quickActions.ts';
+import { getQuickActions, type QuickActionId } from '../../game/core/quickActions.ts';
 import { escapeHtml } from '../html.ts';
+
+/** Aktivitas rutin yang tidak ditawarkan lagi di Beranda HP (sapu, siram, kopi, servis). */
+const HOME_HIDDEN_QUICK_ACTIONS: readonly QuickActionId[] = ['sweep', 'water', 'coffee', 'bulk_maintain'];
 
 /** HTML tombol aksi cepat (string kosong bila tidak ada aksi yang bisa dipakai). */
 export function renderQuickActionsCard(st: GameState): string {
-  const actions = getQuickActions(st, getFavoriteTasks());
+  const actions = getQuickActions(st, getFavoriteTasks())
+    .filter((action) => !HOME_HIDDEN_QUICK_ACTIONS.includes(action.id));
   if (actions.length === 0) return '';
   const buttons = actions
     .map((action) => {

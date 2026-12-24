@@ -210,6 +210,9 @@ test('E-40 Phase 3 (HP Juragan): semua layar merender state seluruh fitur tanpa 
   const st = buildFullFeatureState();
   // Kos aman tidak perlu kartu. Lampu rusak harus memunculkan tindakan untuk kamar itu.
   assert.equal(renderActionRecommendationsCard(st), '');
+  // Aksi Cepat hanya berisi aksi kontekstual (paket, tagihan, deterjen); sapu/siram/kopi/servis
+  // sudah dihapus dari Beranda HP sehingga state aman tidak menyisakan tombol apa pun.
+  assert.equal(renderQuickActionsCard(st), '');
   st.rooms[0].lampBroken = true;
   assert.match(renderActionRecommendationsCard(st), /data-rec-id="broken_lamp"/);
   const screenView = { shopCategory: 'furnitur' as const, shopRoomIdx: 0, renovasiFilter: 'all' as const, showShopGuide: false };
@@ -236,7 +239,6 @@ test('E-40 Phase 3 (HP Juragan): semua layar merender state seluruh fitur tanpa 
     ['wa', renderWhatsAppTab(st, { activeWaMsgId: null, showWaGuide: false }).html],
     ['kartu-penghuni', renderTenantLifeCard(st)],
     ['kartu-rekomendasi', renderActionRecommendationsCard(st)],
-    ['kartu-aksi-cepat', renderQuickActionsCard(st)],
     ['kartu-semua-kamar', renderRoomBatchCard(st)],
   ];
   for (const [name, html] of screens) {
