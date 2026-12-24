@@ -11,7 +11,6 @@ test('8.01: empat aplikasi harian paling relevan tampil pertama tanpa menghilang
   assert.deepEqual(ids.slice(0, 4), ['wa', 'billing', 'rooms', 'tugas']);
   assert.equal(ids.length, 16);
   assert.equal(new Set(ids).size, 16);
-  assert.ok(html.indexOf('data-ops-summary') < html.indexOf('data-app="renovasi"'));
 });
 
 test('8.04: agenda menampilkan progres cerita dan kelompok yang bisa dilipat tanpa kehilangan isi', () => {

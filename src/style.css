@@ -11544,60 +11544,6 @@ body.joy-size-large #joystick-knob {
 }
 
 
-/* ── Ringkasan Operasional versi mini di Beranda HP (hemat tempat) ─────────── */
-.phone-ops-mini {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 3px 5px;
-  background: rgba(255, 255, 255, 0.92);
-  border: 1.5px solid #cbd5e1;
-  border-radius: 12px;
-  padding: 5px 8px;
-  margin: 4px 0 6px;
-  color: #0f172a;
-  flex-shrink: 0;
-}
-.phone-ops-mini-title {
-  font-size: calc(9.5px * var(--ui-text-scale));
-  font-weight: 800;
-  color: #0f172a;
-  white-space: nowrap;
-}
-.phone-ops-mini-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
-  color: #334155;
-  font-size: calc(9.5px * var(--ui-text-scale));
-  font-weight: 700;
-  line-height: 1.3;
-  white-space: nowrap;
-}
-.phone-ops-mini-pill.warn {
-  background: #fef3c7;
-  border-color: #fcd34d;
-  color: #92400e;
-}
-.phone-ops-mini-pill.danger {
-  background: #fee2e2;
-  border-color: #fca5a5;
-  color: #991b1b;
-}
-.phone-ops-mini-pill.ok {
-  color: #166534;
-}
-.phone-ops-mini-laundry {
-  flex: 1 0 100%;
-  font-size: calc(9.5px * var(--ui-text-scale));
-  color: #0c4a6e;
-  line-height: 1.3;
-}
-
 /* ── Tagihan: header lega & tab blok tidak terpotong ─────────────────────── */
 .bill-header {
   align-items: center;
