@@ -23,6 +23,14 @@ import { upgradeGroupWithCarGlb } from '../streetLifeBuilder';
 import { buildMarketVillagers, type MarketVillagers } from './marketVillagers';
 import { buildGangGate, makeGangGravelMaterial } from './gangGate';
 import {
+  addMarketSignboard,
+  makeMarketPromoTexture,
+  PROMO_BANNER_HEIGHT,
+  PROMO_BANNER_WIDTH,
+  type MarketSignMount,
+  type MarketSignSpec,
+} from './marketSignboard';
+import {
   buildGangAlleyBackTrees,
   buildGangAlleyDressing,
   MARKET_ALLEY_DRESSING,
@@ -70,6 +78,7 @@ export class MarketZone {
   private readonly roofSnowCaps = new THREE.Group();
   private readonly treeLeafMats: THREE.MeshStandardMaterial[] = [];
   private readonly shopWindowMats: THREE.MeshStandardMaterial[] = [];
+  private readonly shopSignMats: THREE.MeshStandardMaterial[] = [];
   private readonly pennantMeshes: THREE.Mesh[] = [];
   private readonly trafficVehicles: {
     group: THREE.Group;
@@ -81,7 +90,7 @@ export class MarketZone {
     (typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches)) ||
     (typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent));
   private vehicleHost: VehicleFactoryHost | null = null;
-  private readonly promoBanners: { category: MarketPromoCategoryId; mesh: THREE.Mesh }[] = [];
+  private readonly promoBanners: { category: MarketPromoCategoryId; group: THREE.Group }[] = [];
   private lastPromoDay = -1;
   private stringBulbMat!: THREE.MeshStandardMaterial;
   private puddleMat!: THREE.MeshStandardMaterial;
@@ -189,6 +198,22 @@ export class MarketZone {
       this.addBox(1.19, 0.09, 0.16, wx, baseH + 0.56, upperD / 2 + 0.06, trimMat, g, false, true);
     }
     this.addBox(upperW + 0.25, 0.2, upperD + 0.25, 0, baseH + 2.06, 0.05, trimMat, g, false, true);
+  }
+
+  /**
+   * Pasang plang nama ruko berbingkai di fasad toko memakai resep bersama
+   * `marketSignboard` (judul muat, ikon vektor, bingkai 3D), lalu simpan
+   * materialnya untuk efek menyala lembut saat senja/malam.
+   */
+  private addShopSign(g: THREE.Group, spec: MarketSignSpec, mount: MarketSignMount): void {
+    const mat = addMarketSignboard(
+      (w, h, d, x, y, z, m, parent, castShadow, receiveShadow) =>
+        this.addBox(w, h, d, x, y, z, m, parent, castShadow, receiveShadow),
+      g,
+      spec,
+      mount
+    );
+    this.shopSignMats.push(mat);
   }
 
   private buildRoadAndGround(): void {
@@ -342,9 +367,9 @@ export class MarketZone {
     // Badan kios + lantai atas ringan (biar ruko tidak kotak polos)
     this.addBox(7.2, 3.3, 4.0, 0, 1.65, 0, wallMat, g, true, true);
     this.addShopUpperFloor(g, 7.2, 4.0, wallMat, trimMat, windowMat);
-    // List hijau bawah & lisplang atas
+    // List hijau bawah & lisplang atas (lisplang dibuat rata dinding supaya tidak menutupi plang)
     this.addBox(7.32, 0.45, 4.12, 0, 0.22, 0, trimMat, g, false, true);
-    this.addBox(7.5, 0.24, 4.4, 0, 3.36, 0.1, trimMat, g, false, true);
+    this.addBox(7.5, 0.24, 4.1, 0, 3.36, 0.0, trimMat, g, false, true);
     // Atap miring + salju opsional
     const roof = this.addBox(7.9, 0.28, 4.9, 0, 5.5, 0.1, roofMat, g, true, true);
     roof.rotation.x = 0.12;
@@ -399,22 +424,20 @@ export class MarketZone {
     this.buildSeedShopDisplay(g);
 
     // Plang Kios Bibit & Tani
-    const signTex = makeCanvasTexture(512, 128, (ctx, w, h) => {
-      ctx.fillStyle = '#14532d';
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#86efac';
-      ctx.lineWidth = 8;
-      ctx.strokeRect(6, 6, w - 12, h - 12);
-      ctx.fillStyle = '#fef9c3';
-      ctx.font = 'bold 34px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('🌱 KIOS BIBIT & TANI RT 04', w / 2, 58);
-      ctx.fillStyle = '#bbf7d0';
-      ctx.font = 'bold 22px sans-serif';
-      ctx.fillText('Bibit Sayur · Pupuk Subur', w / 2, 100);
-    });
-    const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.5 });
-    this.addBox(5.2, 0.96, 0.16, 0, 3.1, 2.15, signMat, g, false, false);
+    this.addShopSign(
+      g,
+      {
+        title: 'KIOS BIBIT & TANI RT 04',
+        subtitle: 'Bibit Sayur · Pupuk Subur',
+        icon: 'seed',
+        bgTop: '#166534',
+        bgBottom: '#0b3d22',
+        accent: '#fde047',
+        ink: '#f8fafc',
+        frameColor: 0x14532d,
+      },
+      { y: 3.32, wallZ: 2.0, facing: 1 }
+    );
 
     this.scene.add(g);
     this.colliders.push({
@@ -424,19 +447,6 @@ export class MarketZone {
       maxZ: cz + 2.95,
       floor: 1,
     });
-
-    const trigger = new THREE.Mesh(
-      new THREE.BoxGeometry(6.8, 2.6, 2.4),
-      new THREE.MeshBasicMaterial({ visible: false })
-    );
-    trigger.position.set(cx, 1.3, cz + 3.6);
-    tagInteractable(trigger, {
-      id: 'market_seed_shop',
-      kind: 'market_seed_shop',
-      label: '🌱 Kios Bibit & Tani RT 04 (Beli Bibit & Pupuk)',
-    });
-    this.scene.add(trigger);
-    this.interactables.push(trigger);
   }
 
   private buildFishingShop(): void {
@@ -466,7 +476,7 @@ export class MarketZone {
     this.addBox(7.2, 3.3, 4.0, 0, 1.65, 0, wallMat, g, true, true);
     this.addShopUpperFloor(g, 7.2, 4.0, wallMat, blueTrimMat, windowMat);
     this.addBox(7.32, 0.45, 4.12, 0, 0.22, 0, blueTrimMat, g, false, true);
-    this.addBox(7.5, 0.24, 4.4, 0, 3.36, 0.1, blueTrimMat, g, false, true);
+    this.addBox(7.5, 0.24, 4.1, 0, 3.36, 0.0, blueTrimMat, g, false, true);
     const roof = this.addBox(7.9, 0.28, 4.9, 0, 5.5, 0.1, roofMat, g, true, true);
     roof.rotation.x = 0.12;
     const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.7 });
@@ -521,22 +531,20 @@ export class MarketZone {
     this.buildFishingShopDisplay(g);
 
     // Plang Toko Pancing & Tas
-    const signTex = makeCanvasTexture(512, 128, (ctx, w, h) => {
-      ctx.fillStyle = '#0c4a6e';
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#7dd3fc';
-      ctx.lineWidth = 8;
-      ctx.strokeRect(6, 6, w - 12, h - 12);
-      ctx.fillStyle = '#f8fafc';
-      ctx.font = 'bold 34px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('🎣 TOKO PANCING & TAS RT 04', w / 2, 58);
-      ctx.fillStyle = '#bae6fd';
-      ctx.font = 'bold 22px sans-serif';
-      ctx.fillText('Joran Pemula · Joran Pro · Upgrade Tas', w / 2, 100);
-    });
-    const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.5 });
-    this.addBox(5.4, 0.96, 0.16, 0, 3.1, 2.15, signMat, g, false, false);
+    this.addShopSign(
+      g,
+      {
+        title: 'TOKO PANCING & TAS RT 04',
+        subtitle: 'Joran Pemula · Joran Pro · Upgrade Tas',
+        icon: 'fishing',
+        bgTop: '#075985',
+        bgBottom: '#0c2f4a',
+        accent: '#7dd3fc',
+        ink: '#f8fafc',
+        frameColor: 0x0369a1,
+      },
+      { y: 3.32, wallZ: 2.0, facing: 1 }
+    );
 
     this.scene.add(g);
     this.colliders.push({
@@ -546,19 +554,6 @@ export class MarketZone {
       maxZ: cz + 2.95,
       floor: 1,
     });
-
-    const trigger = new THREE.Mesh(
-      new THREE.BoxGeometry(6.8, 2.6, 2.4),
-      new THREE.MeshBasicMaterial({ visible: false })
-    );
-    trigger.position.set(cx, 1.3, cz + 3.6);
-    tagInteractable(trigger, {
-      id: 'market_fishing_shop',
-      kind: 'market_fishing_shop',
-      label: '🎣 Toko Pancing & Tas RT 04 (Joran & Upgrade Tas)',
-    });
-    this.scene.add(trigger);
-    this.interactables.push(trigger);
   }
 
   /** 2 ruko kategori di sisi utara (sebelah Toko Pancing): Toko Furnitur & Mebel + Toko Elektronik RT 04. */
@@ -572,13 +567,17 @@ export class MarketZone {
         awningA: 0xc2410c,
         awningB: 0xfef3c7,
         winGlow: 0xf59e0b,
-        signBg: '#431407',
-        signBorder: '#fb923c',
-        signTitle: '🛋️ TOKO FURNITUR & MEBEL',
-        signSub: 'Kasur · Meja · Lemari (Harga Pasar)',
+        sign: {
+          title: 'TOKO FURNITUR & MEBEL',
+          subtitle: 'Kasur · Meja · Lemari (Harga Pasar)',
+          icon: 'furniture',
+          bgTop: '#7c2d12',
+          bgBottom: '#3b1206',
+          accent: '#fdba74',
+          ink: '#fff7ed',
+          frameColor: 0x9a3412,
+        } satisfies MarketSignSpec,
         id: 'market_furniture_shop',
-        kind: 'market_furniture_shop' as const,
-        label: '🛋️ Belanja di Toko Furnitur & Mebel',
       },
       {
         cx: 15.6,
@@ -588,13 +587,17 @@ export class MarketZone {
         awningA: 0x0891b2,
         awningB: 0xf0f9ff,
         winGlow: 0x38bdf8,
-        signBg: '#0f172a',
-        signBorder: '#22d3ee',
-        signTitle: '❄️ TOKO ELEKTRONIK RT 04',
-        signSub: 'Kipas · AC · WiFi · CCTV · Lift',
+        sign: {
+          title: 'TOKO ELEKTRONIK RT 04',
+          subtitle: 'Kipas · AC · WiFi · CCTV · Lift',
+          icon: 'electronics',
+          bgTop: '#1e293b',
+          bgBottom: '#0b1220',
+          accent: '#22d3ee',
+          ink: '#f8fafc',
+          frameColor: 0x0f766e,
+        } satisfies MarketSignSpec,
         id: 'market_electronics_shop',
-        kind: 'market_electronics_shop' as const,
-        label: '❄️ Belanja di Toko Elektronik RT 04',
       },
     ] as const;
 
@@ -623,7 +626,7 @@ export class MarketZone {
       this.addBox(7.2, 3.3, 4.0, 0, 1.65, 0, wallMat, g, true, true);
       this.addShopUpperFloor(g, 7.2, 4.0, wallMat, trimMat, windowMat);
       this.addBox(7.32, 0.45, 4.12, 0, 0.22, 0, trimMat, g, false, true);
-      this.addBox(7.5, 0.24, 4.4, 0, 3.36, 0.1, trimMat, g, false, true);
+      this.addBox(7.5, 0.24, 4.1, 0, 3.36, 0.0, trimMat, g, false, true);
       const roof = this.addBox(7.9, 0.28, 4.9, 0, 5.5, 0.1, roofMat, g, true, true);
       roof.rotation.x = 0.12;
 
@@ -641,27 +644,12 @@ export class MarketZone {
       const awA = new THREE.MeshStandardMaterial({ color: spec.awningA, roughness: 0.65 });
       const awB = new THREE.MeshStandardMaterial({ color: spec.awningB, roughness: 0.72 });
       for (let i = 0; i < 6; i++) {
-        const stripe = this.addBox(1.16, 0.1, 1.45, -2.9 + i * 1.16, 2.66, 2.62, i % 2 === 0 ? awA : awB, g, false, true);
-        stripe.rotation.x = 0.24;
+        const stripe = this.addBox(1.16, 0.1, 1.45, -2.9 + i * 1.16, 2.58, 2.62, i % 2 === 0 ? awA : awB, g, false, true);
+        stripe.rotation.x = 0.22;
       }
 
       // Plang nama ruko
-      const signTex = makeCanvasTexture(512, 128, (ctx, w, h) => {
-        ctx.fillStyle = spec.signBg;
-        ctx.fillRect(0, 0, w, h);
-        ctx.strokeStyle = spec.signBorder;
-        ctx.lineWidth = 8;
-        ctx.strokeRect(6, 6, w - 12, h - 12);
-        ctx.fillStyle = '#f8fafc';
-        ctx.font = 'bold 32px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(spec.signTitle, w / 2, 56);
-        ctx.fillStyle = '#e2e8f0';
-        ctx.font = 'bold 21px sans-serif';
-        ctx.fillText(spec.signSub, w / 2, 98);
-      });
-      const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.48 });
-      this.addBox(5.6, 0.95, 0.16, 0, 3.22, 2.28, signMat, g, false, false);
+      this.addShopSign(g, spec.sign, { y: 3.32, wallZ: 2.0, facing: 1 });
       if (spec.id === 'market_furniture_shop') this.buildFurnitureDisplay(g);
       else if (spec.id === 'market_electronics_shop') this.buildElectronicsDisplay(g);
 
@@ -673,19 +661,6 @@ export class MarketZone {
         maxZ: cz + 2.65,
         floor: 1,
       });
-
-      const trigger = new THREE.Mesh(
-        new THREE.BoxGeometry(6.4, 2.6, 2.2),
-        new THREE.MeshBasicMaterial({ visible: false })
-      );
-      trigger.position.set(spec.cx, 1.3, cz + 3.1);
-      tagInteractable(trigger, {
-        id: spec.id,
-        kind: spec.kind,
-        label: spec.label,
-      });
-      this.scene.add(trigger);
-      this.interactables.push(trigger);
     }
   }
 
@@ -697,33 +672,51 @@ export class MarketZone {
         wall: 0xe0f2fe,
         awning: 0x0d9488,
         roof: 0x115e59,
-        title: '🚿 TOKO SANITASI',
-        sub: 'Kloset · Shower · Wastafel',
+        sign: {
+          title: 'TOKO SANITASI RT 04',
+          subtitle: 'Kloset · Shower · Wastafel · K. Mandi',
+          icon: 'sanitation',
+          bgTop: '#0f766e',
+          bgBottom: '#134e4a',
+          accent: '#5eead4',
+          ink: '#f0fdfa',
+          frameColor: 0x0d9488,
+        } satisfies MarketSignSpec,
         id: 'market_sanitation_shop',
-        kind: 'market_sanitation_shop' as const,
-        label: '🚿 Belanja di Toko Sanitasi & K. Mandi',
       },
       {
         x: 0.0,
         wall: 0xffedd5,
         awning: 0xd97706,
         roof: 0x9a3412,
-        title: '🎨 TOKO CAT & MATERIAL',
-        sub: 'Dekor · Tanaman · Renovasi · Tema',
+        sign: {
+          title: 'TOKO CAT, DEKOR & MATERIAL',
+          subtitle: 'Dekor · Tanaman · Renovasi · Tema',
+          icon: 'decor',
+          bgTop: '#b45309',
+          bgBottom: '#78350f',
+          accent: '#fde68a',
+          ink: '#fffbeb',
+          frameColor: 0xb45309,
+        } satisfies MarketSignSpec,
         id: 'market_decor_material_shop',
-        kind: 'market_decor_material_shop' as const,
-        label: '🎨 Belanja di Toko Cat, Dekor & Material',
       },
       {
         x: 11.5,
         wall: 0xffe4e6,
         awning: 0xe11d48,
         roof: 0x881337,
-        title: '🐾 PET SHOP RT 04',
-        sub: 'Adopsi Kucing · Anjing · Burung',
+        sign: {
+          title: 'PET SHOP RT 04',
+          subtitle: 'Adopsi Kucing · Anjing · Burung',
+          icon: 'pet',
+          bgTop: '#9f1239',
+          bgBottom: '#4c0519',
+          accent: '#fda4af',
+          ink: '#fff1f2',
+          frameColor: 0xbe123c,
+        } satisfies MarketSignSpec,
         id: 'market_pet_shop',
-        kind: 'market_pet_shop' as const,
-        label: '🐾 Kunjungi Pet Shop RT 04',
       },
     ] as const;
 
@@ -769,22 +762,7 @@ export class MarketZone {
       cap.position.set(spec.x, 6.8, 21.4);
       this.roofSnowCaps.add(cap);
 
-      const signTex = makeCanvasTexture(448, 112, (ctx, w, h) => {
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(0, 0, w, h);
-        ctx.strokeStyle = '#f8fafc';
-        ctx.lineWidth = 6;
-        ctx.strokeRect(5, 5, w - 10, h - 10);
-        ctx.fillStyle = '#f8fafc';
-        ctx.font = 'bold 30px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(spec.title, w / 2, 48);
-        ctx.fillStyle = '#cbd5e1';
-        ctx.font = 'bold 20px sans-serif';
-        ctx.fillText(spec.sub, w / 2, 86);
-      });
-      const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.52 });
-      this.addBox(5.6, 0.9, 0.16, 0, 3.48, -2.68, signMat, g, false, false);
+      this.addShopSign(g, spec.sign, { y: 3.48, wallZ: -2.6, facing: -1 });
       if (spec.id === 'market_sanitation_shop') this.buildSanitationDisplay(g);
       else if (spec.id === 'market_decor_material_shop') this.buildDecorMaterialDisplay(g);
       else if (spec.id === 'market_pet_shop') this.buildPetShopDisplay(g);
@@ -797,19 +775,6 @@ export class MarketZone {
         maxZ: 24.2,
         floor: 1,
       });
-
-      const trigger = new THREE.Mesh(
-        new THREE.BoxGeometry(6.8, 2.6, 2.2),
-        new THREE.MeshBasicMaterial({ visible: false })
-      );
-      trigger.position.set(spec.x, 1.3, 17.4);
-      tagInteractable(trigger, {
-        id: spec.id,
-        kind: spec.kind,
-        label: spec.label,
-      });
-      this.scene.add(trigger);
-      this.interactables.push(trigger);
     }
   }
 
@@ -1622,6 +1587,11 @@ export class MarketZone {
     for (let i = 0; i < this.shopWindowMats.length; i++) {
       this.shopWindowMats[i].emissiveIntensity = winEmissive;
     }
+    // Plang ruko ikut menyala lembut saat senja/malam supaya namanya tetap terbaca.
+    const signGlow = isNight ? 0.5 : isDusk || isRain ? 0.24 : 0;
+    for (let i = 0; i < this.shopSignMats.length; i++) {
+      this.shopSignMats[i].emissiveIntensity = signGlow;
+    }
 
     // Respons material & genangan air terhadap cuaca (aspal jalan pasar + trotoar)
     // Nilai basah/kering mengikuti jalan raya depan kos (aspal digelapkan & dibuat kilap saat hujan).
@@ -1717,41 +1687,57 @@ export class MarketZone {
     }
   }
 
-  /** Pre-allocated banner penanda "🏷️ DISKON 15%" untuk 7 ruko Pasar RT 04 (1 tekstur bersama, nol alokasi di sync/update). */
+  /**
+   * 7 banner promo gantung (1 tekstur & material bersama) yang menempel di dinding
+   * lantai atas ruko masing-masing, menghadap ke jalan (dua sisi), jadi tidak ada
+   * lagi yang tersembunyi di belakang toko atau melayang di trotoar.
+   */
   private buildPromoBanners(): void {
-    const tex = makeCanvasTexture(280, 96, (ctx, w, h) => {
-      ctx.fillStyle = '#dc2626';
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#fde047';
-      ctx.lineWidth = 8;
-      ctx.strokeRect(4, 4, w - 8, h - 8);
-      ctx.fillStyle = '#fef08a';
-      ctx.font = 'bold 28px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('🏷️ PROMO HARI INI', w / 2, 38);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 34px sans-serif';
-      ctx.fillText('DISKON 15%!', w / 2, 80);
-    });
-    const geo = new THREE.BoxGeometry(2.6, 0.78, 0.08);
-    const mat = new THREE.MeshBasicMaterial({ map: tex });
-    const placements: readonly { category: MarketPromoCategoryId; x: number; y: number; z: number; rotY: number }[] = [
-      { category: 'seed', x: -15.6, y: 4.35, z: -2.6, rotY: 0 },
-      { category: 'fishing', x: -5.2, y: 4.35, z: -2.6, rotY: 0 },
-      { category: 'furniture', x: 5.2, y: 4.35, z: -2.6, rotY: 0 },
-      { category: 'electronics', x: 15.6, y: 4.35, z: -2.6, rotY: 0 },
-      { category: 'sanitation', x: -11.5, y: 4.35, z: 16.5, rotY: Math.PI },
-      { category: 'decor_material', x: 0.0, y: 4.35, z: 16.5, rotY: Math.PI },
-      { category: 'pet', x: 11.5, y: 4.35, z: 16.5, rotY: Math.PI },
+    const tex = makeMarketPromoTexture();
+    const bannerMat = new THREE.MeshBasicMaterial({ map: tex });
+    const bracketMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55, metalness: 0.35 });
+    const bannerGeo = new THREE.BoxGeometry(0.06, PROMO_BANNER_HEIGHT, PROMO_BANNER_WIDTH);
+    const armGeo = new THREE.BoxGeometry(0.07, 0.07, PROMO_BANNER_WIDTH - 0.12);
+    const hangerGeo = new THREE.BoxGeometry(0.035, 0.16, 0.035);
+    const armLen = PROMO_BANNER_WIDTH - 0.12;
+    const armOffset = 0.04 + PROMO_BANNER_WIDTH / 2;
+    const hangerOffsetZ = PROMO_BANNER_WIDTH / 2 - 0.3;
+
+    // Utara: fasad lantai atas di z = 2.65 (0.8 + 1.85, menghadap +Z). Selatan: z = 19.05 (menghadap -Z).
+    const placements: readonly {
+      category: MarketPromoCategoryId;
+      x: number;
+      y: number;
+      anchorZ: number;
+      dirZ: 1 | -1;
+    }[] = [
+      { category: 'seed', x: -12.65, y: 4.3, anchorZ: 2.65, dirZ: 1 },
+      { category: 'fishing', x: -2.25, y: 4.3, anchorZ: 2.65, dirZ: 1 },
+      { category: 'furniture', x: 8.15, y: 4.3, anchorZ: 2.65, dirZ: 1 },
+      { category: 'electronics', x: 18.55, y: 4.3, anchorZ: 2.65, dirZ: 1 },
+      { category: 'sanitation', x: -8.15, y: 4.9, anchorZ: 19.05, dirZ: -1 },
+      { category: 'decor_material', x: 3.35, y: 4.9, anchorZ: 19.05, dirZ: -1 },
+      { category: 'pet', x: 14.85, y: 4.9, anchorZ: 19.05, dirZ: -1 },
     ];
     for (let i = 0; i < placements.length; i++) {
       const p = placements[i];
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.set(p.x, p.y, p.z);
-      mesh.rotation.y = p.rotY;
-      mesh.visible = false;
-      this.scene.add(mesh);
-      this.promoBanners.push({ category: p.category, mesh });
+      const group = new THREE.Group();
+      const zCenter = p.anchorZ + p.dirZ * armOffset;
+      const armY = p.y + PROMO_BANNER_HEIGHT / 2 + 0.08;
+      const arm = new THREE.Mesh(armGeo, bracketMat);
+      arm.position.set(p.x, armY, p.anchorZ + p.dirZ * (armLen / 2));
+      group.add(arm);
+      for (const dz of [-hangerOffsetZ, hangerOffsetZ]) {
+        const hanger = new THREE.Mesh(hangerGeo, bracketMat);
+        hanger.position.set(p.x, armY - 0.06, zCenter + dz);
+        group.add(hanger);
+      }
+      const banner = new THREE.Mesh(bannerGeo, bannerMat);
+      banner.position.set(p.x, p.y, zCenter);
+      group.add(banner);
+      group.visible = false;
+      this.scene.add(group);
+      this.promoBanners.push({ category: p.category, group });
     }
   }
 
@@ -1763,7 +1749,7 @@ export class MarketZone {
     const promoCategory = getDailyMarketPromo(safeDay).category;
     for (let i = 0; i < this.promoBanners.length; i++) {
       const b = this.promoBanners[i];
-      b.mesh.visible = b.category === promoCategory;
+      b.group.visible = b.category === promoCategory;
     }
   }
 
@@ -1775,6 +1761,7 @@ export class MarketZone {
     this.nightPointLights.length = 0;
     this.treeLeafMats.length = 0;
     this.shopWindowMats.length = 0;
+    this.shopSignMats.length = 0;
     this.pennantMeshes.length = 0;
     this.trafficVehicles.length = 0;
     this.promoBanners.length = 0;

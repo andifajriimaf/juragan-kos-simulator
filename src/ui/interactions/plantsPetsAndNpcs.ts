@@ -5,9 +5,14 @@
 // sendiri; semua teks, syarat harian, & efeknya tidak diubah.
 
 import * as THREE from 'three';
-import type { GameState, InteractableInfo } from '../../types.ts';
+import type { GameState, InteractableInfo, MarketShopId } from '../../types.ts';
 import { formatRp as formatRupiah, FURNITURE_CATALOG, roomHasBed } from '../../data/data.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
+import {
+  getMarketSellerBuyLabel,
+  getMarketSellerBuySublabel,
+  getMarketSellerGreeting,
+} from '../../game/sideZone/marketSellerTalk.ts';
 import { formatHeartMeter, getNpcAffinity, type VillageNpcId } from '../../story/friendship.ts';
 import {
   computePreventiveMaintenanceCost,
@@ -51,6 +56,8 @@ export interface PlantsPetsAndNpcsHost {
   openPakRtStoryEpisode(ep: number): void;
   openNpcGiftDialogue(npcId: VillageNpcId): void;
   openRivalSomadVisitDialogue(): void;
+  /** Buka dagangan toko Pasar RT 04 tempat NPC penjual ini menjaga. */
+  openMarketShop(shop: MarketShopId): void;
   setTalkingStreetNpc(id: string): void;
   hasGreetedStreetNpc(id: string): boolean;
   markGreetedStreetNpc(id: string): void;
@@ -314,7 +321,7 @@ export function performRivalSomadInteraction(host: PlantsPetsAndNpcsHost): void 
   host.openRivalSomadVisitDialogue();
 }
 
-/** Warga trotoar: promosi kos, promo keliling langka, atau bantu warga. */
+/** Warga trotoar & penjual Pasar RT 04: beli dagangan, promosi kos, promo keliling langka, atau bantu warga. */
 export function performStreetNpcInteraction(host: PlantsPetsAndNpcsHost, target: InteractableInfo): void {
   const st = host.currentState();
   sfx.playClick();
@@ -345,15 +352,19 @@ export function performStreetNpcInteraction(host: PlantsPetsAndNpcsHost, target:
   const helpedIds = streetChores.helpedStreetNpcIds ?? [];
   const promotedIds = streetChores.promotedStreetNpcIds ?? [];
   const alreadyInteractedNpc = helpedIds.includes(target.id) || promotedIds.includes(target.id);
-  const greeting = alreadyInteractedNpc
-    ? `Tadi kita sudah ngobrol & beres ya Juragan ${kosName}! Sampai ketemu besok ya.`
-    : lines[Math.floor(Math.random() * lines.length)];
+  const sellerShop = target.marketShop;
+  const greeting = sellerShop
+    ? getMarketSellerGreeting(sellerShop)
+    : alreadyInteractedNpc
+      ? `Tadi kita sudah ngobrol & beres ya Juragan ${kosName}! Sampai ketemu besok ya.`
+      : lines[Math.floor(Math.random() * lines.length)];
   const canHelpToday = !alreadyInteractedNpc && (streetChores.streetHelpCount ?? 0) < 4;
   const canPromoteNpc = !alreadyInteractedNpc;
   // Promo Furnitur Keliling baru terbuka setelah ekspansi Blok B (lahan_baru) & muncul jarang-jarang (~25% warga)
   let npcDealHash = st.day * 31;
   for (let i = 0; i < target.id.length; i++) npcDealHash = (npcDealHash * 17 + target.id.charCodeAt(i)) >>> 0;
   const canStreetDeal =
+    !sellerShop &&
     Boolean(st.upgrades.lahan_baru) &&
     !alreadyInteractedNpc &&
     !streetChores.streetDealUsed &&
@@ -366,6 +377,20 @@ export function performStreetNpcInteraction(host: PlantsPetsAndNpcsHost, target:
     text: `"${greeting}"`,
     portrait: host.portraitForStreetNpc(npcName),
     choices: [
+      ...(sellerShop
+        ? [
+            {
+              label: getMarketSellerBuyLabel(sellerShop),
+              sublabel: getMarketSellerBuySublabel(sellerShop, st.day),
+              tone: 'success' as const,
+              onSelect: () => {
+                if (!sellerShop) return;
+                sfx.playClick();
+                host.openMarketShop(sellerShop);
+              },
+            },
+          ]
+        : []),
       ...buildPromoteStreetNpcChoice(host, st, target, npcName, kosName, hasReadyRoom, streetChores),
       ...buildStreetDealChoice(host, st, target, streetChores, canStreetDeal, dealItem, dealPrice),
       ...buildHelpStreetNpcChoice(host, st, target, npcName, streetChores),

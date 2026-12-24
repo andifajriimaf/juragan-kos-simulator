@@ -78,13 +78,8 @@ import {
 import { openLeftLotShippingBinModal, type LeftLotShippingBinModalHost } from './ui/modals/leftLotShippingBinModal';
 import { openLeftLotExpansionModal, type LeftLotExpansionModalHost } from './ui/modals/leftLotExpansionModal';
 import {
-  openMarketDecorMaterialShopModal,
-  openMarketElectronicsShopModal,
   openMarketFishingShopModal,
-  openMarketFurnitureShopModal,
-  openMarketPetShopModal,
-  openMarketSanitationShopModal,
-  openMarketSeedShopModal,
+  openMarketShopModalByKind,
   type MarketShopModalHost,
 } from './ui/modals/marketShopModal';
 import { openLeftLotBagModal, type LeftLotBagModalHost } from './ui/modals/leftLotBagModal';
@@ -3395,6 +3390,7 @@ class JuraganKosGame {
       openPakRtStoryEpisode: (ep) => this.openPakRtStoryEpisode(ep),
       openNpcGiftDialogue: (npcId) => this.openNpcGiftDialogue(npcId),
       openRivalSomadVisitDialogue: () => this.openRivalSomadVisitDialogue(),
+      openMarketShop: (shop) => openMarketShopModalByKind(this.marketShopHost(), shop),
       setTalkingStreetNpc: (id) => this.world.setTalkingStreetNpc(id),
       hasGreetedStreetNpc: (id) => this.greetedStreetNpcIds.has(id),
       markGreetedStreetNpc: (id) => this.greetedStreetNpcIds.add(id),
@@ -3433,13 +3429,6 @@ class JuraganKosGame {
         openLeftLotFishing: () => openLeftLotFishingModal(this.leftLotFishingHost()),
         openLeftLotShippingBin: () => openLeftLotShippingBinModal(this.leftLotShippingBinHost()),
         openLeftLotExpansion: (plotId) => openLeftLotExpansionModal(this.leftLotExpansionHost(), plotId),
-        openMarketSeedShop: () => openMarketSeedShopModal(this.marketShopHost()),
-        openMarketFishingShop: () => openMarketFishingShopModal(this.marketShopHost()),
-        openMarketFurnitureShop: () => openMarketFurnitureShopModal(this.marketShopHost()),
-        openMarketElectronicsShop: () => openMarketElectronicsShopModal(this.marketShopHost()),
-        openMarketSanitationShop: () => openMarketSanitationShopModal(this.marketShopHost()),
-        openMarketDecorMaterialShop: () => openMarketDecorMaterialShopModal(this.marketShopHost()),
-        openMarketPetShop: () => openMarketPetShopModal(this.marketShopHost()),
         toast: (msg, kind) => this.toast(msg, kind),
       },
       target
