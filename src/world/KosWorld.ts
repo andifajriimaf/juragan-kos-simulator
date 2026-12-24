@@ -55,7 +55,7 @@ import { RainWetness } from './rainWetness';
 import { appendKolamSafeWaypoints, buildExitRoomWaypointsInRoom, isUnderRoofInBounds } from './roomNavigation';
 import { FeedbackSystem } from './feedback';
 import { OwnerRoomScene } from './ownerRoomScene';
-import { buildExteriorOwnerDoor } from './ownerRoomDoor';
+import { buildOwnerHomeEntrance } from './ownerRoomDoor';
 import { InteractionRing } from './interactionRing';
 import { NightLampHalos } from './nightLampHalos';
 import { ConstructionAnimation, type ConstructionKind } from './constructionAnimation';
@@ -976,10 +976,11 @@ export class KosWorld {
     this.terraceHangingPot = buildTerraceHangingPot(this.scene);
     this.collectRainWetGroup(this.blockBRoof);
     this.buildYardAndProps();
-    // Rumah Juragan: interior hangat (ditampilkan saat masuk) + pintu masuk di teras Blok A.
+    // Rumah Juragan: interior hangat (ditampilkan saat masuk) + gerbang rumah seberang
+    // jalan di samping Warung Bu Dewi.
     this.scene.add(this.ownerRoomScene.group);
     for (const obj of this.ownerRoomScene.getInteractables()) this.interactables.push(obj);
-    buildExteriorOwnerDoor(this.scene, this.interactables);
+    buildOwnerHomeEntrance(this.scene, this.interactables);
     // Papan pengumuman kecil di dinding teras (dibuat sekali, teks diperbarui saat pengingat berubah).
     this.noticeBoard = buildTerraceNoticeBoard(this.scene, this.interactables);
     // Jam dinding teras: dial digambar sekali, jarum hanya diputar saat menit in-game berubah.

@@ -125,8 +125,8 @@ export function renderMapIllustration(): string {
         <circle cx="84" cy="116" r="3" fill="#f59e0b"/>
       </g>
 
-      <!-- Rumah Juragan (Kamar Pemilik) di sisi kiri Kompleks Kos -->
-      <g>
+      <!-- Rumah Juragan di seberang jalan, samping Warung Bu Dewi -->
+      <g transform="translate(288 68)">
         <rect x="100" y="110" width="54" height="42" rx="2" fill="#f7e5c3" stroke="#b0895a" stroke-width="2"/>
         <path d="M 88 113 L 127 84 L 166 113 Z" fill="#cf7542" stroke="#a0532b" stroke-width="2"/>
         <path d="M 106 113 L 127 94 L 148 113 Z" fill="#f5c28f" opacity="0.55"/>
@@ -232,7 +232,7 @@ export function renderMapIllustration(): string {
       <use href="#mapBush" transform="translate(30 176)"/>
       <use href="#mapFlower" transform="translate(50 146)"/>
       <use href="#mapFlower" transform="translate(168 172)"/>
-      <use href="#mapFlower" transform="translate(442 212)"/>
+      <use href="#mapFlower" transform="translate(468 230)"/>
       <use href="#mapFlower" transform="translate(590 188)"/>
       <use href="#mapFlower" transform="translate(244 224)"/>
       <use href="#mapFlower" transform="translate(226 46)"/>

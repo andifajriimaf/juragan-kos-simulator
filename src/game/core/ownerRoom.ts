@@ -29,15 +29,23 @@ export const OWNER_ROOM_ENTRY = {
 /** Lantai rumah selalu rata (tidak ikut naik-turun tinggi teras/trotoar). */
 export const OWNER_ROOM_GROUND_Y = 0;
 
-/** Pintu luar Rumah Juragan di dinding teras Blok A (sisi kiri). */
-export const EXTERIOR_OWNER_DOOR_POS = { x: -5.42, y: 0, z: -3.37 } as const;
+/** Rumah Juragan = rumah seberang jalan di samping Warung Bu Dewi (fasad menghadap jalan). */
+export const OWNER_HOME_HOUSE = {
+  /** Tengah rumah seberang (rumah tetangga di `environmentBuilder`, di samping warung Bu Dewi). */
+  centerX: -1.5,
+  /** Garis pagar halaman depan (gerbang yang diketuk untuk masuk). */
+  gateZ: 18.35,
+} as const;
 
-/** Titik pijakan saat keluar dari Rumah Juragan (di depan pintu, menghadap halaman). */
+/** Gerbang halaman Rumah Juragan di rumah seberang jalan (samping Warung Bu Dewi). */
+export const EXTERIOR_OWNER_DOOR_POS = { x: OWNER_HOME_HOUSE.centerX, y: 0, z: OWNER_HOME_HOUSE.gateZ } as const;
+
+/** Titik pijakan saat keluar rumah: trotoar seberang, menghadap jalan & kos. */
 export const OWNER_ROOM_EXTERIOR_SPAWN = {
   x: EXTERIOR_OWNER_DOOR_POS.x,
   y: 0,
-  z: EXTERIOR_OWNER_DOOR_POS.z + 1.05,
-  facingYaw: 0,
+  z: EXTERIOR_OWNER_DOOR_POS.z - 0.5,
+  facingYaw: Math.PI,
 } as const;
 
 /** True kalau posisi (x, z) berada di dalam Rumah Juragan (termasuk sedikit kelonggaran tepi). */

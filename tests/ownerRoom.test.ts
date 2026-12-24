@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   EXTERIOR_OWNER_DOOR_POS,
+  OWNER_HOME_HOUSE,
   OWNER_ROOM_ENTRY,
   OWNER_ROOM_EXTERIOR_SPAWN,
   OWNER_ROOM_ORIGIN_X,
@@ -9,10 +10,14 @@ import {
   OWNER_ROOM_WALK_BOUNDS,
   isInsideOwnerRoomBounds,
 } from '../src/game/core/ownerRoom.ts';
+import { WALK_AREA } from '../src/world/walkArea.ts';
 import { createInitialState } from '../src/game/save/saveState.ts';
 import { isInteractionSkipped, type InteractionProbe } from '../src/game/core/interactionRules.ts';
 import { resolveInteractionLabel } from '../src/game/core/interactionLabels.ts';
 import { interactionUnavailableReason } from '../src/game/core/interactionUnavailable.ts';
+
+/** Tengah Warung Bu Dewi (lihat `warungTendaSync`: warung tenda di seberang jalan). */
+const WARUNG_BU_DEWI_X = 4.7;
 
 function probeAt(x: number, y: number, z: number): InteractionProbe {
   return {
@@ -23,19 +28,24 @@ function probeAt(x: number, y: number, z: number): InteractionProbe {
   };
 }
 
-test('Rumah Juragan: batas interior, pintu teras, & titik masuk/keluar konsisten', () => {
+test('Rumah Juragan: batas interior, gerbang seberang jalan, & titik masuk/keluar konsisten', () => {
   assert.equal(isInsideOwnerRoomBounds(OWNER_ROOM_ENTRY.x, OWNER_ROOM_ENTRY.z), true);
   assert.equal(isInsideOwnerRoomBounds(OWNER_ROOM_ORIGIN_X, OWNER_ROOM_ORIGIN_Z), true);
-  // Di depan pintu teras & di halaman kos bukan area interior.
+  // Di depan gerbang rumah seberang & di halaman kos bukan area interior.
   assert.equal(isInsideOwnerRoomBounds(EXTERIOR_OWNER_DOOR_POS.x, EXTERIOR_OWNER_DOOR_POS.z), false);
   assert.equal(isInsideOwnerRoomBounds(0, 2.8), false);
 
   const b = OWNER_ROOM_WALK_BOUNDS;
   assert.ok(OWNER_ROOM_ENTRY.x > b.minX && OWNER_ROOM_ENTRY.x < b.maxX);
   assert.ok(OWNER_ROOM_ENTRY.z > b.minZ && OWNER_ROOM_ENTRY.z < b.maxZ);
-  // Spawn luar berada tepat di depan pintu teras (masih di teras, bukan di dalam rumah).
+  // Gerbang rumah ada di seberang jalan (bukan di halaman kos), di rumah samping warung.
+  assert.ok(EXTERIOR_OWNER_DOOR_POS.z > WALK_AREA.roadZ + 8, 'gerbang Rumah Juragan di seberang jalan');
+  assert.equal(EXTERIOR_OWNER_DOOR_POS.x, OWNER_HOME_HOUSE.centerX);
+  assert.ok(Math.abs(EXTERIOR_OWNER_DOOR_POS.x - WARUNG_BU_DEWI_X) < 8, 'masih di samping Warung Bu Dewi');
+  // Spawn keluar ada di trotoar seberang, menghadap jalan & kos (di depan gerbang).
   assert.equal(OWNER_ROOM_EXTERIOR_SPAWN.x, EXTERIOR_OWNER_DOOR_POS.x);
-  assert.ok(OWNER_ROOM_EXTERIOR_SPAWN.z > EXTERIOR_OWNER_DOOR_POS.z);
+  assert.ok(OWNER_ROOM_EXTERIOR_SPAWN.z < EXTERIOR_OWNER_DOOR_POS.z);
+  assert.ok(OWNER_ROOM_EXTERIOR_SPAWN.z > WALK_AREA.roadZ);
   assert.equal(isInsideOwnerRoomBounds(OWNER_ROOM_EXTERIOR_SPAWN.x, OWNER_ROOM_EXTERIOR_SPAWN.z), false);
 });
 

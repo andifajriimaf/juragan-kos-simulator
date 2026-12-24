@@ -17,7 +17,7 @@ export interface MapPoint {
 export const MAP_PIN_POINTS: Readonly<Record<MapPinId, MapPoint>> = {
   pasar: { left: 8, top: 35 },
   lahan_kiri: { left: 19, top: 76 },
-  rumah_juragan: { left: 20, top: 48 },
+  rumah_juragan: { left: 65, top: 76 },
   kompleks: { left: 50, top: 6 },
   laundry: { left: 83, top: 27 },
   warung_pecel: { left: 82, top: 64 },
