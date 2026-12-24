@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { NightLampHalos } from './nightLampHalos.ts';
+import { makeGroundGlowTexture } from './stylized.ts';
 
 /**
  * Tiang lampu jalan di sepanjang jalan depan kos: tiap tiang (kos & seberang)
@@ -165,7 +166,8 @@ export function buildStreetLamps(host: StreetLampHost): StreetLampRefs {
   }
 
   // Satu material + satu InstancedMesh untuk semua piringan pendar (1 draw call, 0 PointLight baru).
-  const glowMat = new THREE.MeshBasicMaterial({
+  // Tekstur radial lembut membuat tepi pendar memudar ke aspal, bukan lingkaran datar bertepi tajam.
+  const glowParams: THREE.MeshBasicMaterialParameters = {
     color: STREET_LAMP_GLOW_COLOR,
     transparent: true,
     opacity: 0,
@@ -174,7 +176,9 @@ export function buildStreetLamps(host: StreetLampHost): StreetLampRefs {
     polygonOffset: true,
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
-  });
+  };
+  if (typeof document !== 'undefined') glowParams.map = makeGroundGlowTexture();
+  const glowMat = new THREE.MeshBasicMaterial(glowParams);
   glowMat.userData.mutable = true;
   host.glowMats?.push(glowMat);
 
