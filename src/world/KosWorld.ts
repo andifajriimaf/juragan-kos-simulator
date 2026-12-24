@@ -926,7 +926,7 @@ export class KosWorld {
     // moves or the layout changes (renderer.shadowMap.autoUpdate = false), so a phone pays a
     // depth pass a handful of times per in-game hour instead of every frame.
     this.sunLight.castShadow = true;
-    // Mobile/tablet (mis. Adreno 610) memakai shadow map 512px; desktop tetap 2048px.
+    // Mobile/tablet memakai shadow map 1024px (tajam); desktop 2048px.
     const sunShadowSize = isMobileGpu ? MOBILE_SHADOW_MAP_SIZE : 2048;
     this.sunLight.shadow.mapSize.set(sunShadowSize, sunShadowSize);
     // Pool 2 dynamic room PointLights across ALL devices (PC + Mobile) instead of 32 static per-room PointLights!
@@ -1746,13 +1746,12 @@ export class KosWorld {
   }
 
   /**
-   * Nonaktifkan bayangan pada dekorasi statis kecil: castShadow (<0.75m mobile / <0.45m desktop)
-   * dan receiveShadow (<0.45m mobile / <0.3m desktop) — memangkas draw call shadow pass sekaligus
-   * sampling bayangan per fragmen. Karakter (SkinnedMesh) tidak disentuh.
+   * Nonaktifkan castShadow pada dekorasi statis kecil (<0.75m mobile / <0.45m desktop) —
+   * memangkas draw call shadow pass. Karakter (SkinnedMesh) tidak disentuh, dan receiveShadow
+   * dibiarkan aktif supaya properti kecil tidak tampak melayang tanpa bayangan.
    */
   public pruneMobileShadowCasters() {
     const minRadius = this.isMobileGpu ? 0.75 : 0.45;
-    const minReceiveRadius = this.isMobileGpu ? 0.45 : 0.3;
     const sphere = new THREE.Sphere();
     const ws = new THREE.Vector3();
     this.scene.traverse((o) => {
@@ -1766,7 +1765,6 @@ export class KosWorld {
       o.getWorldScale(ws);
       const radius = sphere.radius * Math.max(Math.abs(ws.x), Math.abs(ws.y), Math.abs(ws.z));
       if (o.castShadow && radius < minRadius) o.castShadow = false;
-      if (o.receiveShadow && radius < minReceiveRadius) o.receiveShadow = false;
     });
   }
 

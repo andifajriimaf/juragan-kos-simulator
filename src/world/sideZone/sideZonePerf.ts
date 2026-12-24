@@ -61,7 +61,7 @@ export function applyGraphicsPresetToScene(
     scene.environment = cfg.envRefreshEnabled ? envMap : null;
   }
 
-  // Mobile/tablet: bayangan zona samping dibatasi 512px; desktop mengikuti preset (1024/2048).
+  // Mobile/tablet: bayangan zona samping dibatasi 1024px; desktop mengikuti preset (1024/2048).
   const targetMapSize = resolveShadowMapSize(preset, isMobileGpu);
 
   scene.traverse((obj) => {

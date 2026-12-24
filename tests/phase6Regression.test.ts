@@ -6,6 +6,10 @@ import {
   GRAPHICS_PRESET_ORDER,
   nextGraphicsPreset,
   parseGraphicsPreset,
+  resolvePixelRatioCap,
+  resolvePostProcessEnabled,
+  resolveShadowMapSize,
+  resolveTextureBudget,
 } from '../src/game/core/graphicsPreset.ts';
 import { AmbiencePlayer } from '../src/audio/ambience.ts';
 import { AudioCore } from '../src/audio/core.ts';
@@ -36,6 +40,36 @@ test('Phase 6 graphics preset contract: urutan, migrasi, default device, dan nil
   assert.deepEqual([h.targetFps, s.targetFps, t.targetFps], [30, 45, 60]);
   assert.ok(h.weatherParticleScale < s.weatherParticleScale && s.weatherParticleScale < t.weatherParticleScale);
   assert.ok(h.cameraFar < s.cameraFar && s.cameraFar < t.cameraFar);
+});
+
+test('kualitas grafis HP: iOS/iPadOS tidak diperlakukan seperti Android low-end', () => {
+  // Pixel ratio statis per preset & kelas perangkat (iOS tajam, Android low-end lebih hemat, desktop 1,5).
+  assert.equal(resolvePixelRatioCap('tinggi', false, false), 1.5);
+  assert.equal(resolvePixelRatioCap('hemat', true, false), 1.0);
+  assert.equal(resolvePixelRatioCap('standar', true, false), 1.5);
+  assert.equal(resolvePixelRatioCap('tinggi', true, false), 2.0);
+  assert.equal(resolvePixelRatioCap('standar', true, true), 1.25);
+  assert.ok(resolvePixelRatioCap('tinggi', true, false) > resolvePixelRatioCap('tinggi', true, true));
+
+  // Shadow map: HP/tablet 1024px (tajam), desktop 2048px, preset hemat tanpa bayangan.
+  assert.equal(resolveShadowMapSize('standar', true), 1024);
+  assert.equal(resolveShadowMapSize('tinggi', true), 1024);
+  assert.equal(resolveShadowMapSize('tinggi', false), 2048);
+  assert.equal(resolveShadowMapSize('hemat', false), 0);
+
+  // Post-processing: aktif di iOS preset Standar/Tinggi & desktop Tinggi; Android low-end tanpa post-process.
+  assert.equal(resolvePostProcessEnabled('standar', true, false), true);
+  assert.equal(resolvePostProcessEnabled('tinggi', true, false), true);
+  assert.equal(resolvePostProcessEnabled('hemat', true, false), false);
+  assert.equal(resolvePostProcessEnabled('standar', true, true), false);
+  assert.equal(resolvePostProcessEnabled('standar', false, false), false);
+  assert.equal(resolvePostProcessEnabled('tinggi', false, false), true);
+
+  // Budget tekstur prosedural: desktop > iOS/iPad > Android low-end.
+  assert.equal(resolveTextureBudget(false, false).maxSize, 768);
+  assert.equal(resolveTextureBudget(true, false).maxSize, 512);
+  assert.equal(resolveTextureBudget(true, true).maxSize, 256);
+  assert.ok(resolveTextureBudget(true, false).anisotropyCap > resolveTextureBudget(true, true).anisotropyCap);
 });
 
 test('Phase 6 audio traffic: updateTraffic hormati cooldown, nearRoad, dan jenis kendaraan', () => {

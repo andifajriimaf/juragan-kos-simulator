@@ -282,13 +282,14 @@ export class CharacterCreatorUI {
         const isMobile =
           window.matchMedia?.('(pointer: coarse)').matches ||
           /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+        const isAndroid = /Android/i.test(navigator.userAgent);
         const renderer = new THREE.WebGLRenderer({
           canvas,
           alpha: true,
-          antialias: !isMobile,
+          antialias: !isAndroid,
           powerPreference: isMobile ? 'low-power' : 'high-performance',
         });
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.0 : 1.5));
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isAndroid ? 1.0 : 1.5));
         renderer.setSize(240, 280, false);
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
