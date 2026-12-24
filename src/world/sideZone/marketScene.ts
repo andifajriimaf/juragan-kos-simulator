@@ -1255,8 +1255,10 @@ export class MarketZone {
   }
 
   private buildPortalsAndBarriers(): void {
-    // Gapura kayu & portal pulang di ujung kiri (X = -21.6) → kembali ke KosKita
+    // Gapura kayu & portal pulang di ujung kiri (X = -21.6) → kembali ke KosKita.
     // Bentuk, material, atap genteng, papan, & bingkai sama dengan gapura Kebun & Danau.
+    // Bentangnya penuh dari tepi trotoar utara sampai tepi trotoar selatan (empat tiang),
+    // jadi pemain bisa masuk/keluar lewat sisi kanan maupun kiri gapura.
     const westGate = new THREE.Group();
     westGate.position.set(-21.6, 0, 0);
     const gatePostMat = new THREE.MeshStandardMaterial({
@@ -1274,22 +1276,25 @@ export class MarketZone {
       roughness: 0.84,
       map: makeRoofTexture(3, 2),
     });
-    this.addBox(0.22, 3.1, 0.22, 0, 1.55, 4.4, gatePostMat, westGate, true, true);
-    this.addBox(0.22, 3.1, 0.22, 0, 1.55, 7.8, gatePostMat, westGate, true, true);
-    this.addBox(0.22, 3.1, 0.22, 0, 1.55, 14.7, gatePostMat, westGate, true, true);
-    this.addBox(0.22, 0.26, 10.6, 0, 3.05, 9.55, gateBeamMat, westGate, false, true);
-    const gateRoofA = this.addBox(0.86, 0.09, 10.7, 0.36, 3.3, 9.55, gateRoofMat, westGate, false, true);
+    const westPostZs = [4.4, 7.8, 14.7, 17.9] as const;
+    for (const postZ of westPostZs) {
+      this.addBox(0.22, 3.1, 0.22, 0, 1.55, postZ, gatePostMat, westGate, true, true);
+    }
+    const westCenterZ = (westPostZs[0] + westPostZs[westPostZs.length - 1]) / 2;
+    const westSpan = westPostZs[westPostZs.length - 1] - westPostZs[0];
+    this.addBox(0.22, 0.26, westSpan + 0.4, 0, 3.05, westCenterZ, gateBeamMat, westGate, false, true);
+    const gateRoofA = this.addBox(0.86, 0.09, westSpan + 0.5, 0.36, 3.3, westCenterZ, gateRoofMat, westGate, false, true);
     gateRoofA.rotation.z = -0.3;
-    const gateRoofB = this.addBox(0.86, 0.09, 10.7, -0.36, 3.3, 9.55, gateRoofMat, westGate, false, true);
+    const gateRoofB = this.addBox(0.86, 0.09, westSpan + 0.5, -0.36, 3.3, westCenterZ, gateRoofMat, westGate, false, true);
     gateRoofB.rotation.z = 0.3;
-    this.addBox(0.18, 0.12, 10.8, 0, 3.45, 9.55, gateRoofMat, westGate, false, true);
+    this.addBox(0.18, 0.12, westSpan + 0.6, 0, 3.45, westCenterZ, gateRoofMat, westGate, false, true);
 
-    // Papan penunjuk arah panjang selebar mulut gapura barat + bingkai kayu
+    // Papan penunjuk arah panjang di tengah mulut jalan gapura barat + bingkai kayu
     // (resep papan gapura kampung yang sama dengan gapura lain).
-    const westSignW = 2.85;
+    const westSignW = 6.4;
     const westSignH = 0.72;
     const westSignY = 2.35;
-    const westSignZ = 6.1;
+    const westSignZ = (westPostZs[1] + westPostZs[2]) / 2;
     const backSignTex = makeGateSignTexture(westSignW, westSignH, {
       title: '← PULANG KE KOSKITA',
       subtitle: 'Jalan Raya Kos RT 04',
@@ -1310,18 +1315,18 @@ export class MarketZone {
     this.addBox(0.14, westFrameSideH, westFrameBar, 0.16, westSignY, westFrameRightZ, gateBeamMat, westGate, false, false);
     this.scene.add(westGate);
 
-    // Tiga tiang gapura barat solid supaya pemain tidak bisa menembusnya.
-    for (const postZ of [4.4, 7.8, 14.7]) {
+    // Empat tiang gapura barat solid supaya pemain tidak bisa menembusnya.
+    for (const postZ of westPostZs) {
       this.colliders.push({ minX: -21.74, maxX: -21.46, minZ: postZ - 0.14, maxZ: postZ + 0.14, floor: 1 });
     }
 
-    // Pita tipis tepat di ambang gapura barat (bukan di tengah jalan) supaya berjalan maju
-    // dari Kos tidak memicu portal pulang.
+    // Pita tipis tepat di ambang gapura barat selebar penuh mulut gapura (trotoar utara,
+    // jalan, & trotoar selatan) supaya bisa pulang lewat sisi kanan maupun kiri.
     const backTrigger = new THREE.Mesh(
-      new THREE.BoxGeometry(1.0, 2.4, 3.35),
+      new THREE.BoxGeometry(1.0, 2.4, 13.2),
       new THREE.MeshBasicMaterial({ visible: false })
     );
-    backTrigger.position.set(-21.75, 1.2, 6.125);
+    backTrigger.position.set(-21.75, 1.2, 11.0);
     tagInteractable(backTrigger, {
       id: 'zone_portal_kos_from_market',
       kind: 'zone_portal_kos',

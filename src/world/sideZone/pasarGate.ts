@@ -1,9 +1,10 @@
 // Gapura Pasar RT 04 di ujung kanan jalan depan kos (x = +35.5): gapura kayu kampung
 // beratap genteng — umpak batu, tiang berkerah, siku penopang, kaso, bubungan 3D, &
-// lentera gantung dari buildKampungGateFrame — plus papan penunjuk arah bergaya papan
-// gapura kampung (PASAR RT 04 →). Bentangnya melintang jalan dengan tiga tiang:
-// tepi trotoar kos, kanstin jalan, & seberang jalan, sehingga kendaraan tetap lewat
-// di bawah balok tanpa menghalangi pejalan kaki yang masuk ke pasar.
+// lentera gantung dari buildKampungGateFrame — plus papan penunjuk arah panjang bergaya
+// papan gapura kampung (PASAR RT 04 →) di tengah mulut jalan. Bentangnya penuh melintang
+// jalan dengan empat tiang: tepi trotoar kos, kanstin jalan, kanstin seberang, & tepi
+// trotoar seberang, sehingga kendaraan tetap lewat di bawah balok dan pemain bisa masuk
+// dari sisi kanan maupun kiri gapura.
 
 import * as THREE from 'three';
 import { tagInteractable } from '../kosUtils';
@@ -29,31 +30,38 @@ export interface PasarStreetGateHost {
 
 /** Titik tengah gapura Pasar di ujung kanan jalan depan kos. */
 const GATE_X = 35.5;
-/** Tiga tiang gapura sepanjang sumbu Z: tepi trotoar kos, kanstin jalan, & seberang jalan. */
+/** Empat tiang gapura sepanjang sumbu Z: tepi trotoar kos, kanstin jalan, kanstin seberang, & tepi trotoar seberang. */
 const SIDEWALK_POST_Z = 4.7;
 const CURB_POST_Z = 7.75;
-const FAR_POST_Z = 14.68;
-/** Tengah bentang gapura (antara tiang trotoar & tiang seberang jalan). */
-const GATE_CENTER_Z = (SIDEWALK_POST_Z + FAR_POST_Z) / 2;
-const GATE_SPAN = FAR_POST_Z - SIDEWALK_POST_Z;
+const FAR_CURB_POST_Z = 14.68;
+const FAR_SIDEWALK_POST_Z = 18.0;
+/** Tengah bentang gapura (dari tepi trotoar kos sampai tepi trotoar seberang). */
+const GATE_CENTER_Z = (SIDEWALK_POST_Z + FAR_SIDEWALK_POST_Z) / 2;
+const GATE_SPAN = FAR_SIDEWALK_POST_Z - SIDEWALK_POST_Z;
 /** Diputar 90° supaya bentang gapura melintang jalan (sepanjang sumbu Z). */
 const GATE_ROT_Y = Math.PI / 2;
-/** Papan "PASAR RT 04 →" menggantung di tengah mulut trotoar gapura, menghadap pemain dari arah kos. */
-const SIGN_WORLD_Z = (SIDEWALK_POST_Z + CURB_POST_Z) / 2;
+/** Papan "PASAR RT 04 →" panjang di tengah mulut jalan gapura, menghadap pemain dari arah kos. */
+const SIGN_WORLD_Z = (CURB_POST_Z + FAR_CURB_POST_Z) / 2;
 const SIGN_LOCAL_X = GATE_CENTER_Z - SIGN_WORLD_Z;
 /** Bidang papan digeser ke sisi kos (barat) supaya tidak z-fighting dengan bingkainya. */
 const SIGN_LOCAL_Z = -0.18;
-const BOARD_WIDTH = 2.35;
+const BOARD_WIDTH = 6.4;
 const BOARD_HEIGHT = 0.72;
 const BOARD_DEPTH = 0.12;
 const BOARD_Y = 2.35;
 /** Setengah lebar collider tiang (sedikit lebih lebar dari tiang 0.3 m). */
 const POST_COLLIDER_HALF = 0.16;
-/** Kotak trigger portal masuk Pasar Kampung RT 04: pita tipis tepat di ambang gapura. */
+/** Pita tipis portal masuk Pasar selebar penuh mulut gapura: dari trotoar kos sampai trotoar seberang. */
 const PORTAL_TRIGGER_X = GATE_X - 0.95;
 const PORTAL_TRIGGER_Y = 1.2;
-const PORTAL_TRIGGER_Z = 7.05;
-const PORTAL_TRIGGER_SIZE = { w: 0.9, h: 2.4, d: 1.8 } as const;
+const PORTAL_TRIGGER_MIN_Z = 6.15;
+const PORTAL_TRIGGER_MAX_Z = 17.9;
+const PORTAL_TRIGGER_Z = (PORTAL_TRIGGER_MIN_Z + PORTAL_TRIGGER_MAX_Z) / 2;
+const PORTAL_TRIGGER_SIZE = {
+  w: 0.9,
+  h: 2.4,
+  d: PORTAL_TRIGGER_MAX_Z - PORTAL_TRIGGER_MIN_Z,
+} as const;
 
 /** Bangun gapura Pasar RT 04 (gapura kampung beratap genteng) + papan arah + portal masuk pasar. */
 export function buildPasarStreetGate(host: PasarStreetGateHost): void {
@@ -102,7 +110,7 @@ export function buildPasarStreetGate(host: PasarStreetGateHost): void {
     z: GATE_CENTER_Z,
     rotY: GATE_ROT_Y,
     span: GATE_SPAN,
-    innerPosts: [GATE_CENTER_Z - CURB_POST_Z],
+    innerPosts: [GATE_CENTER_Z - CURB_POST_Z, GATE_CENTER_Z - FAR_CURB_POST_Z],
     materials: {
       post: postMat,
       beam: beamMat,
@@ -134,8 +142,8 @@ export function buildPasarStreetGate(host: PasarStreetGateHost): void {
   board.receiveShadow = false;
   gate.add(board);
 
-  // Tiga tiang gapura solid supaya pemain tidak bisa menembusnya.
-  for (const postZ of [SIDEWALK_POST_Z, CURB_POST_Z, FAR_POST_Z]) {
+  // Empat tiang gapura solid supaya pemain tidak bisa menembusnya.
+  for (const postZ of [SIDEWALK_POST_Z, CURB_POST_Z, FAR_CURB_POST_Z, FAR_SIDEWALK_POST_Z]) {
     host.colliders.push({
       minX: GATE_X - POST_COLLIDER_HALF,
       maxX: GATE_X + POST_COLLIDER_HALF,
