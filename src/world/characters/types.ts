@@ -27,6 +27,8 @@ export interface AnimatedFbxCharacter {
   setSprinting?: (sprinting: boolean) => void;
   setHoldingPhone?: (holding: boolean, instant?: boolean) => void;
   setSitting: (sitting: boolean) => void;
+  /** Pose tidur prosedural: duduk di tepi kasur (0..1) & telentang rileks (0..1). */
+  setSleepPose?: (sitBlend: number, lieBlend: number) => void;
   /** Duduk sambil nunggang motor: kedua tangan menggenggam stang. */
   setRiding?: (riding: boolean) => void;
   setCarrying: (carrying: boolean, style?: CarryStyle) => void;

@@ -4331,6 +4331,8 @@ class JuraganKosGame {
         playerRoot: this.world.playerRoot,
         fxRoot: this.world.ownerRoomEffectRoot,
         controls: this.controls,
+        setWalking: (walking) => this.world.setPlayerWalking(walking),
+        setSleepPose: (sitBlend, lieBlend) => this.world.setPlayerSleepPose(sitBlend, lieBlend),
       });
     }
     return this._sleepCutscene;

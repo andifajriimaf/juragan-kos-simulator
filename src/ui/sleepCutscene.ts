@@ -1,7 +1,7 @@
 // Animasi tidur Juragan di kasur Rumah Juragan (dipisah dari main.ts):
-// Juragan melompat naik ke kasur, rebah telentang dengan selimut naik-turun
-// mengikuti napas & balon "Zzz", beberapa detik kemudian layar menggelap untuk
-// ganti hari. Pose dihitung di `game/core/sleepCutscene.ts` (zero-allocation).
+// Juragan berjalan ke tepi kasur, berputar, duduk, lalu rebah telentang dengan
+// selimut menutupi kaki & balon "Zzz", beberapa detik kemudian layar menggelap
+// untuk ganti hari. Pose dihitung di `game/core/sleepCutscene.ts` (zero-allocation).
 
 import type * as THREE from 'three';
 import { writeSleepCutscenePose, type SleepCutscenePose } from '../game/core/sleepCutscene.ts';
@@ -20,10 +20,16 @@ export interface SleepCutsceneHost {
   /** Wadah visual interior Rumah Juragan agar efek tidak ikut tersembunyi saat di rumah. */
   readonly fxRoot: THREE.Object3D;
   readonly controls: SleepCutsceneControls;
+  /** Putar/hentikan klip jalan rig saat Juragan berjalan ke tepi kasur. */
+  readonly setWalking: (walking: boolean) => void;
+  /** Terapkan pose duduk di tepi kasur & pose telentang ke rig karakter. */
+  readonly setSleepPose: (sitBlend: number, lieBlend: number) => void;
 }
 
 /** Nama mesh bayangan kontak di kaki karakter (lihat `characters/contactShadow`). */
 const CONTACT_SHADOW_NAME = '__contactShadow';
+/** Ambang `lieBlend` saat selimut & efek kasur mulai ditampilkan. */
+const BED_FX_SHOW_BLEND = 0.5;
 
 export class SleepCutscene {
   private readonly host: SleepCutsceneHost;
@@ -34,7 +40,9 @@ export class SleepCutscene {
     z: 0,
     yaw: 0,
     lieAngle: 0,
+    sitBlend: 0,
     lieBlend: 0,
+    walking: false,
     breath: 0,
     progress: 0,
     done: false,
@@ -61,7 +69,7 @@ export class SleepCutscene {
     return this.active;
   }
 
-  /** Mulai animasi: Juragan naik ke kasur & berbaring, lalu `onDone` dipanggil sekali. */
+  /** Mulai animasi: Juragan menuju kasur, duduk, rebah, lalu `onDone` dipanggil sekali. */
   public start(onDone: () => void): void {
     if (this.active) return;
     const c = this.host.controls;
@@ -76,15 +84,13 @@ export class SleepCutscene {
     this.onDone = onDone;
     this.active = true;
     this.poseApplied = true;
-    // Bayangan kontak di telapak kaki ikut miring saat rebah → sembunyikan selama tidur.
-    const shadow = this.host.playerRoot.getObjectByName(CONTACT_SHADOW_NAME);
-    if (shadow) {
-      this.contactShadow = shadow;
-      this.shadowWasVisible = shadow.visible;
-      shadow.visible = false;
-    }
+    // Bayangan kontak ikut miring saat badan rebah → sembunyikan hanya selama terangkat.
+    this.contactShadow = this.host.playerRoot.getObjectByName(CONTACT_SHADOW_NAME);
+    this.shadowWasVisible = this.contactShadow ? this.contactShadow.visible : true;
+    this.fx.setVisible(false);
     writeSleepCutscenePose(this.pose, 0, this.startX, this.startY, this.startZ, this.startYaw);
     this.applyPose();
+    this.syncContactShadow(true);
   }
 
   /** Dipanggil tiap frame setelah kontrol pemain diperbarui (sebelum world di-update). */
@@ -94,7 +100,10 @@ export class SleepCutscene {
     const pose = this.pose;
     writeSleepCutscenePose(pose, this.elapsed, this.startX, this.startY, this.startZ, this.startYaw);
     this.applyPose();
-    this.fx.setVisible(pose.lieBlend > 0.9);
+    this.syncContactShadow(
+      pose.sitBlend <= 0.001 && pose.lieBlend <= 0.001 && pose.lieAngle === 0
+    );
+    this.fx.setVisible(pose.lieBlend > BED_FX_SHOW_BLEND);
     this.fx.update(dt, pose.lieBlend, pose.breath);
     if (pose.done && !this.doneNotified) {
       this.doneNotified = true;
@@ -110,6 +119,8 @@ export class SleepCutscene {
     this.poseApplied = false;
     this.active = false;
     this.onDone = null;
+    this.host.setWalking(false);
+    this.host.setSleepPose(0, 0);
     this.host.playerRoot.rotation.x = 0;
     this.fx.setVisible(false);
     if (this.contactShadow) {
@@ -134,5 +145,14 @@ export class SleepCutscene {
     c.charFacingYaw = pose.yaw;
     this.host.playerRoot.position.set(pose.x, pose.y, pose.z);
     this.host.playerRoot.rotation.set(pose.lieAngle, pose.yaw, 0);
+    this.host.setWalking(pose.walking);
+    this.host.setSleepPose(pose.sitBlend, pose.lieBlend);
+  }
+
+  /** Tampilkan bayangan kontak hanya saat telapak kaki menapak lantai & badan tegak. */
+  private syncContactShadow(visible: boolean): void {
+    if (!this.contactShadow) return;
+    const next = visible && this.shadowWasVisible;
+    if (this.contactShadow.visible !== next) this.contactShadow.visible = next;
   }
 }
