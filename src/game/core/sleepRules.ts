@@ -21,7 +21,7 @@ export const SPRINT_ENERGY_DRAIN_PER_SEC = 1.35;
 /** Ambang minimum energi saat berlari (tidak pernah menguras sampai 0%). */
 export const SPRINT_ENERGY_FLOOR = 8;
 
-/** Apakah tombol Tidur sudah aktif pada jam/energi saat ini. */
+/** Apakah Juragan sudah boleh tidur di kasur Rumah Juragan pada jam/energi saat ini. */
 export function canSleepNow(timeOfDay: number, energy = 100, testMode = false): boolean {
   return (
     timeOfDay >= EARLY_SLEEP_HOUR ||
@@ -32,8 +32,8 @@ export function canSleepNow(timeOfDay: number, energy = 100, testMode = false): 
 }
 
 /**
- * True jika pemain mengetuk Tidur pada jendela istirahat awal (18.00–20.59) saat energi masih > 0
- * dan bukan Mode Tes — sehingga perlu konfirmasi singkat agar tidak tidak sengaja melewati malam.
+ * True jika pemain memilih tidur pada jendela istirahat awal (18.00–20.59) saat energi masih > 0
+ * dan bukan Mode Tes — sehingga perlu konfirmasi singkat agar tidak sengaja melewati malam.
  */
 export function needsEarlySleepConfirmation(
   timeOfDay: number,

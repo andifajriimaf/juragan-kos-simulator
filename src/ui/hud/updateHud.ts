@@ -10,7 +10,6 @@ import { computeLevelXpProgress } from '../../game/core/levelProgress.ts';
 import { isChapterReadyToClaim } from '../../game/core/missionProgress.ts';
 import { nextEndgameGoalLabel } from '../../game/core/endgameGoals.ts';
 import { computeObjectiveHint } from '../../game/core/objectiveHint.ts';
-import { canSleepNow, NORMAL_SLEEP_HOUR, SLEEP_CUTOFF_MORNING_HOUR } from '../../game/core/sleepRules.ts';
 import { computeHudAlerts } from '../../game/economy/roomRent.ts';
 import { formatSeasonBadge, getSeasonForDay } from '../../game/core/seasons.ts';
 import { computePhoneBadgeCount } from '../../game/core/phoneBadge.ts';
@@ -145,7 +144,6 @@ export interface HudElements {
   /** Banner objektif (dipakai untuk kelas "siap" saat bab tuntas). */
   objective: HTMLElement | null;
   obj: HTMLElement;
-  sleepBtn: HTMLElement | null;
   alerts: HTMLElement | null;
   zoneBadge?: HTMLElement | null;
   bagBtn?: HTMLElement | null;
@@ -181,7 +179,6 @@ export interface HudCache {
   obj: string;
   alertsKey: string;
   chapReady: boolean;
-  sleepRemind: boolean;
   lastMoney: number | null;
   lastRating: number | null;
   lastLevel: number | null;
@@ -389,7 +386,7 @@ function updateHudStats(host: HudUpdateHost): void {
           void barParent.offsetWidth;
           barParent.classList.add('energy-low-pulse');
         }
-        host.toast('⚡ Energi tinggal sedikit (≤20%) — istirahat atau makan dulu ya!', 'warn');
+        host.toast('⚡ Energi tinggal sedikit (≤20%) — ngopi atau pulang ke Rumah Juragan buat tidur ya!', 'warn');
       } else if (en > 35 && cache.lowEnergyWarned) {
         cache.lowEnergyWarned = false;
         barParent?.classList.remove('energy-low-pulse');
@@ -541,17 +538,6 @@ function updateHudObjectiveBanner(host: HudUpdateHost): void {
     hudObjEl.style.cursor = 'pointer';
     hudObjEl.classList.toggle('obj-ready', chapReady);
   }
-  const canSleep = canSleepNow(st.timeOfDay, st.energy ?? 100, Boolean(st.testMode));
-  const sleepRemind = st.timeOfDay >= NORMAL_SLEEP_HOUR || st.timeOfDay < SLEEP_CUTOFF_MORNING_HOUR;
-  const sleepBtnEl = els.sleepBtn;
-  if (sleepBtnEl) {
-    sleepBtnEl.classList.toggle('sleep-locked', !canSleep);
-    if (sleepRemind !== cache.sleepRemind) {
-      cache.sleepRemind = sleepRemind;
-      sleepBtnEl.classList.toggle('sleep-remind', sleepRemind);
-    }
-  }
-
   const readyArcRoom = st.rooms.find(
     (r) =>
       r.tenant &&

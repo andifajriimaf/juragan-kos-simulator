@@ -647,7 +647,6 @@ class JuraganKosGame {
   private elRoomDoorLabel = document.getElementById('room-door-label');
   private elRoomDoorLabelName = document.getElementById('room-door-label-name');
   private elRoomDoorLabelDays = document.getElementById('room-door-label-days');
-  private elSleepBtn = document.getElementById('btn-sleep');
   private elSleepFade = document.getElementById('sleep-fade-overlay');
   private elSleepFadeLabel = document.getElementById('sleep-fade-label');
   private elFloatLayer = document.getElementById('float-feedback-layer');
@@ -676,7 +675,6 @@ class JuraganKosGame {
     obj: '',
     alertsKey: '',
     chapReady: false,
-    sleepRemind: false,
     lastMoney: null as number | null,
     lastRating: null as number | null,
     lastLevel: null as number | null,
@@ -2249,7 +2247,6 @@ class JuraganKosGame {
       openPhone: (tab) => this.openPhone(tab),
       openStoryChaptersModal: () => this.openStoryChaptersModal(),
       logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
-      startSleepSequence: () => this.startSleepSequence(),
       playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
       spawnPlayerFeedback: (kind) => this.world.spawnPlayerFeedback(kind),
     };
@@ -2524,7 +2521,6 @@ class JuraganKosGame {
         this.openPhone('peta');
       },
       exitPhotoMode: () => this.exitPhotoMode(),
-      startSleepSequence: () => this.startSleepSequence(),
       openPauseMenu: () => this.openPauseMenu(),
       closePauseMenu: () => this.closePauseMenu(),
       toggleSprintLock: () => this.tryToggleSprintLock(),
@@ -4292,7 +4288,7 @@ class JuraganKosGame {
       force ||
       canSleepNow(this.state.timeOfDay, this.state.energy ?? 100, Boolean(this.state.testMode));
     if (!canSleep) {
-      this.toast(`Belum sore — tidur lebih awal bisa mulai jam ${EARLY_SLEEP_HOUR}.00 (atau saat Energi 0%).`, 'warn');
+      this.toast(`Belum sore — tidur di kasur Rumah Juragan bisa mulai jam ${EARLY_SLEEP_HOUR}.00 (atau saat Energi 0%).`, 'warn');
       return;
     }
     if (!force && needsEarlySleepConfirmation(this.state.timeOfDay, this.state.energy ?? 100, Boolean(this.state.testMode))) {
@@ -4307,7 +4303,7 @@ class JuraganKosGame {
         '🌙 Istirahat Lebih Awal?',
         `
           <div class="dialog-bubble">
-            Sekarang masih jam <b>${clockStr}</b>. Yakin mau pulang tidur sekarang untuk ganti ke <b>Hari ${this.state.day + 1}</b> dan memulihkan Energi 100%?
+            Sekarang masih jam <b>${clockStr}</b>. Yakin mau tidur sekarang untuk ganti ke <b>Hari ${this.state.day + 1}</b> dan memulihkan Energi 100%?
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
             <button class="btn-primary" id="btn-confirm-early-sleep">🛏️ Ya, Tidur Sekarang (Ganti Hari)</button>
@@ -4326,7 +4322,7 @@ class JuraganKosGame {
       });
       return;
     }
-    const runWake = () => {
+    const runWake = (fadeLabel = '🌙 Beristirahat...') => {
       const fadeEl = this.elSleepFade;
       const labelEl = this.elSleepFadeLabel;
       // Satu-satunya jalan bangun: timer fade dan fallback tanpa overlay tidak boleh
@@ -4349,7 +4345,7 @@ class JuraganKosGame {
         }
       };
       if (fadeEl) {
-        if (labelEl) labelEl.textContent = '🌙 Beristirahat...';
+        if (labelEl) labelEl.textContent = fadeLabel;
         fadeEl.classList.add('visible');
         window.setTimeout(finishWake, 340);
       } else {
@@ -4357,7 +4353,7 @@ class JuraganKosGame {
       }
     };
     if (this.ownerRoomActive || this.ownerRoomTransitioning) {
-      // Sudah di kamar sendiri: tidak perlu jalan pulang, langsung tidur.
+      // Sudah di kamar sendiri: tidak perlu jalan pulang, langsung tidur di kasur.
       this.isSleepingWalk = true;
       this.controls.walkTarget = null;
       this.controls.standUp();
@@ -4365,11 +4361,12 @@ class JuraganKosGame {
       runWake();
       return;
     }
+    // Belum di rumah: jalan pulang ke Rumah Juragan di seberang jalan lalu tidur.
     this.returnToKosZoneImmediate();
     this.isSleepingWalk = true;
-    this.toast(`${this.state.player.name} berjalan pulang beristirahat...`);
+    this.toast(`${this.state.player.name} berjalan pulang ke Rumah Juragan untuk beristirahat...`);
     this.controls.startDepartureWalk(() => {
-      runWake();
+      runWake('🌙 Sampai di Rumah Juragan — beristirahat...');
     });
   }
 
@@ -5052,18 +5049,22 @@ class JuraganKosGame {
     if (this.state.energy <= 0 && !this.modalOpen) {
       const coffeePrice = this.state.testMode ? 0 : 15_000;
       const canBuy = this.state.money >= coffeePrice;
+      const atHome = this.ownerRoomActive || this.ownerRoomTransitioning;
+      const sleepHint = atHome
+        ? 'Tinggal tidur di kasur rumah sekarang untuk memulihkan Energi 100% &amp; ganti hari.'
+        : 'Pulang ke <b>Rumah Juragan</b> di seberang jalan lalu <b>tidur di kasur</b> untuk memulihkan Energi 100% &amp; ganti hari.';
       this.openModal(
         '⚡ Energi Habis (0%)!',
         `
           <div class="dialog-bubble">
-            <strong>Kamu kecapekan banget!</strong>
-            <p style="margin:6px 0 0;font-size:13.5px;">Untuk lanjut aktivitas hari ini, kamu bisa beli kopi panas (bayar ${formatRupiah(coffeePrice)}) atau langsung tidur untuk pulih 100% keesokan harinya.</p>
+            <strong>Stamina habis — saatnya pulang!</strong>
+            <p style="margin:6px 0 0;font-size:13.5px;">${sleepHint} Kalau mau lanjut aktivitas hari ini, beli kopi panas dulu (${formatRupiah(coffeePrice)}).</p>
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
             <button class="btn-success" id="btn-energy-coffee" ${canBuy ? '' : 'disabled'}>
               ☕ Beli Kopi Panas (+45% Energi · ${coffeePrice === 0 ? 'GRATIS · Mode Tes' : `Bayar ${formatRupiah(coffeePrice)}`})
             </button>
-            <button class="btn-primary" id="btn-energy-sleep">🛏️ Harus Tidur Sekarang (Pulih 100% → Ganti Hari)</button>
+            <button class="btn-primary" id="btn-energy-go-home">${atHome ? '🛏️ Oke, Tidur di Kasur' : '🏠 Oke, Pulang ke Rumah Juragan'}</button>
           </div>
         `
       );
@@ -5077,13 +5078,19 @@ class JuraganKosGame {
         this.closeModal();
         this.syncAndSave();
       });
-      document.getElementById('btn-energy-sleep')?.addEventListener('click', () => {
+      document.getElementById('btn-energy-go-home')?.addEventListener('click', () => {
         sfx.playClick();
         this.closeModal();
-        this.startSleepSequence();
+        this.toast(
+          this.ownerRoomActive || this.ownerRoomTransitioning
+            ? 'Tidur di kasur rumah untuk memulihkan Energi & ganti hari ya!'
+            : 'Pulang ke Rumah Juragan di seberang jalan, lalu tidur di kasur ya!'
+        );
       });
+    } else if (this.state.energy <= 0) {
+      this.toast('Stamina habis — pulang ke Rumah Juragan di seberang jalan & tidur di kasur ya!', 'warn');
     } else if (this.state.energy <= 15) {
-      this.toast('Energimu mulai tipis! Klik ☕ di kiri atas untuk beli kopi (Rp 15.000) atau tidur.', 'warn');
+      this.toast('Energimu mulai tipis! Klik ☕ di kiri atas untuk beli kopi (Rp 15.000) atau pulang ke Rumah Juragan buat tidur.', 'warn');
     }
   }
 
@@ -5240,7 +5247,6 @@ class JuraganKosGame {
           phoneBadge: this.elPhoneUnreadBadge,
           objective: this.elHudObjective,
           obj: this.elObj,
-          sleepBtn: this.elSleepBtn,
           alerts: this.elHudAlerts,
           zoneBadge: this.elHudZoneBadge,
           bagBtn: this.elHudBagBtn,
@@ -6836,10 +6842,10 @@ class JuraganKosGame {
         }
         if (curHour === 21) {
           sfx.playBell();
-          this.toast('Sudah jam 21.00 malam! Ketuk tombol Tidur di kanan bawah untuk istirahat & pulihkan Energi 100%.', 'warn');
+          this.toast('Sudah jam 21.00 malam! Pulang ke Rumah Juragan di seberang jalan & tidur di kasur untuk istirahat + pulihkan Energi 100%.', 'warn');
         } else if (curHour === 23) {
           sfx.playAlert();
-          this.toast('Sudah larut malam (23.00) & Juragan mulai mengantuk! Yuk ketuk tombol Tidur sekarang.', 'danger');
+          this.toast('Sudah larut malam (23.00) & Juragan mulai mengantuk! Yuk pulang ke Rumah Juragan di seberang jalan untuk tidur.', 'danger');
         }
         // Frekuensi Ojol alami: kadang 1×/hari (~40%), kadang 2×/hari (~20%), kadang jeda kosong hingga maks 3 hari (~40%)
         if ((curHour === 9 || curHour === 12 || curHour === 16) && !this.state.ojolOrder.active) {
@@ -7573,7 +7579,7 @@ class JuraganKosGame {
     }
     if (this.started) {
       sfx.playAlert();
-      this.toast('⚡ Stamina kurang — ngopi atau istirahat dulu ya!', 'warn');
+      this.toast('⚡ Stamina kurang — ngopi atau pulang ke Rumah Juragan buat tidur ya!', 'warn');
     }
   }
 

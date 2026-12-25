@@ -47,7 +47,7 @@ Game simulasi 3D santai: mulai dari kos warisan yang kumuh, rapikan lingkungan, 
 - Cubit 2 jari: zoom
 - Tombol Interaksi: interaksi objek
 - Titik HP kanan bawah: buka HP Juragan
-- Tombol Tidur aktif mulai jam 21.00 (atau saat Energi 0%)
+- Tidur di kasur Rumah Juragan (seberang jalan) mulai jam 18.00 atau saat Energi 0% — ganti hari & pulihkan Energi 100%
 
 Game meminta orientasi landscape otomatis di browser yang mendukung (Android/PWA; di Safari iOS putar layar HP secara manual) dan memakai preset Grafis Ringan (bisa diubah di Pengaturan → Kos & Kamera).
 
