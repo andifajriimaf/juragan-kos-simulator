@@ -1,8 +1,9 @@
 // Buku Koleksi / Album RT 04 (Item #11): mencatat jenis ikan, hasil panen kebun,
 // & kenangan Heart Events yang sudah terbuka. Pure logic, backward-compatible save lama.
 
-import type { FishingCatchId, GameState, GardenCropId } from '../types.ts';
+import type { FishingCatchId, FishingFishId, GameState, GardenCropId } from '../types.ts';
 import { ensureStoryProgress } from './story.ts';
+import { FISHING_CATCHES } from '../game/sideZone/fishingRules.ts';
 import {
   GIFT_ITEM_LABELS,
   HEART_EVENTS,
@@ -65,7 +66,7 @@ export interface AlbumMilestoneClaimResult {
 }
 
 export interface CollectionFishEntry {
-  readonly id: Exclude<FishingCatchId, 'sepatu_tua'>;
+  readonly id: FishingFishId;
   readonly name: string;
   readonly emoji: string;
   readonly rarity: string;
@@ -105,7 +106,7 @@ export interface CollectionBookSummary {
 }
 
 const COLLECTIBLE_FISH: readonly {
-  id: Exclude<FishingCatchId, 'sepatu_tua'>;
+  id: FishingFishId;
   name: string;
   emoji: string;
   rarity: string;
@@ -132,9 +133,9 @@ const VILLAGE_FAVORITE_NPCS: readonly { id: VillageNpcId; name: string }[] = [
   { id: 'mbak_rini', name: 'Mbak Rini' },
 ];
 
-/** Catat jenis ikan yang pernah ditangkap ke Buku Koleksi (abaikan rongsokan sepatu_tua). */
+/** Catat jenis ikan yang pernah ditangkap ke Buku Koleksi (abaikan rongsokan/sampah danau). */
 export function recordDiscoveredFish(state: GameState, catchId: FishingCatchId): boolean {
-  if (catchId === 'sepatu_tua') return false;
+  if (FISHING_CATCHES[catchId]?.isTrash) return false;
   const sp = ensureStoryProgress(state);
   sp.discoveredFish ??= [];
   if (sp.discoveredFish.includes(catchId)) return false;
@@ -178,12 +179,13 @@ export function getCollectionBookSummary(state: GameState): CollectionBookSummar
 
   const fishSet = new Set<string>(sp.discoveredFish ?? []);
   const bestFish = state.leftLotFishing?.bestCatchId;
-  if (bestFish && bestFish !== 'sepatu_tua') fishSet.add(bestFish);
+  if (bestFish && !FISHING_CATCHES[bestFish]?.isTrash) fishSet.add(bestFish);
   const stock = state.leftLotFishing?.fishStock;
   if (stock && typeof stock === 'object') {
     for (const key of Object.keys(stock)) {
       const count = stock[key as FishingCatchId] ?? 0;
-      if (count > 0 && key !== 'sepatu_tua') fishSet.add(key);
+      const spec = FISHING_CATCHES[key as FishingCatchId];
+      if (count > 0 && spec && !spec.isTrash) fishSet.add(key);
     }
   }
 

@@ -904,7 +904,7 @@ export class LeftLotZone {
     this.expansionPlots.syncState(expansion);
   }
 
-  /** Atur animasi mancing 3D ala Fish It di dermaga/lubang es Lahan Kiri (nol alokasi). */
+  /** Atur animasi mancing 3D di dermaga/lubang es Lahan Kiri (nol alokasi). */
   public setFishingAnimState(
     phase: FishingAnimPhase,
     rarityColorHex?: number,

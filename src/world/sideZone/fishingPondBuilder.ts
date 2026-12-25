@@ -635,7 +635,7 @@ export class FishingPondBuilder {
     this.fishingAnim.setState(phase, rarityColorHex, reelTension);
   }
 
-  /** Animasi aliran arus danau (berhenti saat beku di musim salju), kilau basah dermaga, satwa air/capung, & animasi Fish It 3D (nol alokasi). */
+  /** Animasi aliran arus danau (berhenti saat beku di musim salju), kilau basah dermaga, satwa air/capung, & animasi mancing 3D (nol alokasi). */
   public update(dt: number, hour = 10): void {
     const safeDt = dt > 0 && dt < 0.2 ? dt : 0.016;
     const safeHour = Number.isFinite(hour) ? hour : 10;

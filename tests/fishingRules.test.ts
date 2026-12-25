@@ -11,6 +11,7 @@ import {
   FISHING_ROD_STARTER_PRICE,
   buyFishingRodInMarket,
   canCastFishingLine,
+  computeFishingCatchChances,
   computeFishingEscapeChance,
   consumeFishFromBag,
   depositAllFishFromBagToShippingBin,
@@ -126,13 +127,40 @@ describe('fishingRules (Mancing Sungai Lahan Kiri)', () => {
     assert.equal(testSt.energy, 0);
   });
 
-  it('rollFishingCatch: sweetSpotHit menyingkirkan sampah & roll biasa bisa dapat sepatu tua', () => {
+  it('rollFishingCatch: Zona Emas menekan peluang sampah (tetapi sampah tetap bisa dapat) & roll normal bisa dapat sepatu tua', () => {
     // 0.99 pada roll normal masuk ke sepatu_tua (entry terakhir)
     assert.equal(rollFishingCatch(0.99, false).id, 'sepatu_tua');
-    // 0.99 pada sweetSpotHit tidak pernah dapat sampah (masuk gurame)
-    assert.equal(rollFishingCatch(0.99, true).id, 'gurame');
+    // 0.99 pada sweetSpotHit tetap bisa dapat sampah (tidak lagi menyingkirkan sampah total)
+    assert.equal(rollFishingCatch(0.99, true).isTrash, true);
+    // 0.72 pada sweetSpotHit masuk gurame
+    assert.equal(rollFishingCatch(0.72, true).id, 'gurame');
     // 0.0 masuk lele
     assert.equal(rollFishingCatch(0.0, false).id, 'lele');
+
+    // Peluang sampah saat roll normal lebih besar daripada Zona Emas, dan keduanya tetap > 0
+    let normalTrash = 0;
+    let sweetTrash = 0;
+    for (let i = 0; i < 200; i++) {
+      const r = i / 200;
+      if (rollFishingCatch(r, false).isTrash) normalTrash++;
+      if (rollFishingCatch(r, true).isTrash) sweetTrash++;
+    }
+    assert.ok(normalTrash > sweetTrash, `Sampah normal (${normalTrash}) harus > Zona Emas (${sweetTrash})`);
+    assert.ok(sweetTrash > 0, 'Zona Emas tetap sesekali dapat sampah seperti Harvest Moon');
+
+    // Tabel peluang di popup (computeFishingCatchChances) totalnya 100% & konsisten dengan bobot roll
+    const normalChances = computeFishingCatchChances(false, false);
+    const sweetChances = computeFishingCatchChances(true, false);
+    const totalPct = normalChances.reduce((sum, c) => sum + c.chancePct, 0);
+    assert.ok(Math.abs(totalPct - 100) < 1, `Total peluang harus ~100% (dapat ${totalPct})`);
+    const normalTrashPct = normalChances
+      .filter((c) => c.spec.isTrash)
+      .reduce((sum, c) => sum + c.chancePct, 0);
+    const sweetTrashPct = sweetChances
+      .filter((c) => c.spec.isTrash)
+      .reduce((sum, c) => sum + c.chancePct, 0);
+    assert.ok(normalTrashPct > 25, `Peluang sampah normal harus terasa (${normalTrashPct}%)`);
+    assert.ok(sweetTrashPct > 0 && sweetTrashPct < normalTrashPct);
   });
 
   it('performFishingCast catat totalCaught & bestCatchId hanya untuk ikan (bukan sampah)', () => {
@@ -144,7 +172,7 @@ describe('fishingRules (Mancing Sungai Lahan Kiri)', () => {
     assert.equal(ensureLeftLotFishing(st).bestCatchId, null);
     assert.equal(resolveFishingCatch(st, 'sepatu_tua', 'sell').ok, true);
 
-    const fishCast = performFishingCast(st, 0.99, true); // gurame
+    const fishCast = performFishingCast(st, 0.72, true); // gurame
     assert.equal(fishCast.ok, true);
     assert.equal(fishCast.catchSpec?.id, 'gurame');
     assert.equal(ensureLeftLotFishing(st).totalCaught, 1);
@@ -171,7 +199,7 @@ describe('fishingRules (Mancing Sungai Lahan Kiri)', () => {
 
   it('tangkapan yang belum diklaim tersimpan di pendingCatchId sampai dijual atau masuk stok Warung', () => {
     const st = makeStubState();
-    const castRes = performFishingCast(st, 0.99, true);
+    const castRes = performFishingCast(st, 0.72, true);
     assert.equal(castRes.ok, true);
     assert.equal(castRes.catchSpec?.id, 'gurame');
     assert.equal(ensureLeftLotFishing(st).pendingCatchId, 'gurame');
@@ -211,9 +239,9 @@ describe('fishingRules (Mancing Sungai Lahan Kiri)', () => {
     assert.equal(st.totalEarned, 50_000);
   });
 
-  it('Fish It Tas: tangkapan disimpan ke fishStock, lalu dikonsumsi lewat Kotak Kirim, Warung, buang sampah, & bingkisan warga', () => {
+  it('Tas Mancing: tangkapan disimpan ke fishStock, lalu dikonsumsi lewat Kotak Kirim, Warung, buang sampah, & bingkisan warga', () => {
     const st = makeStubState({ money: 100_000 });
-    const cast = performFishingCast(st, 0.99, true); // gurame
+    const cast = performFishingCast(st, 0.72, true); // gurame
     assert.equal(cast.ok, true);
     assert.ok(cast.weightKg && cast.weightKg >= FISHING_CATCHES.gurame.minKg && cast.weightKg <= FISHING_CATCHES.gurame.maxKg);
 
@@ -259,6 +287,24 @@ describe('fishingRules (Mancing Sungai Lahan Kiri)', () => {
 
     // rollCatchWeightKg deterministik & dalam batas
     assert.equal(rollCatchWeightKg(FISHING_CATCHES.lele, 0), FISHING_CATCHES.lele.minKg);
+  });
+
+  it('sampah danau baru (kaleng, ranting, tulang, botol) bisa masuk Tas, dibuang, & ditolak Kotak Kirim', () => {
+    const st = makeStubState();
+    const trashIds = ['kaleng_bekas', 'ranting_kayu', 'tulang_ikan', 'botol_kaca'] as const;
+    for (const id of trashIds) {
+      assert.equal(FISHING_CATCHES[id].isTrash, true);
+      assert.equal(storeCatchInBag(st, id).ok, true);
+    }
+    assert.equal(getFishBagStock(st).kaleng_bekas, 1);
+    assert.equal(getFishBagStock(st).ranting_kayu, 1);
+    assert.equal(getFishBagStock(st).tulang_ikan, 1);
+    assert.equal(getFishBagStock(st).botol_kaca, 1);
+    assert.equal(getTotalFishInBag(st, false), 4);
+    assert.equal(getTotalFishInBag(st, true), 0);
+    assert.equal(consumeFishFromBag(st, 'kaleng_bekas', 'shipping_bin').ok, false);
+    assert.equal(discardTrashFromBag(st, 'kaleng_bekas').ok, true);
+    assert.equal(getFishBagStock(st).kaleng_bekas, 0);
   });
 
   it('Kapasitas Tas terbatas (Lv.1=10, Lv.2=20 Rp350rb, Lv.3=35 Rp900rb), guard saat penuh, & upgrade di Toko', () => {
