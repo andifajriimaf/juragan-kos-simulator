@@ -14,6 +14,28 @@ export interface AutoCloseDoorsHost {
   onDoorClosed(): void;
 }
 
+// Cache string key per indeks kamar supaya pemanggilan tiap frame bebas alokasi string baru.
+const ROOM_DOOR_KEYS: (string | undefined)[] = [];
+const BATH_DOOR_KEYS: (string | undefined)[] = [];
+
+function roomDoorKey(index: number): string {
+  let key = ROOM_DOOR_KEYS[index];
+  if (key === undefined) {
+    key = `room_${index}`;
+    ROOM_DOOR_KEYS[index] = key;
+  }
+  return key;
+}
+
+function bathDoorKey(index: number): string {
+  let key = BATH_DOOR_KEYS[index];
+  if (key === undefined) {
+    key = `bath_${index}`;
+    BATH_DOOR_KEYS[index] = key;
+  }
+  return key;
+}
+
 export function updateAutoCloseDoorsState(host: AutoCloseDoorsHost): void {
   const px = host.playerPos.x;
   const py = host.playerPos.y;
@@ -30,7 +52,7 @@ export function updateAutoCloseDoorsState(host: AutoCloseDoorsHost): void {
     const sameFloor = playerFloor === floor;
     // Pintu kamar berada di z = -3.50; jarak diukur langsung ke kusen agar responsif dari luar maupun dalam kamar.
     const roomDoorDist = sameFloor ? Math.hypot(px - cx, pz - -3.5) : 99;
-    const roomKey = `room_${i}`;
+    const roomKey = roomDoorKey(i);
 
     if (room.doorOpen) {
       if (roomDoorDist < 1.25) {
@@ -59,7 +81,7 @@ export function updateAutoCloseDoorsState(host: AutoCloseDoorsHost): void {
     const bathDoorZ = room.block === 'B' ? -9.35 : -8.15;
     const bathDoorX = cx + 0.36;
     const bathDoorDist = sameFloor ? Math.hypot(px - bathDoorX, pz - bathDoorZ) : 99;
-    const bathKey = `bath_${i}`;
+    const bathKey = bathDoorKey(i);
     if (room.bathDoorOpen) {
       if (bathDoorDist < 1.25) {
         host.passedDoors.add(bathKey);

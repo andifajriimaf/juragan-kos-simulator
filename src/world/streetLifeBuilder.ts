@@ -38,9 +38,9 @@ export function buildStreetLifeWorld(host: StreetLifeHost): void {
   const gltfLoader = createGltfLoader();
   buildStreetPedestrians(host);
 
-  // Tunda & antrekan upgrade GLB kendaraan (~1,2 dtk setelah boot) supaya start game mulus.
+  // Tunda & antrekan upgrade GLB kendaraan supaya start game mulus (di HP menunggu antrean prop selesai).
   void (async () => {
-    await waitStreetMs(host.isMobileGpu ? 1600 : 900);
+    await waitStreetMs(host.isMobileGpu ? 2400 : 900);
     await mountCarGlbAsync(host, gltfLoader, './models/vehicles/audi_rs_q8.glb', audiSlots);
     await waitStreetMs(host.isMobileGpu ? 450 : 250);
     await mountCarGlbAsync(host, gltfLoader, './models/vehicles/jeep_compass.glb', jeepSlots);
@@ -280,7 +280,17 @@ function buildStreetPedestrians(host: StreetLifeHost): void {
         spawnWalker(w, idx, false);
       });
   };
-  window.setTimeout(() => walkerSpecs.forEach((w, idx) => spawnWalker(w, idx)), 2500);
+  // Di HP, spawn pejalan kaki GLB dijeda per orang agar create + clone skinned mesh tidak menumpuk.
+  const walkerSpawnStaggerMs = host.isMobileGpu ? 260 : 0;
+  window.setTimeout(() => {
+    walkerSpecs.forEach((w, idx) => {
+      if (walkerSpawnStaggerMs > 0) {
+        window.setTimeout(() => spawnWalker(w, idx), idx * walkerSpawnStaggerMs);
+      } else {
+        spawnWalker(w, idx);
+      }
+    });
+  }, 2500);
 }
 function createProceduralStreetVehicles(host: StreetLifeHost) {
   // 1. Realistic stylized cars & motorbikes cruising along both road lanes!

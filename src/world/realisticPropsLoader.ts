@@ -65,18 +65,21 @@ export function loadRealisticPropsWorld(host: RealisticPropsHost): void {
   host.snowCoverGroup.visible = false;
   host.scene.add(host.snowCoverGroup);
 
-  const secondaryDelay = host.isMobileGpu ? 160 : 80;
+  const firstDelay = host.isMobileGpu ? 60 : 0;
+  const furnitureDelay = host.isMobileGpu ? 90 : 40;
+  const secondaryDelay = host.isMobileGpu ? 240 : 80;
   const tasks: { run: () => Promise<void>; delayMs?: number }[] = [
     // Prioritas 1: eksterior yang langsung terlihat saat pemain mulai
-    { run: () => loadHighwayRoadProp(host, loader) },
-    { run: () => loadOakTreeProp(host, loader) },
-    // Prioritas 2: furnitur kamar (diantrekan 1 per jeda frame)
-    { run: () => loadBedProp(host, loader), delayMs: 40 },
-    { run: () => loadEamesChairProp(host, loader), delayMs: 40 },
-    { run: () => loadAcProp(host, loader), delayMs: 40 },
-    { run: () => loadStandingFanProp(host, loader), delayMs: 40 },
-    { run: () => loadLightSwitchProp(host, loader), delayMs: 40 },
-    ...(!host.isMobileGpu ? [{ run: () => loadBasinProp(host, loader), delayMs: 40 }] : []),
+    { run: () => loadHighwayRoadProp(host, loader), delayMs: firstDelay },
+    { run: () => loadOakTreeProp(host, loader), delayMs: firstDelay },
+    // Prioritas 2: furnitur kamar (diantrekan 1 per jeda frame; di HP jaraknya lebih renggang
+    // supaya clone + upload tekstur GLB tidak menumpuk di frame berurutan)
+    { run: () => loadBedProp(host, loader), delayMs: furnitureDelay },
+    { run: () => loadEamesChairProp(host, loader), delayMs: furnitureDelay },
+    { run: () => loadAcProp(host, loader), delayMs: furnitureDelay },
+    { run: () => loadStandingFanProp(host, loader), delayMs: furnitureDelay },
+    { run: () => loadLightSwitchProp(host, loader), delayMs: furnitureDelay },
+    ...(!host.isMobileGpu ? [{ run: () => loadBasinProp(host, loader), delayMs: furnitureDelay }] : []),
     // Prioritas 3: prop pinggiran/opsional & musiman dimuat paling akhir
     { run: () => loadSnowPineProp(host, loader), delayMs: secondaryDelay },
     { run: () => loadBonsaiProp(host, loader), delayMs: secondaryDelay },
