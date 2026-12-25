@@ -4934,7 +4934,7 @@ class JuraganKosGame {
       state: this.state,
       getWeather: () => this.state.weather ?? 'sunny',
       setFishingAnimState: (phase, rarityColorHex, reelTension) => {
-        if (phase === 'casting' || phase === 'caught') {
+        if (phase !== 'idle') {
           const isSnow = (this.state.weather ?? 'sunny') === 'snow';
           const targetX = isSnow ? 7.75 : 8.55;
           const targetZ = isSnow ? -1.62 : -1.72;

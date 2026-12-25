@@ -44,7 +44,6 @@ export class FishingPondBuilder {
   private readonly dockPlankMat: THREE.MeshStandardMaterial;
   private readonly dockSnowGroup: THREE.Group;
   private readonly iceHoleGroup: THREE.Group;
-  private readonly idleRodMesh: THREE.Mesh;
   private readonly bobber: THREE.Mesh;
   private readonly rippleRing: THREE.Mesh;
   private readonly fishingAnim: FishingActionAnimator;
@@ -396,20 +395,12 @@ export class FishingPondBuilder {
     lantern.position.set(0.95, 1.09, -0.84);
     dockGroup.add(lantern);
 
-    // Ember kayu + joran bambu sandar di ujung dermaga menghadap danau
+    // Ember kayu di ujung dermaga menghadap danau (joran dipegang pemain saat memancing)
     const bucketMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.8 });
     const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.28, 8), bucketMat);
     bucket.position.set(0.62, 0.45, -0.52);
     bucket.castShadow = true;
     dockGroup.add(bucket);
-
-    const rodMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.72 });
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.032, 1.9, 6), rodMat);
-    rod.position.set(1.12, 0.95, 0.58);
-    rod.rotation.z = -0.68;
-    rod.castShadow = true;
-    dockGroup.add(rod);
-    this.idleRodMesh = rod;
 
     // Lapisan salju halus di pagar dermaga saat musim salju (terpisah +0.055 di atas balok -> nol z-fighting)
     this.dockSnowGroup = new THREE.Group();
@@ -635,7 +626,6 @@ export class FishingPondBuilder {
   ): void {
     this.animPhase = phase;
     const isActive = phase !== 'idle';
-    this.idleRodMesh.visible = !isActive;
     this.bobber.visible = !isActive;
     this.rippleRing.visible = !isActive;
     if (!isActive) {

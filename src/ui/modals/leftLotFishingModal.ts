@@ -34,6 +34,7 @@ import {
   type FishingCatchSpec,
 } from '../../game/sideZone/fishingRules.ts';
 import { getBagStatus } from '../../game/sideZone/bagRules.ts';
+import { FISHING_CAST_DURATION_MS } from '../../game/sideZone/fishingCastAnim.ts';
 import { sfx } from '../../audio/index.ts';
 import { playActionJuice } from '../hud/actionJuice.ts';
 
@@ -55,7 +56,6 @@ const POWER_SWING_SPEED = 1.15;
 const REEL_DECAY_PER_SEC = 5.5;
 const REEL_START_PROGRESS = 20;
 const REEL_MIN_PROGRESS = 5;
-const CAST_ANIM_MS = 560;
 const BITE_WAIT_MIN_MS = 1100;
 const BITE_WAIT_SPREAD_MS = 900;
 const BITE_AUTO_REEL_MS = 2100;
@@ -502,7 +502,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
             host.setFishingAnimState('bite', activeCatch?.rarityColorHex, 0.5);
             render();
           }, waitMs);
-        }, CAST_ANIM_MS);
+        }, FISHING_CAST_DURATION_MS);
       });
       return;
     }

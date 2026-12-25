@@ -6,6 +6,15 @@
 
 import * as THREE from 'three';
 import { makeCanvasTexture } from '../kosUtils';
+import {
+  FISHING_CAST_DURATION_SEC,
+  FISHING_CAST_LAND_P,
+  FISHING_CAST_RELEASE_P,
+  fishingCastRaise,
+  fishingCastRodBend,
+  fishingCastRodPitch,
+  fishingCastSwing,
+} from '../../game/sideZone/fishingCastAnim';
 
 export type FishingAnimPhase = 'idle' | 'casting' | 'waiting' | 'bite' | 'reeling' | 'caught';
 
@@ -16,10 +25,10 @@ const RIPPLE_RING_COUNT = 3;
 const SPLASH_DROP_COUNT = 12;
 const CAUGHT_DRIP_COUNT = 6;
 const SPARKLE_COUNT = 6;
-const CAST_DURATION = 0.56;
-const CAST_RELEASE_P = 0.38;
-const CAST_LAND_P = 0.96;
-const CAST_ARC_HEIGHT = 0.65;
+const CAST_ARC_HEIGHT = 0.85;
+const CAST_RAISE_HAND_LIFT = 0.62;
+const CAST_RAISE_HAND_BACK = 0.18;
+const CAST_SWING_HAND_THRUST = 0.2;
 const CAUGHT_DURATION = 1.05;
 const CAUGHT_SURFACE_ARC = 0.55;
 const WATER_SURFACE_Y = 0.096;
@@ -51,22 +60,6 @@ function easeOutCubic(v: number): number {
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
-}
-
-/** Busur ayunan joran saat melempar: angkat ke belakang -> pecut ke depan -> redam. */
-function castRodPitch(p: number): number {
-  if (p < 0.26) return lerp(-0.82, 0.36, smooth01(p / 0.26));
-  if (p < 0.44) return lerp(0.36, -1.12, smooth01((p - 0.26) / 0.18));
-  const settle = clamp01((p - 0.44) / 0.56);
-  return -1.12 + smooth01(settle) * 0.2 + Math.sin(settle * Math.PI * 2) * 0.04 * (1 - settle);
-}
-
-/** Kelengkungan ujung joran: tertinggal saat ancang-ancang lalu mencambuk saat dilepas. */
-function castRodBend(p: number): number {
-  if (p < 0.26) return lerp(-0.05, 0.18, smooth01(p / 0.26));
-  if (p < CAST_RELEASE_P) return lerp(0.18, -0.22, smooth01((p - 0.26) / (CAST_RELEASE_P - 0.26)));
-  const settle = clamp01((p - CAST_RELEASE_P) / 0.62);
-  return lerp(-0.22, 0.08, smooth01(settle)) + Math.sin(settle * Math.PI * 3) * 0.08 * (1 - settle);
 }
 
 export class FishingActionAnimator {
@@ -428,9 +421,9 @@ export class FishingActionAnimator {
     const fwdZ = Math.cos(yaw);
     const rightX = Math.cos(yaw);
     const rightZ = -Math.sin(yaw);
-    const handX = this.anglerX + fwdX * HAND_FORWARD_OFFSET + rightX * HAND_RIGHT_OFFSET;
-    const handZ = this.anglerZ + fwdZ * HAND_FORWARD_OFFSET + rightZ * HAND_RIGHT_OFFSET;
-    const handY = this.anglerY + HAND_HEIGHT;
+    let handX = this.anglerX + fwdX * HAND_FORWARD_OFFSET + rightX * HAND_RIGHT_OFFSET;
+    let handZ = this.anglerZ + fwdZ * HAND_FORWARD_OFFSET + rightZ * HAND_RIGHT_OFFSET;
+    let handY = this.anglerY + HAND_HEIGHT;
 
     // 1. Pose joran per fase (pitch badan joran & kelengkungan ujung).
     let rodPitch = -0.92;
@@ -442,11 +435,18 @@ export class FishingActionAnimator {
     let caughtP = 0;
 
     if (phase === 'casting') {
-      const p = clamp01(t / CAST_DURATION);
-      rodPitch = castRodPitch(p);
-      rodBend = castRodBend(p);
+      const p = clamp01(t / FISHING_CAST_DURATION_SEC);
+      rodPitch = fishingCastRodPitch(p);
+      rodBend = fishingCastRodBend(p);
       rippleRate = 0.5;
       rippleStrength = 0;
+      // Tangan ikut terangkat tinggi saat ancang-ancang lalu mendorong ke depan saat joran dipecut.
+      const raise = fishingCastRaise(p);
+      const swing = fishingCastSwing(p);
+      handY += raise * CAST_RAISE_HAND_LIFT;
+      const handShift = swing * CAST_SWING_HAND_THRUST - raise * CAST_RAISE_HAND_BACK;
+      handX += fwdX * handShift;
+      handZ += fwdZ * handShift;
     } else if (phase === 'waiting') {
       rodPitch = -0.95 + Math.sin(this.clock * 0.72) * 0.032;
       rodBend = 0.1 + Math.sin(this.clock * 1.1) * 0.015;
@@ -505,11 +505,11 @@ export class FishingActionAnimator {
     let rippleCenterZ = targetZ;
 
     if (phase === 'casting') {
-      const p = clamp01(t / CAST_DURATION);
+      const p = clamp01(t / FISHING_CAST_DURATION_SEC);
       const tipX = this.scratchTip.x;
       const tipY = this.scratchTip.y;
       const tipZ = this.scratchTip.z;
-      if (p < CAST_RELEASE_P) {
+      if (p < FISHING_CAST_RELEASE_P) {
         bobberX = tipX + Math.sin(this.clock * 8.5) * 0.025;
         bobberY = tipY - 0.36 + Math.sin(this.clock * 7.2) * 0.012;
         bobberZ = tipZ;
@@ -520,7 +520,7 @@ export class FishingActionAnimator {
         lineSagWanted = 0.03;
         rippleStrength = 0;
       } else {
-        const flightP = clamp01((p - CAST_RELEASE_P) / (CAST_LAND_P - CAST_RELEASE_P));
+        const flightP = clamp01((p - FISHING_CAST_RELEASE_P) / (FISHING_CAST_LAND_P - FISHING_CAST_RELEASE_P));
         bobberX = lerp(this.releaseX, targetX, flightP);
         bobberZ = lerp(this.releaseZ, targetZ, flightP);
         bobberY = lerp(this.releaseY, floatY, flightP) + Math.sin(flightP * Math.PI) * CAST_ARC_HEIGHT;
