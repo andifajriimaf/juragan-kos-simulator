@@ -68,7 +68,11 @@ import { fulfillCommunityOrder } from './game/sideZone/communityOrderRules';
 import { claimAlbumMilestone, type AlbumMilestoneId } from './story/collectionBook';
 import { advanceLeftLotExpansionDay, ensureLeftLotExpansion } from './game/sideZone/leftLotExpansionRules';
 import { upgradeBagInShop } from './game/sideZone/bagRules';
-import { openLeftLotGardenModal, type LeftLotGardenModalHost } from './ui/modals/leftLotGardenModal';
+import {
+  GARDEN_EXPANSION_TAB,
+  openLeftLotGardenModal,
+  type LeftLotGardenModalHost,
+} from './ui/modals/leftLotGardenModal';
 import {
   closeLeftLotFishingOverlay,
   isLeftLotFishingCastInProgress,
@@ -77,7 +81,6 @@ import {
   type LeftLotFishingModalHost,
 } from './ui/modals/leftLotFishingModal';
 import { openLeftLotShippingBinModal, type LeftLotShippingBinModalHost } from './ui/modals/leftLotShippingBinModal';
-import { openLeftLotExpansionModal, type LeftLotExpansionModalHost } from './ui/modals/leftLotExpansionModal';
 import {
   openMarketFishingShopModal,
   openMarketShopModalByKind,
@@ -362,12 +365,19 @@ import { isPointInsideLaundryInterior, LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from './
 import { updateAutoCloseDoorsState, type AutoCloseDoorsHost } from './ui/autoCloseDoors';
 import { buildFastTravelSpots, type FastTravelTargetId } from './game/core/kosMap';
 import {
+  OWNER_ROOM_DESK_CHAIR,
+  OWNER_ROOM_DESK_STAND,
   OWNER_ROOM_ENTRY,
   OWNER_ROOM_EXTERIOR_SPAWN,
   OWNER_ROOM_GROUND_Y,
   OWNER_ROOM_WALK_BOUNDS,
+  isAtOwnerDeskChair,
 } from './game/core/ownerRoom';
-import type { OwnerRoomDeskHost, OwnerRoomSwitchHost } from './ui/interactions/ownerRoom';
+import {
+  cancelOwnerRoomDeskRead,
+  type OwnerRoomDeskHost,
+  type OwnerRoomSwitchHost,
+} from './ui/interactions/ownerRoom';
 import {
   defaultGraphicsPresetForDevice,
   GRAPHICS_PRESETS,
@@ -412,6 +422,7 @@ import {
   updatePlayerAudioAndEnergyState,
   type PlayerAudioEnergyHost,
 } from './ui/playerAudioEnergy';
+import { SleepCutscene } from './ui/sleepCutscene';
 import type { LaundryCamView } from './controls/camera';
 import { openRoomsModal } from './ui/modals/roomsModal';
 import { openTenantModal, type TenantModalHost } from './ui/modals/tenantModal';
@@ -518,6 +529,8 @@ class JuraganKosGame {
   private lastFocusedBeforeModal: HTMLElement | null = null;
   private pakRtIntroLocked = false;
   private isSleepingWalk = false;
+  /** Animasi tidur di kasur Rumah Juragan (dibuat saat pertama dipakai, lihat `./ui/sleepCutscene`). */
+  private _sleepCutscene: SleepCutscene | null = null;
   /** Kunci idempotensi pergantian hari (lihat `advanceToNextDay`). */
   private isAdvancingDay = false;
   /** Transaksi ganti hari berjalan: snapshot state valid sebelum perubahan hari (FINAL-01/FINAL-02). */
@@ -2838,6 +2851,7 @@ class JuraganKosGame {
       this.phone.refresh(this.state);
       return;
     }
+    const wasViaWa = this.state.buDewiOrder?.viaWa === true;
     const res = cancelAcceptedBuDewiOrder(this.state, roomIdx);
     if (!res.ok) {
       this.toast(
@@ -2851,10 +2865,12 @@ class JuraganKosGame {
     if (res.refunded > 0) {
       this.logBankTx(`Kembalikan Uang Titipan Bu Dewi (${res.tenantName})`, -res.refunded, 'usaha');
     }
-    this.pushWaSimple(
-      roomIdx,
-      `Siap Juragan, nggak apa-apa kalau lagi sibuk. Uang titipan ${res.itemLabel} sudah saya terima balik ya!`
-    );
+    if (wasViaWa) {
+      this.pushWaSimple(
+        roomIdx,
+        `Siap Juragan, nggak apa-apa kalau lagi sibuk. Uang titipan ${res.itemLabel} sudah saya terima balik ya!`
+      );
+    }
     sfx.playClick();
     this.toast(`Titipan ${res.itemLabel} dibatalkan & uang ${formatRupiah(res.refunded)} dikembalikan ke ${res.tenantName}.`);
     this.syncAndSave();
@@ -3156,6 +3172,7 @@ class JuraganKosGame {
   }
 
   openModal(title: string, html: string) {
+    cancelOwnerRoomDeskRead();
     if (this.photoModeActive) this.exitPhotoMode(false);
     this.setCameraPanelOpen(false);
     this.dialogue.close(true);
@@ -3179,6 +3196,16 @@ class JuraganKosGame {
   closeModal() {
     this.dialogue.close(true);
     this.modalOpen = false;
+    // Selesai membaca Buku Catatan di Rumah Juragan: bangkit dari kursi meja.
+    if (this.controls.isSitting && isAtOwnerDeskChair(this.controls.playerPos.x, this.controls.playerPos.z)) {
+      this.controls.standUpAt(
+        OWNER_ROOM_DESK_STAND.x,
+        OWNER_ROOM_DESK_STAND.y,
+        OWNER_ROOM_DESK_STAND.z,
+        OWNER_ROOM_DESK_STAND.facingYaw
+      );
+      this.world.setPlayerSitting(false);
+    }
     this.retentionWelcomePending = false;
     this.modalBackToPause = false;
     this.elModalBack?.classList.add('hidden');
@@ -3318,6 +3345,19 @@ class JuraganKosGame {
       currentState: () => this.state,
       openModal: (title, html) => this.openModal(title, html),
       closeModal: () => this.closeModal(),
+      sitOnDeskChair: () =>
+        this.controls.sitDownAt(
+          OWNER_ROOM_DESK_CHAIR.x,
+          OWNER_ROOM_DESK_CHAIR.y,
+          OWNER_ROOM_DESK_CHAIR.z,
+          OWNER_ROOM_DESK_CHAIR.facingYaw
+        ),
+      isSittingOnDeskChair: () =>
+        this.controls.isSitting && isAtOwnerDeskChair(this.controls.playerPos.x, this.controls.playerPos.z),
+      schedule: (callback, delayMs) => {
+        const timer = window.setTimeout(callback, delayMs);
+        return () => window.clearTimeout(timer);
+      },
     };
   }
 
@@ -3492,7 +3532,8 @@ class JuraganKosGame {
         openLeftLotGarden: (plotIndex) => openLeftLotGardenModal(this.leftLotGardenHost(), plotIndex),
         openLeftLotFishing: () => openLeftLotFishingModal(this.leftLotFishingHost()),
         openLeftLotShippingBin: () => openLeftLotShippingBinModal(this.leftLotShippingBinHost()),
-        openLeftLotExpansion: (plotId) => openLeftLotExpansionModal(this.leftLotExpansionHost(), plotId),
+        openLeftLotExpansion: () =>
+          openLeftLotGardenModal(this.leftLotGardenHost(), GARDEN_EXPANSION_TAB),
         toast: (msg, kind) => this.toast(msg, kind),
       },
       target
@@ -4282,6 +4323,18 @@ class JuraganKosGame {
     openSideBusinessModal(this.sideBusinessHost());
   }
 
+  /** Animasi tidur di kasur Rumah Juragan (`./ui/sleepCutscene`). */
+  private get sleepCutscene(): SleepCutscene {
+    if (!this._sleepCutscene) {
+      this._sleepCutscene = new SleepCutscene({
+        playerRoot: this.world.playerRoot,
+        fxRoot: this.world.ownerRoomEffectRoot,
+        controls: this.controls,
+      });
+    }
+    return this._sleepCutscene;
+  }
+
   private startSleepSequence(force = false) {
     if (this.modalOpen || this.isSleepingWalk || this.pakRtIntroLocked) return;
     const canSleep =
@@ -4332,6 +4385,8 @@ class JuraganKosGame {
         if (woke) return;
         woke = true;
         this.isSleepingWalk = false;
+        // Layar sudah gelap: lepas pose berbaring & selimut sebelum bangun di halaman kos.
+        this._sleepCutscene?.stop();
         // Tidur di Rumah Juragan: bangun pagi sudah di halaman kos seperti biasa.
         this.exitOwnerRoomImmediate();
         this.controls.resetToYard();
@@ -4358,6 +4413,11 @@ class JuraganKosGame {
       this.controls.walkTarget = null;
       this.controls.standUp();
       this.world.setPlayerSitting(false);
+      // Animasi naik ke kasur & tidur berbaring beberapa detik dulu sebelum ganti hari.
+      if (this.ownerRoomActive && !isReducedMotionActive()) {
+        this.sleepCutscene.start(() => runWake());
+        return;
+      }
       runWake();
       return;
     }
@@ -4878,10 +4938,22 @@ class JuraganKosGame {
       logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
       syncGardenVisuals: () => this.leftLotZone?.syncGarden(this.state.leftLotGarden),
       syncShippingBinVisuals: () => this.leftLotZone?.syncShippingBin(this.state.leftLotShippingBin),
+      syncExpansionVisuals: () => this.leftLotZone?.syncExpansion(this.state.leftLotExpansion),
       playGardenAnim: (kind, plotIndex, colorHex) => {
         const yaw = this.leftLotZone?.playGardenActionAnim(
           kind,
           plotIndex,
+          colorHex,
+          this.world.playerRoot
+        );
+        if (yaw !== null && yaw !== undefined) {
+          this.controls.charFacingYaw = yaw;
+        }
+      },
+      playExpansionAnim: (kind, plotId, colorHex) => {
+        const yaw = this.leftLotZone?.playExpansionActionAnim(
+          kind,
+          plotId,
           colorHex,
           this.world.playerRoot
         );
@@ -4969,31 +5041,6 @@ class JuraganKosGame {
         this.syncAndSave();
         this.phone.refresh(this.state);
       },
-    };
-  }
-
-  private leftLotExpansionHost(): LeftLotExpansionModalHost {
-    return {
-      currentState: () => this.state,
-      openModal: (title, html) => this.openModal(title, html),
-      closeModal: () => this.closeModal(),
-      logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
-      toast: (msg, variant) => this.toast(msg, variant),
-      syncExpansionVisuals: () => this.leftLotZone?.syncExpansion(this.state.leftLotExpansion),
-      syncShippingBinVisuals: () => this.leftLotZone?.syncShippingBin(this.state.leftLotShippingBin),
-      playExpansionAnim: (kind, plotId, colorHex) => {
-        const yaw = this.leftLotZone?.playExpansionActionAnim(
-          kind,
-          plotId,
-          colorHex,
-          this.world.playerRoot
-        );
-        if (yaw !== null && yaw !== undefined) {
-          this.controls.charFacingYaw = yaw;
-        }
-      },
-      syncAndSave: () => this.syncAndSave(),
-      refreshPhone: () => this.phone.refresh(this.state),
     };
   }
 
@@ -6225,7 +6272,7 @@ class JuraganKosGame {
       host = {
         get state() { return self.state; },
         get started() { return self.started; },
-        get modalOpen() { return self.modalOpen; },
+        get modalOpen() { return self.modalOpen || (self._sleepCutscene?.isActive() ?? false); },
         get pakRtIntroLocked() { return self.pakRtIntroLocked; },
         camera: this.camera,
         raycaster: this.raycaster,
@@ -6405,6 +6452,8 @@ class JuraganKosGame {
     this.hudTopbarResizeObserver = null;
     this.uiAbort.abort();
     this.phone.dispose();
+    this._sleepCutscene?.dispose();
+    this._sleepCutscene = null;
     this.controls.dispose();
     this.world.dispose();
     this.leftLotZone?.dispose();
@@ -6448,7 +6497,10 @@ class JuraganKosGame {
       // - Standing idle >1.5s: locked 20 FPS (45ms, never drops to 15 FPS)
       // - Walking / camera drag: locked 30 FPS (30ms = every 2nd 60Hz vsync, silky smooth & cool!)
       // Pemain bisa membatasi FPS sendiri (OPT-61); mode hemat baterai selalu memaksa 30.
-      const isStandingIdle = !this.controls.isInputActive() && now - this.lastPlayerInputAt > 1500;
+      const isStandingIdle =
+        !this.controls.isInputActive() &&
+        !this._sleepCutscene?.isActive() &&
+        now - this.lastPlayerInputAt > 1500;
       const fpsTarget = resolveFpsTarget(this.fpsCap, this.graphicsPreset, this.batterySaver);
       const activeFrameMs = minFrameMsForFps(fpsTarget);
       const minFrameMs = !this.started
@@ -6539,6 +6591,8 @@ class JuraganKosGame {
     } else {
       isSprintingNow = this.updatePlayerAudioAndEnergy(dt, prevPx, prevPz);
     }
+    // Animasi tidur di kasur Rumah Juragan: pose naik ke kasur, selimut, & "Zzz".
+    if (!photoModeNow) this._sleepCutscene?.update(dt);
     const onTitleScreen = !this.started && !this.elStartOverlay.classList.contains('hidden');
     const savedTime = this.state.timeOfDay;
     const savedWeather = this.state.weather;
@@ -7409,6 +7463,13 @@ class JuraganKosGame {
   }
 
   private finishExitOwnerRoom(): void {
+    cancelOwnerRoomDeskRead();
+    // Keluar rumah di tengah animasi tidur (mis. lompat cepat dari HP atau muat save):
+    // lepas pose berbaring supaya tidak menarik pemain kembali ke kasur.
+    if (this._sleepCutscene?.isActive()) {
+      this._sleepCutscene.stop();
+      this.isSleepingWalk = false;
+    }
     this.ownerRoomActive = false;
     this.ownerRoomTransitioning = false;
     this.world.exitOwnerRoom();

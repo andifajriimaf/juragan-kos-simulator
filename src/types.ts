@@ -825,6 +825,8 @@ export interface GameState {
     paidUpfront?: boolean;
     /** 'pending_wa' = penghuni baru chat WA minta titip (belum transfer); default 'accepted' */
     status?: 'pending_wa' | 'accepted';
+    /** true = titipan berasal dari chat WA (penghuni tidak ditemui langsung). */
+    viaWa?: boolean;
     /** Jam batas antar (default 21.5 = 21:30) */
     deadlineHour?: number;
     pickedUp: boolean;

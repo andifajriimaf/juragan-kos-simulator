@@ -100,7 +100,7 @@ export function computeObjectiveHint(input: ObjectiveHintInput): string {
     if (hasPendingBedOrder(state)) {
       return `🛏️ Kasur Kamar ${bedRoomId} sedang dikirim — tiba besok pagi.`;
     }
-    return `🛏️ Beli Kasur untuk Kamar ${bedRoomId} di HP → Toko Online (atau Pasar RT 04)`;
+    return `🛏️ Beli Kasur untuk Kamar ${bedRoomId} di HP → Toko Online (atau Pasar RT 04 → Toko Furnitur)`;
   }
   // Urutan Hari 1 mengikuti alur 10 menit pertama: rapikan halaman → perbaiki lampu →
   // beli furnitur pertama → baru sambut calon penghuni, wawancara, & tentukan harga sewa.
@@ -108,7 +108,7 @@ export function computeObjectiveHint(input: ObjectiveHintInput): string {
     activeChap?.id === 1 &&
     !activeChap.missions.find((m) => m.id === 'l1_upgrade')?.isDone(state)
   ) {
-    return `${input.day1Prefix}🛋️ Panduan Toko Online: HP → Toko Online, beli furnitur pertama sebelum menyambut calon penghuni!`;
+    return `${input.day1Prefix}🛋️ Panduan Toko Online: HP → Toko Online atau Pasar RT 04 → Toko Furnitur, beli furnitur pertama sebelum menyambut calon penghuni!`;
   }
   if (state.prospectiveTenant && state.rooms.some((r) => !r.tenant && roomHasBed(r))) {
     return `${input.day1Prefix}Temui calon anak kos (${state.prospectiveTenant.name}) di gerbang depan.`;

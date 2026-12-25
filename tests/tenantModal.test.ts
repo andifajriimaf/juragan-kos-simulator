@@ -17,7 +17,7 @@ function tenant(overrides: Partial<TenantData> = {}): TenantData {
   } as TenantData;
 }
 
-function open(setup: (st: GameState) => void) {
+function open(setup: (st: GameState) => void, opts?: { buDewiOpen?: boolean }) {
   const st = createInitialState('normal');
   setup(st);
   let cfg: DialogueOpenConfig | null = null;
@@ -29,7 +29,7 @@ function open(setup: (st: GameState) => void) {
     ensureDailyChores: () => (st.dailyChores ??= { day: st.day, coffeeSoldCount: 0 } as NonNullable<GameState['dailyChores']>),
     ensureDailySideStoryTopics: () => ({ day: st.day, ids: new Set<string>() }),
     hangoutDay: () => -1,
-    isBuDewiOpen: () => false,
+    isBuDewiOpen: () => opts?.buDewiOpen ?? false,
     scaleRewardByLevel: (x: number) => x,
   };
   const host = new Proxy({}, {
@@ -113,4 +113,33 @@ test('evicting a paid tenant asks confirmation first; canceling keeps tenant, co
   second.pick(/^Ya, Keluarkan dari Kamar/);
   assert.equal(second.st.money, 350_000);
   assert.equal(second.st.rooms[0].tenant, null);
+});
+
+test('direct Bu Dewi titipan offer di dialog langsung tidak mengirim WA', () => {
+  const { st, pick, calls } = open(
+    (s) => { s.rooms[0].tenant = tenant(); s.timeOfDay = 18; },
+    { buDewiOpen: true }
+  );
+  const moneyBefore = st.money;
+  pick(/^🍢 Tanya .*Mau Titip Warung Pecel Bu Dewi/);
+  assert.ok(st.buDewiOrder);
+  assert.equal(st.buDewiOrder?.viaWa, false);
+  assert.equal(st.buDewiOrder?.status, 'accepted');
+  assert.ok(st.money > moneyBefore);
+  assert.equal(calls.includes('pushWaSimple'), false);
+});
+
+test('membatalkan titipan lewat dialog langsung juga tidak mengirim WA', () => {
+  const { st, pick, calls } = open((s) => {
+    s.money = 100_000;
+    s.rooms[0].tenant = tenant();
+    s.buDewiOrder = {
+      roomIndex: 0, tenantName: 'Rina', itemLabel: 'Pecel Lele', cost: 20_000, tip: 4_500,
+      paidUpfront: true, status: 'accepted', viaWa: false, pickedUp: false, day: s.day,
+    };
+  });
+  pick(/^🙏 Maaf Lagi Sibuk/);
+  assert.equal(st.buDewiOrder, null);
+  assert.equal(st.money, 80_000);
+  assert.equal(calls.includes('pushWaSimple'), false);
 });

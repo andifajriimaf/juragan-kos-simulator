@@ -91,6 +91,40 @@ describe('gameClockTick — laju waktu 45 detik per jam in-game (1×)', () => {
     assert.equal(host.state.timeOfDay, 23.5);
     assert.equal(getEnergySpent(), 0);
   });
+
+  it('deadline 21:30 hanya mengirim WA untuk titipan Bu Dewi yang berasal dari WA', () => {
+    const runExpire = (viaWa: boolean) => {
+      const { host } = createClockHost({ timeOfDay: 21.4, timeSpeed: 1, isSitting: true });
+      const pushed: number[] = [];
+      host.pushWaSimple = (roomIndex: number) => {
+        pushed.push(roomIndex);
+      };
+      host.state.rooms[0].tenant = {
+        name: 'Rina',
+        archetypeLabel: 'Mahasiswi',
+        rentStatus: 'paid',
+        satisfaction: 75,
+      } as unknown as NonNullable<(typeof host.state.rooms)[number]['tenant']>;
+      host.state.buDewiOrder = {
+        roomIndex: 0,
+        tenantName: 'Rina',
+        itemLabel: 'Pecel Lele',
+        cost: 20_000,
+        tip: 4_500,
+        paidUpfront: true,
+        status: 'accepted',
+        viaWa,
+        pickedUp: false,
+        day: host.state.day,
+      };
+      tickGameClockState(host, 45);
+      assert.equal(host.state.buDewiOrder, null);
+      return pushed.length;
+    };
+
+    assert.equal(runExpire(false), 0);
+    assert.equal(runExpire(true), 1);
+  });
 });
 
 describe('isProspectiveArrivalWindowOpen — aturan jam datang calon penyewa kos', () => {

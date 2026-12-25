@@ -124,10 +124,10 @@ export const ACTIVE_EXPANSION_PLOT_IDS: readonly LeftLotExpansionPlotId[] = [
 export const MAIN_EXPANSION_PLOT_ID: LeftLotExpansionPlotId = 'extra_veggie';
 
 /**
- * Status penjualan lahan ekspansi tunggal: untuk sementara belum dibuka untuk dijual
- * (disiapkan untuk pembaruan berikutnya). Ubah ke `true` saat penjualannya dibuka.
+ * Status penjualan lahan ekspansi tunggal: sudah dibuka dan dibeli lewat
+ * tab "Lahan Ekspansi" di halaman Kebun KosKita (Kebun & Danau).
  */
-export const EXPANSION_SALE_OPEN: boolean = false;
+export const EXPANSION_SALE_OPEN: boolean = true;
 
 export interface ArtisanProductSpec {
   readonly id: ArtisanProductId;

@@ -482,7 +482,7 @@ function buildWaThreadActionCards(
           </div>
         </div>
       `;
-    } else if (!bdOrder.pickedUp && !bdOrder.placedAtDoor) {
+    } else if (bdOrder.viaWa && !bdOrder.pickedUp && !bdOrder.placedAtDoor) {
       actionHtml += `
         <div class="wa-action-card" style="background:#fffbeb;border:1px solid #fcd34d;">
           <div class="wa-action-title" style="color:#92400e;">🍢 Titipan Aktif: ${escapeHtml(bdOrder.itemLabel)}</div>

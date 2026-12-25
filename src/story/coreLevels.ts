@@ -38,7 +38,7 @@ function premiumCount(st: GameState): number {
   );
 }
 
-/** Renovasi apa pun dianggap sah: upgrade, cat luar, tema fasad, atau tanaman hias (stok/kiriman/terpasang) */
+/** Renovasi apa pun dianggap sah: upgrade, cat (kamar/luar), tema fasad, dekor halaman, atau tanaman hias */
 function hasAnyRenovation(st: GameState): boolean {
   return hasAnyRenovationPurchase(st);
 }
@@ -94,7 +94,7 @@ export const CORE_LEVELS: StoryChapter[] = [
       },
       {
         id: 'l1_upgrade',
-        label: 'Beli min. 1 furnitur atau cat kamar (HP → Toko Online / Pasar RT 04 → Furnitur / Dekor & Cat)',
+        label: 'Beli min. 1 furnitur, dekor, atau cat (HP → Toko Online / Pasar RT 04 → Toko Furnitur atau Toko Cat, Dekor & Material)',
         progressText: (st) => (hasFurniturePurchaseOrPaint(st) ? '1/1' : '0/1'),
         isDone: (st) => hasFurniturePurchaseOrPaint(st),
       },
@@ -129,7 +129,7 @@ export const CORE_LEVELS: StoryChapter[] = [
       },
       {
         id: 'l2_daily_activity',
-        label: 'Coba 1 aktivitas harian (Sapu halaman / Siram tanaman / Jual kopi / Paket COD)',
+        label: 'Coba 1 aktivitas harian (Sapu/Siram halaman / Traktir kopi / Paket COD / Kios Teras)',
         progressText: (st) => `${Math.min(1, ensureStoryProgress(st).dailyActivityCount ?? 0)}/1`,
         isDone: (st) => (ensureStoryProgress(st).dailyActivityCount ?? 0) >= 1,
       },
@@ -157,14 +157,14 @@ export const CORE_LEVELS: StoryChapter[] = [
     missions: [
       {
         id: 'l3_full_f1',
-        label: 'Isi seluruh 3 kamar Lantai 1 Blok A (belikan kasur di HP → Toko Online / Pasar RT 04 → Furnitur)',
+        label: 'Isi seluruh 3 kamar Lantai 1 Blok A (belikan kasur di HP → Toko Online / Pasar RT 04 → Toko Furnitur)',
         progressText: (st) => `${Math.min(3, filledRooms(st, 1))}/3`,
         isDone: (st) => filledRooms(st, 1) >= 3,
       },
       {
         id: 'l3_renovate',
         label:
-          'Beli 1 Upgrade / Renovasi apa saja (Cat luar, Taman, Fasad, WiFi, Rak Sepatu, Tema Kos, atau Tanaman Hias di HP → Renovasi / Pasar RT 04)',
+          'Beli 1 Upgrade / Renovasi apa saja (Cat luar, Taman, Fasad, WiFi, Rak Sepatu, Tema Kos, atau Tanaman Hias di HP → Renovasi atau Pasar RT 04 → Toko Elektronik / Toko Cat, Dekor & Material)',
         progressText: (st) => (hasAnyRenovation(st) ? '1/1' : '0/1'),
         isDone: (st) => hasAnyRenovation(st),
       },
@@ -193,7 +193,7 @@ export const CORE_LEVELS: StoryChapter[] = [
       },
       {
         id: 'l4_harvest',
-        label: 'Panen 1 sayur pertama di Kebun KosKita (seberang trotoar Lahan Kiri)',
+        label: 'Panen 1 sayur pertama di Kebun KosKita, Lahan Kiri (beli bibit sayur di Kios Bibit & Tani Pasar RT 04 dulu)',
         progressText: (st) => `${Math.min(1, st.leftLotGarden?.totalHarvested ?? 0)}/1`,
         isDone: (st) => (st.leftLotGarden?.totalHarvested ?? 0) >= 1,
       },
@@ -216,7 +216,7 @@ export const CORE_LEVELS: StoryChapter[] = [
       },
       {
         id: 'l5_pet',
-        label: 'Adopsi 1 peliharaan kos (Kucing / Anjing Pug) di HP → Toko Online atau Pasar RT 04 → Peliharaan',
+        label: 'Adopsi 1 peliharaan kos (Kucing / Anjing) di HP → Toko Online → Peliharaan atau Pasar RT 04 → Pet Shop',
         progressText: (st) => (st.hasPetCat || st.hasPetDog ? '1/1' : '0/1'),
         isDone: (st) => Boolean(st.hasPetCat || st.hasPetDog),
       },
@@ -262,7 +262,7 @@ export const CORE_LEVELS: StoryChapter[] = [
       },
       {
         id: 'l7_fishing',
-        label: 'Pancing 1 ikan pertama di Danau Lahan Kiri',
+        label: 'Pancing 1 ikan pertama di Danau Lahan Kiri (beli Joran Pemula di Toko Pancing & Tas Pasar RT 04 dulu)',
         progressText: (st) => `${Math.min(1, st.leftLotFishing?.totalCaught ?? 0)}/1`,
         isDone: (st) => (st.leftLotFishing?.totalCaught ?? 0) >= 1,
       },
@@ -330,7 +330,7 @@ export const CORE_LEVELS: StoryChapter[] = [
     missions: [
       {
         id: 'l10_floor2',
-        label: 'Bangun Ekspansi Lantai 2 Blok A (HP → Renovasi → Ekspansi)',
+        label: 'Bangun Ekspansi Lantai 2 Blok A (HP → Renovasi → Ekspansi atau Pasar RT 04 → Toko Cat, Dekor & Material)',
         progressText: (st) => (st.upgrades.lantai_2 ? '1/1' : '0/1'),
         isDone: (st) => Boolean(st.upgrades.lantai_2),
       },
@@ -464,7 +464,7 @@ export const EXPANSION_LEVELS: Record<number, StoryChapter> = {
     missions: [
       {
         id: 'l20_blokb',
-        label: 'Beli Lahan Baru Blok B (jalan ke trotoar kanan kos & klik papan TANAH DIJUAL)',
+        label: 'Beli Lahan Baru Blok B (papan TANAH DIJUAL di trotoar kanan kos, HP → Renovasi → Ekspansi, atau Pasar RT 04 → Toko Cat, Dekor & Material)',
         progressText: (st) => (st.upgrades.lahan_baru ? '1/1' : '0/1'),
         isDone: (st) => Boolean(st.upgrades.lahan_baru),
       },
@@ -481,7 +481,7 @@ export const EXPANSION_LEVELS: Record<number, StoryChapter> = {
     missions: [
       {
         id: 'l30_laundry',
-        label: 'Buka Laundry Kiloan di Blok B (butuh Kang Ujang sebagai penjaga kos)',
+        label: 'Buka Laundry Kiloan di Blok B (HP → Renovasi → Ekspansi; butuh Kang Ujang sebagai penjaga kos)',
         progressText: (st) => (st.sideBusiness === 'laundry' ? '1/1' : '0/1'),
         isDone: (st) => st.sideBusiness === 'laundry',
       },
@@ -515,7 +515,7 @@ export const EXPANSION_LEVELS: Record<number, StoryChapter> = {
     missions: [
       {
         id: 'l50_kolam',
-        label: 'Bangun Kolam Koi Mewah Tengah (HP → Renovasi → Taman & Hiasan)',
+        label: 'Bangun Kolam Koi Mewah Tengah (HP → Renovasi → Taman & Hiasan atau Pasar RT 04 → Toko Cat, Dekor & Material)',
         progressText: (st) => (st.upgrades.kolam_mewah ? '1/1' : '0/1'),
         isDone: (st) => Boolean(st.upgrades.kolam_mewah),
       },
@@ -532,7 +532,7 @@ export const EXPANSION_LEVELS: Record<number, StoryChapter> = {
     missions: [
       {
         id: 'l60_premium',
-        label: 'Upgrade Laundry Premium (butuh Mbak Rini & min. 10 pelanggan)',
+        label: 'Upgrade Laundry Premium di HP → Renovasi → Ekspansi (butuh Mbak Rini & min. 10 pelanggan)',
         progressText: (st) => (st.upgrades.laundry_mewah ? '1/1' : '0/1'),
         isDone: (st) => Boolean(st.upgrades.laundry_mewah),
       },
@@ -555,7 +555,7 @@ export const EXPANSION_LEVELS: Record<number, StoryChapter> = {
     missions: [
       {
         id: 'l70_fasad',
-        label: 'Pasang Renovasi Kos Mewah Modern / Fasad Mewah (HP → Renovasi → Cat & Fasad)',
+        label: 'Pasang Renovasi Kos Mewah Modern / Fasad Mewah (HP → Renovasi → Cat & Fasad atau Pasar RT 04 → Toko Cat, Dekor & Material)',
         progressText: (st) => (st.upgrades.fasad_mewah ? '1/1' : '0/1'),
         isDone: (st) => Boolean(st.upgrades.fasad_mewah),
       },

@@ -62,6 +62,7 @@ test('WA Bu Dewi request spawns only in 17:00-20:30 for calm paid tenant without
   assert.equal(st.money, startMoney);
   assert.equal(st.buDewiOrder?.status, 'pending_wa');
   assert.equal(st.buDewiOrder?.paidUpfront, false);
+  assert.equal(st.buDewiOrder?.viaWa, true);
   // HUD should not show "Beli Titipan" before player accepts WA
   assert.equal(computeHudAlerts(st).buDewiStatus, 'none');
 
@@ -88,6 +89,7 @@ test('Accepting WA transfers upfront food cost and activates HUD; declining leav
   assert.equal(st1.money, moneyBefore + req1.cost);
   assert.equal(st1.buDewiOrder?.status, 'accepted');
   assert.equal(st1.buDewiOrder?.paidUpfront, true);
+  assert.equal(st1.buDewiOrder?.viaWa, true);
   assert.equal(computeHudAlerts(st1).buDewiStatus, 'buy');
 
   const st2 = makeStateWithTenant();

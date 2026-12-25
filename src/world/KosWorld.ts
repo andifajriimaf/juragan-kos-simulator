@@ -3709,6 +3709,11 @@ export class KosWorld {
     return this.ownerRoomScene.colliders;
   }
 
+  /** Wadah visual interior Rumah Juragan (tempat efek tidur di kasur ditempel agar tidak ikut tersembunyi). */
+  public get ownerRoomEffectRoot(): THREE.Object3D {
+    return this.ownerRoomScene.group;
+  }
+
   /** Tekan saklar lampu Rumah Juragan; true = lampu menyala. */
   public toggleOwnerRoomLamp(): boolean {
     return this.ownerRoomScene.toggleLamp();

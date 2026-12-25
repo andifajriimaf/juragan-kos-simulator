@@ -84,6 +84,7 @@ export function trySpawnWaBuDewiRequest(
     tip,
     paidUpfront: false,
     status: 'pending_wa',
+    viaWa: true,
     deadlineHour: BU_DEWI_DEFAULT_DEADLINE_HOUR,
     pickedUp: false,
     day: state.day,
@@ -125,6 +126,7 @@ export function acceptWaBuDewiRequest(state: GameState, roomIndex: number): Acce
 
   order.status = 'accepted';
   order.paidUpfront = true;
+  order.viaWa = true;
   room.tenant.lastBuDewiDay = state.day;
   state.money += order.cost;
 
