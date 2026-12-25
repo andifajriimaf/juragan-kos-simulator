@@ -258,6 +258,7 @@ import {
   AnimatedFbxCharacter,
   attachContactShadow,
   CharacterGesture,
+  FishingPose,
   quaterniusChars,
   quaterniusOptsFromPlayer,
 } from './QuaterniusCharacterLoader';
@@ -1019,6 +1020,7 @@ export class KosWorld {
         this.playerRig = char;
         this.playerRoot.add(char.group);
         char.setCarrying(this.playerCarryingProp);
+        char.setFishingPose?.(this.playerFishingPose, this.playerFishingTension);
       })
       .catch((err) => logAssetError('Gagal memuat karakter pemain:', err));
   }
@@ -1093,6 +1095,16 @@ export class KosWorld {
 
   public setPlayerHoldingPhone(holding: boolean, instant = false) {
     this.playerRig?.setHoldingPhone?.(holding, instant);
+  }
+
+  private playerFishingPose: FishingPose | null = null;
+  private playerFishingTension = 0;
+
+  /** Pose memancing pemain di dermaga Lahan Kiri (null = kembali berdiri biasa). */
+  public setPlayerFishingPose(pose: FishingPose | null, tension = 0) {
+    this.playerFishingPose = pose;
+    this.playerFishingTension = Number.isFinite(tension) ? tension : 0;
+    this.playerRig?.setFishingPose?.(pose, this.playerFishingTension);
   }
 
   public updatePlayerRigOnly(dt: number): void {

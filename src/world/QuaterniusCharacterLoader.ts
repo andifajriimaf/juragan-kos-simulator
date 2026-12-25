@@ -4,7 +4,7 @@ import { attachContactShadow } from './characters/contactShadow';
 import { applyTextureFallbacks } from './characters/modelUtils';
 import { createRiggedGlbNpc } from './characters/riggedNpc';
 
-export type { AnimatedFbxCharacter, CharacterGesture, QuaterniusCharOptions } from './characters/types';
+export type { AnimatedFbxCharacter, CharacterGesture, FishingPose, QuaterniusCharOptions } from './characters/types';
 export { attachContactShadow } from './characters/contactShadow';
 export { computeSkinnedBox3 } from './characters/modelUtils';
 export { quaterniusOptsFromPlayer } from './characters/playerOptions';
