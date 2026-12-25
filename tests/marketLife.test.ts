@@ -154,32 +154,36 @@ test('bentuk toko pasar lebih menarik: lantai atas, lis, jendela, & talang untuk
   assert.match(marketScene, /snowCap\.position\.set\(cx, 5\.7, cz \+ 0\.1\)/);
 });
 
-test('pohon ditanam di sela-sela toko pasar supaya celah antar ruko tidak gersang', () => {
+test('pohon pasar memakai model kosan nature-pack di sela toko & balik gapura gang', () => {
   // Titik pohon pasar mencakup celah ruko utara & ruko seberang jalan, bukan cuma ujung jalan.
   assert.match(marketScene, /const MARKET_TREE_SPOTS/);
   for (const spot of ['[0.0, 1.5, 1.05]', '[10.4, 1.5, 1.05]', '[-5.75, 20.3, 1.05]', '[5.75, 20.3, 1.05]']) {
     assert.ok(marketScene.includes(spot), `pohon sela toko ${spot} harus ada`);
   }
-  // Tajuk rimbun (tajuk utama + tajuk samping) tetap memakai material daun yang ikut salju,
-  // dan batang pohon tetap punya collider.
-  assert.match(marketScene, /const MARKET_TREE_SIDE_PUFFS/);
-  assert.match(marketScene, /this\.treeLeafMats\[i % this\.treeLeafMats\.length\]/);
+  // Pohon pasar memakai kit pohon kosan (CommonTree nature-pack), bukan silinder + ikosahedron lagi.
+  assert.match(marketScene, /loadKosTreeTemplates\(loader, false\)/);
+  assert.match(marketScene, /placeKosTree\(templates\.common\[/);
+  assert.match(marketScene, /const MARKET_GANG_BACK_TREE_SPOTS/);
+  assert.match(marketScene, /const MARKET_TREE_MODEL_SCALE =/);
+  assert.doesNotMatch(marketScene, /IcosahedronGeometry\(1\.15, 1\)/);
+  // Warna musim & tutup salju tetap diterapkan seperti pohon kos, dan batang pohon punya collider.
+  assert.match(marketScene, /applyMarketTreeSeason\(/);
   assert.match(marketScene, /minX: tx - 0\.35 \* scale,/);
 });
 
-test('gang Pasar memakai hiasan, pagar bambu, pohon, & lampu yang sama dengan gang samping kos', () => {
+test('gang Pasar memakai hiasan, pagar bambu, pohon nature-pack, & lampu yang sama dengan gang samping kos', () => {
   const dressing = readFileSync(resolve('src/world/gangAlleyDressing.ts'), 'utf8');
   const envBuilder = readFileSync(resolve('src/world/environmentBuilder.ts'), 'utf8');
 
-  // Satu builder hiasan gang dipakai bersama: tepian batu, semak, pagar bambu, semak belakang, & pohon.
+  // Satu builder hiasan gang dipakai bersama: tepian batu, semak, pagar bambu, semak belakang;
+  // pohon di balik gapura pasar ditanam lewat kit pohon kosan di marketScene.
   assert.match(dressing, /export function buildGangAlleyDressing\(/);
-  assert.match(dressing, /export function buildGangAlleyBackTrees\(/);
   assert.match(dressing, /BACK_FENCE_Z = -6\.95/);
   assert.match(dressing, /KOS_SIDE_ALLEY_DRESSING/);
   assert.match(dressing, /MARKET_ALLEY_DRESSING/);
   assert.match(envBuilder, /buildGangAlleyDressing\(host, KOS_SIDE_ALLEY_DRESSING\)/);
   assert.match(marketScene, /buildGangAlleyDressing\(decorHost, MARKET_ALLEY_DRESSING\)/);
-  assert.match(marketScene, /buildGangAlleyBackTrees\(this\.scene, cx, this\.treeLeafMats\)/);
+  assert.match(marketScene, /MARKET_GANG_BACK_TREE_SPOTS/);
 
   // Jalan kerikil diteruskan sampai belakang gapura (bukan berhenti di depan gapura).
   assert.match(

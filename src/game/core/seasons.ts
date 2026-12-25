@@ -124,6 +124,13 @@ export function getSeasonMeta(id: SeasonId, dayInSeason = 1): SeasonMeta {
   return getCachedSeasonMeta(id, safeDay);
 }
 
+/** Tint jarum cemara (pine_boughs) yang sama untuk cemara kosan, pasar, & danau. */
+export function resolvePineNeedleTintHex(seasonId: SeasonId, isRain: boolean): number {
+  if (seasonId === 'winter') return 0xb7d4cc;
+  if (isRain) return 0xc2d8c2;
+  return 0xffffff;
+}
+
 export function formatSeasonBadge(meta: SeasonMeta): string {
   return `${meta.icon} ${meta.shortLabel} · H${meta.dayInSeason}`;
 }

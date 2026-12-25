@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { resolveLeftLotTreeSeason } from '../src/game/sideZone/leftLotTreeSeason.ts';
 import { resolveMarketTreeSeason } from '../src/game/sideZone/marketTreeSeason.ts';
+import { resolvePineNeedleTintHex } from '../src/game/core/seasons.ts';
 
 function isGreenish(hex: number): boolean {
   const r = (hex >> 16) & 0xff;
@@ -12,65 +13,72 @@ function isGreenish(hex: number): boolean {
   return g > r && g > b;
 }
 
-test('pohon & cemara danau mengikuti musim pohon kos: semi pink, panas hijau, gugur jingga, salju bertutup', () => {
+test('pohon & cemara danau mengikuti musim pohon kos: semi pink, panas alami, gugur jingga, salju beku', () => {
   const spring = resolveLeftLotTreeSeason(1, 'sunny');
   assert.equal(spring.seasonId, 'spring');
-  assert.deepEqual(spring.leafColors, [0xe88db4, 0xf6a8ca, 0xffc4de]);
+  assert.equal(spring.leafColorHex, 0xffc4de);
   assert.equal(spring.leafEmissiveHex, 0xf472b6);
   assert.equal(spring.leafEmissiveIntensity, 0.42);
   assert.equal(spring.showSnowCaps, false);
 
   const summer = resolveLeftLotTreeSeason(11, 'sunny');
   assert.equal(summer.seasonId, 'summer');
-  assert.deepEqual(summer.leafColors, [0x2e6f38, 0x418d40, 0x5ca647]);
+  assert.equal(summer.leafColorHex, 0xffffff);
   assert.equal(summer.leafEmissiveIntensity, 0);
   assert.equal(summer.showSnowCaps, false);
 
   const autumn = resolveLeftLotTreeSeason(25, 'sunny');
   assert.equal(autumn.seasonId, 'autumn');
-  assert.deepEqual(autumn.leafColors, [0xb45309, 0xd97706, 0xf59e0b]);
+  assert.equal(autumn.leafColorHex, 0xffc069);
   assert.equal(autumn.showSnowCaps, false);
 
   const winter = resolveLeftLotTreeSeason(31, 'sunny');
   assert.equal(winter.seasonId, 'winter');
-  assert.deepEqual(winter.leafColors, [0x82a097, 0x9cb9b0, 0xb8d3ca]);
+  assert.equal(winter.leafColorHex, 0xdfe9f3);
   assert.equal(winter.showSnowCaps, true);
 });
 
-test('cemara tetap hijau sepanjang tahun (tidak ikut pink/jingga) & hanya bertutup salju di musim salju', () => {
+test('cemara tetap hijau sepanjang tahun (tidak ikut pink/jingga) & tint jarumnya sama dengan cemara kosan', () => {
   for (const day of [1, 11, 25, 31]) {
-    const look = resolveLeftLotTreeSeason(day, 'sunny');
-    for (const hex of look.pineColors) {
-      assert.ok(isGreenish(hex), `jarum cemara hari ${day} harus tetap hijau (#${hex.toString(16)})`);
+    for (const weather of ['sunny', 'rain', 'snow'] as const) {
+      const look = resolveLeftLotTreeSeason(day, weather);
+      // Sunny di semi/panas/gugur = 0xffffff (warna jarum asli dari tekstur); hujan/salju tetap hijau kebiruan.
+      const naturalOrGreen = look.pineColorHex === 0xffffff || isGreenish(look.pineColorHex);
+      assert.ok(naturalOrGreen, `jarum cemara hari ${day} (${weather}) harus tetap hijau`);
+      assert.notEqual(look.pineColorHex, 0xffc4de);
+      if (weather !== 'sunny') assert.ok(isGreenish(look.pineColorHex));
     }
-    assert.equal(look.showSnowCaps, look.seasonId === 'winter');
   }
-  const winterPine = resolveLeftLotTreeSeason(31, 'sunny').pineColors;
-  const summerPine = resolveLeftLotTreeSeason(11, 'sunny').pineColors;
-  assert.notDeepEqual(winterPine, summerPine);
+  // Sunny di semi/panas/gugur = putih (warna jarum asli), salju & hujan bergeser seperti kosan.
+  const springPine = resolveLeftLotTreeSeason(1, 'sunny').pineColorHex;
+  for (const day of [1, 11, 25]) {
+    assert.equal(resolveLeftLotTreeSeason(day, 'sunny').pineColorHex, resolvePineNeedleTintHex('spring', false));
+    assert.equal(resolveLeftLotTreeSeason(day, 'sunny').pineColorHex, 0xffffff);
+  }
+  const winterPine = resolveLeftLotTreeSeason(31, 'sunny').pineColorHex;
+  assert.equal(winterPine, 0xb7d4cc);
+  assert.notEqual(winterPine, springPine);
+  assert.equal(resolveLeftLotTreeSeason(3, 'rain').pineColorHex, 0xc2d8c2);
 });
 
 test('cuaca salju memaksa musim salju & hujan menggelapkan daun tanpa mengubah cemara jadi pink', () => {
   const snowInSummer = resolveLeftLotTreeSeason(11, 'snow');
   assert.equal(snowInSummer.seasonId, 'winter');
   assert.equal(snowInSummer.showSnowCaps, true);
-  assert.deepEqual(snowInSummer.leafColors, [0x82a097, 0x9cb9b0, 0xb8d3ca]);
-  for (const hex of snowInSummer.pineColors) {
-    assert.ok(isGreenish(hex), `cemara musim salju harus tetap hijau (#${hex.toString(16)})`);
-  }
+  assert.equal(snowInSummer.leafColorHex, 0xdfe9f3);
+  assert.equal(snowInSummer.pineColorHex, 0xb7d4cc);
+  assert.ok(isGreenish(snowInSummer.pineColorHex));
 
   const rainInSpring = resolveLeftLotTreeSeason(3, 'rain');
   assert.equal(rainInSpring.seasonId, 'spring');
-  assert.deepEqual(rainInSpring.leafColors, [0xd17da3, 0xe093b5, 0xe6a1c0]);
+  assert.equal(rainInSpring.leafColorHex, 0xe6a1c0);
   assert.ok(Math.abs(rainInSpring.leafEmissiveIntensity - 0.42 * 0.72) < 1e-9);
   assert.equal(rainInSpring.showSnowCaps, false);
-  assert.notDeepEqual(rainInSpring.pineColors, resolveLeftLotTreeSeason(3, 'sunny').pineColors);
-  for (const hex of rainInSpring.pineColors) {
-    assert.ok(isGreenish(hex), `cemara hujan harus tetap hijau (#${hex.toString(16)})`);
-  }
+  assert.equal(rainInSpring.pineColorHex, 0xc2d8c2);
+  assert.notEqual(rainInSpring.pineColorHex, resolveLeftLotTreeSeason(3, 'sunny').pineColorHex);
 });
 
-test('hari tidak valid tetap aman & palet daun sama persis dengan pohon kos/pasar', () => {
+test('hari tidak valid tetap aman & resep daun sama persis dengan pohon kos/pasar', () => {
   const fallback = resolveLeftLotTreeSeason(Number.NaN, 'sunny');
   assert.equal(fallback.seasonId, 'spring');
   for (const [day, weather] of [
@@ -81,25 +89,51 @@ test('hari tidak valid tetap aman & palet daun sama persis dengan pohon kos/pasa
   ] as const) {
     const lake = resolveLeftLotTreeSeason(day, weather);
     const kos = resolveMarketTreeSeason(day, weather);
-    assert.deepEqual(lake.leafColors, kos.colors);
-    assert.equal(lake.leafEmissiveHex, kos.emissiveHex);
+    assert.equal(lake.leafColorHex, kos.leafColorHex);
+    assert.equal(lake.leafEmissiveHex, kos.leafEmissiveHex);
+    assert.equal(lake.leafEmissiveIntensity, kos.leafEmissiveIntensity);
     assert.equal(lake.showSnowCaps, kos.showSnowCaps);
   }
   assert.equal(resolveLeftLotTreeSeason(41, 'sunny').seasonId, 'spring');
 });
 
-test('pohon danau: pohon biasa + cemara + tutup salju, syncLighting menerima hari, & main mengirim day', () => {
+test('pohon danau memakai model kosan: pohon biasa CommonTree, cemara Pine_2, musim diterapkan, & main mengirim day', () => {
   const lakeTrees = readFileSync(resolve('src/world/sideZone/leftLotTrees.ts'), 'utf8');
   const leftLot = readFileSync(resolve('src/world/sideZone/leftLotScene.ts'), 'utf8');
+  const marketScene = readFileSync(resolve('src/world/sideZone/marketScene.ts'), 'utf8');
+  const kit = readFileSync(resolve('src/world/naturePackTrees.ts'), 'utf8');
+  const propsLoader = readFileSync(resolve('src/world/realisticPropsLoader.ts'), 'utf8');
   const main = readFileSync(resolve('src/main.ts'), 'utf8');
 
-  // Pohon biasa & cemara sama-sama dibangun; warna musim & tutup salju diterapkan lewat applySeason.
+  // Kit pohon bersama: model & skala yang sama persis dipakai pohon kos, pasar, & danau.
+  assert.match(kit, /CommonTree_1\.gltf/);
+  assert.match(kit, /CommonTree_2\.gltf/);
+  assert.match(kit, /CommonTree_3\.gltf/);
+  assert.match(kit, /Pine_2\.gltf/);
+  assert.match(kit, /export async function loadKosTreeTemplates\(/);
+  assert.match(kit, /export function placeKosTree\(/);
+  assert.match(kit, /export function commonTreeScaleVariation\(/);
+  assert.match(propsLoader, /COMMON_TREE_MODEL_URLS/);
+  assert.match(propsLoader, /PINE_TREE_MODEL_URL/);
+  assert.match(propsLoader, /commonTreeScaleVariation\(mountIdx\)/);
+
+  // Danau menanam pohon biasa (templates.common) + cemara (templates.pine) lewat kit kosan.
   assert.match(lakeTrees, /const REGULAR_TREE_SPOTS/);
   assert.match(lakeTrees, /const PINE_TREE_SPOTS/);
-  assert.match(lakeTrees, /private buildPineTree\(/);
-  assert.match(lakeTrees, /private attachPuffSnowCap\(/);
+  assert.match(lakeTrees, /loadKosTreeTemplates\(loader\)/);
+  assert.match(lakeTrees, /templates\.common\[/);
+  assert.match(lakeTrees, /templates\.pine/);
+  assert.match(lakeTrees, /placeKosTree\(/);
+  assert.match(lakeTrees, /commonTreeScaleVariation\(i\)/);
   assert.match(lakeTrees, /resolveLeftLotTreeSeason\(day, weather\)/);
   assert.match(lakeTrees, /look\.showSnowCaps && weatherFxEnabled/);
+  assert.doesNotMatch(lakeTrees, /new THREE\.(CylinderGeometry|DodecahedronGeometry|ConeGeometry)/);
+
+  // Pasar memakai kit yang sama untuk semua pohonnya (sela ruko + balik gapura gang).
+  assert.match(marketScene, /loadKosTreeTemplates\(loader, false\)/);
+  assert.match(marketScene, /placeKosTree\(/);
+  assert.match(marketScene, /const MARKET_GANG_BACK_TREE_SPOTS/);
+  assert.doesNotMatch(marketScene, /buildGangAlleyBackTrees/);
 
   // Lahan Kiri memakai pembangun pohon musiman & meneruskan hari ke aturan musim.
   assert.match(leftLot, /new LeftLotTrees\(\)/);
