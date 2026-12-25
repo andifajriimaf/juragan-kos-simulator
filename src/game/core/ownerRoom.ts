@@ -32,6 +32,17 @@ export const OWNER_ROOM_ENTRY = {
 /** Lantai rumah selalu rata (tidak ikut naik-turun tinggi teras/trotoar). */
 export const OWNER_ROOM_GROUND_Y = 0;
 
+/** Titik lokal pijakan saat bangun tidur: di samping kanan kasur, dekat sandal. */
+const OWNER_ROOM_WAKE_LOCAL = { x: -0.92, z: -0.9 } as const;
+
+/** Titik bangun tidur (koordinat dunia): tetap di dalam kamar, menghadap ke tengah & pintu. */
+export const OWNER_ROOM_WAKE_SPOT = {
+  x: OWNER_ROOM_ORIGIN_X + OWNER_ROOM_WAKE_LOCAL.x,
+  y: OWNER_ROOM_GROUND_Y,
+  z: OWNER_ROOM_ORIGIN_Z + OWNER_ROOM_WAKE_LOCAL.z,
+  facingYaw: 0,
+} as const;
+
 /** Kursi kerja di depan meja catatan (koordinat lokal interior, sama dengan `ownerRoomScene`). */
 export const OWNER_ROOM_DESK_CHAIR_LOCAL = { x: 1.85, z: -1.48, facingYaw: Math.PI } as const;
 

@@ -19,6 +19,9 @@ const DUVET_COLOR = 0x4c8aa3; // senada dengan selimut kasur Rumah Juragan
 const DUVET_ROUGHNESS = 0.92;
 /** Seberapa banyak selimut mengembang saat Juragan menarik napas (rasio tinggi). */
 const DUVET_BREATH_SCALE = 0.09;
+/** Rentang `lieBlend` saat selimut mulai menutupi kaki sampai menutup penuh. */
+const DUVET_COVER_START = 0.5;
+const DUVET_COVER_END = 0.98;
 
 // Balon "Zzz" melayang naik di atas bantal.
 const ZZZ_COUNT = 2;
@@ -32,6 +35,11 @@ const ZZZ_SCALE_GROW = 0.22;
 const ZZZ_BADGE_ASPECT = 0.9;
 /** Z lokal bantal di kasur Rumah Juragan (lihat `ownerRoomFurniture`). */
 const BED_PILLOW_LOCAL_Z = -0.74;
+
+function smooth01(v: number): number {
+  const t = v < 0 ? 0 : v > 1 ? 1 : v;
+  return t * t * (3 - 2 * t);
+}
 
 export class SleepBedFx {
   public readonly group = new THREE.Group();
@@ -76,6 +84,7 @@ export class SleepBedFx {
     this.group.visible = visible;
     if (visible) return;
     this.clock = 0;
+    this.duvet.visible = false;
     this.duvet.scale.y = 1;
     for (let i = 0; i < this.zzz.length; i++) {
       this.zzz[i].visible = false;
@@ -84,15 +93,18 @@ export class SleepBedFx {
   }
 
   /**
-   * Animasi per frame: selimut mengembang-mengempis mengikuti `breath` (-1..1) &
-   * balon "Zzz" naik bergantian selama Juragan sudah berbaring (`lieBlend` = 1).
+   * Animasi per frame: selimut menutupi kaki perlahan saat Juragan rebah lalu
+   * mengembang-mengempis mengikuti `breath` (-1..1), & balon "Zzz" naik
+   * bergantian selama Juragan sudah berbaring penuh (`lieBlend` = 1).
    */
   public update(dt: number, lieBlend: number, breath: number): void {
     if (!this.group.visible) return;
     const safeDt = dt > 0 && dt < 0.2 ? dt : 0.016;
     this.clock += safeDt;
-    this.duvet.scale.y = 1 + breath * lieBlend * DUVET_BREATH_SCALE;
-    const showZzz = lieBlend > 0.9;
+    const cover = smooth01((lieBlend - DUVET_COVER_START) / (DUVET_COVER_END - DUVET_COVER_START));
+    this.duvet.visible = cover > 0.01;
+    this.duvet.scale.y = Math.max(0.02, cover) * (1 + breath * lieBlend * DUVET_BREATH_SCALE);
+    const showZzz = lieBlend > 0.995;
     for (let i = 0; i < this.zzz.length; i++) {
       const sprite = this.zzz[i];
       const mat = this.zzzMats[i];
