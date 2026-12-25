@@ -797,7 +797,7 @@ export class LeftLotZone {
     this.snowPoints.frustumCulled = false;
     this.scene.add(this.snowPoints);
 
-    // 14 partikel serbuk sari keemasan (sun motes, 1 draw call, zero-alloc) di atas 4 bedeng subur & sekitar Rumah Kaca
+    // 14 partikel serbuk sari keemasan (sun motes, 1 draw call, zero-alloc) di atas 4 bedeng subur & lahan ekspansi
     this.pollenBasePositions = new Float32Array(POLLEN_PARTICLE_COUNT * 3);
     this.pollenPositions = new Float32Array(POLLEN_PARTICLE_COUNT * 3);
     const pollenAnchors: readonly [number, number, number][] = [
@@ -810,7 +810,7 @@ export class LeftLotZone {
       [-4.5, 1.65, -4.3],
       [0.9, 1.0, -5.3],
       [2.4, 1.55, -4.2],
-      // 6 titik di sekitar Rumah Kaca ([-5.2, 13.0]) & petak selatan ([5.2, 13.0])
+      // 6 titik di sekitar lahan ekspansi lebar ([0, 13.0])
       [-6.8, 1.2, 12.1],
       [-5.1, 1.85, 13.4],
       [-3.5, 1.05, 14.2],
@@ -1113,24 +1113,22 @@ export class LeftLotZone {
     return dx * dx + dz * dz > 0.001 ? Math.atan2(dx, dz) : null;
   }
 
-  /** Putar animasi 3D panen di petak ekspansi Hybrid 2+2. Mengembalikan yaw menghadap petak. */
+  /** Putar animasi 3D panen di lahan ekspansi lebar. Mengembalikan yaw menghadap lahan. */
   public playExpansionActionAnim(
     kind: GardenActionKind,
     plotId: LeftLotExpansionPlotId,
     colorHex = 0x4ade80,
     playerRoot?: THREE.Object3D | null
   ): number | null {
-    for (let i = 0; i < EXPANSION_PLOT_PLACEMENTS.length; i++) {
-      const p = EXPANSION_PLOT_PLACEMENTS[i];
-      if (p.id === plotId) {
-        this.gardenAnimator.trigger(kind, p.x, p.z, -1, colorHex, playerRoot);
-        if (!playerRoot) return null;
-        const dx = p.x - playerRoot.position.x;
-        const dz = p.z - playerRoot.position.z;
-        return dx * dx + dz * dz > 0.001 ? Math.atan2(dx, dz) : null;
-      }
-    }
-    return null;
+    // Lahan ekspansi kini 1 petak lebar — petak lama (save lama) ikut memakai titik tengah lahan ini.
+    const p =
+      EXPANSION_PLOT_PLACEMENTS.find((it) => it.id === plotId) ?? EXPANSION_PLOT_PLACEMENTS[0];
+    if (!p) return null;
+    this.gardenAnimator.trigger(kind, p.x, p.z, -1, colorHex, playerRoot);
+    if (!playerRoot) return null;
+    const dx = p.x - playerRoot.position.x;
+    const dz = p.z - playerRoot.position.z;
+    return dx * dx + dz * dz > 0.001 ? Math.atan2(dx, dz) : null;
   }
 
   /** Batalkan animasi kebun yang sedang berjalan (aman saat pindah zona). */
