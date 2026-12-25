@@ -48,7 +48,7 @@ const SIGN_LOCAL_Z = -0.18;
 const BOARD_WIDTH = 6.4;
 const BOARD_HEIGHT = 0.72;
 const BOARD_DEPTH = 0.12;
-const BOARD_Y = 2.35;
+const BOARD_Y = 3.15;
 /** Setengah lebar collider tiang (sedikit lebih lebar dari tiang 0.3 m). */
 const POST_COLLIDER_HALF = 0.16;
 /** Pita tipis portal masuk Pasar selebar penuh mulut gapura: dari trotoar kos sampai trotoar seberang. */

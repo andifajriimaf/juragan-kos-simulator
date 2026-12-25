@@ -1,6 +1,7 @@
 // Warga & pedagang di Pasar Kampung RT 04: satu penjual berdiri di depan tiap kios/ruko
-// (pembelian lewat obrolan dengan penjualnya), sisanya warga yang berjalan mondar-mandir
-// di trotoar utara & selatan pasar.
+// (pembelian lewat obrolan dengan penjualnya), sisanya warga yang berjalan satu arah
+// di trotoar utara & selatan pasar lalu masuk lagi dari ujung seberang saat sampai ujung
+// (sama seperti pejalan kaki depan kos, tidak berbalik arah).
 // Karakter memakai loader yang sama dengan pejalan kaki depan kos, dan pembaruan
 // animasi memakai satu `update(dt)` tanpa alokasi per frame.
 
@@ -9,6 +10,7 @@ import type { MarketShopId } from '../../types';
 import { type AnimatedFbxCharacter, quaterniusChars } from '../QuaterniusCharacterLoader';
 import { tagInteractable } from '../kosUtils';
 import type { AABB } from '../KosWorld';
+import { getMarketGroundY } from './marketGround';
 
 export interface MarketVillagerHost {
   readonly scene: THREE.Scene;
@@ -20,7 +22,7 @@ export interface MarketVillagerHost {
 /** Setengah lebar kotak tabrakan warga (sama dengan aktor ber-rig di KosKita). */
 const VILLAGER_COLLIDER_HALF = 0.28;
 
-/** Satu warga pasar: pedagang yang berdiri atau pejalan yang mondar-mandir. */
+/** Satu warga pasar: pedagang yang berdiri atau pejalan satu arah di trotoar. */
 interface MarketVillagerSpec {
   id: string;
   name: string;
@@ -37,7 +39,7 @@ interface MarketVillagerSpec {
   yaw: number;
   /** Kecepatan jalan; 0 = berdiri menjaga dagangan. */
   speed: number;
-  /** Batas kiri-kanan saat berjalan (hanya untuk pejalan). */
+  /** Batas ujung kiri-kanan saat berjalan; sampai ujung, pejalan masuk lagi dari ujung seberang. */
   minX: number;
   maxX: number;
   /** Toko Pasar RT 04 yang dijaga penjual ini (khusus pedagang yang berdiri). */
@@ -47,7 +49,7 @@ interface MarketVillagerSpec {
 export interface MarketVillagers {
   /** Menunggu karakter GLB selesai dimuat; aman dipanggil sekali saja. */
   load(): void;
-  /** Animasi jalan/idle + giliran arah pejalan (nol alokasi). */
+  /** Animasi jalan/idle + pejalan yang sampai ujung masuk lagi dari ujung seberang (nol alokasi). */
   update(dt: number): void;
   /** Payung muncul saat hujan, sama seperti pejalan kaki depan kos. */
   setRaining(isRaining: boolean): void;
@@ -269,7 +271,7 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
       rig.dispose?.();
       return;
     }
-    rig.group.position.set(spec.x, 0.12, spec.z);
+    rig.group.position.set(spec.x, getMarketGroundY(spec.x, spec.z), spec.z);
     rig.group.rotation.y = spec.yaw;
     rig.setWalking(spec.speed > 0);
     tagInteractable(rig.group, {
@@ -295,7 +297,8 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
       floor: 1,
     };
     host.colliders.push(collider);
-    villagers.push({ rig, spec, dir: spec.yaw > 0 ? -1 : 1, umbrellaColor, collider });
+    // Pejalan kaki berjalan searah hadapannya (yaw ±π/2), tanpa berbalik arah di ujung.
+    villagers.push({ rig, spec, dir: spec.yaw > 0 ? 1 : -1, umbrellaColor, collider });
   };
 
   const spawn = (spec: MarketVillagerSpec, index: number) => {
@@ -349,14 +352,12 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
         const step = v.spec.speed * dt * v.dir;
         const g = v.rig.group;
         g.position.x += step;
-        if (g.position.x <= v.spec.minX) {
+        // Sampai di ujung trotoar: warga hilang & masuk lagi dari ujung seberang,
+        // bukan berbalik arah (sama seperti pejalan kaki depan kos).
+        if (v.dir === 1 && g.position.x >= v.spec.maxX) {
           g.position.x = v.spec.minX;
-          v.dir = 1;
-          g.rotation.y = Math.PI / 2;
-        } else if (g.position.x >= v.spec.maxX) {
+        } else if (v.dir === -1 && g.position.x <= v.spec.minX) {
           g.position.x = v.spec.maxX;
-          v.dir = -1;
-          g.rotation.y = -Math.PI / 2;
         }
         v.collider.minX = g.position.x - VILLAGER_COLLIDER_HALF;
         v.collider.maxX = g.position.x + VILLAGER_COLLIDER_HALF;

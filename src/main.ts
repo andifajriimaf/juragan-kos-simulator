@@ -7694,7 +7694,8 @@ class JuraganKosGame {
         this.state.weather ?? 'sunny'
       );
       this.controls.customWalkBounds = this.marketZone.walkBounds;
-      this.controls.customGroundY = null;
+      this.controls.customGroundY = (x, z) =>
+        this.marketZone ? this.marketZone.getGroundY(x, z) : 0;
       this.controls.playerPos.set(-18.8, 0, 6.1);
       this.controls.charFacingYaw = Math.PI / 2;
       this.marketEnteredFromWestGate = false;

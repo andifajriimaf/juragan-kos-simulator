@@ -42,6 +42,27 @@ import { disposeObject3D } from '../disposeObject';
 import type { GraphicsPresetId } from '../../game/core/graphicsPreset';
 import { getDailyMarketPromo, type MarketPromoCategoryId } from '../../game/sideZone/marketRules';
 import { applyMarketTreeSeason, attachMarketTreeSnowCaps, createMarketTreeLeafMats } from './marketTreeFoliage';
+import {
+  getMarketGroundY,
+  MARKET_GANG_CENTER_X,
+  MARKET_GANG_CENTER_Z,
+  MARKET_GANG_DEPTH,
+  MARKET_GANG_THICKNESS,
+  MARKET_GANG_TOP_Y,
+  MARKET_GANG_WIDTH,
+  MARKET_NORTH_SIDEWALK_CENTER_Z,
+  MARKET_NORTH_SIDEWALK_DEPTH,
+  MARKET_PATIO_CENTER_Z,
+  MARKET_PATIO_DEPTH,
+  MARKET_PATIO_THICKNESS,
+  MARKET_PATIO_TOP_Y,
+  MARKET_PATIO_WIDTH,
+  MARKET_SIDEWALK_THICKNESS,
+  MARKET_SIDEWALK_TOP_Y,
+  MARKET_SIDEWALK_WIDTH,
+  MARKET_SOUTH_SIDEWALK_CENTER_Z,
+  MARKET_SOUTH_SIDEWALK_DEPTH,
+} from './marketGround';
 
 const RAIN_PARTICLE_COUNT = 220;
 const SNOW_PARTICLE_COUNT = 150;
@@ -332,15 +353,49 @@ export class MarketZone {
       map: makeWarmFloorTexture('#e3c7ae', '#d9bb9f', '#bfa287', 44, 2),
     });
     this.sidewalkSouthMat.userData.mutable = true;
-    this.addBox(56, 0.12, 4.1, 0, 0.06, 5.95, this.sidewalkMat, this.scene, false, true);
-    this.addBox(56, 0.12, 3.6, 0, 0.06, 16.3, this.sidewalkSouthMat, this.scene, false, true);
+    const sidewalkCenterY = MARKET_SIDEWALK_TOP_Y - MARKET_SIDEWALK_THICKNESS / 2;
+    this.addBox(
+      MARKET_SIDEWALK_WIDTH,
+      MARKET_SIDEWALK_THICKNESS,
+      MARKET_NORTH_SIDEWALK_DEPTH,
+      0,
+      sidewalkCenterY,
+      MARKET_NORTH_SIDEWALK_CENTER_Z,
+      this.sidewalkMat,
+      this.scene,
+      false,
+      true
+    );
+    this.addBox(
+      MARKET_SIDEWALK_WIDTH,
+      MARKET_SIDEWALK_THICKNESS,
+      MARKET_SOUTH_SIDEWALK_DEPTH,
+      0,
+      sidewalkCenterY,
+      MARKET_SOUTH_SIDEWALK_CENTER_Z,
+      this.sidewalkSouthMat,
+      this.scene,
+      false,
+      true
+    );
 
     // Kanstin hitam-putih di kedua tepi jalan (sama seperti jalan depan KosKita)
     this.buildKanstinCurbs();
 
     // Area lapak semen hangat di bawah deretan 4 kios utara
     const patioMat = new THREE.MeshStandardMaterial({ color: 0xc8beb0, roughness: 0.9 });
-    this.addBox(44, 0.06, 6.2, 0, 0.01, 0.9, patioMat, this.scene, false, true);
+    this.addBox(
+      MARKET_PATIO_WIDTH,
+      MARKET_PATIO_THICKNESS,
+      MARKET_PATIO_DEPTH,
+      0,
+      MARKET_PATIO_TOP_Y - MARKET_PATIO_THICKNESS / 2,
+      MARKET_PATIO_CENTER_Z,
+      patioMat,
+      this.scene,
+      false,
+      true
+    );
   }
 
   /**
@@ -1277,23 +1332,28 @@ export class MarketZone {
       map: makeRoofTexture(3, 2),
     });
     const westPostZs = [4.4, 7.8, 14.7, 17.9] as const;
+    // Tinggi gapura barat disamakan dengan gapura kampung bersama (tiang 4,15 m).
+    const westPostHeight = 4.15;
+    const westBeamY = 4.08;
+    const westBeamHeight = 0.26;
+    const westRoofY = westBeamY + 0.26;
     for (const postZ of westPostZs) {
-      this.addBox(0.22, 3.1, 0.22, 0, 1.55, postZ, gatePostMat, westGate, true, true);
+      this.addBox(0.22, westPostHeight, 0.22, 0, westPostHeight / 2, postZ, gatePostMat, westGate, true, true);
     }
     const westCenterZ = (westPostZs[0] + westPostZs[westPostZs.length - 1]) / 2;
     const westSpan = westPostZs[westPostZs.length - 1] - westPostZs[0];
-    this.addBox(0.22, 0.26, westSpan + 0.4, 0, 3.05, westCenterZ, gateBeamMat, westGate, false, true);
-    const gateRoofA = this.addBox(0.86, 0.09, westSpan + 0.5, 0.36, 3.3, westCenterZ, gateRoofMat, westGate, false, true);
+    this.addBox(0.22, westBeamHeight, westSpan + 0.4, 0, westBeamY, westCenterZ, gateBeamMat, westGate, false, true);
+    const gateRoofA = this.addBox(0.86, 0.09, westSpan + 0.5, 0.36, westRoofY, westCenterZ, gateRoofMat, westGate, false, true);
     gateRoofA.rotation.z = -0.3;
-    const gateRoofB = this.addBox(0.86, 0.09, westSpan + 0.5, -0.36, 3.3, westCenterZ, gateRoofMat, westGate, false, true);
+    const gateRoofB = this.addBox(0.86, 0.09, westSpan + 0.5, -0.36, westRoofY, westCenterZ, gateRoofMat, westGate, false, true);
     gateRoofB.rotation.z = 0.3;
-    this.addBox(0.18, 0.12, westSpan + 0.6, 0, 3.45, westCenterZ, gateRoofMat, westGate, false, true);
+    this.addBox(0.18, 0.12, westSpan + 0.6, 0, westRoofY + 0.15, westCenterZ, gateRoofMat, westGate, false, true);
 
     // Papan penunjuk arah panjang di tengah mulut jalan gapura barat + bingkai kayu
     // (resep papan gapura kampung yang sama dengan gapura lain).
     const westSignW = 6.4;
     const westSignH = 0.72;
-    const westSignY = 2.35;
+    const westSignY = 3.15;
     const westSignZ = (westPostZs[1] + westPostZs[2]) / 2;
     const backSignTex = makeGateSignTexture(westSignW, westSignH, {
       title: '← PULANG KE KOSKITA',
@@ -1313,6 +1373,24 @@ export class MarketZone {
     this.addBox(0.14, westFrameBar, westFrameW, 0.16, westFrameBottomY, westSignZ, gateBeamMat, westGate, false, false);
     this.addBox(0.14, westFrameSideH, westFrameBar, 0.16, westSignY, westFrameLeftZ, gateBeamMat, westGate, false, false);
     this.addBox(0.14, westFrameSideH, westFrameBar, 0.16, westSignY, westFrameRightZ, gateBeamMat, westGate, false, false);
+    // Dua gantungan kayu dari bingkai atas ke balok utama (sama dengan gapura kampung bersama).
+    const westHangerBottom = westSignY + westFrameH / 2 - 0.02;
+    const westHangerTop = westBeamY - westBeamHeight / 2 + 0.03;
+    const westHangerH = Math.max(0.06, westHangerTop - westHangerBottom);
+    for (const hz of [westSignZ - westSignW * 0.27, westSignZ + westSignW * 0.27]) {
+      this.addBox(
+        0.14,
+        westHangerH,
+        0.09,
+        0.16,
+        (westHangerBottom + westHangerTop) / 2,
+        hz,
+        gateBeamMat,
+        westGate,
+        false,
+        false
+      );
+    }
     this.scene.add(westGate);
 
     // Empat tiang gapura barat solid supaya pemain tidak bisa menembusnya.
@@ -1365,14 +1443,25 @@ export class MarketZone {
    */
   private buildGangAlley(): void {
     const g = new THREE.Group();
-    const cx = -10.4;
+    const cx = MARKET_GANG_CENTER_X;
     // Jalan kerikil & tiang lentera ikut posisi gang (di antara Kios Bibit & Toko Pancing).
     g.position.set(cx, 0, 0);
 
     // Jalan kerikil gang (tekstur, lebar, & tinggi permukaan sama dengan gang samping kos).
     // Diteruskan sampai belakang gapura supaya ujung gang tidak berhenti di hamparan rumput.
     const gravelMat = makeGangGravelMaterial();
-    this.addBox(2.9, 0.03, 10.9, 0, 0.03, -1.35, gravelMat, g, false, true);
+    this.addBox(
+      MARKET_GANG_WIDTH,
+      MARKET_GANG_THICKNESS,
+      MARKET_GANG_DEPTH,
+      0,
+      MARKET_GANG_TOP_Y - MARKET_GANG_THICKNESS / 2,
+      MARKET_GANG_CENTER_Z,
+      gravelMat,
+      g,
+      false,
+      true
+    );
 
     // Tepian batu, semak, pagar bambu, & semak belakang: builder yang sama dengan gang samping kos.
     const decorHost: GangAlleyDressingHost = {
@@ -1690,6 +1779,11 @@ export class MarketZone {
     }
     // Paksa syncLighting berikutnya menerapkan ulang tampilan cuaca/musim (partikel, atap, & pohon).
     this.lastSyncedWeather = null;
+  }
+
+  /** Ketinggian permukaan yang dipijak Juragan di Pasar RT 04: trotoar, patio, & gang (nol alokasi). */
+  public getGroundY(x: number, z: number): number {
+    return getMarketGroundY(x, z);
   }
 
   public update(dt: number, playerPos?: { readonly x: number; readonly z: number }): void {

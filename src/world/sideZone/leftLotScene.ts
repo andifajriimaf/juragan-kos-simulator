@@ -475,7 +475,7 @@ export class LeftLotZone {
       beamLength: 6.2,
       roofLength: 6.55,
       materials: gateMaterials,
-      sign: { offsetX: 0, z: -0.18, y: 2.35, width: 4.4, height: 0.72 },
+      sign: { offsetX: 0, z: -0.18, y: 3.15, width: 4.4, height: 0.72 },
     });
 
     // Papan penunjuk arah "KOSKITA →" panjang & rata tengah gapura, menghadap Lahan Kiri
@@ -483,7 +483,7 @@ export class LeftLotZone {
     const returnSignMat = new THREE.MeshStandardMaterial({ map: returnSignTex, roughness: 0.68 });
     const rg = new THREE.Group();
     rg.position.set(rx, 0, 0);
-    this.addBox(0.12, 0.72, 4.4, -0.18, 2.35, 7.8, returnSignMat, rg, false, false);
+    this.addBox(0.12, 0.72, 4.4, -0.18, 3.15, 7.8, returnSignMat, rg, false, false);
     this.scene.add(rg);
 
     // Trigger interaktif untuk pulang ke KosKita: pita tipis di ambang gapura (bukan menyapu jalan).
@@ -506,7 +506,7 @@ export class LeftLotZone {
       beamLength: 6.2,
       roofLength: 6.55,
       materials: gateMaterials,
-      sign: { offsetX: 0, z: -0.18, y: 2.35, width: 4.4, height: 0.72 },
+      sign: { offsetX: 0, z: -0.18, y: 3.15, width: 4.4, height: 0.72 },
     });
 
     // Papan penunjuk arah "← PASAR" panjang & rata tengah gapura, menghadap Lahan Kiri
@@ -515,7 +515,7 @@ export class LeftLotZone {
     const pasarSignMat = new THREE.MeshStandardMaterial({ map: pasarSignTex, roughness: 0.68 });
     const lg = new THREE.Group();
     lg.position.set(lx, 0, 0);
-    this.addBox(0.12, 0.72, 4.4, 0.18, 2.35, 7.8, pasarSignMat, lg, false, false);
+    this.addBox(0.12, 0.72, 4.4, 0.18, 3.15, 7.8, pasarSignMat, lg, false, false);
     this.scene.add(lg);
 
     // Trigger interaktif menuju Pasar Kampung RT 04 lewat gang kecilnya: pita tipis di ambang gapura barat.
@@ -540,24 +540,24 @@ export class LeftLotZone {
     });
     const snowMat = this.roofSnowMat;
     // Salju di kedua lereng genteng gapura (x = 13.5, z = 7.8, terpisah +0.075 m dari genteng)
-    const gateWestSnow = this.addBox(0.84, 0.06, 6.48, 13.5 - 0.38, 3.375, 7.8, snowMat, this.roofSnowCaps, false, true);
+    const gateWestSnow = this.addBox(0.84, 0.06, 6.48, 13.5 - 0.38, 4.415, 7.8, snowMat, this.roofSnowCaps, false, true);
     gateWestSnow.rotation.z = 0.3;
-    const gateEastSnow = this.addBox(0.84, 0.06, 6.48, 13.5 + 0.38, 3.375, 7.8, snowMat, this.roofSnowCaps, false, true);
+    const gateEastSnow = this.addBox(0.84, 0.06, 6.48, 13.5 + 0.38, 4.415, 7.8, snowMat, this.roofSnowCaps, false, true);
     gateEastSnow.rotation.z = -0.3;
     const gateRidgeSnow = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 6.4, 4, 8), snowMat);
     gateRidgeSnow.rotation.x = Math.PI / 2;
-    gateRidgeSnow.position.set(13.5, 3.55, 7.8);
+    gateRidgeSnow.position.set(13.5, 4.59, 7.8);
     gateRidgeSnow.receiveShadow = true;
     this.roofSnowCaps.add(gateRidgeSnow);
 
     // Salju di kedua lereng genteng gapura Pasar (x = -13.5, z = 7.8, cermin gapura KOSKITA)
-    const pasarSnowA = this.addBox(0.84, 0.06, 6.48, -13.5 - 0.38, 3.375, 7.8, snowMat, this.roofSnowCaps, false, true);
+    const pasarSnowA = this.addBox(0.84, 0.06, 6.48, -13.5 - 0.38, 4.415, 7.8, snowMat, this.roofSnowCaps, false, true);
     pasarSnowA.rotation.z = 0.3;
-    const pasarSnowB = this.addBox(0.84, 0.06, 6.48, -13.5 + 0.38, 3.375, 7.8, snowMat, this.roofSnowCaps, false, true);
+    const pasarSnowB = this.addBox(0.84, 0.06, 6.48, -13.5 + 0.38, 4.415, 7.8, snowMat, this.roofSnowCaps, false, true);
     pasarSnowB.rotation.z = -0.3;
     const pasarRidgeSnow = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 6.4, 4, 8), snowMat);
     pasarRidgeSnow.rotation.x = Math.PI / 2;
-    pasarRidgeSnow.position.set(-13.5, 3.55, 7.8);
+    pasarRidgeSnow.position.set(-13.5, 4.59, 7.8);
     pasarRidgeSnow.receiveShadow = true;
     this.roofSnowCaps.add(pasarRidgeSnow);
 
