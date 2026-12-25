@@ -106,7 +106,7 @@ export class SeasonalFoliageSystem {
             mesh.visible = meta.id === 'winter';
             continue;
           }
-          if (matName.includes('pine_boughs')) {
+          if (matName.includes('pine_boughs') || matName.includes('leaves_pine') || matName.includes('leaf_pine')) {
             // Evergreen pine needles stay naturally green year-round (subtle rain/winter shift)
             mat.color.setHex(resolvePineNeedleTintHex(meta.id, isRain));
             mat.emissive.setHex(0x000000);
