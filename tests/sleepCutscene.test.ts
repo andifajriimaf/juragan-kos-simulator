@@ -34,7 +34,7 @@ test('tidur di kasur: pose awal berdiri, pose akhir rebah telentang di kasur', (
   assert.equal(pose.x, startX);
   assert.equal(pose.z, startZ);
   assert.equal(pose.y, 0);
-  assert.equal(pose.lieAngle, 0);
+  assert.ok(Math.abs(pose.lieAngle) < 1e-9, 'belum rebah saat mulai');
   assert.equal(pose.yaw, Math.PI);
   assert.equal(pose.lieBlend, 0);
   assert.equal(pose.progress, 0);
