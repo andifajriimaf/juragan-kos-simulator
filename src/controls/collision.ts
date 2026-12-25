@@ -33,6 +33,7 @@ export function resolvePlayerCollisions(
       if (c.requireGazebo && !state.yardDecor?.gazebo_taman) continue;
       if (c.requireKolamMewah && !hasKolamMewah) continue;
       if (c.requireNoKolamMewah && hasKolamMewah) continue;
+      if (c.requireNoLantai2 && state.upgrades.lantai_2) continue;
       if (c.requireLaundry && (!state.upgrades.lahan_baru || state.sideBusiness !== 'laundry')) continue;
       if (c.requireBasicLaundry && (!state.upgrades.lahan_baru || state.sideBusiness !== 'laundry' || state.upgrades.laundry_mewah)) continue;
       if (c.requireLuxLaundry && (!state.upgrades.lahan_baru || state.sideBusiness !== 'laundry' || !state.upgrades.laundry_mewah)) continue;
