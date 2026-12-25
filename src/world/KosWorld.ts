@@ -122,6 +122,8 @@ import {
   type SnowRoofRefs,
 } from './snowDeco';
 import { SeasonalFoliageSystem } from './seasonalFoliageSystem';
+import { SeasonalPlantScatter } from './seasonalPlantScatter';
+import { getSeasonForDay } from '../game/core/seasons';
 import { OJOL_RIDER_SEAT_Y, updateOjolSystem, type OjolSystemHost } from './ojolSystem';
 import { syncOjolCourierActor, type OjolCourierSyncHost } from './ojolCourierSync';
 import { buildKosBuildingMesh, type KosBuildingHost } from './kosBuildingBuilder';
@@ -574,6 +576,9 @@ export class KosWorld {
   ] as const;
   private treeModelMounts: { group: THREE.Group; scale: number }[] = [];
   private readonly seasonalFoliage = new SeasonalFoliageSystem();
+  private kosanPlantScatter!: SeasonalPlantScatter;
+  private kosanPlantScatterSeason: string | null = null;
+  private kosanPlantScatterMounts: { group: THREE.Group; scale: number }[] = [];
   private staffRig: AnimatedFbxCharacter | null = null;
   private staffPatrolIdx = 0;
   private staffWaitTimer = 0;
@@ -802,6 +807,7 @@ export class KosWorld {
 
   constructor() {
     this.scene = new THREE.Scene();
+    this.kosanPlantScatter = new SeasonalPlantScatter(this.scene, 'kosan');
     this.sultanFx = new SultanThemeFx(this.scene);
     this.atmosphereFx = new WorldAtmosphereFx(this.scene);
     this.scene.background = this.weatherSky.currentSky;
@@ -4109,6 +4115,24 @@ export class KosWorld {
 
   private updateWeather(dt: number, elapsed: number, state: GameState, playerPos: THREE.Vector3): boolean {
     const isRaining = this.weatherSky.updateWeather(this.getWeatherSkyHost(), dt, state, playerPos);
+    const seasonId = getSeasonForDay(state.day).id;
+    if (seasonId !== this.kosanPlantScatterSeason) {
+      this.kosanPlantScatterSeason = seasonId;
+      void this.kosanPlantScatter.setSeason(seasonId).then(() => {
+        if (this.kosanPlantScatterMounts.length > 0) {
+          for (const old of this.kosanPlantScatterMounts) {
+            const idx = this.treeModelMounts.indexOf(old);
+            if (idx >= 0) this.treeModelMounts.splice(idx, 1);
+          }
+          this.kosanPlantScatterMounts.length = 0;
+        }
+        for (const m of this.kosanPlantScatter.getFoliageMounts()) {
+          const mount = { group: m.group, scale: m.scale };
+          this.treeModelMounts.push(mount);
+          this.kosanPlantScatterMounts.push(mount);
+        }
+      });
+    }
     this.seasonalFoliage.update(dt, elapsed, state.day, state.weather ?? 'sunny', this.treeModelMounts);
     updateRoofRunoff(this.roofRunoffStreams, dt, isRaining);
     updateNeighborRoofRunoff(this.neighborRoofRunoff, dt, isRaining);

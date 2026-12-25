@@ -44,6 +44,8 @@ import type { MarketShopId } from '../../types';
 import { getMarketShopStatus, MARKET_SHOP_INFO } from '../../game/sideZone/marketHours';
 import { getDailyMarketPromo, type MarketPromoCategoryId } from '../../game/sideZone/marketRules';
 import { applyMarketTreeSeason, attachMarketTreeSnowCaps, createMarketTreeLeafMats } from './marketTreeFoliage';
+import { SeasonalPlantScatter } from '../seasonalPlantScatter';
+import { getSeasonForDay } from '../../game/core/seasons';
 import {
   getMarketGroundY,
   MARKET_GANG_CENTER_X,
@@ -132,6 +134,8 @@ export class MarketZone {
   private readonly nightPointLights: THREE.PointLight[] = [];
   private readonly roofSnowCaps = new THREE.Group();
   private readonly treeLeafMats: THREE.MeshStandardMaterial[] = [];
+  private readonly plantScatter: SeasonalPlantScatter;
+  private plantScatterSeason: string | null = null;
   /** Tutup salju tajuk pohon pasar (tampil hanya saat musim salju). */
   private readonly treeSnowCaps: THREE.Mesh[] = [];
   private readonly shopWindowMats: THREE.MeshStandardMaterial[] = [];
@@ -197,6 +201,7 @@ export class MarketZone {
     this.buildStreetLamps();
     this.buildFestiveStringLightsAndPennants();
     this.buildRoadsideTrees();
+    this.plantScatter = new SeasonalPlantScatter(this.scene, 'pasar');
     this.buildPortalsAndBarriers();
     this.buildGangAlley();
     this.buildTreeSnowCaps();
@@ -1422,6 +1427,11 @@ export class MarketZone {
     this.roofSnowCaps.visible = isSnow && this.weatherFxEnabled;
     // Dedaunan & tutup salju pohon pasar mengikuti musim yang sama dengan pohon kos.
     applyMarketTreeSeason(this.treeLeafMats, this.treeSnowCaps, safeDay, weather, this.weatherFxEnabled);
+    const seasonId = getSeasonForDay(safeDay).id;
+    if (seasonId !== this.plantScatterSeason) {
+      this.plantScatterSeason = seasonId;
+      void this.plantScatter.setSeason(seasonId);
+    }
     this.rainPoints.visible = isRain && this.weatherFxEnabled;
     this.snowPoints.visible = isSnow && this.weatherFxEnabled;
     this.villagers.setRaining(isRain);
