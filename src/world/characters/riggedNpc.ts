@@ -8,6 +8,18 @@ import {
   fishingCastRaise,
   fishingCastSwing,
 } from '../../game/sideZone/fishingCastAnim';
+import {
+  WAVE_FOREARM_DIR_X,
+  WAVE_FOREARM_DIR_Y,
+  WAVE_FOREARM_DIR_Z,
+  WAVE_SHOULDER_FOLLOW_X,
+  WAVE_SWAY_AMPLITUDE_X,
+  WAVE_UPPER_ARM_DIR_X,
+  WAVE_UPPER_ARM_DIR_Y,
+  WAVE_UPPER_ARM_DIR_Z,
+  waveRaiseWeight,
+  waveSway,
+} from './waveGestureAnim';
 
 // Invisible low-poly click/aim hitbox shared by every rigged NPC
 let sharedNpcHitboxGeo: THREE.CylinderGeometry | null = null;
@@ -160,17 +172,11 @@ function setupRigAnimations(cloned: THREE.Group, bundle: RiggedGlbBundle, bones:
   });
   const explicitIdle = clips.find((c) => /^idle/i.test(c.name)) ?? null;
   const clipWalk = clips.find((c) => /walk/i.test(c.name)) ?? null;
-  const explicitSpecial =
-    clips.find((c) => /wave|lookphone|lookaround|talk|greet/i.test(c.name)) ?? null;
+  // Legacy gate: rigs that ship a baked wave/talk clip never used the crude arm-raise fallback.
+  const hasSpecialClip = clips.some((c) => /wave|lookphone|lookaround|talk|greet/i.test(c.name));
 
   const actIdle = explicitIdle ? mixer.clipAction(explicitIdle) : null;
   const actWalk = clipWalk ? mixer.clipAction(clipWalk) : null;
-  const actSpecial = explicitSpecial ? mixer.clipAction(explicitSpecial) : null;
-  // Gestures are one-shots: play once and hold the final pose instead of looping the wave/talk clip.
-  if (actSpecial) {
-    actSpecial.setLoop(THREE.LoopOnce, 1);
-    actSpecial.clampWhenFinished = true;
-  }
 
   const animState: { current: THREE.AnimationAction | null } = { current: null };
   const switchAction = (next: THREE.AnimationAction | null, fade = 0.22) => {
@@ -234,7 +240,7 @@ function setupRigAnimations(cloned: THREE.Group, bundle: RiggedGlbBundle, bones:
   const restArmRX = bArmR?.rotation.x ?? 0;
   const restForeLX = bForeL?.rotation.x ?? 0;
   const restForeRX = bForeR?.rotation.x ?? 0;
-  return { mixer, actIdle, actWalk, actSpecial, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX };
+  return { mixer, actIdle, actWalk, hasSpecialClip, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX };
 }
 
 export interface RiggedSitPoseOptions {
@@ -259,7 +265,7 @@ export function createRiggedGlbNpc(
     root.worldToLocal(_vA);
     sitDropY = Math.max(sitDropY, _vA.y - targetHeight * 0.293);
   }
-  const { mixer, actIdle, actWalk, actSpecial, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX } = setupRigAnimations(cloned, bundle, bones, root, baseClonedY);
+  const { mixer, actIdle, actWalk, hasSpecialClip, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX } = setupRigAnimations(cloned, bundle, bones, root, baseClonedY);
   let walking = false;
   let sprinting = false;
   let holdingPhone = false;
@@ -449,19 +455,6 @@ export function createRiggedGlbNpc(
       gestureKind = gesture;
       gestureDuration = Math.max(0.2, duration);
       gestureTimer = duration;
-      const isProceduralPropGesture =
-        gesture === 'sweep' ||
-        gesture === 'water' ||
-        gesture === 'sip' ||
-        gesture === 'router' ||
-        gesture === 'bulb' ||
-        gesture === 'drop';
-      if (actSpecial && !isProceduralPropGesture && gesture === 'wave' && !sitting && !hasUmbrella && !carrying) {
-        // Restart a finished one-shot wave gesture instead of holding its final pose.
-        // Never fire Wave for 'nod' or while sitting/holding umbrella/carrying, which would fight procedural arm aims.
-        actSpecial.time = 0;
-        switchAction(actSpecial, 0.16);
-      }
     },
     getHandPosition(side: 'left' | 'right', out: THREE.Vector3): boolean {
       const handBone = side === 'left' ? bHandL : bHandR;
@@ -527,7 +520,7 @@ export function createRiggedGlbNpc(
       if (!sleepEngaged) {
         if (walking && !sitting) {
           mixer.update(safeDt);
-        } else if (actIdle || (gestureTimer > 0 && actSpecial)) {
+        } else if (actIdle) {
           mixer.update(safeDt);
         }
       }
@@ -849,10 +842,34 @@ export function createRiggedGlbNpc(
           aimBoneToward(bArmR, bForeR, -0.1, -0.82, 0.56, umbrellaBlend);
           aimBoneToward(bForeR, bHandR, 0.14, 0.72, 0.68, umbrellaBlend);
         }
-      } else if (!sitting && !sleepEngaged && gestureTimer > 0 && !actSpecial) {
+      } else if (!sitting && !sleepEngaged && gestureTimer > 0 && (gestureKind === 'wave' || !hasSpecialClip)) {
         wasCarrying = true;
-        if (bArmR) bArmR.rotation.x = (isMixamoRig ? 1.25 : restArmRX - 1.35) + Math.sin(idleClock * 11) * 0.22;
-        if (bForeR) bForeR.rotation.x = isMixamoRig ? 0.45 : restForeRX - 0.5;
+        if (gestureKind === 'wave') {
+          // Lambaian tangan realistis (prosedural, rig-agnostic): angkat lengan atas ke samping,
+          // tekuk siku, telapak terbuka ke depan, lalu ayun lengan bawah kiri-kanan dengan halus.
+          const progress = 1 - gestureTimer / Math.max(0.2, gestureDuration);
+          const weight = waveRaiseWeight(progress);
+          const sway = waveSway(Math.max(0, gestureDuration - gestureTimer));
+          aimBoneToward(
+            bArmR,
+            bForeR,
+            WAVE_UPPER_ARM_DIR_X + sway * WAVE_SHOULDER_FOLLOW_X,
+            WAVE_UPPER_ARM_DIR_Y,
+            WAVE_UPPER_ARM_DIR_Z,
+            weight
+          );
+          aimBoneToward(
+            bForeR,
+            bHandR,
+            WAVE_FOREARM_DIR_X + sway * WAVE_SWAY_AMPLITUDE_X,
+            WAVE_FOREARM_DIR_Y,
+            WAVE_FOREARM_DIR_Z,
+            weight
+          );
+        } else {
+          if (bArmR) bArmR.rotation.x = (isMixamoRig ? 1.25 : restArmRX - 1.35) + Math.sin(idleClock * 11) * 0.22;
+          if (bForeR) bForeR.rotation.x = isMixamoRig ? 0.45 : restForeRX - 0.5;
+        }
       } else if (wasCarrying && !sitting && !sleepEngaged) {
         wasCarrying = false;
         if (!walking && !actIdle) {
