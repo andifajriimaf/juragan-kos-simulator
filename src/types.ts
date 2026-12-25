@@ -641,7 +641,9 @@ export interface LeftLotGardenState {
   goldHarvestStock?: Partial<Record<GardenCropId, number>>;
 }
 
-export type FishingCatchId = 'lele' | 'nila' | 'gurame' | 'patin' | 'sepatu_tua';
+export type FishingFishId = 'lele' | 'nila' | 'gurame' | 'patin';
+export type FishingTrashId = 'sepatu_tua' | 'kaleng_bekas' | 'ranting_kayu' | 'tulang_ikan' | 'botol_kaca';
+export type FishingCatchId = FishingFishId | FishingTrashId;
 export type FishingBaitId = 'cacing' | 'pelet_emas';
 
 export interface LeftLotFishingState {
