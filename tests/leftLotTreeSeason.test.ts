@@ -42,14 +42,18 @@ test('cemara tetap hijau sepanjang tahun (tidak ikut pink/jingga) & tint jarumny
   for (const day of [1, 11, 25, 31]) {
     for (const weather of ['sunny', 'rain', 'snow'] as const) {
       const look = resolveLeftLotTreeSeason(day, weather);
-      assert.ok(isGreenish(look.pineColorHex), `jarum cemara hari ${day} (${weather}) harus tetap hijau`);
+      // Sunny di semi/panas/gugur = 0xffffff (warna jarum asli dari tekstur); hujan/salju tetap hijau kebiruan.
+      const naturalOrGreen = look.pineColorHex === 0xffffff || isGreenish(look.pineColorHex);
+      assert.ok(naturalOrGreen, `jarum cemara hari ${day} (${weather}) harus tetap hijau`);
       assert.notEqual(look.pineColorHex, 0xffc4de);
+      if (weather !== 'sunny') assert.ok(isGreenish(look.pineColorHex));
     }
   }
   // Sunny di semi/panas/gugur = putih (warna jarum asli), salju & hujan bergeser seperti kosan.
   const springPine = resolveLeftLotTreeSeason(1, 'sunny').pineColorHex;
   for (const day of [1, 11, 25]) {
     assert.equal(resolveLeftLotTreeSeason(day, 'sunny').pineColorHex, resolvePineNeedleTintHex('spring', false));
+    assert.equal(resolveLeftLotTreeSeason(day, 'sunny').pineColorHex, 0xffffff);
   }
   const winterPine = resolveLeftLotTreeSeason(31, 'sunny').pineColorHex;
   assert.equal(winterPine, 0xb7d4cc);
