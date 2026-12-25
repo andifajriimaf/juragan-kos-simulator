@@ -3,7 +3,6 @@ import { formatRp as formatRupiah } from '../data/data';
 import { getCurrentPlayerLevel } from '../story/story';
 import {
   clearAllSaveProgress,
-  createInitialState,
   loadState,
   SAVE_KEY,
 } from '../game/save/saveState';
@@ -19,6 +18,8 @@ import {
   type DifficultyId,
 } from '../game/core/difficulty';
 import { escapeHtml } from './html';
+import { createScenarioState } from '../game/core/newRunScenario';
+import { renderStartScenarioFields, readStartScenarioFields } from './startScenarioSelect';
 import { sfx } from '../audio';
 
 export interface TitleScreenHost {
@@ -36,6 +37,8 @@ export interface TitleScreenHost {
   syncAndSave(): void;
   ensureRoomsAligned(): void;
   resetTransientWorldForNewGame(kosName: string, state: GameState): void;
+  /** Kosongkan riwayat notifikasi HUD saat mulai run baru atau memuat slot. */
+  resetNotifications(): void;
   setKosName(kosName: string): void;
   setPlayerAppearance(appearance: PlayerAppearance): Promise<void>;
   updateHUD(): void;
@@ -119,6 +122,7 @@ export function openTitleSlotPickerModal(host: TitleScreenHost): void {
         storage.setItem(SAVE_KEY, JSON.stringify(parsed));
         const loaded = loadState();
         if (!loaded) throw new Error('invalid');
+        host.resetNotifications();
         host.setState(loaded);
         host.setHasExistingSave(true);
         host.ensureRoomsAligned();
@@ -183,6 +187,7 @@ export function openNewGameDifficultyModal(host: TitleScreenHost): void {
     `<div class="setting-card">
       <div class="setting-card-head">Pilih Tingkat Kesulitan (berlaku untuk run baru ini)</div>
       <div id="newgame-diff-list" class="newgame-diff-list">${cardsHtml}</div>
+      <details><summary>Variasi skenario awal</summary>${renderStartScenarioFields("newgame")}</details>
       <p class="setting-hint">Autosave aktif akan diganti saat karakter selesai dipilih (Slot 1–3 manual tetap aman).</p>
       <div class="newgame-diff-actions">
         <button id="btn-newgame-cancel" class="btn-secondary" type="button">Batal</button>
@@ -213,8 +218,9 @@ export function openNewGameDifficultyModal(host: TitleScreenHost): void {
     host.lockLandscapeNow();
     sfx.playClick();
     saveDifficultyPreference(chosenDiff, localStorage);
+    const scenario = readStartScenarioFields("newgame");
     host.closeModal();
-    const freshState = createInitialState(chosenDiff);
+    const freshState = createScenarioState(chosenDiff, scenario.choice, scenario.seed);
     host.getStartOverlay().classList.add('hidden');
     host.openCharacterCreator(
       freshState.player,

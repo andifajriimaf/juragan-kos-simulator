@@ -1,7 +1,7 @@
 import type { GameState } from '../../types.ts';
 import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
 import { getDifficulty } from '../core/difficulty.ts';
-import { settleBillingCycle } from './dayTick.ts';
+import { kosBillMultiplier, settleBillingCycle } from './dayTick.ts';
 import { SOLAR_ELECTRICITY_DISCOUNT, WATER_FILTER_WATER_DISCOUNT } from './greenUtilities.ts';
 import { getStaffSalary } from './staffSalary.ts';
 import { getCurrentPlayerLevel } from '../../story/story.ts';
@@ -26,7 +26,7 @@ export function calculateKosBills(st: GameState, day: number, risk = st.risk) {
     loanBalance: risk?.loanBalance ?? 0,
     loanRate: risk?.loanInterestRate || ECONOMY_CONFIG.debt.bankMonthlyInterestRate,
     loanAutoDebit: Boolean(risk?.loanAutoDebit),
-    billMultiplier: getDifficulty(st).billMultiplier * (getCurrentPlayerLevel(st) <= 5 ? 0.65 : 1),
+    billMultiplier: kosBillMultiplier(getDifficulty(st).billMultiplier, getCurrentPlayerLevel(st)),
     electricityDiscount: st.upgrades.panel_surya ? SOLAR_ELECTRICITY_DISCOUNT : 0,
     waterDiscount: st.upgrades.filter_tandon ? WATER_FILTER_WATER_DISCOUNT : 0,
   });

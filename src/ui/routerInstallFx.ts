@@ -5,6 +5,7 @@
 import { sfx } from '../audio/index';
 import { escapeHtml } from './html';
 import { beginHudActivity, endHudActivity } from './hud/activityProgress';
+import { isActionJuiceReducedMotion } from './hud/actionJuice';
 
 /** Bagian JuraganKosGame yang dipakai animasi pemasangan router. */
 export interface RouterInstallFxHost {
@@ -27,57 +28,63 @@ export interface RouterInstallFxHost {
 }
 
 export function triggerRouterInstallFx(host: RouterInstallFxHost, label: string): void {
+  const reduced = isActionJuiceReducedMotion();
   const focus = host.world.playRouterInstallFx();
-  host.controls.startCinematicOrbit(
-    focus.targetX,
-    focus.targetY,
-    focus.targetZ,
-    focus.radius,
-    focus.height,
-    1.6,
-  );
+  if (!reduced) {
+    host.controls.startCinematicOrbit(
+      focus.targetX,
+      focus.targetY,
+      focus.targetZ,
+      focus.radius,
+      focus.height,
+      1.6,
+    );
+  }
   sfx.playRepair();
 
-  document.getElementById('hud-build-progress')?.remove();
+  document.querySelectorAll('.hud-build-progress').forEach((el) => el.remove());
   const banner = document.createElement('div');
-  banner.id = 'hud-build-progress';
   banner.className = 'hud-build-progress';
+  const skipId = 'btn-skip-router-install';
+  const fillId = 'hud-router-install-fill';
   banner.innerHTML = `
       <div class="hud-build-head">
         <div class="hud-build-title">📡 Memasang ${escapeHtml(label)}...</div>
-        <button type="button" class="hud-build-skip" id="btn-skip-construction">Lewati</button>
+        <button type="button" class="hud-build-skip" id="${skipId}">Lewati</button>
       </div>
-      <div class="hud-build-track"><div class="hud-build-fill" id="hud-build-fill"></div></div>
+      <div class="hud-build-track"><div class="hud-build-fill" id="${fillId}"></div></div>
     `;
   document.body.appendChild(banner);
-  beginHudActivity(`📡 Memasang ${label}`, 1.6);
+  const fill = document.getElementById(fillId);
+  const durationMs = reduced ? 250 : 1600;
+  beginHudActivity(`📡 Memasang ${label}`, durationMs / 1000);
 
   let finished = false;
+  let rafId = 0;
   const startAt = performance.now();
-  const durationMs = 1600;
   const finish = (skipped: boolean) => {
     if (finished) return;
     finished = true;
+    if (rafId) window.cancelAnimationFrame(rafId);
     endHudActivity();
     banner.remove();
-    if (skipped) {
+    if (skipped || reduced) {
       host.world.cancelRouterInstallFx();
       host.controls.stopCinematicOrbit();
     }
     sfx.playBell();
     host.toast(`📡 ${label} terpasang! WiFi kos makin kencang & jarang gangguan.`);
   };
-  document.getElementById('btn-skip-construction')?.addEventListener('click', () => {
+  document.getElementById(skipId)?.addEventListener('click', () => {
     sfx.playClick();
     finish(true);
   });
   const tickBar = () => {
     if (finished) return;
     const pct = Math.min(100, Math.round(((performance.now() - startAt) / durationMs) * 100));
-    const fill = document.getElementById('hud-build-fill');
     if (fill) fill.style.width = `${pct}%`;
-    if (pct < 100) window.requestAnimationFrame(tickBar);
+    if (pct < 100) rafId = window.requestAnimationFrame(tickBar);
     else finish(false);
   };
-  window.requestAnimationFrame(tickBar);
+  rafId = window.requestAnimationFrame(tickBar);
 }

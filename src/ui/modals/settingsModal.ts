@@ -9,8 +9,14 @@ import { NOTIFICATION_CATEGORIES, getDisabledNotificationCategories, setNotifica
 // modal punya modul sendiri; teks & perilaku tiap tombolnya tidak diubah.
 
 import type { GameState } from '../../types.ts';
-import { ensureStoryProgress } from '../../story/story.ts';
-import { renderSettingsModalHtml, type SettingsTab } from '../settings/settingsContent.ts';
+import { buildPrestigeState, getPrestigeEligibility, getPrestigeScenarioLabel } from '../../game/core/prestige.ts';
+import { clearCheckpoint } from '../../game/save/checkpoint.ts';
+import {
+  isSettingsGroupId,
+  renderSettingsModalHtml,
+  type SettingsGroupOpenState,
+  type SettingsTab,
+} from '../settings/settingsContent.ts';
 import { escapeHtml } from '../html.ts';
 import { applyTextScaleToBody, getTextScaleId, setTextScale, TEXT_SCALE_ORDER, TEXT_SCALES } from '../settings/textScale.ts';
 import { applyHudModeToBody, getHudModeId, HUD_MODE_ORDER, HUD_MODES, setHudMode } from '../settings/hudMode.ts';
@@ -63,7 +69,7 @@ import type { FpsCap } from '../../game/core/perfPrefs.ts';
 import { DAYS_PER_SEASON, getSeasonForDay } from '../../game/core/seasons.ts';
 import { createInitialState, loadState, SAVE_KEY } from '../../game/save/saveState.ts';
 import { isValidSaveState } from '../../game/save/saveCode.ts';
-import { rotateBackup } from '../../game/save/saveBackup.ts';
+import { rotateBackup, SAVE_SLOT_KEYS } from '../../game/save/saveBackup.ts';
 import { deleteSlot, listSaveSlots, readSlot, saveToSlot } from '../../game/save/saveSlots.ts';
 import { getDefaultSaveStorage } from '../../game/save/saveStorage.ts';
 import { formatErrorReport, loadErrorLog } from '../../game/core/errorLog.ts';
@@ -128,11 +134,13 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
   const activeTab = host.getSettingsTab();
   const st = host.currentState();
   const s = sfx.settings;
+  const openGroups = readOpenSettingsGroups();
 
   host.openModal(
     'Pengaturan',
     renderSettingsModalHtml({
       activeTab,
+      openGroups,
       audio: { master: s.master, sfx: s.sfx, bgm: s.bgm, muted: s.muted, ambience: s.ambience },
       kosName: st.kosName || 'Kos Berkah',
       cameraMode: host.cameraMode(),
@@ -140,6 +148,8 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
       graphicsPreset: host.graphicsPreset(),
       weather: st.weather,
       branchCount: st.branchCount ?? 1,
+      prestigeReady: getPrestigeEligibility(st).ok,
+      prestigeNote: getPrestigeEligibility(st).ok ? 'Cabang lama akan disimpan ke slot kosong; koleksi prestasi & ending tetap tersimpan.' : getPrestigeEligibility(st).reason,
       rating: st.rating,
       hasLandUpgrade: Boolean(st.upgrades.lahan_baru),
       saveSlots: listSaveSlots(getDefaultSaveStorage()),
@@ -187,6 +197,16 @@ export function openSettingsModal(host: SettingsModalHost, tab?: SettingsTab): v
     sfx.playClick();
     host.closeModal();
   });
+}
+
+/** Bagian lipat yang sedang terbuka dipertahankan saat modal digambar ulang. */
+function readOpenSettingsGroups(): SettingsGroupOpenState {
+  const openGroups: SettingsGroupOpenState = {};
+  document.querySelectorAll<HTMLDetailsElement>('.settings-shell details[data-set-group]').forEach((el) => {
+    const id = el.dataset.setGroup;
+    if (isSettingsGroupId(id)) openGroups[id] = el.open;
+  });
+  return openGroups;
 }
 
 function bindSettingsTextPrefs(host: SettingsModalHost): void {
@@ -671,25 +691,42 @@ function bindSettingsMiscActions(host: SettingsModalHost): void {
   });
   document.getElementById('btn-prestige-branch')?.addEventListener('click', () => {
     const before = host.currentState();
-    if (!before.upgrades.lahan_baru || before.rating < 4.8) {
+    const eligibility = getPrestigeEligibility(before);
+    if (!eligibility.ok) {
       sfx.playAlert();
-      host.toast('Syarat Buka Cabang Baru: punya Blok B & Rating minimal 4.8!', 'warn');
+      host.toast(eligibility.reason, 'warn');
       return;
     }
-    sfx.playCash();
-    const nextBranch = (before.branchCount ?? 1) + 1;
-    const next = createInitialState(getDifficulty(before).id);
-    next.player = { ...before.player };
-    next.kosName = before.kosName;
-    next.branchCount = nextBranch;
-    next.money = 1_500_000;
-    if (before.story?.seenEndings?.length) {
-      ensureStoryProgress(next).seenEndings = [...before.story.seenEndings];
-    }
-    host.replaceState(next);
-    host.syncAndSave();
-    host.closeModal();
-    host.toast(`Selamat! Cabang #${nextBranch} dibuka dengan bonus sewa permanen +${(nextBranch - 1) * 25}%!`);
+    const next = buildPrestigeState(before);
+    if (!next) return;
+    host.openModal('Buka Cabang Prestige Baru?', `
+      <p class="setting-hint">Cabang lama disimpan ke slot kosong. Cabang baru mulai Hari 1 dengan koleksi prestasi dan ending sebelumnya, tanpa membawa uang atau bisnis lama.</p>
+      <p><b>Cabang #${next.branchCount} · ${getPrestigeScenarioLabel(next.prestigeScenario)}</b></p>
+      <div class="setting-grid-2"><button id="btn-prestige-cancel" class="btn-secondary">Batal</button>
+      <button id="btn-prestige-confirm" class="btn-success">Simpan &amp; Buka Cabang</button></div>`);
+    document.getElementById('btn-prestige-cancel')?.addEventListener('click', () => host.openSettingsModal('save'));
+    document.getElementById('btn-prestige-confirm')?.addEventListener('click', () => {
+      if (host.currentState() !== before || !getPrestigeEligibility(before).ok) return;
+      const storage = getDefaultSaveStorage();
+      const slot = SAVE_SLOT_KEYS.findIndex(key => storage.getItem(key) === null) + 1;
+      const confirmed = buildPrestigeState(before);
+      if (!confirmed) return;
+      if (!slot) { host.toast('Butuh satu slot kosong untuk menyimpan cabang lama.', 'warn'); return; }
+      try {
+        storage.setItem(SAVE_KEY, JSON.stringify(before));
+        if (!saveToSlot(storage, slot, Date.now(), `Cabang ${before.branchCount ?? 1}`) || !readSlot(storage, slot)) throw new Error('backup');
+      } catch {
+        host.toast('Gagal menyimpan cabang lama. Prestige dibatalkan.', 'danger');
+        return;
+      }
+      clearCheckpoint(storage);
+      host.replaceState(confirmed);
+      host.applyPlayerAndKosNameToWorld();
+      host.syncAndSave();
+      host.closeModal();
+      sfx.playCash();
+      host.toast(`Cabang #${next.branchCount} dibuka! Cabang lama ada di Slot ${slot}.`);
+    });
   });
   document.getElementById('btn-open-help')?.addEventListener('click', () => {
     sfx.playClick();

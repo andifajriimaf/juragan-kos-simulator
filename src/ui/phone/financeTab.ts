@@ -6,7 +6,13 @@
 import type { BankTransaction, GameState } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
 import { escapeHtml } from '../html.ts';
+import { renderUiState } from '../uiStates.ts';
 import { getCalendarDate } from './calendarTab.ts';
+import {
+  renderCashFlowForecastCard,
+  renderEconomyBalanceAuditCard,
+  renderInvestmentPaybackCard,
+} from './economyBalanceCards.ts';
 
 const DAYS_PER_MONTH = 30;
 const TREND_MONTHS = 6;
@@ -119,7 +125,10 @@ export function renderFinanceBody(st: GameState): string {
   const breakdown = hasTx
     ? `${renderCategoryGroup('Pemasukan', 'in', month.incomeByCategory, month.income)}
           ${renderCategoryGroup('Pengeluaran', 'out', month.expenseByCategory, month.expense)}`
-    : `<div class="phone-empty">Belum ada transaksi bulan ini.</div>`;
+    : renderUiState('empty', 'Belum ada transaksi bulan ini.', {
+        hint: 'Terima sewa atau catat belanja lewat m-Banking agar arus kas terlihat di sini.',
+        extraClass: 'phone-empty',
+      });
 
   return `
         <div class="fin-summary-card">
@@ -138,15 +147,19 @@ export function renderFinanceBody(st: GameState): string {
             </div>
           </div>
           <div class="fin-net-row ${month.net >= 0 ? 'in' : 'out'}">
-            <span>Arus Kas Bersih</span>
+            <span>Arus Kas Bersih (masuk − keluar)</span>
             <b>${month.net >= 0 ? '+' : '−'}${formatRp(Math.abs(month.net))}</b>
           </div>
+          <small>Saldo saat ini: <b>${formatRp(st.money)}</b> · Arus kas dihitung dari mutasi tercatat bulan ini, bukan laba usaha atau saldo.</small>
         </div>
         ${renderFinanceTrend(trend, currentIdx)}
         <div class="bill-card fin-card">
           <div class="fin-card-title">Rincian ${month.monthName} ${month.year}</div>
           ${breakdown}
-        </div>`;
+        </div>
+        ${renderCashFlowForecastCard(st)}
+        ${renderInvestmentPaybackCard(st)}
+        ${renderEconomyBalanceAuditCard(st)}`;
 }
 
 /** HTML layar Keuangan: ringkasan bulan ini, grafik arus kas, dan rincian kategori. */

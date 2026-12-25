@@ -1,4 +1,4 @@
-// Binding tombol HUD utama & menu Pause (Kamera, Foto, Tidur, Laundry, modal).
+// Binding tombol HUD utama & menu Pause (Kamera, Foto, Laundry, modal).
 // Dipindah dari `main.ts` supaya orkestrator tidak lagi memegang wiring DOM.
 // Perilaku, urutan listener, dan teks toast tidak diubah.
 
@@ -29,7 +29,6 @@ export interface HudBindingsHost {
   toggleCameraMode(): 'third_person' | 'isometric';
   togglePhotoMode(): void;
   exitPhotoMode(): void;
-  startSleepSequence(): void;
   openPauseMenu(): void;
   closePauseMenu(): void;
   toggleSprintLock(): boolean;
@@ -48,9 +47,10 @@ export interface HudBindingsHost {
   setModalBackToPause(value: boolean): void;
 }
 
-/** Binding tombol HUD utama: HP, kamera, foto, tidur, lari, pause, bar laundry. */
+/** Binding tombol HUD utama: HP, kamera, foto, lari, pause, bar laundry. */
 export function bindMainHudButtons(host: HudBindingsHost): void {
   document.getElementById('btn-phone')!.addEventListener('click', () => {
+    if (host.pakRtIntroLocked) return;
     sfx.playClick();
     host.openPhone();
   });
@@ -75,6 +75,7 @@ export function bindMainHudButtons(host: HudBindingsHost): void {
   });
 
   document.getElementById('btn-hud-show')?.addEventListener('click', () => {
+    if (host.pakRtIntroLocked) return;
     sfx.playClick();
     setHudMode('lengkap', localStorage);
     applyHudModeToBody('lengkap', document.body.classList);
@@ -82,11 +83,13 @@ export function bindMainHudButtons(host: HudBindingsHost): void {
   });
 
   document.getElementById('btn-cam-menu')?.addEventListener('click', () => {
+    if (host.pakRtIntroLocked) return;
     sfx.playClick();
     host.setCameraPanelOpen(!host.cameraPanelOpen);
   });
 
   document.getElementById('btn-cam')!.addEventListener('click', () => {
+    if (host.pakRtIntroLocked) return;
     sfx.playClick();
     const mode = host.toggleCameraMode();
     host.toast(mode === 'isometric' ? 'Kamera: Diorama Isometrik' : 'Kamera: Third-Person Dekat');
@@ -116,12 +119,6 @@ export function bindMainHudButtons(host: HudBindingsHost): void {
       elTouchSprint.textContent = active ? '🏃 Lari: ON' : '🏃 Lari';
     });
   }
-
-  document.getElementById('btn-sleep')!.addEventListener('click', () => {
-    if (host.pakRtIntroLocked) return;
-    sfx.playClick();
-    host.startSleepSequence();
-  });
 
   document.getElementById('btn-settings')!.addEventListener('click', () => {
     if (host.pakRtIntroLocked) return;

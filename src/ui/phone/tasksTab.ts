@@ -1,3 +1,4 @@
+import { getMonthlyCareProgress, MONTHLY_CARE_TARGET } from '../../game/core/monthlyGoals.ts';
 // Layar aplikasi Tugas di HP Juragan: header hijau tua "Tugas Hari Ini" dengan
 // persentase progres di kanan, kartu progress bar tipis, lalu daftar baris tugas
 // berikon (centang hijau bila selesai, latar krem hangat untuk yang belum).
@@ -25,10 +26,17 @@ import { activePin, coffeeRooms, taskStep, rewardForLevel } from '../../game/cor
 import { evaluateChapterEffort } from '../../game/core/chapterDifficulty.ts';
 import { findChapterBlockers } from '../../game/core/missionBlockers.ts';
 import { isMissionDone } from '../../game/core/missionProgress.ts';
+import { renderTodaySuggestion } from './todaySuggestion.ts';
 import { getEndgamePlan } from '../../game/core/endgameGoals.ts';
 import { computeLevelXpProgress, XP_RULE_SHORT } from '../../game/core/levelProgress.ts';
 import { getActiveChapter, ensureStoryProgress } from '../../story/story.ts';
 import { escapeHtml } from '../html.ts';
+import { evaluateWeeklyChallengeLateGame } from '../../game/core/weeklyChallengeRules.ts';
+import { renderRetentionEvalCard } from './retentionAuditCard.ts';
+import {
+  renderGameplayProgressionCard,
+  renderPostTutorialCard,
+} from './gameplayProgressionCard.ts';
 
 function renderTaskHistory(st: GameState): string {
   const days = buildRecentTaskHistory(st);
@@ -66,6 +74,7 @@ export function renderTasksTab(st: GameState): string {
   const coffee = coffeeRooms(st);
   const chapter = getActiveChapter(st);
   const wc = st.weeklyChallenge;
+  const wcEval = evaluateWeeklyChallengeLateGame(st, wc ?? null);
   const complaints = (st.rooms ?? []).map(r => {
     const t = r.tenant;
     const c = t?.complaint;
@@ -126,7 +135,7 @@ export function renderTasksTab(st: GameState): string {
       const track = task.done || step.status === 'Terlewat' || step.status === 'Terkunci' ? '' :
         `<button type="button" data-pin-task="${task.id}" ${recipient} aria-pressed="${pinned}">${pinned?'Berhenti melacak':'Lacak'}</button>`;
       const people = task.id === 'coffee' && !task.done && coffee.length ? `
-        <details><summary>Pilih penghuni · kepuasan terendah dulu</summary>
+        <details data-phone-section="coffee-people"><summary>Pilih penghuni · kepuasan terendah dulu</summary>
         ${coffee.map(r=>`<div class="hp-tools"><button data-task="coffee" data-target-room="${r.id}">${escapeHtml(r.tenant!.name)} · ${r.id} · ${Math.round(r.tenant!.satisfaction ?? 72)}%</button>
           <button data-pin-task="coffee" data-target-room="${r.id}">${pinned && step.room===r.id?'Berhenti melacak':'Lacak'}</button></div>`).join('')}</details>` : '';
       const cls = task.done ? 'task-row done' : 'task-row';
@@ -179,6 +188,7 @@ export function renderTasksTab(st: GameState): string {
             <span style="width:${summary.percent}%"></span>
           </div>
         </div>
+        ${renderTodaySuggestion(st)}
         ${idleCard}
         <div class="task-focus-card">
           <div class="task-focus-head">
@@ -192,7 +202,7 @@ export function renderTasksTab(st: GameState): string {
         ${extrasBlock}
         ${challengeCard}
         ${pin ? '<button data-app="peta" class="hp-card">📌 Buka Peta Kos</button>' : ''}
-        <details class="hp-card"><summary>Cerita utama</summary>
+        <details class="hp-card" data-phone-section="story"><summary>Cerita utama · ${chapter ? `Bab ${chapter.id} · ${chapter.missions.filter(m => isMissionDone(st,m)).length}/${chapter.missions.length}` : 'Tuntas'}</summary>
         ${chapter ? `<h4>Bab ${chapter.id} · ${escapeHtml(chapter.title)}</h4>
           <p>${escapeHtml(chapter.objectiveLabel)}</p>
           ${chapter.missions.map(m=>`<p>${isMissionDone(st,m)?'✓':'○'} ${escapeHtml(m.label)} · ${escapeHtml(m.progressText(st))}</p>`).join('')}
@@ -207,16 +217,21 @@ export function renderTasksTab(st: GameState): string {
           })()}
           <p style="color:#475569;">ℹ️ ${escapeHtml(XP_RULE_SHORT)} — saat ini XP ${xp.xp}/${xp.xpMax}. Progres yang pernah tercapai tetap dihitung ✓.</p>`
         : `Semua bab telah tuntas. Lanjutkan dengan target berikutnya di kartu Target Akhir di bawah.`}</details>
-        <details class="hp-card"><summary>Sampingan · Keluhan penghuni</summary>
+        <details class="hp-card" data-phone-section="complaints"><summary>Keluhan penghuni</summary>
           ${complaints || 'Tidak ada keluhan aktif.'}<button class="hp-card" data-app="wa">Buka WhatsApp</button></details>
-        <details class="hp-card"><summary>Tantangan mingguan</summary>
+        <details class="hp-card" data-phone-section="weekly"><summary>Tantangan mingguan${wc ? ` · ${wc.progress}/${wc.target}${wc.claimed ? ' · Diklaim' : wc.progress >= wc.target ? ' · Klaim hadiah' : ''}` : ''}</summary>
           ${wc ? `<p>${escapeHtml(wc.title)} · ${wc.progress}/${wc.target}</p>Hadiah · ${escapeHtml(wc.rewardLabel)}
-            ${wc.claimed ? ' · Sudah diklaim' : wc.progress>=wc.target ? '<button id="phone-claim-weekly" class="hp-card">Klaim hadiah</button>' : ' · Selesaikan target dulu'}` : 'Belum ada tantangan aktif.'}</details>
+            ${wc.claimed ? ' · Sudah diklaim' : wc.progress>=wc.target ? '<button id="phone-claim-weekly" class="hp-card">Klaim hadiah</button>' : ' · Selesaikan target dulu'}<br><small>${escapeHtml(wcEval.summary)}</small>` : 'Belum ada tantangan aktif.'}</details>
         ${renderCommunityOrderCard(st)}
         ${renderTaskHistory(st)}
-        <details class="hp-card"><summary>Rincian riwayat harian</summary>${history || "Selesaikan satu hari untuk melihat riwayat."}</details>
-        ${renderCollectionAlbumCard(st)}
+        <details class="hp-card" data-phone-section="history"><summary>Rincian riwayat harian</summary>${history || "Selesaikan satu hari untuk melihat riwayat."}</details>
+        <details class="hp-card task-section" data-phone-section="album"><summary>📖 Album & koleksi</summary>${renderCollectionAlbumCard(st)}</details>
         ${renderEndgameCard(st)}
+        <details class="hp-card task-section" data-phone-section="guidance"><summary>Panduan progres & evaluasi</summary>
+        ${renderPostTutorialCard(st)}
+        <div class="bill-card"><b>Target Bulanan: Kos Nyaman</b><div>${getMonthlyCareProgress(st).qualifyingDays}/${MONTHLY_CARE_TARGET} hari · ${getMonthlyCareProgress(st).badges} lencana terkumpul</div><small>Rating 3★ atau lebih, minimal satu penghuni, semua puas ≥70. Siklus tagihan 10 hari; tidak harus berturut-turut dan tanpa penalti jika terlewat.</small></div>
+        ${renderRetentionEvalCard(st)}
+        ${renderGameplayProgressionCard(st)}</details>
       </div>
     `;
 }
@@ -243,7 +258,7 @@ export function renderCommunityOrderCard(st: GameState): string {
       </button>`;
 
   return `
-    <div class="task-history" style="margin-top:8px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px 10px;">
+    <div data-community-order tabindex="-1" class="task-history" style="margin-top:8px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px 10px;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
         <div class="task-history-title" style="margin:0;color:#92400e;">📣 Pesanan Komunitas RT 04</div>
         <span style="font-size:10.5px;font-weight:800;color:#b45309;">${order.completed ? 'Selesai' : `Sisa ${prog.daysLeft} hari`}</span>
@@ -347,7 +362,7 @@ export function renderEndgameCard(st: GameState): string {
       const action = g.claimed
         ? '<span class="task-endgame-done">✅ Diklaim</span>'
         : g.done
-          ? `<button type="button" class="task-challenge-claim" data-claim-endgame="${def.id}">🎁 Klaim ${formatRp(def.rewardBaseRp)}</button>`
+          ? `<button type="button" class="task-challenge-claim" data-claim-endgame="${def.id}">${def.costRp ? `Danai ${formatRp(def.costRp)}` : def.rewardBaseRp > 0 ? `🎁 Klaim ${formatRp(def.rewardBaseRp)}` : '🏆 Klaim tanda jasa'}</button>`
           : `<span class="task-endgame-hint">${g.progress}/${def.target} ${escapeHtml(def.unit)}</span>`;
       return `
         <div class="task-endgame-row${g.claimed ? ' claimed' : g.done ? ' ready' : ''}">
@@ -357,7 +372,7 @@ export function renderEndgameCard(st: GameState): string {
             <div class="task-endgame-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${def.target}" aria-valuenow="${g.progress}" aria-label="${escapeHtml(def.title)}: ${g.progress} dari ${def.target} ${escapeHtml(def.unit)}">
               <span style="width:${g.percent}%"></span>
             </div>
-            <div class="task-endgame-reward">Hadiah ${formatRp(def.rewardBaseRp)}${def.rewardRating > 0 ? ` · +${def.rewardRating}★` : ''}${def.rewardReputation > 0 ? ` · Rep +${def.rewardReputation}` : ''}</div>
+            <div class="task-endgame-reward">${def.costRp ? `Biaya ${formatRp(def.costRp)} · Tanda jasa proyek` : def.rewardBaseRp > 0 ? `Hadiah ${formatRp(def.rewardBaseRp)}` : 'Tanda jasa'}${def.rewardRating > 0 ? ` · +${def.rewardRating}★` : ''}${def.rewardReputation > 0 ? ` · Rep +${def.rewardReputation}` : ''}</div>
           </div>
           <div class="task-endgame-action">${action}</div>
         </div>`;

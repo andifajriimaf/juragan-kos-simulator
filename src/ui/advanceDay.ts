@@ -14,6 +14,7 @@ import {
   markSeasonalNewspaperSeen,
   renderSeasonalNewspaperHtml,
 } from '../story/socialLifeEvents.ts';
+import { tickEndgameService } from '../game/core/endgameService.ts';
 import { advanceDayClockAndStreak, settleSideBusinessAndOvernight } from './advanceDay/overnight.ts';
 import { settleTenDayBillingAndStaff } from './advanceDay/tenDayBilling.ts';
 import { settleTenantsAndRating } from './advanceDay/tenantRentDay.ts';
@@ -107,6 +108,8 @@ export function finishAdvanceDay(ctx: AdvanceDayCtx): void {
     ctx.monthlyBillSummaryHtml = `${renderSeasonalNewspaperHtml(newspaper)}${ctx.monthlyBillSummaryHtml}`;
   }
 
+  const serviceEvent = tickEndgameService(st);
+  if (serviceEvent) events.push(serviceEvent);
   host.syncAndSave();
   if (ctx.bankruptcyTriggered) {
     host.openBankruptcyModal(ctx.bankruptcyTriggered);

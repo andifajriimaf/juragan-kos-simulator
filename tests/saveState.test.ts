@@ -61,6 +61,7 @@ test('createInitialState menghormati preset difficulty dan membuat 3 kamar awal'
   const ketat = createInitialState('ketat');
 
   assert.equal(normal.saveVersion, CURRENT_SAVE_VERSION);
+  assert.equal(normal.player.name, 'Pria');
   assert.equal(normal.rooms.length, 3);
   assert.equal(normal.difficulty, 'normal');
   assert.equal(santai.difficulty, 'santai');
@@ -232,4 +233,17 @@ test('createDefaultUpgrades mencakup seluruh 14 upgrade global dan menghormati o
   assert.equal(testMode.wifi_pro, true);
   assert.equal(testMode.kolam_mewah, true);
   assert.equal(testMode.laundry_mewah, false);
+});
+
+test('phase 7 replayability fields survive loading a saved run', () => {
+  const storage = createMemoryStorage();
+  const state = createInitialState();
+  state.startScenario = { id: 'utang', seed: 42 };
+  state.runStats = { activeSeconds: 60, bestRating: 4, transactions: 10, trackingSinceDay: 1 };
+  state.monthlyCare = { month: 1, qualifyingDays: 4, lastDay: 4, badges: 0 };
+  storage.setItem(SAVE_KEY, JSON.stringify(state));
+  const loaded = loadState(storage);
+  assert.deepEqual(loaded?.startScenario, state.startScenario);
+  assert.deepEqual(loaded?.runStats, state.runStats);
+  assert.deepEqual(loaded?.monthlyCare, state.monthlyCare);
 });

@@ -10,6 +10,7 @@ import { TRAIT_LABELS } from './traits.ts';
 import { CHARACTER_ARCS } from './arcs.ts';
 import { CORE_LEVELS, EXPANSION_LEVELS } from './coreLevels.ts';
 import { withChapterRewardFloor } from '../game/core/chapterDifficulty.ts';
+import { countYardDecorAndPlants } from '../game/core/shopPurchaseProgress.ts';
 
 export interface StoryMission {
   id: string;
@@ -34,6 +35,9 @@ export interface SideStoryDef {
   title: string;
   triggerRoles?: string[]; // optional filter on archetypeLabel
   requiresCompleted?: string; // optional prerequisite side-story ID for multi-part story arcs!
+  requiresChoice?: 'A' | 'B';
+  /** C-29: minimal hari tinggal agar cerita pribadi penghuni lama terbuka (default 0). */
+  minDaysStayed?: number;
   intro: (tenantName: string, roomId: number) => string;
   optionA: {
     label: string;
@@ -77,6 +81,8 @@ export function ensureStoryProgress(state: GameState): StoryProgress {
   state.story.alumni ??= [];
   state.story.missionDoneLatch ??= [];
   state.story.claimedEndgameGoals ??= [];
+  state.story.recentDramaKinds ??= [];
+  state.story.tenantDecisionLog ??= [];
   return state.story;
 }
 
@@ -136,11 +142,10 @@ function addFacilityMissions(level: number, objective: string, lower: string, ou
   const decorMatch = objective.match(/(\d+)\s+dekor/i);
   const decorCount = decorMatch ? Number(decorMatch[1]) : lower.includes('dekor halaman') ? 1 : 0;
   if (decorCount > 0) {
-    const getDecor = (st: GameState) =>
-      Object.values(st.yardDecor ?? {}).filter(Boolean).length + (st.customPlants?.length ?? 0);
+    const getDecor = (st: GameState) => countYardDecorAndPlants(st);
     out.push({
       id: `l${level}_decor`,
-      label: `Pasang minimal ${decorCount} dekor/tanaman halaman (HP → Toko Online → Dekor & Cat)`,
+      label: `Beli/pasang minimal ${decorCount} dekor/tanaman halaman (HP → Toko Online / Pasar RT 04 → Dekor & Cat)`,
       progressText: (st) => `${Math.min(decorCount, getDecor(st))}/${decorCount}`,
       isDone: (st) => getDecor(st) >= decorCount,
     });
@@ -151,7 +156,7 @@ function addFacilityMissions(level: number, objective: string, lower: string, ou
       Boolean(st.bannerInstalled || (st.exteriorPaint && st.exteriorPaint !== 'default') || st.upgrades.fasad_mewah);
     out.push({
       id: `l${level}_facade`,
-      label: 'Rapikan fasad depan (pasang spanduk pagar / cat luar / Fasad Mewah di HP → Renovasi → Cat & Fasad)',
+      label: 'Rapikan fasad depan (pasang spanduk pagar / cat luar / Fasad Mewah di HP → Renovasi atau Pasar RT 04 → Cat & Fasad)',
       progressText: (st) => (isDone(st) ? '1/1' : '0/1'),
       isDone,
     });
@@ -611,12 +616,15 @@ export function getRivalStats(state: GameState) {
   const playerOccupied = state.rooms.filter((r) => r.tenant !== null).length;
   const activeChapter = getCurrentPlayerLevel(state);
   const kosMelatiActive = activeChapter >= ECONOMY_CONFIG.kosMelati.startChapter || state.day >= 4;
+  const reputation = Math.max(0, Math.min(100, state.reputation ?? 60));
+  const competing = state.day >= 8 && !state.story?.kosMelatiBought;
+  const strongPlayer = competing && state.rating >= 4 && playerOccupied >= 2;
   const rivalRating = Math.min(
     ECONOMY_CONFIG.kosMelati.ratingMax,
-    +(ECONOMY_CONFIG.kosMelati.ratingStart + Math.min(state.day, 22) * 0.045).toFixed(2)
+    +(ECONOMY_CONFIG.kosMelati.ratingStart + Math.min(state.day, 22) * 0.045 + (strongPlayer ? 0.15 : 0)).toFixed(2)
   );
-  const rivalOccupied = Math.min(6, 2 + Math.floor(state.day / 4));
-  const rivalRent = ECONOMY_CONFIG.kosMelati.baseCheapRent;
+  const rivalOccupied = Math.max(1, Math.min(6, 2 + Math.floor(state.day / 4) + (competing && reputation < 40 ? 1 : competing && reputation >= 80 ? -1 : 0)));
+  const rivalRent = Math.round(ECONOMY_CONFIG.kosMelati.baseCheapRent * (strongPlayer ? 0.95 : 1));
   const rivalScore = Math.round(rivalRating * 20 + rivalOccupied * 12);
   const playerScore = Math.round(
     state.rating * 20 +
@@ -936,24 +944,42 @@ export function pickNextNamedArcForChapter(state: GameState): NamedArcId | null 
  * Penghuni yang hilang dari kamar dicatat sebagai alumni.
  * Mengembalikan alumni baru (atau null).
  */
-export function syncAlumni(state: GameState): { name: string; roomId: number; day: number; archetype: string } | null {
+export function syncAlumni(state: GameState): import('../types').AlumniEntry | null {
   if (state.testMode) return null;
   const sp = ensureStoryProgress(state);
-  const roster = sp.tenantRoster!;
-  let newest: { name: string; roomId: number; day: number; archetype: string } | null = null;
+  const roster = (sp.tenantRoster ??= {});
+  const details = (sp.tenantRosterDetails ??= {});
+  const alumni = (sp.alumni ??= []);
+  let newest: import('../types').AlumniEntry | null = null;
   for (const room of state.rooms) {
     const key = String(room.id);
-    const current = room.tenant?.name ?? null;
+    const tenant = room.tenant;
     const prevRaw = roster[key] ?? null;
     const [prevName, prevArchetype] = prevRaw ? prevRaw.split('|') : [null, 'anak_kos'];
-    if (prevName && prevName !== current) {
-      const entry = { name: prevName, roomId: room.id, day: state.day, archetype: prevArchetype || 'anak_kos' };
-      sp.alumni!.push(entry);
-      if (sp.alumni!.length > 20) sp.alumni!.splice(0, sp.alumni!.length - 20);
-      newest = entry;
+    const previous = details[key];
+    const replaced = previous?.id && tenant?.id ? previous.id !== tenant.id : prevName !== tenant?.name;
+    if (prevName && replaced) {
+      if (previous && (previous.satisfaction < 60 || previous.relationship < 50)) {
+        const departed = (sp.departures ??= []);
+        departed.push({ name: prevName, roomId: room.id, day: state.day, reason: 'hubungan_rendah' });
+        if (departed.length > 200) departed.shift();
+      } else {
+        const entry: import('../types').AlumniEntry = {
+          name: prevName, roomId: room.id, day: state.day, archetype: prevArchetype || 'anak_kos',
+          relationship: previous?.relationship, reason: previous ? 'pindah_baik' : 'tidak_diketahui',
+        };
+        alumni.push(entry);
+        if (alumni.length > 200) alumni.shift();
+        newest = entry;
+      }
     }
-    if (room.tenant) roster[key] = `${room.tenant.name}|${room.tenant.archetype || 'anak_kos'}`;
-    else delete roster[key];
+    if (tenant) {
+      roster[key] = `${tenant.name}|${tenant.archetype || 'anak_kos'}`;
+      details[key] = { id: tenant.id, relationship: tenant.loyalty ?? 50, satisfaction: tenant.satisfaction ?? 80 };
+    } else {
+      delete roster[key];
+      delete details[key];
+    }
   }
   return newest;
 }

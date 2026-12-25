@@ -4,7 +4,9 @@
 
 import * as THREE from 'three';
 import { makeCanvasTexture } from '../kosUtils';
-import { makeRoofTexture, makeWoodTexture } from '../stylized';
+import { makeRoofTexture, makeWallTexture, makeWoodTexture } from '../stylized';
+import { buildKampungGateFrame } from './kampungGate';
+import { makeGateSignTexture } from './gateSignBoard';
 
 export interface GangGateOptions {
   /** Titik tengah gapura di dunia. */
@@ -72,7 +74,7 @@ export function makeGangGravelMaterial(): THREE.MeshStandardMaterial {
 
 /**
  * Bangun gapura gang kayu + papan arah + (opsional) lentera.
- * Geometri & material identik dengan gapura gang samping kos.
+ * Rangka, umpak batu, atap genteng, & bingkai identik dengan gapura gang samping kos.
  */
 export function buildGangGate(scene: THREE.Scene, opts: GangGateOptions): THREE.Group {
   const postMat = new THREE.MeshStandardMaterial({
@@ -83,52 +85,45 @@ export function buildGangGate(scene: THREE.Scene, opts: GangGateOptions): THREE.
   const beamMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     roughness: 0.82,
-    map: makeWoodTexture('#9a6337', '#6f4723'),
+    map: makeWoodTexture('#8a5a34', '#5e3c1e'),
   });
   const roofMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     roughness: 0.84,
     map: makeRoofTexture(),
   });
+  const darkWoodMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.88,
+    map: makeWoodTexture('#4c2d17', '#2f1a0b'),
+  });
+  const stoneMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.94,
+    map: makeWallTexture(),
+  });
   beamMat.userData.mutable = true;
   roofMat.userData.mutable = true;
 
-  const gate = new THREE.Group();
-  gate.position.set(opts.x, 0, opts.z);
-  if (opts.rotY) gate.rotation.y = opts.rotY;
-
-  addBox(gate, 0.22, 3.1, 0.22, -1.32, 1.55, 0, postMat, true, true);
-  addBox(gate, 0.22, 3.1, 0.22, 1.32, 1.55, 0, postMat, true, true);
-  addBox(gate, 3.1, 0.22, 0.26, 0, 3.05, 0, beamMat, true, true);
-  const slopeA = addBox(gate, 3.25, 0.09, 0.86, 0, 3.3, 0.36, roofMat, true, true);
-  slopeA.rotation.x = -0.3;
-  const slopeB = addBox(gate, 3.25, 0.09, 0.86, 0, 3.3, -0.36, roofMat, true, true);
-  slopeB.rotation.x = 0.3;
-  addBox(gate, 3.3, 0.12, 0.18, 0, 3.45, 0, roofMat, true, true);
-
-  const signTex = makeCanvasTexture(360, 140, (ctx, w, h) => {
-    const grad = ctx.createLinearGradient(0, 0, w, h);
-    grad.addColorStop(0, '#451a03');
-    grad.addColorStop(1, '#6b3410');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#f59e0b';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(6, 6, w - 12, h - 12);
-    ctx.fillStyle = '#fef3c7';
-    ctx.font = 'bold 34px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(opts.title, w / 2, 64);
-    ctx.fillStyle = '#fde68a';
-    ctx.font = 'bold 21px sans-serif';
-    ctx.fillText(opts.subtitle, w / 2, 108);
+  const gate = buildKampungGateFrame({
+    scene,
+    x: opts.x,
+    z: opts.z,
+    rotY: opts.rotY ?? 0,
+    span: 2.64,
+    materials: {
+      post: postMat,
+      beam: beamMat,
+      roof: roofMat,
+      darkWood: darkWoodMat,
+      stone: stoneMat,
+    },
+    sign: { offsetX: 0, z: 0.15, y: 3.15, width: 2.35, height: 0.72 },
   });
-  const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.65 });
-  addBox(gate, 2.35, 0.72, 0.12, 0, 2.35, 0.15, signMat, false, false);
-  addBox(gate, 2.55, 0.08, 0.16, 0, 2.75, 0.15, beamMat, false, false);
-  addBox(gate, 2.55, 0.08, 0.16, 0, 1.95, 0.15, beamMat, false, false);
-  addBox(gate, 0.08, 0.88, 0.16, -1.235, 2.35, 0.15, beamMat, false, false);
-  addBox(gate, 0.08, 0.88, 0.16, 1.235, 2.35, 0.15, beamMat, false, false);
+
+  const signTex = makeGateSignTexture(2.35, 0.72, { title: opts.title, subtitle: opts.subtitle });
+  const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.68 });
+  addBox(gate, 2.35, 0.72, 0.12, 0, 3.15, 0.15, signMat, false, false);
 
   if (opts.lamps !== false) {
     const bulbMat = new THREE.MeshStandardMaterial({
@@ -145,6 +140,5 @@ export function buildGangGate(scene: THREE.Scene, opts: GangGateOptions): THREE.
     }
   }
 
-  scene.add(gate);
   return gate;
 }

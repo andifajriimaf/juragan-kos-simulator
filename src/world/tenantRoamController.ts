@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import type { GameState, RoomState } from '../types';
-import type { AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
+import type { AnimatedFbxCharacter, CharacterGesture } from './QuaterniusCharacterLoader';
 import { computeSideDetour, findFreeBenchSeat, getYardBenchSeats, isBenchSeatTaken } from './tenantRoam.ts';
 import { LAUNDRY_LOT } from './laundryBounds.ts';
 import { getSkybridgeJunctionWaypoint, getStairwayUpWaypoints, isInStairwayCorridor } from './tenantWaypoints.ts';
+import { isReducedMotionActive } from '../ui/settings/motionPref.ts';
+import { clampFrontSidewalkZ, FRONT_SIDEWALK_LANE } from './walkArea.ts';
 
 export interface TenantRoamState {
   mode: 'hangout' | 'walking_to_room' | 'in_room_brief' | 'walking_out_gate' | 'away_outside' | 'returning_yard';
@@ -19,6 +21,8 @@ export interface TenantRoamState {
   totalStuckSec?: number;
   bestDist?: number;
   stuckCount?: number;
+  gestureCooldown?: number;
+  lastGesture?: CharacterGesture;
 }
 
 export interface TenantRoamRoomVisual {
@@ -99,6 +103,10 @@ export function updateTenantRoamStep(
     updateRoamWalking(host, rv, idx, rState, state, dt, rig, roam, pos);
   }
 
+  // Penghuni yang berjalan di trotoar depan tetap di jalurnya — tidak menembus pagar lahan.
+  if (pos.y < 1.2) {
+    pos.z = clampFrontSidewalkZ(pos.x, pos.z);
+  }
   // Keep ground-floor tenant feet flush on top of sidewalk (0.13), veranda tiles (0.145), and room floor (0.16)
   if (pos.y < 1.2 && roam.mode !== 'away_outside') {
     if (pos.z >= 6.02 && pos.y < 0.13) {
@@ -144,17 +152,48 @@ function updateRoamIdleMode(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx:
     rig.setSitting(atBenchSeat);
     roam.timer -= dt;
     if (roam.mode === 'hangout') {
-      let diff = roam.faceYaw - rig.group.rotation.y;
+      let targetYaw = roam.faceYaw;
+      // F6-15: saat santai dekat penghuni lain, sesekali saling hadap untuk interaksi kecil.
+      let socialPeer = false;
+      for (let o = 0; o < host.rooms.length; o++) {
+        if (o === idx) continue;
+        const other = host.rooms[o];
+        if (!other.tenantRig?.group.visible || other.tenantRoam?.mode !== 'hangout') continue;
+        if (Math.abs(other.tenantRig.group.position.y - pos.y) > 0.8) continue;
+        const ox = other.tenantRig.group.position.x;
+        const oz = other.tenantRig.group.position.z;
+        const d = Math.hypot(ox - pos.x, oz - pos.z);
+        if (d < 2.8 && d > 0.25) {
+          socialPeer = true;
+          if (!atBenchSeat) targetYaw = Math.atan2(ox - pos.x, oz - pos.z);
+          break;
+        }
+      }
+      let diff = targetYaw - rig.group.rotation.y;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       rig.group.rotation.y += diff * Math.min(1, dt * 4);
-      if (Math.random() < dt * 0.22) {
-        rig.playGesture?.(atBenchSeat ? 'nod' : Math.random() < 0.55 ? 'nod' : 'wave', 1.25);
+      roam.gestureCooldown = Math.max(0, (roam.gestureCooldown ?? 3.5) - dt);
+      if (roam.gestureCooldown === 0) {
+        roam.gestureCooldown = 5.5 + (idx % 3) * 0.6;
+        if (!isReducedMotionActive()) {
+          // F6-13: variasi gestur, hindari pengulangan.
+          const options: readonly CharacterGesture[] = atBenchSeat
+            ? ['nod', 'sip']
+            : socialPeer
+              ? ['wave', 'nod']
+              : ['nod', 'wave'];
+          const last = roam.lastGesture;
+          const pool = options.filter((g) => g !== last);
+          const pick = (pool.length > 0 ? pool : options)[(state.day + idx + Math.floor(state.timeOfDay * 2)) % (pool.length > 0 ? pool.length : options.length)];
+          roam.lastGesture = pick;
+          rig.playGesture?.(pick, 1.25);
+        }
       }
     }
     if (roam.timer <= 0) {
       const hNow = ((state.timeOfDay % 24) + 24) % 24;
-      const isNight = hNow >= 20.5 || hNow < 6.0 || rState?.tenant?.activity === 'sleeping';
+      const isNight = hNow >= 20.5 || hNow < 6.0 || rState?.tenant?.activity === 'sleeping' || (roam.mode === 'hangout' && (state.weather === 'rain' || state.weather === 'snow'));
       if (isNight) {
         if (roam.mode === 'in_room_brief') {
           rv.tenantRoam = undefined;
@@ -352,9 +391,16 @@ function moveRoamTowardWaypoint(host: TenantRoamHost, rv: TenantRoamRoomVisual, 
           const nearLiftShaft =
             host.elevatorGroup.visible && Math.abs(pos.x - 7.25) < 1.15 && (pos.z < -2.35 || wp.z < -2.35);
           const onStairsOrBalcony = isInStairwayCorridor(pos.x, pos.y, pos.z, wp.x, wp.y, wp.z) || nearLiftShaft;
-          const { dirX, dirZ } = onStairsOrBalcony
-            ? { dirX: dx / horiz, dirZ: dz / horiz }
-            : host.steerAroundActors(rig.group, pos, dx, dz, state, Boolean(roam.benchSeat));
+          let dirX: number;
+          let dirZ: number;
+          if (onStairsOrBalcony) {
+            dirX = dx / horiz;
+            dirZ = dz / horiz;
+          } else {
+            const steered = host.steerAroundActors(rig.group, pos, dx, dz, state, Boolean(roam.benchSeat));
+            dirX = steered.dirX;
+            dirZ = steered.dirZ;
+          }
           const horizStep = (horiz / dist3) * step;
           pos.x += dirX * horizStep;
           pos.z += dirZ * horizStep;
@@ -364,9 +410,14 @@ function moveRoamTowardWaypoint(host: TenantRoamHost, rv: TenantRoamRoomVisual, 
           }
           if (!onStairsOrBalcony) {
             host.resolveNpcColliderPushout(pos, state, Boolean(roam.benchSeat));
+            pos.z = clampFrontSidewalkZ(pos.x, pos.z);
           }
           const moved = Math.hypot(pos.x - prevX, pos.z - prevZ);
           const newDist3 = Math.hypot(wp.x - pos.x, wp.y - pos.y, wp.z - pos.z);
+          const onFrontSidewalk =
+            Math.abs(pos.x) > FRONT_SIDEWALK_LANE.gateHalfWidthX &&
+            pos.z >= FRONT_SIDEWALK_LANE.minZ &&
+            wp.z >= FRONT_SIDEWALK_LANE.minZ;
           if (roam.bestDist === undefined || newDist3 < roam.bestDist - 0.06) {
             roam.bestDist = newDist3;
             roam.stuckSec = 0;
@@ -388,6 +439,10 @@ function moveRoamTowardWaypoint(host: TenantRoamHost, rv: TenantRoamRoomVisual, 
                 roam.timer = 30 + Math.random() * 18;
                 rig.setWalking(false);
                 rig.setSitting(false);
+                return;
+              }
+              if (onFrontSidewalk) {
+                // Sedang di trotoar: jangan lompat ke waypoint halaman/lahan, lanjutkan saja di jalur trotoar.
                 return;
               }
               if (roam.wpIdx < roam.waypoints.length - 1) {
@@ -412,9 +467,19 @@ function moveRoamTowardWaypoint(host: TenantRoamHost, rv: TenantRoamRoomVisual, 
                   ? 1
                   : -1;
               host.npcAvoidTurn.set(rig.group, { sign: turnSign, expiresAt: performance.now() + 1800 });
-              if (roam.stuckCount >= 3 && roam.wpIdx < roam.waypoints.length - 1) {
+              if (!onFrontSidewalk && roam.stuckCount >= 3 && roam.wpIdx < roam.waypoints.length - 1) {
                 roam.wpIdx += 1;
                 roam.stuckCount = 0;
+              } else if (onFrontSidewalk) {
+                // Detour tetap di jalur trotoar: pindah lajur & maju searah tujuan, bukan ke tengah halaman.
+                const aheadDir = dx >= 0 ? 1 : -1;
+                const laneZ = pos.z > 6.95 ? 6.55 : 7.3;
+                const detour = { x: pos.x + aheadDir * 1.4, y: pos.y, z: laneZ };
+                if (roam.waypoints.length >= 10) {
+                  roam.waypoints[roam.wpIdx] = detour;
+                } else {
+                  roam.waypoints.splice(roam.wpIdx, 0, detour);
+                }
               } else if (pos.y < 1.8 && pos.z < -0.6 && pos.x > 3.6 && pos.x < 9.2) {
                 roam.waypoints.splice(roam.wpIdx, 0, { x: pos.x < 6.5 ? 2.8 : 11.4, y: 0.0, z: 0.65 });
               } else if (host.kolamMewahGroup.visible && pos.y < 1.8 && pos.x > 3.9 && pos.x < 11.0 && pos.z > -0.7 && pos.z < 4.0) {
@@ -490,6 +555,7 @@ function pushLaneWaypoints(
 }
 
 function pickYardSpotForRoam(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx: number, pos: THREE.Vector3, state: GameState): [number, number, number] {
+    const badWeather = state.weather === 'rain' || state.weather === 'snow';
     const spots: [number, number, number][] = [
       [2.4, 0.3, Math.PI * 0.35],
       [2.8, 3.85, -Math.PI * 0.65],
@@ -499,11 +565,17 @@ function pickYardSpotForRoam(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx
     ];
     if (rv.floor === 1) {
       spots.push([rv.centerX + 0.65, -1.85, 0]);
+      // F6-15: teras/koridor depan kamar sendiri (interaksi lebih variatif, tidak cuma tengah halaman).
+      spots.push([rv.centerX, -2.1, Math.PI]);
+      spots.push([rv.centerX + (idx % 2 === 0 ? -0.9 : 0.9), -1.35, idx % 2 === 0 ? Math.PI * 0.2 : -Math.PI * 0.2]);
+    } else {
+      // Lantai 2: balkon/koridor depan kamar.
+      spots.push([rv.centerX + (idx % 2 === 0 ? 0.7 : -0.7), -2.25, 0]);
     }
     if (state.upgrades.dispenser_bersama) {
       spots.push([4.85, -2.55, Math.PI * 0.5]);
     }
-    if (state.upgrades.lahan_baru) {
+    if (state.upgrades.lahan_baru && !badWeather) {
       spots.push(
         [12.4, 4.45, Math.PI * 0.75],
         [13.6, 2.25, Math.PI * 0.45],
@@ -514,6 +586,12 @@ function pickYardSpotForRoam(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx
         spots.push([LAUNDRY_LOT.centerX - 1.65, LAUNDRY_LOT.doorZ + 1.2, Math.PI]);
       }
       spots.push([17.55, 2.75, Math.PI / 2]);
+    } else if (state.upgrades.lahan_baru && badWeather) {
+      // Cuaca buruk: tetap bisa nongkrong di teras laundry/blok B yang terlindung, bukan area terbuka jauh.
+      spots.push([11.8, -0.35, Math.PI * 0.5]);
+      if (state.sideBusiness === 'laundry') {
+        spots.push([LAUNDRY_LOT.centerX - 1.25, LAUNDRY_LOT.doorZ + 0.9, Math.PI]);
+      }
     }
 
     const takenCoords: [number, number][] = [];

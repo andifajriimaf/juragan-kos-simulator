@@ -13,6 +13,9 @@ import {
   computeGoldHarvestChance,
   ensureLeftLotGarden,
   getGardenFertilizerStock,
+  getGardenDaysRemaining,
+  getGardenGrowthRatio,
+  getGardenGrowthStageLabel,
   getGardenSeedStock,
   getPlotUnlockCost,
   getPlotVisualStage,
@@ -211,6 +214,9 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
   } else if (plot.crop) {
     const spec = GARDEN_CROPS[plot.crop];
     const progressText = `${plot.growthDays}/${spec.growDays} hari tumbuh`;
+    const progressPct = Math.round(getGardenGrowthRatio(plot) * 100);
+    const daysLeft = getGardenDaysRemaining(plot);
+    const stageLabel = getGardenGrowthStageLabel(plot);
     const isRainWatered = st.weather === 'rain' && plot.wateredToday;
     const waterStatus = isRainWatered
       ? '🌧️ Tersiram Hujan — tanaman otomatis basah hari ini, tidak perlu disiram lagi!'
@@ -225,12 +231,21 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
     bodyHtml = `
       <div style="display:flex;flex-direction:column;gap:8px;">
         <div style="font-size:13px;color:#292524;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-          <span><b>${spec.name}</b> · ${progressText}</span>
+          <span><b>${spec.emoji} ${spec.name}</b> · ${progressText}</span>
           ${
             isRainWatered
               ? `<span style="padding:2px 7px;border-radius:999px;background:#dbeafe;color:#1d4ed8;font-size:11px;font-weight:700;">🌧️ Tersiram Hujan</span>`
               : ''
           }
+        </div>
+        <div class="garden-growth-block">
+          <div class="garden-growth-meta">
+            <span>Tahap: <b>${stageLabel}</b></span>
+            <span>${daysLeft > 0 ? `Sisa ±${daysLeft} hari` : 'Siap dipanen'}</span>
+          </div>
+          <div class="garden-growth-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progressPct}">
+            <div class="garden-growth-fill" style="width:${progressPct}%"></div>
+          </div>
         </div>
         <p style="margin:0;font-size:12.5px;color:${isRainWatered ? '#1d4ed8' : plot.wateredToday ? '#15803d' : '#b45309'};">
           ${waterStatus}

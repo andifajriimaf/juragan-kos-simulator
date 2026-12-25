@@ -8,6 +8,7 @@
 
 import type { GameState, InteractableInfo, RoomState } from '../../types.ts';
 import { isBuDewiOpenTime } from '../economy/businessHours.ts';
+import { getMarketShopNoticeLabel } from '../sideZone/marketHours.ts';
 import { roomAcNeedsRepair } from './roomAcState.ts';
 
 /** Jam malam untuk tombol "Tidur" di kasur (mulai 21.00 s/d 05.00). */
@@ -45,6 +46,12 @@ export function resolveInteractionLabel(info: InteractableInfo, state: GameState
     return room.lampBroken ? `Perbaiki Lampu Kamar ${room.id}` : `Sakelar Lampu Kamar ${room.id}`;
   }
 
+  if (info.kind === 'owner_room_entry') return 'Masuk Rumah';
+  if (info.kind === 'owner_room_exit') return 'Keluar Rumah';
+  if (info.kind === 'owner_room_bed') return 'Tidur';
+  if (info.kind === 'owner_room_desk') return 'Baca Buku Catatan Juragan';
+  if (info.kind === 'owner_room_switch') return 'Saklar Lampu Rumah';
+
   if (info.kind === 'bed_sleep' && room) {
     return isBedtimeHour(state.timeOfDay) ? `Tidur di Kasur Kamar ${room.id}` : `Kasur Kamar ${room.id}`;
   }
@@ -69,6 +76,11 @@ export function resolveInteractionLabel(info: InteractableInfo, state: GameState
     return isBuDewiOpenTime(state.timeOfDay)
       ? 'Beli di Warung Bu Dewi'
       : 'Warung Bu Dewi (buka 17.00)';
+  }
+
+  if (info.kind === 'market_shop_notice' && info.marketShop) {
+    // Papan di depan ruko Pasar RT 04: tampilkan status "Toko Belum Buka / Toko Sudah Tutup".
+    return getMarketShopNoticeLabel(info.marketShop, state.timeOfDay);
   }
 
   if (info.kind === 'ojol_courier') {

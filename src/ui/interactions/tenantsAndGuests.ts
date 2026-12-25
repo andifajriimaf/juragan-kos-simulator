@@ -11,9 +11,9 @@ export interface TenantsAndGuestsHost {
   currentState(): GameState;
   /** Hadapkan model calon penghuni ke arah pemain sebelum dialog. */
   faceProspectiveTowardPlayer(): void;
-  playPlayerGesture(gesture: 'wave' | 'shake', duration?: number): void;
+  playPlayerGesture(gesture: 'wave' | 'shake' | 'nod', duration?: number): void;
   playProspectGesture(gesture: 'wave', duration?: number): void;
-  playTenantGesture(roomIndex: number, gesture: 'shake' | 'wave', duration?: number): void;
+  playTenantGesture(roomIndex: number, gesture: 'shake' | 'wave' | 'nod', duration?: number): void;
   playNightGuestGesture(gesture: 'shake', duration?: number): void;
   spawnPlayerFeedback(kind: 'sparkle'): void;
   /** Tandai penghuni kamar ini sedang diajak bicara (menghadap pemain). */
@@ -36,15 +36,32 @@ export function performProspectiveInteraction(host: TenantsAndGuestsHost): void 
   host.openProspectiveModal();
 }
 
+const lastTenantGesture = new Map<number, 'wave' | 'nod' | 'shake'>();
+
+function pickTenantGesture(roomIndex: number, hasUnresolvedComplaint: boolean, mood: number): 'wave' | 'nod' | 'shake' {
+  const options: ('wave' | 'nod' | 'shake')[] = hasUnresolvedComplaint
+    ? ['shake', 'nod', 'shake']
+    : mood < 45
+      ? ['nod', 'wave', 'shake']
+      : mood > 80
+        ? ['wave', 'nod', 'wave']
+        : ['wave', 'nod'];
+  const last = lastTenantGesture.get(roomIndex);
+  const pool = options.filter((g) => g !== last);
+  const picked = (pool.length > 0 ? pool : options)[roomIndex % (pool.length > 0 ? pool.length : options.length)] ?? 'wave';
+  lastTenantGesture.set(roomIndex, picked);
+  return picked;
+}
+
 /** Anak kos di kamarnya: sapa lalu buka obrolan penghuni. */
 export function performTenantInteraction(host: TenantsAndGuestsHost, roomIndex: number): void {
   const room = host.currentState().rooms[roomIndex];
   if (!room || !room.tenant) return;
   sfx.playClick();
   host.setTalkingTenantRoom(roomIndex);
-  host.playPlayerGesture('wave', 1.0);
   const hasUnresolvedComplaint = Boolean(room.tenant.complaint && !room.tenant.complaint.resolved);
-  host.playTenantGesture(roomIndex, hasUnresolvedComplaint ? 'shake' : 'wave', 1.2);
+  host.playPlayerGesture(hasUnresolvedComplaint ? 'nod' : 'wave', 1.0);
+  host.playTenantGesture(roomIndex, pickTenantGesture(roomIndex, hasUnresolvedComplaint, room.tenant.satisfaction ?? 74), 1.2);
   host.openTenantModal(roomIndex);
 }
 
@@ -60,7 +77,7 @@ export function performNightGuestInteraction(host: TenantsAndGuestsHost): void {
   host.syncAndSave();
 }
 
-/** Kasur pemain: mulai urutan tidur (ganti hari). */
+/** Kasur: mulai urutan tidur (bila belum di rumah, Juragan jalan pulang dulu ke Rumah Juragan). */
 export function performBedSleepInteraction(host: TenantsAndGuestsHost): void {
   sfx.playClick();
   host.startSleepSequence();

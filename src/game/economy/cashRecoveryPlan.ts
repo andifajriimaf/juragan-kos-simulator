@@ -10,6 +10,7 @@ import {
   loanBalanceAfterBorrow,
 } from '../../data/economyConfig.ts';
 import { FURNITURE_CATALOG, formatRp, roomHasBed } from '../../data/data.ts';
+import { CASH_FORECAST_MAX_DAYS, forecastCashFlow } from './cashFlowForecast.ts';
 
 export interface EmergencyDailyRentOffer {
   roomIndex: number;
@@ -151,12 +152,25 @@ export interface CashRecoveryOption {
   recommended?: boolean;
 }
 
+export interface RecoveryPlanStep {
+  id: RecoveryActionId;
+  title: string;
+  /** Kas yang didapat dari langkah ini (Rp). */
+  cash: number;
+}
+
 export interface CashRecoveryPlan {
   active: boolean;
   /** Sisa hari masa kritis (null bila saldo tidak minus). */
   daysLeft: number | null;
   headline: string;
   options: CashRecoveryOption[];
+  /** A-5: kekurangan kas terhadap prediksi terendah 10 hari (0 bila prediksi aman). */
+  needCash: number;
+  /** A-5: urutan langkah paling ringan yang menutup kekurangan kas. */
+  steps: RecoveryPlanStep[];
+  /** A-5: ringkasan strategi yang disarankan (kosong bila tidak aktif). */
+  strategyNote: string;
 }
 
 function choresUsedToday(st: GameState, kind: 'daily' | 'advance'): boolean {
@@ -174,7 +188,15 @@ export function buildCashRecoveryPlan(st: GameState): CashRecoveryPlan {
   const inCritical = criticalStart != null;
   const active = inCritical || st.money < 0;
   if (!active) {
-    return { active: false, daysLeft: null, headline: '', options: [] };
+    return {
+      active: false,
+      daysLeft: null,
+      headline: '',
+      options: [],
+      needCash: 0,
+      steps: [],
+      strategyNote: '',
+    };
   }
   const daysLeft = inCritical
     ? Math.max(0, ECONOMY_CONFIG.debt.criticalDebtDays - (st.day - (criticalStart as number)))
@@ -252,13 +274,31 @@ export function buildCashRecoveryPlan(st: GameState): CashRecoveryPlan {
     },
   ];
 
+  // A-5: target kas = kekurangan terendah pada prediksi arus kas (maks 10 hari).
+  const forecast = forecastCashFlow(
+    st,
+    Math.min(CASH_FORECAST_MAX_DAYS, Math.max(1, daysLeft ?? CASH_FORECAST_MAX_DAYS))
+  );
+  const needCash = Math.max(0, Math.ceil(-forecast.lowestBalance));
+
   const urgent = daysLeft <= 3;
   let bestIdx = -1;
-  if (urgent) {
-    // Masa kritis tinggal ≤3 hari: prioritaskan kas terbesar agar tidak bangkrut.
+  if (urgent && needCash > 0) {
+    // Masa kritis: utamakan opsi non-pinjaman yang menutup kekurangan kas (paling ringan),
+    // kalau tidak ada, ambil kas terbesar agar tidak bangkrut.
     for (let i = 0; i < options.length; i++) {
-      if (!options[i].available) continue;
-      if (bestIdx < 0 || options[i].cash > options[bestIdx].cash) bestIdx = i;
+      const option = options[i];
+      if (!option.available || option.id === 'loan') continue;
+      if (option.cash >= needCash) {
+        bestIdx = i;
+        break;
+      }
+    }
+    if (bestIdx < 0) {
+      for (let i = 0; i < options.length; i++) {
+        if (!options[i].available) continue;
+        if (bestIdx < 0 || options[i].cash > options[bestIdx].cash) bestIdx = i;
+      }
     }
   } else {
     // Normal: utamakan langkah ringan (sewa harian → bayar di muka → jual → pinjam).
@@ -266,11 +306,44 @@ export function buildCashRecoveryPlan(st: GameState): CashRecoveryPlan {
   }
   if (bestIdx >= 0) options[bestIdx].recommended = true;
 
+  // A-5: susun langkah (urut paling ringan) sampai kas menutup kekurangan.
+  const steps: RecoveryPlanStep[] = [];
+  let accumulated = 0;
+  for (const option of options) {
+    if (accumulated >= needCash) break;
+    if (!option.available || option.cash <= 0) continue;
+    steps.push({ id: option.id, title: option.title, cash: option.cash });
+    accumulated += option.cash;
+  }
+  let strategyNote: string;
+  if (needCash <= 0) {
+    strategyNote = `Prediksi arus kas ${forecast.days} hari tetap aman — belum perlu langkah darurat; pantau terus saldo.`;
+  } else if (steps.length === 0) {
+    strategyNote = `Belum ada langkah tersedia untuk menutup kekurangan ${formatRp(needCash)} — tunda belanja dulu.`;
+  } else {
+    const orderedSteps = steps
+      .map((step, index) => `${index + 1}) ${step.title} (+${formatRp(step.cash)})`)
+      .join(' → ');
+    strategyNote = `Langkah disarankan: ${orderedSteps} — target kas ${formatRp(needCash)}${
+      accumulated < needCash
+        ? ` (masih kurang ${formatRp(needCash - accumulated)})`
+        : ''
+    }.`;
+  }
+
   const saldoText = st.money < 0 ? `Saldo minus ${formatRp(st.money)}` : 'Saldo aman';
   const headline =
     daysLeft > 0
       ? `${saldoText} · masa kritis tinggal ${daysLeft} hari. ${urgent ? 'Ambil langkah kas terbesar sekarang!' : 'Pilih satu langkah realistis di bawah.'}`
       : `${saldoText} · masa kritis habis!`;
 
-  return { active: true, daysLeft, headline, options };
+  return {
+    active: true,
+    daysLeft,
+    headline,
+    options,
+    needCash,
+    steps,
+    strategyNote,
+  };
 }

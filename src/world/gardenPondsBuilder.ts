@@ -1122,6 +1122,9 @@ function buildGardenButterflies(host: GardenPondsHost): void {
     [-5.5, 3.2, 0xfacc15, 0x1e293b, 0.4],
     [-3.2, 3.2, 0xf472b6, 0xfdf2f8, 2.4],
     [4.5, 3.2, 0x38bdf8, 0x0f172a, 4.6],
+    // Dua tambahan: muncul saat taman makin rimbun & kos makin hidup (lihat kosLiveliness).
+    [-1.4, 3.4, 0xa3e635, 0x0f172a, 1.2],
+    [-7.3, 3.3, 0xfb923c, 0x1e293b, 3.5],
   ];
   const bodyGeo = new THREE.CapsuleGeometry(0.008, 0.03, 4, 6);
   const wingGeo = new THREE.CircleGeometry(0.05, 6);

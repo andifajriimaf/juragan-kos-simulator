@@ -1,0 +1,173 @@
+import { checkPhase8bPhone } from './phase8b-phone-checks.mjs';
+import '../src/ui/phone/hub.css';
+import '../src/style.css';
+import { JuraganPhoneUI } from '../src/ui/phone/JuraganPhoneUI.ts';
+import '../src/ui/settings/accessibility.css';
+import { createInitialState } from '../src/game/save/saveState.ts';
+import { initCapacitorLifecycle } from '../src/native/capacitorLifecycle.ts';
+
+const required = 'wa calendar billing rooms tugas peta bank laporan cuaca shop renovasi staf rival usaha panduan theme notices'.split(' ');
+const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+function check(value, message) {
+  if (!value) throw new Error(message);
+}
+
+window.testPhone = async (large, expectedWidth, expectedHeight) => {
+  // Fixture langsung di gameplay, tanpa skrip boot yang biasanya menutup intro.
+  document.getElementById('intro-overlay')?.remove();
+  document.getElementById('start-overlay')?.classList.add('hidden');
+  document.body.classList.toggle('text-scale-besar', large);
+  const st = createInitialState('normal');
+  st.whatsappMessages = [{ id: 'qa', senderName: 'Pak RT Hendra', senderRole: 'Pak RT',
+    roomId: 101, roomIndex: 0, day: 1, text: 'Uji navigasi pesan', timeLabel: '07.30', avatarUrl: '' }];
+  let closed = 0;
+  const phone = new JuraganPhoneUI({ onMarkWaRead() {}, onClose() { closed++; } });
+  const body = document.getElementById('phone-screen-body');
+  let back;
+  const lifecycle = await initCapacitorLifecycle({
+    dialogueVisible: false, modalOpen: false,
+    get phoneVisible() { return phone.visible; },
+    closePhone: () => phone.navigateBack(),
+    openExitConfirmModal: () => { throw new Error('Back keluar dari game'); },
+  }, {
+    forceActive: true,
+    bridge: {
+      async lockLandscape() {},
+      async addAppStateChangeListener() { return { remove() {} }; },
+      async addBackButtonListener(callback) {
+        back = callback;
+        return { remove() { back = null; } };
+      },
+    },
+  });
+  try {
+    phone.open(st);
+    await document.fonts.ready;
+    await frame();
+    check(innerWidth === expectedWidth && innerHeight === expectedHeight, 'Ukuran viewport berbeda');
+    const scale = getComputedStyle(document.body).getPropertyValue('--ui-text-scale');
+    check(Number(scale) === (large ? 1.15 : 1), 'Skala teks tidak diterapkan');
+    const buttons = [...body.querySelectorAll('.phone-app-icon[data-app], .hp-tools [data-app]')];
+    const ids = new Set(buttons.map(b => b.dataset.app));
+    for (const id of required) check(ids.has(id), 'Aplikasi hilang: ' + id);
+    for (const label of body.querySelectorAll('.phone-app-label')) {
+      check(label.clientWidth && label.scrollWidth <= label.clientWidth + 1 && label.scrollHeight <= label.clientHeight + 1, 'Label terpotong: ' + label.innerText);
+    }
+    for (const id of ids) {
+      const button = body.querySelector(`.phone-app-icon[data-app="${id}"], .hp-tools [data-app="${id}"]`);
+      check(button?.offsetWidth && button.offsetHeight, 'Ikon tersembunyi: ' + id);
+      button.scrollIntoView({ block: 'center', behavior: 'instant' });
+      await frame();
+      const rect = button.getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+      check(hit && button.contains(hit), 'Ikon terhalang: ' + id);
+      hit.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      await frame();
+      check(phone.activeTab === id && !body.querySelector('.phone-app-grid') &&
+        body.innerText.trim().length >= 10, 'Layar gagal dibuka: ' + id);
+      document.getElementById('phone-nav-back').click();
+      check(phone.visible && phone.activeTab === 'home', 'Gagal kembali: ' + id);
+    }
+    // Phase 8A: prioritas beranda, refresh dan kembali ke layar tanpa kehilangan filter.
+    const appOrder = [...body.querySelectorAll('.phone-app-icon[data-app]')].map(el => el.dataset.app);
+    check(appOrder.slice(0,4).join(',') === 'wa,billing,rooms,tugas', 'Aplikasi utama tidak berada di depan');
+    body.querySelector('.phone-app-icon[data-app="rooms"]').click();
+    const search = body.querySelector('[data-hp-filter="room"]');
+    check(search, 'Pencarian kamar hilang');
+    search.value = 'tidak-ada-kamar';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    search.focus();
+    search.setSelectionRange(2, 6);
+    phone.refresh(st);
+    const refreshed = body.querySelector('[data-hp-filter="room"]');
+    check(refreshed.value === search.value && document.activeElement === refreshed &&
+      refreshed.selectionStart === 2 && refreshed.selectionEnd === 6, 'Fokus atau filter hilang saat refresh');
+    check([...body.querySelectorAll('[data-room-card]')].every(el => el.hidden), 'Filter kamar tidak diterapkan ulang');
+    document.getElementById('phone-home-bar').click();
+    body.querySelector('.phone-app-icon[data-app="rooms"]').click();
+    check(body.querySelector('[data-hp-filter="room"]').value === search.value, 'Filter hilang saat kembali ke kamar');
+    document.getElementById('phone-home-bar').click();
+    body.querySelector('.phone-app-icon[data-app="tugas"]').click();
+    const story = body.querySelector('[data-phone-section="story"]');
+    story.open = true;
+    phone.refresh(st);
+    check(body.querySelector('[data-phone-section="story"]').open, 'Bagian cerita menutup saat refresh');
+    document.getElementById('phone-home-bar').click();
+    body.querySelector('.phone-app-icon[data-app="tugas"]').click();
+    check(body.querySelector('[data-phone-section="story"]').open, 'Bagian cerita menutup saat kembali');
+    document.getElementById('phone-home-bar').click();
+    // Phase 8C: pencarian chat, pencarian dan pengurutan mutasi.
+    body.querySelector('.phone-app-icon[data-app="wa"]').click();
+    const waSearch = body.querySelector('[data-hp-filter="waquery"]');
+    waSearch.value = 'Hendra navigasi';
+    waSearch.dispatchEvent(new Event('input', { bubbles: true }));
+    check([...body.querySelectorAll('[data-wa-search]')].some(el => !el.hidden), 'Cari WA gagal menemukan chat');
+    waSearch.value = 'tidak-ada-pesan';
+    waSearch.dispatchEvent(new Event('input', { bubbles: true }));
+    check([...body.querySelectorAll('[data-wa-search]')].every(el => el.hidden) &&
+      !body.querySelector('[data-hp-empty]').hidden, 'Cari WA tidak menyaring chat');
+    document.getElementById('phone-home-bar').click();
+    st.bankHistory = [
+      { id: 'c1', day: 1, title: 'Sewa uji', amount: 500000, category: 'sewa' },
+      { id: 'c2', day: 1, title: 'Belanja uji', amount: -10000, category: 'belanja' },
+    ];
+    body.querySelector('.phone-app-icon[data-app="bank"]').click();
+    body.querySelector('[data-bank-tab="mutasi"]').click();
+    const sort = body.querySelector('[data-hp-filter="txsort"]');
+    sort.value = 'amount';
+    sort.dispatchEvent(new Event('change', { bubbles: true }));
+    check(body.querySelector('[data-flow]').dataset.txAmount === '500000', 'Urutkan mutasi gagal');
+    const txSearch = body.querySelector('[data-hp-filter="txquery"]');
+    txSearch.value = 'belanja uji';
+    txSearch.dispatchEvent(new Event('input', { bubbles: true }));
+    check([...body.querySelectorAll('[data-flow]')].filter(el => !el.hidden).length === 1 &&
+      !body.querySelector('[data-flow="out"]').hidden, 'Cari mutasi gagal');
+    document.getElementById('phone-home-bar').click();
+    // Modal panjang harus menggulir isi, dengan tombol tutup tetap terlihat.
+    if (expectedHeight <= 520) {
+      const backdrop = document.getElementById('modal-backdrop');
+      const modalBody = document.getElementById('modal-body');
+      const modalClose = document.getElementById('modal-close');
+      modalBody.innerHTML = Array.from({length: 30}, (_, i) => `<p>Baris pengaturan ${i + 1}</p>`).join('');
+      backdrop.classList.remove('hidden');
+      await frame();
+      // uiPopIn starts at scale(.96); measure the usable modal after its 200ms entry animation.
+      // A bounding rect during the transition is not the physical CSS touch target.
+      const modalBox = document.getElementById('modal-box');
+      await Promise.all(modalBox.getAnimations().map(animation => animation.finished.catch(() => {})));
+      await frame();
+      const closeRect = modalClose.getBoundingClientRect();
+      check(closeRect.height >= 44 && closeRect.top >= 0 && closeRect.bottom <= expectedHeight,
+        `Tombol tutup modal terpotong atau terlalu kecil: height=${closeRect.height.toFixed(2)}, top=${closeRect.top.toFixed(2)}, bottom=${closeRect.bottom.toFixed(2)}, viewport=${expectedHeight}`);
+      check(modalBody.scrollHeight > modalBody.clientHeight, 'Modal panjang tidak dapat digulir');
+      modalBody.scrollTop = modalBody.scrollHeight;
+      check(modalBody.scrollTop > 0, 'Isi modal tidak dapat digulir');
+      backdrop.classList.add('hidden');
+      modalBody.replaceChildren();
+    }
+    for (const tab of ['tema_kos', 'keuangan']) {
+      phone.open(st, tab);
+      check(body.innerText.trim().length >= 10 && !body.querySelector('.phone-app-grid'), 'Tab kosong: ' + tab);
+      document.getElementById('phone-home-bar').click();
+    }
+    await checkPhase8bPhone(phone, st, body, check);
+    body.querySelector('.phone-app-icon[data-app="wa"]').click();
+    body.querySelector('[data-mid]').click();
+    check(body.querySelector('#wa-thread-scroll'), 'Percakapan WA tidak terbuka');
+    back();
+    check(body.querySelector('[data-mid]') && !phone.activeWaMsgId, 'Back WA gagal');
+    back();
+    check(phone.activeTab === 'home' && phone.visible, 'Back beranda gagal');
+    back();
+    // close() memanggil onClose seketika, tapi overlay HP baru disembunyikan setelah animasi
+    // tutup 140 ms selesai — tunggu sampai hilang, lalu pastikan onClose terjadi tepat sekali.
+    const closeDeadline = performance.now() + 1000;
+    while (phone.visible && performance.now() < closeDeadline) await frame();
+    await frame();
+    check(!phone.visible && closed === 1, 'HP tidak tertutup tepat sekali');
+    return { count: ids.size };
+  } finally {
+    await lifecycle.dispose();
+    phone.dispose();
+  }
+};

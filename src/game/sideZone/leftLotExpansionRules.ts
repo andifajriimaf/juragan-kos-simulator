@@ -55,7 +55,7 @@ export const EXPANSION_PLOT_SPECS: Readonly<Record<LeftLotExpansionPlotId, Expan
     baseHarvestPrice: 150_000,
     warungPortions: 8,
     harvestLabel: 'Hasil Full Lahan Tanah',
-    description: 'Lahan tanah perkebunan luas terbuka penuh bedeng subur di sisi kanan — panen raya tiap 2 hari!',
+    description: 'Lahan tanah perkebunan luas terbuka penuh bedeng subur di seberang jalan — panen raya tiap 2 hari!',
   },
   fruit_orchard: {
     id: 'fruit_orchard',
@@ -120,6 +120,15 @@ export const ACTIVE_EXPANSION_PLOT_IDS: readonly LeftLotExpansionPlotId[] = [
   'extra_veggie',
 ];
 
+/** Petak utama lahan ekspansi tunggal di Kebun & Danau (lahan lebar di seberang jalan). */
+export const MAIN_EXPANSION_PLOT_ID: LeftLotExpansionPlotId = 'extra_veggie';
+
+/**
+ * Status penjualan lahan ekspansi tunggal: untuk sementara belum dibuka untuk dijual
+ * (disiapkan untuk pembaruan berikutnya). Ubah ke `true` saat penjualannya dibuka.
+ */
+export const EXPANSION_SALE_OPEN: boolean = false;
+
 export interface ArtisanProductSpec {
   readonly id: ArtisanProductId;
   readonly name: string;
@@ -155,6 +164,10 @@ export interface ExpansionUnlockResult {
   readonly reason?: string;
   readonly costPaid?: number;
   readonly spec?: ExpansionPlotSpec;
+}
+
+export interface ExpansionLandUpgradeResult extends ExpansionUnlockResult {
+  readonly newLevel?: number;
 }
 
 export interface ExpansionHarvestResult {
@@ -244,6 +257,129 @@ export const EXPANSION_BAG_ITEM_SPECS: Readonly<Record<ExpansionBagItemId, Expan
   },
 };
 
+export const EXPANSION_LAND_MAX_LEVEL = 3;
+
+export interface ExpansionLandLevelSpec {
+  readonly level: number;
+  readonly name: string;
+  /** Kedalaman lahan ke belakang (meter) dihitung dari tepi depan dekat jalan. */
+  readonly depthMeters: number;
+  /** Jumlah bedeng panjang di lahan pada tingkat ini. */
+  readonly bedRows: number;
+  /** Harga upgrade untuk mencapai tingkat ini (0 untuk tingkat dasar). */
+  readonly upgradeCost: number;
+  /** Pengali hasil panen lahan utama pada tingkat ini. */
+  readonly yieldMultiplier: number;
+}
+
+/** Tingkat perluasan lahan utama: makin tinggi makin panjang ke belakang & makin luas. */
+export const EXPANSION_LAND_LEVELS: readonly ExpansionLandLevelSpec[] = [
+  { level: 1, name: 'Lahan Dasar', depthMeters: 3.4, bedRows: 3, upgradeCost: 0, yieldMultiplier: 1 },
+  { level: 2, name: 'Lahan Luas', depthMeters: 5.4, bedRows: 5, upgradeCost: 1_800_000, yieldMultiplier: 1.5 },
+  { level: 3, name: 'Lahan Raya', depthMeters: 7.4, bedRows: 7, upgradeCost: 2_800_000, yieldMultiplier: 2 },
+];
+
+/** Ambil tingkat luas lahan utama dari state petak (default 1, aman untuk save lama). */
+export function getExpansionLandLevel(plot?: LeftLotExpansionPlotState | null): number {
+  const raw = plot?.landLevel;
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return 1;
+  return Math.min(EXPANSION_LAND_MAX_LEVEL, Math.max(1, Math.floor(raw)));
+}
+
+export function getExpansionLandLevelSpec(level: number): ExpansionLandLevelSpec {
+  const safeLevel = Number.isFinite(level)
+    ? Math.min(EXPANSION_LAND_MAX_LEVEL, Math.max(1, Math.floor(level)))
+    : 1;
+  return EXPANSION_LAND_LEVELS[safeLevel - 1];
+}
+
+/** Pengali hasil panen lahan utama sesuai tingkat luasnya (petak lain selalu 1×). */
+export function getExpansionLandYieldMultiplier(
+  state: GameState,
+  plotId: LeftLotExpansionPlotId
+): number {
+  if (plotId !== MAIN_EXPANSION_PLOT_ID) return 1;
+  const level = getExpansionLandLevel(state.leftLotExpansion?.plots?.[plotId]);
+  return getExpansionLandLevelSpec(level).yieldMultiplier;
+}
+
+/** Harga satuan hasil panen langsung / setor Kotak Kirim dari petak ekspansi. */
+export function getExpansionHarvestUnitPrice(
+  state: GameState,
+  plotId: LeftLotExpansionPlotId
+): number {
+  const spec = EXPANSION_PLOT_SPECS[plotId];
+  if (!spec) return 0;
+  if (plotId === 'fish_smokehouse') {
+    return spec.baseHarvestPrice * PROCESSED_SHIPPING_MULTIPLIER;
+  }
+  return Math.round(spec.baseHarvestPrice * getExpansionLandYieldMultiplier(state, plotId));
+}
+
+/** Harga satuan item hasil ekspansi di Tas saat disetor ke Kotak Kirim. */
+export function getExpansionBagUnitPrice(
+  state: GameState,
+  itemId: ExpansionBagItemId
+): number {
+  const spec = EXPANSION_BAG_ITEM_SPECS[itemId];
+  if (!spec) return 0;
+  if (itemId === MAIN_EXPANSION_PLOT_ID) {
+    return Math.round(
+      spec.shippingBasePrice * getExpansionLandYieldMultiplier(state, MAIN_EXPANSION_PLOT_ID)
+    );
+  }
+  return spec.shippingBasePrice;
+}
+
+/** Apakah lahan utama masih bisa diperluas ke belakang lagi? */
+export function canUpgradeExpansionLand(
+  state: GameState,
+  plotId: LeftLotExpansionPlotId = MAIN_EXPANSION_PLOT_ID
+): ExpansionCheckResult {
+  if (!isValidExpansionPlotId(plotId) || plotId !== MAIN_EXPANSION_PLOT_ID) {
+    return { ok: false, reason: 'Lahan ini tidak bisa diperluas ke belakang.' };
+  }
+  const exp = ensureLeftLotExpansion(state);
+  const plot = exp.plots[plotId];
+  if (!plot.unlocked) {
+    return { ok: false, reason: 'Beli lahan ini dulu sebelum memperluasnya ke belakang.' };
+  }
+  const level = getExpansionLandLevel(plot);
+  if (level >= EXPANSION_LAND_MAX_LEVEL) {
+    return { ok: false, reason: 'Lahan sudah paling luas (Lv.3).' };
+  }
+  if (state.testMode) return { ok: true };
+  const nextSpec = getExpansionLandLevelSpec(level + 1);
+  if (state.money < nextSpec.upgradeCost) {
+    return {
+      ok: false,
+      reason: `Saldo kurang (butuh Rp ${nextSpec.upgradeCost.toLocaleString('id-ID')}).`,
+    };
+  }
+  return { ok: true };
+}
+
+/** Perluas lahan utama ke belakang satu tingkat (lebih dalam, lebih banyak bedeng, hasil naik). */
+export function upgradeExpansionLand(
+  state: GameState,
+  plotId: LeftLotExpansionPlotId = MAIN_EXPANSION_PLOT_ID
+): ExpansionLandUpgradeResult {
+  const check = canUpgradeExpansionLand(state, plotId);
+  if (!check.ok) {
+    return { ok: false, reason: check.reason };
+  }
+  const exp = ensureLeftLotExpansion(state);
+  const plot = exp.plots[plotId];
+  const nextLevel = getExpansionLandLevel(plot) + 1;
+  const nextSpec = getExpansionLandLevelSpec(nextLevel);
+  const cost = state.testMode ? 0 : nextSpec.upgradeCost;
+  if (cost > 0) {
+    state.money -= cost;
+  }
+  plot.landLevel = nextLevel;
+  return { ok: true, costPaid: cost, newLevel: nextLevel, spec: EXPANSION_PLOT_SPECS[plotId] };
+}
+
 function sanitizeExpansionBagStock(raw: unknown): Partial<Record<ExpansionBagItemId, number>> {
   const clean: Partial<Record<ExpansionBagItemId, number>> = {};
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return clean;
@@ -264,6 +400,7 @@ function makeDefaultPlotState(): LeftLotExpansionPlotState {
     growthProgress: 0,
     readyBatches: 0,
     totalHarvested: 0,
+    landLevel: 1,
   };
 }
 
@@ -310,6 +447,14 @@ export function ensureLeftLotExpansion(state: GameState): LeftLotExpansionState 
           : 0;
       p.totalHarvested =
         Number.isFinite(p.totalHarvested) && p.totalHarvested >= 0 ? Math.floor(p.totalHarvested) : 0;
+      const rawLandLevel = p.landLevel;
+      p.landLevel =
+        typeof rawLandLevel === 'number' && Number.isFinite(rawLandLevel) && rawLandLevel >= 1
+          ? Math.min(EXPANSION_LAND_MAX_LEVEL, Math.floor(rawLandLevel))
+          : 1;
+      if (!p.unlocked) {
+        p.landLevel = 1;
+      }
     }
   }
   // Migrasi aman save lama yang dulu membuka fruit_orchard / fish_smokehouse -> buka petak besar aktif tanpa menghapus batch lama
@@ -318,6 +463,10 @@ export function ensureLeftLotExpansion(state: GameState): LeftLotExpansionState 
   }
   if (exp.plots.fish_smokehouse.unlocked && !exp.plots.greenhouse.unlocked) {
     exp.plots.greenhouse.unlocked = true;
+  }
+  // Lahan ekspansi kini 1 petak lebar: save lama yang hanya membuka Rumah Kaca ikut membuka lahan utama.
+  if (exp.plots.greenhouse.unlocked && !exp.plots.extra_veggie.unlocked) {
+    exp.plots.extra_veggie.unlocked = true;
   }
   if (!Number.isFinite(exp.lastAdvancedDay)) exp.lastAdvancedDay = state.day;
   if (!Number.isFinite(exp.totalProcessedShipped) || exp.totalProcessedShipped < 0) {
@@ -395,14 +544,15 @@ export function consumeExpansionHarvestFromBag(
   } else {
     delete exp.harvestStock[itemId];
   }
-  depositToShippingBin(state, spec.source, spec.shippingItemId, spec.name, spec.shippingBasePrice, qty);
+  const unitPrice = getExpansionBagUnitPrice(state, itemId);
+  depositToShippingBin(state, spec.source, spec.shippingItemId, spec.name, unitPrice, qty);
   if (spec.isProcessed) {
     exp.totalProcessedShipped += qty;
   }
   return {
     ok: true,
     batchesHarvested: qty,
-    shippedValue: spec.shippingBasePrice * qty,
+    shippedValue: unitPrice * qty,
   };
 }
 
@@ -490,6 +640,7 @@ export function unlockExpansionPlot(
   exp.plots[plotId].unlocked = true;
   exp.plots[plotId].growthProgress = 0;
   exp.plots[plotId].readyBatches = 0;
+  exp.plots[plotId].landLevel = 1;
   return { ok: true, costPaid: cost, spec };
 }
 
@@ -576,8 +727,10 @@ export function harvestExpansionPlot(
     ensureLeftLotGarden(state).totalHarvested += qty;
   }
 
+  const landMultiplier = getExpansionLandYieldMultiplier(state, plotId);
+
   if (mode === 'sell_quick') {
-    const earned = spec.baseHarvestPrice * qty;
+    const earned = Math.round(spec.baseHarvestPrice * landMultiplier) * qty;
     state.money += earned;
     state.totalEarned += earned;
     return { ok: true, batchesHarvested: qty, earned };
@@ -594,7 +747,7 @@ export function harvestExpansionPlot(
   const isProcessed = plotId === 'fish_smokehouse';
   const unitPrice = isProcessed
     ? spec.baseHarvestPrice * PROCESSED_SHIPPING_MULTIPLIER
-    : spec.baseHarvestPrice;
+    : Math.round(spec.baseHarvestPrice * landMultiplier);
   const label = isProcessed ? ARTISAN_PRODUCTS.ikan_asap.name : spec.harvestLabel;
   depositToShippingBin(
     state,

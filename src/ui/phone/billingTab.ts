@@ -11,25 +11,16 @@ import {
   getContractPeriodShort,
   normalizeRentTo10Day,
 } from '../../game/economy/rentContracts.ts';
+import { getEligibleRentReminderIndices } from '../../game/core/quickActions.ts';
 import { escapeHtml } from '../html.ts';
+import { renderUiState } from '../uiStates.ts';
 
 export type BillingBlockFilter = 'A' | 'B' | 'all';
 
 /** Indeks kamar yang eligible menerima pengingat/tagihan sewa saat ini. */
 export function getEligibleBillingReminderIndices(st: GameState): number[] {
-  const result: number[] = [];
-  st.rooms.forEach((r, idx) => {
-    const t = r.tenant;
-    if (!t) return;
-    const billDay = t.nextBillDay ?? st.day;
-    const remain = Math.max(0, billDay - st.day);
-    const reminderSent = t.rentStatus === 'paid' && t.lastScheduleReminderBillDay === billDay;
-    const reminderTooEarly = t.rentStatus === 'paid' && remain > 2;
-    if (!reminderSent && !reminderTooEarly) {
-      result.push(idx);
-    }
-  });
-  return result;
+  // Logika tunggal ada di modul murni `quickActions` (dipakai juga oleh Aksi Cepat D-36).
+  return getEligibleRentReminderIndices(st);
 }
 
 function getRoomBlock(room: GameState['rooms'][number]): 'A' | 'B' {
@@ -219,7 +210,12 @@ export function renderBillingTab(st: GameState, selectedBlock?: BillingBlockFilt
         </div>
         ${remindAllHtml}
         ${blockTabsHtml}
-        ${rowsHtml || `<div class="phone-empty">${emptyMsg}</div>`}
+        ${rowsHtml || renderUiState('empty', emptyMsg, {
+          hint: occupied.length === 0
+            ? 'Terima calon penghuni dulu lewat wawancara di gerbang.'
+            : `Tidak ada penghuni di Blok ${activeBlock} untuk ditagih sekarang.`,
+          extraClass: 'phone-empty',
+        })}
       </div>
     `;
 }

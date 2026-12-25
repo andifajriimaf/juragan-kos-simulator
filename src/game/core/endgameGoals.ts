@@ -26,6 +26,7 @@ export interface EndgameGoalDef {
   readonly target: number;
   readonly unit: string;
   readonly rewardBaseRp: number;
+  readonly costRp?: number;
   readonly rewardRating: number;
   readonly rewardReputation: number;
   readonly progress: (state: GameState) => number;
@@ -188,6 +189,84 @@ export const ENDGAME_GOALS: readonly EndgameGoalDef[] = [
     rewardReputation: 15,
     progress: laundryServed,
   },
+  // ── B-20: target pencapaian jangka panjang setelah level maksimal ──
+  {
+    id: 'legend_income_500',
+    phase: 'post_max',
+    icon: '💎',
+    title: 'Omset Rp 500 juta',
+    desc: 'Bawa kos legendaris ini menembus omset setengah miliar rupiah.',
+    target: 500,
+    unit: 'juta',
+    rewardBaseRp: 8_000_000,
+    rewardRating: 0.2,
+    rewardReputation: 20,
+    progress: (st) => Math.floor((st.totalEarned ?? 0) / 1_000_000),
+  },
+  {
+    id: 'legend_tenants_100',
+    phase: 'post_max',
+    icon: '🎓',
+    title: 'Layani 100 penghuni',
+    desc: 'Seratus anak kos sudah pernah menempati kamar kos legendaris ini.',
+    target: 100,
+    unit: 'penghuni',
+    rewardBaseRp: 5_000_000,
+    rewardRating: 0.1,
+    rewardReputation: 15,
+    progress: (st) => Math.max(0, Math.floor(st.tenantsServed ?? 0)),
+  },
+  {
+    id: 'legend_reputation_100',
+    phase: 'post_max',
+    icon: '🌟',
+    title: 'Reputasi Juragan 100',
+    desc: 'Nama baik kos mencapai puncak di mata warga & penghuni RT 04.',
+    target: 100,
+    unit: 'reputasi',
+    rewardBaseRp: 4_000_000,
+    rewardRating: 0.15,
+    rewardReputation: 0,
+    progress: (st) => Math.round(st.reputation ?? 60),
+  },
+  {
+    id: 'legend_accreditation_4',
+    phase: 'post_max',
+    icon: '🏅',
+    title: 'Akreditasi Kos Teladan Tingkat 4',
+    desc: 'Raih plakat Akreditasi Kos Teladan tertinggi dari inspeksi Pak RT Hendra.',
+    target: 4,
+    unit: 'tingkat',
+    rewardBaseRp: 4_500_000,
+    rewardRating: 0.15,
+    rewardReputation: 20,
+    progress: (st) => Math.max(0, Math.min(4, Math.floor(st.accreditation?.tier ?? 0))),
+  },
+  {
+    id: 'legend_branch_2',
+    phase: 'post_max',
+    icon: '🏢',
+    title: 'Buka Cabang Prestige ke-2',
+    desc: 'Bawa resep sukses KosKita ke cabang baru lewat Prestige setelah level maksimal.',
+    target: 2,
+    unit: 'cabang',
+    rewardBaseRp: 10_000_000,
+    rewardRating: 0.2,
+    rewardReputation: 25,
+    progress: (st) => Math.max(1, Math.floor(st.branchCount ?? 1)),
+  },
+  {
+    id: 'legend_service_30', phase: 'post_max', icon: '🤝', title: '30 Hari Kos Teladan',
+    desc: 'Jaga minimal 10 kamar terisi, rating ≥4,5, semua penghuni puas ≥70 dan kas tidak minus selama 30 hari berturut-turut.',
+    target: 30, unit: 'hari', rewardBaseRp: 0, rewardRating: 0, rewardReputation: 5,
+    progress: (st) => st.story?.endgameService?.best ?? 0,
+  },
+  {
+    id: 'legend_community_project', phase: 'post_max', icon: '🏡', title: 'Proyek Rumah Belajar RT 04',
+    desc: 'Tuntaskan 30 Hari Kos Teladan lalu sumbangkan Rp 5 juta untuk perpustakaan warga. Opsional, tanda jasa tanpa bonus uang.',
+    target: 30, unit: 'hari', costRp: 5_000_000, rewardBaseRp: 0, rewardRating: 0, rewardReputation: 10,
+    progress: (st) => st.story?.endgameService?.best ?? 0,
+  },
 ];
 
 /** Semua fasilitas (yang bisa dibeli) sudah terpasang & 12 kamar berdiri. */
@@ -199,7 +278,8 @@ export function areAllFacilitiesOpen(state: GameState): boolean {
 
 /** Semua bab cerita (1–100) sudah diklaim. */
 export function areAllChaptersClaimed(state: GameState): boolean {
-  return ensureStoryProgress(state).claimedChapters.length >= MAX_STORY_LEVEL;
+  const ids = new Set(ensureStoryProgress(state).claimedChapters);
+  return ids.size >= MAX_STORY_LEVEL && Array.from({ length: MAX_STORY_LEVEL }, (_, i) => i + 1).every(id => ids.has(id));
 }
 
 export function getEndgamePhase(state: GameState): EndgamePhase {
@@ -278,6 +358,7 @@ export interface EndgameClaimResult {
   readonly reason?: string;
   readonly goal?: EndgameGoalDef;
   readonly rewardRp: number;
+  readonly costRp?: number;
   readonly ratingDelta: number;
   readonly reputation: number;
 }
@@ -303,12 +384,16 @@ export function claimEndgameGoal(state: GameState, id: EndgameGoalId): EndgameCl
     };
   }
 
+  const cost = status.def.costRp ?? 0;
+  if (cost > 0 && (!Number.isFinite(state.money) || state.money < cost)) {
+    return { ...empty, reason: 'Kas belum cukup untuk mendanai proyek ini.' };
+  }
   const sp = ensureStoryProgress(state);
   sp.claimedEndgameGoals ??= [];
   sp.claimedEndgameGoals.push(id);
 
   const def = status.def;
-  state.money = (state.money ?? 0) + def.rewardBaseRp;
+  state.money = (state.money ?? 0) + def.rewardBaseRp - cost;
   state.totalEarned = (state.totalEarned ?? 0) + def.rewardBaseRp;
   if (def.rewardReputation > 0) {
     state.reputation = Math.min(100, Math.round(state.reputation ?? 50) + def.rewardReputation);
@@ -318,6 +403,7 @@ export function claimEndgameGoal(state: GameState, id: EndgameGoalId): EndgameCl
     ok: true,
     goal: def,
     rewardRp: def.rewardBaseRp,
+    costRp: cost,
     ratingDelta: def.rewardRating,
     reputation: def.rewardReputation,
   };

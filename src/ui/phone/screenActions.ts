@@ -1,3 +1,8 @@
+import { getQuickActions } from '../../game/core/quickActions.ts';
+import { approvePurchase, furniturePurchasePreview, upgradePurchasePreview, maintenancePurchasePreview } from './purchasePreview.ts';
+import { getRoomBlock } from '../../game/economy/roomRent.ts';
+import { getWhatsAppThreadKey } from './whatsAppTab.ts';
+import { toggleFavoriteTask } from './favoriteTasks.ts';
 import { togglePin } from '../../game/core/questAgenda.ts';
 // Satu listener klik untuk seluruh layar HP (event delegation). Semua tombol
 // `[data-*]` dan `#id` di layar HP ditangani di sini, dikelompokkan per aplikasi
@@ -30,6 +35,7 @@ import {
 } from './homeTab.ts';
 import type { BankSubTab } from './bankTab.ts';
 import type { FastTravelTargetId } from '../../game/core/kosMap.ts';
+import { isMapPinId, type MapPinId } from './mapLayout.ts';
 import { isDailyTaskId } from '../../game/core/dailyTaskList.ts';
 import { isDailyTaskFocusId } from '../../game/core/dailyTaskVariety.ts';
 import { createTapDebounce } from '../../game/core/qaResilience.ts';
@@ -49,6 +55,8 @@ export interface PhoneScreenHost {
   reportWeekOffset: number;
   selectedReportDay: number | null;
   roomsFocusRoomId: number | null;
+  /** Pin lokasi terpilih di layar Peta Kos. */
+  mapSelectedPin: MapPinId | null;
   billingBlock: BillingBlockFilter;
   shopCategory: ShopCategoryTab;
   shopRoomIdx: number;
@@ -77,6 +85,10 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
     const el = start.closest<HTMLElement>(sel);
     return el && host.screenEl.contains(el) ? el : null;
   };
+  if (pick('[data-cancel-purchase]')) {
+    host.screenEl.querySelector('[data-purchase-preview]')?.remove();
+    return;
+  }
   const tipBtn = pick('#btn-dismiss-phone-tip');
   if (tipBtn) {
     const appId = tipBtn.dataset.tipApp;
@@ -99,7 +111,7 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
   if (clickedBtn) {
     const ds = clickedBtn.dataset;
     const isNavOnly = Boolean(
-      ds.openApp || ds.app || ds.waFilter || ds.shopCat || ds.shopRoom || ds.billingBlock || ds.bankTab || ds.rivalTab || ds.renovasiFilter || ds.calDate || ds.waOpen || ds.mapRoom || clickedBtn.id === 'phone-go-home' || clickedBtn.id === 'btn-next-phone-guide' || clickedBtn.id === 'btn-prev-phone-guide' || clickedBtn.id === 'btn-dismiss-phone-guide' || clickedBtn.id === 'btn-open-phone-guide'
+      ds.openApp || ds.app || ds.waFilter || ds.shopCat || ds.shopRoom || ds.billingBlock || ds.bankTab || ds.rivalTab || ds.renovasiFilter || ds.calDate || ds.waOpen || ds.mapRoom || ds.mapPin || ds.mapPinClose || clickedBtn.id === 'phone-go-home' || clickedBtn.id === 'btn-next-phone-guide' || clickedBtn.id === 'btn-prev-phone-guide' || clickedBtn.id === 'btn-dismiss-phone-guide' || clickedBtn.id === 'btn-open-phone-guide'
     );
     if (!isNavOnly) {
       const tapKey = `${clickedBtn.id || ''}|${JSON.stringify(ds)}|${clickedBtn.textContent?.trim().slice(0, 24) || ''}`;
@@ -116,6 +128,7 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
   const ctx: PhoneClickCtx = { host, st, pick, click, goHome };
   if (handlePhoneNavSection(ctx)) return;
   if (handlePhoneHomeSection(ctx)) return;
+  if (handlePhoneQuickActionsSection(ctx)) return;
   if (handlePhoneTasksSection(ctx)) return;
   if (handlePhoneReportSection(ctx)) return;
   if (handlePhoneWeatherSection(ctx)) return;
@@ -228,6 +241,34 @@ function handlePhoneHomeSection(ctx: PhoneClickCtx): boolean {
     host.cb.onSettings?.();
     return true;
   }
+  if (pick('[data-show-order]')) {
+    click();
+    host.screenEl.querySelector<HTMLElement>('[data-community-order]')?.focus();
+    return true;
+  }
+  const rec = pick('[data-rec-app][data-rec-room]');
+  if (rec) {
+    const roomIndex = st.rooms.findIndex(r => r.id === Number(rec.dataset.recRoom));
+    if (roomIndex < 0) return true;
+    const room = st.rooms[roomIndex];
+    const app = rec.dataset.recApp;
+    if (app !== 'billing' && app !== 'wa' && app !== 'shop') return true;
+    click();
+    host.activeTab = app;
+    host.activeWaMsgId = null;
+    if (app === 'billing') host.billingBlock = getRoomBlock(room);
+    if (app === 'shop') { host.shopRoomIdx = roomIndex; host.shopCategory = 'furnitur'; }
+    if (app === 'wa') {
+      host.waFilter = 'all';
+      const msg = st.whatsappMessages?.find(m => m.roomId === room.id && m.senderName === room.tenant?.name);
+      if (msg) {
+        host.activeWaMsgId = getWhatsAppThreadKey(msg);
+        host.cb.onMarkWaRead(host.activeWaMsgId);
+      }
+    }
+    host.render();
+    return true;
+  }
   const appBtn = pick('[data-app]');
   if (appBtn) {
     click();
@@ -243,6 +284,54 @@ function handlePhoneHomeSection(ctx: PhoneClickCtx): boolean {
     host.activeWaMsgId = null;
     if (app === 'wa') host.cb.onMarkWaRead();
     host.render();
+    return true;
+  }
+  return false;
+}
+
+function handlePhoneQuickActionsSection(ctx: PhoneClickCtx): boolean {
+  const { host, st, pick, click } = ctx;
+  // ── Aksi Cepat di Beranda HP (D-36): satu ketuk untuk aktivitas sering ──
+  const favorite = pick('[data-task-favorite]');
+  if (favorite && isDailyTaskId(favorite.dataset.taskFavorite)) {
+    click();
+    toggleFavoriteTask(favorite.dataset.taskFavorite);
+    // Perubahan pilihan harus tetap terlihat bahkan tanpa preferensi view Phase 8A.
+    const section = favorite.closest('details');
+    host.render();
+    if (section) {
+      const next = host.screenEl.querySelector<HTMLDetailsElement>('[data-phone-section="favorite-tasks"]');
+      if (next) next.open = true;
+    }
+    return true;
+  }
+  const quickBtn = pick('[data-quick-action]');
+  if (!quickBtn) return false;
+  if (quickBtn.hasAttribute('disabled')) return true;
+  const id = quickBtn.dataset.quickAction;
+  if (id === 'sweep' || id === 'water' || id === 'coffee' || id === 'package') {
+    click();
+    host.cb.onTapDailyTask?.(id, getQuickActions(st).find(action => action.id === id)?.targetRoom);
+    return true;
+  }
+  if (id === 'chase_rent') {
+    const eligible = getEligibleBillingReminderIndices(st);
+    if (eligible.length > 0) {
+      click();
+      for (const idx of eligible) host.cb.onSendRentReminder(idx);
+    }
+    return true;
+  }
+  if (id === 'bulk_maintain') {
+    if (!approvePurchase(host.screenEl, quickBtn, maintenancePurchasePreview(st))) return true;
+    click();
+    host.cb.onRoomsBulkMaintain?.();
+    host.render();
+    return true;
+  }
+  if (id === 'buy_supplies') {
+    click();
+    host.cb.onBuySupplies('laundry');
     return true;
   }
   return false;
@@ -333,6 +422,39 @@ function handlePhoneWeatherSection(ctx: PhoneClickCtx): boolean {
 function handlePhoneMapSection(ctx: PhoneClickCtx): boolean {
   const { host, pick, click } = ctx;
   // ── Peta Kos ──
+  const closePin = pick('[data-map-pin-close]');
+  if (closePin) {
+    click();
+    host.mapSelectedPin = null;
+    host.render();
+    return true;
+  }
+  const pinBtn = pick('[data-map-pin]');
+  if (pinBtn) {
+    if (pinBtn.hasAttribute('disabled')) return true;
+    const pinId = pinBtn.dataset.mapPin;
+    if (!isMapPinId(pinId)) return true;
+    click();
+    host.mapSelectedPin = host.mapSelectedPin === pinId ? null : pinId;
+    host.render();
+    return true;
+  }
+  const openRoomsBtn = pick('[data-map-open-rooms]');
+  if (openRoomsBtn) {
+    click();
+    host.roomsFocusRoomId = null;
+    host.activeTab = 'rooms';
+    host.activeWaMsgId = null;
+    host.render();
+    return true;
+  }
+  const ownerBtn = pick('[data-map-owner-room]');
+  if (ownerBtn) {
+    if (ownerBtn.hasAttribute('disabled')) return true;
+    click();
+    host.cb.onOpenOwnerRoom?.();
+    return true;
+  }
   const ftBtn = pick('[data-fast-travel]');
   if (ftBtn) {
     if (ftBtn.hasAttribute('disabled')) return true;
@@ -357,6 +479,31 @@ function handlePhoneMapSection(ctx: PhoneClickCtx): boolean {
 function handlePhoneRoomsSection(ctx: PhoneClickCtx): boolean {
   const { host, st, pick, click } = ctx;
   // ── Kamar Kos (di dalam layar HP) ──
+  // D-35: aksi massal untuk semua kamar (pasang stok, tagih semua, servis semua).
+  if (pick('[data-batch-install]')) {
+    click();
+    host.cb.onRoomsBulkInstall?.();
+    host.render();
+    return true;
+  }
+  if (pick('[data-batch-remind]')) {
+    const eligible = getEligibleBillingReminderIndices(st);
+    if (eligible.length > 0) {
+      click();
+      for (const idx of eligible) host.cb.onSendRentReminder(idx);
+    }
+    return true;
+  }
+  const batchMaintainBtn = pick('[data-batch-maintain]');
+  if (batchMaintainBtn) {
+    if (!batchMaintainBtn.hasAttribute('disabled')) {
+      if (!approvePurchase(host.screenEl, batchMaintainBtn, maintenancePurchasePreview(st))) return true;
+      click();
+      host.cb.onRoomsBulkMaintain?.();
+      host.render();
+    }
+    return true;
+  }
   const filterBtn = pick('[data-room-filter]');
   if (filterBtn) {
     const next = filterBtn.dataset.roomFilter;
@@ -792,6 +939,7 @@ function handlePhoneShopSection(ctx: PhoneClickCtx): boolean {
   }
   const buyBtn = pick('[data-shop-buy]');
   if (buyBtn) {
+    if (buyBtn.hasAttribute('disabled') || !approvePurchase(host.screenEl, buyBtn, furniturePurchasePreview(st, host.shopRoomIdx, buyBtn.dataset.shopBuy ?? ''))) return true;
     host.cb.onBuyFurniture(host.shopRoomIdx, buyBtn.dataset.shopBuy as FurnitureType);
     return true;
   }
@@ -804,6 +952,7 @@ function handlePhoneShopSection(ctx: PhoneClickCtx): boolean {
   }
   const upgBtn = pick('[data-shop-upg]');
   if (upgBtn) {
+    if (upgBtn.hasAttribute('disabled') || !approvePurchase(host.screenEl, upgBtn, upgradePurchasePreview(st, upgBtn.dataset.shopUpg ?? ''))) return true;
     host.cb.onBuyUpgrade(upgBtn.dataset.shopUpg as GlobalUpgradeType);
     return true;
   }

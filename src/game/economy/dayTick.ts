@@ -3,6 +3,11 @@
 
 import { BILLING_CYCLE_DAYS, computeBillingCycleBills, computeMinInstallment, loanMonthlyInterest, type MonthlyBillBreakdown } from '../../data/economyConfig.ts';
 
+/** Pengali biaya kos sesuai tingkat kesulitan dan perlindungan level awal. */
+export function kosBillMultiplier(difficultyMultiplier: number, level: number): number {
+  return difficultyMultiplier * (level <= 5 ? 0.65 : 1);
+}
+
 /** Hari bunga pinjaman bulanan (hari 31, 61, 91, ... = awal bulan ke-2 dst). */
 export function isLoanInterestDay(day: number): boolean {
   return day > 1 && (day - 1) % 30 === 0;

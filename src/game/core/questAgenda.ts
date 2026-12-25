@@ -1,5 +1,6 @@
 import type { GameState } from '../../types.ts';
 import type { DailyTaskId } from './dailyTaskList.ts';
+import { getRoomBlock } from '../economy/roomRent.ts';
 import { getRoomCenterX } from '../tenant/tenantSchedule.ts';
 
 export function rewardForLevel(baseRp: number, level: number) {
@@ -60,17 +61,62 @@ export function activePin(st:GameState) {
   return { id:pin.id, ...step };
 }
 
-export function pinTarget(st: GameState) {
+export interface MutablePinTarget {
+  x: number;
+  y: number;
+  z: number;
+  label: string;
+}
+
+/** Isi `out` dengan target pin aktif tanpa objek hasil baru (dipakai jalur render loop). */
+export function fillPinTarget(st: GameState, out: MutablePinTarget): boolean {
   const pin = activePin(st);
-  if (pin == null) return null;
-  if (pin.gate) return {x:0,y:1.3,z:7.4,label:'Gerbang Kos'};
+  if (pin == null) return false;
+  if (pin.gate) {
+    out.x = 0;
+    out.y = 1.3;
+    out.z = 7.4;
+    out.label = 'Gerbang Kos';
+    return true;
+  }
   if (pin.room != null) {
-    const i = st.rooms.findIndex(r=>r.id===pin.room);
-    if (i>=0) return {x:getRoomCenterX(i),y:st.rooms[i].floor===2?4.4:1.4,z:-3.6,label:'Kamar '+st.rooms[i].id};
+    const i = st.rooms.findIndex((r) => r.id === pin.room);
+    if (i >= 0) {
+      const room = st.rooms[i];
+      const col = room.id % 100 - 1;
+      const idx = col >= 0 && col < 3 ? (getRoomBlock(room) === 'B' ? 6 : 0) + col : i;
+      out.x = getRoomCenterX(idx);
+      out.y = room.floor === 2 ? 4.4 : 1.4;
+      out.z = -3.6;
+      out.label = 'Kamar ' + room.id;
+      return true;
+    }
   }
-  if (pin.id==='sweep' || pin.id==='water') {
-    const spot = st.trashSpots?.find(t=>t.active);
-    if (spot && pin.status === 'Tersedia') return {x:spot.x,y:0.6,z:spot.z,label:'Halaman'};
+  if (pin.id === 'sweep' || pin.id === 'water') {
+    if (pin.status !== 'Tersedia') return false;
+    if (pin.id === 'sweep') {
+      const trashSpots = st.trashSpots;
+      for (let i = 0; i < trashSpots.length; i++) {
+        const spot = trashSpots[i];
+        if (spot.active) {
+          out.x = spot.x;
+          out.y = 0.6;
+          out.z = spot.z;
+          out.label = 'Halaman';
+          return true;
+        }
+      }
+    }
+    out.x = 0;
+    out.y = 0.9;
+    out.z = 1.5;
+    out.label = 'Halaman & Teras';
+    return true;
   }
-  return null;
+  return false;
+}
+
+export function pinTarget(st: GameState) {
+  const out: MutablePinTarget = { x: 0, y: 0, z: 0, label: '' };
+  return fillPinTarget(st, out) ? out : null;
 }

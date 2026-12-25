@@ -7,10 +7,13 @@ import {
 } from '../../../game/economy/rentContracts.ts';
 import { ECONOMY_CONFIG } from '../../../data/economyConfig.ts';
 import { ensureStoryProgress } from '../../../story/story.ts';
+import { completeTenantArcFollowup, reconcileTenantArc } from '../../../game/tenant/sideStoryChoice.ts';
+import { getNpcAffinity, getTenantAffinityKey } from '../../../story/friendship.ts';
 import { CHARACTER_ARCS } from '../../../story/arcs.ts';
 import { sfx } from '../../../audio/index.ts';
 import { computeRepairCostWithTiming } from '../../../game/core/minigameBonuses.ts';
 import { getDailyTaskBonusPct } from '../../../game/core/dailyTaskVariety.ts';
+import { describeComplaintResolutionHint } from '../../../game/tenant/tenantSocialAudit.ts';
 import type { TenantChoiceCtx } from './context.ts';
 
 /** Titipan Ojol, arc cerita pribadi, servis furnitur rusak, drama kos, dan keluhan/kendala darurat. */
@@ -63,6 +66,36 @@ function addOjolHandoffChoice(ctx: TenantChoiceCtx): void {
 
 function addStoryArcChoice(ctx: TenantChoiceCtx): void {
   const { host, st, room, t, roomIndex, choices } = ctx;
+  if (t.storyArcFailed && !t.storyArcReconciled) {
+    choices.push({
+      label: 'Bicarakan kembali cerita yang gagal',
+      sublabel: 'Gratis · Pulihkan hubungan, tanpa mengulang hadiah arc',
+      tone: 'primary',
+      onSelect: () => {
+        if (room.tenant !== t || !reconcileTenantArc(st, room.id, t)) return;
+        host.adjustTenantSatisfaction(t, 4);
+        host.toast(`${t.name} menerima permintaan maaf Juragan. Hubungan mulai membaik.`);
+        host.syncAndSave();
+        host.closeModal();
+      },
+    });
+  }
+  const affinityKey = getTenantAffinityKey(t.name, room.id, st.day - t.daysStayed);
+  if (t.storyArcDone && !t.storyArcFollowupSeen && getNpcAffinity(st, affinityKey) >= 100) {
+    choices.push({
+      label: 'Kenangan: Cerita dari rumah kedua',
+      sublabel: 'Obrolan eksklusif saat kedekatan maksimal',
+      tone: 'primary',
+      onSelect: () => {
+        if (room.tenant !== t || !completeTenantArcFollowup(st, room.id, t)) return;
+        host.toast(t.trait === 'rapi' ? `${t.name} ingin membantu menjaga kamar bersama penghuni baru.`
+          : t.trait === 'ramah' ? `${t.name} menganggap kos ini keluarga kedua dan ingin mengadakan reuni kecil.`
+          : `${t.name} berterima kasih telah diberi ruang untuk tumbuh di kos ini.`);
+        host.syncAndSave();
+        host.closeModal();
+      },
+    });
+  }
   // 1) Character 3-Step Personal Story Arc!
   if (t.storyArcId && !t.storyArcDone && !t.storyArcFailed) {
     const arcDef = CHARACTER_ARCS[t.storyArcId];
@@ -92,7 +125,7 @@ function addFurnitureRepairChoice(ctx: TenantChoiceCtx): void {
   if (damagedEntry) {
     const [fId, cond] = damagedEntry;
     const itemDef = FURNITURE_CATALOG.find((f) => f.id === fId);
-    ctx.metaHtml += `<br/><b style="color:#dc2626;">🔧 ${itemDef?.name ?? fId} Rusak (${Math.round(cond)}%)!</b> Penghuni mulai tidak nyaman.`;
+    ctx.metaHtml += `<br/><b style="color:#fca5a5;">🔧 ${itemDef?.name ?? fId} Rusak (${Math.round(cond)}%)!</b> Penghuni mulai tidak nyaman.`;
     choices.push({
       label: `Servis ${itemDef?.name ?? fId} (Pilih Tukang Murah / Resmi)`,
       sublabel: 'Perbaiki sebelum kepuasan penghuni terus merosot',
@@ -131,7 +164,7 @@ function addComplaintChoices(ctx: TenantChoiceCtx): void {
     const c = t.complaint;
     if (c.repairCost && c.repairCost > 0) {
       // Emergency expense complaint (Mati Lampu / Atap Bocor / Pipa Bocor -> costs Juragan money!)
-      ctx.metaHtml += `<br/><b>⚠️ Kendala Darurat:</b> "${c.message}" (Biaya perbaikan: <b>−${formatRupiah(c.repairCost)}</b>)`;
+      ctx.metaHtml += `<br/><b>⚠️ Kendala Darurat:</b> "${c.message}" (Biaya perbaikan: <b>−${formatRupiah(c.repairCost)}</b>)<br/><span style="font-size:10px;color:#cbd5e1;">${describeComplaintResolutionHint(c)}</span>`;
       const canAfford = st.money >= c.repairCost;
       const canAffordPerfect = st.money >= computeRepairCostWithTiming(c.repairCost, true);
       const settleEmergency = (perfect: boolean) => {
@@ -205,7 +238,7 @@ function addComplaintChoices(ctx: TenantChoiceCtx): void {
         (c.kind === 'paint' && room.wallPaint === c.targetPaint) ||
         (c.kind === 'wifi_pro' && Boolean(st.upgrades.wifi_pro)) ||
         (c.kind === 'rak_sepatu' && Boolean(st.upgrades.rak_sepatu));
-      ctx.metaHtml += `<br/><b>💬 Keluhan:</b> "${c.message}"`;
+      ctx.metaHtml += `<br/><b>💬 Keluhan:</b> "${c.message}"<br/><span style="font-size:10px;color:#cbd5e1;">${describeComplaintResolutionHint(c)}</span>`;
       if (fulfilled) {
         choices.push({
           label: `Konfirmasi permintaan selesai (+0,25★ Rating & Sewa Naik)`,

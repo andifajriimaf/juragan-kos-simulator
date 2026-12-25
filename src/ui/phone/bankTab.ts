@@ -9,6 +9,8 @@ import { computeMinInstallment, ECONOMY_CONFIG, getRatingTierInfo } from '../../
 import { getStaffSalary } from '../../game/economy/staffSalary.ts';
 
 import { escapeHtml } from '../html.ts';
+import { renderUiState } from '../uiStates.ts';
+import { transactionIconFor } from '../hud/transactionFeedback.ts';
 import { renderFinanceBody } from './financeTab.ts';
 import { buildCashRecoveryPlan, type CashRecoveryPlan } from '../../game/economy/cashRecoveryPlan.ts';
 import {
@@ -120,26 +122,26 @@ function renderBankTabContent(ctx: BankTabContentCtx): string {
             <div class="bank-card-bal">${formatRp(st.money)}</div>
             <div class="bank-card-stats">
               <div class="bank-card-stat">
-                <span class="bank-card-stat-lbl">Masuk</span>
+                <span class="bank-card-stat-lbl">Total masuk</span>
                 <b class="bank-card-stat-val in">${formatRp(st.totalEarned)}</b>
               </div>
               <div class="bank-card-stat">
-                <span class="bank-card-stat-lbl">Keluar</span>
+                <span class="bank-card-stat-lbl">Total keluar</span>
                 <b class="bank-card-stat-val out">${formatRp(totalOut)}</b>
               </div>
             </div>
           </div>
           <div class="bank-report-grid">
             <div class="bank-report-box">
-              <div class="bank-report-lbl">Sewa Kos</div>
+              <div class="bank-report-lbl">Sewa (mutasi)</div>
               <div class="bank-report-val in">+${formatRp(sewaIn)}</div>
             </div>
             <div class="bank-report-box">
-              <div class="bank-report-lbl">Usaha &amp; Bonus</div>
+              <div class="bank-report-lbl">Non-sewa (mutasi)</div>
               <div class="bank-report-val in">+${formatRp(usahaIn)}</div>
             </div>
             <div class="bank-report-box">
-              <div class="bank-report-lbl">Laba Bersih</div>
+              <div class="bank-report-lbl">Selisih total</div>
               <div class="bank-report-val ${netProfit >= 0 ? 'in' : 'out'}">${netProfit >= 0 ? '+' : '−'}${formatRp(Math.abs(netProfit))}</div>
             </div>
           </div>
@@ -170,23 +172,27 @@ function renderBankTabContent(ctx: BankTabContentCtx): string {
       : `
           <div class="phone-sub-heading" style="margin-top:0;">Riwayat Mutasi (${history.length})</div>
           <div class="hp-tools">
+            <input type="search" aria-label="Cari mutasi" placeholder="Cari transaksi" data-hp-filter="txquery"><select aria-label="Urutkan mutasi" data-hp-filter="txsort"><option value="">Terbaru</option><option value="old">Terlama</option><option value="amount">Nominal terbesar</option></select>
             <select aria-label="Arah mutasi" data-hp-filter="flow"><option value="">Semua</option><option value="in">Masuk</option><option value="out">Keluar</option></select>
             <select aria-label="Kategori" data-hp-filter="cat"><option value="">Kategori</option>${['sewa','perbaikan','usaha','belanja','lainnya'].map(c => '<option>'+c+'</option>').join('')}</select>
             <select aria-label="Periode" data-hp-filter="age"><option value="">Riwayat</option><option value="1">Hari ini</option><option value="7">7 hari</option><option value="10">10 hari</option><option value="30">30 hari</option></select>
           </div><small data-hp-empty hidden>Tidak ada transaksi yang cocok.</small>
-          ${txHtml}
+          <div class="bank-tx-list">${txHtml}</div>
         `;;
 }
 
 function renderBankTxList(history: NonNullable<GameState['bankHistory']>, today: number): string {
   return     history.length === 0
-      ? `<div class="phone-empty">Belum ada mutasi transaksi rekening.</div>`
+      ? renderUiState('empty', 'Belum ada mutasi transaksi rekening.', {
+          hint: 'Transaksi sewa, belanja, & usaha akan tercatat di sini.',
+          extraClass: 'phone-empty',
+        })
       : history
           .map(
             (tx) => `
-              <div class="bank-tx-row" data-flow="${tx.amount >= 0 ? 'in' : 'out'}" data-cat="${tx.category}" data-age="${today - tx.day}">
+              <div class="bank-tx-row" data-flow="${tx.amount >= 0 ? 'in' : 'out'}" data-cat="${tx.category}" data-age="${today - tx.day}" data-tx-amount="${Math.abs(tx.amount)}">
                 <div>
-                  <div class="bank-tx-title">${escapeHtml(tx.title)}</div>
+                  <div class="bank-tx-title">${transactionIconFor(tx.category, tx.title).icon} ${escapeHtml(tx.title)}</div>
                   <div class="bank-tx-sub">Hari ${tx.day} · ${tx.category.toUpperCase()}</div>
                 </div>
                 <div class="bank-tx-amt ${tx.amount >= 0 ? 'in' : 'out'}">
@@ -304,6 +310,11 @@ function renderRecoveryPlanCard(plan: CashRecoveryPlan): string {
         <span class="bank-section-amt">${plan.daysLeft !== null ? `${plan.daysLeft} hari lagi` : 'Saldo minus'}</span>
       </div>
       <div class="cal-detail-desc bank-section-desc">${escapeHtml(plan.headline)}</div>
+      ${
+        plan.strategyNote
+          ? `<div class="cal-detail-desc" style="margin-top:4px;font-size:10.5px;color:#9a3412;font-weight:700;">${escapeHtml(plan.strategyNote)}</div>`
+          : ''
+      }
       ${rows}
       <div class="cal-detail-desc" style="margin-top:5px;font-size:10px;color:#64748b;">Opsi tak tersedia ditandai alasannya. Sewa harian hanya −0,04★; pinjaman menambah utang & bunga 30 hari.</div>
     </div>

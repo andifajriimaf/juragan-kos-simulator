@@ -1,0 +1,12 @@
+# Keep the graph focused on code and avoid generated/tooling data.
+graphify-out/
+.agents/
+.github/
+node_modules/
+dist/
+coverage/
+.env*
+.vercel/
+public/models/
+public/portraits/
+public/intro/

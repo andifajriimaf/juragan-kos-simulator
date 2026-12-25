@@ -13,6 +13,7 @@ import {
   consumeLaundrySupplies,
   laundryPricePerItem,
 } from '../../game/economy/laundryService.ts';
+import { computeLaundryNetProfit, getLaundryQueueCapacity } from '../../game/economy/laundryAudit.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
 import { sfx } from '../../audio/index.ts';
 
@@ -130,6 +131,8 @@ export interface LaundryPanelModalHost {
 export function openLaundryPanelModal(host: LaundryPanelModalHost): void {
   const st = host.currentState();
   const laundry = host.ensureLaundry();
+  const queueCapacity = getLaundryQueueCapacity(st);
+  const netProfitReport = computeLaundryNetProfit(st);
   const isOpen = host.isLaundryOpen();
   const held = laundry.held;
   const h = Math.floor(st.timeOfDay);
@@ -240,9 +243,12 @@ export function openLaundryPanelModal(host: LaundryPanelModalHost): void {
           Omset Hari Ini: <b>${formatRupiah(laundry.todayRevenue)}</b> (${laundry.todayCustomersServed} pelanggan · ${laundry.todayClothesWashed} pakaian) &bull; Total: <b>${formatRupiah(laundry.totalRevenue)}</b>
         </div>
         ${st.weather === 'rain' ? `<div style="font-size:12px; color:#0369a1; font-weight:700; margin-top:4px;">🌧️ Cuaca Hujan: order Laundry &amp; paket Kilat sedang ramai!</div>` : ''}
+        <div style="font-size:12px; color:#0c4a6e; margin-top:4px;">
+          🧺 Antrean <b>${laundry.customers.length}/${queueCapacity}</b> pelanggan &bull; Laba bersih hari ini <b>${formatRupiah(netProfitReport.netProfit)}</b> (setelah bahan, listrik, air${netProfitReport.wageCost > 0 ? ', & gaji' : ''})
+        </div>
       </div>
       ${heldBanner}
-      <div class="shop-section-title">👥 Pelanggan Laundry di Konter (Reguler &amp; ⚡ Kilat +45%)</div>
+      <div class="shop-section-title">👥 Pelanggan Laundry di Konter (${laundry.customers.length}/${queueCapacity} · Reguler &amp; ⚡ Kilat +45%)</div>
       ${customerRows}
       <div class="shop-section-title laundry-machines-header">
         <span>🫧 Mesin Cuci (3 Unit)</span>

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { parseEnvelope, unwrapStateJson, isPlausibleGameState, SaveManager, SLOT_META_INDEX_KEY } from '../src/game/save/saveManager.ts';
 import { listSaveSlots, saveToSlot, readSlot, deleteSlot, SAVE_SLOT_KEYS } from '../src/game/save/saveSlots.ts';
 import { SAVE_KEY } from '../src/game/save/saveBackup.ts';
-import { createInitialState, migrateSave } from '../src/game/save/saveState.ts';
+import { createInitialState, CURRENT_SAVE_VERSION, migrateSave } from '../src/game/save/saveState.ts';
 
 function fakeStorage(): Storage {
   const m = new Map<string, string>();
@@ -43,7 +43,7 @@ test('SaveManager menulis envelope dan membaca kembali; rusak jatuh ke backup', 
   const raw = storage.getItem(SAVE_KEY)!;
   const env = parseEnvelope(raw);
   assert.ok(env);
-  assert.equal(env.schemaVersion, 3);
+  assert.equal(env.schemaVersion, CURRENT_SAVE_VERSION);
   const back = mgr.readStateJson();
   assert.ok(back);
   assert.equal(migrateSave(back)?.day, 1);

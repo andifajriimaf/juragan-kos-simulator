@@ -12,6 +12,8 @@ import { blockStairClipping, clampToUpperFloor } from './floorGuards';
 import type { CameraMode, LaundryCamView } from './camera';
 import { updateCameraAutoAlign, type CameraAutoAlignHost } from './cameraAutoAlign';
 
+const clampScratch = { x: 0, z: 0 };
+
 export interface MoveVelocity {
   vx: number;
   vz: number;
@@ -226,7 +228,14 @@ export function applyPlayerMovement(
       host.playerPos.y = 0;
     }
   } else {
-    const walk = clampPlayerPosition(host.playerPos.x, host.playerPos.z, curZ, host.hasBlockB, host.hasLaundryLot);
+    const walk = clampPlayerPosition(
+      host.playerPos.x,
+      host.playerPos.z,
+      curZ,
+      host.hasBlockB,
+      host.hasLaundryLot,
+      clampScratch
+    );
     host.playerPos.x = walk.x;
     host.playerPos.z = walk.z;
 

@@ -180,7 +180,7 @@ export function getVillageNpcDisplayName(npcId: VillageNpcId): string {
 export interface AlumniGiftEventResult {
   readonly triggered: boolean;
   readonly alumniName?: string;
-  readonly kind?: 'tip_money' | 'rare_seeds' | 'five_star_review';
+  readonly kind?: 'tip_money' | 'rare_seeds' | 'five_star_review' | 'kunjungan_alumni';
   readonly waMessage?: string;
   readonly moneyDelta?: number;
   readonly ratingDelta?: number;
@@ -201,7 +201,8 @@ export function tryTriggerAlumniGiftEvent(
   rng: () => number = Math.random
 ): AlumniGiftEventResult {
   const sp = ensureStoryProgress(state);
-  const alumniList = sp.alumni ?? [];
+  if (state.testMode) return { triggered: false };
+  const alumniList = (sp.alumni ?? []).filter((a) => (a.relationship ?? 65) >= 50);
   if (alumniList.length === 0) return { triggered: false };
 
   const lastDay = sp.lastAlumniGiftDay ?? -99;
@@ -225,7 +226,7 @@ export function tryTriggerAlumniGiftEvent(
       summaryLine: `🎓 Alumni ${alumni.name} kirim kabar sukses & oleh-oleh ${formatRp(tip)} via WA!`,
     };
   }
-  if (roll < 0.68) {
+  if (roll < 0.62) {
     const seedCropId = ALUMNI_SEED_POOL[Math.floor(rng() * ALUMNI_SEED_POOL.length) % ALUMNI_SEED_POOL.length];
     const seedQty = 3;
     if (!state.leftLotGarden) {
@@ -243,14 +244,28 @@ export function tryTriggerAlumniGiftEvent(
       summaryLine: `🎓 Alumni ${alumni.name} kirim oleh-oleh ${seedQty}× bibit ${seedCropId} untuk Kebun KosKita!`,
     };
   }
-  const ratingDelta = 0.12;
+  if (roll < 0.86) {
+    const ratingDelta = 0.12;
+    return {
+      triggered: true,
+      alumniName: alumni.name,
+      kind: 'five_star_review',
+      ratingDelta,
+      waMessage: `Halo Juragan! ${alumni.name} (eks Kamar ${alumni.roomId}) baru tulis testimoni ★★★★★ buat KosKita di forum anak rantau — banyak yang nanya kamar kosong tuh!`,
+      summaryLine: `🎓 Alumni ${alumni.name} tulis testimoni ★★★★★ untuk KosKita (Rating +${ratingDelta.toFixed(2)}★)!`,
+    };
+  }
+  // C-30: alumni datang berkunjung & bantu jaga suasana kos.
+  const visitRating = (alumni.relationship ?? 65) >= 80 ? 0.10 : 0.08;
   return {
     triggered: true,
     alumniName: alumni.name,
-    kind: 'five_star_review',
-    ratingDelta,
-    waMessage: `Halo Juragan! ${alumni.name} (eks Kamar ${alumni.roomId}) baru tulis testimoni ★★★★★ buat KosKita di forum anak rantau — banyak yang nanya kamar kosong tuh!`,
-    summaryLine: `🎓 Alumni ${alumni.name} tulis testimoni ★★★★★ untuk KosKita (Rating +${ratingDelta.toFixed(2)}★)!`,
+    kind: 'kunjungan_alumni',
+    ratingDelta: visitRating,
+    waMessage: (alumni.relationship ?? 65) >= 80
+      ? `Halo Juragan! Aku ${alumni.name}, eks Kamar ${alumni.roomId}. Kami alumni dari angkatan dulu ingin mampir reuni kecil dan berbagi pengalaman dengan penghuni baru!`
+      : `Halo Juragan! Ini ${alumni.name} (eks Kamar ${alumni.roomId}). Aku lagi mampir ke sekitar kos, boleh singgah sebentar cerita-cerita sama anak kos yang baru?`,
+    summaryLine: `🎓 Alumni ${alumni.name} mampir berkunjung ke KosKita & berbagi cerita (Rating +${visitRating.toFixed(2)}★)!`,
   };
 }
 

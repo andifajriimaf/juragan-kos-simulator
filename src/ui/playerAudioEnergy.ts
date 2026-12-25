@@ -57,6 +57,8 @@ export interface PlayerAudioEnergyHost {
   lastSprintLockedVisual: boolean;
   checkRoadCrossing(x: number, z: number): boolean;
   handleRoadCrossingHonk(): void;
+  /** Suara kendaraan lewat khusus zona aktif (mis. kendaraan pasar); fallback ke kendaraan kos. */
+  getPassingVehicleSound?(px: number, pz: number): { kind: 'motor' | 'car'; proximity: number } | null;
   updateAutoCloseDoors(): void;
   checkTenantRoomPrivacy(dt: number): void;
   /** Feedback singkat saat stamina tidak cukup untuk lari. */
@@ -109,10 +111,13 @@ export function updatePlayerAudioAndEnergyState(
   );
   const uiOverlayOpen = !host.isStarted || host.isModalOpen || host.isDialogueVisible || host.isPhoneVisible;
   sfx.setDucking(uiOverlayOpen);
-  const passingVeh = host.isStarted && !isIndoorsNow && pzNow >= 2.2
-    ? host.world.getPassingVehicleSound(pxNow, pzNow)
+  const trafficAudioActive = host.isStarted && !isIndoorsNow && pzNow >= 2.2;
+  const passingVeh = trafficAudioActive
+    ? host.getPassingVehicleSound
+      ? host.getPassingVehicleSound(pxNow, pzNow)
+      : host.world.getPassingVehicleSound(pxNow, pzNow)
     : null;
-  sfx.updateTrafficAudio(dt, host.isStarted && !isIndoorsNow && pzNow >= 2.2, passingVeh);
+  sfx.updateTrafficAudio(dt, trafficAudioActive, passingVeh);
   host.updateAutoCloseDoors();
   host.checkTenantRoomPrivacy(dt);
   host.controls.canSprint = (host.state.energy ?? 100) > SPRINT_ENERGY_FLOOR;

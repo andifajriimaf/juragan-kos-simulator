@@ -1,12 +1,12 @@
-import { sfx } from '../../audio';
-import { computeRoomRent, formatRp as formatRupiah } from '../../data/data';
-import { finalizeBillingCycleForTenant } from '../../game/economy/rentUpgrade';
-import { getRoomBlock } from '../../game/economy/roomRent';
-import { nextContractBillDay, computeRemainingCycleDue, getContractPeriodText } from '../../game/economy/rentContracts';
-import { ensureStoryProgress } from '../../story/story';
-import type { GameState } from '../../types';
-import type { JuraganPhoneUI } from '../phone/JuraganPhoneUI';
-import type { KosWorld } from '../../world/KosWorld';
+import { sfx } from '../../audio/index.ts';
+import { computeRoomRent, formatRp as formatRupiah } from '../../data/data.ts';
+import { finalizeBillingCycleForTenant } from '../../game/economy/rentUpgrade.ts';
+import { getRoomBlock } from '../../game/economy/roomRent.ts';
+import { nextContractBillDay, computeRemainingCycleDue, getContractPeriodText } from '../../game/economy/rentContracts.ts';
+import { ensureStoryProgress } from '../../story/story.ts';
+import type { GameState } from '../../types.ts';
+import type { JuraganPhoneUI } from '../phone/JuraganPhoneUI.ts';
+import type { KosWorld } from '../../world/KosWorld.ts';
 
 export interface RentReminderWaHost {
   readonly state: GameState;
@@ -122,8 +122,15 @@ export function sendRentReminderWaAction(host: RentReminderWaHost, roomIndex: nu
   }
 
   const billDay = t.nextBillDay ?? host.state.day;
-  if (billDay - host.state.day > 2) return;
-  if (t.lastScheduleReminderBillDay === billDay) return;
+  const remain = billDay - host.state.day;
+  if (t.lastScheduleReminderBillDay === billDay) {
+    host.toast(`Pengingat jadwal WA ke ${t.name} (Kamar ${room.id}) sudah terkirim di siklus ini.`, 'warn');
+    return;
+  }
+  if (remain > 2) {
+    host.toast(`Pengingat ${t.name} (Kamar ${room.id}) bisa dikirim H-2 jatuh tempo (${remain} hari lagi).`, 'warn');
+    return;
+  }
   t.lastScheduleReminderBillDay = billDay;
   host.state.whatsappMessages.push({
     id: `wa_rem_${Date.now()}_${++host.waMsgSeq}_${room.id}`,

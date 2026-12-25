@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatPerfStatsLine, type PerfStats } from '../src/ui/perfOverlay.ts';
+import { RenderFpsCounter, formatPerfStatsLine, type PerfStats } from '../src/ui/perfOverlay.ts';
 
 const BASE: PerfStats = {
   fps: 30,
@@ -32,4 +32,13 @@ test('formatPerfStatsLine memakai tanda pisah saat data belum tersedia', () => {
   assert.match(line, /heap –/);
   assert.match(line, /boot –/);
   assert.match(line, /ganti hari –/);
+});
+
+test('FPS mengukur waktu asli termasuk frame lambat di bawah 20 FPS', () => {
+  const counter = new RenderFpsCounter();
+  for (let i = 0; i < 5; i++) counter.record(0.1);
+  assert.equal(counter.fps, 10);
+  counter.record(0);
+  for (let i = 0; i < 16; i++) counter.record(1 / 32);
+  assert.equal(counter.fps, 32);
 });

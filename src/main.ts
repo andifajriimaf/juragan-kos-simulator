@@ -1,4 +1,5 @@
-import { activePin, rewardForLevel } from './game/core/questAgenda.ts';
+import { recordRunActivity, recordRunTransaction } from './game/core/lifetimeStats.ts';
+import { rewardForLevel } from './game/core/questAgenda.ts';
 import './ui/phone/hub.css';
 import {
   createNotificationCenter,
@@ -7,6 +8,7 @@ import {
   pushNotification,
   recentHistory,
   reopenNotification,
+  resetNotificationCenter,
   tickNotificationCenter,
   TOAST_VISIBLE_MS,
   type NotificationCenter,
@@ -14,6 +16,7 @@ import {
   type NotificationLevel,
 } from './ui/notifications/notificationCenter';
 import { isNotificationEnabled, type NotificationCategory } from './ui/settings/notificationPrefs';
+import { ZoneFadeOverlay } from './ui/zoneFade';
 import {
   findNearBrokenFurniture,
   forecastLeavingTenants,
@@ -28,8 +31,8 @@ import { bindAccessibility } from './ui/settings/accessibility';
 import { setMaxProceduralTextureSize, setTextureMaxAnisotropy, setTextureQualityScale } from './world/stylized';
 import { createPostProcess, type PostProcessRig } from './world/postProcess';
 import { ProceduralEnvMap, syncSceneMetalnessFallback } from './world/proceduralEnvMap';
-import { LeftLotZone } from './world/sideZone/leftLotScene';
-import { MarketZone } from './world/sideZone/marketScene';
+import type { LeftLotZone } from './world/sideZone/leftLotScene';
+import type { MarketZone } from './world/sideZone/marketScene';
 import {
   applyGraphicsPresetToScene,
   disposeSideZoneGpuExtras,
@@ -58,6 +61,8 @@ import {
   computeOfflineIncome,
   touchLastSeenTimestamp,
 } from './game/core/retentionRules';
+import { ensureWeeklyChallengeState } from './game/core/weeklyChallengeRules';
+import { renderReturnTargetBlock } from './ui/phone/retentionAuditCard';
 import { ensureLeftLotShippingBin } from './game/sideZone/shippingBinRules';
 import { fulfillCommunityOrder } from './game/sideZone/communityOrderRules';
 import { claimAlbumMilestone, type AlbumMilestoneId } from './story/collectionBook';
@@ -74,13 +79,8 @@ import {
 import { openLeftLotShippingBinModal, type LeftLotShippingBinModalHost } from './ui/modals/leftLotShippingBinModal';
 import { openLeftLotExpansionModal, type LeftLotExpansionModalHost } from './ui/modals/leftLotExpansionModal';
 import {
-  openMarketDecorMaterialShopModal,
-  openMarketElectronicsShopModal,
   openMarketFishingShopModal,
-  openMarketFurnitureShopModal,
-  openMarketPetShopModal,
-  openMarketSanitationShopModal,
-  openMarketSeedShopModal,
+  openMarketShopModalByKind,
   type MarketShopModalHost,
 } from './ui/modals/marketShopModal';
 import { openLeftLotBagModal, type LeftLotBagModalHost } from './ui/modals/leftLotBagModal';
@@ -107,6 +107,18 @@ import {
 } from './game/progressionRules';
 import { backupCurrentSave } from './game/save/saveBackup';
 import { SaveManager } from './game/save/saveManager';
+import {
+  classifyDayTxRecovery,
+  clearDayTxMarker,
+  createDayAdvanceTransaction,
+  planDayAdvanceFailure,
+  readDayTxMarker,
+  recordDayAdvancePhase,
+  resolveStateForConsistentSave,
+  verifyDayAdvanceResult,
+  writeDayTxMarker,
+  type DayAdvanceTransaction,
+} from './game/save/dayAdvanceTransaction';
 import {
   getDefaultSaveStorage,
   hydrateDefaultSaveStorage,
@@ -178,13 +190,17 @@ import {
 } from './story/story';
 import { TENANT_SIDE_STORIES } from './story/sideStories';
 import { CHARACTER_ARCS } from './story/arcs';
-import { ENDING_CATALOG, getEndingSummary, recordEndingIfNeeded } from './story/endings';
+import { ENDING_CATALOG, getEndingSummary, recordEndingAtMilestone } from './story/endings';
 import { latchActiveChapterMissions } from './game/core/missionProgress';
 import { claimEndgameGoal } from './game/core/endgameGoals';
+import { recordTenantDecision } from './game/tenant/tenantLoyalty';
+import { getAvailableSideStoriesForTenant } from './game/tenant/tenantStoryAudit';
+import { completeSideStoryChoice } from './game/tenant/sideStoryChoice';
 import { applyRatingDelta, BILLING_CYCLE_DAYS, ECONOMY_CONFIG, effectiveLateChance, getRatingTierInfo, hasSuppliesInStock, nextRentBillDay, politePayDelayDays } from './data/economyConfig';
 import { decideRentDay } from './game/economy/rentDay';
 import { getTenantPetWarmReaction } from './game/tenant/yardPetHarmony';
 import { playActionJuice } from './ui/hud/actionJuice';
+import { classifyTransactionFeedback } from './ui/hud/transactionFeedback';
 import { sfx } from './audio';
 import { AABB, FLOOR2_Y, isFemaleTenantName, KosWorld, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './world/KosWorld';
 import { CONSTRUCTION_DURATION_SEC, type ConstructionKind } from './world/constructionAnimation';
@@ -226,7 +242,7 @@ import {
 import { notifyDoorPackageWaAction } from './ui/interactions/doorPackageWa';
 import { openCharacterArcStepDialog } from './ui/dialogue/characterArcStep';
 import { tickLaundrySystem, type LaundryTickHost } from './game/laundryTick';
-import { fillActiveLaundryActivity } from './game/core/laundryActivity';
+import { fillActiveLaundryActivity, isPlayerInsideLaundryZone } from './game/core/laundryActivity';
 import type { HelpTab } from './ui/help/helpContent';
 import { renderSettingsModalHtml, type SettingsTab } from './ui/settings/settingsContent';
 import { escapeHtml } from './ui/html';
@@ -294,6 +310,7 @@ import { applyTextScaleToBody, getTextScaleId, setTextScale, TEXT_SCALE_ORDER, T
 import { applyHudModeToBody, getHudModeId } from './ui/settings/hudMode';
 import { applyHudSizeToBody, getHudSizeId } from './ui/settings/hudSize';
 import { applyControlButtonSizeToBody, getControlButtonSizeId } from './ui/settings/controlButtonSize';
+import { isReducedMotionActive } from './ui/settings/motionPref';
 import { clearErrorLog, formatErrorReport, loadErrorLog, recordRuntimeError } from './game/core/errorLog';
 import { installSeededRandomFromQuery } from './game/core/rng';
 import { isInteractionSkipped, type InteractionProbe } from './game/core/interactionRules';
@@ -319,11 +336,13 @@ import {
 } from './game/economy/laundryService';
 import { supplyPackCost } from './game/economy/supplyService';
 import { isBuDewiOpenTime, isLaundryOpenTime } from './game/economy/businessHours';
+import { computeKosAttractivenessDelayFactor, getLaundryQueueCapacity } from './game/economy/laundryAudit';
 import { staffGoingHomeWaMessages } from './game/economy/staffHomeWa';
 import { openExportSaveModal, openImportSaveModal } from './ui/modals/saveModals';
 import { sendRentReminderWaAction } from './ui/interactions/rentReminderWa';
 import { handleLaundryMachineInteractAction } from './ui/interactions/laundryMachineInteract';
 import { refreshTenantActivitiesTick } from './game/tenantActivityRefresh';
+import { tickTenantReactions, type TenantReactionHost } from './game/tenant/tenantReactionTick';
 import { openFurnitureRepairModalDialog } from './ui/modals/furnitureRepairModal';
 import { openDramaMediationDialog } from './ui/dialogue/dramaMediation';
 import { triggerSocialDramaIfEligible } from './game/socialDramaTrigger';
@@ -343,9 +362,19 @@ import { isPointInsideLaundryInterior, LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from './
 import { updateAutoCloseDoorsState, type AutoCloseDoorsHost } from './ui/autoCloseDoors';
 import { buildFastTravelSpots, type FastTravelTargetId } from './game/core/kosMap';
 import {
+  OWNER_ROOM_ENTRY,
+  OWNER_ROOM_EXTERIOR_SPAWN,
+  OWNER_ROOM_GROUND_Y,
+  OWNER_ROOM_WALK_BOUNDS,
+} from './game/core/ownerRoom';
+import type { OwnerRoomDeskHost, OwnerRoomSwitchHost } from './ui/interactions/ownerRoom';
+import {
   defaultGraphicsPresetForDevice,
   GRAPHICS_PRESETS,
   parseGraphicsPreset,
+  resolvePixelRatioCap,
+  resolvePostProcessEnabled,
+  resolveTextureBudget,
   type GraphicsPresetId,
 } from './game/core/graphicsPreset';
 import {
@@ -357,6 +386,7 @@ import {
 } from './ui/tenantRoomPrivacy';
 import { triggerRouterInstallFx, type RouterInstallFxHost } from './ui/routerInstallFx';
 import {
+  RenderFpsCounter,
   disposePerfOverlay,
   setPerfOverlayVisible,
   togglePerfOverlay,
@@ -372,7 +402,7 @@ import {
   type SpontaneousComplaintHost,
 } from './game/tenant/spontaneousComplaint';
 import {
-  getProspectiveArrivalRateMultiplier,
+  getProspectiveArrivalRateMultiplierValues,
   isProspectiveArrivalWindowOpen,
   tickGameClockState,
   type GameClockTickHost,
@@ -390,7 +420,12 @@ import { openProspectiveModal, type ProspectiveModalHost } from './ui/modals/pro
 import { openLaundryCashierModal, type LaundryCashierModalHost } from './ui/modals/laundryCashierModal';
 import { openLaundryPanelModal, type LaundryPanelModalHost } from './ui/modals/laundryPanelModal';
 import { updateHUD, type HudUpdateHost } from './ui/hud/updateHud';
-import { computeOffscreenArrow, resolveActiveObjectiveTarget } from './ui/hud/objectiveArrow';
+import {
+  computeOffscreenArrowInto,
+  fillActiveObjectiveTarget,
+  type MutableObjectiveWorldTarget,
+  type MutableOffscreenArrowResult,
+} from './ui/hud/objectiveArrow';
 import { updateRoomDoorLabel, type RoomDoorLabelHost } from './ui/hud/roomDoorLabel';
 import { openDaySummaryModal, type DaySummaryModalHost } from './ui/modals/daySummaryModal';
 import { openBuDewiWarungModal, type BuDewiWarungModalHost } from './ui/modals/buDewiWarungModal';
@@ -427,6 +462,11 @@ const GFX_PRESET_KEY = 'juragan_kos_gfx_preset_v1';
 /** Preferensi efek cuaca visual (OPT-40). */
 const WEATHER_FX_KEY = 'juragan_kos_weather_fx_v1';
 const APP_VERSION = '0.2.0';
+/**
+ * Toleransi vsync untuk pembatas FPS mobile: rAF 60Hz berjarak 16,67 ms sedangkan target 60 FPS
+ * dibulatkan ke 17 ms — tanpa toleransi setiap frame dianggap "terlalu cepat" lalu skip ke 30 FPS.
+ */
+const FRAME_PACING_TOLERANCE_MS = 2.5;
 
 function getJuraganLevel(state: GameState): { level: number; title: string; nextHint: string } {
   return describeJuraganLevel(getActiveChapter(state), getCurrentPlayerLevel(state), MAX_STORY_LEVEL);
@@ -455,6 +495,9 @@ class JuraganKosGame {
   private leftLotZone: LeftLotZone | null = null;
   private marketZone: MarketZone | null = null;
   private zoneTransitioning = false;
+  /** True saat Juragan berada di dalam Rumah Juragan (interior terpisah dari halaman kos). */
+  private ownerRoomActive = false;
+  private ownerRoomTransitioning = false;
   private readonly portalWalkthrough = new ZonePortalWalkthroughTracker();
   private readonly sideZoneDisposer = new SideZoneIdleDisposer();
   /** Detik tanpa input saat menunggu preload zona berikutnya (OPT-50). */
@@ -464,9 +507,12 @@ class JuraganKosGame {
   private tenantPetRatingDay = -1;
   private readonly kosPortalMarkers: PortalFloorMarker[] = [];
   private leftLotPortalMarker: PortalFloorMarker | null = null;
+  private leftLotWestPortalMarker: PortalFloorMarker | null = null;
   private marketPortalMarker: PortalFloorMarker | null = null;
+  /** Penanda asal masuk Pasar dari gapura barat Lahan Kiri, agar gapura gang kembali ke gapura yang sama. */
+  private marketEnteredFromWestGate = false;
   private sideZoneIdleCheckTimer = 0;
-  private elZoneFade: HTMLDivElement | null = null;
+  private readonly zoneFade = new ZoneFadeOverlay();
   private modalOpen = false;
   private modalBackToPause = false;
   private lastFocusedBeforeModal: HTMLElement | null = null;
@@ -474,6 +520,8 @@ class JuraganKosGame {
   private isSleepingWalk = false;
   /** Kunci idempotensi pergantian hari (lihat `advanceToNextDay`). */
   private isAdvancingDay = false;
+  /** Transaksi ganti hari berjalan: snapshot state valid sebelum perubahan hari (FINAL-01/FINAL-02). */
+  private dayAdvanceTx: DayAdvanceTransaction | null = null;
   /** Konteks pergantian hari yang sedang berjalan bertahap antar-frame. */
   private pendingDayCtx: AdvanceDayCtx | null = null;
   private pendingDayCtxPrevDayPhase = 0;
@@ -492,6 +540,8 @@ class JuraganKosGame {
   private readonly _rayTargets: THREE.Object3D[] = [];
   private graphicsLite = false;
   private graphicsPreset: GraphicsPresetId = 'standar';
+  /** Preset pilihan pemain — tidak ikut tertimpa mode hemat baterai / auto-drop sesi. */
+  private preferredGraphicsPreset: GraphicsPresetId = 'standar';
   /** Batas FPS pilihan pemain (OPT-61). `auto` mengikuti preset grafis. */
   private fpsCap: FpsCap = 'auto';
   /** Mode hemat baterai (OPT-62): memaksa 30 FPS & preset Hemat. */
@@ -501,6 +551,7 @@ class JuraganKosGame {
   private timeSpeed: 1 | 2 | 3 = 1;
   private started = false;
   private retentionWelcomePending = false;
+  private contextLost = false;
   private isBackgrounded = false;
   private titleScreenFrozen = false;
   private titleBootFramesLeft = 45;
@@ -566,7 +617,19 @@ class JuraganKosGame {
   private elHudZoneBadge = document.getElementById('hud-zone-badge');
   private elHudObjArrow = document.getElementById('hud-obj-arrow');
   private readonly _objArrowVec = new THREE.Vector3();
-  private lastObjArrowKey = '';
+  private readonly _objArrowTarget: MutableObjectiveWorldTarget = { label: '', x: 0, y: 0, z: 0 };
+  private readonly _objArrowResult: MutableOffscreenArrowResult = { visible: false, leftPx: 0, topPx: 0, angleDeg: 0 };
+  private lastObjArrowVisible = false;
+  private lastObjArrowLabel = '';
+  private lastObjArrowDistance: number | null = null;
+  private lastObjArrowLeft = -1;
+  private lastObjArrowTop = -1;
+  private lastObjArrowAngle = -1;
+  private _objArrowChev: HTMLElement | null = null;
+  private _objArrowLbl: HTMLElement | null = null;
+  /** Ukuran panggung tersimpan (diperbarui saat resize) agar render loop tidak membaca layout DOM tiap frame. */
+  private stageWidth = window.innerWidth || 1;
+  private stageHeight = window.innerHeight || 1;
   private elHudBagBtn = document.getElementById('btn-hud-bag');
   private elHudBagVal = document.getElementById('hud-bag-val');
   private elHudWeatherChip = document.getElementById('hud-weather-chip');
@@ -584,7 +647,6 @@ class JuraganKosGame {
   private elRoomDoorLabel = document.getElementById('room-door-label');
   private elRoomDoorLabelName = document.getElementById('room-door-label-name');
   private elRoomDoorLabelDays = document.getElementById('room-door-label-days');
-  private elSleepBtn = document.getElementById('btn-sleep');
   private elSleepFade = document.getElementById('sleep-fade-overlay');
   private elSleepFadeLabel = document.getElementById('sleep-fade-label');
   private elFloatLayer = document.getElementById('float-feedback-layer');
@@ -613,7 +675,6 @@ class JuraganKosGame {
     obj: '',
     alertsKey: '',
     chapReady: false,
-    sleepRemind: false,
     lastMoney: null as number | null,
     lastRating: null as number | null,
     lastLevel: null as number | null,
@@ -673,6 +734,9 @@ class JuraganKosGame {
     const loaded = loadStateDetailed();
     const saved = loaded.state;
     this.hasExistingSave = saved !== null;
+    // FINAL-01: bila aplikasi sempat mati di tengah ganti hari, save berisi snapshot valid
+    // (hari lama); cocokkan penanda transaksi lalu bersihkan.
+    this.resolveStaleDayAdvanceMarker(saved && typeof saved.day === 'number' ? saved.day : null);
     document.body.classList.add('on-title-screen');
     if (saved) {
       if (!saved.player) saved.player = { ...DEFAULT_APPEARANCE };
@@ -762,11 +826,14 @@ class JuraganKosGame {
     }
   );
 
-  private calcPixelRatio(w: number, h: number): number {
-    if (!this.isMobileDevice) return Math.min(window.devicePixelRatio, 1.5);
-    // Crisp, anti-aliased graphics on iOS & Android (never pixelated) with lower GPU thermal load
-    const isLargeTablet = w * h >= 700_000;
-    return Math.min(window.devicePixelRatio, isLargeTablet ? 1.25 : 1.35);
+  /**
+   * Batas pixel ratio statis per kelas perangkat & preset — TIDAK pernah diturunkan dinamis saat frame drop.
+   * Android kelas menengah/bawah (mis. Redmi Pad SE 1920×1200, Adreno 610) memakai cap lebih hemat;
+   * iOS/iPadOS & desktop tetap tajam 1,5–2,0× supaya layar Retina tidak buram.
+   */
+  private calcPixelRatio(): number {
+    const cap = resolvePixelRatioCap(this.graphicsPreset, this.isMobileDevice, this.isAndroidDevice);
+    return Math.min(window.devicePixelRatio || 1, cap);
   }
 
   private initRenderer(): void {
@@ -775,12 +842,14 @@ class JuraganKosGame {
       window.matchMedia?.('(pointer: coarse)').matches ||
       /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
     this.isAndroidDevice = /Android/i.test(navigator.userAgent);
+    // Android low-end: MSAA dimatikan (mahal di GPU tile seperti Adreno 610) & low-power untuk
+    // menekan panas; iOS/iPadOS & desktop tetap MSAA agar tepi objek tidak bergerigi.
     this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: !this.isAndroidDevice,
       powerPreference: this.isMobileDevice ? 'low-power' : 'high-performance',
     });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.basePixelRatio = this.calcPixelRatio(window.innerWidth, window.innerHeight);
+    this.basePixelRatio = this.calcPixelRatio();
     this.renderer.setPixelRatio(this.basePixelRatio);
     // Soft real-time sun shadows (PCF = soft penumbra; PCFSoftShadowMap sudah tidak didukung di three 0.187).
     // The shadow map is only re-rendered when the sun moves or the layout changes (autoUpdate=false),
@@ -797,17 +866,23 @@ class JuraganKosGame {
     // Protect mobile/tablet WebGL tabs from sudden context loss or silent data loss on OS tab suspend
     this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
+      this.contextLost = true;
       this.flushSaveNow();
-      this.toast('Tampilan 3D terputus sementara (RAM HP penuh) — memulihkan otomatis...', 'warn');
-    }, { signal: this.uiAbort.signal });
-    this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+      // Lepas resource lama sebelum Three memasang konteks baru (INVALID_OPERATION).
       this.world.scene.environment = null;
       if (this.leftLotZone) this.leftLotZone.scene.environment = null;
       if (this.marketZone) this.marketZone.scene.environment = null;
       this.proceduralEnv.dispose();
-      this.rebuildEnvironmentMap(true);
-      this.world.syncState(this.state);
-      this.renderer.render(this.scene(), this.camera);
+      this.postProcess?.dispose();
+      this.postProcess = null;
+      this.toast('Tampilan 3D terputus sementara — memulihkan otomatis...', 'warn');
+    }, { signal: this.uiAbort.signal });
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+      this.contextLost = false;
+      this.aaResetPending = true;
+      this.renderer.shadowMap.needsUpdate = true;
+      this.rebuildEnvironmentMap();
+      if (!document.hidden && !this.isBackgrounded) this.renderer.render(this.scene(), this.camera);
       this.toast('Tampilan 3D berhasil dipulihkan!', 'ok');
     }, { signal: this.uiAbort.signal });
     // pagehide/visibilitychange sudah ditangani sekali di bawah lewat flushSaveNow() (simpan sinkron),
@@ -830,13 +905,13 @@ class JuraganKosGame {
       220
     );
 
-    // Desktop boleh anisotropi 8 (tekstur tajam saat dilihat miring); HP dibatasi 2 demi VRAM & suhu.
+    // Budget tekstur prosedural per kelas perangkat: desktop 1,5× (cap 768px), iOS/iPad 1× (cap 512px),
+    // Android low-end 1× (cap 256px) — anisotropi & ketajaman ikut kelasnya.
+    const texBudget = resolveTextureBudget(this.isMobileDevice, this.isAndroidDevice);
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
-    setTextureMaxAnisotropy(this.isMobileDevice ? Math.min(2, maxAniso) : maxAniso);
-    // Desktop: tekstur prosedural digambar 1.5× (cap 768px) supaya tajam saat kamera dekat.
-    // HP/iOS (RAM 3–4 GB): skala 1× dengan batas maksimum 256px agar VRAM hemat tanpa menurunkan pixelRatio.
-    setTextureQualityScale(this.isMobileDevice ? 1 : 1.5);
-    setMaxProceduralTextureSize(this.isMobileDevice ? 256 : 768);
+    setTextureMaxAnisotropy(Math.min(texBudget.anisotropyCap, maxAniso));
+    setTextureQualityScale(texBudget.qualityScale);
+    setMaxProceduralTextureSize(texBudget.maxSize);
     this.world = new KosWorld();
     this.world.onTenantPetWarmMoment = (roomIndex, petKind) => {
       const room = this.state.rooms[roomIndex];
@@ -865,7 +940,8 @@ class JuraganKosGame {
       savedGfx = null;
     }
     const defaultPreset = defaultGraphicsPresetForDevice(this.isAndroidDevice, this.isMobileDevice);
-    this.graphicsPreset = parseGraphicsPreset(savedGfx, defaultPreset);
+    this.preferredGraphicsPreset = parseGraphicsPreset(savedGfx, defaultPreset);
+    this.graphicsPreset = this.preferredGraphicsPreset;
     this.fpsCap = getFpsCap(localStorage);
     this.batterySaver = getBatterySaver(localStorage);
     try {
@@ -876,7 +952,8 @@ class JuraganKosGame {
     if (this.batterySaver) this.graphicsPreset = 'hemat';
     this.graphicsLite = this.graphicsPreset === 'hemat';
     this.proceduralEnv.setMaxCachedPhases(this.graphicsLite ? 2 : this.isMobileDevice ? 3 : 6);
-    this.applyGraphicsPreset(this.graphicsPreset, false);
+    // Mode hemat baterai hanya override sesi — preset pilihan pemain di localStorage tidak ditimpa.
+    this.applyGraphicsPreset(this.graphicsPreset, false, !this.batterySaver);
     // Sebelum PMREM selesai dibangun, clamp metalness tinggi agar material logam tidak sempat gelap.
     syncSceneMetalnessFallback(this.world.scene);
     // Procedural HDRI Sky Environment Map via PMREMGenerator (deferred after first frame so boot loader stays smooth).
@@ -893,11 +970,9 @@ class JuraganKosGame {
    * Bangun (atau bangun ulang) environment map dari warna langit, pantulan tanah, & arah
    * matahari saat ini, supaya pantulan di kayu/keramik/air/logam ikut berubah alami.
    */
-  private rebuildEnvironmentMap(force = false): void {
+  private rebuildEnvironmentMap(): void {
+    if (this.disposed || this.contextLost) return;
     try {
-      if (force) {
-        this.proceduralEnv.dispose();
-      }
       const tex = this.proceduralEnv.rebuild(this.renderer, this.world.getSkyEnv());
       this.world.scene.environment = tex ?? null;
       if (this.leftLotZone) {
@@ -940,12 +1015,11 @@ class JuraganKosGame {
     }
   }
 
-  /** Render satu frame lewat post-processing (desktop preset Tinggi) atau langsung (HP & preset Hemat/Standar). */
+  /** Render satu frame lewat post-processing (desktop / HP modern sesuai preset) atau langsung. */
   private renderScene(): void {
     if (
       this.activeZone === 'kos' &&
-      GRAPHICS_PRESETS[this.graphicsPreset].postProcessDesktop &&
-      !this.isMobileDevice &&
+      resolvePostProcessEnabled(this.graphicsPreset, this.isMobileDevice, this.isAndroidDevice) &&
       !this.postProcessDisabled
     ) {
       if (!this.postProcess) {
@@ -1035,6 +1109,8 @@ class JuraganKosGame {
       const container = document.getElementById('game-container') || document.body;
       const w = isPhonePortrait ? vh : Math.max(1, container.clientWidth || vw);
       const h = isPhonePortrait ? vw : Math.max(1, container.clientHeight || vh);
+      this.stageWidth = w;
+      this.stageHeight = h;
       if (isPhonePortrait) {
         document.body.style.width = `${w}px`;
         document.body.style.height = `${h}px`;
@@ -1046,7 +1122,7 @@ class JuraganKosGame {
         document.body.style.top = '';
         document.body.style.left = '';
       }
-      const nextDpr = (this.basePixelRatio = this.calcPixelRatio(w, h));
+      const nextDpr = (this.basePixelRatio = this.calcPixelRatio());
       if (w !== lastViewportW || h !== lastViewportH || Math.abs(nextDpr - lastAppliedDpr) > 0.001) {
         lastViewportW = w;
         lastViewportH = h;
@@ -1101,7 +1177,7 @@ class JuraganKosGame {
   private registerLifecycleListeners(): void {
     window.addEventListener('pagehide', (ev) => {
       this.flushSaveNow();
-      this.dialogue.dispose();
+      this.isBackgrounded = true;
       // Saat halaman masuk bfcache (`persisted`) halaman akan dipakai lagi tanpa reload,
       // jadi AudioContext & scene GPU jangan dibuang — nanti semua suara/render mati sampai reload manual.
       if (!ev.persisted) {
@@ -1297,6 +1373,7 @@ class JuraganKosGame {
       openPhone: (tab) => this.openPhone(tab),
       openRoomsModal: (roomId) => this.openRoomsModal(roomId),
       fastTravelTo: (targetId) => this.fastTravelTo(targetId),
+      enterOwnerRoom: () => this.fastTravelToOwnerRoom(),
       openTenantModal: (roomIdx) => this.openTenantModal(roomIdx),
       openAdoptPetModal: (kind, price) => this.openAdoptPetModal(kind, price),
       openLaundryPanelModal: () => this.openLaundryPanelModal(),
@@ -1348,6 +1425,8 @@ class JuraganKosGame {
         get testMode() {
           return Boolean(self.state.testMode);
         },
+        // Preview layar judul bukan run yang sudah dikonfirmasi pemain.
+        canPersist: () => self.hasExistingSave || self.started,
         get elPauseSaveNote() {
           return self.elPauseSaveNote;
         },
@@ -1357,7 +1436,7 @@ class JuraganKosGame {
         },
         isDayAdvancing: () => self.isAdvancingDay || self.pendingDayCtx !== null,
         backup: () => backupCurrentSave(),
-        writeNow: () => self.saveManager.writeNow(self.state),
+        writeNow: () => self.saveManager.writeNow(self.stateForConsistentSave()),
         cancelPending: () => self.saveManager.cancelPending(),
         onSaved: (clockText) => {
           self.lastSavedClockText = clockText;
@@ -1374,6 +1453,36 @@ class JuraganKosGame {
       touchLastSeenTimestamp(this.state, Date.now());
     }
     this.saveOrchestrator.flushSaveNow();
+  }
+
+  /**
+   * FINAL-01: state yang aman ditulis ke save. Saat hari masih berganti bertahap, tulis
+   * snapshot terakhir yang valid (bukan state setengah jadi) supaya autosave/lifecycle flush
+   * tidak pernah menyimpan hari yang belum selesai.
+   */
+  private stateForConsistentSave(): GameState {
+    return resolveStateForConsistentSave(this.isAdvancingDay, this.dayAdvanceTx, this.state);
+  }
+
+  /** FINAL-01: cocokkan penanda ganti hari yang tertinggal (crash) dengan hari pada save. */
+  private resolveStaleDayAdvanceMarker(savedDay: number | null): void {
+    const storage = getDefaultSaveStorage();
+    const marker = readDayTxMarker(storage);
+    if (!marker) return;
+    const recovery = classifyDayTxRecovery(marker, savedDay);
+    if (recovery === 'unfinished_pre_day') {
+      this.toast('Ganti hari terakhir terputus — progres dipulihkan dari snapshot terakhir yang valid.', 'warn');
+    } else if (recovery === 'unexpected') {
+      recordRuntimeError(
+        {
+          source: 'error',
+          message: 'Penanda ganti hari tidak cocok dengan save',
+          detail: `Hari save ${String(savedDay)} vs transaksi ${marker.prevDay} (status ${marker.status})`,
+        },
+        localStorage
+      );
+    }
+    clearDayTxMarker(storage);
   }
 
   private flashAutosaveDot(): void {
@@ -1438,6 +1547,7 @@ class JuraganKosGame {
   }
 
   private renderNotification(entry: NotificationEntry, nowMs: number) {
+    sfx.playBell();
     if (isBannerLevel(entry.level)) {
       this.showNotificationBanner(entry, nowMs);
     } else {
@@ -1521,11 +1631,27 @@ class JuraganKosGame {
   }
 
   private toggleNotifHistoryPanel(nowMs: number) {
+    if (this.pakRtIntroLocked || document.getElementById('hud-tour-backdrop')) return;
     const panel = this._notifHistoryPanel;
     if (!panel) return;
     const wasHidden = panel.classList.contains('hidden');
     panel.classList.toggle('hidden', !wasHidden);
     if (wasHidden) this.refreshNotifHistoryUi(nowMs);
+  }
+
+  /** Reset riwayat & antrean notifikasi saat mulai game baru, muat slot, impor, atau reset Hari 1. */
+  private resetNotificationHistory() {
+    resetNotificationCenter(this._notifications);
+    this._notifOut.length = 0;
+    this._notifHistoryBtn?.remove();
+    this._notifHistoryBtn = null;
+    this._notifHistoryPanel?.remove();
+    this._notifHistoryPanel = null;
+    this._notifBannerEl?.classList.add('hidden');
+    this._notifBannerUntil = 0;
+    this.elToastContainer.replaceChildren();
+    this._dailyAlertDay = -1;
+    this._dailyAlertKeys.clear();
   }
 
   /** Peringatan harian sekali per hari: tagihan besok, saldo kurang, furnitur, penghuni keluar. */
@@ -1600,51 +1726,7 @@ class JuraganKosGame {
   }
 
   private ensureWeeklyChallenge(): WeeklyChallengeState {
-    const week = Math.floor((Math.max(1, this.state.day) - 1) / 7) + 1;
-    if (!this.state.weeklyChallenge || this.state.weeklyChallenge.week !== week) {
-      const pool: Array<Omit<WeeklyChallengeState, 'week' | 'progress' | 'claimed'>> = [
-        {
-          kind: 'repair_or_clean',
-          title: 'Juragan Rajin: Perbaiki / Bersihkan 4× minggu ini',
-          target: 4,
-          rewardMoney: 55_000,
-          rewardRating: 0.1,
-          rewardLabel: 'Rp 55.000 + 0,10★',
-        },
-        {
-          kind: 'collect_rent',
-          title: 'Tagih Sewa Tepat Waktu 3× minggu ini',
-          target: 3,
-          rewardMoney: 65_000,
-          rewardRating: 0.12,
-          rewardLabel: 'Rp 65.000 + 0,12★',
-        },
-        {
-          kind: 'resolve_drama',
-          title: 'Mediator Andal: Selesaikan 2 Drama Anak Kos',
-          target: 2,
-          rewardMoney: 75_000,
-          rewardRating: 0.15,
-          rewardLabel: 'Rp 75.000 + 0,15★',
-        },
-        {
-          kind: 'jastip_warung',
-          title: 'Sahabat Malam: Antar 2× Titipan Warung Bu Dewi',
-          target: 2,
-          rewardMoney: 50_000,
-          rewardRating: 0.1,
-          rewardLabel: 'Rp 50.000 + 0,10★',
-        },
-      ];
-      const pick = pool[(week - 1) % pool.length];
-      this.state.weeklyChallenge = {
-        week,
-        ...pick,
-        progress: 0,
-        claimed: false,
-      };
-    }
-    return this.state.weeklyChallenge;
+    return ensureWeeklyChallengeState(this.state);
   }
 
   private recordWeeklyProgress(kind: WeeklyChallengeState['kind'], amount = 1) {
@@ -1736,11 +1818,12 @@ class JuraganKosGame {
       this.toast(res.reason ?? 'Target akhir belum bisa diklaim.', 'warn');
       return;
     }
-    this.logBankTx(`Target Akhir: ${res.goal.title}`, res.rewardRp, 'lainnya');
+    if (res.rewardRp > 0) this.logBankTx(`Target Akhir: ${res.goal.title}`, res.rewardRp, 'lainnya');
+    if (res.costRp) this.logBankTx(`Proyek Akhir: ${res.goal.title}`, -res.costRp, 'lainnya');
     if (res.ratingDelta > 0) this.clampRating(res.ratingDelta, 'story');
     sfx.playCash();
     this.toast(
-      `🏆 ${res.goal.title} tercapai! +${formatRupiah(res.rewardRp)}${
+      `🏆 ${res.goal.title} tercapai!${res.rewardRp > 0 ? ` +${formatRupiah(res.rewardRp)}` : ' Tanda jasa diperoleh.'}${
         res.ratingDelta > 0 ? ` & +${res.ratingDelta.toFixed(2)}★` : ''
       }${res.reputation > 0 ? ` · Reputasi +${res.reputation}` : ''}`
     );
@@ -2063,13 +2146,14 @@ class JuraganKosGame {
   ) {
     const prev = this.state.rating;
     this.state.rating = applyRatingDelta(this.state.rating, delta, source);
+    recordRunActivity(this.state, 0);
     const applied = +(this.state.rating - prev).toFixed(2);
     if (applied >= 0.05 && this.started) {
       this.spawnFloatingFeedback(`+${applied.toFixed(2).replace(/0$/, '')}★`, 'rating');
     }
   }
 
-  private spawnFloatingFeedback(text: string, kind: 'cash' | 'rating' | 'energy' = 'cash') {
+  private spawnFloatingFeedback(text: string, kind: 'cash' | 'rating' | 'energy' | 'expense' = 'cash') {
     const layer = this.elFloatLayer;
     if (!layer || !this.started) return;
     if (layer.childElementCount >= 6) {
@@ -2163,7 +2247,6 @@ class JuraganKosGame {
       openPhone: (tab) => this.openPhone(tab),
       openStoryChaptersModal: () => this.openStoryChaptersModal(),
       logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
-      startSleepSequence: () => this.startSleepSequence(),
       playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
       spawnPlayerFeedback: (kind) => this.world.spawnPlayerFeedback(kind),
     };
@@ -2255,8 +2338,11 @@ class JuraganKosGame {
     const blocks: string[] = [];
     if (offline.eligible) {
       const bizParts: string[] = [];
-      if (offline.occupiedRooms > 0) bizParts.push(`${offline.occupiedRooms} kamar terisi`);
-      if (offline.hasWarung) bizParts.push('Warung Bu Dewi');
+      if (offline.occupiedRooms > 0) {
+        bizParts.push(
+          `${offline.occupiedRooms} kamar terisi${offline.lateRooms > 0 ? ` (${offline.lateRooms} menunggak ×50%)` : ''}`
+        );
+      }
       if (offline.hasLaundry) bizParts.push('Laundry');
       blocks.push(`
         <div class="dialog-bubble" style="margin-bottom:8px;">
@@ -2273,11 +2359,14 @@ class JuraganKosGame {
         </div>
       `);
     }
+    // P4-52: ringkasan target berikutnya saat pemain kembali bermain.
+    const returnTargetsBlock = renderReturnTargetBlock(this.state);
 
     this.openModal(
       '👋 Selamat datang kembali, Juragan!',
       `
         ${blocks.join('')}
+        ${returnTargetsBlock}
         <div style="display:flex;flex-direction:column;gap:8px;margin-top:6px;">
           <button class="btn-success" id="btn-claim-retention-welcome">✨ Klaim Semua Hadiah</button>
         </div>
@@ -2365,6 +2454,7 @@ class JuraganKosGame {
       setPakRtIntroLocked: (value) => {
         this.pakRtIntroLocked = value;
       },
+      resetNotifications: () => this.resetNotificationHistory(),
       openCharacterCreator: (appearance, isEdit, onConfirm, kosName, onCancel) =>
         this.creator.open(appearance, isEdit, onConfirm, kosName, onCancel),
     };
@@ -2431,7 +2521,6 @@ class JuraganKosGame {
         this.openPhone('peta');
       },
       exitPhotoMode: () => this.exitPhotoMode(),
-      startSleepSequence: () => this.startSleepSequence(),
       openPauseMenu: () => this.openPauseMenu(),
       closePauseMenu: () => this.closePauseMenu(),
       toggleSprintLock: () => this.tryToggleSprintLock(),
@@ -2481,6 +2570,9 @@ class JuraganKosGame {
       },
       get pakRtIntroLocked() {
         return self.pakRtIntroLocked;
+      },
+      get hudTourActive() {
+        return document.getElementById('hud-tour-backdrop') !== null;
       },
       get photoModeActive() {
         return self.photoModeActive;
@@ -2575,6 +2667,7 @@ class JuraganKosGame {
     amount: number,
     category: 'sewa' | 'perbaikan' | 'usaha' | 'belanja' | 'lainnya'
   ) {
+    recordRunTransaction(this.state, amount);
     if (!this.state.bankHistory) this.state.bankHistory = [];
     this.state.bankHistory.push({
       id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -2583,10 +2676,14 @@ class JuraganKosGame {
       amount,
       category,
     });
-    if (amount > 0 && this.started) {
-      this.spawnFloatingFeedback(`+${formatRupiah(amount)}`, 'cash');
-    } else if (amount < 0) {
+    if (amount < 0) {
       this.state.totalSpent = (this.state.totalSpent || 0) + Math.abs(amount);
+    }
+    if (this.started && amount !== 0) {
+      const feedback = classifyTransactionFeedback(title, amount, category);
+      if (feedback) {
+        this.spawnFloatingFeedback(feedback.text, feedback.flow === 'expense' ? 'expense' : 'cash');
+      }
     }
     if (this.state.bankHistory.length > 60) {
       this.state.bankHistory = this.state.bankHistory.slice(-60);
@@ -2633,7 +2730,7 @@ class JuraganKosGame {
     this.modalOpen = true;
     this.controls.setEnabled(false);
     this.controls.releasePointerLock();
-    this.phone.setPlayerPosition(this.controls.playerPos);
+    this.phone.setPlayerPosition(this.controls.playerPos, this.activeZone, this.ownerRoomActive);
     this.phone.open(this.state, tab);
     this.world.setPlayerWalking(false);
     this.world.setPlayerHoldingPhone(true, true);
@@ -2665,6 +2762,8 @@ class JuraganKosGame {
     this.logBankTx(`Perbaikan Kamar ${room.id} (${c.kind.replace('_', ' ')})`, -c.repairCost, 'perbaikan');
     c.resolved = true;
     ensureStoryProgress(this.state).complaintsResolvedCount += 1;
+    // P4-30: keluhan yang benar-benar dibereskan menaikkan loyalitas jangka panjang.
+    recordTenantDecision(this.state, room.id, t, 'selesaikan_keluhan');
     const wa = (this.state.whatsappMessages || []).find((m) => m.complaintId === c.id);
     // Balasan pilihan Juragan di WhatsApp tidak boleh ditimpa saat keluhan diselesaikan.
     if (wa && !wa.replyText) wa.replyText = 'Oke siap, tukang langsung saya kirim buat perbaiki sekarang ya!';
@@ -2686,6 +2785,8 @@ class JuraganKosGame {
     if (!t || !c || c.resolved) return;
     c.resolved = true;
     ensureStoryProgress(this.state).complaintsResolvedCount += 1;
+    // P4-30: permintaan yang dipenuhi juga menaikkan loyalitas penghuni.
+    recordTenantDecision(this.state, room.id, t, 'selesaikan_keluhan');
     // Tarif baru selalu diselaraskan ke siklus kontrak penyewa (mingguan 5 / standar 10 / 3 bulan 30 hari)
     // supaya perbandingan dengan agreedRent/pendingRent tidak mencampur satuan.
     const newRentStandard = computeRoomEffectiveRentForState(this.state, room);
@@ -3211,6 +3312,23 @@ class JuraganKosGame {
     };
   }
 
+  /** Bagian kelas yang dipakai buku catatan di meja Rumah Juragan. */
+  private ownerRoomDeskHost(): OwnerRoomDeskHost {
+    return {
+      currentState: () => this.state,
+      openModal: (title, html) => this.openModal(title, html),
+      closeModal: () => this.closeModal(),
+    };
+  }
+
+  /** Bagian kelas yang dipakai saklar lampu Rumah Juragan. */
+  private ownerRoomSwitchHost(): OwnerRoomSwitchHost {
+    return {
+      toggleOwnerRoomLamp: () => this.world.toggleOwnerRoomLamp(),
+      toast: (msg, variant) => this.toast(msg, variant),
+    };
+  }
+
   /** Bagian kelas yang dipakai interaksi WiFi, saklar lampu, & furnitur kamar. */
   private roomFacilitiesHost(): RoomFacilitiesHost {
     return {
@@ -3332,6 +3450,7 @@ class JuraganKosGame {
       openPakRtStoryEpisode: (ep) => this.openPakRtStoryEpisode(ep),
       openNpcGiftDialogue: (npcId) => this.openNpcGiftDialogue(npcId),
       openRivalSomadVisitDialogue: () => this.openRivalSomadVisitDialogue(),
+      openMarketShop: (shop) => openMarketShopModalByKind(this.marketShopHost(), shop),
       setTalkingStreetNpc: (id) => this.world.setTalkingStreetNpc(id),
       hasGreetedStreetNpc: (id) => this.greetedStreetNpcIds.has(id),
       markGreetedStreetNpc: (id) => this.greetedStreetNpcIds.add(id),
@@ -3365,18 +3484,15 @@ class JuraganKosGame {
         outdoorHost: () => this.outdoorHost(),
         businessInteractionHost: () => this.businessInteractionHost(),
         plantsPetsAndNpcsHost: () => this.plantsPetsAndNpcsHost(),
+        ownerRoomDeskHost: () => this.ownerRoomDeskHost(),
+        ownerRoomSwitchHost: () => this.ownerRoomSwitchHost(),
+        enterOwnerRoom: () => this.enterOwnerRoom(),
+        exitOwnerRoom: () => this.exitOwnerRoom(),
         transitionToZone: (zone) => this.transitionToZone(zone),
         openLeftLotGarden: (plotIndex) => openLeftLotGardenModal(this.leftLotGardenHost(), plotIndex),
         openLeftLotFishing: () => openLeftLotFishingModal(this.leftLotFishingHost()),
         openLeftLotShippingBin: () => openLeftLotShippingBinModal(this.leftLotShippingBinHost()),
         openLeftLotExpansion: (plotId) => openLeftLotExpansionModal(this.leftLotExpansionHost(), plotId),
-        openMarketSeedShop: () => openMarketSeedShopModal(this.marketShopHost()),
-        openMarketFishingShop: () => openMarketFishingShopModal(this.marketShopHost()),
-        openMarketFurnitureShop: () => openMarketFurnitureShopModal(this.marketShopHost()),
-        openMarketElectronicsShop: () => openMarketElectronicsShopModal(this.marketShopHost()),
-        openMarketSanitationShop: () => openMarketSanitationShopModal(this.marketShopHost()),
-        openMarketDecorMaterialShop: () => openMarketDecorMaterialShopModal(this.marketShopHost()),
-        openMarketPetShop: () => openMarketPetShopModal(this.marketShopHost()),
         toast: (msg, kind) => this.toast(msg, kind),
       },
       target
@@ -3448,6 +3564,11 @@ class JuraganKosGame {
 
   private openRoomsModal(focusRoomId?: number) {
     openRoomsModal(this, focusRoomId);
+  }
+
+  /** Kilau 3D singkat di kamar saat furnitur baru terpasang. */
+  playRoomInstallFx(roomIndex: number): void {
+    this.world.spawnRoomFeedback(roomIndex, 'sparkle');
   }
 
 
@@ -3529,15 +3650,18 @@ class JuraganKosGame {
 
   private settingsTab: SettingsTab = 'audio';
 
-  private applyGraphicsPreset(preset: GraphicsPresetId, showToast = false) {
+  private applyGraphicsPreset(preset: GraphicsPresetId, showToast = false, persist = true) {
     const cfg = GRAPHICS_PRESETS[preset];
     const lite = preset === 'hemat';
     this.graphicsPreset = preset;
     this.graphicsLite = lite;
-    try {
-      localStorage.setItem(GFX_PRESET_KEY, preset);
-    } catch {
-      // ignore storage errors
+    if (persist) {
+      this.preferredGraphicsPreset = preset;
+      try {
+        localStorage.setItem(GFX_PRESET_KEY, preset);
+      } catch {
+        // ignore storage errors
+      }
     }
     this.renderer.shadowMap.enabled = cfg.shadowsEnabled;
     if (cfg.shadowsEnabled) {
@@ -3548,8 +3672,17 @@ class JuraganKosGame {
       this.camera.far = cfg.cameraFar;
       this.camera.updateProjectionMatrix();
     }
-    // Non-Tinggi: buang composer post-processing supaya GPU tidak menanggung pass tambahan.
-    if (!cfg.postProcessDesktop && this.postProcess) {
+    // Pixel ratio statis mengikuti preset & kelas perangkat (iOS preset Tinggi boleh 2,0×).
+    const nextDpr = this.calcPixelRatio();
+    if (Math.abs(nextDpr - this.renderer.getPixelRatio()) > 0.001) {
+      this.basePixelRatio = nextDpr;
+      this.renderer.setPixelRatio(nextDpr);
+      const size = this.renderer.getSize(new THREE.Vector2());
+      this.postProcess?.resize(size.x, size.y, nextDpr);
+      this.aaResetPending = true;
+    }
+    // Post-processing hanya untuk perangkat yang sanggup; selain itu composer dibuang.
+    if (!resolvePostProcessEnabled(preset, this.isMobileDevice, this.isAndroidDevice) && this.postProcess) {
       this.postProcess.dispose();
       this.postProcess = null;
       // Matikan jitter subpiksel temporal AA agar proyeksi kamera kembali normal.
@@ -3615,7 +3748,10 @@ class JuraganKosGame {
         this.batterySaver = !this.batterySaver;
         setBatterySaver(localStorage, this.batterySaver);
         if (this.batterySaver) {
-          this.applyGraphicsPreset('hemat', false);
+          // Override sesi saja: preset pilihan pemain tetap tersimpan untuk dikembalikan nanti.
+          this.applyGraphicsPreset('hemat', false, false);
+        } else {
+          this.applyGraphicsPreset(this.preferredGraphicsPreset, false, false);
         }
         this.toast(
           this.batterySaver
@@ -3650,6 +3786,7 @@ class JuraganKosGame {
         this.controls.teleportTo(0, 0, 2.2, Math.PI);
         this.state = next;
         this.hasExistingSave = true;
+        this.resetNotificationHistory();
       },
       applyPlayerAndKosNameToWorld: () => {
         this.world.setPlayerAppearance(this.state.player);
@@ -3775,6 +3912,7 @@ class JuraganKosGame {
       this._laundryUiFlowsHost = {
         get state() { return self.state; },
         get started() { return self.started; },
+        get activeZone() { return self.activeZone; },
         get modalOpen() { return self.modalOpen; },
         get phoneVisible() { return self.phone.visible; },
         get playerPos() { return self.controls.playerPos; },
@@ -3812,7 +3950,7 @@ class JuraganKosGame {
 
   private spawnLaundryCustomer(silent = false) {
     const laundry = this.ensureLaundry();
-    if (laundry.customers.length >= 3) return;
+    if (laundry.customers.length >= getLaundryQueueCapacity(this.state)) return;
     const usedNames = new Set(laundry.customers.map((c) => c.name));
     const tenantSub = pickTenantLaundrySubscriber(this.state, usedNames);
     const pool = LAUNDRY_CUSTOMER_POOL.filter((p) => !usedNames.has(p.name));
@@ -4150,7 +4288,7 @@ class JuraganKosGame {
       force ||
       canSleepNow(this.state.timeOfDay, this.state.energy ?? 100, Boolean(this.state.testMode));
     if (!canSleep) {
-      this.toast(`Belum sore — tidur lebih awal bisa mulai jam ${EARLY_SLEEP_HOUR}.00 (atau saat Energi 0%).`, 'warn');
+      this.toast(`Belum sore — tidur di kasur Rumah Juragan bisa mulai jam ${EARLY_SLEEP_HOUR}.00 (atau saat Energi 0%).`, 'warn');
       return;
     }
     if (!force && needsEarlySleepConfirmation(this.state.timeOfDay, this.state.energy ?? 100, Boolean(this.state.testMode))) {
@@ -4165,7 +4303,7 @@ class JuraganKosGame {
         '🌙 Istirahat Lebih Awal?',
         `
           <div class="dialog-bubble">
-            Sekarang masih jam <b>${clockStr}</b>. Yakin mau pulang tidur sekarang untuk ganti ke <b>Hari ${this.state.day + 1}</b> dan memulihkan Energi 100%?
+            Sekarang masih jam <b>${clockStr}</b>. Yakin mau tidur sekarang untuk ganti ke <b>Hari ${this.state.day + 1}</b> dan memulihkan Energi 100%?
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
             <button class="btn-primary" id="btn-confirm-early-sleep">🛏️ Ya, Tidur Sekarang (Ganti Hari)</button>
@@ -4184,10 +4322,7 @@ class JuraganKosGame {
       });
       return;
     }
-    this.returnToKosZoneImmediate();
-    this.isSleepingWalk = true;
-    this.toast(`${this.state.player.name} berjalan pulang beristirahat...`);
-    this.controls.startDepartureWalk(() => {
+    const runWake = (fadeLabel = '🌙 Beristirahat...') => {
       const fadeEl = this.elSleepFade;
       const labelEl = this.elSleepFadeLabel;
       // Satu-satunya jalan bangun: timer fade dan fallback tanpa overlay tidak boleh
@@ -4197,6 +4332,8 @@ class JuraganKosGame {
         if (woke) return;
         woke = true;
         this.isSleepingWalk = false;
+        // Tidur di Rumah Juragan: bangun pagi sudah di halaman kos seperti biasa.
+        this.exitOwnerRoomImmediate();
         this.controls.resetToYard();
         this.advanceToNextDay();
         if (labelEl) labelEl.textContent = `☀️ Selamat Pagi · Hari ${this.state.day}`;
@@ -4208,12 +4345,28 @@ class JuraganKosGame {
         }
       };
       if (fadeEl) {
-        if (labelEl) labelEl.textContent = '🌙 Beristirahat...';
+        if (labelEl) labelEl.textContent = fadeLabel;
         fadeEl.classList.add('visible');
         window.setTimeout(finishWake, 340);
       } else {
         finishWake();
       }
+    };
+    if (this.ownerRoomActive || this.ownerRoomTransitioning) {
+      // Sudah di kamar sendiri: tidak perlu jalan pulang, langsung tidur di kasur.
+      this.isSleepingWalk = true;
+      this.controls.walkTarget = null;
+      this.controls.standUp();
+      this.world.setPlayerSitting(false);
+      runWake();
+      return;
+    }
+    // Belum di rumah: jalan pulang ke Rumah Juragan di seberang jalan lalu tidur.
+    this.returnToKosZoneImmediate();
+    this.isSleepingWalk = true;
+    this.toast(`${this.state.player.name} berjalan pulang ke Rumah Juragan untuk beristirahat...`);
+    this.controls.startDepartureWalk(() => {
+      runWake('🌙 Sampai di Rumah Juragan — beristirahat...');
     });
   }
 
@@ -4303,8 +4456,10 @@ class JuraganKosGame {
 
   /** Pasang save hasil import: state, tampilan pemain, nama kos, lalu autosave. */
   applyLoadedSave(state: GameState) {
+    if (this.ownerRoomActive || this.ownerRoomTransitioning) this.exitOwnerRoomImmediate();
     this.state = state;
     this.hasExistingSave = true;
+    this.resetNotificationHistory();
     this.world.setPlayerAppearance(this.state.player);
     this.world.setKosName(this.state.kosName || 'Kos Berkah');
     this.syncAndSave();
@@ -4438,8 +4593,8 @@ class JuraganKosGame {
         ending.title,
         `
           <div class="dialog-bubble" style="background:linear-gradient(135deg,#fef3c7,#fffbeb);border:2px solid #f59e0b;">
-            <div style="font-weight:800;color:#b45309;font-size:13px;margin-bottom:4px;">🏆 ${ending.subtitle}</div>
-            <p style="margin:0;line-height:1.6;">${ending.body}</p>
+            <div style="font-weight:800;color:#b45309;font-size:13px;margin-bottom:4px;">🏆 ${escapeHtml(ending.subtitle)}</div>
+            <p style="margin:0;line-height:1.6;">${escapeHtml(ending.body)}</p>
             <div style="margin-top:8px;font-size:12.5px;color:#475569;">
               Rating: <b>★${this.state.rating.toFixed(2)}</b> · Reputasi: <b>${this.state.reputation ?? 60}/100</b> · Cerita Arc Anak Kos: <b>${sp.completedCharacterArcs?.length ?? 0}/${Object.keys(CHARACTER_ARCS).length}</b>
             </div>
@@ -4451,6 +4606,19 @@ class JuraganKosGame {
         sfx.playClick();
         this.closeModal();
       });
+      const newEnding = recordEndingAtMilestone(this.state, 'rival');
+      if (newEnding) {
+        const summary = getEndingSummary(this.state);
+        const catalog = ENDING_CATALOG.find((e) => e.id === newEnding);
+        playCinematic({
+          title: summary.title,
+          subtitle: summary.subtitle,
+          body: summary.body,
+          accent: newEnding === 'emas' || newEnding === 'sahabat' ? '#fde047' : newEnding === 'bangkrut' || newEnding === 'kalah_rival' ? '#fca5a5' : '#fde68a',
+          holdMs: 3400,
+        });
+        this.toast(`🏁 Ending "${catalog?.title ?? summary.title}" masuk koleksi!`, 'ok');
+      }
       this.syncAndSave();
     }
   }
@@ -4471,6 +4639,10 @@ class JuraganKosGame {
       checkpointLevel: checkpoint?.level,
     };
 
+    recordEndingAtMilestone(this.state, 'bankruptcy');
+    const bankruptcyEndings = [...(this.state.story?.seenEndings ?? [])];
+    const bankruptcyHistory = [...(this.state.story?.endingHistory ?? [])];
+    this.save();
     this.openModal('💸 JURAGAN BANGKRUT — Kos Disita!', renderBankruptcyModalHtml(ctx));
     document.getElementById('btn-bankrupt-retry')?.addEventListener('click', () => {
       const saved = readCheckpoint(checkpointStorage);
@@ -4483,6 +4655,9 @@ class JuraganKosGame {
             money: Math.max(250_000, restored.money),
             rating: Math.max(2.0, restored.rating),
           };
+          const restoredStory = ensureStoryProgress(this.state);
+          restoredStory.seenEndings = [...new Set([...(restoredStory.seenEndings ?? []), ...bankruptcyEndings])];
+          restoredStory.endingHistory = bankruptcyHistory;
           this.toast('Berhasil mengulang dari save otomatis awal bab!');
           this.closeModal();
           this.syncAndSave();
@@ -4498,10 +4673,12 @@ class JuraganKosGame {
       fresh.kosName = this.state.kosName;
       fresh.player = { ...this.state.player };
       fresh.risk = { ...createDefaultRiskState(), bonusStarterRecipe: true };
+      ensureStoryProgress(fresh).seenEndings = bankruptcyEndings;
       ensureStoryProgress(fresh).prologueSeen = true;
       ensureStoryProgress(fresh).mbahDarmiRecipeUnlocked = true;
       this.state = fresh;
       clearCheckpoint(checkpointStorage);
+      this.resetNotificationHistory();
       this.toast('Mulai baru dengan bonus 1 Resep Warung Rahasia sudah terbuka!');
       this.closeModal();
       this.syncAndSave();
@@ -4519,6 +4696,15 @@ class JuraganKosGame {
     this.isAdvancingDay = true;
     const dayStartedAt = performance.now();
     const st = this.state;
+    // FINAL-01: snapshot state terakhir yang valid SEBELUM satu pun mutasi hari dimulai.
+    this.dayAdvanceTx = createDayAdvanceTransaction(st, dayStartedAt);
+    this.startPendingDay(st, dayStartedAt);
+    // Fase dijalankan satu per frame supaya kos besar tidak membekukan satu frame panjang.
+    this.stepAdvanceDay();
+  }
+
+  /** Siapkan konteks & penanda transaksi untuk satu percobaan ganti hari (dipakai juga saat retry). */
+  private startPendingDay(st: GameState, startedAtMs: number) {
     const rooms = st.rooms;
     this.pendingDayCtx = {
       host: this.advanceDayHost(),
@@ -4532,7 +4718,7 @@ class JuraganKosGame {
       bankruptcyTriggered: null,
       occupiedCount: 0,
     };
-    this.pendingDayStartedAt = dayStartedAt;
+    this.pendingDayStartedAt = startedAtMs;
     this.pendingDayPrevDay = st.day;
     this.pendingDayWasRain = st.weather === 'rain';
     this.pendingDayPrevWeather = st.weather ?? 'sunny';
@@ -4542,8 +4728,9 @@ class JuraganKosGame {
       if (r.tenant) r.tenant.lastSatisfactionDelta = 0;
     });
     this.pendingDayCtxPrevDayPhase = 0;
-    // Fase dijalankan satu per frame supaya kos besar tidak membekukan satu frame panjang.
-    this.stepAdvanceDay();
+    if (this.dayAdvanceTx) {
+      writeDayTxMarker(getDefaultSaveStorage(), this.dayAdvanceTx, 'running');
+    }
   }
 
   /** Jalankan fase pergantian hari berikutnya (0..4), lalu fase penutup saat sudah habis. */
@@ -4555,24 +4742,11 @@ class JuraganKosGame {
       try {
         runAdvanceDayPhase(phase, ctx);
       } catch (err) {
-        // Fase gagal tidak boleh membuat game terkunci di status "sedang ganti hari":
-        // catat ke log error, lewati sisa fase, lalu tetap tutup pergantian hari (isAdvancingDay=false).
-        recordRuntimeError(
-          {
-            source: 'error',
-            message: `Ganti hari gagal di fase ${phase}`,
-            detail: err instanceof Error ? err.message : String(err),
-          },
-          localStorage
-        );
-        ctx.events.push('Ada kendala saat pergantian hari — sebagian perubahan hari ini dilewati.');
-        this.pendingDayCtxPrevDayPhase = ADVANCE_DAY_PHASE_COUNT;
-        if (this.dayPhaseFrameToken !== 0) {
-          cancelAnimationFrame(this.dayPhaseFrameToken);
-          this.dayPhaseFrameToken = 0;
-        }
-        this.finishPendingDay(ctx);
+        this.handleDayPhaseFailure(ctx, phase, err);
         return;
+      }
+      if (this.dayAdvanceTx) {
+        this.dayAdvanceTx = recordDayAdvancePhase(this.dayAdvanceTx, phase);
       }
       this.pendingDayCtxPrevDayPhase = phase + 1;
       if (this.pendingDayCtxPrevDayPhase < ADVANCE_DAY_PHASE_COUNT) {
@@ -4581,7 +4755,90 @@ class JuraganKosGame {
         return;
       }
     }
+    // FINAL-02: cocokkan hasil & transaksinya sebelum hari benar-benar ditutup.
+    const tx = this.dayAdvanceTx;
+    if (tx) {
+      const check = verifyDayAdvanceResult(tx, this.state);
+      if (!check.ok) {
+        this.handleDayPhaseFailure(
+          ctx,
+          ADVANCE_DAY_PHASE_COUNT - 1,
+          new Error(check.reason ?? 'Hasil ganti hari tidak konsisten')
+        );
+        return;
+      }
+    }
     this.finishPendingDay(ctx);
+  }
+
+  /**
+   * FINAL-02: satu fase gagal → catat ke log error, rollback state ke snapshot sebelum
+   * perubahan hari, lalu coba ulang sekali (kalau masih ada jatah) atau batalkan hari
+   * dengan selamat agar state setengah jadi tidak pernah tersimpan.
+   */
+  private handleDayPhaseFailure(ctx: AdvanceDayCtx, phase: number, err: unknown) {
+    recordRuntimeError(
+      {
+        source: 'error',
+        message: `Ganti hari gagal di fase ${phase}`,
+        detail: err instanceof Error ? err.message : String(err),
+      },
+      localStorage
+    );
+    const tx = this.dayAdvanceTx ?? createDayAdvanceTransaction(this.state, this.pendingDayStartedAt);
+    const plan = planDayAdvanceFailure(tx, phase, err);
+    this.dayAdvanceTx = plan.tx;
+    if (this.dayPhaseFrameToken !== 0) {
+      cancelAnimationFrame(this.dayPhaseFrameToken);
+      this.dayPhaseFrameToken = 0;
+    }
+    if (!plan.restored) {
+      // Snapshot tak bisa dipulihkan (sangat jarang): jalur lama — lewati sisa fase,
+      // catat ke ringkasan, lalu tetap tutup pergantian hari agar game tidak terkunci.
+      ctx.events.push('Ada kendala saat pergantian hari — sebagian perubahan hari ini dilewati.');
+      this.pendingDayCtxPrevDayPhase = ADVANCE_DAY_PHASE_COUNT;
+      this.finishPendingDay(ctx);
+      return;
+    }
+    this.pendingDayCtx = null;
+    this.pendingDayCtxPrevDayPhase = 0;
+    this.applyDayRollbackState(plan.restored);
+    if (plan.action === 'retry') {
+      // Coba ulang sekali dari awal transaksi pada frame berikut (render & input tetap jalan).
+      this.dayPhaseFrameToken = requestAnimationFrame(() => this.retryAdvanceDayFromSnapshot());
+      return;
+    }
+    // Rollback final: hari belum berubah, simpan kondisi valid & beri tahu pemain.
+    this.isAdvancingDay = false;
+    writeDayTxMarker(getDefaultSaveStorage(), plan.tx, 'rolled_back');
+    this.toast('Ganti hari gagal — progres dikembalikan ke kondisi sebelumnya. Coba tidur lagi.', 'warn');
+    this.save();
+  }
+
+  /** FINAL-02: ulangi ganti hari dari snapshot yang sudah dipulihkan (percobaan kedua). */
+  private retryAdvanceDayFromSnapshot() {
+    this.dayPhaseFrameToken = 0;
+    const tx = this.dayAdvanceTx;
+    if (!tx || !this.isAdvancingDay) {
+      this.isAdvancingDay = false;
+      return;
+    }
+    this.startPendingDay(this.state, tx.startedAt);
+    this.stepAdvanceDay();
+  }
+
+  /** Pasang state hasil rollback ke dunia & HUD (kondisi sebelum perubahan hari). */
+  private applyDayRollbackState(restored: GameState) {
+    this.state = restored;
+    this.ensureRoomsAligned();
+    this.world.syncState(this.state);
+    if (this.leftLotZone) {
+      this.leftLotZone.syncGarden(ensureLeftLotGarden(this.state));
+      this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
+      this.leftLotZone.syncHotItem(this.state.day, this.state);
+      this.leftLotZone.syncExpansion(this.state.leftLotExpansion);
+    }
+    this.updateHUD();
   }
 
   private finishPendingDay(ctx: AdvanceDayCtx) {
@@ -4606,6 +4863,8 @@ class JuraganKosGame {
       this.pendingDayCtxPrevDayPhase = 0;
       this.isAdvancingDay = false;
       this.lastDayAdvanceMs = performance.now() - this.pendingDayStartedAt;
+      this.dayAdvanceTx = null;
+      clearDayTxMarker(getDefaultSaveStorage());
     }
   }
 
@@ -4674,8 +4933,19 @@ class JuraganKosGame {
     return {
       state: this.state,
       getWeather: () => this.state.weather ?? 'sunny',
-      setFishingAnimState: (phase, rarityColorHex, reelTension) =>
-        this.leftLotZone?.setFishingAnimState(phase, rarityColorHex, reelTension),
+      setFishingAnimState: (phase, rarityColorHex, reelTension) => {
+        if (phase !== 'idle') {
+          const isSnow = (this.state.weather ?? 'sunny') === 'snow';
+          const targetX = isSnow ? 7.75 : 8.55;
+          const targetZ = isSnow ? -1.62 : -1.72;
+          this.controls.charFacingYaw = Math.atan2(
+            targetX - this.controls.playerPos.x,
+            targetZ - this.controls.playerPos.z
+          );
+        }
+        this.world.setPlayerFishingPose(phase === 'idle' ? null : phase, reelTension ?? 0);
+        this.leftLotZone?.setFishingAnimState(phase, rarityColorHex, reelTension);
+      },
       openBagModal: () => openLeftLotBagModal(this.leftLotBagHost()),
       openShopModal: () => this.openBagUpgradeShop(),
       toast: (msg, variant) => this.toast(msg, variant),
@@ -4779,18 +5049,22 @@ class JuraganKosGame {
     if (this.state.energy <= 0 && !this.modalOpen) {
       const coffeePrice = this.state.testMode ? 0 : 15_000;
       const canBuy = this.state.money >= coffeePrice;
+      const atHome = this.ownerRoomActive || this.ownerRoomTransitioning;
+      const sleepHint = atHome
+        ? 'Tinggal tidur di kasur rumah sekarang untuk memulihkan Energi 100% &amp; ganti hari.'
+        : 'Pulang ke <b>Rumah Juragan</b> di seberang jalan lalu <b>tidur di kasur</b> untuk memulihkan Energi 100% &amp; ganti hari.';
       this.openModal(
         '⚡ Energi Habis (0%)!',
         `
           <div class="dialog-bubble">
-            <strong>Kamu kecapekan banget!</strong>
-            <p style="margin:6px 0 0;font-size:13.5px;">Untuk lanjut aktivitas hari ini, kamu bisa beli kopi panas (bayar ${formatRupiah(coffeePrice)}) atau langsung tidur untuk pulih 100% keesokan harinya.</p>
+            <strong>Stamina habis — saatnya pulang!</strong>
+            <p style="margin:6px 0 0;font-size:13.5px;">${sleepHint} Kalau mau lanjut aktivitas hari ini, beli kopi panas dulu (${formatRupiah(coffeePrice)}).</p>
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
             <button class="btn-success" id="btn-energy-coffee" ${canBuy ? '' : 'disabled'}>
               ☕ Beli Kopi Panas (+45% Energi · ${coffeePrice === 0 ? 'GRATIS · Mode Tes' : `Bayar ${formatRupiah(coffeePrice)}`})
             </button>
-            <button class="btn-primary" id="btn-energy-sleep">🛏️ Harus Tidur Sekarang (Pulih 100% → Ganti Hari)</button>
+            <button class="btn-primary" id="btn-energy-go-home">${atHome ? '🛏️ Oke, Tidur di Kasur' : '🏠 Oke, Pulang ke Rumah Juragan'}</button>
           </div>
         `
       );
@@ -4804,13 +5078,19 @@ class JuraganKosGame {
         this.closeModal();
         this.syncAndSave();
       });
-      document.getElementById('btn-energy-sleep')?.addEventListener('click', () => {
+      document.getElementById('btn-energy-go-home')?.addEventListener('click', () => {
         sfx.playClick();
         this.closeModal();
-        this.startSleepSequence();
+        this.toast(
+          this.ownerRoomActive || this.ownerRoomTransitioning
+            ? 'Tidur di kasur rumah untuk memulihkan Energi & ganti hari ya!'
+            : 'Pulang ke Rumah Juragan di seberang jalan, lalu tidur di kasur ya!'
+        );
       });
+    } else if (this.state.energy <= 0) {
+      this.toast('Stamina habis — pulang ke Rumah Juragan di seberang jalan & tidur di kasur ya!', 'warn');
     } else if (this.state.energy <= 15) {
-      this.toast('Energimu mulai tipis! Klik ☕ di kiri atas untuk beli kopi (Rp 15.000) atau tidur.', 'warn');
+      this.toast('Energimu mulai tipis! Klik ☕ di kiri atas untuk beli kopi (Rp 15.000) atau pulang ke Rumah Juragan buat tidur.', 'warn');
     }
   }
 
@@ -4858,19 +5138,6 @@ class JuraganKosGame {
     }
     // Rayakan semua tugas harian tuntas sekali per hari (flag ikut tersimpan di dailyChores).
     this.checkDailyTasksCelebration();
-    const newEnding = recordEndingIfNeeded(this.state);
-    if (newEnding) {
-      const summary = getEndingSummary(this.state);
-      const catalog = ENDING_CATALOG.find((e) => e.id === newEnding);
-      playCinematic({
-        title: summary.title,
-        subtitle: summary.subtitle,
-        body: summary.body,
-        accent: newEnding === 'emas' || newEnding === 'sahabat' ? '#fde047' : newEnding === 'bangkrut' || newEnding === 'kalah_rival' ? '#fca5a5' : '#fde68a',
-        holdMs: 3400,
-      });
-      this.toast(`🏁 Ending "${catalog?.title ?? summary.title}" masuk koleksi!`, 'ok');
-    }
     const newAlumnus = syncAlumni(this.state);
     if (newAlumnus) {
       // Alumni yang baik merekomendasikan kos ke teman/kantornya: bonus reputasi kecil
@@ -4980,7 +5247,6 @@ class JuraganKosGame {
           phoneBadge: this.elPhoneUnreadBadge,
           objective: this.elHudObjective,
           obj: this.elObj,
-          sleepBtn: this.elSleepBtn,
           alerts: this.elHudAlerts,
           zoneBadge: this.elHudZoneBadge,
           bagBtn: this.elHudBagBtn,
@@ -5159,17 +5425,8 @@ class JuraganKosGame {
   }
 
   private getKosAttractivenessDelayFactor(): number {
-    // Higher rating, clean yard, & upgrades make customers arrive noticeably faster (1.0x down to 0.42x delay)!
-    const ratingNorm = Math.max(0, Math.min(1, (this.state.rating - 2.5) / 2.5));
-    let factor = 1.0 - ratingNorm * 0.36;
-    if (this.state.upgrades.fasad_mewah) factor -= 0.08;
-    if (this.state.upgrades.taman_mewah) factor -= 0.06;
-    if (this.state.upgrades.wifi_pro) factor -= 0.05;
-    if (this.state.hasPetCat) factor -= 0.04;
-    const dirtyTrash = this.state.trashSpots.filter((s) => s.active).length;
-    if (dirtyTrash === 0) factor -= 0.05;
-    else factor += Math.min(0.2, dirtyTrash * 0.05);
-    return Math.max(0.42, Math.min(1.25, factor));
+    // Rumusnya murni di `sideBusinessAudit.ts` (dipakai Laundry, calon penghuni, & evaluasi).
+    return computeKosAttractivenessDelayFactor(this.state);
   }
 
   private tickOjolTimeout() {
@@ -5254,22 +5511,36 @@ class JuraganKosGame {
       return;
     }
     // Day 1: wait until Kamar 103 lamp is fixed before daytime arrivals start
-    if (this.state.day === 1 && this.state.tenantsServed === 0 && this.state.rooms.some((r) => r.lampBroken)) {
-      return;
+    if (this.state.day === 1 && this.state.tenantsServed === 0) {
+      let hasBrokenLamp = false;
+      for (let i = 0; i < this.state.rooms.length; i++) {
+        if (this.state.rooms[i].lampBroken) {
+          hasBrokenLamp = true;
+          break;
+        }
+      }
+      if (hasBrokenLamp) return;
     }
     // Hari 2+: calon penyewa hanya datang siang–malam (12.00–21.00) agar pagi bebas urus Lahan Usaha;
     // Hari 1 / belum terima penghuni pertama tetap boleh datang sejak 08.00.
     if (!isProspectiveArrivalWindowOpen(this.state.day, this.state.timeOfDay, this.state.tenantsServed)) return;
-    const hasReadyRoom = this.state.rooms.some((r) => !r.tenant && roomHasBed(r));
+    let hasReadyRoom = false;
+    for (let i = 0; i < this.state.rooms.length; i++) {
+      const room = this.state.rooms[i];
+      if (!room.tenant && roomHasBed(room)) {
+        hasReadyRoom = true;
+        break;
+      }
+    }
     if (!hasReadyRoom) return;
 
     const risk = this.ensureRisk();
-    const arrivalRate = getProspectiveArrivalRateMultiplier({
-      promoDiscountActive: this.state.promoDiscountActive,
-      bannerInstalled: this.state.bannerInstalled,
-      badReviewPenaltyUntilDay: risk.badReviewPenaltyUntilDay,
-      day: this.state.day,
-    });
+    const arrivalRate = getProspectiveArrivalRateMultiplierValues(
+      this.state.promoDiscountActive,
+      this.state.bannerInstalled,
+      risk.badReviewPenaltyUntilDay,
+      this.state.day
+    );
     this.prospectiveSpawnTimer -= dt * arrivalRate;
     if (this.prospectiveSpawnTimer <= 0) {
       const sp = ensureStoryProgress(this.state);
@@ -5401,11 +5672,13 @@ class JuraganKosGame {
     const backdrop = document.createElement('div');
     backdrop.id = 'hud-tour-backdrop';
     document.body.appendChild(backdrop);
+    document.body.classList.add('hud-tour-active');
     this.controls.setEnabled(false);
 
     const finish = (completed: boolean) => {
       clearHighlight();
       backdrop.remove();
+      document.body.classList.remove('hud-tour-active');
       this.controls.setEnabled(true);
       try {
         localStorage.setItem('juragan_kos_hud_tour_v2', '1');
@@ -5609,6 +5882,9 @@ class JuraganKosGame {
       showDebtGuideModal(this.onboardingGuideModalHost(), 'loan');
       return;
     }
+    const nowMs = performance.now();
+    if (nowMs - this.lastFeatureGuideCheckAt < 1500) return;
+    this.lastFeatureGuideCheckAt = nowMs;
     const feature = nextPendingFeatureGuide(this.state, storage);
     if (feature) {
       markFeatureGuideSeen(storage, feature.id);
@@ -5682,6 +5958,7 @@ class JuraganKosGame {
         if (this.titleScreenFrozen) this.renderScene();
       }
     }, 120);
+    if (this.ownerRoomActive || this.ownerRoomTransitioning) this.exitOwnerRoomImmediate();
   }
 
   private expandedStoryLevels = new Set<number>();
@@ -5842,7 +6119,9 @@ class JuraganKosGame {
     const def = TENANT_SIDE_STORIES.find((s) => s.id === storyId);
     if (!room || !t || !def) return;
     const sp = ensureStoryProgress(this.state);
-    const key = `${def.id}_${t.name}`;
+    const originalState = this.state;
+    if (!getAvailableSideStoriesForTenant(sp.completedSideStories, t, sp.sideStoryChoices).includes(def)
+      || (t.lastSideStoryDay ?? -1) >= this.state.day || this.ensureDailySideStoryTopics().ids.has(def.id)) return;
     // Mark topic as discussed today & set per-tenant daily cooldown immediately so the same topic never repeats today!
     this.ensureDailySideStoryTopics().ids.add(def.id);
     t.lastSideStoryDay = this.state.day;
@@ -5860,7 +6139,9 @@ class JuraganKosGame {
           tone: 'success',
           disabled: (def.optionA.cost ?? 0) > this.state.money,
           onSelect: () => {
-            if (!sp.completedSideStories.includes(key)) sp.completedSideStories.push(key);
+            if (this.state !== originalState || this.state.rooms[roomIndex]?.tenant !== t
+              || this.state.money < (def.optionA.cost ?? 0)
+              || !completeSideStoryChoice(this.state, room.id, t, def.id, 'A')) return;
             if (def.optionA.cost) {
               this.state.money -= def.optionA.cost;
               this.logBankTx(`Cerita Pribadi: ${def.title} (${t.name})`, -def.optionA.cost, 'belanja');
@@ -5885,7 +6166,8 @@ class JuraganKosGame {
           sublabel: def.optionB.sublabel,
           tone: 'default',
           onSelect: () => {
-            if (!sp.completedSideStories.includes(key)) sp.completedSideStories.push(key);
+            if (this.state !== originalState || this.state.rooms[roomIndex]?.tenant !== t
+              || !completeSideStoryChoice(this.state, room.id, t, def.id, 'B')) return;
             if (def.optionB.rewardMoney) {
               this.state.money += def.optionB.rewardMoney;
               this.state.totalEarned += def.optionB.rewardMoney;
@@ -5915,17 +6197,17 @@ class JuraganKosGame {
         get state() { return self.state; },
         get started() { return self.started; },
         get hidden() {
-          return self.modalOpen || self.dialogue.visible || self.photoModeActive || self.pakRtIntroLocked;
+          return self.modalOpen || self.dialogue.visible || self.photoModeActive || self.pakRtIntroLocked || self.ownerRoomActive;
         },
         get isIsometric() { return self.controls.cameraMode === 'isometric'; },
         camera: this.camera,
         get playerPos() { return self.controls.playerPos; },
         get interactables() { return self.world.interactables; },
         get stageWidth() {
-          return document.body.classList.contains('auto-landscape-rotated') ? window.innerHeight : window.innerWidth;
+          return self.stageWidth;
         },
         get stageHeight() {
-          return document.body.classList.contains('auto-landscape-rotated') ? window.innerWidth : window.innerHeight;
+          return self.stageHeight;
         },
         labelEl: this.elRoomDoorLabel,
         nameEl: this.elRoomDoorLabelName,
@@ -5944,6 +6226,7 @@ class JuraganKosGame {
         get state() { return self.state; },
         get started() { return self.started; },
         get modalOpen() { return self.modalOpen; },
+        get pakRtIntroLocked() { return self.pakRtIntroLocked; },
         camera: this.camera,
         raycaster: this.raycaster,
         get cameraMode() { return self.controls.cameraMode; },
@@ -6044,11 +6327,20 @@ class JuraganKosGame {
     return interactionUnavailableReason(info, this.state, this.fillSkipProbe(worldPos, dist));
   }
 
-  private readonly checkRoadCrossing = (x: number, z: number): boolean =>
-    this.world.isVehicleNearRoadCrossing(x, z);
+  /** Jenis kendaraan terdekat di zona aktif (kos atau pasar) saat Juragan menyeberang. */
+  private getNearestRoadVehicleKind(x: number, z: number): 'motor' | 'car' | null {
+    if (this.activeZone === 'market' && this.marketZone) return this.marketZone.getNearestRoadVehicleKind(x, z);
+    return this.world.getNearestRoadVehicleKind(x, z);
+  }
+
+  private readonly checkRoadCrossing = (x: number, z: number): boolean => {
+    if (this.activeZone === 'market' && this.marketZone) return this.marketZone.isVehicleNearRoadCrossing(x, z);
+    if (this.activeZone !== 'kos') return false;
+    return this.world.isVehicleNearRoadCrossing(x, z);
+  };
 
   private readonly handleRoadCrossingHonk = (): void => {
-    const vehKind = this.world.getNearestRoadVehicleKind(this.controls.playerPos.x, this.controls.playerPos.z) ?? 'car';
+    const vehKind = this.getNearestRoadVehicleKind(this.controls.playerPos.x, this.controls.playerPos.z) ?? 'car';
     sfx.playHorn(vehKind);
     this.toast(
       vehKind === 'motor'
@@ -6063,6 +6355,13 @@ class JuraganKosGame {
   private hudTopbarHeight = 0;
   private readonly uiAbort = new AbortController();
   private disposed = false;
+  /** Penunda cek peringatan harian (cukup tiap 4 dtk, bukan 2× per detik di render loop). */
+  private dailyAlertsTimer = 0;
+  /** Waktu cek terakhir panduan fitur baru (dibatasi ~1,5 dtk agar tidak memindai state tiap 0,5 dtk). */
+  private lastFeatureGuideCheckAt = 0;
+  /** Penanda pemain baru berhenti di mobile → satu kali refresh bayangan terakhir. */
+  private shadowWasMoving = false;
+  private readonly _clockTickResult = { prevHour: 0, curHour: 0 };
 
   /** Modal konfirmasi keluar in-game untuk tombol Back Android di aplikasi native Capacitor (tanpa window.confirm). */
   private openNativeExitConfirmModal(onConfirmExit: () => void): void {
@@ -6092,6 +6391,12 @@ class JuraganKosGame {
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    if (this.dayPhaseFrameToken) cancelAnimationFrame(this.dayPhaseFrameToken);
+    this.dayPhaseFrameToken = 0;
+    if (this.autosaveDotTimer !== null) {
+      window.clearTimeout(this.autosaveDotTimer);
+      this.autosaveDotTimer = null;
+    }
     void this.capacitorLifecycle?.dispose();
     this.capacitorLifecycle = null;
     this.viewportResizeObserver?.disconnect();
@@ -6107,6 +6412,7 @@ class JuraganKosGame {
     this.marketZone?.dispose();
     this.marketZone = null;
     this.dialogue.dispose();
+    this.zoneFade.dispose();
     this.postProcess?.dispose();
     this.postProcess = null;
     this.proceduralEnv.dispose();
@@ -6118,7 +6424,7 @@ class JuraganKosGame {
     if (this.disposed) return;
     requestAnimationFrame(this.animate);
     // Battery-saver: pause 3D rendering when tab/app is hidden; cap mobile to smooth ~36 FPS!
-    if (document.hidden) {
+    if (document.hidden || this.isBackgrounded || this.contextLost) {
       this.timer.update(now);
       return;
     }
@@ -6152,15 +6458,13 @@ class JuraganKosGame {
           : isStandingIdle
             ? Math.max(45, activeFrameMs)
             : activeFrameMs;
-      if (now - this.lastRenderTime < minFrameMs) return;
+      if (now - this.lastRenderTime < minFrameMs - FRAME_PACING_TOLERANCE_MS) return;
       this.lastRenderTime = now;
     }
     this.timer.update(now);
-    const dt = Math.min(this.timer.getDelta(), 0.05);
-    // FPS halus untuk overlay dev (EMA ringan, tanpa alokasi).
-    if (dt > 0) {
-      this.fpsSmoothed = this.fpsSmoothed * 0.9 + (1 / dt) * 0.1;
-    }
+    const frameSeconds = this.timer.getDelta();
+    const dt = Math.min(frameSeconds, 0.05);
+    if (this.started && !this.modalOpen && !this.photoModeActive && !document.hidden) recordRunActivity(this.state, frameSeconds);
     // Perangkat kewalahan (mis. tablet Android kelas menengah)? Kalau frame benar-benar
     // lambat sementara pemain bergerak, turunkan preset grafis otomatis SEKALI per sesi
     // (pixelRatio tidak pernah diubah dinamis — hanya preset: bayangan, partikel, jarak).
@@ -6169,7 +6473,8 @@ class JuraganKosGame {
       else this.slowFrameAcc = Math.max(0, this.slowFrameAcc - dt * 0.6);
       if (!this.autoPresetDropped && this.slowFrameAcc > 4 && this.graphicsPreset !== 'hemat') {
         this.autoPresetDropped = true;
-        this.applyGraphicsPreset('hemat', false);
+        // Hanya sesi ini — jangan timpa preset pilihan pemain yang tersimpan.
+        this.applyGraphicsPreset('hemat', false, false);
         this.toast('Grafis diturunkan otomatis ke Hemat biar lancar. Bisa diubah di Pause → Pengaturan.', 'warn');
       }
     }
@@ -6192,8 +6497,12 @@ class JuraganKosGame {
         this.maybeShowOnboardingGuide();
       }
 
-      if (curHour !== prevHour || Math.floor(this.elapsed * 2) !== Math.floor((this.elapsed - dt) * 2)) {
+      this.dailyAlertsTimer -= dt;
+      if (this.dailyAlertsTimer <= 0) {
+        this.dailyAlertsTimer = 4;
         this.checkDailyAlerts();
+      }
+      if (curHour !== prevHour || Math.floor(this.elapsed * 2) !== Math.floor((this.elapsed - dt) * 2)) {
         this.updateHUD();
       }
     } else if (this.started && this.modalOpen && this.laundryPanelOpen) {
@@ -6212,8 +6521,9 @@ class JuraganKosGame {
     let isSprintingNow = false;
     if (photoModeNow) {
       // Mode Foto: waktu & simulasi beku, hanya kamera bebas yang bergerak.
-      const activeColliders =
-        this.activeZone === 'left_lot' && this.leftLotZone
+      const activeColliders = this.ownerRoomActive
+        ? this.world.ownerRoomColliders
+        : this.activeZone === 'left_lot' && this.leftLotZone
           ? this.leftLotZone.colliders
           : this.activeZone === 'market' && this.marketZone
             ? this.marketZone.colliders
@@ -6252,11 +6562,14 @@ class JuraganKosGame {
       }
       this.world.updatePlayerRigOnly(photoModeNow ? 0 : dt);
       const zoneWeather = this.state.weather ?? 'sunny';
-      this.leftLotZone.syncLighting(this.state.timeOfDay, zoneWeather);
+      this.leftLotZone.syncLighting(this.state.timeOfDay, zoneWeather, this.state.day);
       this.world.syncSharedEnvironmentIntensity(this.leftLotZone.scene, this.state.timeOfDay, zoneWeather);
       this.leftLotZone.update(photoModeNow ? 0 : dt, this.world.playerRoot);
       if (this.leftLotPortalMarker) {
         pulsePortalFloorMarker(this.leftLotPortalMarker, this.elapsed);
+      }
+      if (this.leftLotWestPortalMarker) {
+        pulsePortalFloorMarker(this.leftLotWestPortalMarker, this.elapsed);
       }
       if (!photoModeNow) {
         this.sideZoneOcclusion.update(
@@ -6270,9 +6583,9 @@ class JuraganKosGame {
     } else if (this.activeZone === 'market' && this.marketZone) {
       this.world.updatePlayerRigOnly(photoModeNow ? 0 : dt);
       const zoneWeather = this.state.weather ?? 'sunny';
-      this.marketZone.syncLighting(this.state.timeOfDay, zoneWeather);
+      this.marketZone.syncLighting(this.state.timeOfDay, zoneWeather, this.state.day);
       this.world.syncSharedEnvironmentIntensity(this.marketZone.scene, this.state.timeOfDay, zoneWeather);
-      this.marketZone.update(photoModeNow ? 0 : dt);
+      this.marketZone.update(photoModeNow ? 0 : dt, this.controls.playerPos);
       if (this.marketPortalMarker) {
         pulsePortalFloorMarker(this.marketPortalMarker, this.elapsed);
       }
@@ -6301,6 +6614,8 @@ class JuraganKosGame {
       this.started &&
       !photoModeNow &&
       !this.zoneTransitioning &&
+      !this.ownerRoomActive &&
+      !this.ownerRoomTransitioning &&
       !this.modalOpen &&
       !this.controls.isSitting &&
       !this.isSleepingWalk &&
@@ -6315,7 +6630,8 @@ class JuraganKosGame {
     );
     if (autoZoneTarget) {
       if (this.activeZone === 'left_lot' && autoZoneTarget === 'market') {
-        this.transitionToZone('market', 'market_gang');
+        // Gapura barat jalan Lahan Kiri → gang kecil Pasar RT 04.
+        this.transitionToZone('market', 'market_gang_west');
       } else if (this.activeZone === 'market' && autoZoneTarget === 'left_lot') {
         this.transitionToZone('left_lot', 'lake_top');
       } else {
@@ -6336,7 +6652,7 @@ class JuraganKosGame {
     if (this.activeZone === 'kos') {
       this.updateRoomDoorLabel();
     }
-    this.updateOffscreenObjectiveArrow(onTitleScreen || photoModeNow || this.modalOpen || this.phone.visible);
+    this.updateOffscreenObjectiveArrow(onTitleScreen || photoModeNow || this.modalOpen || this.phone.visible || this.ownerRoomActive);
     this.updateHudFocusDim(onTitleScreen || photoModeNow || this.modalOpen || this.phone.visible);
     this.updateActivityBar(now, onTitleScreen || photoModeNow || this.modalOpen || this.phone.visible);
     this.tickNotifications(now);
@@ -6350,14 +6666,34 @@ class JuraganKosGame {
           this.controls.playerPos.x - prevPx,
           this.controls.playerPos.z - prevPz
         );
-        const moved =
+        const worldMoving =
           this.activeZone !== 'kos'
             ? playerStep > 0.002
             : this.world.hasMovingActors(this.controls.playerPos);
-        actorsMoving = moved;
+        actorsMoving = worldMoving;
+        let shadowMoved: boolean;
+        if (this.activeZone !== 'kos') {
+          shadowMoved = playerStep > 0.002;
+        } else if (this.isMobileDevice) {
+          // Di HP, bayangan hanya di-refresh saat pemain bergerak (bukan tiap kali NPC latar berjalan)
+          // supaya tidak ada depth-pass berkala 4×/dtk yang membuat frame tersendat.
+          if (playerStep > 0.002) {
+            this.shadowWasMoving = true;
+            shadowMoved = true;
+          } else if (this.shadowWasMoving) {
+            // Pemain baru berhenti: satu kali segarkan agar bayangan mendarat di posisi akhir.
+            this.shadowWasMoving = false;
+            this.shadowActorRefreshTimer = 0;
+            shadowMoved = true;
+          } else {
+            shadowMoved = false;
+          }
+        } else {
+          shadowMoved = worldMoving;
+        }
         const rushing = this.started && (isSprintingNow || playerStep > 0.085);
         this.shadowActorRefreshTimer -= dt;
-        if (moved && !photoModeNow && this.shadowActorRefreshTimer <= 0) {
+        if (shadowMoved && !photoModeNow && this.shadowActorRefreshTimer <= 0) {
           this.shadowActorRefreshTimer = this.isMobileDevice
             ? rushing
               ? 0.14
@@ -6399,6 +6735,7 @@ class JuraganKosGame {
     this.postProcess?.setStill(aaStill);
     this.maybeRefreshEnvironmentMap(dt);
     this.renderScene();
+    this.renderFps.record(frameSeconds);
     if (onTitleScreen) {
       this.titleBootFramesLeft -= 1;
       if (this.titleBootFramesLeft <= 0) {
@@ -6448,7 +6785,7 @@ class JuraganKosGame {
       };
       this._gameClockTickHost = host;
     }
-    return tickGameClockState(host, dt);
+    return tickGameClockState(host, dt, this._clockTickResult);
   }
 
   private _nightGuestTickHost: NightGuestTickHost | null = null;
@@ -6471,9 +6808,29 @@ class JuraganKosGame {
     tickNightGuestEventsState(host, prevHour, curHour);
   }
 
+  private _tenantReactionHost: TenantReactionHost | null = null;
+
+  /** Reaksi penghuni (6.5.3 & 6.5.4) — isinya di `./game/tenant/tenantReactionTick.ts`. */
+  private tickTenantReactionEvents(): void {
+    let host = this._tenantReactionHost;
+    if (!host) {
+      const self = this;
+      host = {
+        get state() { return self.state; },
+        pushWa: (roomIndex, text) => self.pushWaSimple(roomIndex, text),
+        notify: (message) => self.notify('info', 'penghuni', message),
+        syncAndSave: () => self.syncAndSave(),
+      };
+      this._tenantReactionHost = host;
+    }
+    tickTenantReactions(host);
+  }
+
   private tickHourChangeEvents(prevHour: number, curHour: number): void {
       if (curHour !== prevHour) {
         this.refreshTenantActivities();
+        // 6.5.3 & 6.5.4: reaksi penghuni terhadap fasilitas baru, kebersihan, & kerusakan.
+        this.tickTenantReactionEvents();
         // Aturan 4: staf yang pulang kerja mengabari lewat WA — Mbak Rini (18.00, ikut jam tutup Laundry)
         // & Kang Ujang (23.00, selesai jaga gerbang). Bukan jaga 24 jam.
         const staffHomeWa = staffGoingHomeWaMessages(this.state, prevHour, curHour);
@@ -6485,10 +6842,10 @@ class JuraganKosGame {
         }
         if (curHour === 21) {
           sfx.playBell();
-          this.toast('Sudah jam 21.00 malam! Ketuk tombol Tidur di kanan bawah untuk istirahat & pulihkan Energi 100%.', 'warn');
+          this.toast('Sudah jam 21.00 malam! Pulang ke Rumah Juragan di seberang jalan & tidur di kasur untuk istirahat + pulihkan Energi 100%.', 'warn');
         } else if (curHour === 23) {
           sfx.playAlert();
-          this.toast('Sudah larut malam (23.00) & Juragan mulai mengantuk! Yuk ketuk tombol Tidur sekarang.', 'danger');
+          this.toast('Sudah larut malam (23.00) & Juragan mulai mengantuk! Yuk pulang ke Rumah Juragan di seberang jalan untuk tidur.', 'danger');
         }
         // Frekuensi Ojol alami: kadang 1×/hari (~40%), kadang 2×/hari (~20%), kadang jeda kosong hingga maks 3 hari (~40%)
         if ((curHour === 9 || curHour === 12 || curHour === 16) && !this.state.ojolOrder.active) {
@@ -6637,8 +6994,17 @@ class JuraganKosGame {
   }
 
   private updateIntroCinematicCamera(dt: number) {
-    this.introCamElapsed += dt;
     const total = 5.5;
+    if (isReducedMotionActive()) {
+      // Kurangi Animasi: lewati sapuan kamera 3D, cutscene langsung selesai.
+      this.introCamElapsed = total;
+      const cb = this.introCinDoneCb;
+      this.introCinDoneCb = null;
+      this.introCinActive = false;
+      cb?.();
+      return;
+    }
+    this.introCamElapsed += dt;
     if (this.introCamElapsed >= total) {
       const cb = this.introCinDoneCb;
       this.introCinDoneCb = null;
@@ -6717,12 +7083,13 @@ class JuraganKosGame {
         get timeSpeed() { return self.timeSpeed; },
         get combinedColliders() { return self.combinedColliders; },
         get overrideColliders() {
+          if (self.ownerRoomActive) return self.world.ownerRoomColliders;
           if (self.activeZone === 'left_lot' && self.leftLotZone) return self.leftLotZone.colliders;
           if (self.activeZone === 'market' && self.marketZone) return self.marketZone.colliders;
           return null;
         },
         get activeZone() { return self.activeZone; },
-        get forceMovementLocked() { return self.zoneTransitioning; },
+        get forceMovementLocked() { return self.zoneTransitioning || self.ownerRoomTransitioning; },
         get introWalkActive() { return self.introWalkActive; },
         get isStarted() { return self.started; },
         get isModalOpen() { return self.modalOpen; },
@@ -6738,10 +7105,14 @@ class JuraganKosGame {
         set lastSprintVisual(v) { self.lastSprintVisual = v; },
         get lastSprintLockedVisual() { return self.lastSprintLockedVisual; },
         set lastSprintLockedVisual(v) { self.lastSprintLockedVisual = v; },
-        checkRoadCrossing: (x, z) => (self.activeZone !== 'kos' ? false : self.checkRoadCrossing(x, z)),
+        checkRoadCrossing: (x, z) => self.checkRoadCrossing(x, z),
         handleRoadCrossingHonk: () => {
-          if (self.activeZone === 'kos') self.handleRoadCrossingHonk();
+          if (self.activeZone === 'kos' || self.activeZone === 'market') self.handleRoadCrossingHonk();
         },
+        getPassingVehicleSound: (px, pz) =>
+          self.activeZone === 'market' && self.marketZone
+            ? self.marketZone.getPassingVehicleSound(px, pz)
+            : self.world.getPassingVehicleSound(px, pz),
         updateAutoCloseDoors: () => {
           if (self.activeZone === 'kos') this.updateAutoCloseDoors();
         },
@@ -6776,7 +7147,7 @@ class JuraganKosGame {
   private readonly bootStartedAt = performance.now();
   private bootDurationMs: number | null = null;
   private lastDayAdvanceMs: number | null = null;
-  private fpsSmoothed = 60;
+  private readonly renderFps = new RenderFpsCounter();
   /** Akumulasi detik frame lambat saat pemain bergerak (untuk turun preset otomatis sekali). */
   private slowFrameAcc = 0;
   private autoPresetDropped = false;
@@ -6803,7 +7174,7 @@ class JuraganKosGame {
     const memory = info?.memory;
     const perfMemory = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
     return {
-      fps: this.fpsSmoothed,
+      fps: this.renderFps.fps,
       calls: info?.render.calls ?? 0,
       triangles: info?.render.triangles ?? 0,
       geometries: memory?.geometries ?? 0,
@@ -6934,17 +7305,8 @@ class JuraganKosGame {
     updateAutoCloseDoorsState(host);
   }
 
-  private ensureZoneFadeEl(): HTMLDivElement {
-    if (!this.elZoneFade) {
-      const el = document.createElement('div');
-      el.id = 'zone-transition-overlay';
-      document.body.appendChild(el);
-      this.elZoneFade = el;
-    }
-    return this.elZoneFade;
-  }
-
   private fastTravelTo(targetId: FastTravelTargetId): void {
+    if (this.ownerRoomActive || this.ownerRoomTransitioning) this.exitOwnerRoomImmediate();
     const spots = buildFastTravelSpots(this.state);
     const spot = spots.find((s) => s.id === targetId);
     if (!spot) return;
@@ -6987,6 +7349,87 @@ class JuraganKosGame {
     this.toast(`Tiba di ${spot.label}!`, 'ok');
   }
 
+  /** Lompat cepat ke Rumah Juragan dari pin Peta Kos: langsung masuk lewat pintu rumah. */
+  private fastTravelToOwnerRoom(): void {
+    if (this.ownerRoomActive || this.ownerRoomTransitioning) {
+      this.toast('Kamu sudah di Rumah Juragan.', 'ok');
+      return;
+    }
+    this.enterOwnerRoom();
+  }
+
+  /** Masuk ke dalam Rumah Juragan (kamar pribadi pemilik kos) lewat pintu teras. */
+  private enterOwnerRoom(): void {
+    if (this.ownerRoomActive || this.ownerRoomTransitioning || this.zoneTransitioning) return;
+    if (this.activeZone !== 'kos') {
+      this.returnToKosZoneImmediate();
+    }
+    this.ownerRoomTransitioning = true;
+    this.controls.walkTarget = null;
+    this.controls.standUp();
+    this.world.setPlayerSitting(false);
+    this.currentTarget = null;
+    sfx.playDoor(true);
+    this.zoneFade.toBlack(() => {
+      if (!this.ownerRoomTransitioning) return;
+      this.ownerRoomActive = true;
+      this.world.enterOwnerRoom();
+      this.controls.customWalkBounds = OWNER_ROOM_WALK_BOUNDS;
+      this.controls.customGroundY = () => OWNER_ROOM_GROUND_Y;
+      this.controls.teleportTo(
+        OWNER_ROOM_ENTRY.x,
+        OWNER_ROOM_ENTRY.y,
+        OWNER_ROOM_ENTRY.z,
+        OWNER_ROOM_ENTRY.facingYaw
+      );
+      this.renderer.shadowMap.needsUpdate = true;
+      this.aaResetPending = true;
+      this.zoneFade.fromBlack(() => {
+        this.ownerRoomTransitioning = false;
+      });
+    });
+  }
+
+  /** Keluar dari Rumah Juragan kembali ke teras depan pintu. */
+  private exitOwnerRoom(): void {
+    if (!this.ownerRoomActive || this.ownerRoomTransitioning) return;
+    this.ownerRoomTransitioning = true;
+    this.controls.walkTarget = null;
+    this.controls.standUp();
+    this.world.setPlayerSitting(false);
+    this.currentTarget = null;
+    sfx.playDoor(true);
+    this.zoneFade.toBlack(() => {
+      if (!this.ownerRoomTransitioning) return;
+      this.finishExitOwnerRoom();
+      this.zoneFade.fromBlack(() => {
+        this.ownerRoomTransitioning = false;
+      });
+    });
+  }
+
+  private finishExitOwnerRoom(): void {
+    this.ownerRoomActive = false;
+    this.ownerRoomTransitioning = false;
+    this.world.exitOwnerRoom();
+    this.controls.customWalkBounds = null;
+    this.controls.customGroundY = null;
+    this.controls.teleportTo(
+      OWNER_ROOM_EXTERIOR_SPAWN.x,
+      OWNER_ROOM_EXTERIOR_SPAWN.y,
+      OWNER_ROOM_EXTERIOR_SPAWN.z,
+      OWNER_ROOM_EXTERIOR_SPAWN.facingYaw
+    );
+    this.renderer.shadowMap.needsUpdate = true;
+    this.aaResetPending = true;
+  }
+
+  private exitOwnerRoomImmediate(): void {
+    if (!this.ownerRoomActive && !this.ownerRoomTransitioning) return;
+    this.zoneFade.fromBlack();
+    this.finishExitOwnerRoom();
+  }
+
   private marketShopHost(): MarketShopModalHost {
     const cbs = this.createPhoneCallbacks();
     return {
@@ -7020,6 +7463,7 @@ class JuraganKosGame {
       this.leftLotZone.dispose();
       this.leftLotZone = null;
       this.leftLotPortalMarker = null;
+      this.leftLotWestPortalMarker = null;
       this.sideZoneDisposer.clear('left_lot');
     }
     if (
@@ -7052,18 +7496,22 @@ class JuraganKosGame {
     if (this.zonePreloadIdleSec < 3) return;
     this.zonePreloadIdleSec = 0;
     if (!this.leftLotZone) {
-      this.buildSideZone('left_lot');
+      void this.buildSideZone('left_lot').catch(() => {});
     } else if (!this.marketZone) {
-      this.buildSideZone('market');
+      void this.buildSideZone('market').catch(() => {});
     }
   }
 
   /** Bangun zona samping tanpa memindahkan pemain (dipakai preload idle & transisi portal). */
-  private buildSideZone(target: 'left_lot' | 'market'): void {
+  private async buildSideZone(target: 'left_lot' | 'market'): Promise<void> {
     if (target === 'left_lot' && !this.leftLotZone) {
+      const { LeftLotZone } = await import('./world/sideZone/leftLotScene');
+      if (this.disposed || this.leftLotZone) return;
       this.leftLotZone = new LeftLotZone();
-      this.leftLotPortalMarker = createPortalFloorMarker(12.15, 0.05, 6.25, Math.PI / 2, 0xfbbf24);
+      this.leftLotPortalMarker = createPortalFloorMarker(11.85, 0.05, 7.8, Math.PI / 2, 0xfbbf24);
       this.leftLotZone.scene.add(this.leftLotPortalMarker.group);
+      this.leftLotWestPortalMarker = createPortalFloorMarker(-12.15, 0.05, 9.35, -Math.PI / 2, 0x38bdf8);
+      this.leftLotZone.scene.add(this.leftLotWestPortalMarker.group);
       this.leftLotZone.onLightningThunder = (distance, pan) => {
         sfx.playThunder(distance, pan);
       };
@@ -7071,8 +7519,10 @@ class JuraganKosGame {
       this.leftLotZone.setWeatherFxEnabled(this.weatherFxEnabled);
       this.sideZoneDisposer.touch('left_lot', Date.now());
     } else if (target === 'market' && !this.marketZone) {
+      const { MarketZone } = await import('./world/sideZone/marketScene');
+      if (this.disposed || this.marketZone) return;
       this.marketZone = new MarketZone();
-      this.marketPortalMarker = createPortalFloorMarker(-16.2, 0.06, 6.1, -Math.PI / 2, 0x38bdf8);
+      this.marketPortalMarker = createPortalFloorMarker(-20.85, 0.06, 6.1, -Math.PI / 2, 0x38bdf8);
       this.marketZone.scene.add(this.marketPortalMarker.group);
       applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment);
       this.marketZone.setWeatherFxEnabled(this.weatherFxEnabled);
@@ -7080,7 +7530,9 @@ class JuraganKosGame {
     }
   }
 
-  private returnToKosZoneImmediate(): void {    if (this.activeZone === 'kos') return;
+  private returnToKosZoneImmediate(): void {
+    if (this.ownerRoomActive || this.ownerRoomTransitioning) this.exitOwnerRoomImmediate();
+    if (this.activeZone === 'kos') return;
     const prevZone = this.activeZone;
     this.sideZoneOcclusion.restoreAll();
     this.sideZoneDisposer.touch(prevZone, Date.now());
@@ -7098,6 +7550,7 @@ class JuraganKosGame {
       this.controls.playerPos.set(-10.2, 0, 4.4);
       this.controls.charFacingYaw = 0;
     }
+    this.marketEnteredFromWestGate = false;
     this.portalWalkthrough.armSpawnCooldown();
     this.controls.syncCameraImmediate();
     this.currentTarget = null;
@@ -7126,7 +7579,7 @@ class JuraganKosGame {
     }
     if (this.started) {
       sfx.playAlert();
-      this.toast('⚡ Stamina kurang — ngopi atau istirahat dulu ya!', 'warn');
+      this.toast('⚡ Stamina kurang — ngopi atau pulang ke Rumah Juragan buat tidur ya!', 'warn');
     }
   }
 
@@ -7151,7 +7604,19 @@ class JuraganKosGame {
       snap.active = false;
     } else {
       readTimedActivity(nowMs, snap);
-      if (!snap.active) fillActiveLaundryActivity(this.state, snap);
+      if (!snap.active) {
+        const p = this.controls.playerPos;
+        if (
+          isPlayerInsideLaundryZone(
+            this.activeZone,
+            p.x,
+            p.z,
+            Boolean(this.state.upgrades.laundry_mewah)
+          )
+        ) {
+          fillActiveLaundryActivity(this.state, snap);
+        }
+      }
     }
     renderHudActivity(els, this._activityCache, snap);
   }
@@ -7174,58 +7639,101 @@ class JuraganKosGame {
     document.body.classList.toggle('hud-focus-dim', near);
   }
 
+  private ensureObjArrowParts(el: HTMLElement): void {
+    if (
+      this._objArrowChev &&
+      this._objArrowChev.isConnected &&
+      this._objArrowLbl &&
+      this._objArrowLbl.isConnected
+    ) {
+      return;
+    }
+    const existingChev = el.querySelector('.obj-arrow-chev');
+    const existingLbl = el.querySelector('.obj-arrow-lbl');
+    if (existingChev instanceof HTMLElement && existingLbl instanceof HTMLElement) {
+      this._objArrowChev = existingChev;
+      this._objArrowLbl = existingLbl;
+      return;
+    }
+    const chev = document.createElement('span');
+    chev.className = 'obj-arrow-chev';
+    chev.textContent = '➤';
+    const lbl = document.createElement('span');
+    lbl.className = 'obj-arrow-lbl';
+    el.replaceChildren(chev, lbl);
+    this._objArrowChev = chev;
+    this._objArrowLbl = lbl;
+  }
+
+  private hideOffscreenObjectiveArrow(el: HTMLElement): void {
+    if (!this.lastObjArrowVisible) return;
+    this.lastObjArrowVisible = false;
+    el.classList.add('hidden');
+  }
+
   private updateOffscreenObjectiveArrow(hide: boolean): void {
     const el = this.elHudObjArrow;
     if (!el) return;
     if (hide || !this.started) {
-      if (this.lastObjArrowKey !== 'hidden') {
-        this.lastObjArrowKey = 'hidden';
-        el.classList.add('hidden');
-      }
+      this.hideOffscreenObjectiveArrow(el);
       return;
     }
-    const target = resolveActiveObjectiveTarget(this.state, this.activeZone);
-    if (!target) {
-      if (this.lastObjArrowKey !== 'hidden') {
-        this.lastObjArrowKey = 'hidden';
-        el.classList.add('hidden');
-      }
+    // Scratch dipakai ulang tiap frame: tanpa objek target/arrow/string key baru di render loop.
+    const target = this._objArrowTarget;
+    if (!fillActiveObjectiveTarget(this.state, this.activeZone, target)) {
+      this.hideOffscreenObjectiveArrow(el);
       return;
     }
     this._objArrowVec.set(target.x, target.y, target.z);
     this._objArrowVec.applyMatrix4(this.camera.matrixWorldInverse);
     const behind = this._objArrowVec.z > 0;
     this._objArrowVec.set(target.x, target.y, target.z).project(this.camera);
-    const stageW = document.body.clientWidth || window.innerWidth;
-    const stageH = document.body.clientHeight || window.innerHeight;
-    const arrow = computeOffscreenArrow(
+    const arrow = this._objArrowResult;
+    computeOffscreenArrowInto(
       this._objArrowVec.x,
       this._objArrowVec.y,
       behind,
-      stageW,
-      stageH
+      this.stageWidth,
+      this.stageHeight,
+      arrow
     );
     if (!arrow.visible) {
-      if (this.lastObjArrowKey !== 'hidden') {
-        this.lastObjArrowKey = 'hidden';
-        el.classList.add('hidden');
-      }
+      this.hideOffscreenObjectiveArrow(el);
       return;
     }
-    const distance = this.activeZone === 'kos' && activePin(this.state)
+    const distance = this.activeZone === 'kos' && target.pinned
       ? Math.round(Math.hypot(target.x - this.controls.playerPos.x, target.z - this.controls.playerPos.z)) : null;
-    const key = `${distance}:${target.label}:${arrow.leftPx}:${arrow.topPx}:${arrow.angleDeg}`;
-    if (key !== this.lastObjArrowKey) {
-      this.lastObjArrowKey = key;
+    const isNewlyVisible = !this.lastObjArrowVisible;
+    const labelChanged =
+      isNewlyVisible || distance !== this.lastObjArrowDistance || target.label !== this.lastObjArrowLabel;
+    const moved = isNewlyVisible || arrow.leftPx !== this.lastObjArrowLeft || arrow.topPx !== this.lastObjArrowTop;
+    const angleChanged = isNewlyVisible || arrow.angleDeg !== this.lastObjArrowAngle;
+    if (labelChanged || moved || angleChanged) {
+      this.lastObjArrowVisible = true;
+      this.lastObjArrowDistance = distance;
+      this.lastObjArrowLabel = target.label;
+      this.lastObjArrowLeft = arrow.leftPx;
+      this.lastObjArrowTop = arrow.topPx;
+      this.lastObjArrowAngle = arrow.angleDeg;
       el.classList.remove('hidden');
-      el.style.left = `${arrow.leftPx}px`;
-      el.style.top = `${arrow.topPx}px`;
-      el.innerHTML = `<span class="obj-arrow-chev" style="transform:rotate(${arrow.angleDeg}deg)">➤</span><span class="obj-arrow-lbl">${target.label}${distance == null ? "" : " · " + distance + " m"}</span>`;
+      if (moved) {
+        el.style.left = `${arrow.leftPx}px`;
+        el.style.top = `${arrow.topPx}px`;
+      }
+      this.ensureObjArrowParts(el);
+      if (angleChanged && this._objArrowChev) {
+        this._objArrowChev.style.transform = `rotate(${arrow.angleDeg}deg)`;
+      }
+      if (labelChanged && this._objArrowLbl) {
+        this._objArrowLbl.textContent =
+          target.label + (distance == null ? '' : ' · ' + distance + ' m');
+      }
     }
   }
 
-  private transitionToZone(target: 'kos' | 'left_lot' | 'market', spawn: 'default' | 'lake_top' | 'market_gang' = 'default'): void {
+  private transitionToZone(target: 'kos' | 'left_lot' | 'market', spawn: 'default' | 'lake_top' | 'market_gang_west' = 'default'): void {
     if (this.zoneTransitioning || this.activeZone === target) return;
+    if (this.ownerRoomActive || this.ownerRoomTransitioning) this.exitOwnerRoomImmediate();
     const prevZone = this.activeZone;
     this.zoneTransitioning = true;
     this.portalWalkthrough.armSpawnCooldown();
@@ -7235,109 +7743,124 @@ class JuraganKosGame {
     }
     this.controls.walkTarget = null;
     this.controls.standUp();
-    const fade = this.ensureZoneFadeEl();
-    fade.textContent =
-      target === 'left_lot'
-        ? '↑ Menuju Kebun & Danau...'
-        : target === 'market'
-          ? '→ Menuju Pasar Kampung RT 04...'
-          : '← Kembali ke KosKita...';
-    fade.classList.add('visible');
     sfx.playZoneTransition();
     sfx.pulseZoneCrossfade(400);
 
-    window.setTimeout(() => {
-      closeLeftLotFishingOverlay();
-      this.leftLotZone?.cancelGardenActionAnim(this.world.playerRoot);
-      if (target === 'left_lot') {
-        if (!this.leftLotZone) {
-          this.leftLotZone = new LeftLotZone();
-          this.leftLotPortalMarker = createPortalFloorMarker(12.15, 0.05, 6.25, Math.PI / 2, 0xfbbf24);
-          this.leftLotZone.scene.add(this.leftLotPortalMarker.group);
-          this.leftLotZone.onLightningThunder = (distance, pan) => {
-            sfx.playThunder(distance, pan);
-          };
-        }
-        this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment);
-        this.sideZoneDisposer.touch('left_lot', Date.now());
-        this.activeZone = 'left_lot';
-        this.leftLotZone.scene.add(this.world.playerRoot);
-        syncRainAutoWater(this.state);
-        this.leftLotZone.syncGarden(ensureLeftLotGarden(this.state));
-        this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
-        this.leftLotZone.syncHotItem(this.state.day, this.state);
-        this.leftLotZone.syncExpansion(ensureLeftLotExpansion(this.state));
-        this.leftLotZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
-        this.world.applySharedEnvironmentTo(
-          this.leftLotZone.scene,
-          this.state.timeOfDay,
-          this.state.weather ?? 'sunny'
-        );
-        this.controls.customWalkBounds = this.leftLotZone.walkBounds;
-        this.controls.customGroundY = (x, z) =>
-          this.leftLotZone ? this.leftLotZone.getGroundY(x, z) : 0;
-        this.controls.playerPos.set(11.4, 0, 6.25);
-        this.controls.charFacingYaw = -Math.PI / 2;
-        if (spawn === 'lake_top') {
-          // Mendarat di kebun bagian atas, tepat di depan gapura Gang Pasar, menghadap danau.
-          this.controls.playerPos.set(-1.8, 0, -4.4);
-          this.controls.charFacingYaw = 0;
-        }
-        this.toast('🌱 Kebun & Danau KosKita — siap tanam & panen!', 'ok');
-      } else if (target === 'market') {
-        if (!this.marketZone) {
-          this.marketZone = new MarketZone();
-          this.marketPortalMarker = createPortalFloorMarker(-16.2, 0.06, 6.1, -Math.PI / 2, 0x38bdf8);
-          this.marketZone.scene.add(this.marketPortalMarker.group);
-        }
-        applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment);
-        this.sideZoneDisposer.touch('market', Date.now());
-        this.activeZone = 'market';
-        this.marketZone.scene.add(this.world.playerRoot);
-        this.marketZone.syncDailyPromo(this.state.day);
-        this.marketZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
-        this.world.applySharedEnvironmentTo(
-          this.marketZone.scene,
-          this.state.timeOfDay,
-          this.state.weather ?? 'sunny'
-        );
-        this.controls.customWalkBounds = this.marketZone.walkBounds;
-        this.controls.customGroundY = null;
-        this.controls.playerPos.set(-18.8, 0, 6.1);
-        this.controls.charFacingYaw = Math.PI / 2;
-        if (spawn === 'market_gang') {
-          // Dari kebun: muncul di ujung gang Pasar (belakang toko), menghadap jalan pasar.
-          this.controls.playerPos.set(-10.4, 0, -4.4);
-          this.controls.charFacingYaw = 0;
-        }
-        this.toast('🏪 Pasar Kampung RT 04 — 7 ruko belanja buka tanpa ongkir!', 'ok');
-      } else {
-        this.activeZone = 'kos';
-        this.world.scene.add(this.world.playerRoot);
-        this.controls.customWalkBounds = null;
-        this.controls.customGroundY = null;
-        if (prevZone === 'market') {
-          this.controls.playerPos.set(33.5, 0, 6.25);
-          this.controls.charFacingYaw = -Math.PI / 2;
-          this.toast('🏠 Kembali ke KosKita (Ujung Jalan Kanan)', 'ok');
-        } else {
-          this.controls.playerPos.set(-10.2, 0, 4.4);
-          this.controls.charFacingYaw = 0;
-          this.toast('🏠 Kembali ke KosKita (Gang Samping)', 'ok');
-        }
-      }
-      this.controls.syncCameraImmediate();
-      this.currentTarget = null;
-      this.renderer.shadowMap.needsUpdate = true;
-      this.aaResetPending = true;
+    // Harvest Moon-style: layar menggelap cepat dulu, peta baru disiapkan saat layar hitam,
+    // lalu layar menguat perlahan ke peta tujuan.
+    this.zoneFade.toBlack(() => {
+      void this.performZoneSwitch(target, spawn, prevZone);
+    });
+  }
 
-      requestAnimationFrame(() => {
-        fade.classList.remove('visible');
-        window.setTimeout(() => {
-          this.zoneTransitioning = false;
-        }, 260);
-      });
-    }, 260);
+  private async performZoneSwitch(
+    target: 'kos' | 'left_lot' | 'market',
+    spawn: 'default' | 'lake_top' | 'market_gang_west',
+    prevZone: 'kos' | 'left_lot' | 'market'
+  ): Promise<void> {
+    if (this.disposed) return;
+    try {
+      if (target !== 'kos') await this.buildSideZone(target);
+    } catch {
+      if (!this.disposed) {
+        this.zoneTransitioning = false;
+        this.zoneFade.fromBlack();
+        this.toast('Area belum berhasil dimuat. Coba masuk lagi.', 'warn');
+      }
+      return;
+    }
+    if (this.disposed) return;
+    closeLeftLotFishingOverlay();
+    this.leftLotZone?.cancelGardenActionAnim(this.world.playerRoot);
+    if (target === 'left_lot') {
+      if (!this.leftLotZone) {
+        this.zoneTransitioning = false;
+        this.zoneFade.fromBlack();
+        return;
+      }
+      this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment);
+      this.leftLotZone.setWeatherFxEnabled(this.weatherFxEnabled);
+      this.sideZoneDisposer.touch('left_lot', Date.now());
+      this.activeZone = 'left_lot';
+      this.leftLotZone.scene.add(this.world.playerRoot);
+      syncRainAutoWater(this.state);
+      this.leftLotZone.syncGarden(ensureLeftLotGarden(this.state));
+      this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
+      this.leftLotZone.syncHotItem(this.state.day, this.state);
+      this.leftLotZone.syncExpansion(ensureLeftLotExpansion(this.state));
+      this.leftLotZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny', this.state.day);
+      this.world.applySharedEnvironmentTo(
+        this.leftLotZone.scene,
+        this.state.timeOfDay,
+        this.state.weather ?? 'sunny'
+      );
+      this.controls.customWalkBounds = this.leftLotZone.walkBounds;
+      this.controls.customGroundY = (x, z) =>
+        this.leftLotZone ? this.leftLotZone.getGroundY(x, z) : 0;
+      this.controls.playerPos.set(11.4, 0, 6.25);
+      this.controls.charFacingYaw = -Math.PI / 2;
+      if (spawn === 'lake_top') {
+        // Kembali dari gang kecil pasar lewat gapura barat -> mendarat di depan gapura barat Lahan Kiri.
+        this.marketEnteredFromWestGate = false;
+        this.controls.playerPos.set(-10.6, 0, 7.8);
+        this.controls.charFacingYaw = Math.PI / 2;
+      }
+      this.toast('🌱 Kebun & Danau KosKita — siap tanam & panen!', 'ok');
+    } else if (target === 'market') {
+      if (!this.marketZone) {
+        this.zoneTransitioning = false;
+        this.zoneFade.fromBlack();
+        return;
+      }
+      applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment);
+      this.marketZone.setWeatherFxEnabled(this.weatherFxEnabled);
+      this.sideZoneDisposer.touch('market', Date.now());
+      this.activeZone = 'market';
+      this.marketZone.scene.add(this.world.playerRoot);
+      this.marketZone.syncDailyPromo(this.state.day);
+      this.marketZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny', this.state.day);
+      this.world.applySharedEnvironmentTo(
+        this.marketZone.scene,
+        this.state.timeOfDay,
+        this.state.weather ?? 'sunny'
+      );
+      this.controls.customWalkBounds = this.marketZone.walkBounds;
+      this.controls.customGroundY = (x, z) =>
+        this.marketZone ? this.marketZone.getGroundY(x, z) : 0;
+      this.controls.playerPos.set(-18.8, 0, 6.1);
+      this.controls.charFacingYaw = Math.PI / 2;
+      this.marketEnteredFromWestGate = false;
+      if (spawn === 'market_gang_west') {
+        // Muncul di mulut gang kecil pasar (di luar kotak portal balik), menghadap jalan pasar.
+        this.controls.playerPos.set(-10.4, 0, -3.2);
+        this.controls.charFacingYaw = 0;
+        this.marketEnteredFromWestGate = true;
+      }
+      this.toast('🏪 Pasar Kampung RT 04 — 7 ruko belanja tanpa ongkir (cek jam buka tiap ruko ya)!', 'ok');
+    } else {
+      this.activeZone = 'kos';
+      this.marketEnteredFromWestGate = false;
+      this.world.scene.add(this.world.playerRoot);
+      this.controls.customWalkBounds = null;
+      this.controls.customGroundY = null;
+      if (prevZone === 'market') {
+        this.controls.playerPos.set(33.5, 0, 6.25);
+        this.controls.charFacingYaw = -Math.PI / 2;
+        this.toast('🏠 Kembali ke KosKita (Ujung Jalan Kanan)', 'ok');
+      } else {
+        this.controls.playerPos.set(-10.2, 0, 4.4);
+        this.controls.charFacingYaw = 0;
+        this.toast('🏠 Kembali ke KosKita (Gang Samping)', 'ok');
+      }
+    }
+    this.controls.syncCameraImmediate();
+    this.currentTarget = null;
+    this.renderer.shadowMap.needsUpdate = true;
+    this.aaResetPending = true;
+
+    this.zoneFade.fromBlack(() => {
+      this.zoneTransitioning = false;
+    });
   }
 
   private scene() {

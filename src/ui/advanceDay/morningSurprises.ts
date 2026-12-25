@@ -1,3 +1,4 @@
+import { recordTenantDeparture } from '../../game/tenant/tenantDeparture.ts';
 import { generateProspectiveTenant } from '../../data/data.ts';
 import { ECONOMY_CONFIG, getRatingTierInfo } from '../../data/economyConfig.ts';
 import { isStaffOnStrike } from '../../game/economy/staffSalary.ts';
@@ -15,6 +16,15 @@ import {
   tryTriggerAlumniGiftEvent,
 } from '../../story/socialLifeEvents.ts';
 import { getHighestAvailableRoomClass } from '../../game/economy/roomRent.ts';
+import {
+  canTriggerNegativeEvent,
+  getLampBreakChance,
+  getWifiBreakChance,
+  recordLampBreak,
+  recordRandomEvent,
+  recordWifiBreak,
+  syncRepairCooldowns,
+} from '../../game/core/randomEventRules.ts';
 import { sfx } from '../../audio/index.ts';
 import type { AdvanceDayCtx } from './types.ts';
 
@@ -22,6 +32,8 @@ import type { AdvanceDayCtx } from './types.ts';
 export function settleMorningSurprises(ctx: AdvanceDayCtx): void {
   const { host, st, rooms, trashSpots, events, risk, sp } = ctx;
   const preventiveActive = isPreventiveMaintenanceActive(st);
+  // P4-42: catat perbaikan WiFi/lampu yang sudah dilakukan sebelum undian kerusakan baru.
+  syncRepairCooldowns(st, sp);
   // Room renovation request / maintenance complaint via WA (every 2-3 days)
   const hasAnyUnresolvedComplaint = rooms.some((r) => r.tenant?.complaint && !r.tenant.complaint.resolved);
   const daysSinceLastComplaint = st.day - (sp.lastComplaintDay ?? -99);
@@ -30,6 +42,7 @@ export function settleMorningSurprises(ctx: AdvanceDayCtx): void {
     !hasAnyUnresolvedComplaint &&
     daysSinceLastComplaint >= 2 &&
     activeRooms.length > 0 &&
+    canTriggerNegativeEvent(sp, st.day) &&
     Math.random() < (st.weather === 'rain' ? 0.55 : 0.45)
   ) {
     const targetRoom = activeRooms[Math.floor(Math.random() * activeRooms.length)];
@@ -44,6 +57,7 @@ export function settleMorningSurprises(ctx: AdvanceDayCtx): void {
     });
     targetRoom.tenant!.complaint = cmp;
     sp.lastComplaintDay = st.day;
+    recordRandomEvent(sp, st.day, 'negative');
     host.pushWaComplaint(targetIdx, cmp);
     events.push(`💬 Permintaan renovasi / keluhan baru via WA dari ${targetRoom.tenant!.name} (Kamar ${targetRoom.id})!`);
   }
@@ -52,21 +66,34 @@ export function settleMorningSurprises(ctx: AdvanceDayCtx): void {
   st.energy = 100;
 
   // Random yard trash (if no Kang Ujang or Kang Ujang on strike)
-  if ((!st.staffHired || isStaffOnStrike(st, 'ujang', st.day)) && Math.random() < 0.6) {
+  if (
+    (!st.staffHired || isStaffOnStrike(st, 'ujang', st.day)) &&
+    canTriggerNegativeEvent(sp, st.day) &&
+    Math.random() < 0.6
+  ) {
     const yardSpots = trashSpots.filter((s) => s.roomIndex === null && !s.active);
-    if (yardSpots.length > 0) yardSpots[Math.floor(Math.random() * yardSpots.length)].active = true;
+    if (yardSpots.length > 0) {
+      yardSpots[Math.floor(Math.random() * yardSpots.length)].active = true;
+      recordRandomEvent(sp, st.day, 'negative');
+    }
   }
 
   // Random WiFi outage & broken lamp (diredam saat Servis Preventif Mingguan Kang Ujang aktif)
-  if (!preventiveActive && !st.wifiBroken && ctx.occupiedCount > 0 && Math.random() < (st.upgrades.wifi_pro ? 0.12 : 0.3)) {
+  // P4-39: peluang dasar WiFi rusak 30%/hari (12% bila WiFi Pro), dipengaruhi kesulitan & masa jeda P4-42.
+  const wifiChance = getWifiBreakChance(st, sp);
+  if (wifiChance > 0 && canTriggerNegativeEvent(sp, st.day) && Math.random() < wifiChance) {
     st.wifiBroken = true;
+    recordWifiBreak(sp, st.day);
     events.push('Router WiFi di teras mendadak merah! Segera restart.');
   }
-  if (!preventiveActive && Math.random() < 0.2) {
+  // P4-40: peluang lampu kamar rusak 20%/hari saat memenuhi syarat, dipengaruhi kesulitan & masa jeda P4-42.
+  const lampChance = getLampBreakChance(st, sp);
+  if (lampChance > 0 && canTriggerNegativeEvent(sp, st.day) && Math.random() < lampChance) {
     const workingRooms = rooms.filter((r) => !r.lampBroken);
     if (workingRooms.length > 0) {
       const picked = workingRooms[Math.floor(Math.random() * workingRooms.length)];
       picked.lampBroken = true;
+      recordLampBreak(sp, st.day, picked.id);
       events.push(`Lampu Kamar ${picked.id} putus!`);
     }
   }
@@ -120,6 +147,7 @@ export function settleMorningSurprises(ctx: AdvanceDayCtx): void {
         if (leaveRoom?.tenant) {
           events.push(`😱 ${leaveRoom.tenant.name} (Kamar ${leaveRoom.id}) langsung pindah karena rating kos <1,5★!`);
           // Pindah karena kos jelek juga bukan alumni yang merekomendasikan kos.
+          recordTenantDeparture(st, leaveRoom, 'kepuasan_anjlok');
           if (sp.tenantRoster) delete sp.tenantRoster[String(leaveRoom.id)];
           leaveRoom.tenant = null;
         }
@@ -203,7 +231,7 @@ export function settleMorningSurprises(ctx: AdvanceDayCtx): void {
   // Spawn new prospective tenant (testMode atau masih dalam jendela intro)
   const hasACRoom = rooms.some((r) => !r.tenant && Boolean(r.furniture.ac));
   const tierFinal = getRatingTierInfo(st.rating);
-  let spawnChance = Math.min(1, 0.85 * tierFinal.spawnMultiplier);
+  let spawnChance = Math.min(1, 0.85 * tierFinal.spawnMultiplier * Math.max(0.85, Math.min(1.15, 1 + ((st.reputation ?? 60) - 60) / 200)));
   if (risk.badReviewPenaltyUntilDay && st.day <= risk.badReviewPenaltyUntilDay) {
     spawnChance *= 0.45;
   }

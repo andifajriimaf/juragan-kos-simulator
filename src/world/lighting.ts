@@ -110,23 +110,26 @@ export function computeLighting(hour: number, isRaining = false, isSnow = false)
   } else if (hour >= 19 && hour < 21) {
     phase = 'dusk';
     t = (hour - 19) / 2;
-    sunIntensity = 1.0 - t * 0.82;
-    hemiIntensity = 0.22;
+    // Nilai akhir fase senja menyambung mulus ke fase malam (tanpa lompatan cahaya di 21.00).
+    sunIntensity = 1.0 - t * 0.72;
+    hemiIntensity = 0.22 + t * 0.12;
     ambientIntensity = 0.14 + t * 0.02;
     nightLampIntensity = 4.8 + t * 3.7;
-    exposure = 1.14 + t * 0.1;
-    fogNear = 30 - t * 6;
-    fogFar = 82 - t * 14;
+    exposure = 1.14 + t * 0.12;
+    fogNear = 30 - t * 4;
+    fogFar = 82 - t * 6;
   } else {
     phase = 'night';
     t = 1;
-    sunIntensity = 0.18;
-    hemiIntensity = 0.26;
+    // Malam bulanan yang jelas: cukup terang untuk membaca jalan sampai ujung gapura
+    // dari jauh, tapi lampu jalan & jendela hangat tetap mendominasi.
+    sunIntensity = 0.28;
+    hemiIntensity = 0.34;
     ambientIntensity = 0.16;
     nightLampIntensity = 8.5;
     exposure = 1.26;
-    fogNear = 24;
-    fogFar = 68;
+    fogNear = 26;
+    fogFar = 76;
   }
 
   const rainMix = isRaining ? 0.52 : 0;

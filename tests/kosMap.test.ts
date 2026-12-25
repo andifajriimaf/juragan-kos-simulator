@@ -172,6 +172,36 @@ test('layar Peta Kos menampilkan header, grid kamar berstatus, legenda, dan pena
   assert.match(home, /Peta Kos/);
 });
 
+test('peta ilustrasi menampilkan pin zona, laundry terkunci, dan kartu aksi pin terpilih', () => {
+  const st = createInitialState();
+  const html = renderMapTab(st);
+  assert.match(html, /class="map-art"/);
+  for (const pin of ['gerbang', 'lahan_kiri', 'pasar', 'laundry', 'warung_pecel', 'kompleks', 'rumah_juragan']) {
+    assert.match(html, new RegExp(`data-map-pin="${pin}"`));
+  }
+  assert.match(html, /class="map-pin map-pin--laundry locked"/);
+  assert.match(html, /data-fast-travel="laundry"[^>]*disabled/);
+  assert.match(html, /Rumah Juragan/);
+  assert.match(html, /Kompleks Kos/);
+
+  const selectedPasar = renderMapTab(st, { selectedPin: 'pasar' });
+  assert.match(selectedPasar, /class="map-tooltip"/);
+  assert.match(selectedPasar, /Lompat ke Sini/);
+  assert.match(selectedPasar, /data-map-pin-close/);
+  const selectedOwner = renderMapTab(st, { selectedPin: 'rumah_juragan' });
+  assert.match(selectedOwner, /data-map-owner-room/);
+  const selectedKompleks = renderMapTab(st, { selectedPin: 'kompleks' });
+  assert.match(selectedKompleks, /data-map-open-rooms/);
+  assert.match(selectedKompleks, /Buka Kamar Kos/);
+
+  // Penanda "Kamu" mengikuti zona aktif, tetap satu penanda saja.
+  for (const view of [{ zone: 'market' as const }, { zone: 'left_lot' as const }, { ownerRoom: true }]) {
+    const zoneHtml = renderMapTab(st, view);
+    assert.equal((zoneHtml.match(/data-map-player/g) || []).length, 1);
+    assert.match(zoneHtml, /map-player-pin--zone/);
+  }
+});
+
 test('ketuk kamar di peta membuka Kamar Kos yang tersorot di kamar itu', () => {
   const st = createInitialState();
   setTenant(st, 0, 'paid');

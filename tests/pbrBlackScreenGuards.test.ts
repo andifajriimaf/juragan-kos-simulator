@@ -40,9 +40,13 @@ test('webglcontextrestored di main.ts me-reset & membangun ulang proceduralEnv',
   const mainSrc = fs.readFileSync(path.join(ROOT, 'src/main.ts'), 'utf8');
   const idx = mainSrc.indexOf("addEventListener('webglcontextrestored'");
   assert.ok(idx > 0, 'handler webglcontextrestored harus ada');
-  const block = mainSrc.slice(idx, idx + 450);
-  assert.ok(block.includes('this.proceduralEnv.dispose()'), 'webglcontextrestored harus dispose proceduralEnv lama');
-  assert.ok(block.includes('this.rebuildEnvironmentMap(true)'), 'webglcontextrestored harus rebuild environment map dengan force=true');
+  const lost = mainSrc.indexOf("addEventListener('webglcontextlost'");
+  assert.ok(lost > 0 && lost < idx);
+  const before = mainSrc.slice(lost, idx);
+  const after = mainSrc.slice(idx, mainSrc.indexOf('}, { signal:', idx));
+  assert.ok(before.includes('this.proceduralEnv.dispose()'), 'lepas resource di konteks lama');
+  assert.ok(!after.includes('this.proceduralEnv.dispose()'), 'jangan hapus resource lama di konteks baru');
+  assert.ok(after.includes('this.rebuildEnvironmentMap()'));
 });
 
 test('syncSceneMetalnessFallback mengamankan material logam saat scene.environment null lalu memulihkannya tanpa menimpa tema baru', () => {

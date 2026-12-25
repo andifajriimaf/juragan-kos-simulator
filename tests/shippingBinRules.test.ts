@@ -106,7 +106,7 @@ describe('shippingBinRules (Kotak Kirim Lahan Kiri)', () => {
     assert.equal(harvRes.shipped, true);
 
     // Ikan segar bisa masuk kotak kirim & membersihkan pendingCatchId
-    const fishCast = performFishingCast(st, 0.99, true); // gurame
+    const fishCast = performFishingCast(st, 0.72, true); // gurame
     assert.equal(fishCast.ok, true);
     const shipFish = resolveFishingCatch(st, 'gurame', 'shipping_bin');
     assert.equal(shipFish.ok, true);

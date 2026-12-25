@@ -1,10 +1,6 @@
 import type { AABB } from '../world/KosWorld';
 import type { GameState } from '../types';
 
-/** PLN concrete utility pole positions along the street (KosWorld buildStreetLifeWorld). */
-const PLN_POLE_XS = [-24, -8.5, 9.2, 26];
-const PLN_POLE_Z = 7.55;
-
 export interface MutablePoint {
   x: number;
   y: number;
@@ -21,12 +17,14 @@ export function resolvePlayerCollisions(
 ): boolean {
   // Sleek circle-vs-AABB depenetration (2 passes) so Juragan glides smoothly around furniture & corners and NEVER gets stuck!
   const r = Math.min(radius, 0.25);
+  const rSq = r * r;
   const playerFloor: 1 | 2 = pos.y > 1.8 ? 2 : 1;
+  const hasKolamMewah = Boolean(state.upgrades.kolam_mewah && state.upgrades.lahan_baru);
   let hadCollision = false;
 
   for (let pass = 0; pass < 2; pass++) {
-    for (const c of colliders) {
-      const hasKolamMewah = Boolean(state.upgrades.kolam_mewah && state.upgrades.lahan_baru);
+    for (let ci = 0; ci < colliders.length; ci++) {
+      const c = colliders[ci];
       if (c.requireNoBlockB && state.upgrades.lahan_baru) continue;
       if (c.requireBlockB && !state.upgrades.lahan_baru) continue;
       if (c.requireLift && (!state.upgrades.lahan_baru || !state.upgrades.lantai_2 || !state.upgrades.lift)) continue;
@@ -35,6 +33,7 @@ export function resolvePlayerCollisions(
       if (c.requireGazebo && !state.yardDecor?.gazebo_taman) continue;
       if (c.requireKolamMewah && !hasKolamMewah) continue;
       if (c.requireNoKolamMewah && hasKolamMewah) continue;
+      if (c.requireNoLantai2 && state.upgrades.lantai_2) continue;
       if (c.requireLaundry && (!state.upgrades.lahan_baru || state.sideBusiness !== 'laundry')) continue;
       if (c.requireBasicLaundry && (!state.upgrades.lahan_baru || state.sideBusiness !== 'laundry' || state.upgrades.laundry_mewah)) continue;
       if (c.requireLuxLaundry && (!state.upgrades.lahan_baru || state.sideBusiness !== 'laundry' || !state.upgrades.laundry_mewah)) continue;
@@ -44,7 +43,16 @@ export function resolvePlayerCollisions(
       if (c.bathDoorRoomIndex !== undefined && state.rooms[c.bathDoorRoomIndex]?.bathDoorOpen) continue;
       if (c.furnitureRoomIndex !== undefined && c.furnitureTypes) {
         const room = state.rooms[c.furnitureRoomIndex];
-        if (!room || !c.furnitureTypes.some((ft) => room.furniture[ft])) continue;
+        if (!room) continue;
+        let hasFurniture = false;
+        const types = c.furnitureTypes;
+        for (let fi = 0; fi < types.length; fi++) {
+          if (room.furniture[types[fi]]) {
+            hasFurniture = true;
+            break;
+          }
+        }
+        if (!hasFurniture) continue;
       }
 
       const px = pos.x;
@@ -55,7 +63,7 @@ export function resolvePlayerCollisions(
       const dz = pz - closestZ;
       const distSq = dx * dx + dz * dz;
 
-      if (distSq < r * r) {
+      if (distSq < rSq) {
         hadCollision = true;
         if (distSq > 1e-8) {
           const dist = Math.sqrt(distSq);
@@ -73,23 +81,6 @@ export function resolvePlayerCollisions(
           else if (minPen === toRight) pos.x = c.maxX + r;
           else if (minPen === toTop) pos.z = c.minZ - r;
           else pos.z = c.maxZ + r;
-        }
-      }
-    }
-    // Hard circular push-out for the PLN utility poles along the street (mirrors
-    // KosWorld poleXs/poleZ; pole radius up to 0.16) so the player walks around them.
-    if (includeKosProps && playerFloor === 1) {
-      for (let pi = 0; pi < PLN_POLE_XS.length; pi++) {
-        const dxP = pos.x - PLN_POLE_XS[pi];
-        const dzP = pos.z - PLN_POLE_Z;
-        const distP = Math.hypot(dxP, dzP);
-        const minDistP = 0.26 + r;
-        if (distP < minDistP) {
-          const nxP = distP > 0.001 ? dxP / distP : 0;
-          const nzP = distP > 0.001 ? dzP / distP : 1;
-          pos.x = PLN_POLE_XS[pi] + nxP * minDistP;
-          pos.z = PLN_POLE_Z + nzP * minDistP;
-          hadCollision = true;
         }
       }
     }

@@ -1,4 +1,6 @@
 // Visual 3D ringan untuk 4 bedeng Kebun KosKita di dalam Lahan Kiri.
+// Tiap jenis bibit (kangkung, cabai, tomat, jagung, sawi, wortel) punya bentuk
+// tanaman prosedural sendiri per tahap tumbuh (lihat gardenCropMeshes.ts).
 // Semua geometry & material di-share di level class agar hemat draw/memori HP,
 // `syncState()` nol alokasi, dan `dispose()` membersihkan resource GPU dengan rapi.
 
@@ -12,6 +14,12 @@ import {
   getGardenPlotInteractLabel,
   getPlotVisualStage,
 } from '../../game/sideZone/gardenRules.ts';
+import {
+  buildGardenCropGeometries,
+  disposeGardenCropGeometries,
+  type GardenCropGeometryTable,
+  type GardenCropVisualStage,
+} from './gardenCropMeshes.ts';
 import { tagInteractable } from '../kosUtils.ts';
 import { disposeObject3D } from '../disposeObject.ts';
 
@@ -19,13 +27,13 @@ interface PlotVisualRefs {
   readonly soilMesh: THREE.Mesh;
   readonly soilMat: THREE.MeshStandardMaterial;
   readonly lockOverlay: THREE.Group;
-  readonly seedlingGroup: THREE.Group;
-  readonly growingGroup: THREE.Group;
-  readonly readyGroup: THREE.Group;
+  readonly stageGroups: Readonly<Record<GardenCropVisualStage, THREE.Group>>;
+  readonly stageMeshes: Readonly<Record<GardenCropVisualStage, THREE.Mesh>>;
   readonly goldSparkleGroup: THREE.Group;
   readonly goldSparkles: readonly THREE.Mesh[];
-  readonly fruitMeshes: readonly THREE.Mesh[];
   readonly trigger: THREE.Mesh;
+  currentCrop: GardenCropId | null;
+  sparkleBaseY: number;
 }
 
 const SOIL_DRY_COLOR = new THREE.Color(0x7c5334);
@@ -42,49 +50,51 @@ const PLOT_COORDS: readonly [number, number][] = [
 const BED_WIDTH = 3.4;
 const BED_DEPTH = 2.1;
 
+const DEFAULT_CROP_ID: GardenCropId = 'kangkung';
+
+/** Ketinggian kilau emas mengikuti tinggi tanaman siap panen tiap bibit. */
+const CROP_SPARKLE_HEIGHT: Readonly<Record<GardenCropId, number>> = {
+  kangkung: 0.62,
+  cabai: 0.72,
+  tomat: 0.94,
+  jagung: 1.16,
+  sawi: 0.52,
+  wortel: 0.46,
+};
+
+const SPARKLE_BASE_Y = 0.72;
+
 export class GardenPlotBuilder {
   public readonly group = new THREE.Group();
   public readonly colliders: AABB[] = [];
   public readonly interactables: THREE.Object3D[] = [];
 
   private readonly plotRefs: PlotVisualRefs[] = [];
-  private readonly kangkungFruitMat: THREE.MeshStandardMaterial;
-  private readonly cabaiFruitMat: THREE.MeshStandardMaterial;
-  private readonly tomatFruitMat: THREE.MeshStandardMaterial;
+  private readonly cropGeometries: GardenCropGeometryTable;
+  private readonly cropMat: THREE.MeshStandardMaterial;
 
   constructor() {
     this.group.name = 'left_lot_garden_plots';
 
     const woodMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.88 });
     const lockWoodMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 });
-    const leafYoungMat = new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.82 });
-    const leafMidMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.82 });
-    const leafLushMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.8 });
     const triggerMat = new THREE.MeshBasicMaterial({ visible: false });
+    this.cropMat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.82,
+      metalness: 0,
+      side: THREE.DoubleSide,
+    });
 
-    this.kangkungFruitMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.72 });
-    this.cabaiFruitMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.55 });
-    this.tomatFruitMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.52 });
+    // Geometri tanaman per bibit & tahap tumbuh (digabung 6 rumpun per bedeng)
+    this.cropGeometries = buildGardenCropGeometries();
 
     // Shared geometries across all 4 plots
     const borderLongGeo = new THREE.BoxGeometry(BED_WIDTH, 0.28, 0.14);
     const borderShortGeo = new THREE.BoxGeometry(0.14, 0.28, BED_DEPTH);
     const soilGeo = new THREE.BoxGeometry(BED_WIDTH - 0.24, 0.2, BED_DEPTH - 0.24);
     const lockPlankGeo = new THREE.BoxGeometry(BED_WIDTH - 0.35, 0.08, 0.22);
-    const sproutGeo = new THREE.ConeGeometry(0.11, 0.24, 5);
-    const midBushGeo = new THREE.DodecahedronGeometry(0.24, 0);
-    const lushBushGeo = new THREE.DodecahedronGeometry(0.32, 0);
-    const fruitGeo = new THREE.SphereGeometry(0.085, 6, 6);
     const triggerGeo = new THREE.BoxGeometry(BED_WIDTH + 0.8, 1.9, BED_DEPTH + 0.8);
-
-    const plantOffsets: readonly [number, number][] = [
-      [-1.0, -0.45],
-      [0, -0.45],
-      [1.0, -0.45],
-      [-1.0, 0.45],
-      [0, 0.45],
-      [1.0, 0.45],
-    ];
 
     for (let i = 0; i < GARDEN_PLOT_COUNT; i++) {
       const [px, pz] = PLOT_COORDS[i];
@@ -135,32 +145,23 @@ export class GardenPlotBuilder {
       lockOverlay.add(plankB);
       plotGroup.add(lockOverlay);
 
-      // Stage groups (toggled via .visible)
+      // Stage groups (toggled via .visible): masing-masing 1 mesh hasil merge
+      const defaultSet = this.cropGeometries[DEFAULT_CROP_ID];
+      const seedlingMesh = new THREE.Mesh(defaultSet.seedling, this.cropMat);
+      const growingMesh = new THREE.Mesh(defaultSet.growing, this.cropMat);
+      growingMesh.castShadow = true;
+      const readyMesh = new THREE.Mesh(defaultSet.ready, this.cropMat);
+      readyMesh.castShadow = true;
+
       const seedlingGroup = new THREE.Group();
+      seedlingGroup.add(seedlingMesh);
+      seedlingGroup.visible = false;
       const growingGroup = new THREE.Group();
+      growingGroup.add(growingMesh);
+      growingGroup.visible = false;
       const readyGroup = new THREE.Group();
-      const fruitMeshes: THREE.Mesh[] = [];
-
-      for (const [ox, oz] of plantOffsets) {
-        const sprout = new THREE.Mesh(sproutGeo, leafYoungMat);
-        sprout.position.set(ox, 0.31, oz);
-        seedlingGroup.add(sprout);
-
-        const mid = new THREE.Mesh(midBushGeo, leafMidMat);
-        mid.position.set(ox, 0.42, oz);
-        mid.castShadow = true;
-        growingGroup.add(mid);
-
-        const lush = new THREE.Mesh(lushBushGeo, leafLushMat);
-        lush.position.set(ox, 0.5, oz);
-        lush.castShadow = true;
-        readyGroup.add(lush);
-
-        const fruit = new THREE.Mesh(fruitGeo, this.kangkungFruitMat);
-        fruit.position.set(ox + 0.14, 0.66, oz + 0.08);
-        readyGroup.add(fruit);
-        fruitMeshes.push(fruit);
-      }
+      readyGroup.add(readyMesh);
+      readyGroup.visible = false;
 
       plotGroup.add(seedlingGroup);
       plotGroup.add(growingGroup);
@@ -211,23 +212,25 @@ export class GardenPlotBuilder {
         soilMesh,
         soilMat,
         lockOverlay,
-        seedlingGroup,
-        growingGroup,
-        readyGroup,
+        stageGroups: {
+          seedling: seedlingGroup,
+          growing: growingGroup,
+          ready: readyGroup,
+        },
+        stageMeshes: {
+          seedling: seedlingMesh,
+          growing: growingMesh,
+          ready: readyMesh,
+        },
         goldSparkleGroup,
         goldSparkles,
-        fruitMeshes,
         trigger,
+        currentCrop: null,
+        sparkleBaseY: SPARKLE_BASE_Y,
       });
     }
 
     this.syncState(createInitialLeftLotGarden());
-  }
-
-  private fruitMaterialForCrop(crop: GardenCropId | null): THREE.MeshStandardMaterial {
-    if (crop === 'cabai') return this.cabaiFruitMat;
-    if (crop === 'tomat' || crop === 'wortel' || crop === 'jagung') return this.tomatFruitMat;
-    return this.kangkungFruitMat;
   }
 
   /** Sinkronkan visual 4 bedeng dengan state kebun (nol alokasi). */
@@ -240,10 +243,20 @@ export class GardenPlotBuilder {
 
       const stage = getPlotVisualStage(plot);
       ref.lockOverlay.visible = stage === 'locked';
-      ref.seedlingGroup.visible = stage === 'seedling';
-      ref.growingGroup.visible = stage === 'growing';
-      ref.readyGroup.visible = stage === 'ready';
+      ref.stageGroups.seedling.visible = stage === 'seedling';
+      ref.stageGroups.growing.visible = stage === 'growing';
+      ref.stageGroups.ready.visible = stage === 'ready';
       ref.goldSparkleGroup.visible = stage === 'ready' && computeGoldHarvestChance(plot) >= 0.3;
+
+      const cropId: GardenCropId = plot.crop ?? DEFAULT_CROP_ID;
+      if (cropId !== ref.currentCrop) {
+        ref.currentCrop = cropId;
+        const set = this.cropGeometries[cropId];
+        ref.stageMeshes.seedling.geometry = set.seedling;
+        ref.stageMeshes.growing.geometry = set.growing;
+        ref.stageMeshes.ready.geometry = set.ready;
+        ref.sparkleBaseY = CROP_SPARKLE_HEIGHT[cropId];
+      }
 
       if (stage === 'locked') {
         ref.soilMat.color.copy(SOIL_LOCKED_COLOR);
@@ -254,13 +267,6 @@ export class GardenPlotBuilder {
       } else {
         ref.soilMat.color.copy(SOIL_DRY_COLOR);
         ref.soilMat.roughness = 0.96;
-      }
-
-      if (stage === 'ready') {
-        const fruitMat = this.fruitMaterialForCrop(plot.crop);
-        for (let f = 0; f < ref.fruitMeshes.length; f++) {
-          ref.fruitMeshes[f].material = fruitMat;
-        }
       }
 
       const meta = ref.trigger.userData.interactable as { label?: string } | undefined;
@@ -278,7 +284,7 @@ export class GardenPlotBuilder {
       for (let s = 0; s < ref.goldSparkles.length; s++) {
         const mesh = ref.goldSparkles[s];
         const phase = elapsedSec * 3.1 + i * 1.3 + s * 2.1;
-        mesh.position.y = 0.76 + Math.sin(phase) * 0.14;
+        mesh.position.y = ref.sparkleBaseY + Math.sin(phase) * 0.14;
         mesh.rotation.y = phase;
         const sc = 0.8 + 0.35 * Math.sin(phase * 1.6);
         mesh.scale.set(sc, sc, sc);
@@ -304,20 +310,19 @@ export class GardenPlotBuilder {
     const ref = this.plotRefs[plotIndex];
     if (!ref) return;
     const s = Math.max(0.05, scale);
-    ref.seedlingGroup.scale.set(s, s, s);
+    ref.stageGroups.seedling.scale.set(s, s, s);
   }
 
   /** Kembalikan skala tunas normal saat animasi selesai. */
   public resetPlotAnimOverrides(plotIndex: number): void {
     const ref = this.plotRefs[plotIndex];
     if (!ref) return;
-    ref.seedlingGroup.scale.set(1, 1, 1);
+    ref.stageGroups.seedling.scale.set(1, 1, 1);
   }
 
   public dispose(): void {
     disposeObject3D(this.group);
-    this.kangkungFruitMat.dispose();
-    this.cabaiFruitMat.dispose();
-    this.tomatFruitMat.dispose();
+    disposeGardenCropGeometries(this.cropGeometries);
+    this.cropMat.dispose();
   }
 }

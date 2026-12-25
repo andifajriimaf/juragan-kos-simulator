@@ -110,7 +110,7 @@ export function estimatePaintPayback(
 }
 
 /** Kamar baru yang dibuka oleh upgrade pembangunan (masing-masing butuh Kasur dasar). */
-const EXPANSION_ROOMS: Partial<
+export const EXPANSION_ROOMS: Partial<
   Record<GlobalUpgradeType, { ids: readonly number[]; block: 'A' | 'B' }>
 > = {
   lantai_2: { ids: [201, 202, 203], block: 'A' },

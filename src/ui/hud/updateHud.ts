@@ -10,7 +10,6 @@ import { computeLevelXpProgress } from '../../game/core/levelProgress.ts';
 import { isChapterReadyToClaim } from '../../game/core/missionProgress.ts';
 import { nextEndgameGoalLabel } from '../../game/core/endgameGoals.ts';
 import { computeObjectiveHint } from '../../game/core/objectiveHint.ts';
-import { canSleepNow, NORMAL_SLEEP_HOUR, SLEEP_CUTOFF_MORNING_HOUR } from '../../game/core/sleepRules.ts';
 import { computeHudAlerts } from '../../game/economy/roomRent.ts';
 import { formatSeasonBadge, getSeasonForDay } from '../../game/core/seasons.ts';
 import { computePhoneBadgeCount } from '../../game/core/phoneBadge.ts';
@@ -145,7 +144,6 @@ export interface HudElements {
   /** Banner objektif (dipakai untuk kelas "siap" saat bab tuntas). */
   objective: HTMLElement | null;
   obj: HTMLElement;
-  sleepBtn: HTMLElement | null;
   alerts: HTMLElement | null;
   zoneBadge?: HTMLElement | null;
   bagBtn?: HTMLElement | null;
@@ -181,7 +179,6 @@ export interface HudCache {
   obj: string;
   alertsKey: string;
   chapReady: boolean;
-  sleepRemind: boolean;
   lastMoney: number | null;
   lastRating: number | null;
   lastLevel: number | null;
@@ -203,22 +200,49 @@ export interface HudCache {
   profileName?: string;
 }
 
+const MAX_HUD_FLOAT_DELTAS = 6;
+const hudFloatTimers = new WeakMap<Element, number>();
+
+function removeHudFloatDelta(el: Element): void {
+  const tid = hudFloatTimers.get(el);
+  if (tid !== undefined) window.clearTimeout(tid);
+  hudFloatTimers.delete(el);
+  el.remove();
+}
+
 /** Spawn a lightweight CSS-animated floating delta pill anchored beneath a HUD stat element. */
 function spawnHudFloatDelta(anchor: HTMLElement, text: string, tone: 'gain' | 'loss' | 'star-gain' | 'star-loss'): void {
   if (typeof document === 'undefined' || !anchor.isConnected) return;
   const rect = anchor.getBoundingClientRect();
   if (rect.width === 0 && rect.height === 0) return;
+  const existing = document.querySelectorAll('.hud-float-delta');
+  if (existing.length >= MAX_HUD_FLOAT_DELTAS) {
+    for (let i = 0; i < existing.length - MAX_HUD_FLOAT_DELTAS + 1; i++) {
+      removeHudFloatDelta(existing[i]);
+    }
+  }
   const el = document.createElement('div');
   el.className = `hud-float-delta hud-float-${tone}`;
   el.textContent = text;
   el.style.left = `${Math.round(rect.left + rect.width * 0.5)}px`;
   el.style.top = `${Math.round(rect.bottom + 4)}px`;
   document.body.appendChild(el);
-  const cleanup = () => {
-    if (el.parentNode) el.parentNode.removeChild(el);
-  };
+  const cleanup = () => removeHudFloatDelta(el);
   el.addEventListener('animationend', cleanup, { once: true });
-  window.setTimeout(cleanup, 1450);
+  hudFloatTimers.set(el, window.setTimeout(cleanup, 1450));
+}
+
+/** Denyut singkat pada saldo saat uang berubah (dilewati bila reduced-motion). */
+function pulseMoneyBalance(anchor: HTMLElement, tone: 'gain' | 'loss'): void {
+  if (typeof document === 'undefined' || document.body.classList.contains('reduce-motion')) return;
+  anchor.classList.remove('hud-money-pulse-gain', 'hud-money-pulse-loss');
+  void anchor.offsetWidth;
+  anchor.classList.add(tone === 'gain' ? 'hud-money-pulse-gain' : 'hud-money-pulse-loss');
+  anchor.addEventListener(
+    'animationend',
+    () => anchor.classList.remove('hud-money-pulse-gain', 'hud-money-pulse-loss'),
+    { once: true }
+  );
 }
 
 /** Bagian `JuraganKosGame` yang dipakai HUD. */
@@ -275,6 +299,7 @@ function updateHudStats(host: HudUpdateHost): void {
       if (diff !== 0) {
         const prefix = diff > 0 ? '+' : '-';
         spawnHudFloatDelta(els.money, `${prefix}${formatRupiah(Math.abs(diff))}`, diff > 0 ? 'gain' : 'loss');
+        pulseMoneyBalance(els.money, diff > 0 ? 'gain' : 'loss');
       }
     }
   } else if (cache.lastMoney === null) {
@@ -361,7 +386,7 @@ function updateHudStats(host: HudUpdateHost): void {
           void barParent.offsetWidth;
           barParent.classList.add('energy-low-pulse');
         }
-        host.toast('⚡ Energi tinggal sedikit (≤20%) — istirahat atau makan dulu ya!', 'warn');
+        host.toast('⚡ Energi tinggal sedikit (≤20%) — ngopi atau pulang ke Rumah Juragan buat tidur ya!', 'warn');
       } else if (en > 35 && cache.lowEnergyWarned) {
         cache.lowEnergyWarned = false;
         barParent?.classList.remove('energy-low-pulse');
@@ -513,17 +538,6 @@ function updateHudObjectiveBanner(host: HudUpdateHost): void {
     hudObjEl.style.cursor = 'pointer';
     hudObjEl.classList.toggle('obj-ready', chapReady);
   }
-  const canSleep = canSleepNow(st.timeOfDay, st.energy ?? 100, Boolean(st.testMode));
-  const sleepRemind = st.timeOfDay >= NORMAL_SLEEP_HOUR || st.timeOfDay < SLEEP_CUTOFF_MORNING_HOUR;
-  const sleepBtnEl = els.sleepBtn;
-  if (sleepBtnEl) {
-    sleepBtnEl.classList.toggle('sleep-locked', !canSleep);
-    if (sleepRemind !== cache.sleepRemind) {
-      cache.sleepRemind = sleepRemind;
-      sleepBtnEl.classList.toggle('sleep-remind', sleepRemind);
-    }
-  }
-
   const readyArcRoom = st.rooms.find(
     (r) =>
       r.tenant &&
@@ -557,6 +571,8 @@ function updateHudObjectiveBanner(host: HudUpdateHost): void {
   if (nextObjText !== cache.obj) {
     cache.obj = nextObjText;
     els.obj.textContent = nextObjText;
+    // Simpan teks lengkap di tooltip: di layar HP pendek kotak misi dipotong rapi (line-clamp).
+    if (els.objective) els.objective.title = nextObjText;
   }
 }
 

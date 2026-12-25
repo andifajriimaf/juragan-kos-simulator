@@ -8,7 +8,6 @@ import { formatRp as formatRupiah } from '../data/data.ts';
 import { isCameraDistancePreset } from '../controls/cameraPresets.ts';
 import { getRatingTierInfo } from '../data/economyConfig.ts';
 import { getActiveChapter, getCurrentPlayerLevel, MAX_STORY_LEVEL } from '../story/story.ts';
-import { canSleepNow, EARLY_SLEEP_HOUR } from '../game/core/sleepRules.ts';
 
 export interface HudTopBindingsHost {
   readonly started: boolean;
@@ -34,7 +33,6 @@ export interface HudTopBindingsHost {
   openPhone(tab?: 'calendar' | 'home' | 'wa' | 'shop' | 'renovasi' | 'billing' | 'bank' | 'staf' | 'rival'): void;
   openStoryChaptersModal(): void;
   logBankTx(title: string, amount: number, category: 'sewa' | 'usaha' | 'belanja' | 'perbaikan' | 'lainnya'): void;
-  startSleepSequence(): void;
   playPlayerGesture(gesture: 'celebrate', duration?: number): void;
   spawnPlayerFeedback(kind: 'sparkle'): void;
 }
@@ -87,6 +85,7 @@ export function bindHudTopButtons(host: HudTopBindingsHost): void {
   const btnTimeSpeed = document.getElementById('btn-time-speed');
   btnTimeSpeed?.addEventListener('click', (e) => {
     e.stopPropagation();
+    if (!host.started || host.pakRtIntroLocked) return;
     sfx.playClick();
     const cur = host.getTimeSpeed();
     const next: 1 | 2 | 3 = cur === 1 ? 2 : cur === 2 ? 3 : 1;
@@ -99,7 +98,7 @@ export function bindHudTopButtons(host: HudTopBindingsHost): void {
   });
 
   const openClockCalendar = () => {
-    if (!host.started || host.modalOpen) return;
+    if (!host.started || host.modalOpen || host.pakRtIntroLocked) return;
     sfx.playClick();
     host.openPhone('calendar');
   };
@@ -113,7 +112,7 @@ export function bindHudTopButtons(host: HudTopBindingsHost): void {
   });
 
   const openReputationPopup = () => {
-    if (!host.started || host.modalOpen) return;
+    if (!host.started || host.modalOpen || host.pakRtIntroLocked) return;
     sfx.playClick();
     const rating = host.state.rating;
     const tier = getRatingTierInfo(rating);
@@ -156,7 +155,7 @@ export function bindHudTopButtons(host: HudTopBindingsHost): void {
         </div>
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
           <button class="btn-primary" id="btn-rep-open-missions" style="flex:1;min-width:120px;">📋 Misi &amp; Level</button>
-          <button class="btn-success" id="btn-rep-open-coffee" style="flex:1;min-width:120px;">☕ Ngopi / Tidur</button>
+          <button class="btn-success" id="btn-rep-open-coffee" style="flex:1;min-width:120px;">☕ Ngopi / Energi</button>
           <button class="btn-secondary" id="btn-rep-close">Tutup</button>
         </div>
       `
@@ -196,25 +195,22 @@ export function bindHudTopButtons(host: HudTopBindingsHost): void {
 
   document.getElementById('btn-coffee')?.addEventListener('click', (e) => {
     e.stopPropagation();
+    if (!host.started || host.pakRtIntroLocked) return;
     const cur = Math.round(host.state.energy ?? 100);
     const coffeePrice = host.state.testMode ? 0 : 15_000;
     const canBuy = host.state.money >= coffeePrice;
-    const canSleepModal = canSleepNow(host.state.timeOfDay, cur, Boolean(host.state.testMode));
     host.openModal(
       '☕ Istirahat & Pulihkan Energi',
       `
         <div class="dialog-bubble">
           <strong>Energi saat ini: ${cur}%</strong>
-          <p style="margin:6px 0 0;font-size:13.5px;">Pilih mau beli kopi panas untuk lanjut beraktivitas atau pulang tidur untuk memulihkan energi 100% keesokan harinya.</p>
+          <p style="margin:6px 0 0;font-size:13.5px;">Beli kopi panas buat lanjut beraktivitas. Kalau mau tidur, pulang ke <b>Rumah Juragan</b> di seberang jalan &amp; tidur di kasur (mulai jam 18.00 atau saat Energi 0%) untuk memulihkan Energi 100%.</p>
         </div>
         <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
           <button class="btn-success" id="btn-opt-buy-coffee" ${canBuy && cur < 98 ? '' : 'disabled'}>
             ☕ Beli Kopi Panas (+45% Energi · ${coffeePrice === 0 ? 'GRATIS · Mode Tes' : `Bayar ${formatRupiah(coffeePrice)}`})${cur >= 98 ? ' — Energi Penuh' : !canBuy ? ' — Saldo Kurang' : ''}
           </button>
-          <button class="btn-primary" id="btn-opt-go-sleep" ${canSleepModal ? '' : 'disabled style="opacity:0.5;"'}>
-            ${canSleepModal ? '🛏️ Tidur / Pulang (Pulih 100% → Ganti Hari)' : `🛏️ Tidur Aktif Mulai Jam ${EARLY_SLEEP_HOUR}.00 (atau Energi 0%)`}
-          </button>
-          <button class="btn-secondary" id="btn-opt-cancel-coffee">Nanti dulu</button>
+          <button class="btn-secondary" id="btn-opt-cancel-coffee">Tutup</button>
         </div>
       `
     );
@@ -229,11 +225,6 @@ export function bindHudTopButtons(host: HudTopBindingsHost): void {
       host.toast(`Segar! Beli kopi panas${coffeePrice > 0 ? ' −Rp 15.000' : ''} (+45 Energi, sekarang ${Math.round(host.state.energy)}%).`);
       host.closeModal();
       host.syncAndSave();
-    });
-    document.getElementById('btn-opt-go-sleep')?.addEventListener('click', () => {
-      sfx.playClick();
-      host.closeModal();
-      host.startSleepSequence();
     });
     document.getElementById('btn-opt-cancel-coffee')?.addEventListener('click', () => {
       sfx.playClick();

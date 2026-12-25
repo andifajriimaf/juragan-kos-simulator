@@ -1,3 +1,5 @@
+import { isReducedMotionActive } from '../settings/motionPref.ts';
+
 export interface CinematicOptions {
   title: string;
   subtitle?: string;
@@ -22,7 +24,7 @@ function esc(s: string): string {
  */
 export function playCinematic(opts: CinematicOptions): void {
   if (typeof document === 'undefined') return;
-  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  const reduced = isReducedMotionActive();
 
   const overlay = document.createElement('div');
   overlay.className = 'cinematic-overlay';

@@ -15,8 +15,9 @@
 .hp-hub button:not(.hp-card) { background:#11645c; color:white; margin:3px 0; }
 .hp-tools button, .hp-hub button, .hp-card summary { cursor:pointer; }
 .hp-card summary {font-weight:700}
-[data-room-card][hidden], [data-flow][hidden], [data-hp-empty][hidden] {display:none !important}
-.hp-new {font-size:10px; font-weight:800; background:#ffda76; color:#503600; padding:2px 4px; border-radius:6px; position:absolute; top:0; right:0}
+[data-wa-search][hidden], [data-room-card][hidden], [data-flow][hidden], [data-hp-empty][hidden] {display:none !important}
+/* Penanda "Baru": menempel di pojok kanan-atas ikon & digambar di atas glyph. */
+.hp-new {position:absolute; top:-2px; right:calc(50% - 23px); z-index:2; font-size:10px; font-weight:800; line-height:1.1; white-space:nowrap; background:#ffda76; color:#503600; padding:2px 4px; border-radius:6px; box-shadow:0 1px 4px rgba(15,23,42,0.25)}
 
 .task-agenda .task-row {height:auto; min-height:52px; text-align:left}
 .task-agenda .task-row-hint {white-space:normal; overflow:visible; display:block; overflow-wrap:anywhere; -webkit-line-clamp:unset}
@@ -24,3 +25,36 @@
 .task-agenda .hp-tools summary {cursor:pointer}
 .task-agenda .hp-tools button[aria-pressed="true"] {background:#115e59;color:white}
 .task-body .hp-card p {white-space:normal}
+
+/* Pilih nama pendek sesuai lebar tombol, bukan lebar seluruh HP. */
+.hp-four .phone-app-icon { container-type: inline-size; }
+.hp-four .phone-app-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@container (max-width: 96px) {
+  .hp-four .phone-app-label-full { display: none; }
+  .hp-four .phone-app-label-short { display: inline; }
+}
+
+/* D-31/D-32/D-35/D-36: rekomendasi, aksi cepat, notifikasi bertindak, & kelola semua kamar. */
+.phone-quick-actions { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+.phone-quick-act-btn { flex:1 1 64px; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; border:1px solid #b9d9d6; background:#f0fbfa; color:#0f4b47; border-radius:12px; font:inherit; font-size:11px; font-weight:700; padding:6px 4px; min-height:44px; cursor:pointer; }
+.phone-quick-act-btn.is-disabled { opacity:0.55; }
+.phone-quick-act-ico { font-size:15px; line-height:1; }
+.phone-quick-act-lbl { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+.phone-rec-card summary { line-height:1.3; }
+.phone-rec-list { display:flex; flex-direction:column; gap:5px; margin-top:6px; }
+.phone-rec-row { display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:10px; background:#f0f9ff; border:1px solid #bae6fd; }
+.phone-rec-copy { min-width:0; flex:1; display:flex; flex-direction:column; gap:1px; }
+.phone-rec-copy strong { font-size:12px; color:#0c4a6e; }
+.phone-rec-copy span { font-size:10.5px; color:#475569; line-height:1.3; }
+.phone-rec-go { flex:0 0 auto; }
+.phone-notice-card .phone-notice-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:5px; }
+.phone-notice-card .phone-notice-actions button { width:auto; padding:0 10px; }
+.phone-batch-list { display:flex; flex-direction:column; gap:4px; margin-top:6px; }
+.phone-batch-row { display:flex; align-items:center; gap:6px; font-size:11px; padding:4px 6px; border-radius:8px; background:#f8fafc; border:1px solid #e2e8f0; }
+.phone-batch-id { font-weight:800; color:#0f766e; flex:0 0 auto; }
+.phone-batch-tenant { flex:1; min-width:0; overflow-wrap:anywhere; }
+.phone-batch-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.phone-batch-actions .phone-shop-btn { flex:1 1 140px; }

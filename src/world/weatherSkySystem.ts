@@ -4,6 +4,7 @@ import { computeLighting, computeMorningMist, MORNING_MIST_SKY_HEX, type MistWea
 import { computeAtmosphereColors } from './atmosphereColors.ts';
 import { updateRoofEdgeLights, type RoofEdgeLightRefs } from './roofEdgeLights.ts';
 import { updateGardenLamps, type GardenLampRefs } from './gardenLamps.ts';
+import { streetLampGlowOpacity, streetLampPointIntensity } from './streetLampLighting.ts';
 import type { NightLampHalos } from './nightLampHalos';
 import type { RainParticles } from './rainParticles';
 import type { RainWetness } from './rainWetness';
@@ -28,6 +29,8 @@ export interface WeatherSkyHost {
   readonly snowCoverGroup: THREE.Group;
   readonly snowGeo?: THREE.BufferGeometry | null;
   readonly snowSpeeds?: Float32Array | null;
+  /** Opsi "Efek cuaca" — false menyembunyikan partikel salju & tutup salju (mekanik tetap). */
+  readonly weatherFxEnabled?: boolean;
   readonly skyDomeMat: THREE.ShaderMaterial;
   readonly sunLight: THREE.DirectionalLight;
   readonly hemiLight: THREE.HemisphereLight;
@@ -35,6 +38,10 @@ export interface WeatherSkyHost {
   readonly fillLight: THREE.DirectionalLight;
   readonly porchLights: THREE.PointLight[];
   readonly streetLight: THREE.PointLight;
+  /** Titik cahaya lampu jalan di tengah aspal depan kos (mengikuti intensitas lampu jalan utama). */
+  readonly streetLamps?: readonly THREE.PointLight[];
+  /** Material piringan pendar tanah di bawah lampu jalan depan kos. */
+  readonly streetLampGlowMats?: readonly THREE.MeshBasicMaterial[];
   readonly nightLampHalos: NightLampHalos;
   readonly cozyWindowMats: THREE.MeshStandardMaterial[];
   readonly tvWindowMats?: THREE.MeshStandardMaterial[];
@@ -96,10 +103,16 @@ export class WeatherSkySystem {
   private readonly skyColorDay = new THREE.Color(0x9bd6f2);
   private readonly skyColorMorning = new THREE.Color(0xffdcb5);
   private readonly skyColorEvening = new THREE.Color(0xf59d67);
-  private readonly skyColorNight = new THREE.Color(0x18233d);
+  /**
+   * Biru malam = pita horizon kubah langit malam (0x1f2e4f). Kabut & ujung jalan jadi
+   * menyatu dengan horizon, bukan hitam pekat di kejauhan.
+   */
+  private readonly skyColorNight = new THREE.Color(0x1f2e4f);
   public readonly currentSky = new THREE.Color(0x9bd6f2);
   private readonly tmpSkyHorizon = new THREE.Color();
   private readonly tmpSkyZenith = new THREE.Color();
+  /** Arah bulan yang sedang dihitung (dipakai ulang, tanpa alokasi per panggilan). */
+  private readonly moonDirScratch = new THREE.Vector3(-0.415, 0.545, -0.728);
   private readonly wetSurfaces: {
     road: THREE.MeshStandardMaterial | null;
     roadTile: THREE.MeshStandardMaterial | null;
@@ -113,6 +126,9 @@ export class WeatherSkySystem {
     yardB: null,
     exterior: [],
   };
+
+  /** Jeda pembaruan payung NPC saat hujan berlangsung (0,25 dtk) supaya tidak dicek tiap frame. */
+  private umbrellaRefreshTimer = 0;
 
   public updateWeather(host: WeatherSkyHost, dt: number, state: GameState, playerPos: THREE.Vector3): boolean {
     const raining = state.weather === 'rain';
@@ -138,7 +154,9 @@ export class WeatherSkySystem {
       }
     }
 
-    if (raining || rainChanged) {
+    const refreshNpcUmbrellas = rainChanged || (raining && (this.umbrellaRefreshTimer -= dt) <= 0);
+    if (refreshNpcUmbrellas) {
+      this.umbrellaRefreshTimer = 0.25;
       if (host.prospectiveRig) {
         const p = host.prospectiveRig.group.position;
         host.prospectiveRig.setUmbrella(raining && !host.isUnderRoof(p.x, p.y, p.z, state), 0xec4899);
@@ -166,11 +184,12 @@ export class WeatherSkySystem {
         host.nightGuestRig.setUmbrella(raining && !host.isUnderRoof(p.x, p.y, p.z, state), 0x334155);
       }
       host.departingNightGuest?.rig.setUmbrella(raining, 0x334155);
-      if (host.playerRig) {
-        const playerOutdoors = !host.isUnderRoof(playerPos.x, playerPos.y, playerPos.z, state);
-        const playerUmbColor = state.player.gender === 'female' ? 0xe11d48 : 0x0f766e;
-        host.playerRig.setUmbrella(raining && playerOutdoors, playerUmbColor);
-      }
+    }
+    // Payung pemain tetap diperbarui tiap frame agar langsung turun saat berteduh / kehujanan.
+    if (host.playerRig && (raining || rainChanged)) {
+      const playerOutdoors = !host.isUnderRoof(playerPos.x, playerPos.y, playerPos.z, state);
+      const playerUmbColor = state.player.gender === 'female' ? 0xe11d48 : 0x0f766e;
+      host.playerRig.setUmbrella(raining && playerOutdoors, playerUmbColor);
     }
 
     host.updateConstructionAnimation(dt);
@@ -179,16 +198,22 @@ export class WeatherSkySystem {
     }
 
     const snowing = state.weather === 'snow';
+    const showSnow = snowing && host.weatherFxEnabled !== false;
     if (snowing !== this.isSnowing) {
       this.isSnowing = snowing;
-      host.snowGroup.visible = snowing;
-      host.snowCoverGroup.visible = snowing;
     }
-    if (snowing && host.snowGeo && host.snowSpeeds) {
+    if (host.snowGroup.visible !== showSnow) host.snowGroup.visible = showSnow;
+    if (host.snowCoverGroup.visible !== showSnow) host.snowCoverGroup.visible = showSnow;
+    if (showSnow && host.snowGeo && host.snowSpeeds) {
       const posAttr = host.snowGeo.getAttribute('position') as THREE.BufferAttribute;
       const arr = posAttr.array as Float32Array;
+      // Jumlah partikel salju mengikuti drawRange preset grafis (Hemat lebih sedikit).
+      const drawCount = host.snowGeo.drawRange.count;
+      const activeSnow = Number.isFinite(drawCount)
+        ? Math.min(host.snowSpeeds.length, Math.max(0, drawCount))
+        : host.snowSpeeds.length;
       const tSnow = performance.now() * 0.001;
-      for (let i = 0; i < host.snowSpeeds.length; i++) {
+      for (let i = 0; i < activeSnow; i++) {
         arr[i * 3] += Math.sin(tSnow * 0.9 + i) * 0.35 * dt;
         arr[i * 3 + 1] -= host.snowSpeeds[i] * dt;
         if (arr[i * 3 + 1] < 0.15) {
@@ -200,7 +225,7 @@ export class WeatherSkySystem {
       posAttr.needsUpdate = true;
     }
 
-    if (raining || rainChanged) {
+    if (refreshNpcUmbrellas) {
       for (let idx = 0; idx < host.rooms.length; idx++) {
         const rv = host.rooms[idx];
         const rState = state.rooms[idx];
@@ -378,6 +403,23 @@ export class WeatherSkySystem {
       host.skyDomeMat.uniforms.horizonColor.value.copy(horizon);
       host.skyDomeMat.uniforms.sunDir.value.copy(host.sunLight.position).normalize();
       host.skyDomeMat.uniforms.sunStrength.value = light.sunStrength;
+
+      // Bulan & sebaran bintang ikut jam in-game: bulan terbit sore (~18.00) di satu sisi
+      // langit, melintas tinggi tengah malam, lalu terbenam pagi (~06.00) di sisi lain.
+      // Bintang berputar sangat pelan sepanjang malam. Semua lewat uniform yang sudah ada
+      // (zero-allocation, hanya dihitung saat jam fase benar-benar berubah).
+      const h24 = ((hour % 24) + 24) % 24;
+      const moonAngle = (((h24 - 18 + 24) % 24) / 12) * Math.PI;
+      this.moonDirScratch
+        .set(Math.cos(moonAngle) * 0.72, Math.max(0.2, Math.sin(moonAngle) * 0.62), -0.42)
+        .normalize();
+      const moonUniform = host.skyDomeMat.uniforms.moonDir;
+      if (moonUniform) (moonUniform.value as THREE.Vector3).copy(this.moonDirScratch);
+      const starTwist = (h24 / 24 - 0.5) * 0.9;
+      const twistUniform = host.skyDomeMat.uniforms.starTwist;
+      if (twistUniform) {
+        (twistUniform.value as THREE.Vector2).set(Math.cos(starTwist), Math.sin(starTwist));
+      }
     }
 
     // Biarkan PointLight.visible tetap true (cukup set intensity=0 saat siang) agar Three.js
@@ -388,9 +430,25 @@ export class WeatherSkySystem {
       const pl = host.porchLights[i];
       if (pl.intensity !== porchIntensity) pl.intensity = porchIntensity;
     }
-    const streetIntensity = lampOn ? nightLampIntensity * 1.4 : 0;
+    const streetIntensity = streetLampPointIntensity(nightLampIntensity);
     if (host.streetLight.intensity !== streetIntensity) {
       host.streetLight.intensity = streetIntensity;
+    }
+    // Lampu jalan depan kos: titik cahaya di tengah aspal + piringan pendar tanahnya.
+    const streetLamps = host.streetLamps;
+    if (streetLamps) {
+      for (let i = 0; i < streetLamps.length; i++) {
+        const sl = streetLamps[i];
+        if (sl.intensity !== streetIntensity) sl.intensity = streetIntensity;
+      }
+    }
+    const streetGlowMats = host.streetLampGlowMats;
+    if (streetGlowMats) {
+      const glowOpacity = streetLampGlowOpacity(nightLampIntensity);
+      for (let i = 0; i < streetGlowMats.length; i++) {
+        const gm = streetGlowMats[i];
+        if (gm.opacity !== glowOpacity) gm.opacity = glowOpacity;
+      }
     }
     host.nightLampHalos.set(light.haloOpacity, lampOn);
   }

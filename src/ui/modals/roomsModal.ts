@@ -13,6 +13,7 @@ import {
   getRoomBlock,
   performBulkRoomMaintenance,
 } from '../../game/economy/roomRent.ts';
+import { planBulkStockInstall } from '../../game/economy/roomBatchManager.ts';
 import {
   computeRemainingCycleDue,
   getContractPeriodShort,
@@ -23,6 +24,7 @@ import { applyManualCustomRentDelta, applyRoomUpgradeRentAdjustment } from '../.
 import { getAccreditationRentCapBonus } from '../../game/core/accreditation.ts';
 import { ECONOMY_CONFIG, getRatingTierInfo } from '../../data/economyConfig.ts';
 import { sfx } from '../../audio/index.ts';
+import { renderUiState } from '../uiStates.ts';
 
 /** Aksi kamar yang bisa dipakai modal maupun aplikasi Kamar Kos di layar HP. */
 export interface RoomsActionHost {
@@ -32,6 +34,7 @@ export interface RoomsActionHost {
   adjustTenantSatisfaction(t: NonNullable<RoomState['tenant']>, delta: number): void;
   clampRating(delta: number): void;
   syncAndSave(): void;
+  playRoomInstallFx?(roomIndex: number): void;
 }
 
 /** Bagian `JuraganKosGame` yang dipakai modal status kamar. */
@@ -172,7 +175,10 @@ export function buildRoomsListHtml(
     html += renderRoomCardHtml(st, r, rIdx, tierInfo, markupPct, invEntries, focusRoom?.id === r.id);
   });
   if (shown === 0) {
-    html += `<div class="dialog-bubble room-filter-empty">Belum ada kamar untuk filter ini.</div>`;
+    html += renderUiState('empty', 'Belum ada kamar untuk filter ini.', {
+      hint: 'Coba ganti filter status atau reset pencarian kamar.',
+      extraClass: 'room-filter-empty',
+    });
   }
   return html;
 }
@@ -440,6 +446,7 @@ export function installFurnitureStockAction(host: RoomsActionHost, rIdx: number,
     const item = FURNITURE_CATALOG.find((c) => c.id === ft)!;
     host.clampRating(item.ratingBonus);
     sfx.playPlace();
+    host.playRoomInstallFx?.(rIdx);
     const rentRes = applyRoomUpgradeRentAdjustment(st, rIdx, item.name, { furnitureId: ft });
     host.toast(rentRes.toastText ?? `${item.name} terpasang di Kamar ${room.id}!`);
     host.syncAndSave();
@@ -475,6 +482,7 @@ export function repairRoomFurnitureAction(host: RoomsActionHost, rIdx: number, f
   if (room.cheapRepairRiskUntilDay) delete room.cheapRepairRiskUntilDay[ft];
   if (room.tenant) host.adjustTenantSatisfaction(room.tenant, 6);
   sfx.playPlace();
+  host.playRoomInstallFx?.(rIdx);
   host.toast(`${cat?.name ?? ft} di Kamar ${room.id} berhasil diservis (100%)!`);
   host.syncAndSave();
 }
@@ -494,6 +502,7 @@ export function fixRoomLampAction(host: RoomsActionHost, rIdx: number): void {
   room.lampBroken = false;
   if (room.tenant) host.adjustTenantSatisfaction(room.tenant, 6);
   sfx.playPlace();
+  host.playRoomInstallFx?.(rIdx);
   host.toast(`Lampu Kamar ${room.id} sudah diganti & menyala normal!`);
   host.syncAndSave();
 }
@@ -511,6 +520,39 @@ export function bulkMaintainRoomsAction(host: RoomsActionHost): void {
   host.toast(
     `🔧 Servis massal beres! ${res.repairedFurniture} barang & ${res.fixedLamps} lampu di ${res.affectedRooms} kamar kembali 100% (−${formatRupiah(res.totalCost)}).`
   );
+  host.syncAndSave();
+}
+
+/** D-35: pasang semua stok furnitur ke kamar yang belum memilikinya sekaligus (hemat klik). */
+export function bulkInstallRoomStockAction(host: RoomsActionHost): void {
+  const st = host.currentState();
+  const plan = planBulkStockInstall(st);
+  if (plan.totalItems === 0) {
+    sfx.playAlert();
+    host.toast('Tidak ada stok furnitur yang bisa dipasang sekarang.', 'warn');
+    return;
+  }
+  let installed = 0;
+  for (const step of plan.steps) {
+    const room = st.rooms[step.roomIndex];
+    if (!room || room.furniture[step.furnitureId] || (st.inventory[step.furnitureId] ?? 0) <= 0) continue;
+    st.inventory[step.furnitureId] -= 1;
+    room.furniture[step.furnitureId] = true;
+    installed += 1;
+    const item = FURNITURE_CATALOG.find((c) => c.id === step.furnitureId);
+    if (item) host.clampRating(item.ratingBonus);
+    applyRoomUpgradeRentAdjustment(st, step.roomIndex, step.name, { furnitureId: step.furnitureId });
+  }
+  if (installed === 0) {
+    sfx.playAlert();
+    host.toast('Stok furnitur habis sebelum sempat dipasang.', 'warn');
+    return;
+  }
+  sfx.playPlace();
+  for (let i = 0; i < Math.min(6, plan.steps.length); i++) {
+    host.playRoomInstallFx?.(plan.steps[i].roomIndex);
+  }
+  host.toast(`🛠️ ${installed} stok furnitur terpasang ke ${plan.roomsTouched} kamar sekaligus!`);
   host.syncAndSave();
 }
 

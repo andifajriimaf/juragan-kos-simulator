@@ -1,6 +1,13 @@
 import * as THREE from 'three';
 import { getSeasonForDay, getSeasonMeta, type SeasonId, type WeatherId } from '../game/core/seasons.ts';
 
+/** Tint jarum cemara (pine_boughs) yang sama untuk cemara kosan & cemara danau. */
+export function resolvePineNeedleTintHex(seasonId: SeasonId, isRain: boolean): number {
+  if (seasonId === 'winter') return 0xb7d4cc;
+  if (isRain) return 0xc2d8c2;
+  return 0xffffff;
+}
+
 export interface TreeMountRef {
   readonly group: THREE.Group;
   readonly scale: number;
@@ -19,8 +26,12 @@ interface CachedFoliageEntry {
  */
 export class SeasonalFoliageSystem {
   private readonly foliageEntries: CachedFoliageEntry[] = [];
-  private lastTintKey = '';
+  private lastTintSeason: SeasonId | null = null;
+  private lastTintRain = false;
   private lastTreeChildCount = -1;
+  private cachedDay = -1;
+  private cachedBaseSeason: ReturnType<typeof getSeasonForDay> | null = null;
+  private cachedWinterSeason: ReturnType<typeof getSeasonMeta> | null = null;
 
   public init(_scene: THREE.Scene): void {
     // Seasonal falling petals/leaves disabled; only rain and snow fall.
@@ -54,9 +65,21 @@ export class SeasonalFoliageSystem {
     weather: WeatherId,
     treeMounts: readonly TreeMountRef[]
   ): void {
-    const baseSeason = getSeasonForDay(day);
+    if (day !== this.cachedDay || !this.cachedBaseSeason) {
+      this.cachedDay = day;
+      this.cachedBaseSeason = getSeasonForDay(day);
+      this.cachedWinterSeason = null;
+    }
+    const baseSeason = this.cachedBaseSeason;
+    if (!baseSeason) return;
     const effectiveId: SeasonId = weather === 'snow' ? 'winter' : baseSeason.id;
-    const meta = effectiveId === baseSeason.id ? baseSeason : getSeasonMeta(effectiveId, baseSeason.dayInSeason);
+    let meta = baseSeason;
+    if (effectiveId !== baseSeason.id) {
+      if (!this.cachedWinterSeason) {
+        this.cachedWinterSeason = getSeasonMeta(effectiveId, baseSeason.dayInSeason);
+      }
+      meta = this.cachedWinterSeason ?? baseSeason;
+    }
     const isRain = weather === 'rain';
 
     // 1. Rebuild foliage mesh cache & apply tint only when season/weather or loaded trees change
@@ -64,12 +87,13 @@ export class SeasonalFoliageSystem {
     for (let i = 0; i < treeMounts.length; i++) {
       loadedChildren += treeMounts[i].group.children.length;
     }
-    const tintKey = `${meta.id}:${isRain ? 'rain' : 'dry'}`;
+    const tintChanged = meta.id !== this.lastTintSeason || isRain !== this.lastTintRain;
     if (loadedChildren !== this.lastTreeChildCount) {
       this.rebuildFoliageCache(treeMounts);
     }
-    if (tintKey !== this.lastTintKey || loadedChildren !== this.lastTreeChildCount) {
-      this.lastTintKey = tintKey;
+    if (tintChanged || loadedChildren !== this.lastTreeChildCount) {
+      this.lastTintSeason = meta.id;
+      this.lastTintRain = isRain;
       this.lastTreeChildCount = loadedChildren;
       const targetHex = isRain ? meta.foliageRainTintHex : meta.foliageTintHex;
       for (let i = 0; i < this.foliageEntries.length; i++) {
@@ -84,7 +108,7 @@ export class SeasonalFoliageSystem {
           }
           if (matName.includes('pine_boughs')) {
             // Evergreen pine needles stay naturally green year-round (subtle rain/winter shift)
-            mat.color.setHex(meta.id === 'winter' ? 0xb7d4cc : isRain ? 0xc2d8c2 : 0xffffff);
+            mat.color.setHex(resolvePineNeedleTintHex(meta.id, isRain));
             mat.emissive.setHex(0x000000);
             mat.emissiveIntensity = 0;
             continue;

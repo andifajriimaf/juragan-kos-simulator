@@ -7,6 +7,7 @@ import { getLaundryStepGuide } from '../modals/laundryMinigames';
 export interface LaundryUiFlowsHost {
   readonly state: GameState;
   readonly started: boolean;
+  readonly activeZone: 'kos' | 'left_lot' | 'market';
   readonly modalOpen: boolean;
   readonly phoneVisible: boolean;
   readonly playerPos: { readonly x: number; readonly z: number };
@@ -30,6 +31,7 @@ export function renderLaundryServeBar(host: LaundryUiFlowsHost): void {
   if (!bar) return;
   const inside =
     host.started &&
+    host.activeZone === 'kos' &&
     !host.modalOpen &&
     !host.phoneVisible &&
     host.state.sideBusiness === 'laundry' &&

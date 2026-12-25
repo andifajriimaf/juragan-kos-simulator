@@ -1,6 +1,10 @@
+import { DefaultLoadingManager } from 'three';
+import { installAssetLoadDiagnostics } from './assetLoadDiagnostics.ts';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { polishGltfMaterials } from './gltfMaterialPolish';
+
+installAssetLoadDiagnostics(DefaultLoadingManager);
 
 /**
  * Creates a GLTFLoader with the meshopt decoder registered.
@@ -29,12 +33,6 @@ export function createGltfLoader(): GLTFLoader {
     );
   };
 
-  const origLoadAsync = loader.loadAsync.bind(loader);
-  loader.loadAsync = async (url, onProgress) => {
-    const gltf = await origLoadAsync(url, onProgress);
-    polishGltfMaterials(gltf.scene);
-    return gltf;
-  };
-
+  // Three.Loader.loadAsync already delegates to the wrapped load above.
   return loader;
 }

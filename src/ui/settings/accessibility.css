@@ -81,7 +81,7 @@ body.high-contrast :is(#modal-box,#phone-screen-body,.rpg-dialogue-box) button:d
 .map-room.empty .map-room-num::before, .map-legend-dot.empty::before { content: "○ "; }
 .map-room.due .map-room-num::before, .map-legend-dot.due::before { content: "! "; }
 .map-legend .map-legend-dot { width: 1.3em; height: 1.3em; text-align: center; line-height: 1.2; }
-#phone-screen-body .map-room { min-height: 44px; height: auto; }
+#phone-screen-body .map-floor .map-room { min-height: 20px; height: 20px; }
 body.high-contrast #phone-screen-body :is(.map-legend-player,.map-player-pin) { background: #ffd43b !important; }
 body.high-contrast #phone-screen-body .task-progress-bar > span { background: #57ebc2 !important; }
 body.high-contrast #phone-screen-body .task-progress-bar { outline: 1px solid white; }

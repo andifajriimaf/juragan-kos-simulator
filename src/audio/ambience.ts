@@ -287,14 +287,14 @@ export class AmbiencePlayer {
       if (passingVehicle.kind === 'motor') {
         // Gentle scooter purr + light wind whoosh (triangle + filtered air noise, zero harsh sawtooth)
         const fStart = 210 + Math.random() * 35;
-        this.core.tone(fStart, 0.72, 'triangle', 0.032 * vol, 0, fStart * 0.72, true, 520);
-        this.core.noiseBurst(0.65, 0.055 * vol, 'bandpass', 540, 1.1, 0.03, true);
+        this.core.tone(fStart, 0.72, 'triangle', 0.032 * vol, 0, fStart * 0.72, false, 520, 'ambience');
+        this.core.noiseBurst(0.65, 0.055 * vol, 'bandpass', 540, 1.1, 0.03, false, 'ambience');
       } else {
         // Smooth car tire-on-asphalt whoosh + subtle low hum (no buzzy sawtooth!)
         const fStart = 112 + Math.random() * 16;
-        this.core.tone(fStart, 0.95, 'sine', 0.034 * vol, 0, fStart * 0.8, true, 220);
-        this.core.noiseBurst(0.95, 0.08 * vol, 'bandpass', 360, 0.7, 0.02, true);
-        this.core.noiseBurst(0.85, 0.045 * vol, 'lowpass', 280, 0.6, 0.05, true);
+        this.core.tone(fStart, 0.95, 'sine', 0.034 * vol, 0, fStart * 0.8, false, 220, 'ambience');
+        this.core.noiseBurst(0.95, 0.08 * vol, 'bandpass', 360, 0.7, 0.02, false, 'ambience');
+        this.core.noiseBurst(0.85, 0.045 * vol, 'lowpass', 280, 0.6, 0.05, false, 'ambience');
       }
     }
   }

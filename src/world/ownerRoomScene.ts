@@ -1,0 +1,378 @@
+// Interior Rumah Juragan (kamar pribadi pemilik kos): ruang 7,2 × 5,4 m bergaya
+// rumah hangat — kasur bersprei, meja catatan, lemari, rak buku, karpet tenun, kipas,
+// tanaman, jendela bergorden, jam dinding, kalender, & barang sehari-hari. Dibangun
+// terpisah dari halaman kos lalu hanya ditampilkan saat pemain masuk (lihat
+// `KosWorld.enterOwnerRoom`), jadi tidak menambah collider/peta kamar kos.
+// Tanpa alokasi objek di render loop.
+
+import * as THREE from 'three';
+import type { AABB } from './KosWorld';
+import { segmentIntersectsBox2D, tagInteractable } from './kosUtils';
+import { OWNER_ROOM_ORIGIN_X, OWNER_ROOM_ORIGIN_Z } from '../game/core/ownerRoom.ts';
+import { addBox, addSphere, createOwnerRoomMaterials, type OwnerRoomMaterials } from './ownerRoomKit';
+import {
+  makeCalendarTexture,
+  makeClockFaceTexture,
+  makeDoorMatTexture,
+  makeFamilyPhotoTexture,
+  makeLedgerPageTexture,
+  makeRugTexture,
+} from './ownerRoomTextures';
+import {
+  buildOwnerBed,
+  buildOwnerBedsideTable,
+  buildOwnerChair,
+  buildOwnerDesk,
+} from './ownerRoomFurniture';
+import {
+  buildOwnerBookshelf,
+  buildOwnerLowCabinet,
+  buildOwnerWardrobe,
+} from './ownerRoomStorage';
+import {
+  addOwnerWindowCurtains,
+  buildOwnerCoatHooks,
+  buildOwnerFan,
+  buildOwnerHamper,
+  buildOwnerPlant,
+  buildOwnerPowerStrip,
+  buildOwnerRug,
+  buildOwnerSatchel,
+  buildOwnerSlippers,
+  buildOwnerWallCalendar,
+  buildOwnerWallClock,
+  buildOwnerWasteBin,
+  buildOwnerWindowSillDecor,
+} from './ownerRoomDecor';
+
+const ROOM_HALF_W = 3.6;
+const ROOM_HALF_D = 2.7;
+const WALL_H = 3.0;
+const WALL_T = 0.12;
+const FRONT_DOOR_Z = 2.62;
+const BACK_WALL_Z = -ROOM_HALF_D + 0.08;
+/** Terang lampu ruangan (candela): hangat terang saat malam, lembut saat siang sudah terang matahari. */
+const LAMP_NIGHT_INTENSITY = 7.5;
+const LAMP_DAY_INTENSITY = 2.4;
+/** Pendar bohlam: terang saat lampu menyala, redup saat dimatikan lewat saklar. */
+const BULB_ON_EMISSIVE = 1.4;
+const BULB_OFF_EMISSIVE = 0.06;
+
+export class OwnerRoomScene {
+  public readonly group = new THREE.Group();
+  /** Collider perabot (koordinat dunia) supaya Juragan tidak menembus kasur/meja. */
+  public readonly colliders: AABB[] = [];
+  private readonly interactables: THREE.Object3D[] = [];
+  private readonly backWallGroup = new THREE.Group();
+  private readonly leftWallGroup = new THREE.Group();
+  private readonly rightWallGroup = new THREE.Group();
+  private readonly materials: OwnerRoomMaterials = createOwnerRoomMaterials();
+  /** Lampu utama ruangan — dinyalakan terang saat gelap, lembut saat siang. */
+  private readonly lamp = new THREE.PointLight(0xffe2b0, LAMP_DAY_INTENSITY, 18, 1.1);
+  private lampNight = false;
+  /** Status saklar lampu (bawaan menyala, sama seperti kamar kos). */
+  private lampOn = true;
+  private bulbMat: THREE.MeshStandardMaterial | null = null;
+
+  constructor() {
+    this.group.name = 'ownerRoomGroup';
+    this.group.position.set(OWNER_ROOM_ORIGIN_X, 0, OWNER_ROOM_ORIGIN_Z);
+    this.group.visible = false;
+    // Occlusion dunia memakai batas area halaman; interior rumah diurus cutaway sendiri.
+    this.group.userData.noOcclusion = true;
+
+    const photoMat = new THREE.MeshStandardMaterial({ map: makeFamilyPhotoTexture(), roughness: 0.72 });
+    const clockFaceMat = new THREE.MeshStandardMaterial({ map: makeClockFaceTexture(), roughness: 0.5 });
+    const calendarMat = new THREE.MeshStandardMaterial({ map: makeCalendarTexture(), roughness: 0.88 });
+    const ledgerMat = new THREE.MeshStandardMaterial({ map: makeLedgerPageTexture(), roughness: 0.9 });
+    const rugTopMat = new THREE.MeshStandardMaterial({ map: makeRugTexture(), roughness: 0.96 });
+    const doorMatTopMat = new THREE.MeshStandardMaterial({ map: makeDoorMatTexture(), roughness: 0.96 });
+
+    this.buildShell(photoMat, clockFaceMat, calendarMat, doorMatTopMat);
+    this.buildFurniture(photoMat, clockFaceMat, ledgerMat, calendarMat, rugTopMat);
+  }
+
+  private buildShell(
+    photoMat: THREE.Material,
+    clockFaceMat: THREE.Material,
+    calendarMat: THREE.Material,
+    doorMatTopMat: THREE.Material
+  ): void {
+    const g = this.group;
+    const m = this.materials;
+    const doorMat = new THREE.MeshStandardMaterial({ color: 0x2f6f5e, roughness: 0.72 });
+    const doorPanelMat = new THREE.MeshStandardMaterial({ color: 0x275c4f, roughness: 0.74 });
+
+    // Lantai papan kayu & plint.
+    addBox(g, ROOM_HALF_W * 2, 0.1, ROOM_HALF_D * 2, 0, -0.05, 0, m.floor, false, true);
+    addBox(g, 7.0, 0.12, 0.06, 0, 0.06, BACK_WALL_Z + 0.09, m.floorTrim, false, true);
+    addBox(g, 0.06, 0.12, 5.2, -3.47, 0.06, 0, m.floorTrim, false, true);
+    addBox(g, 0.06, 0.12, 5.2, 3.47, 0.06, 0, m.floorTrim, false, true);
+
+    // Dinding belakang (ikut jendela, gorden, jam, & bingkai foto agar cutaway-nya rapi).
+    addBox(this.backWallGroup, ROOM_HALF_W * 2, WALL_H, WALL_T, 0, WALL_H / 2, BACK_WALL_Z, m.wall);
+    addBox(this.backWallGroup, 1.7, 1.25, 0.04, 0, 1.75, BACK_WALL_Z + 0.07, m.glass, false, false);
+    for (const fy of [1.08, 2.42]) addBox(this.backWallGroup, 1.9, 0.09, 0.14, 0, fy, BACK_WALL_Z + 0.1, m.woodDark);
+    for (const fx of [-0.9, 0.9]) addBox(this.backWallGroup, 0.09, 1.42, 0.14, fx, 1.75, BACK_WALL_Z + 0.1, m.woodDark);
+    addBox(this.backWallGroup, 0.05, 1.25, 0.06, 0, 1.75, BACK_WALL_Z + 0.11, m.woodDark, false, false);
+    addBox(this.backWallGroup, 1.7, 0.05, 0.06, 0, 1.75, BACK_WALL_Z + 0.11, m.woodDark, false, false);
+    addBox(this.backWallGroup, 2.1, 0.09, 0.28, 0, 1.02, BACK_WALL_Z + 0.16, m.wallTrim);
+    // Gorden berlipat & tongkatnya.
+    addBox(this.backWallGroup, 2.3, 0.05, 0.05, 0, 2.5, BACK_WALL_Z + 0.15, m.woodDark, false, false);
+    addOwnerWindowCurtains(this.backWallGroup, m, BACK_WALL_Z);
+    // Barang kecil di ambang jendela.
+    const sillDecor = buildOwnerWindowSillDecor(m);
+    sillDecor.position.set(0, 1.065, BACK_WALL_Z + 0.16);
+    this.backWallGroup.add(sillDecor);
+    // Dua bingkai foto keluarga di dinding belakang (di atas meja).
+    for (const [px, py, rot, scale] of [
+      [1.55, 2.05, 0, 1],
+      [2.15, 1.88, -0.08, 0.82],
+    ] as const) {
+      const frame = new THREE.Group();
+      frame.position.set(px, py, BACK_WALL_Z + 0.08);
+      frame.rotation.z = rot;
+      frame.scale.setScalar(scale);
+      addBox(frame, 0.42, 0.34, 0.03, 0, 0, 0, m.woodDark);
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.26), photoMat);
+      face.position.z = 0.018;
+      frame.add(face);
+      this.backWallGroup.add(frame);
+    }
+    // Jam dinding di atas kasur.
+    const clock = buildOwnerWallClock(m, clockFaceMat);
+    clock.position.set(-2.15, 2.05, BACK_WALL_Z + 0.08);
+    this.backWallGroup.add(clock);
+    // Lis plafon kayu.
+    addBox(this.backWallGroup, ROOM_HALF_W * 2, 0.08, 0.06, 0, 2.95, BACK_WALL_Z + 0.07, m.wallTrim, false, true);
+    this.group.add(this.backWallGroup);
+
+    // Dinding kiri & kanan + lis plafon + kalender & gantungan baju.
+    addBox(this.leftWallGroup, WALL_T, WALL_H, ROOM_HALF_D * 2, -ROOM_HALF_W + 0.06, WALL_H / 2, 0, m.wall);
+    addBox(this.leftWallGroup, 0.08, 0.08, ROOM_HALF_D * 2, -ROOM_HALF_W + 0.12, 2.95, 0, m.wallTrim, false, true);
+
+    addBox(this.rightWallGroup, WALL_T, WALL_H, ROOM_HALF_D * 2, ROOM_HALF_W - 0.06, WALL_H / 2, 0, m.wall);
+    addBox(this.rightWallGroup, 0.08, 0.08, ROOM_HALF_D * 2, ROOM_HALF_W - 0.12, 2.95, 0, m.wallTrim, false, true);
+    const calendar = buildOwnerWallCalendar(m, calendarMat);
+    calendar.position.set(ROOM_HALF_W - 0.145, 1.85, -1.5);
+    calendar.rotation.y = -Math.PI / 2;
+    this.rightWallGroup.add(calendar);
+    const hooks = buildOwnerCoatHooks(m);
+    hooks.position.set(ROOM_HALF_W - 0.145, 1.78, 2.1);
+    hooks.rotation.y = -Math.PI / 2;
+    this.rightWallGroup.add(hooks);
+    this.group.add(this.leftWallGroup, this.rightWallGroup);
+
+    // Tiang sudut depan (sisi depan sengaja terbuka supaya kamera leluasa melihat masuk).
+    for (const px of [-ROOM_HALF_W + 0.12, ROOM_HALF_W - 0.12]) {
+      addBox(g, 0.2, WALL_H, 0.2, px, WALL_H / 2, FRONT_DOOR_Z, m.wallTrim);
+    }
+
+    // Pintu keluar di sisi depan dengan kusen, engsel, & pelat tendang.
+    const doorGroup = new THREE.Group();
+    doorGroup.position.set(0, 0, FRONT_DOOR_Z);
+    addBox(doorGroup, 0.1, 2.24, 0.16, -0.52, 1.12, 0, m.woodDark);
+    addBox(doorGroup, 0.1, 2.24, 0.16, 0.52, 1.12, 0, m.woodDark);
+    addBox(doorGroup, 1.14, 0.1, 0.16, 0, 2.2, 0, m.woodDark);
+    addBox(doorGroup, 0.07, 2.32, 0.07, -0.6, 1.16, 0.02, m.woodDark);
+    addBox(doorGroup, 0.07, 2.32, 0.07, 0.6, 1.16, 0.02, m.woodDark);
+    addBox(doorGroup, 1.27, 0.07, 0.07, 0, 2.3, 0.02, m.woodDark);
+    addBox(doorGroup, 0.9, 2.08, 0.08, 0, 1.04, 0, doorMat);
+    addBox(doorGroup, 0.68, 0.8, 0.03, 0, 1.38, -0.055, doorPanelMat, false, false);
+    addBox(doorGroup, 0.68, 0.72, 0.03, 0, 0.52, -0.055, doorPanelMat, false, false);
+    addBox(doorGroup, 0.86, 0.16, 0.02, 0, 0.18, 0.055, m.metalSteel, false, false);
+    for (const hy of [0.45, 1.1, 1.75]) {
+      addBox(doorGroup, 0.035, 0.11, 0.028, -0.465, hy, 0.05, m.brass, false, false);
+    }
+    addSphere(doorGroup, 0.05, 0.34, 1.02, -0.09, m.brass, 10, 8, false, false);
+    tagInteractable(doorGroup, {
+      id: 'owner_room_exit_door',
+      kind: 'owner_room_exit',
+      label: 'Keluar Rumah Juragan',
+    });
+    g.add(doorGroup);
+    this.interactables.push(doorGroup);
+
+    // Saklar lampu di dinding kiri dekat pintu (seperti saklar kamar kos).
+    const switchGroup = new THREE.Group();
+    switchGroup.position.set(-ROOM_HALF_W + 0.13, 1.32, 2.0);
+    addBox(switchGroup, 0.03, 0.2, 0.13, 0, 0, 0, m.white, false);
+    addBox(switchGroup, 0.05, 0.085, 0.055, 0.03, 0.02, 0, m.dark, false, false);
+    tagInteractable(switchGroup, {
+      id: 'owner_room_light_switch',
+      kind: 'owner_room_switch',
+      label: 'Saklar Lampu Rumah',
+    });
+    this.leftWallGroup.add(switchGroup);
+    this.interactables.push(switchGroup);
+
+    // Lampu gantung hangat di tengah ruangan (terang saat malam, lembut saat siang).
+    this.lamp.position.set(0, 2.5, 0.1);
+    g.add(this.lamp);
+    const bulbMat = new THREE.MeshStandardMaterial({
+      color: 0xfff6dc,
+      roughness: 0.4,
+      emissive: new THREE.Color(0xffd9a1),
+      emissiveIntensity: BULB_ON_EMISSIVE,
+    });
+    this.bulbMat = bulbMat;
+    addSphere(g, 0.11, 0, 2.58, 0.1, bulbMat, 12, 10, false, false);
+    const ceilingPlateMat = new THREE.MeshStandardMaterial({
+      color: 0xfff3d6,
+      roughness: 0.5,
+      emissive: new THREE.Color(0xffe0a3),
+      emissiveIntensity: 0.85,
+    });
+    const ceilingPlate = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.22, 0.26, 0.05, 16),
+      ceilingPlateMat
+    );
+    ceilingPlate.position.set(0, 2.92, 0.1);
+    g.add(ceilingPlate);
+    addBox(g, 0.03, 0.3, 0.03, 0, 2.74, 0.1, m.woodDark, false, false);
+
+    // Keset pintu anyaman "Selamat Datang".
+    const doorMatMesh = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.02, 0.44), [
+      m.woodDark,
+      m.woodDark,
+      doorMatTopMat,
+      m.woodDark,
+      m.woodDark,
+      m.woodDark,
+    ]);
+    doorMatMesh.position.set(0, 0.02, 2.15);
+    doorMatMesh.receiveShadow = true;
+    g.add(doorMatMesh);
+  }
+
+  private buildFurniture(
+    photoMat: THREE.Material,
+    clockFaceMat: THREE.Material,
+    ledgerMat: THREE.Material,
+    calendarMat: THREE.Material,
+    rugTopMat: THREE.Material
+  ): void {
+    const m = this.materials;
+    const addPiece = (
+      obj: THREE.Object3D,
+      x: number,
+      z: number,
+      rotY: number,
+      collider: readonly [number, number, number, number] | null
+    ) => {
+      obj.position.set(x, 0, z);
+      obj.rotation.y = rotY;
+      this.group.add(obj);
+      if (collider) {
+        this.colliders.push({
+          minX: OWNER_ROOM_ORIGIN_X + collider[0],
+          maxX: OWNER_ROOM_ORIGIN_X + collider[1],
+          minZ: OWNER_ROOM_ORIGIN_Z + collider[2],
+          maxZ: OWNER_ROOM_ORIGIN_Z + collider[3],
+        });
+      }
+    };
+
+    const bed = buildOwnerBed(m);
+    addPiece(bed, -2.15, -1.35, 0, [-2.79, -1.51, -2.43, -0.27]);
+    tagInteractable(bed, {
+      id: 'owner_room_bed',
+      kind: 'owner_room_bed',
+      label: 'Tidur di Kasur Rumah Juragan',
+    });
+    this.interactables.push(bed);
+
+    addPiece(buildOwnerSlippers(m), -1.28, -0.66, 0.32, null);
+    addPiece(buildOwnerBedsideTable(m, clockFaceMat), -1.05, -2.25, 0, [-1.28, -0.82, -2.45, -2.05]);
+
+    const desk = buildOwnerDesk(m, photoMat, ledgerMat, calendarMat);
+    addPiece(desk, 1.85, -2.2, 0, [1.29, 2.41, -2.49, -1.91]);
+    tagInteractable(desk, {
+      id: 'owner_room_desk',
+      kind: 'owner_room_desk',
+      label: 'Baca Buku Catatan Juragan',
+    });
+    this.interactables.push(desk);
+
+    addPiece(buildOwnerChair(m), 1.85, -1.48, Math.PI, null);
+    addPiece(buildOwnerWasteBin(m), 1.46, -2.3, 0, null);
+    addPiece(buildOwnerLowCabinet(m), 0, -2.34, 0, [-0.66, 0.66, -2.52, -2.12]);
+    addPiece(buildOwnerWardrobe(m), 3.12, 0.6, 0, [2.83, 3.41, 0.02, 1.18]);
+    addPiece(buildOwnerRug(m, rugTopMat), 0, 0.35, 0, null);
+    addPiece(buildOwnerFan(m), 2.55, 1.65, -0.4, [2.3, 2.8, 1.4, 1.9]);
+    addPiece(buildOwnerBookshelf(m, photoMat), -3.3, 0.85, Math.PI / 2, [-3.5, -3.1, 0.35, 1.35]);
+    addPiece(buildOwnerPlant(m), -2.95, 2.1, 0, [-3.17, -2.73, 1.9, 2.3]);
+    addPiece(buildOwnerHamper(m), 3.18, 2.0, 0, [2.93, 3.43, 1.75, 2.25]);
+    addPiece(buildOwnerSatchel(m), 2.75, -2.33, -0.25, [2.55, 2.95, -2.5, -2.16]);
+    addPiece(buildOwnerPowerStrip(m), 0.96, -2.43, 0, null);
+  }
+
+  /** Objek interaktif rumah (pintu keluar, kasur, meja) untuk didaftarkan ke dunia. */
+  public getInteractables(): THREE.Object3D[] {
+    return this.interactables;
+  }
+
+  /** Lampu rumah ikut jam in-game: terang hangat saat gelap, lembut saat siang terang. */
+  public setLampForHour(hour: number): void {
+    const h = ((hour % 24) + 24) % 24;
+    const dark = h < 6.5 || h >= 17;
+    if (dark === this.lampNight) return;
+    this.lampNight = dark;
+    this.applyLampIntensity();
+  }
+
+  /** Tekan saklar lampu rumah; mengembalikan status baru (true = menyala). */
+  public toggleLamp(): boolean {
+    this.lampOn = !this.lampOn;
+    this.applyLampIntensity();
+    return this.lampOn;
+  }
+
+  private applyLampIntensity(): void {
+    const target = this.lampOn ? (this.lampNight ? LAMP_NIGHT_INTENSITY : LAMP_DAY_INTENSITY) : 0;
+    if (this.lamp.intensity !== target) this.lamp.intensity = target;
+    if (this.bulbMat) {
+      const emissive = this.lampOn ? BULB_ON_EMISSIVE : BULB_OFF_EMISSIVE;
+      if (this.bulbMat.emissiveIntensity !== emissive) this.bulbMat.emissiveIntensity = emissive;
+    }
+  }
+
+  /**
+   * 360° cutaway: sembunyikan dinding yang berada di antara kamera & Juragan supaya
+   * kamera bisa diputar bebas tanpa terhalang. Zero-allocation (hanya angka).
+   */
+  public updateWallCutaway(camX: number, camZ: number, playerX: number, playerZ: number): void {
+    const ox = OWNER_ROOM_ORIGIN_X;
+    const oz = OWNER_ROOM_ORIGIN_Z;
+    this.backWallGroup.visible = !segmentIntersectsBox2D(
+      camX,
+      camZ,
+      playerX,
+      playerZ,
+      ox - ROOM_HALF_W,
+      ox + ROOM_HALF_W,
+      oz - ROOM_HALF_D - 0.02,
+      oz - ROOM_HALF_D + 0.2
+    );
+    this.leftWallGroup.visible = !segmentIntersectsBox2D(
+      camX,
+      camZ,
+      playerX,
+      playerZ,
+      ox - ROOM_HALF_W - 0.02,
+      ox - ROOM_HALF_W + 0.14,
+      oz - ROOM_HALF_D,
+      oz + ROOM_HALF_D
+    );
+    this.rightWallGroup.visible = !segmentIntersectsBox2D(
+      camX,
+      camZ,
+      playerX,
+      playerZ,
+      ox + ROOM_HALF_W - 0.14,
+      ox + ROOM_HALF_W + 0.02,
+      oz - ROOM_HALF_D,
+      oz + ROOM_HALF_D
+    );
+  }
+}

@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import type { GameState, InteractableInfo } from '../../types';
 import { resolveInteractionLabel } from '../../game/core/interactionLabels.ts';
+import { readCachedWorldPosition } from '../../world/kosUtils.ts';
 
 export interface RaycastTargetHost {
   readonly state: GameState;
   readonly started: boolean;
   readonly modalOpen: boolean;
+  /** True selama cutscene/dialog intro Pak RT: sembunyikan prompt & target info. */
+  readonly pakRtIntroLocked?: boolean;
   readonly camera: THREE.Camera;
   readonly raycaster: THREE.Raycaster;
   readonly cameraMode: string;
@@ -58,7 +61,12 @@ function isPetKind(kind: InteractableInfo['kind']): boolean {
 }
 
 function isDoorKind(kind: InteractableInfo['kind']): boolean {
-  return kind === 'door' || kind === 'bath_door';
+  return (
+    kind === 'door' ||
+    kind === 'bath_door' ||
+    kind === 'owner_room_entry' ||
+    kind === 'owner_room_exit'
+  );
 }
 
 /** Jangkauan interaksi (meter) untuk satu jenis objek pada mode kamera saat ini. */
@@ -90,7 +98,7 @@ export function isPlayerNearBenchFront(obj: THREE.Object3D, playerPos: THREE.Vec
 export function updateRaycastTarget(host: RaycastTargetHost): void {
   const isIso = host.cameraMode === 'isometric';
 
-  if (!host.started || host.modalOpen) {
+  if (!host.started || host.modalOpen || host.pakRtIntroLocked) {
     host.currentTarget = null;
     host.setInteractHighlight(null);
     if (lastPromptVisible) {
@@ -117,7 +125,7 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
     nearbyTargetsScratch.length = 0;
     for (const obj of host.interactables) {
       if (!obj.visible) continue;
-      obj.getWorldPosition(host.rayWorldPos);
+      readCachedWorldPosition(obj, host.rayWorldPos);
       if (host.rayWorldPos.distanceToSquared(host.playerPos) <= 72.25) {
         nearbyTargetsScratch.push(obj);
       }
@@ -143,7 +151,7 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
         if (info.kind === 'garden_bench' && !isPlayerNearBenchFront(hit.object, host.playerPos)) {
           continue;
         }
-        hit.object.getWorldPosition(host.rayWorldPos);
+        readCachedWorldPosition(hit.object, host.rayWorldPos);
         const d = host.rayWorldPos.distanceTo(host.playerPos);
         const maxHitDist =
           info.kind === 'weed'
@@ -206,7 +214,7 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
       }
       if (!visible) continue;
 
-      obj.getWorldPosition(worldPos);
+      readCachedWorldPosition(obj, worldPos);
       const dy = worldPos.y - host.playerPos.y;
       if (dy < -1.15 || dy > 2.85) continue;
       const d = Math.hypot(
@@ -329,7 +337,7 @@ function nearestUnavailableReason(host: RaycastTargetHost): string {
       cur = cur.parent;
     }
     if (!visible) continue;
-    obj.getWorldPosition(reasonWorldPosScratch);
+    readCachedWorldPosition(obj, reasonWorldPosScratch);
     const dy = reasonWorldPosScratch.y - host.playerPos.y;
     if (dy < -1.15 || dy > 2.85) continue;
     const d = Math.hypot(

@@ -1,6 +1,9 @@
+import { PhoneViewMemory } from './viewMemory.ts';
 import { filterPhoneRows } from './hubFilters.ts';
+import { renderPhoneErrorState } from '../uiStates.ts';
 import { visitApp } from './hubData.ts';
 import { renderBusiness, renderGuide, renderNotices } from './hubViews.ts';
+import type { NotificationAction } from '../notifications/notificationActions.ts';
 import {
   FurnitureType,
   GameState,
@@ -27,6 +30,7 @@ import { renderReportTab } from './reportTab.ts';
 import { renderWeatherApp } from './weatherTab.ts';
 import { renderMapTab } from './mapTab.ts';
 import type { FastTravelTargetId, KosMapPlayerPos } from '../../game/core/kosMap.ts';
+import type { MapPinId, MapZoneId } from './mapLayout.ts';
 import type { DailyTaskId } from '../../game/core/dailyTaskList.ts';
 import { renderRivalTab } from './rivalTab.ts';
 import { handlePhoneScreenClick } from './screenActions.ts';
@@ -58,7 +62,7 @@ export { makeUniqueNpcAvatar };
 
 export interface PhoneCallbacks {
   onSettings?: () => void;
-  phoneNotices?: () => readonly {level: string; message: string}[];
+  phoneNotices?: () => readonly { level: string; message: string; action?: NotificationAction | null }[];
   onResolvePaidComplaint: (roomIndex: number) => void;
   onClaimWishReward: (roomIndex: number) => void;
   onOpenShop: () => void;
@@ -109,6 +113,8 @@ export interface PhoneCallbacks {
   onRoomsRepair?: (roomIdx: number, itemId: FurnitureType) => void;
   onRoomsFixLamp?: (roomIdx: number) => void;
   onRoomsBulkMaintain?: () => void;
+  /** D-35: pasang semua stok furnitur ke kamar yang belum memilikinya sekaligus. */
+  onRoomsBulkInstall?: () => void;
   onClaimWeeklyChallenge?: () => void;
   onFulfillCommunityOrder?: () => void;
   onClaimAlbumMilestone?: (milestoneId: 'half' | 'full') => void;
@@ -116,6 +122,8 @@ export interface PhoneCallbacks {
   onOpenRooms?: (roomId?: number) => void;
   /** Lompat cepat (fast travel) dari Peta Kos ke titik strategis. */
   onFastTravel?: (targetId: FastTravelTargetId) => void;
+  /** Masuk ke Rumah Juragan (Kamar Pemilik) dari pin Peta Kos. */
+  onOpenOwnerRoom?: () => void;
   /** Ketuk baris tugas di aplikasi Tugas (langsung kerjakan / diarahkan ke lokasinya). */
   onTapDailyTask?: (taskId: DailyTaskId, roomId?: number) => void;
   /** P4-03: pilih fokus target aktivitas harian (seimbang / bersih / sosial). */
@@ -156,8 +164,12 @@ export class JuraganPhoneUI {
   showInstallmentForm = false;
   phoneTheme: PhoneTheme = 'daylight';
   state: GameState | null = null;
+  /** Pin lokasi yang sedang dipilih di Peta Kos (menampilkan kartu aksi ringkas). */
+  mapSelectedPin: MapPinId | null = null;
   /** Posisi pemain di dunia untuk penanda "Kamu" di Peta Kos (referensi langsung, tanpa alokasi). */
   private playerPos: KosMapPlayerPos | null = null;
+  private mapZone: MapZoneId = 'kos';
+  private mapOwnerRoom = false;
   cb: PhoneCallbacks;
 
   public navigateBack(): void {
@@ -217,7 +229,9 @@ export class JuraganPhoneUI {
     }, { signal: this.abort.signal });
     this.screenEl.addEventListener('change', (e) => {
       const target = e.target;
-      if (target instanceof HTMLSelectElement && target.id === 'phone-shop-room-select') {
+      if (this.state && target instanceof HTMLSelectElement && target.matches('[data-hp-filter]')) {
+        filterPhoneRows(this.screenEl, this.state);
+      } else if (target instanceof HTMLSelectElement && target.id === 'phone-shop-room-select') {
         sfx.playClick();
         this.shopRoomIdx = Number(target.value);
         this.render();
@@ -228,6 +242,10 @@ export class JuraganPhoneUI {
   /** Removes every phone listener registered in the constructor. */
   public dispose(): void {
     this.abort.abort();
+    if (this.closeTimer) {
+      window.clearTimeout(this.closeTimer);
+      this.closeTimer = 0;
+    }
   }
 
   public get visible(): boolean {
@@ -235,19 +253,33 @@ export class JuraganPhoneUI {
   }
 
   /** Simpan referensi posisi pemain agar Peta Kos bisa menampilkan penanda "Kamu". */
-  public setPlayerPosition(pos: KosMapPlayerPos | null): void {
+  public setPlayerPosition(
+    pos: KosMapPlayerPos | null,
+    zone: MapZoneId = 'kos',
+    ownerRoom = false
+  ): void {
     this.playerPos = pos;
+    this.mapZone = zone;
+    this.mapOwnerRoom = ownerRoom;
   }
 
   public open(state: GameState, tab: PhoneAppTab = 'home') {
     if (this.state !== state) {
-      this.scrollPositions.clear();
+      this.viewMemory.clear();
       this.lastRenderKey = null;
     }
     this.state = state;
     this.activeTab = tab;
     this.activeWaMsgId = null;
+    this.mapSelectedPin = null;
     if (tab !== 'rooms') this.roomsFocusRoomId = null;
+    // Buka lagi saat animasi tutup masih berjalan: batalkan, jangan sampai HP yang baru
+    // dibuka ikut disembunyikan oleh timer tutup yang tertunda.
+    if (this.closeTimer) {
+      window.clearTimeout(this.closeTimer);
+      this.closeTimer = 0;
+      this.deviceEl?.classList.remove('phone-closing');
+    }
     this.overlay.classList.remove('hidden');
     if (tab === 'wa') {
       this.cb.onMarkWaRead();
@@ -256,6 +288,10 @@ export class JuraganPhoneUI {
   }
 
   public refresh(state: GameState) {
+    if (this.state !== state) {
+      this.viewMemory.clear();
+      this.lastRenderKey = null;
+    }
     this.state = state;
     if (this.visible) this.render();
   }
@@ -264,13 +300,31 @@ export class JuraganPhoneUI {
     return this.activeTab === 'home' && isPhoneTourActive(this.showPhoneGuide);
   }
 
+  /** Timer animasi tutup 140 ms; non-nol berarti HP sedang dalam proses menutup. */
+  private closeTimer = 0;
+
   public close(force = false) {
     if (!force && this.isTourLocked()) return;
-    this.overlay.classList.add('hidden');
+    // Sudah tertutup atau sedang beranimasi tutup: jangan panggil onClose dua kali.
+    if (this.closeTimer || !this.visible) return;
+    const dev = this.deviceEl;
+    const reduced = typeof document !== 'undefined' && document.body.classList.contains('reduce-motion');
+    // Status game (kontrol, modal, pengingat) pulih lebih dulu supaya pemanggil yang langsung
+    // membuka modal lain tidak ditimpa 140 ms kemudian; overlay HP hanya memutar animasi tutup.
     this.cb.onClose();
+    if (dev && !reduced) {
+      dev.classList.add('phone-closing');
+      this.closeTimer = window.setTimeout(() => {
+        this.closeTimer = 0;
+        dev.classList.remove('phone-closing');
+        this.overlay.classList.add('hidden');
+      }, 140);
+      return;
+    }
+    this.overlay.classList.add('hidden');
   }
 
-  private readonly scrollPositions = new Map<string, [number, number]>();
+  private readonly viewMemory = new PhoneViewMemory();
   private lastRenderKey: string | null = null;
   private wasLandscapeApp = false;
 
@@ -318,24 +372,14 @@ export class JuraganPhoneUI {
     const st = this.state;
     if (!st) return;
 
+    if (this.activeTab === 'keuangan') {
+      this.activeTab = 'bank';
+      this.bankTab = 'keuangan';
+    }
     const renderKey = this.getRenderKey();
     const sameView = this.lastRenderKey === renderKey;
-    const filters = new Map<string, string>();
-    if (sameView) this.screenEl.querySelectorAll<HTMLInputElement>('[data-hp-filter]').forEach(el => filters.set(el.dataset.hpFilter!, el.value));
-    const prevScreenScroll = this.screenEl.scrollTop;
-    const prevBodyScroll = this.screenEl.querySelector<HTMLElement>('.phone-scroll-body, .phone-shop-body')?.scrollTop ?? 0;
-    if (this.lastRenderKey && !sameView) {
-      this.scrollPositions.set(this.lastRenderKey, [prevScreenScroll, prevBodyScroll]);
-      if (this.scrollPositions.size > 64) this.scrollPositions.delete(this.scrollPositions.keys().next().value!);
-    }
-    const prevInst = sameView
-      ? (document.getElementById('phone-installment-input') as HTMLInputElement | null)
-      : null;
-    const prevInstVal = prevInst ? prevInst.value : null;
-    const prevInstFocused = Boolean(prevInst && document.activeElement === prevInst);
-    const prevSelStart = prevInstFocused ? prevInst!.selectionStart : null;
-    const prevSelEnd = prevInstFocused ? prevInst!.selectionEnd : null;
-
+    const focus = this.lastRenderKey ? this.viewMemory.capture(this.screenEl, this.lastRenderKey) : null;
+    const focusRoom = this.activeTab === 'rooms' && !sameView && this.roomsFocusRoomId !== null;
     const statusTime = document.getElementById('phone-status-time');
     if (statusTime) statusTime.textContent = formatClock(st.timeOfDay);
     if (this.deviceEl) {
@@ -345,6 +389,13 @@ export class JuraganPhoneUI {
     }
 
     visitApp(st, this.activeTab);
+    const tabChanged = !sameView && this.lastRenderKey !== null;
+    if (tabChanged && typeof document !== 'undefined' && !document.body.classList.contains('reduce-motion')) {
+      this.screenEl.classList.remove('phone-tab-enter');
+      void this.screenEl.offsetWidth;
+      this.screenEl.classList.add('phone-tab-enter');
+    }
+    try {
     if (this.activeTab === 'usaha') {
       this.screenEl.innerHTML = renderBusiness(st);
     } else if (this.activeTab === 'panduan') {
@@ -388,11 +439,16 @@ export class JuraganPhoneUI {
     } else if (this.activeTab === 'cuaca') {
       this.screenEl.innerHTML = renderWeatherApp(st);
     } else if (this.activeTab === 'peta') {
-      this.screenEl.innerHTML = renderMapTab(st, { playerPos: this.playerPos });
+      this.screenEl.innerHTML = renderMapTab(st, {
+        playerPos: this.playerPos,
+        zone: this.mapZone,
+        ownerRoom: this.mapOwnerRoom,
+        selectedPin: this.mapSelectedPin,
+      });
     } else if (this.activeTab === 'rooms') {
       this.screenEl.innerHTML = renderRoomsTab(st, this.roomsFocusRoomId);
       const focusId = this.roomsFocusRoomId;
-      if (focusId !== null) {
+      if (focusRoom && focusId !== null) {
         const card = document.getElementById(`room-card-${focusId}`);
         if (card && typeof card.scrollIntoView === 'function') {
           card.scrollIntoView({ block: 'center' });
@@ -401,13 +457,6 @@ export class JuraganPhoneUI {
     } else if (this.activeTab === 'billing') {
       this.screenEl.innerHTML = renderBillingTab(st, this.billingBlock);
     } else if (this.activeTab === 'bank') {
-      this.screenEl.innerHTML = renderBankTab(st, {
-        bankTab: this.bankTab,
-        showInstallmentForm: this.showInstallmentForm,
-      });
-    } else if (this.activeTab === 'keuangan') {
-      this.activeTab = 'bank';
-      this.bankTab = 'keuangan';
       this.screenEl.innerHTML = renderBankTab(st, {
         bankTab: this.bankTab,
         showInstallmentForm: this.showInstallmentForm,
@@ -452,6 +501,10 @@ export class JuraganPhoneUI {
         rivalAchTab: this.rivalAchTab,
       });
     }
+    } catch {
+      // State error yang konsisten bila salah satu layar HP gagal dirender.
+      this.screenEl.innerHTML = renderPhoneErrorState();
+    }
 
     if (this.activeTab !== 'home') {
       const tipHtml = renderPhoneContextTip(this.activeTab);
@@ -460,44 +513,16 @@ export class JuraganPhoneUI {
       }
     }
 
-    if (filters.size) {
-      this.screenEl.querySelectorAll<HTMLInputElement>('[data-hp-filter]').forEach(el => {
-        el.value = filters.get(el.dataset.hpFilter!) ?? '';
-      });
+    // Deep link kamar dan spotlight tutorial mengalahkan posisi scroll lama.
+    const followTarget = focusRoom || (this.activeTab === 'home' && this.isTourLocked());
+    if (!focusRoom && this.viewMemory.restore(this.screenEl, renderKey, sameView ? focus : null)) {
       filterPhoneRows(this.screenEl, st);
+    }
+    if (!followTarget && !(this.activeTab === 'wa' && this.activeWaMsgId !== null)) {
+      this.viewMemory.restoreScroll(this.screenEl, renderKey);
     }
     this.lastRenderKey = renderKey;
 
-    if (sameView) {
-      if (prevScreenScroll > 0) this.screenEl.scrollTop = prevScreenScroll;
-      if (prevBodyScroll > 0 && !(this.activeTab === 'wa' && this.activeWaMsgId)) {
-        const nextBody = this.screenEl.querySelector<HTMLElement>('.phone-scroll-body, .phone-shop-body');
-        if (nextBody) nextBody.scrollTop = prevBodyScroll;
-      }
-      if (prevInstVal !== null) {
-        const nextInst = document.getElementById('phone-installment-input') as HTMLInputElement | null;
-        if (nextInst) {
-          nextInst.value = prevInstVal;
-          if (prevInstFocused) {
-            nextInst.focus({ preventScroll: true });
-            if (prevSelStart !== null && prevSelEnd !== null) {
-              try {
-                nextInst.setSelectionRange(prevSelStart, prevSelEnd);
-              } catch {
-                /* abaikan pada input type="number" yang tidak mendukung selectionRange */
-              }
-            }
-          }
-        }
-      }
-    } else {
-      const saved = this.scrollPositions.get(renderKey);
-      this.screenEl.scrollTop = saved?.[0] ?? 0;
-      if (!(this.activeTab === 'wa' && this.activeWaMsgId)) {
-        const nextBody = this.screenEl.querySelector<HTMLElement>('.phone-scroll-body, .phone-shop-body');
-        if (nextBody) nextBody.scrollTop = saved?.[1] ?? 0;
-      }
-    }
   }
 
   rivalAchTab: 'active' | 'claimed' | 'all' = 'active';

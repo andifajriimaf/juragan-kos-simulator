@@ -42,12 +42,14 @@ export type FishingRarity = 'Biasa' | 'Segar' | 'Langka' | 'Rongsokan';
 export interface FishingCatchSpec {
   readonly id: FishingCatchId;
   readonly name: string;
+  /** Nama pendek untuk chip peluang tangkapan di popup mancing. */
+  readonly shortName: string;
   readonly emoji: string;
   readonly rarity: FishingRarity;
   readonly rarityColorHex: number;
   readonly minKg: number;
   readonly maxKg: number;
-  /** Kecepatan gerak ikan di mini-game reel Fish It (1 = santai, 1.55 = lincah). */
+  /** Kecepatan gerak ikan di mini-game reel (1 = santai, 1.55 = lincah). */
   readonly reelAgility: number;
   readonly weight: number;
   readonly sellPrice: number;
@@ -60,6 +62,7 @@ export const FISHING_CATCHES: Readonly<Record<FishingCatchId, FishingCatchSpec>>
   lele: {
     id: 'lele',
     name: 'Ikan Lele Lokal',
+    shortName: 'Lele',
     emoji: '🐟',
     rarity: 'Biasa',
     rarityColorHex: 0x38bdf8,
@@ -75,6 +78,7 @@ export const FISHING_CATCHES: Readonly<Record<FishingCatchId, FishingCatchSpec>>
   nila: {
     id: 'nila',
     name: 'Ikan Nila Segar',
+    shortName: 'Nila',
     emoji: '🐠',
     rarity: 'Biasa',
     rarityColorHex: 0x34d399,
@@ -90,6 +94,7 @@ export const FISHING_CATCHES: Readonly<Record<FishingCatchId, FishingCatchSpec>>
   patin: {
     id: 'patin',
     name: 'Ikan Patin Sungai',
+    shortName: 'Patin',
     emoji: '🐟',
     rarity: 'Segar',
     rarityColorHex: 0xa78bfa,
@@ -105,6 +110,7 @@ export const FISHING_CATCHES: Readonly<Record<FishingCatchId, FishingCatchSpec>>
   gurame: {
     id: 'gurame',
     name: 'Gurame Babon',
+    shortName: 'Gurame',
     emoji: '🐡',
     rarity: 'Langka',
     rarityColorHex: 0xfbbf24,
@@ -117,16 +123,81 @@ export const FISHING_CATCHES: Readonly<Record<FishingCatchId, FishingCatchSpec>>
     isTrash: false,
     flavor: 'Tangkapan langka! Pengepul & warga pasti berebut.',
   },
+  kaleng_bekas: {
+    id: 'kaleng_bekas',
+    name: 'Kaleng Bekas',
+    shortName: 'Kaleng',
+    emoji: '🥫',
+    rarity: 'Rongsokan',
+    rarityColorHex: 0x94a3b8,
+    minKg: 0.1,
+    maxKg: 0.3,
+    reelAgility: 0.8,
+    weight: 12,
+    sellPrice: 2_000,
+    warungPortions: 0,
+    isTrash: true,
+    flavor: 'Kaleng penyok nyangkut di dasar danau. Bukan ikan, tapi ya begitulah mancing!',
+  },
+  ranting_kayu: {
+    id: 'ranting_kayu',
+    name: 'Ranting Kayu',
+    shortName: 'Ranting',
+    emoji: '🪵',
+    rarity: 'Rongsokan',
+    rarityColorHex: 0x94a3b8,
+    minKg: 0.4,
+    maxKg: 1.2,
+    reelAgility: 0.85,
+    weight: 10,
+    sellPrice: 1_000,
+    warungPortions: 0,
+    isTrash: true,
+    flavor: 'Ranting basah tersangkut di kail. Buang dari Tas biar tidak kepenuhan.',
+  },
+  tulang_ikan: {
+    id: 'tulang_ikan',
+    name: 'Tulang Ikan',
+    shortName: 'Tulang',
+    emoji: '🦴',
+    rarity: 'Rongsokan',
+    rarityColorHex: 0x94a3b8,
+    minKg: 0.1,
+    maxKg: 0.4,
+    reelAgility: 0.8,
+    weight: 8,
+    sellPrice: 1_500,
+    warungPortions: 0,
+    isTrash: true,
+    flavor: 'Tulang ikan besar sisa mangsa ikan lain. Simpan dulu atau buang nanti.',
+  },
+  botol_kaca: {
+    id: 'botol_kaca',
+    name: 'Botol Kaca',
+    shortName: 'Botol',
+    emoji: '🍾',
+    rarity: 'Rongsokan',
+    rarityColorHex: 0x94a3b8,
+    minKg: 0.2,
+    maxKg: 0.6,
+    reelAgility: 0.9,
+    weight: 8,
+    sellPrice: 2_500,
+    warungPortions: 0,
+    isTrash: true,
+    flavor: 'Botol kaca buram terangkat dari dasar danau. Lumayan buat bank sampah.',
+  },
   sepatu_tua: {
     id: 'sepatu_tua',
     name: 'Sepatu Tua',
+    shortName: 'Sepatu',
     emoji: '🥾',
     rarity: 'Rongsokan',
     rarityColorHex: 0x94a3b8,
     minKg: 0.3,
     maxKg: 0.6,
     reelAgility: 0.85,
-    weight: 14,
+    weight: 8,
     sellPrice: 3_000,
     warungPortions: 0,
     isTrash: true,
@@ -139,6 +210,10 @@ export const FISHING_CATCH_LIST: readonly FishingCatchSpec[] = [
   FISHING_CATCHES.nila,
   FISHING_CATCHES.patin,
   FISHING_CATCHES.gurame,
+  FISHING_CATCHES.kaleng_bekas,
+  FISHING_CATCHES.ranting_kayu,
+  FISHING_CATCHES.tulang_ikan,
+  FISHING_CATCHES.botol_kaca,
   FISHING_CATCHES.sepatu_tua,
 ];
 
@@ -566,6 +641,10 @@ export function getFishBagStock(state: GameState): Record<FishingCatchId, number
     nila: stock.nila ?? 0,
     patin: stock.patin ?? 0,
     gurame: stock.gurame ?? 0,
+    kaleng_bekas: stock.kaleng_bekas ?? 0,
+    ranting_kayu: stock.ranting_kayu ?? 0,
+    tulang_ikan: stock.tulang_ikan ?? 0,
+    botol_kaca: stock.botol_kaca ?? 0,
     sepatu_tua: stock.sepatu_tua ?? 0,
   };
 }
@@ -635,10 +714,52 @@ export function canCastFishingLine(state: GameState): FishingCheckResult {
   return { ok: true, remainingCasts };
 }
 
+/** Pengali bobot sampah saat lemparan masuk Zona Emas (sampah tetap bisa dapat, hanya lebih jarang). */
+export const FISHING_SWEET_SPOT_TRASH_MULT = 0.5;
+/** Pengali bobot saat memakai Joran Pro (Tier 2). */
+export const FISHING_PRO_ROD_RARE_MULT = 2.5;
+export const FISHING_PRO_ROD_FRESH_MULT = 1.6;
+export const FISHING_PRO_ROD_TRASH_MULT = 0.6;
+
+export interface FishingCatchChance {
+  readonly spec: FishingCatchSpec;
+  /** Peluang tangkapan dalam persen (0–100, dibulatkan 1 desimal). */
+  readonly chancePct: number;
+}
+
+/** Bobot efektif satu hasil tangkapan — dipakai bersama oleh roll & tampilan peluang agar selalu cocok. */
+function computeEffectiveCatchWeight(
+  spec: FishingCatchSpec,
+  sweetSpotHit: boolean,
+  hasProRod: boolean,
+  goldenHour: boolean,
+  bait?: FishingBaitSpec
+): number {
+  let w = spec.weight;
+  if (spec.isTrash && sweetSpotHit) {
+    w *= FISHING_SWEET_SPOT_TRASH_MULT;
+  }
+  if (hasProRod) {
+    if (spec.rarity === 'Langka') w *= FISHING_PRO_ROD_RARE_MULT;
+    else if (spec.rarity === 'Segar') w *= FISHING_PRO_ROD_FRESH_MULT;
+    else if (spec.isTrash) w *= FISHING_PRO_ROD_TRASH_MULT;
+  }
+  if (goldenHour && spec.rarity === 'Langka') {
+    w *= FISHING_GOLDEN_HOUR_RARE_MULT;
+  }
+  if (bait) {
+    if (spec.isTrash) w *= bait.trashWeightMult;
+    if (spec.rarity === 'Langka') w *= bait.rareWeightMult;
+  }
+  return w;
+}
+
 /**
  * Pilih hasil tangkapan berdasarkan nilai acak [0, 1).
- * Jika `sweetSpotHit` true (lemparan power/tarikan mantap), sampah disingkirkan.
- * Jika `hasProRod` true (Joran Pro), peluang ikan Segar (Patin) & Langka (Gurame) meningkat jauh.
+ * Jika `sweetSpotHit` true (lemparan power masuk Zona Emas), bobot sampah diturunkan 50%
+ * sehingga ikan lebih sering dapat — tapi sampah tetap mungkin nyangkut (ala Harvest Moon).
+ * Jika `hasProRod` true (Joran Pro), peluang ikan Segar (Patin) & Langka (Gurame) meningkat,
+ * sedangkan sampah dikurangi (tetap ada).
  */
 export function rollFishingCatch(
   rngValue: number,
@@ -647,37 +768,44 @@ export function rollFishingCatch(
   opts?: { timeOfDay?: number; baitId?: FishingBaitId | null }
 ): FishingCatchSpec {
   const clamped = Math.max(0, Math.min(0.999999, Number.isFinite(rngValue) ? rngValue : 0));
-  const pool = sweetSpotHit
-    ? FISHING_CATCH_LIST.filter((c) => !c.isTrash)
-    : FISHING_CATCH_LIST;
   const goldenHour = opts?.timeOfDay !== undefined && isFishingGoldenHour(opts.timeOfDay);
   const bait = opts?.baitId ? FISHING_BAITS[opts.baitId] : undefined;
-  const effectiveWeight = (spec: FishingCatchSpec): number => {
-    let w = spec.weight;
-    if (hasProRod) {
-      if (spec.rarity === 'Langka') w *= 2.5;
-      else if (spec.rarity === 'Segar') w *= 1.6;
-      else if (spec.isTrash) w *= 0.25;
-    }
-    if (goldenHour && spec.rarity === 'Langka') {
-      w *= FISHING_GOLDEN_HOUR_RARE_MULT;
-    }
-    if (bait) {
-      if (spec.isTrash) w *= bait.trashWeightMult;
-      if (spec.rarity === 'Langka') w *= bait.rareWeightMult;
-    }
-    return w;
-  };
   let totalWeight = 0;
-  for (let i = 0; i < pool.length; i++) {
-    totalWeight += effectiveWeight(pool[i]);
+  for (let i = 0; i < FISHING_CATCH_LIST.length; i++) {
+    totalWeight += computeEffectiveCatchWeight(FISHING_CATCH_LIST[i], sweetSpotHit, hasProRod, goldenHour, bait);
   }
   let cursor = clamped * totalWeight;
-  for (let i = 0; i < pool.length; i++) {
-    cursor -= effectiveWeight(pool[i]);
-    if (cursor < 0) return pool[i];
+  for (let i = 0; i < FISHING_CATCH_LIST.length; i++) {
+    cursor -= computeEffectiveCatchWeight(FISHING_CATCH_LIST[i], sweetSpotHit, hasProRod, goldenHour, bait);
+    if (cursor < 0) return FISHING_CATCH_LIST[i];
   }
-  return pool[pool.length - 1];
+  return FISHING_CATCH_LIST[FISHING_CATCH_LIST.length - 1];
+}
+
+/**
+ * Hitung peluang tiap hasil tangkapan (ikan & sampah) dalam persen untuk ditampilkan di popup.
+ * Memakai bobot yang sama persis dengan `rollFishingCatch` agar angka di layar = hasil sebenarnya.
+ */
+export function computeFishingCatchChances(
+  sweetSpotHit = false,
+  hasProRod = false,
+  opts?: { timeOfDay?: number; baitId?: FishingBaitId | null }
+): FishingCatchChance[] {
+  const goldenHour = opts?.timeOfDay !== undefined && isFishingGoldenHour(opts.timeOfDay);
+  const bait = opts?.baitId ? FISHING_BAITS[opts.baitId] : undefined;
+  const weights: number[] = [];
+  let totalWeight = 0;
+  for (let i = 0; i < FISHING_CATCH_LIST.length; i++) {
+    const w = computeEffectiveCatchWeight(FISHING_CATCH_LIST[i], sweetSpotHit, hasProRod, goldenHour, bait);
+    weights.push(w);
+    totalWeight += w;
+  }
+  const rows: FishingCatchChance[] = [];
+  for (let i = 0; i < FISHING_CATCH_LIST.length; i++) {
+    const chancePct = totalWeight > 0 ? Math.round((weights[i] / totalWeight) * 1000) / 10 : 0;
+    rows.push({ spec: FISHING_CATCH_LIST[i], chancePct });
+  }
+  return rows;
 }
 
 /** Potong energi saat pemain melempar pancing (kuota harian HANYA berkurang jika ikan benar-benar tertangkap). */

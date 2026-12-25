@@ -126,6 +126,29 @@ test('v2 -> v3 migration leaves money alone when the canopy was never bought', (
   assert.equal(migrated.money, 100_000);
 });
 
+test('v3 -> v4 migration menormalkan nama default lama tanpa mengubah nama kustom', () => {
+  const basePlayer = makeMinimalState().player;
+
+  const pria = applyVersionedSaveMigrations(
+    makeMinimalState({ saveVersion: 3, player: { ...basePlayer, name: 'Pemilik Pria' } }),
+    3
+  );
+  assert.equal(pria.saveVersion, CURRENT_SAVE_VERSION);
+  assert.equal(pria.player.name, 'Pria');
+
+  const wanita = applyVersionedSaveMigrations(
+    makeMinimalState({ saveVersion: 3, player: { ...basePlayer, name: 'Pemilik Wanita' } }),
+    3
+  );
+  assert.equal(wanita.player.name, 'Wanita');
+
+  const custom = applyVersionedSaveMigrations(
+    makeMinimalState({ saveVersion: 3, player: { ...basePlayer, name: 'Bu Siti' } }),
+    3
+  );
+  assert.equal(custom.player.name, 'Bu Siti');
+});
+
 test('migration preserves higher saveVersion from newer builds', () => {
   const future = makeMinimalState({ saveVersion: 9 });
   const migrated = applyVersionedSaveMigrations(future, 9);

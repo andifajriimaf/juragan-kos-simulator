@@ -4,14 +4,14 @@
   <meta charset="UTF-8" />
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'"
+    content="default-src 'self'; manifest-src 'self' https://vercel.com; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'"
   />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#ea580c" />
-  <link rel="manifest" href="./manifest.json" />
+  <link rel="manifest" href="./manifest.json" crossorigin="use-credentials" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=4" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=4" />
   <title>KosKita Simulator: Kelola Kos &amp; Laundry</title>
@@ -64,7 +64,10 @@
       window.__introStartedAt = performance.now();
       var ov = document.getElementById('intro-overlay');
       var mediaBox = document.getElementById('intro-babyze-media');
-      var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var reducedOS = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var reducedPref = false;
+      try { reducedPref = localStorage.getItem('juragan_kos_reduce_motion_v1') === 'reduce'; } catch (e) {}
+      var reduced = reducedOS || reducedPref;
       if (reduced && ov) {
         ov.classList.remove('show');
         ov.style.display = 'none';
@@ -310,7 +313,6 @@
   <nav id="hud-dock" aria-label="Aksi cepat">
     <button id="btn-hud-bag" class="dock-btn dock-bag-btn" type="button" data-bag-state="ok" title="Buka Tas Panen &amp; Ikan" aria-label="Buka Tas Panen dan Ikan"><span class="dock-ico" aria-hidden="true">🎒</span><span id="hud-bag-val">0/10</span></button>
     <button id="btn-cam-menu" class="dock-btn" type="button" aria-expanded="false" aria-controls="camera-panel" title="Kamera &amp; Foto" aria-label="Buka tutup kontrol kamera dan foto"><span class="dock-ico" aria-hidden="true">🎥</span><span>Kamera</span></button>
-    <button id="btn-sleep" class="dock-btn dock-accent" title="Lanjut Hari Berikutnya" aria-label="Tidur, lanjut hari"><span class="dock-ico" aria-hidden="true">🌙</span><span>Tidur</span></button>
   </nav>
 
   <!-- Panel lipat kamera: ganti kamera, mode foto, dan preset jarak -->
@@ -376,6 +378,16 @@
 
   <!-- Start / Game Title Screen Overlay -->
   <div id="start-overlay">
+    <div class="title-backdrop" aria-hidden="true">
+      <img class="title-bg-img" src="./title-bg.svg?v=1" alt="" decoding="async" draggable="false" />
+      <span class="title-sun-glow"></span>
+      <span class="title-firefly title-firefly-1"></span>
+      <span class="title-firefly title-firefly-2"></span>
+      <span class="title-firefly title-firefly-3"></span>
+      <span class="title-firefly title-firefly-4"></span>
+      <span class="title-firefly title-firefly-5"></span>
+      <span class="title-firefly title-firefly-6"></span>
+    </div>
     <button id="btn-title-settings" type="button" class="title-settings-btn" aria-label="Pengaturan" title="Pengaturan">⚙️</button>
     <div class="title-stage">
       <div class="title-hero">
@@ -384,6 +396,7 @@
             <img src="./koskita-logo.webp?v=1" alt="KosKita Simulator" class="title-logo-img" />
           </h1>
         </div>
+        <p class="title-tagline">Bangun, isi, dan kelola kos impianmu sampai jadi kebanggaan RT!</p>
       </div>
 
       <div class="title-menu">
@@ -394,6 +407,7 @@
           <button type="button" class="title-difficulty-chip active" data-difficulty="normal">Normal</button>
           <button type="button" class="title-difficulty-chip" data-difficulty="ketat">Ketat</button>
         </div>
+        <details id="title-start-scenario" class="title-difficulty"><summary class="title-difficulty-lbl">Skenario awal (opsional)</summary><div id="title-start-scenario-fields"></div></details>
         <button id="btn-play" class="title-btn-play">
           <span id="title-play-lbl" class="title-btn-play-lbl">▶ Mulai Main</span>
           <span id="title-play-sub" class="title-btn-play-sub"></span>
@@ -408,7 +422,7 @@
     <div id="title-version" class="title-version-pill">v0.2.0</div>
   </div>
 
-  <!-- Character Picker Overlay (2 Choices: Pemilik Wanita vs Pemilik Pria) -->
+  <!-- Character Picker Overlay (2 Choices: Wanita vs Pria) -->
   <div id="creator-overlay" class="hidden">
     <div class="creator-card creator-picker-card">
       <div class="creator-header">

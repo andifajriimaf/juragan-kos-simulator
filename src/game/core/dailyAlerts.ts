@@ -59,7 +59,7 @@ export interface CashflowWarning {
 export function predictCashShortfall(state: GameState): CashflowWarning | null {
   if (state.testMode) return null;
   const day = state.day + 1;
-  let dueTotal = computeDailyUtilityBill(state).total;
+  let dueTotal = computeDailyUtilityBill(state).total + ECONOMY_CONFIG.monthlyBills.dailyMinorOpCost;
   if (isBillingDay(day)) {
     const cycle = calculateKosBills(state, day);
     dueTotal += (cycle.bills?.total ?? 0) + cycle.totalStaffDue;

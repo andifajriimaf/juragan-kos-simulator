@@ -122,3 +122,17 @@ test('motion row defaults to following the phone and can be reduced', () => {
   assert.match(reduced, /id="btn-motion-reduce" class="btn-primary"/);
   assert.match(reduced, /id="btn-motion-auto" class="btn-secondary"/);
 });
+
+test('tab Kos & Kamera diringkas dengan grup lipat dan mempertahankan state buka', () => {
+  const html = renderSettingsModalHtml(input({ activeTab: 'kos' }));
+  assert.match(html, /<details class="setting-group" data-set-group="tampilan" open>/);
+  assert.match(html, /<details class="setting-group" data-set-group="kontrol">/);
+  assert.match(html, /<details class="setting-group" data-set-group="aksesibilitas">/);
+  assert.match(html, /<details class="setting-group" data-set-group="notifikasi">/);
+
+  const reopened = renderSettingsModalHtml(
+    input({ activeTab: 'kos', openGroups: { tampilan: false, kontrol: true } })
+  );
+  assert.match(reopened, /<details class="setting-group" data-set-group="kontrol" open>/);
+  assert.match(reopened, /<details class="setting-group" data-set-group="tampilan">/);
+});

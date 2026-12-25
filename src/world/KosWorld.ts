@@ -29,10 +29,12 @@ import {
   resolveNpcColliderPushout as resolveNpcColliderPushoutImpl,
   resolvePlayerActorCollisions as resolvePlayerActorCollisionsImpl,
   steerAroundActors as steerAroundActorsImpl,
+  type SteerOptions,
 } from './actorCollision';
 import {
   makeBlockBSignTexture as makeBlockBSignTextureImpl,
   makeGateSignTexture as makeGateSignTextureImpl,
+  makeKosBannerTexture,
   makeOmelanSprite as makeOmelanSpriteImpl,
   makeResidenceSignTexture as makeResidenceSignTextureImpl,
 } from './signTextures';
@@ -51,8 +53,10 @@ import {
 import { CloudSystem } from './clouds';
 import { RainParticles } from './rainParticles';
 import { RainWetness } from './rainWetness';
-import { appendKolamSafeWaypoints, buildExitRoomWaypointsInRoom, isUnderRoofInBounds } from './roomNavigation';
+import { appendKolamSafeWaypoints, buildExitRoomWaypointsInRoom, isUnderRoofInBounds, type RoofBoundsContext } from './roomNavigation';
 import { FeedbackSystem } from './feedback';
+import { OwnerRoomScene } from './ownerRoomScene';
+import { buildOwnerHomeEntrance } from './ownerRoomDoor';
 import { InteractionRing } from './interactionRing';
 import { NightLampHalos } from './nightLampHalos';
 import { ConstructionAnimation, type ConstructionKind } from './constructionAnimation';
@@ -76,6 +80,8 @@ import {
   type StreetWalkerUpdateContext,
   type TrafficUpdateContext,
 } from './streetTrafficSystem';
+import { approachStreetCrowdLevelsInto, computeStreetCrowdLevelsInto, type StreetCrowdLevels } from './streetCrowdSchedule';
+import { computeKosLiveliness } from './kosLiveliness';
 import {
   updateTenantRoamStep,
   type TenantRoamHost,
@@ -151,7 +157,7 @@ import { buildLaundryBasketMesh } from './laundryBasketMesh';
 import { syncPlayerCarryPropsVisuals, updatePlayerCarryKresekHand } from './playerCarryVisuals';
 import { stepFountainAnimation, stepPetsAnimation, type FountainAnimHost, type PetsAnimHost } from './yardAmbientAnimations';
 import { stepRoomDamageVisuals } from './roomDamageFx';
-import { stepGardenLifeAnimation, type ButterflyRef, type FernSwayRef, type GardenLifeHost } from './gardenLifeSystem';
+import { stepGardenLifeAnimation, syncGardenButterflyLiveliness, type ButterflyRef, type FernSwayRef, type GardenLifeHost } from './gardenLifeSystem';
 import { applyCameraWallClamp, stepCameraOcclusionFade, type CameraOcclusionHost } from './cameraOcclusionSystem';
 import { syncStaffActorsVisual } from './staffActorSync';
 import { updateQuestMarkerSystem, type QuestMarkerHost } from './questMarkerSystem';
@@ -185,6 +191,8 @@ import {
 import { syncWarungTendaVisuals } from './warungTendaSync';
 import { syncVisitorsAndTrashVisuals } from './visitorsAndTrashSync';
 import { buildYardPropsAndEarlyPolish } from './yardPropsBuilder';
+import type { UpgradeLevelEmblemRefs } from './upgradeLevelEmblem';
+import type { RoomStatusIndicatorRefs } from './roomStatusIndicator';
 export { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom };
 import {
   FurnitureType,
@@ -251,6 +259,7 @@ import {
   AnimatedFbxCharacter,
   attachContactShadow,
   CharacterGesture,
+  FishingPose,
   quaterniusChars,
   quaterniusOptsFromPlayer,
 } from './QuaterniusCharacterLoader';
@@ -284,6 +293,8 @@ export interface AABB {
   requireGazebo?: boolean;
   requireKolamMewah?: boolean;
   requireNoKolamMewah?: boolean;
+  /** Pot hias di bawah tangga luar: nonaktif begitu Lantai 2 (tangga) dibangun. */
+  requireNoLantai2?: boolean;
   requireLaundry?: boolean;
   requireBasicLaundry?: boolean;
   requireLuxLaundry?: boolean;
@@ -321,6 +332,7 @@ export interface RoomVisuals {
   leakDropsGroup: THREE.Group;
   leakDrops: THREE.Mesh[];
   brokenAlertSprite: THREE.Sprite;
+  statusIndicator?: RoomStatusIndicatorRefs;
   lastDarkState?: 'normal' | 'off' | 'broken';
   interiorCulled?: boolean;
   furnitureMeshes: Record<FurnitureType, THREE.Group>;
@@ -381,6 +393,8 @@ export class KosWorld {
   private tamanLampsGroup = new THREE.Group();
   private kolamMewahGroup = new THREE.Group();
   private oldGardenBench: THREE.Group | null = null;
+  /** Pot hias halaman yang berada di bawah tangga luar; disembunyikan setelah Lantai 2 berdiri. */
+  private yardUnderStairsPot: THREE.Group | null = null;
   private kolamMewahKoi: { mesh: THREE.Group; radius: number; speed: number; phase: number }[] = [];
   private kolamMewahRipples: THREE.Mesh[] = [];
   private readonly tamanFerns: FernSwayRef[] = [];
@@ -540,7 +554,13 @@ export class KosWorld {
   private isSnowing = false;
   private actorPositions: { obj: THREE.Object3D; x: number; y: number; z: number }[] = [];
   private readonly actorPool: { obj: THREE.Object3D; x: number; y: number; z: number }[] = [];
+  /** Objek aktor yang sudah masuk daftar frame ini — dedupe O(1) tanpa loop bersarang. */
+  private readonly actorSeen = new Set<THREE.Object3D>();
   private actorCount = 0;
+  private readonly _clampOut = { x: 0, z: 0 };
+  private readonly _passingSoundOut: { kind: 'motor' | 'car'; proximity: number } = { kind: 'motor', proximity: 0 };
+  private readonly _roofCtx: RoofBoundsContext = { blockBActive: false, sideBusiness: 'none', laundryLuxury: false };
+  private readonly _steerOut = { dirX: 0, dirZ: 0 };
   private readonly outdoorRigPool: { pos: THREE.Vector3; movable: boolean }[] = [];
   private outdoorRigCount = 0;
   private readonly trafficCollidersPool: AABB[] = [];
@@ -649,6 +669,9 @@ export class KosWorld {
   private gateSignPainted = false;
   private gateSignThemeId: string | null = null;
   private gateSignStyleKey = '';
+  /** Tema kos yang dipakai kain spanduk "TERIMA KOS" (awal: palet klasik). */
+  private gateBannerThemeId = 'klasik';
+  private upgradeTierEmblem: UpgradeLevelEmblemRefs | null = null;
   private resSignMesh!: THREE.Mesh;
   private currentKosName = 'Kos Berkah';
   private sunLight: THREE.DirectionalLight;
@@ -662,6 +685,10 @@ export class KosWorld {
   private mobileRoomLight: THREE.PointLight | null = null;
   private mobileBathLight: THREE.PointLight | null = null;
   private streetLight: THREE.PointLight;
+  /** Titik cahaya lampu jalan di tengah aspal depan kos (diisi modul streetLamps). */
+  private streetLamps: THREE.PointLight[] = [];
+  /** Material piringan pendar tanah lampu jalan (diisi modul streetLamps). */
+  private streetLampGlowMats: THREE.MeshBasicMaterial[] = [];
   private shadowDirty = true;
   private lastShadowSunX = -999;
   private lastShadowSunY = -999;
@@ -670,6 +697,11 @@ export class KosWorld {
   private lastWalkerRotateAt = 0;
   private clouds = new CloudSystem();
   private rooms: RoomVisuals[] = [];
+  /** Interior Rumah Juragan (kamar pribadi pemilik kos) — tersembunyi sampai pemain masuk. */
+  private readonly ownerRoomScene = new OwnerRoomScene();
+  private ownerRoomActive = false;
+  private readonly ownerRoomHiddenVisible = new Map<THREE.Object3D, boolean>();
+  private skyDomeMesh: THREE.Mesh | null = null;
 
   private wifiLedMat!: THREE.MeshStandardMaterial;
   private wifiAlertSprite!: THREE.Sprite;
@@ -743,6 +775,29 @@ export class KosWorld {
   private ojolHonkCooldown = 0;
   private tenantIds: (string | null)[] = Array(12).fill(null);
 
+  /** Keramaian jalan (pejalan kaki, kendaraan, laju) — target dihitung saat jam/cuaca berubah,
+   *  lalu level aktif digeser halus (approach) setiap frame agar tidak melompat. */
+  private readonly streetCrowdLevels: StreetCrowdLevels = {
+    phase: 'midday',
+    pedestrianDensity: 1,
+    trafficDensity: 1,
+    trafficSpeedMultiplier: 1,
+  };
+  private readonly streetCrowdTargets: StreetCrowdLevels = {
+    phase: 'midday',
+    pedestrianDensity: 1,
+    trafficDensity: 1,
+    trafficSpeedMultiplier: 1,
+  };
+  private streetCrowdHour = -1;
+  private streetCrowdRain = false;
+  /** Skala efek visual dari preset grafis aktif (weatherParticleScale 0.45..1). */
+  private fxPresetScale = 1;
+  /** Skala liveliness kupu-kupu dasar (sebelum dikali skala preset grafis). */
+  private gardenLivelinessBase = 0;
+  /** Skala kupu-kupu taman terakhir yang sudah diterapkan (cache agar tidak menulis tiap sync). */
+  private gardenLifeScaleCache = -1;
+
   private skyDomeMat!: THREE.ShaderMaterial;
 
   constructor() {
@@ -762,6 +817,9 @@ export class KosWorld {
         horizonColor: { value: new THREE.Color(0xffe9cf) },
         sunDir: { value: new THREE.Vector3(0.45, 0.72, 0.52).normalize() },
         sunStrength: { value: 1.0 },
+        // Bulan ikut jam in-game (terbit sore, terbenam pagi) & sebaran bintang berputar pelan.
+        moonDir: { value: new THREE.Vector3(-0.415, 0.545, -0.728).normalize() },
+        starTwist: { value: new THREE.Vector2(1.0, 0.0) },
         lightningDir: { value: new THREE.Vector3(0, 1, -0.2).normalize() },
         lightningPower: { value: 0 },
       },
@@ -777,6 +835,8 @@ export class KosWorld {
         uniform vec3 horizonColor;
         uniform vec3 sunDir;
         uniform float sunStrength;
+        uniform vec3 moonDir;
+        uniform vec2 starTwist;
         uniform vec3 lightningDir;
         uniform float lightningPower;
         varying vec3 vPos;
@@ -800,11 +860,16 @@ export class KosWorld {
           float skyLuma = dot(topColor, vec3(0.299, 0.587, 0.114));
           float nightMask = smoothstep(0.18, 0.04, skyLuma) * smoothstep(0.12, 0.45, h) * (1.0 - clamp(sunStrength, 0.0, 1.0));
           if (nightMask > 0.01) {
-            vec2 starUv = floor(dir.xz / (dir.y + 0.18) * 120.0);
+            // Sebaran bintang berputar pelan mengikuti jam malam (starTwist = cos/sin).
+            vec2 starPlane = dir.xz / (dir.y + 0.18);
+            vec2 starRot = vec2(
+              starPlane.x * starTwist.x - starPlane.y * starTwist.y,
+              starPlane.x * starTwist.y + starPlane.y * starTwist.x
+            );
+            vec2 starUv = floor(starRot * 120.0);
             float starHash = fract(sin(dot(starUv, vec2(127.1, 311.7))) * 43758.5453);
             float star = step(0.9965, starHash) * (0.55 + 0.45 * fract(starHash * 19.3));
             col += vec3(0.88, 0.93, 1.0) * star * nightMask * 0.9;
-            vec3 moonDir = vec3(-0.415, 0.545, -0.728);
             float md = max(dot(dir, moonDir), 0.0);
             float mdSafe = max(md, 1e-4);
             float mdMask = step(1e-4, md);
@@ -828,6 +893,7 @@ export class KosWorld {
     const skyDome = new THREE.Mesh(new THREE.SphereGeometry(165, 24, 16), this.skyDomeMat);
     skyDome.renderOrder = -1;
     this.scene.add(skyDome);
+    this.skyDomeMesh = skyDome;
 
     // Satu geometri garis tipis bersama untuk bintang jatuh di langit malam.
     const starPosArr = new Float32Array(6);
@@ -897,7 +963,7 @@ export class KosWorld {
     this.streetLight = new THREE.PointLight(0xffcf77, 0, 24, 1);
     this.streetLight.position.set(-7.2, 4.25, 7.26);
     this.scene.add(this.streetLight);
-    this.nightLampHalos.add(this.scene, -7.2, 4.35, 7.26, 2.35);
+    // Halo tiang lampu jalan (termasuk yang di seberang) didaftarkan modul streetLamps.
 
     // Player root group; populated via setPlayerAppearance()
     this.playerRoot.position.set(0, 0, 2.8);
@@ -920,6 +986,11 @@ export class KosWorld {
     this.terraceHangingPot = buildTerraceHangingPot(this.scene);
     this.collectRainWetGroup(this.blockBRoof);
     this.buildYardAndProps();
+    // Rumah Juragan: interior hangat (ditampilkan saat masuk) + gerbang rumah seberang
+    // jalan di samping Warung Bu Dewi.
+    this.scene.add(this.ownerRoomScene.group);
+    for (const obj of this.ownerRoomScene.getInteractables()) this.interactables.push(obj);
+    buildOwnerHomeEntrance(this.scene, this.interactables);
     // Papan pengumuman kecil di dinding teras (dibuat sekali, teks diperbarui saat pengingat berubah).
     this.noticeBoard = buildTerraceNoticeBoard(this.scene, this.interactables);
     // Jam dinding teras: dial digambar sekali, jarum hanya diputar saat menit in-game berubah.
@@ -960,6 +1031,7 @@ export class KosWorld {
         this.playerRig = char;
         this.playerRoot.add(char.group);
         char.setCarrying(this.playerCarryingProp);
+        char.setFishingPose?.(this.playerFishingPose, this.playerFishingTension);
       })
       .catch((err) => logAssetError('Gagal memuat karakter pemain:', err));
   }
@@ -1036,6 +1108,16 @@ export class KosWorld {
     this.playerRig?.setHoldingPhone?.(holding, instant);
   }
 
+  private playerFishingPose: FishingPose | null = null;
+  private playerFishingTension = 0;
+
+  /** Pose memancing pemain di dermaga Lahan Kiri (null = kembali berdiri biasa). */
+  public setPlayerFishingPose(pose: FishingPose | null, tension = 0) {
+    this.playerFishingPose = pose;
+    this.playerFishingTension = Number.isFinite(tension) ? tension : 0;
+    this.playerRig?.setFishingPose?.(pose, this.playerFishingTension);
+  }
+
   public updatePlayerRigOnly(dt: number): void {
     if (!this.playerRig) return;
     this.playerRig.group.rotation.x = 0;
@@ -1057,6 +1139,11 @@ export class KosWorld {
   public setWeatherFxEnabled(enabled: boolean) {
     this.weatherFxEnabled = enabled;
     this.rain.setEnabled(enabled);
+    if (!enabled) {
+      // Opsi efek cuaca OFF: bersihkan kilatan petir yang sedang menyala di langit.
+      this.lightningStorm.reset();
+      this.weatherSky.applyLightning(this.getWeatherSkyHost(), 0, 0, 1, 0);
+    }
   }
 
   /** Terapkan salah satu dari 3 preset grafis (hemat / standar / tinggi) tanpa menurunkan pixelRatio. */
@@ -1066,7 +1153,15 @@ export class KosWorld {
     this.roomCullDistSq = cfg.roomCullDistSq;
     this.tenantAnimNearDist = cfg.tenantAnimNearDist;
     this.tenantAnimMidDist = cfg.tenantAnimMidDist;
+    this.fxPresetScale = cfg.weatherParticleScale;
     this.rain.setDensityScale(cfg.weatherParticleScale);
+    // Partikel salju memakai skala yang sama dengan hujan (drawRange, tanpa alokasi buffer).
+    const snowCount = this.snowSpeeds?.length ?? 0;
+    if (this.snowGeo && snowCount > 0) {
+      const activeSnow = Math.max(1, Math.min(snowCount, Math.round(snowCount * cfg.weatherParticleScale)));
+      this.snowGeo.setDrawRange(0, activeSnow);
+    }
+    this.applyPresetScaledLiveliness();
     this.streetWalkers.forEach((w, idx) => {
       w.rig.group.visible = idx < cfg.maxStreetWalkers;
     });
@@ -1136,7 +1231,7 @@ export class KosWorld {
    * + smooth rise + golden completion sparkles) for any of the 6 major expansions, and return
    * the cinematic camera orbit focus preset.
    */
-  public playConstructionAnimation(kind: ConstructionKind): ConstructionCameraTarget {
+  public playConstructionAnimation(kind: ConstructionKind, durationSec?: number): ConstructionCameraTarget {
     return triggerConstructionAnimation(
       {
         scene: this.scene,
@@ -1156,7 +1251,8 @@ export class KosWorld {
         sideBusinessGroup: this.sideBusinessGroup,
         blockBGroup: this.blockBGroup,
       },
-      kind
+      kind,
+      durationSec
     );
   }
 
@@ -1518,7 +1614,7 @@ export class KosWorld {
   private feedback = new FeedbackSystem();
 
   public spawnFeedbackBurst(pos: THREE.Vector3, kind: FeedbackBurstKind) {
-    this.feedback.spawn(this.scene, pos, kind, this.isMobileGpu);
+    this.feedback.spawn(this.scene, pos, kind, this.isMobileGpu, this.fxPresetScale);
   }
 
   /** Kilau kecil di halaman saat semua tugas harian tuntas (sekali per hari, titik tetap tanpa alokasi). */
@@ -1529,7 +1625,7 @@ export class KosWorld {
   }
 
   public spawnPlayerFeedback(kind: FeedbackBurstKind) {
-    this.feedback.spawn(this.scene, this.playerRoot.position, kind, this.isMobileGpu);
+    this.feedback.spawn(this.scene, this.playerRoot.position, kind, this.isMobileGpu, this.fxPresetScale);
   }
 
   private readonly _tmpFeedbackPos = new THREE.Vector3();
@@ -1736,6 +1832,10 @@ export class KosWorld {
       set neighborRoofRunoff(v) { self.neighborRoofRunoff = v; },
       porchBulbMats: this.porchBulbMats,
       porchLights: this.porchLights,
+      streetLamps: this.streetLamps,
+      streetLampGlowMats: this.streetLampGlowMats,
+      nightLampHalos: this.nightLampHalos,
+      isMobileGpu: this.isMobileGpu,
       cozyWindowMats: this.cozyWindowMats,
       tvWindowMats: this.tvWindowMats,
       addRainWetExt: (mat) => self.addRainWetExt(mat),
@@ -1983,7 +2083,7 @@ export class KosWorld {
 
     this.buildRoomVipExtras(cx, baseY, divZ, backZ, isVipB, parent, floor, addColliders);
 
-    const { frontWallGroup, doorPivot, doorSandals, ceilingLight, bulbMesh, bulbMat, bathLight, bathBulbMat, darknessBox, leakPuddle, leakDropsGroup, leakDrops, brokenAlertSprite } = this.buildRoomFront(cx, idx, roomNum, wallCream, darkWoodMat, woodMat, parent, baseY, isVipB, bathCenterZ, addColliders, floor, block);
+    const { frontWallGroup, doorPivot, doorSandals, ceilingLight, bulbMesh, bulbMat, bathLight, bathBulbMat, darknessBox, leakPuddle, leakDropsGroup, leakDrops, brokenAlertSprite, statusIndicator } = this.buildRoomFront(cx, idx, roomNum, wallCream, darkWoodMat, woodMat, parent, baseY, isVipB, bathCenterZ, addColliders, floor, block);
 
     const { furnitureMeshes, slotMeshes, fanBlades } = this.buildRoomFurniture(cx, idx, baseY, divZ, bedExt, isVipB, parent, darkWoodMat, woodMat, backZ, addColliders, floor, block);
     this.buildRoomDecor(cx, idx, baseY, divZ, parent, darkWoodMat, furnitureMeshes, slotMeshes, frontWallGroup);
@@ -2013,6 +2113,7 @@ export class KosWorld {
       leakDropsGroup,
       leakDrops,
       brokenAlertSprite,
+      statusIndicator,
       furnitureMeshes,
       slotMeshes,
       fanBlades,
@@ -2129,13 +2230,12 @@ export class KosWorld {
     );
   }
 
-  /** Fasad Kos Mewah (pilar marmer, LED, planter, pagar gerbang, papan nama) — isinya di `./luxuryFacadeBuilder.ts`. */
+  /** Fasad Kos Mewah (pilar marmer, LED, pagar gerbang, papan nama) — isinya di `./luxuryFacadeBuilder.ts`. */
   private buildLuxuryFacade(steelMat: THREE.Material, marbleMat: THREE.Material, goldMat: THREE.Material, teakMat: THREE.Material, ledStripMat: THREE.Material) {
     const self = this;
     buildLuxuryFacadeGroup(
       {
         scene: this.scene,
-        colliders: this.colliders,
         fasadMewahGroup: this.fasadMewahGroup,
         floor2LuxPillars: this.floor2LuxPillars,
         secondFloorGroup: this.secondFloorGroup,
@@ -2143,7 +2243,6 @@ export class KosWorld {
         get resSignMesh() { return self.resSignMesh; },
         set resSignMesh(v) { self.resSignMesh = v; },
         makeResidenceSignTexture: (name) => this.makeResidenceSignTexture(name),
-        mat: (color, roughness, map, mutable?: boolean) => this.mat(color, roughness, map, mutable),
         addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
           this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
       },
@@ -2208,6 +2307,8 @@ export class KosWorld {
         get blockBRoofMetalMat() { return self.blockBRoofMetalMat; },
         set blockBRoofMetalMat(v) { self.blockBRoofMetalMat = v; self.addRainWetExt(v); },
         sideBusinessGroup: this.sideBusinessGroup,
+        porchBulbMats: this.porchBulbMats,
+        nightLampHalos: this.nightLampHalos,
         get currentKosName() { return self.currentKosName; },
         get kosThemeId() { return self.kosThemeId; },
         makeBlockBSignTexture: (name, painted, themeId) =>
@@ -2287,10 +2388,14 @@ export class KosWorld {
       set gateSignMesh(v) { self.gateSignMesh = v; },
       get oldGardenBench() { return self.oldGardenBench; },
       set oldGardenBench(v) { self.oldGardenBench = v; },
+      get yardUnderStairsPot() { return self.yardUnderStairsPot; },
+      set yardUnderStairsPot(v) { self.yardUnderStairsPot = v; },
       get gateBannerMesh() { return self.gateBannerMesh; },
       set gateBannerMesh(v) { self.gateBannerMesh = v; },
       get gateBannerPlaceholder() { return self.gateBannerPlaceholder; },
       set gateBannerPlaceholder(v) { self.gateBannerPlaceholder = v; },
+      get upgradeTierEmblem() { return self.upgradeTierEmblem; },
+      set upgradeTierEmblem(v) { self.upgradeTierEmblem = v; },
       mat: (c, r, m, mutable?: boolean) => this.mat(c, r, m, mutable),
       addBox: (w, h, d, x, y, z, mat, parent, cs, rs) => this.addBox(w, h, d, x, y, z, mat, parent, cs, rs),
       makeGateSignTexture: (name) => this.makeGateSignTexture(name),
@@ -2299,41 +2404,6 @@ export class KosWorld {
 
   private buildClouds() {
     this.clouds.build(this.scene);
-
-    // Iconic Indonesian roadside PLN concrete utility poles & sagging power lines (Warung Life Simulator vibe!)
-    const poleMat = this.mat(0x9ca3af, 0.88);
-    const armMat = this.mat(0x475569, 0.6);
-    const wireMat = new THREE.LineBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.72 });
-    const poleXs = [-24, -8.5, 9.2, 26];
-    const poleZ = 7.55;
-    for (const px of poleXs) {
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 7.6, 10), poleMat);
-      pole.position.set(px, 3.8, poleZ);
-      pole.castShadow = true;
-      this.scene.add(pole);
-      // Crossbar + ceramic insulators
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.08, 0.08), armMat);
-      arm.position.set(px, 7.15, poleZ);
-      this.scene.add(arm);
-      for (const ix of [-0.45, 0, 0.45]) {
-        const ins = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.12, 8), this.mat(0xe2e8f0, 0.35));
-        ins.position.set(px + ix, 7.24, poleZ);
-        this.scene.add(ins);
-      }
-    }
-    for (let i = 0; i < poleXs.length - 1; i++) {
-      const x1 = poleXs[i];
-      const x2 = poleXs[i + 1];
-      for (const dz of [-0.18, 0.18]) {
-        const curve = new THREE.QuadraticBezierCurve3(
-          new THREE.Vector3(x1, 7.22, poleZ + dz),
-          new THREE.Vector3((x1 + x2) / 2, 6.45, poleZ + dz),
-          new THREE.Vector3(x2, 7.22, poleZ + dz)
-        );
-        const geo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(14));
-        this.scene.add(new THREE.Line(geo, wireMat));
-      }
-    }
   }
 
   private isFemaleName(name: string, hasHijab: boolean, gender?: 'male' | 'female'): boolean {
@@ -2406,6 +2476,40 @@ export class KosWorld {
     this.syncRooms(state);
     this.syncVisitorsAndTrash(state);
     this.syncOjolActor(state);
+    this.syncKosLiveliness(state);
+  }
+
+  /**
+   * Suasana halaman mengikuti perkembangan kos: makin banyak kamar terisi & makin
+   * banyak area terbangun, makin banyak kunang-kunang/burung malam dan kupu-kupu taman.
+   * Hanya menskala pool efek yang sudah ada (tanpa objek baru di render loop).
+   */
+  private syncKosLiveliness(state: GameState) {
+    let occupiedRooms = 0;
+    for (let i = 0; i < state.rooms.length; i++) {
+      if (state.rooms[i].tenant) occupiedRooms++;
+    }
+    const liveliness = computeKosLiveliness({
+      totalRooms: state.rooms.length,
+      occupiedRooms,
+      hasGarden: Boolean(state.upgrades.taman_mewah || state.upgrades.kolam_mewah),
+      hasSecondFloor: Boolean(state.upgrades.lantai_2),
+      hasBlockB: Boolean(state.upgrades.lahan_baru),
+      hasSideBusiness: (state.sideBusiness ?? 'none') !== 'none',
+    });
+    this.atmosphereFx.setLiveliness(liveliness.nightLifeScale);
+    this.gardenLivelinessBase = liveliness.gardenLifeScale;
+    this.applyPresetScaledLiveliness();
+  }
+
+  /** Terapkan skala preset grafis ke efek yang sudah ada (kunang-kunang, burung, kupu-kupu). */
+  private applyPresetScaledLiveliness(): void {
+    this.atmosphereFx.setPresetScale(this.fxPresetScale);
+    this.gardenLifeScaleCache = syncGardenButterflyLiveliness(
+      this.tamanButterflies,
+      this.gardenLivelinessBase * this.fxPresetScale,
+      this.gardenLifeScaleCache
+    );
   }
 
   private _layoutFacadeHost: LayoutFacadeSyncHost | null = null;
@@ -2430,8 +2534,10 @@ export class KosWorld {
         get tamanLampsGroup() { return self.tamanLampsGroup; },
         get kolamMewahGroup() { return self.kolamMewahGroup; },
         get oldGardenBench() { return self.oldGardenBench; },
+        get yardUnderStairsPot() { return self.yardUnderStairsPot; },
         get gateBannerMesh() { return self.gateBannerMesh; },
         get gateBannerPlaceholder() { return self.gateBannerPlaceholder; },
+        get upgradeTierEmblem() { return self.upgradeTierEmblem; },
         get kumuhDecalGroup() { return self.kumuhDecalGroup; },
         get rakSepatuGroup() { return self.rakSepatuGroup; },
         get rakSepatuFloor2Group() { return self.rakSepatuFloor2Group; },
@@ -2482,6 +2588,7 @@ export class KosWorld {
         refreshBedSheets: (themeId) => this.refreshBedSheets(themeId),
         syncGateSignAppearance: (painted, themeId) => this.syncGateSignAppearance(painted, themeId),
         syncBlockBSignAppearance: (painted, themeId) => this.syncBlockBSignAppearance(painted, themeId),
+        syncGateBannerAppearance: (themeId) => this.syncGateBannerAppearance(themeId),
         syncYardDecor3D: (s) => this.syncYardDecor3D(s),
         syncDramaBadge3D: (s) => this.syncDramaBadge3D(s),
         setKosName: (name) => this.setKosName(name),
@@ -2710,11 +2817,11 @@ export class KosWorld {
   }
 
   private isUnderRoof(x: number, y: number, z: number, state: GameState): boolean {
-    return isUnderRoofInBounds(x, y, z, {
-      blockBActive: Boolean(state.upgrades.lahan_baru),
-      sideBusiness: state.sideBusiness,
-      laundryLuxury: Boolean(state.upgrades.laundry_mewah),
-    });
+    const ctx = this._roofCtx;
+    ctx.blockBActive = Boolean(state.upgrades.lahan_baru);
+    ctx.sideBusiness = state.sideBusiness;
+    ctx.laundryLuxury = Boolean(state.upgrades.laundry_mewah);
+    return isUnderRoofInBounds(x, y, z, ctx);
   }
 
   private createKresekBag(): THREE.Group {
@@ -2814,6 +2921,27 @@ export class KosWorld {
     back.map = tex;
     front.needsUpdate = true;
     back.needsUpdate = true;
+    if (oldMap && oldMap !== tex) oldMap.dispose();
+  }
+
+  /**
+   * Spanduk "TERIMA KOS" ikut palet tema kos aktif supaya warna kainnya menyatu
+   * dengan dinding & genteng (krem-terakota di tema klasik, emas gelap di Sultan, dst.).
+   * Tekstur hanya digambar ulang saat tema benar-benar berubah.
+   */
+  public syncGateBannerAppearance(themeId?: string | null): void {
+    if (!this.gateBannerMesh) return;
+    const theme = themeId && themeId !== 'klasik' ? themeId : 'klasik';
+    if (theme === this.gateBannerThemeId) return;
+    const cloth = this.gateBannerMesh.getObjectByName('gateBannerCloth');
+    if (!(cloth instanceof THREE.Mesh)) return;
+    const mat = cloth.material;
+    if (!(mat instanceof THREE.MeshStandardMaterial)) return;
+    this.gateBannerThemeId = theme;
+    const oldMap = mat.map;
+    const tex = makeKosBannerTexture(theme);
+    mat.map = tex;
+    mat.needsUpdate = true;
     if (oldMap && oldMap !== tex) oldMap.dispose();
   }
 
@@ -3410,7 +3538,7 @@ export class KosWorld {
 
   /** Detects the closest moving 3D vehicle passing near Juragan for real synchronized motor/car engine sounds. */
   public getPassingVehicleSound(px: number, pz: number): { kind: 'motor' | 'car'; proximity: number } | null {
-    return getPassingVehicleSound(this.trafficVehicles, px, pz);
+    return getPassingVehicleSound(this.trafficVehicles, px, pz, this._passingSoundOut);
   }
 
   /** Returns true if a passing vehicle is too close to safely cross the road at (x, z). */
@@ -3455,10 +3583,12 @@ export class KosWorld {
       slot.z = p.z;
     }
     this.actorPositions[idx] = slot;
+    this.actorSeen.add(obj);
   }
 
   private refreshActorPositions() {
     this.actorCount = 0;
+    this.actorSeen.clear();
     this.pushActorPooled(this.playerRoot, false);
     for (let i = 0; i < this.rooms.length; i++) {
       const rig = this.rooms[i].tenantRig;
@@ -3511,14 +3641,7 @@ export class KosWorld {
         kind === 'warung_customer' ||
         kind === 'pet'
       ) {
-        let already = false;
-        for (let k = 1; k < this.actorCount; k++) {
-          if (this.actorPositions[k].obj === obj) {
-            already = true;
-            break;
-          }
-        }
-        if (!already) {
+        if (!this.actorSeen.has(obj)) {
           this.pushActorPooled(obj, false);
         }
       }
@@ -3531,6 +3654,8 @@ export class KosWorld {
   }
 
   private resolvePlayerActorCollisions(playerPos: THREE.Vector3, state: GameState) {
+    // Di dalam Rumah Juragan batas geraknya customWalkBounds (interior), bukan area halaman kos.
+    if (this.ownerRoomActive) return;
     const prevZ = playerPos.z;
     resolvePlayerActorCollisionsImpl(playerPos, this.actorPositions, this.playerRoot);
     const clamped = clampPlayerPosition(
@@ -3538,7 +3663,8 @@ export class KosWorld {
       playerPos.z,
       prevZ,
       state.upgrades.lahan_baru,
-      Boolean(state.upgrades.lahan_baru && state.sideBusiness === 'laundry' && state.upgrades.laundry_mewah)
+      Boolean(state.upgrades.lahan_baru && state.sideBusiness === 'laundry' && state.upgrades.laundry_mewah),
+      this._clampOut
     );
     if (clamped.x !== playerPos.x || clamped.z !== playerPos.z) {
       playerPos.x = clamped.x;
@@ -3549,6 +3675,15 @@ export class KosWorld {
   }
 
   private npcAvoidTurn = new WeakMap<THREE.Object3D, { sign: 1 | -1; expiresAt: number }>();
+  private readonly _steerOptions: SteerOptions = {
+    actorPositions: this.actorPositions,
+    colliders: this.colliders,
+    koiPondVisible: false,
+    npcAvoidTurn: this.npcAvoidTurn,
+    state: undefined,
+    skipBench: false,
+    playerObj: this.playerRoot,
+  };
 
   private steerAroundActors(
     selfObj: THREE.Object3D,
@@ -3558,15 +3693,59 @@ export class KosWorld {
     state?: GameState,
     skipBench = false
   ): { dirX: number; dirZ: number } {
-    return steerAroundActorsImpl(selfObj, pos, goalDx, goalDz, {
-      actorPositions: this.actorPositions,
-      colliders: this.colliders,
-      koiPondVisible: this.kolamMewahGroup.visible,
-      npcAvoidTurn: this.npcAvoidTurn,
-      state,
-      skipBench,
-      playerObj: this.playerRoot,
+    const opts = this._steerOptions;
+    opts.actorPositions = this.actorPositions;
+    opts.colliders = this.colliders;
+    opts.koiPondVisible = this.kolamMewahGroup.visible;
+    opts.npcAvoidTurn = this.npcAvoidTurn;
+    opts.state = state;
+    opts.skipBench = skipBench;
+    opts.playerObj = this.playerRoot;
+    return steerAroundActorsImpl(selfObj, pos, goalDx, goalDz, opts, this._steerOut);
+  }
+
+  /** Collider perabot Rumah Juragan (dipakai saat pemain berada di dalam rumah). */
+  public get ownerRoomColliders(): AABB[] {
+    return this.ownerRoomScene.colliders;
+  }
+
+  /** Tekan saklar lampu Rumah Juragan; true = lampu menyala. */
+  public toggleOwnerRoomLamp(): boolean {
+    return this.ownerRoomScene.toggleLamp();
+  }
+
+  /** Tampilkan interior Rumah Juragan & sembunyikan dunia luar sampai pemain keluar. */
+  public enterOwnerRoom(): void {
+    if (!this.ownerRoomActive) {
+      this.ownerRoomActive = true;
+      this.ownerRoomHiddenVisible.clear();
+    }
+    this.ownerRoomScene.group.visible = true;
+    this.hideExteriorForOwnerRoom();
+    this.shadowDirty = true;
+  }
+
+  public exitOwnerRoom(): void {
+    if (!this.ownerRoomActive) return;
+    this.ownerRoomActive = false;
+    this.ownerRoomScene.group.visible = false;
+    this.ownerRoomHiddenVisible.forEach((visible, obj) => {
+      obj.visible = visible;
     });
+    this.ownerRoomHiddenVisible.clear();
+    this.shadowDirty = true;
+  }
+
+  /** Sembunyikan seluruh dunia luar (kecuali rumah, Juragan, lampu, & langit) selama di dalam rumah. */
+  private hideExteriorForOwnerRoom(): void {
+    const children = this.scene.children;
+    for (let i = 0; i < children.length; i++) {
+      const c = children[i];
+      if (c === this.ownerRoomScene.group || c === this.playerRoot || c === this.skyDomeMesh) continue;
+      if (c instanceof THREE.Light) continue;
+      if (!this.ownerRoomHiddenVisible.has(c)) this.ownerRoomHiddenVisible.set(c, c.visible);
+      c.visible = false;
+    }
   }
 
   public update(
@@ -3577,6 +3756,8 @@ export class KosWorld {
     cameraPos: THREE.Vector3,
     isIsometric: boolean
   ) {
+    this.animFrameCounter = (this.animFrameCounter + 1) & 7;
+    this.animFrameParity = this.animFrameCounter & 1;
     this.refreshActorPositions();
     if (!this.playerRig?.isSitting) {
       this.resolvePlayerActorCollisions(playerPos, state);
@@ -3584,7 +3765,8 @@ export class KosWorld {
     this.updateElevator(dt, playerPos);
     this.updatePlayerHandProp(dt, elapsed, state);
     this.updateQuestMarker(dt, elapsed, state);
-    const { inRoom, playerFloor, showRoofA, showRoofB } = this.updateRoomCutaway(dt, playerPos, cameraPos, isIsometric, state);
+    const cutaway = this.updateRoomCutaway(dt, playerPos, cameraPos, isIsometric, state);
+    const { inRoom, playerFloor, showRoofA, showRoofB } = cutaway;
     this.updateKoiPond(elapsed, playerPos);
     this.updateFountain(elapsed, playerPos);
     this.updateGardenLife(elapsed, playerPos);
@@ -3603,6 +3785,7 @@ export class KosWorld {
     this.updateNightGuest(dt);
     this.updateLaundryMachines(dt, elapsed, state);
     this.updateWarungCustomers(dt, elapsed, state);
+    this.syncStreetCrowd(state.timeOfDay, state.weather === 'rain', dt);
     this.updateTraffic(dt, playerPos);
     this.updateMobilePerf(dt, elapsed, playerPos);
     this.updateDramaBadge(state, elapsed);
@@ -3644,6 +3827,11 @@ export class KosWorld {
       playerPos.z
     );
     this.updateAmbientWindAndSteam(dt, raining);
+    if (this.ownerRoomActive) {
+      this.ownerRoomScene.setLampForHour(state.timeOfDay);
+      this.ownerRoomScene.updateWallCutaway(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z);
+      this.hideExteriorForOwnerRoom();
+    }
   }
 
   /** Animasi zero-alloc: pohon bergoyang angin, jemuran bergoyang & diangkat saat hujan, serta uap masakan Warung Bu Dewi. */
@@ -3844,6 +4032,7 @@ export class KosWorld {
       get snowCoverGroup() { return self.snowCoverGroup; },
       get snowGeo() { return self.snowGeo; },
       get snowSpeeds() { return self.snowSpeeds; },
+      get weatherFxEnabled() { return self.weatherFxEnabled; },
       get skyDomeMat() { return self.skyDomeMat; },
       get sunLight() { return self.sunLight; },
       get hemiLight() { return self.hemiLight; },
@@ -3851,6 +4040,8 @@ export class KosWorld {
       get fillLight() { return self.fillLight; },
       get porchLights() { return self.porchLights; },
       get streetLight() { return self.streetLight; },
+      get streetLamps() { return self.streetLamps; },
+      get streetLampGlowMats() { return self.streetLampGlowMats; },
       get nightLampHalos() { return self.nightLampHalos; },
       get cozyWindowMats() { return self.cozyWindowMats; },
       get tvWindowMats() { return self.tvWindowMats; },
@@ -3936,7 +4127,14 @@ export class KosWorld {
           self.rotateStreetWalker(w as (typeof self.streetWalkers)[number], spawnX),
       };
     }
-    updateStreetWalkersSystem(this._streetWalkerCtx, dt, state, playerPos);
+    updateStreetWalkersSystem(
+      this._streetWalkerCtx,
+      dt,
+      state,
+      playerPos,
+      this.streetCrowdLevels.pedestrianDensity,
+      GRAPHICS_PRESETS[this.graphicsPreset].maxStreetWalkers
+    );
   }
 
   private updateWifiAlert(elapsed: number, state: GameState) {
@@ -4087,9 +4285,13 @@ export class KosWorld {
     syncSceneMetalnessFallback(targetScene);
   }
 
+  private sharedEnvHour = Number.NaN;
+  private sharedEnvWeather: MistWeather | null = null;
+  private sharedEnvIntensity = 0.35;
+
   /**
    * Perbarui `environmentIntensity` scene zona samping mengikuti jam & cuaca secara ringan (zero-alloc,
-   * tanpa traverse seluruh scene tiap frame).
+   * tanpa traverse seluruh scene tiap frame). Hasil dihitung ulang hanya saat jam/cuaca berubah berarti.
    */
   public syncSharedEnvironmentIntensity(
     targetScene: THREE.Scene,
@@ -4098,18 +4300,25 @@ export class KosWorld {
   ): void {
     let intensity = this.getEnvironmentIntensity();
     if (typeof timeOfDay === 'number' && Number.isFinite(timeOfDay)) {
-      const isRaining = weather === 'rain';
-      const isSnow = weather === 'snow';
-      const light = computeLighting(timeOfDay, isRaining);
-      const mist = computeMorningMist(timeOfDay, weather);
-      intensity = computeAtmosphereColors(
-        light.phase,
-        light.t,
-        light.sunIntensity,
-        isRaining,
-        mist,
-        isSnow
-      ).envIntensity;
+      if (!(Math.abs(timeOfDay - this.sharedEnvHour) < 0.05 && weather === this.sharedEnvWeather)) {
+        const isRaining = weather === 'rain';
+        const isSnow = weather === 'snow';
+        const light = computeLighting(timeOfDay, isRaining);
+        const mist = computeMorningMist(timeOfDay, weather);
+        intensity = computeAtmosphereColors(
+          light.phase,
+          light.t,
+          light.sunIntensity,
+          isRaining,
+          mist,
+          isSnow
+        ).envIntensity;
+        this.sharedEnvHour = timeOfDay;
+        this.sharedEnvWeather = weather;
+        this.sharedEnvIntensity = intensity;
+      } else {
+        intensity = this.sharedEnvIntensity;
+      }
     }
     const envTarget = targetScene as THREE.Scene & { environmentIntensity?: number };
     if (envTarget.environmentIntensity !== intensity) {
@@ -4220,9 +4429,15 @@ export class KosWorld {
 
   /** Kilatan petir singkat di langit + picu suara guntur; berhenti saat hujan reda. */
   private updateLightning(dt: number, hour: number, raining: boolean) {
-    // Opsi "Efek cuaca" OFF: jangan gambar kilat sama sekali (mekanik tidak berubah).
-    if (!this.weatherFxEnabled) return;
     const storm = this.lightningStorm;
+    // Opsi "Efek cuaca" OFF: jangan gambar kilat sama sekali & bersihkan sisa kilatan (mekanik tetap).
+    if (!this.weatherFxEnabled) {
+      if (storm.flashing || storm.struckThisFrame) {
+        storm.reset();
+        this.weatherSky.applyLightning(this.getWeatherSkyHost(), 0, 0, 1, 0);
+      }
+      return;
+    }
     storm.update(dt, raining, hour);
     this.weatherSky.applyLightning(
       this.getWeatherSkyHost(),
@@ -4367,6 +4582,14 @@ export class KosWorld {
     }
     updateQuestMarkerSystem(host, dt, elapsed, state);
   }
+  /** State cutaway dipakai ulang tiap frame (tanpa objek hasil baru di render loop). */
+  private readonly _roomCutaway = {
+    inRoom: false,
+    playerFloor: 1 as 1 | 2,
+    showRoofA: true,
+    showRoofB: true,
+  };
+
   private updateRoomCutaway(
     dt: number,
     playerPos: THREE.Vector3,
@@ -4421,7 +4644,12 @@ export class KosWorld {
     this.blockBFloor1BasePillars.visible = !hasFasadMewah;
     this.blockBFloor2LuxPillars.visible = hasFasadMewah && !hideFloor2B;
     this.blockBFloor2BasePillars.visible = !hasFasadMewah;
-    return { inRoom, playerFloor, showRoofA, showRoofB };
+    const out = this._roomCutaway;
+    out.inRoom = inRoom;
+    out.playerFloor = playerFloor;
+    out.showRoofA = showRoofA;
+    out.showRoofB = showRoofB;
+    return out;
   }
 
   private _koiPondHost: KoiPondAnimHost | null = null;
@@ -4514,7 +4742,8 @@ export class KosWorld {
 
     this.feedback.update(dt, this.scene);
 
-    this.rooms.forEach((rv, idx) => {
+    for (let idx = 0; idx < this.rooms.length; idx++) {
+      const rv = this.rooms[idx];
       rv.door.currentAngle += (rv.door.targetAngle - rv.door.currentAngle) * Math.min(1, dt * 8);
       rv.door.pivot.rotation.y = rv.door.currentAngle;
       rv.bathDoor.currentAngle += (rv.bathDoor.targetAngle - rv.bathDoor.currentAngle) * Math.min(1, dt * 8);
@@ -4606,7 +4835,7 @@ export class KosWorld {
           }
         }
       }
-    });
+    }
   }
 
   private _pakRtIntroHost: PakRtIntroHost | null = null;
@@ -4859,7 +5088,25 @@ export class KosWorld {
         get onTrafficHonk() { return self.onTrafficHonk; },
       };
     }
-    this.ojolHonkCooldown = updateTrafficSystem(this._trafficCtx, dt, playerPos);
+    this.ojolHonkCooldown = updateTrafficSystem(
+      this._trafficCtx,
+      dt,
+      playerPos,
+      this.streetCrowdLevels.trafficDensity,
+      this.streetCrowdLevels.trafficSpeedMultiplier,
+      GRAPHICS_PRESETS[this.graphicsPreset].maxTrafficVehicles
+    );
+  }
+
+  /** Keramaian jalan mengikuti jam & cuaca — target dihitung ulang saat jam/cuaca berubah,
+   *  lalu level aktif digeser halus tiap frame agar perpindahan kendaraan/NPC tidak melompat. */
+  private syncStreetCrowd(hour: number, isRaining: boolean, dt: number): void {
+    if (hour !== this.streetCrowdHour || isRaining !== this.streetCrowdRain) {
+      this.streetCrowdHour = hour;
+      this.streetCrowdRain = isRaining;
+      computeStreetCrowdLevelsInto(this.streetCrowdTargets, hour, isRaining);
+    }
+    approachStreetCrowdLevelsInto(this.streetCrowdLevels, this.streetCrowdTargets, dt);
   }
 
   /** Disposes scene GPU resources and clears runtime collections when tearing down the world. */
