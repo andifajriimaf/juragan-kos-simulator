@@ -18,7 +18,9 @@ test('aspal jalan Pasar RT 04 memakai tekstur & parameter yang sama dengan tile 
   assert.match(marketScene, /map: makeAsphaltTexture\(KOS_ROAD_REPEAT_X, KOS_ROAD_REPEAT_Y, false\)/);
   assert.match(marketScene, /bumpMap: makeAsphaltBumpTexture\(KOS_ROAD_REPEAT_X, KOS_ROAD_REPEAT_Y\)/);
   assert.match(marketScene, /roughnessMap: makeAsphaltRoughnessTexture\(KOS_ROAD_REPEAT_X, KOS_ROAD_REPEAT_Y\)/);
-  assert.match(marketScene, /bumpScale: 0\.24,\s*roughness: 0\.92,\s*metalness: 0\.03,/);
+  assert.match(marketScene, /bumpScale: 0\.24,/);
+  assert.match(marketScene, /roughness: 0\.92,/);
+  assert.match(marketScene, /metalness: 0\.03,/);
 });
 
 test('jalan pasar memakai UV (0,0) seperti mesh road highway_road.glb yang tanpa UV', () => {
