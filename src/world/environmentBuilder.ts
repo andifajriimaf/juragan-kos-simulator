@@ -501,7 +501,7 @@ function buildLahanUsahaAlley(host: EnvironmentBuilderHost): void {
       stone: host.mat(0xffffff, 0.94, makeWallTexture()),
       bulb: alleyBulbMat,
     },
-    sign: { offsetX: 0, z: 0.15, y: 2.35, width: 2.35, height: 0.72 },
+    sign: { offsetX: 0, z: 0.15, y: 3.15, width: 2.35, height: 0.72 },
   });
 
   const alleySignTex = makeGateSignTexture(2.35, 0.72, {
@@ -509,7 +509,7 @@ function buildLahanUsahaAlley(host: EnvironmentBuilderHost): void {
     subtitle: 'Tanam Sayur & Mancing',
   });
   const alleySignMat = host.mat(0xffffff, 0.68, alleySignTex);
-  host.addBox(2.35, 0.72, 0.12, 0, 2.35, 0.15, alleySignMat, gateGroup, false, false);
+  host.addBox(2.35, 0.72, 0.12, 0, 3.15, 0.15, alleySignMat, gateGroup, false, false);
 
   // Dua tiang lentera kampung hangat di sepanjang gang kecil (ikut siklus senja/malam/hujan)
   const alleyCapMat = host.mat(0x334155, 0.7);

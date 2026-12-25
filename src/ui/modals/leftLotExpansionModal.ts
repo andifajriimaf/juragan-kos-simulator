@@ -11,7 +11,9 @@ import {
   canUnlockExpansionPlot,
   ensureLeftLotExpansion,
   EXPANSION_PLOT_SPECS,
+  EXPANSION_SALE_OPEN,
   harvestExpansionPlot,
+  isValidExpansionPlotId,
   MAX_READY_BATCHES_PER_PLOT,
   processArtisanBatchToBag,
   processBagItemToArtisan,
@@ -43,6 +45,23 @@ export function openLeftLotExpansionModal(
     const isSnow = st.weather === 'snow';
 
     if (!plot.unlocked) {
+      if (!EXPANSION_SALE_OPEN) {
+        const html = `
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div style="padding:9px 10px;border-radius:10px;background:#fef3c7;border:1px solid #f59e0b;font-size:12px;color:#78350f;">
+              <b>🪧 TANAH DIJUAL — Lahan Ekspansi</b>
+              <div style="margin-top:3px;">${spec.description}</div>
+            </div>
+            <div style="padding:8px 10px;border-radius:10px;background:#f8fafc;border:1px solid #cbd5e1;font-size:11.5px;color:#334155;">
+              🔒 Lahan ini <b>belum dibuka untuk dijual</b>. Masih disiapkan untuk pembaruan berikutnya — tunggu yaaaa!
+            </div>
+            <button id="exp-close-btn" class="btn-secondary" style="width:100%;">Oke, Siap!</button>
+          </div>
+        `;
+        host.openModal('🪧 Tanah Dijual — Lahan Ekspansi', html);
+        document.getElementById('exp-close-btn')?.addEventListener('click', () => host.closeModal());
+        return;
+      }
       const check = canUnlockExpansionPlot(st, plotId);
       const gardenPlots = st.leftLotGarden?.plots ?? [];
       const unlockedGardenCount = gardenPlots.filter((p) => p.unlocked).length;
@@ -133,20 +152,23 @@ export function openLeftLotExpansionModal(
         ? `<span style="color:#0369a1;">❄️ Musim salju memperlambat tumbuh 50% di luar ruangan.</span>`
         : `<span style="color:#475569;">Siklus panen: tiap ${spec.daysPerBatch} hari · Total panen: ${plot.totalHarvested}×</span>`;
 
-    const legacyId: LeftLotExpansionPlotId | null =
-      plotId === 'extra_veggie' && exp.plots.fruit_orchard.readyBatches > 0
-        ? 'fruit_orchard'
-        : plotId === 'greenhouse' && exp.plots.fish_smokehouse.readyBatches > 0
-          ? 'fish_smokehouse'
-          : null;
-    const legacyReady = legacyId ? exp.plots[legacyId].readyBatches : 0;
-    const legacyClaimHtml =
-      legacyId && legacyReady > 0
-        ? `<div style="padding:7px 9px;border-radius:9px;background:#ecfdf5;border:1px solid #6ee7b7;font-size:11.5px;color:#065f46;display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <span>Sisa panen save lama (${EXPANSION_PLOT_SPECS[legacyId].emoji} ${legacyReady} batch) siap diambil:</span>
-            <button id="exp-claim-legacy" class="btn-secondary" style="font-size:11px;padding:5px 8px;" ${bag.isFull ? 'disabled' : ''}>🎒 Ambil ke Tas</button>
-          </div>`
-        : '';
+    // Sisa panen save lama (petak yang dulu terpisah) tetap bisa diambil lewat lahan tunggal ini.
+    const legacyIds: LeftLotExpansionPlotId[] =
+      plotId === 'extra_veggie'
+        ? ['fruit_orchard', 'greenhouse']
+        : plotId === 'greenhouse'
+          ? ['fish_smokehouse']
+          : [];
+    const legacyClaimHtml = legacyIds
+      .filter((id) => exp.plots[id].readyBatches > 0)
+      .map((id) => {
+        const legacyReady = exp.plots[id].readyBatches;
+        return `<div style="padding:7px 9px;border-radius:9px;background:#ecfdf5;border:1px solid #6ee7b7;font-size:11.5px;color:#065f46;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span>Sisa panen save lama (${EXPANSION_PLOT_SPECS[id].emoji} ${legacyReady} batch) siap diambil:</span>
+            <button class="btn-secondary" data-exp-legacy="${id}" style="font-size:11px;padding:5px 8px;" ${bag.isFull ? 'disabled' : ''}>🎒 Ambil ke Tas</button>
+          </div>`;
+      })
+      .join('');
 
     const fullNote = bag.isFull
       ? `<div style="padding:7px 9px;border-radius:9px;background:#fef2f2;border:1px solid #fca5a5;font-size:11.5px;color:#b91c1c;">
@@ -154,9 +176,11 @@ export function openLeftLotExpansionModal(
         </div>`
       : '';
 
-    const artisanHtml =
-      isGreenhouse || isSmokehouse
-        ? `
+    // Meja Olahan ikut tampil di lahan utama bila save lama sudah membuka Rumah Kaca.
+    const hasArtisanTable =
+      isGreenhouse || isSmokehouse || (plotId === 'extra_veggie' && exp.plots.greenhouse.unlocked);
+    const artisanHtml = hasArtisanTable
+      ? `
         <div style="padding:8px 10px;border-radius:10px;background:#fff7ed;border:1px solid #fdba74;font-size:11.5px;color:#9a3412;display:flex;flex-direction:column;gap:6px;">
           <b>🔥 Meja Olahan 2× Nilai Jual (Olah dari Tas → Setor ke Kotak Kirim)</b>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -233,23 +257,26 @@ export function openLeftLotExpansionModal(
       host.closeModal();
     });
 
-    document.getElementById('exp-claim-legacy')?.addEventListener('click', () => {
-      if (!legacyId) return;
-      const cur = host.currentState();
-      const res = harvestExpansionPlot(cur, legacyId, 'bag');
-      if (!res.ok) {
-        sfx.playAlert();
-        host.toast(res.reason ?? 'Gagal mengambil sisa panen save lama.', 'warn');
-        return;
-      }
-      sfx.playHarvestPop();
-      host.toast(
-        `🎒 ${res.batchesHarvested} batch sisa panen save lama masuk Tas! Setor ke Kotak Kirim Kebun & Danau.`,
-        'ok'
-      );
-      host.syncExpansionVisuals();
-      host.syncAndSave();
-      render();
+    document.querySelectorAll<HTMLButtonElement>('[data-exp-legacy]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const legacyId = btn.dataset.expLegacy;
+        if (!isValidExpansionPlotId(legacyId)) return;
+        const cur = host.currentState();
+        const res = harvestExpansionPlot(cur, legacyId, 'bag');
+        if (!res.ok) {
+          sfx.playAlert();
+          host.toast(res.reason ?? 'Gagal mengambil sisa panen save lama.', 'warn');
+          return;
+        }
+        sfx.playHarvestPop();
+        host.toast(
+          `🎒 ${res.batchesHarvested} batch sisa panen save lama masuk Tas! Setor ke Kotak Kirim Kebun & Danau.`,
+          'ok'
+        );
+        host.syncExpansionVisuals();
+        host.syncAndSave();
+        render();
+      });
     });
 
     document.getElementById('exp-bag-artisan-fish')?.addEventListener('click', () => {

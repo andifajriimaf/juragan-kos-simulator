@@ -1,6 +1,13 @@
 import * as THREE from 'three';
 import { getSeasonForDay, getSeasonMeta, type SeasonId, type WeatherId } from '../game/core/seasons.ts';
 
+/** Tint jarum cemara (pine_boughs) yang sama untuk cemara kosan & cemara danau. */
+export function resolvePineNeedleTintHex(seasonId: SeasonId, isRain: boolean): number {
+  if (seasonId === 'winter') return 0xb7d4cc;
+  if (isRain) return 0xc2d8c2;
+  return 0xffffff;
+}
+
 export interface TreeMountRef {
   readonly group: THREE.Group;
   readonly scale: number;
@@ -101,7 +108,7 @@ export class SeasonalFoliageSystem {
           }
           if (matName.includes('pine_boughs')) {
             // Evergreen pine needles stay naturally green year-round (subtle rain/winter shift)
-            mat.color.setHex(meta.id === 'winter' ? 0xb7d4cc : isRain ? 0xc2d8c2 : 0xffffff);
+            mat.color.setHex(resolvePineNeedleTintHex(meta.id, isRain));
             mat.emissive.setHex(0x000000);
             mat.emissiveIntensity = 0;
             continue;
