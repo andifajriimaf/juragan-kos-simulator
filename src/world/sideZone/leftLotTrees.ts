@@ -27,9 +27,9 @@ const REGULAR_TREE_SPOTS: readonly [number, number, number][] = [
   [-8.5, -12.2, 1.15],
   [0.5, -12.5, 1.0],
   [3.6, -11.8, 1.08],
-  [-11.5, 16.5, 1.0],
-  [-1.5, 17.2, 1.12],
-  [9.5, 16.2, 0.96],
+  [-12.2, 19.4, 1.0],
+  [-2.2, 19.6, 1.12],
+  [10.2, 19.5, 0.96],
   // Tepi barat & selatan danau: rindang di sisi air, senada pohon kos.
   [4.35, -10.55, 0.95],
   [7.55, 4.32, 0.86],

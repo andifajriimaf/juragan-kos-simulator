@@ -1,6 +1,7 @@
 // Visual 3D Lahan Ekspansi Tunggal yang Dilebarkan di Lahan Kiri (Kebun & Danau):
 // - Sebelum dibeli: pagar patok ringan keliling lahan + 1 papan kayu "TANAH DIJUAL" di tengah
-// - Sesudah dibeli: Full Lahan Tanah lebar (3 bedeng tanah subur panjang + tanaman InstancedMesh)
+// - Sesudah dibeli: Full Lahan Tanah lebar yang bisa diperluas ke belakang (3 tingkat luas:
+//   makin tinggi tingkatnya, tanah & bedeng makin panjang ke belakang + tanaman InstancedMesh)
 // Penjualan lahan ini belum dibuka (lihat EXPANSION_SALE_OPEN) — disiapkan untuk pembaruan berikutnya.
 // Zero allocation di syncState() / syncWeather(), 0 shadow caster prop kecil, .dispose() lengkap.
 
@@ -10,9 +11,12 @@ import type { LeftLotExpansionPlotId, LeftLotExpansionState } from '../../types'
 import { makeCanvasTexture, tagInteractable } from '../kosUtils.ts';
 import { disposeObject3D } from '../disposeObject.ts';
 import {
+  EXPANSION_LAND_MAX_LEVEL,
   EXPANSION_PLOT_SPECS,
   EXPANSION_SALE_OPEN,
   MAIN_EXPANSION_PLOT_ID,
+  getExpansionLandLevel,
+  getExpansionLandLevelSpec,
 } from '../../game/sideZone/leftLotExpansionRules.ts';
 
 export type ExpansionWeatherMode = 'sunny' | 'rain' | 'snow';
@@ -31,14 +35,24 @@ export const EXPANSION_PLOT_PLACEMENTS: readonly ExpansionLotPlacement[] = [
 ];
 
 const FENCE_STAKES_PER_ROW = 11;
-const CROP_ROW_COUNT = 3;
 const CROPS_PER_ROW = 28;
+const CROP_START_X = -9.72;
+const CROP_SPACING_X = 0.72;
+const BED_ROW_MARGIN = 0.68;
+const BED_ROW_FALLBACK_SPACING = 1.02;
+const TRIGGER_FRONT_OVERHANG = 0.3;
+const TRIGGER_DEPTH_PADDING = 0.4;
 
 interface PlotVisualHandle {
   readonly id: LeftLotExpansionPlotId;
   readonly lockedGroup: THREE.Group;
-  readonly unlockedGroup: THREE.Group;
+  readonly unlockedLevelGroups: readonly THREE.Group[];
   readonly readyBeacon: THREE.Mesh;
+  readonly trigger: THREE.Mesh;
+  readonly collider: AABB;
+  readonly frontWorldZ: number;
+  readonly triggerBaseDepth: number;
+  lastAppliedLevel: number;
 }
 
 export class LeftLotExpansionBuilder {
@@ -158,50 +172,79 @@ export class LeftLotExpansionBuilder {
       lockedGroup.add(signPostL, signPostR, signBoard);
       plotRoot.add(lockedGroup);
 
-      // --- B. Tampilan sesudah dibeli: Full Lahan Tanah lebar (3 bedeng tanah subur panjang) ---
-      const unlockedGroup = new THREE.Group();
-      unlockedGroup.visible = false;
-      const soilPad = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 - 0.2, 0.08, hd * 2 - 0.1), soilMat);
-      soilPad.position.set(0, 0.04, 0);
-      unlockedGroup.add(soilPad);
+      // --- B. Tampilan sesudah dibeli: Full Lahan Tanah berjenjang (makin luas ke belakang) ---
+      const frontZ = -hd;
       const bedLen = hw * 2 - 0.7;
-      for (const bz of [-1.02, 0, 1.02]) {
-        const frame = new THREE.Mesh(new THREE.BoxGeometry(bedLen, 0.16, 0.84), woodMat);
-        frame.position.set(0, 0.12, bz);
-        const soil = new THREE.Mesh(new THREE.BoxGeometry(bedLen - 0.2, 0.08, 0.72), soilMat);
-        soil.position.set(0, 0.21, bz);
-        unlockedGroup.add(frame, soil);
-      }
-      const crops = new THREE.InstancedMesh(cropGeo, leafMat, CROPS_PER_ROW * CROP_ROW_COUNT);
-      let idx = 0;
-      for (let row = 0; row < CROP_ROW_COUNT; row++) {
-        const bz = -1.02 + row * 1.02;
-        for (let c = 0; c < CROPS_PER_ROW; c++) {
-          scratch.position.set(-9.72 + c * 0.72, 0.41, bz);
-          scratch.rotation.set(0, c * 0.55, 0);
-          scratch.scale.set(1.05, 1.1, 1.05);
+      const bedFrameGeo = new THREE.BoxGeometry(bedLen, 0.16, 0.84);
+      const bedSoilGeo = new THREE.BoxGeometry(bedLen - 0.2, 0.08, 0.72);
+      const unlockedLevelGroups: THREE.Group[] = [];
+      for (let lv = 1; lv <= EXPANSION_LAND_MAX_LEVEL; lv++) {
+        const levelSpec = getExpansionLandLevelSpec(lv);
+        const depth = levelSpec.depthMeters;
+        const rows = levelSpec.bedRows;
+        const levelGroup = new THREE.Group();
+        levelGroup.visible = false;
+
+        const soilPad = new THREE.Mesh(
+          new THREE.BoxGeometry(hw * 2 - 0.2, 0.08, depth - 0.1),
+          soilMat
+        );
+        soilPad.position.set(0, 0.04, frontZ + depth / 2);
+        levelGroup.add(soilPad);
+
+        const rowSpacing =
+          rows > 1 ? (depth - BED_ROW_MARGIN * 2) / (rows - 1) : BED_ROW_FALLBACK_SPACING;
+        const frames = new THREE.InstancedMesh(bedFrameGeo, woodMat, rows);
+        const soils = new THREE.InstancedMesh(bedSoilGeo, soilMat, rows);
+        for (let r = 0; r < rows; r++) {
+          const bz = frontZ + BED_ROW_MARGIN + r * rowSpacing;
+          scratch.position.set(0, 0.12, bz);
+          scratch.rotation.set(0, 0, 0);
+          scratch.scale.set(1, 1, 1);
           scratch.updateMatrix();
-          crops.setMatrixAt(idx++, scratch.matrix);
+          frames.setMatrixAt(r, scratch.matrix);
+          scratch.position.set(0, 0.21, bz);
+          scratch.updateMatrix();
+          soils.setMatrixAt(r, scratch.matrix);
         }
+        frames.instanceMatrix.needsUpdate = true;
+        soils.instanceMatrix.needsUpdate = true;
+        levelGroup.add(frames, soils);
+
+        const crops = new THREE.InstancedMesh(cropGeo, leafMat, CROPS_PER_ROW * rows);
+        let idx = 0;
+        for (let row = 0; row < rows; row++) {
+          const bz = frontZ + BED_ROW_MARGIN + row * rowSpacing;
+          for (let c = 0; c < CROPS_PER_ROW; c++) {
+            scratch.position.set(CROP_START_X + c * CROP_SPACING_X, 0.41, bz);
+            scratch.rotation.set(0, c * 0.55, 0);
+            scratch.scale.set(1.05, 1.1, 1.05);
+            scratch.updateMatrix();
+            crops.setMatrixAt(idx++, scratch.matrix);
+          }
+        }
+        crops.instanceMatrix.needsUpdate = true;
+        levelGroup.add(crops);
+
+        plotRoot.add(levelGroup);
+        unlockedLevelGroups.push(levelGroup);
       }
-      crops.instanceMatrix.needsUpdate = true;
-      unlockedGroup.add(crops);
 
       // Penanda kuning kecil melayang saat panen siap diambil
       const readyBeacon = new THREE.Mesh(beaconGeo, beaconMat);
       readyBeacon.position.set(0, 2.85, -0.6);
       readyBeacon.visible = false;
-      unlockedGroup.add(readyBeacon);
+      plotRoot.add(readyBeacon);
 
-      plotRoot.add(unlockedGroup);
       this.group.add(plotRoot);
 
-      // Trigger interaktif di sisi utara (dekat jalan setapak kerikil)
+      // Trigger interaktif di sisi utara (dekat jalan setapak kerikil); ikut memanjang saat lahan diperluas
+      const triggerBaseDepth = hd * 2 + TRIGGER_DEPTH_PADDING;
       const trigger = new THREE.Mesh(
-        new THREE.BoxGeometry(hw * 2, 2.4, hd * 2 + 0.4),
+        new THREE.BoxGeometry(hw * 2, 2.4, triggerBaseDepth),
         new THREE.MeshBasicMaterial({ visible: false })
       );
-      trigger.position.set(place.x, 1.2, place.z - 0.3);
+      trigger.position.set(place.x, 1.2, place.z - TRIGGER_FRONT_OVERHANG);
       tagInteractable(trigger, {
         id: `left_lot_exp_${place.id}`,
         kind: 'left_lot_expansion_plot',
@@ -212,24 +255,30 @@ export class LeftLotExpansionBuilder {
       this.interactables.push(trigger);
 
       // Collider lahan lebar agar pemain berjalan di jalan setapak tanpa menembus pagar/bedeng
-      this.colliders.push({
+      const collider: AABB = {
         minX: place.x - hw - 0.04,
         maxX: place.x + hw + 0.04,
         minZ: place.z - hd - 0.02,
         maxZ: place.z + hd + 0.02,
         floor: 1,
-      });
+      };
+      this.colliders.push(collider);
 
       this.handles.push({
         id: place.id,
         lockedGroup,
-        unlockedGroup,
+        unlockedLevelGroups,
         readyBeacon,
+        trigger,
+        collider,
+        frontWorldZ: place.z + frontZ,
+        triggerBaseDepth,
+        lastAppliedLevel: 1,
       });
     }
   }
 
-  /** Sinkronkan tampilan lahan ekspansi tunggal dengan state ekspansi (nol alokasi). */
+  /** Sinkronkan tampilan lahan ekspansi tunggal & luasnya dengan state ekspansi (nol alokasi). */
   public syncState(expansion?: LeftLotExpansionState | null): void {
     for (let i = 0; i < this.handles.length; i++) {
       const h = this.handles[i];
@@ -242,13 +291,24 @@ export class LeftLotExpansionBuilder {
           expansion?.plots?.fish_smokehouse?.unlocked
       );
       h.lockedGroup.visible = !unlocked;
-      h.unlockedGroup.visible = unlocked;
+      const level = getExpansionLandLevel(plot);
+      for (let lv = 0; lv < h.unlockedLevelGroups.length; lv++) {
+        h.unlockedLevelGroups[lv].visible = unlocked && lv === level - 1;
+      }
       const ready =
         (plot?.readyBatches ?? 0) > 0 ||
         (expansion?.plots?.greenhouse?.readyBatches ?? 0) > 0 ||
         (expansion?.plots?.fruit_orchard?.readyBatches ?? 0) > 0 ||
         (expansion?.plots?.fish_smokehouse?.readyBatches ?? 0) > 0;
       h.readyBeacon.visible = unlocked && ready;
+
+      if (h.lastAppliedLevel !== level) {
+        h.lastAppliedLevel = level;
+        const depth = getExpansionLandLevelSpec(level).depthMeters;
+        h.trigger.position.z = h.frontWorldZ + depth / 2 - TRIGGER_FRONT_OVERHANG;
+        h.trigger.scale.z = (depth + TRIGGER_DEPTH_PADDING) / h.triggerBaseDepth;
+        h.collider.maxZ = h.frontWorldZ + depth + 0.02;
+      }
     }
   }
 
