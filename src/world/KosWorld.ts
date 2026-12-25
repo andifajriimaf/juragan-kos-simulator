@@ -197,6 +197,7 @@ import type { UpgradeLevelEmblemRefs } from './upgradeLevelEmblem';
 import type { RoomStatusIndicatorRefs } from './roomStatusIndicator';
 export { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom };
 import {
+  FurniturePlacement,
   FurnitureType,
   GameState,
   InteractableInfo,
@@ -702,6 +703,11 @@ export class KosWorld {
   private lastWalkerRotateAt = 0;
   private clouds = new CloudSystem();
   private rooms: RoomVisuals[] = [];
+  private furnitureBase = new Map<number, {
+    mesh: Partial<Record<FurnitureType, { x: number; y: number; z: number; ry: number }>>;
+    slot: Partial<Record<FurnitureType, { x: number; y: number; z: number; ry: number }>>;
+    coll: { ref: AABB; minX: number; maxX: number; minZ: number; maxZ: number }[];
+  }>();
   /** Interior Rumah Juragan (kamar pribadi pemilik kos) — tersembunyi sampai pemain masuk. */
   private readonly ownerRoomScene = new OwnerRoomScene();
   private ownerRoomActive = false;
@@ -2094,7 +2100,7 @@ export class KosWorld {
     const { furnitureMeshes, slotMeshes, fanBlades } = this.buildRoomFurniture(cx, idx, baseY, divZ, bedExt, isVipB, parent, darkWoodMat, woodMat, backZ, addColliders, floor, block);
     this.buildRoomDecor(cx, idx, baseY, divZ, parent, darkWoodMat, furnitureMeshes, slotMeshes, frontWallGroup);
 
-    this.rooms.push({
+    const rv: RoomVisuals = {
       roomId: roomNum,
       floor,
       block,
@@ -2125,7 +2131,9 @@ export class KosWorld {
       fanBlades,
       tenantRig: null,
       tenantBadge: null,
-    });
+    };
+    this.rooms.push(rv);
+    this.captureFurnitureBase(idx, rv);
   }
 
   private buildRoomVipExtras(cx: number, baseY: number, divZ: number, backZ: number, isVipB: boolean, parent: THREE.Object3D, floor: 1 | 2, addColliders: boolean) {
@@ -2688,6 +2696,7 @@ export class KosWorld {
       const rv = this.rooms.find((r) => r.roomId === rState.id) ?? this.rooms[idx];
       if (!rv) return;
 
+      this.applyFurnitureLayout(idx, rv, rState.furniturePos);
       const { hasBrokenItem, hasRepairComplaint } = this.syncRoomShell(state, rState, idx, rv);
       this.syncTenantPlacement(state, rState, idx, rv, hasBrokenItem, hasRepairComplaint);
     });
@@ -2728,6 +2737,71 @@ export class KosWorld {
   }
 
   /** Sinkronisasi shell kamar (cat, lampu, furnitur, rig penghuni) — isinya di `./roomTenantSync.ts`. */
+  private captureFurnitureBase(roomIndex: number, rv: RoomVisuals): void {
+    const mesh: Partial<Record<FurnitureType, { x: number; y: number; z: number; ry: number }>> = {};
+    const slot: Partial<Record<FurnitureType, { x: number; y: number; z: number; ry: number }>> = {};
+    for (const ft of Object.keys(rv.furnitureMeshes) as FurnitureType[]) {
+      const m = rv.furnitureMeshes[ft];
+      const s = rv.slotMeshes[ft];
+      if (m) mesh[ft] = { x: m.position.x, y: m.position.y, z: m.position.z, ry: m.rotation.y };
+      if (s) slot[ft] = { x: s.position.x, y: s.position.y, z: s.position.z, ry: s.rotation.y };
+    }
+    const coll = this.colliders
+      .filter((c) => c.furnitureRoomIndex === roomIndex && c.furnitureTypes && c.furnitureTypes.length > 0)
+      .map((ref) => ({ ref, minX: ref.minX, maxX: ref.maxX, minZ: ref.minZ, maxZ: ref.maxZ }));
+    this.furnitureBase.set(roomIndex, { mesh, slot, coll });
+  }
+
+  public setRoomFurnitureLayout(roomIndex: number, roomId: number, posMap?: Partial<Record<FurnitureType, FurniturePlacement>>): void {
+    const rv = this.rooms.find((r) => r.roomId === roomId) ?? this.rooms[roomIndex];
+    if (!rv) return;
+    this.applyFurnitureLayout(roomIndex, rv, posMap);
+  }
+
+  public applyFurnitureLayout(roomIndex: number, rv: RoomVisuals, posMap?: Partial<Record<FurnitureType, FurniturePlacement>>): void {
+    const base = this.furnitureBase.get(roomIndex);
+    if (!base) return;
+    for (const ft of Object.keys(rv.furnitureMeshes) as FurnitureType[]) {
+      const m = rv.furnitureMeshes[ft];
+      const s = rv.slotMeshes[ft];
+      const bm = base.mesh[ft];
+      const bs = base.slot[ft];
+      const p = posMap?.[ft];
+      const dx = p?.dx ?? 0;
+      const dz = p?.dz ?? 0;
+      const ry = p?.ry ?? 0;
+      if (m && bm) {
+        m.position.x = bm.x + dx;
+        m.position.z = bm.z + dz;
+        m.rotation.y = bm.ry + ry;
+      }
+      if (s && bs) {
+        s.position.x = bs.x + dx;
+        s.position.z = bs.z + dz;
+        s.rotation.y = bs.ry + ry;
+      }
+    }
+    for (const c of base.coll) {
+      const types = (c.ref.furnitureTypes ?? []) as FurnitureType[];
+      const p = types.map((t) => posMap?.[t]).find(Boolean);
+      const dx = p?.dx ?? 0;
+      const dz = p?.dz ?? 0;
+      const ry = p?.ry ?? 0;
+      const cx = (c.minX + c.maxX) / 2;
+      const cz = (c.minZ + c.maxZ) / 2;
+      let hx = (c.maxX - c.minX) / 2;
+      let hz = (c.maxZ - c.minZ) / 2;
+      const turns = Math.round((((ry % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 2)) % 2;
+      if (turns === 1) { const t = hx; hx = hz; hz = t; }
+      const ncx = cx + dx;
+      const ncz = cz + dz;
+      c.ref.minX = ncx - hx;
+      c.ref.maxX = ncx + hx;
+      c.ref.minZ = ncz - hz;
+      c.ref.maxZ = ncz + hz;
+    }
+  }
+
   private syncRoomShell(state: GameState, rState: GameState['rooms'][number], idx: number, rv: RoomVisuals): { hasBrokenItem: boolean; hasRepairComplaint: boolean } {
     return syncRoomShellState(this.getRoomTenantHost(), state, rState, idx, rv);
   }

@@ -112,6 +112,7 @@ export interface PhoneCallbacks {
   onRoomsInstall?: (roomIdx: number, itemId: FurnitureType) => void;
   onRoomsRepair?: (roomIdx: number, itemId: FurnitureType) => void;
   onRoomsFixLamp?: (roomIdx: number) => void;
+  onRoomsLayout?: (roomIdx: number) => void;
   onRoomsBulkMaintain?: () => void;
   /** D-35: pasang semua stok furnitur ke kamar yang belum memilikinya sekaligus. */
   onRoomsBulkInstall?: () => void;

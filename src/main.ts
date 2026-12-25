@@ -3609,6 +3609,10 @@ class JuraganKosGame {
     openRoomsModal(this, focusRoomId);
   }
 
+  applyFurnitureLayout(roomIndex: number, roomId: number, pos: RoomState['furniturePos']): void {
+    this.world.setRoomFurnitureLayout(roomIndex, roomId, pos);
+  }
+
   /** Kilau 3D singkat di kamar saat furnitur baru terpasang. */
   playRoomInstallFx(roomIndex: number): void {
     this.world.spawnRoomFeedback(roomIndex, 'sparkle');

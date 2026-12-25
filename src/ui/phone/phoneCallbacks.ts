@@ -85,9 +85,11 @@ import {
   bulkMaintainRoomsAction,
   fixRoomLampAction,
   installFurnitureStockAction,
+  openFurnitureLayoutModal,
   repairRoomFurnitureAction,
   setRoomsMarkupAction,
   type RoomsActionHost,
+  type RoomsModalHost,
 } from '../modals/roomsModal.ts';
 
 type Tenant = NonNullable<RoomState['tenant']>;
@@ -343,6 +345,7 @@ function phoneRoomsCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
     onRoomsInstall: (roomIdx, ft) => installFurnitureStockAction(actionHost, roomIdx, ft),
     onRoomsRepair: (roomIdx, ft) => repairRoomFurnitureAction(actionHost, roomIdx, ft),
     onRoomsFixLamp: (roomIdx) => fixRoomLampAction(actionHost, roomIdx),
+    onRoomsLayout: (roomIdx) => openFurnitureLayoutModal(host as unknown as RoomsModalHost, roomIdx),
     onRoomsBulkMaintain: () => bulkMaintainRoomsAction(actionHost),
     onRoomsBulkInstall: () => bulkInstallRoomStockAction(actionHost),
   };
