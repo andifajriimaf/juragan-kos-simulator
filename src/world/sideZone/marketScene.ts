@@ -75,9 +75,12 @@ const SNOW_PARTICLE_COUNT = 150;
 /** Jalan aspal Pasar RT 04 (x = -28..28, celah antar kanstin z = 8,0..14,5). */
 const MARKET_ROAD_LENGTH = 56;
 const MARKET_ROAD_DEPTH = 8.6;
-/** Repeat tekstur aspal tile jalan depan kos (highway_road.glb 14,75 m × 7 m → 4×2). */
-const KOS_ROAD_REPEAT_X = 4;
-const KOS_ROAD_REPEAT_Y = 2;
+/**
+ * Ukuran dunia satu ulangan tekstur aspal jalan raya depan KosKita: tile highway_road.glb
+ * 14,75 m × 7 m dengan repeat 4×2 → 3,69 m × 3,5 m per ulangan.
+ */
+const KOS_ROAD_TILE_WIDTH_M = 14.75 / 4;
+const KOS_ROAD_TILE_DEPTH_M = 7 / 2;
 
 /**
  * Titik pohon Pasar RT 04: [x, z, skala]. Selain ujung barat/timur jalan, pohon juga
@@ -348,29 +351,26 @@ export class MarketZone {
     ground.receiveShadow = true;
     this.scene.add(ground);
 
-    // Jalan aspal Pasar RT 04 — material, tekstur, & parameter disamakan dengan tile aspal
-    // jalan raya depan KosKita (highway_road.glb): tekstur & map yang sama (repeat 4×2,
-    // tanpa garis tepi bawaan), bump 0,24.
-    // Mesh "road" highway_road.glb tidak punya atribut UV, jadi roadTileMat di depan kos
-    // mengambil tekstur aspal dari satu titik (0, 0) → aspal tampak rata gelap. Jalan pasar
-    // memakai UV (0, 0) yang sama supaya warna & kilapnya identik dengan aspal depan kos.
+    // Jalan aspal Pasar RT 04 — resep material & skala teksturnya disamakan dengan tile aspal
+    // jalan raya depan KosKita (highway_road.glb): repeat 4×2 tiap 14,75 m × 7 m, tanpa garis
+    // tepi/jalur ban bawaan (withEdgeLines = false), bump 0,24.
     // Tanpa polygonOffset negatif pada aspal agar marka & zebra cross tidak tertutup saat kamera menunduk.
+    const roadRepX = MARKET_ROAD_LENGTH / KOS_ROAD_TILE_WIDTH_M;
+    const roadRepY = MARKET_ROAD_DEPTH / KOS_ROAD_TILE_DEPTH_M;
     this.asphaltMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      map: makeAsphaltTexture(KOS_ROAD_REPEAT_X, KOS_ROAD_REPEAT_Y, false),
-      bumpMap: makeAsphaltBumpTexture(KOS_ROAD_REPEAT_X, KOS_ROAD_REPEAT_Y),
+      map: makeAsphaltTexture(roadRepX, roadRepY, false),
+      bumpMap: makeAsphaltBumpTexture(roadRepX, roadRepY),
       bumpScale: 0.24,
-      roughnessMap: makeAsphaltRoughnessTexture(KOS_ROAD_REPEAT_X, KOS_ROAD_REPEAT_Y),
+      roughnessMap: makeAsphaltRoughnessTexture(roadRepX, roadRepY),
       roughness: 0.92,
       metalness: 0.03,
     });
     this.asphaltMat.userData.mutable = true;
-    const roadGeo = new THREE.PlaneGeometry(MARKET_ROAD_LENGTH, MARKET_ROAD_DEPTH);
-    const roadUv = roadGeo.getAttribute('uv');
-    if (roadUv) {
-      for (let i = 0; i < roadUv.count; i++) roadUv.setXY(i, 0, 0);
-    }
-    const road = new THREE.Mesh(roadGeo, this.asphaltMat);
+    const road = new THREE.Mesh(
+      new THREE.PlaneGeometry(MARKET_ROAD_LENGTH, MARKET_ROAD_DEPTH),
+      this.asphaltMat
+    );
     road.rotation.x = -Math.PI / 2;
     road.position.set(0, 0.014, 11.25);
     road.receiveShadow = true;
@@ -1402,15 +1402,10 @@ export class MarketZone {
     }
 
     // Respons material & genangan air terhadap cuaca (aspal jalan pasar + trotoar)
-    // Disamakan persis dengan jalan raya depan kos (RainWetness saat basah penuh: aspal
-    // digelapkan & dibuat kilap; saat kering/salju kembali putih & doff).
-    this.asphaltMat.roughness = isRain ? 0.2 : 0.92;
+    // Nilai basah/kering mengikuti jalan raya depan kos (aspal digelapkan & dibuat kilap saat hujan).
+    this.asphaltMat.roughness = isRain ? 0.2 : isSnow ? 0.86 : 0.92;
     this.asphaltMat.metalness = isRain ? 0.27 : 0.03;
-    if (isRain) {
-      this.asphaltMat.color.setRGB(0.7, 0.73, 0.79);
-    } else {
-      this.asphaltMat.color.setRGB(1, 1, 1);
-    }
+    this.asphaltMat.color.setHex(isSnow ? 0xd9e2ec : isRain ? 0xb2bac9 : 0xffffff);
     this.sidewalkMat.roughness = isRain ? 0.32 : 0.86;
     this.sidewalkMat.color.setHex(isSnow ? 0xeef3f9 : isRain ? 0xd9dee6 : 0xffffff);
     this.sidewalkSouthMat.roughness = isRain ? 0.32 : 0.86;
