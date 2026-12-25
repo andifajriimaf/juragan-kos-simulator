@@ -13005,6 +13005,37 @@ body.auto-landscape-rotated .rpg-dialogue-meta { max-height: 14vh; }
   font-weight: 800;
   white-space: nowrap;
 }
+.garden-growth-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+}
+.garden-growth-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: #166534;
+}
+.garden-growth-track {
+  height: 8px;
+  border-radius: 999px;
+  background: #dcfce7;
+  overflow: hidden;
+}
+.garden-growth-fill {
+  height: 100%;
+  min-width: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #4ade80, #16a34a);
+  transition: width 0.25s ease;
+}
 .mkt-filter-bar {
   display: inline-flex;
   align-items: center;

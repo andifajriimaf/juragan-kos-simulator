@@ -1158,7 +1158,7 @@ export class LeftLotZone {
       );
     }
     this.fishingPond.update(safeDt, this.lastTimeOfDay);
-    this.gardenPlots.updateSparkles(this.sparkleClock);
+    this.gardenPlots.updateAmbient(this.sparkleClock);
     const baseY = playerRoot ? getDockWalkableY(playerRoot.position.x, playerRoot.position.z) : 0;
     this.gardenAnimator.update(safeDt, playerRoot, this.gardenAnimCallbacks, baseY);
 
