@@ -68,7 +68,7 @@ export class LeftLotZone {
     minX: -12.8,
     maxX: 12.8,
     minZ: -8.6,
-    maxZ: 17.1,
+    maxZ: 19.2,
   };
 
   private readonly hemiLight: THREE.HemisphereLight;
@@ -622,7 +622,8 @@ export class LeftLotZone {
     });
     // Padang rumput belakang pagar sisi kebun (kecuali danau luas di sisi timur) & seberang jalan gang.
     scatter(60, -19, 4.5, -15.5, -9.6, () => true);
-    scatter(55, -19, 15, 17.9, 21.8, () => true);
+    // Kelilingi lahan ekspansi yang bisa memanjang ke belakang (sampai Z = 18.7 saat Lv.3) agar rumput tidak menembus tanah.
+    scatter(55, -19, 15, 17.9, 21.8, (x, z) => !(x > -11.5 && x < 11.5 && z < 19.0));
     scatter(30, -17.5, -13.4, -8.5, 4.4, () => true);
 
     const inst = new THREE.InstancedMesh(bladeGeo, tuftMat, positions.length);
@@ -659,7 +660,7 @@ export class LeftLotZone {
       [2.4, -11.0, 0.42, 0.26, 0.36],
       [6.8, 19.6, 0.45, 0.27, 0.38],
       [-15.3, 19.6, 0.55, 0.34, 0.45],
-      [-9.8, 18.8, 0.38, 0.24, 0.34],
+      [-10.2, 19.45, 0.38, 0.24, 0.34],
     ];
     const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rockSpots.length);
     rocks.name = 'left-lot-rocks';

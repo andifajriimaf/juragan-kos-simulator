@@ -21,6 +21,7 @@ import {
   consumeExpansionHarvestFromBag,
   EXPANSION_BAG_ITEM_IDS,
   EXPANSION_BAG_ITEM_SPECS,
+  getExpansionBagUnitPrice,
   getExpansionHarvestBagStock,
 } from '../../game/sideZone/leftLotExpansionRules.ts';
 import {
@@ -127,7 +128,7 @@ export function openLeftLotBagModal(host: LeftLotBagModalHost): void {
       const rows = expEntries
         .map((spec) => {
           const qty = expStock[spec.id];
-          const shipEst = getEstimatedShippingUnitPrice(spec.shippingBasePrice);
+          const shipEst = getEstimatedShippingUnitPrice(getExpansionBagUnitPrice(st, spec.id));
           return `
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:10px;border:1px solid #fed7aa;background:#ffffff;margin-bottom:5px;flex-wrap:wrap;">
               <div style="min-width:140px;">

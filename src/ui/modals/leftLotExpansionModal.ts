@@ -8,16 +8,22 @@ import { sfx } from '../../audio/index.ts';
 import { getBagStatus } from '../../game/sideZone/bagRules.ts';
 import {
   ARTISAN_PRODUCTS,
-  canUnlockExpansionPlot,
-  ensureLeftLotExpansion,
+  EXPANSION_LAND_MAX_LEVEL,
   EXPANSION_PLOT_SPECS,
   EXPANSION_SALE_OPEN,
+  MAX_READY_BATCHES_PER_PLOT,
+  canUnlockExpansionPlot,
+  canUpgradeExpansionLand,
+  ensureLeftLotExpansion,
+  getExpansionHarvestUnitPrice,
+  getExpansionLandLevel,
+  getExpansionLandLevelSpec,
   harvestExpansionPlot,
   isValidExpansionPlotId,
-  MAX_READY_BATCHES_PER_PLOT,
   processArtisanBatchToBag,
   processBagItemToArtisan,
   unlockExpansionPlot,
+  upgradeExpansionLand,
 } from '../../game/sideZone/leftLotExpansionRules.ts';
 
 export interface LeftLotExpansionModalHost {
@@ -45,7 +51,7 @@ export function openLeftLotExpansionModal(
     const isSnow = st.weather === 'snow';
 
     if (!plot.unlocked) {
-      if (!EXPANSION_SALE_OPEN) {
+      if (!EXPANSION_SALE_OPEN && !st.testMode) {
         const html = `
           <div style="display:flex;flex-direction:column;gap:8px;">
             <div style="padding:9px 10px;border-radius:10px;background:#fef3c7;border:1px solid #f59e0b;font-size:12px;color:#78350f;">
@@ -54,6 +60,7 @@ export function openLeftLotExpansionModal(
             </div>
             <div style="padding:8px 10px;border-radius:10px;background:#f8fafc;border:1px solid #cbd5e1;font-size:11.5px;color:#334155;">
               🔒 Lahan ini <b>belum dibuka untuk dijual</b>. Masih disiapkan untuk pembaruan berikutnya — tunggu yaaaa!
+              <div style="margin-top:3px;">Nanti lahan bisa <b>diperluas ke belakang</b> bertahap sampai Lv.${EXPANSION_LAND_MAX_LEVEL} biar makin luas.</div>
             </div>
             <button id="exp-close-btn" class="btn-secondary" style="width:100%;">Oke, Siap!</button>
           </div>
@@ -145,6 +152,32 @@ export function openLeftLotExpansionModal(
     const bag = getBagStatus(st);
     const isGreenhouse = plotId === 'greenhouse';
     const isSmokehouse = plotId === 'fish_smokehouse';
+    const isMainLand = plotId === 'extra_veggie';
+    const landLevel = getExpansionLandLevel(plot);
+    const landLevelSpec = getExpansionLandLevelSpec(landLevel);
+    const nextLandSpec =
+      landLevel < EXPANSION_LAND_MAX_LEVEL ? getExpansionLandLevelSpec(landLevel + 1) : null;
+    const landUpgradeCheck = isMainLand && nextLandSpec ? canUpgradeExpansionLand(st) : null;
+    const landUpgradeHtml = isMainLand
+      ? nextLandSpec && landUpgradeCheck
+        ? `<div style="padding:8px 10px;border-radius:10px;background:#eff6ff;border:1px solid #93c5fd;font-size:11.5px;color:#1e3a8a;display:flex;flex-direction:column;gap:6px;">
+            <b>📐 Luas Lahan ${landLevel}/${EXPANSION_LAND_MAX_LEVEL} — ${landLevelSpec.name}</b>
+            <div>Kedalaman ${landLevelSpec.depthMeters} m ke belakang · ${landLevelSpec.bedRows} bedeng · hasil panen ×${landLevelSpec.yieldMultiplier}.</div>
+            <div>Perluas ke belakang → <b>${nextLandSpec.name}</b>: ${nextLandSpec.depthMeters} m · ${nextLandSpec.bedRows} bedeng · hasil panen ×${nextLandSpec.yieldMultiplier}.</div>
+            <button id="exp-land-upgrade-btn" class="btn-primary" style="font-size:11.5px;padding:6px 8px;" ${landUpgradeCheck.ok ? '' : 'disabled'}>
+              ⬆️ Lebarkan ke Belakang (${st.testMode ? 'Gratis (Mode Tes)' : formatRp(nextLandSpec.upgradeCost)})
+            </button>
+            ${
+              !landUpgradeCheck.ok && landUpgradeCheck.reason
+                ? `<div style="color:#b91c1c;font-weight:700;">🔒 ${landUpgradeCheck.reason}</div>`
+                : ''
+            }
+          </div>`
+        : `<div style="padding:8px 10px;border-radius:10px;background:#f0fdf4;border:1px solid #86efac;font-size:11.5px;color:#166534;">
+            🏆 <b>Lahan sudah paling luas (Lv.${landLevel}/${EXPANSION_LAND_MAX_LEVEL} — ${landLevelSpec.name})</b>
+            · ${landLevelSpec.depthMeters} m ke belakang · ${landLevelSpec.bedRows} bedeng · hasil panen ×${landLevelSpec.yieldMultiplier}.
+          </div>`
+      : '';
     const hasFruitReady = exp.plots.fruit_orchard.unlocked && exp.plots.fruit_orchard.readyBatches > 0;
     const weatherBadge = isGreenhouse
       ? `<span style="color:#15803d;font-weight:700;">❄️ Rumah Kaca aktif — tetap tumbuh cepat tiap hari meski musim salju!</span>`
@@ -218,9 +251,10 @@ export function openLeftLotExpansionModal(
         </div>
         ${fullNote}
         ${legacyClaimHtml}
+        ${landUpgradeHtml}
         ${artisanHtml}
         <button id="exp-bag-btn" class="btn-primary" style="width:100%;font-size:12px;" ${ready > 0 ? '' : 'disabled'}>
-          🎒 Panen ke Tas (${ready} batch · est. Kotak Kirim ${formatRp(spec.baseHarvestPrice * (isSmokehouse ? 2 : 1) * Math.max(1, ready))})
+          🎒 Panen ke Tas (${ready} batch · est. Kotak Kirim ${formatRp(getExpansionHarvestUnitPrice(st, plotId) * Math.max(1, ready))})
         </button>
         <div style="font-size:11px;color:#64748b;">
           Hasil panen masuk ke Tas dulu — setor sendiri ke <b>Kotak Kirim</b> untuk cair besok pagi + bonus Bang Ucok!
@@ -231,6 +265,33 @@ export function openLeftLotExpansionModal(
 
     host.openModal(`${spec.emoji} ${spec.name}`, html);
     document.getElementById('exp-close-btn')?.addEventListener('click', () => host.closeModal());
+
+    document.getElementById('exp-land-upgrade-btn')?.addEventListener('click', () => {
+      const cur = host.currentState();
+      const res = upgradeExpansionLand(cur);
+      if (!res.ok) {
+        sfx.playAlert();
+        host.toast(res.reason ?? 'Belum bisa memperluas lahan.', 'warn');
+        render();
+        return;
+      }
+      const newLevel = res.newLevel ?? 1;
+      const newSpec = getExpansionLandLevelSpec(newLevel);
+      if ((res.costPaid ?? 0) > 0) {
+        host.logBankTx(`Perluas Lahan: ${spec.name} Lv.${newLevel}`, -(res.costPaid ?? 0), 'belanja');
+      }
+      sfx.playCash();
+      sfx.playPlace();
+      host.playExpansionAnim?.('plant', plotId, 0x86efac);
+      host.toast(
+        `⬆️ Lahan diperluas ke belakang! Sekarang ${newSpec.name} (Lv.${newLevel}/${EXPANSION_LAND_MAX_LEVEL}) — ${newSpec.depthMeters} m · ${newSpec.bedRows} bedeng · hasil ×${newSpec.yieldMultiplier}.`,
+        'ok'
+      );
+      host.syncExpansionVisuals();
+      host.syncAndSave();
+      host.refreshPhone();
+      render();
+    });
 
     document.getElementById('exp-bag-btn')?.addEventListener('click', () => {
       const cur = host.currentState();

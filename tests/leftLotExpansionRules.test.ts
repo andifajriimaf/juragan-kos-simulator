@@ -5,15 +5,21 @@ import { createDefaultRiskState } from '../src/game/save/saveState.ts';
 import { ensureLeftLotGarden } from '../src/game/sideZone/gardenRules.ts';
 import {
   ARTISAN_PRODUCTS,
+  EXPANSION_LAND_LEVELS,
+  EXPANSION_LAND_MAX_LEVEL,
   EXPANSION_PLOT_SPECS,
   EXPANSION_SALE_OPEN,
   PROCESSED_SHIPPING_MULTIPLIER,
   advanceLeftLotExpansionDay,
   canUnlockExpansionPlot,
+  canUpgradeExpansionLand,
+  consumeExpansionHarvestFromBag,
   ensureLeftLotExpansion,
+  getExpansionLandLevel,
   harvestExpansionPlot,
   processArtisanBatchToShippingBin,
   unlockExpansionPlot,
+  upgradeExpansionLand,
 } from '../src/game/sideZone/leftLotExpansionRules.ts';
 import { computeReelTapGain } from '../src/game/sideZone/fishingRules.ts';
 import { SHIPPING_BIN_LAYOUT } from '../src/world/sideZone/shippingBinBuilder.ts';
@@ -141,6 +147,67 @@ describe('leftLotExpansionRules (Opsi C: Hybrid 2+2 Bertahap)', () => {
     assert.equal(st.leftLotShippingBin?.items[1].basePrice, ARTISAN_PRODUCTS.ikan_asap.shippedPrice);
   });
 
+  it('lahan utama bisa diperluas ke belakang bertahap (Lv.1 → Lv.3), hasil panen ikut naik, & aman untuk save lama', () => {
+    const st = makeStubState({ money: 10_000_000 });
+    // Belum dibeli -> belum bisa diperluas
+    assert.equal(canUpgradeExpansionLand(st).ok, false);
+
+    const garden = ensureLeftLotGarden(st);
+    for (const p of garden.plots) p.unlocked = true;
+    assert.equal(unlockExpansionPlot(st, 'extra_veggie').ok, true);
+    const exp = ensureLeftLotExpansion(st);
+    assert.equal(getExpansionLandLevel(exp.plots.extra_veggie), 1);
+
+    // Upgrade ke Lv.2: lahan memanjang ke belakang, saldo terpotong, hasil panen ×1,5
+    const moneyBefore = st.money;
+    const up2 = upgradeExpansionLand(st);
+    assert.equal(up2.ok, true);
+    assert.equal(up2.newLevel, 2);
+    assert.equal(up2.costPaid, EXPANSION_LAND_LEVELS[1].upgradeCost);
+    assert.equal(st.money, moneyBefore - EXPANSION_LAND_LEVELS[1].upgradeCost);
+    assert.equal(getExpansionLandLevel(exp.plots.extra_veggie), 2);
+    assert.ok(EXPANSION_LAND_LEVELS[1].depthMeters > EXPANSION_LAND_LEVELS[0].depthMeters);
+    assert.ok(EXPANSION_LAND_LEVELS[1].bedRows > EXPANSION_LAND_LEVELS[0].bedRows);
+
+    exp.plots.extra_veggie.readyBatches = 1;
+    const h2 = harvestExpansionPlot(st, 'extra_veggie', 'sell_quick');
+    assert.equal(h2.ok, true);
+    assert.equal(h2.earned, Math.round(EXPANSION_PLOT_SPECS.extra_veggie.baseHarvestPrice * 1.5));
+
+    // Upgrade ke Lv.3 lalu mentok (tidak bisa diperluas lagi)
+    const up3 = upgradeExpansionLand(st);
+    assert.equal(up3.ok, true);
+    assert.equal(up3.newLevel, 3);
+    assert.equal(EXPANSION_LAND_MAX_LEVEL, 3);
+    assert.equal(canUpgradeExpansionLand(st).ok, false);
+    assert.equal(upgradeExpansionLand(st).ok, false);
+
+    // Hasil lahan di Tas ikut dihargai 2× saat disetor ke Kotak Kirim
+    exp.plots.extra_veggie.readyBatches = 1;
+    assert.equal(harvestExpansionPlot(st, 'extra_veggie', 'bag').ok, true);
+    const deposit = consumeExpansionHarvestFromBag(st, 'extra_veggie', 1);
+    assert.equal(deposit.ok, true);
+    assert.equal(deposit.shippedValue, EXPANSION_PLOT_SPECS.extra_veggie.baseHarvestPrice * 2);
+
+    // Save lama tanpa landLevel tetap aman (default Lv.1) & nilai aneh diklem ke batas
+    const legacy = makeStubState();
+    const legacyExp = ensureLeftLotExpansion(legacy);
+    assert.equal(getExpansionLandLevel(legacyExp.plots.extra_veggie), 1);
+    legacyExp.plots.extra_veggie.unlocked = true;
+    legacyExp.plots.extra_veggie.landLevel = 99;
+    assert.equal(getExpansionLandLevel(ensureLeftLotExpansion(legacy).plots.extra_veggie), 3);
+  });
+
+  it('Mode Tes: perluasan lahan ke belakang gratis & saldo tidak berkurang', () => {
+    const st = makeStubState({ testMode: true, money: 0 });
+    assert.equal(unlockExpansionPlot(st, 'extra_veggie').ok, true);
+    const res = upgradeExpansionLand(st);
+    assert.equal(res.ok, true);
+    assert.equal(res.costPaid, 0);
+    assert.equal(st.money, 0);
+    assert.equal(getExpansionLandLevel(ensureLeftLotExpansion(st).plots.extra_veggie), 2);
+  });
+
   it('guard layout: papan Kotak Kirim bebas tabrakan >= 0.35m, 1 lahan TANAH DIJUAL lebar di dalam walkBounds, & mancing tap-tap adil', () => {
     // 1) Clearance papan Kotak Kirim terhadap badan & tutup kotak
     const signLeftEdge = SHIPPING_BIN_LAYOUT.signCenterX - SHIPPING_BIN_LAYOUT.signHalfWidth;
@@ -158,6 +225,22 @@ describe('leftLotExpansionRules (Opsi C: Hybrid 2+2 Bertahap)', () => {
       `Lahan X=${lot.x}±${lot.halfWidth} di luar area pandang`
     );
     assert.ok(lot.z >= 12.0 && lot.z <= 14.5, `Lahan Z=${lot.z} terlalu jauh dari jalan`);
+
+    // 2b) Tiap tingkat upgrade memanjangkan lahan ke belakang & menambah bedeng, tetap di dalam walkBounds (maxZ 19.2)
+    assert.equal(EXPANSION_LAND_LEVELS[0].depthMeters, lot.halfDepth * 2);
+    for (let i = 1; i < EXPANSION_LAND_LEVELS.length; i++) {
+      assert.ok(
+        EXPANSION_LAND_LEVELS[i].depthMeters > EXPANSION_LAND_LEVELS[i - 1].depthMeters,
+        'lahan harus makin dalam ke belakang tiap tingkat'
+      );
+      assert.ok(
+        EXPANSION_LAND_LEVELS[i].bedRows > EXPANSION_LAND_LEVELS[i - 1].bedRows,
+        'bedeng lahan harus bertambah tiap tingkat'
+      );
+    }
+    const maxBackZ =
+      lot.z - lot.halfDepth + EXPANSION_LAND_LEVELS[EXPANSION_LAND_LEVELS.length - 1].depthMeters;
+    assert.ok(maxBackZ <= 19.0, `Ujung belakang lahan Lv.max (${maxBackZ}) harus di dalam walkBounds`);
 
     // 3) Penjualan lahan belum dibuka (disiapkan untuk pembaruan berikutnya)
     assert.equal(EXPANSION_SALE_OPEN, false);
