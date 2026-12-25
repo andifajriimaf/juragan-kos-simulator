@@ -17,6 +17,7 @@ export type CharacterGesture =
   | 'serve_coffee'
   | 'pet';
 export type CarryStyle = 'two_hand' | 'one_hand';
+export type FishingPose = 'casting' | 'waiting' | 'bite' | 'reeling' | 'caught';
 
 export interface AnimatedFbxCharacter {
   group: THREE.Group;
@@ -29,6 +30,8 @@ export interface AnimatedFbxCharacter {
   /** Duduk sambil nunggang motor: kedua tangan menggenggam stang. */
   setRiding?: (riding: boolean) => void;
   setCarrying: (carrying: boolean, style?: CarryStyle) => void;
+  /** Pose memegang joran pancing dengan dua tangan selama animasi mancing berjalan. */
+  setFishingPose?: (pose: FishingPose | null, tension?: number) => void;
   setUmbrella: (visible: boolean, canopyHex?: number) => void;
   setRaincoat?: (visible: boolean, colorHex?: number) => void;
   setBuildAndHeight: (bodyBuild: number, heightRatio: number) => void;

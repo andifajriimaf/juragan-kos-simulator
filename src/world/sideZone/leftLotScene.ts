@@ -1149,6 +1149,14 @@ export class LeftLotZone {
     if (!Number.isFinite(dt) || dt <= 0) return;
     const safeDt = dt < 0.2 ? dt : 0.016;
     this.sparkleClock += safeDt;
+    if (playerRoot) {
+      this.fishingPond.setAnglerPose(
+        playerRoot.position.x,
+        playerRoot.position.y,
+        playerRoot.position.z,
+        playerRoot.rotation.y
+      );
+    }
     this.fishingPond.update(safeDt, this.lastTimeOfDay);
     this.gardenPlots.updateSparkles(this.sparkleClock);
     const baseY = playerRoot ? getDockWalkableY(playerRoot.position.x, playerRoot.position.z) : 0;
