@@ -16,7 +16,13 @@ import { GRAPHICS_PRESETS } from '../src/game/core/graphicsPreset.ts';
 import { computeKosLiveliness } from '../src/world/kosLiveliness.ts';
 import { WorldAtmosphereFx } from '../src/world/atmosphereFx.ts';
 import { syncGardenButterflyLiveliness, type ButterflyRef } from '../src/world/gardenLifeSystem.ts';
-import { updateStreetWalkersSystem, type StreetWalkerEntity } from '../src/world/streetTrafficSystem.ts';
+import {
+  updateStreetWalkersSystem,
+  updateTrafficSystem,
+  type StreetWalkerEntity,
+  type TrafficUpdateContext,
+  type TrafficVehicleEntity,
+} from '../src/world/streetTrafficSystem.ts';
 import { createInitialState } from '../src/game/save/saveState.ts';
 
 const ROOT = resolve('.');
@@ -48,6 +54,71 @@ test('hujan mengurangi keramaian jalan tetapi tidak pernah menutup trotoar', () 
   assert.ok(wet.trafficDensity < dry.trafficDensity);
   assert.ok(wet.pedestrianDensity > 0);
   assert.ok(activeActorCount(4, wet.pedestrianDensity) >= STREET_MIN_ACTORS);
+});
+
+test('malam makin larut: trotoar & jalan raya makin sepi, bukan tetap sama', () => {
+  const hours = [19, 20.5, 22, 23.5];
+  const levels = hours.map((h) => computeStreetCrowdLevels(h));
+  assert.deepEqual(
+    levels.map((l) => l.phase),
+    ['evening', 'evening', 'late_night', 'late_night']
+  );
+  for (let i = 1; i < levels.length; i++) {
+    assert.ok(levels[i].trafficDensity < levels[i - 1].trafficDensity, 'kepadatan kendaraan turun bertahap');
+    assert.ok(levels[i].pedestrianDensity < levels[i - 1].pedestrianDensity, 'kepadatan trotoar turun bertahap');
+    assert.ok(levels[i].trafficSpeedMultiplier > levels[i - 1].trafficSpeedMultiplier, 'jalan makin lengang → laju naik');
+  }
+
+  const makeVehicle = (i: number): TrafficVehicleEntity => {
+    const group = new THREE.Group();
+    const forward = i < 3;
+    const laneZ = forward ? 9.45 : 12.95;
+    group.position.set(forward ? -400 : 400, 0, laneZ);
+    group.visible = false;
+    return {
+      group,
+      wheels: [],
+      dir: forward ? 1 : -1,
+      baseSpeed: 5,
+      currentSpeed: 0,
+      laneZ,
+      halfLen: 2.25,
+      kind: 'car',
+      omelanSprite: null,
+      omelanTimer: 0,
+      lastOmelanIdx: -1,
+    };
+  };
+  const activeVehiclesAt = (hour: number, maxVehicles: number): number => {
+    const vehicles = Array.from({ length: 6 }, (_, i) => makeVehicle(i));
+    const ctx: TrafficUpdateContext = {
+      vehicles,
+      activeOjolScooter: null,
+      ojolHonkCooldown: 0,
+      makeOmelanSprite: () => new THREE.Sprite(),
+      onTrafficHonk: null,
+    };
+    const density = computeStreetCrowdLevels(hour).trafficDensity;
+    updateTrafficSystem(ctx, 0.1, new THREE.Vector3(0, 0, 0), density, 1, maxVehicles);
+    return vehicles.filter((v) => v.group.visible).length;
+  };
+
+  // Preset Standar (maks 4 kendaraan): 3 → 2 → 1 → 0 sepanjang malam.
+  assert.deepEqual(
+    hours.map((h) => activeVehiclesAt(h, 4)),
+    [3, 2, 1, 0]
+  );
+  // Preset Hemat (maks 2 kendaraan) juga ikut menyusut, bukan tertahan di 2 terus.
+  assert.deepEqual(
+    hours.map((h) => activeVehiclesAt(h, 2)),
+    [2, 2, 1, 0]
+  );
+});
+
+test('activeActorCount bisa mengizinkan 0 aktor untuk jalan raya yang benar-benar lengang', () => {
+  assert.equal(activeActorCount(6, 0.02, Number.POSITIVE_INFINITY, 0), 0);
+  assert.equal(activeActorCount(6, 1, 2, 0), 2);
+  assert.equal(activeActorCount(6, 0.5, Number.POSITIVE_INFINITY, 1), 3);
 });
 
 test('computeStreetCrowdLevelsInto mengisi objek yang ada tanpa membuat objek baru', () => {
@@ -289,7 +360,7 @@ test('KosWorld & WeatherSkySystem menyambungkan bulan, bintang, keramaian, & liv
 
   const trafficSrc = readFileSync(resolve(ROOT, 'src/world/streetTrafficSystem.ts'), 'utf8');
   assert.ok(trafficSrc.includes('activeActorCount(walkers.length, pedestrianDensity, maxWalkers)'));
-  assert.ok(trafficSrc.includes('activeActorCount(countForward, density)'));
+  assert.ok(trafficSrc.includes('activeActorCount(total, density, maxVehicles, 0)'));
   assert.ok(trafficSrc.includes('markActiveVehicles(vehicles, trafficDensity, activeVehicleScratch, maxVehicles)'));
   assert.equal(/\bany\b/.test(trafficSrc), false, 'tidak boleh memakai any');
 });

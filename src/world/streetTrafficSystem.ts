@@ -246,9 +246,10 @@ export function updateStreetWalkersSystem(
 const activeVehicleScratch: boolean[] = [];
 
 /**
- * Tandai kendaraan yang boleh tampil untuk keramaian 0..1. Penjatahan dilakukan
- * per arah lajur, jadi jalan yang lengang tetap punya kendaraan dari kedua arah
- * (bukan hanya satu lajur yang ramai).
+ * Tandai kendaraan yang boleh tampil untuk keramaian 0..1. Kuota dihitung dari
+ * seluruh slot kendaraan supaya jalan benar-benar menyusut saat malam makin larut;
+ * selama kuota ≥ 2 kedua arah lajur tetap terwakili (bukan hanya satu lajur ramai).
+ * Saat dini hari kuota boleh 0 agar jalan raya tenang sepenuhnya.
  */
 function markActiveVehicles(
   vehicles: readonly TrafficVehicleEntity[],
@@ -257,46 +258,39 @@ function markActiveVehicles(
   maxVehicles = Number.POSITIVE_INFINITY
 ): void {
   out.length = vehicles.length;
+  const total = vehicles.length;
   let countForward = 0;
-  let countBackward = 0;
-  for (let i = 0; i < vehicles.length; i++) {
+  for (let i = 0; i < total; i++) {
     if (vehicles[i].dir === 1) countForward++;
-    else countBackward++;
   }
-  let limitForward = activeActorCount(countForward, density);
-  let limitBackward = activeActorCount(countBackward, density);
-  // Batas preset grafis berlaku untuk total kendaraan kedua arah lajur.
-  if (Number.isFinite(maxVehicles) && limitForward + limitBackward > maxVehicles) {
-    const total = vehicles.length;
-    const cap = Math.max(0, Math.min(total, Math.floor(maxVehicles)));
-    let capForward = countForward > 0 ? Math.floor((cap * countForward) / total) : 0;
-    let capBackward = cap - capForward;
-    if (countForward > 0 && countBackward > 0 && cap >= 2) {
-      // Kedua arah tetap terwakili selama batas preset mencukupi.
-      if (capForward < 1) {
-        capForward = 1;
-        capBackward = cap - 1;
+  const countBackward = total - countForward;
+  // Batas preset grafis & keramaian berlaku untuk total kendaraan kedua arah lajur.
+  const activeTotal = activeActorCount(total, density, maxVehicles, 0);
+  let limitForward = 0;
+  let limitBackward = 0;
+  if (activeTotal >= total) {
+    limitForward = countForward;
+    limitBackward = countBackward;
+  } else if (activeTotal > 0) {
+    limitForward = Math.round((activeTotal * countForward) / total);
+    limitForward = Math.max(0, Math.min(countForward, limitForward));
+    limitBackward = Math.min(countBackward, activeTotal - limitForward);
+    limitForward = Math.min(countForward, activeTotal - limitBackward);
+    if (activeTotal >= 2 && countForward > 0 && countBackward > 0) {
+      // Kedua arah tetap terwakili selama kuota total mencukupi.
+      if (limitForward < 1) {
+        limitForward = 1;
+        limitBackward = Math.min(countBackward, activeTotal - 1);
       }
-      if (capBackward < 1) {
-        capBackward = 1;
-        capForward = cap - 1;
+      if (limitBackward < 1) {
+        limitBackward = 1;
+        limitForward = Math.min(countForward, activeTotal - 1);
       }
     }
-    capForward = Math.max(0, Math.min(countForward, capForward));
-    capBackward = Math.max(0, Math.min(countBackward, capBackward));
-    let spare = cap - capForward - capBackward;
-    if (spare > 0) {
-      const addForward = Math.min(spare, countForward - capForward);
-      capForward += addForward;
-      spare -= addForward;
-      capBackward += Math.min(spare, countBackward - capBackward);
-    }
-    limitForward = Math.min(limitForward, capForward);
-    limitBackward = Math.min(limitBackward, capBackward);
   }
   let rankForward = 0;
   let rankBackward = 0;
-  for (let i = 0; i < vehicles.length; i++) {
+  for (let i = 0; i < total; i++) {
     const forward = vehicles[i].dir === 1;
     const rank = forward ? rankForward++ : rankBackward++;
     out[i] = rank < (forward ? limitForward : limitBackward);

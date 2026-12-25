@@ -1,7 +1,7 @@
 // Keramaian jalan depan kos mengikuti jam in-game & cuaca: trotoar terasa ramai
-// saat jam berangkat/pulang kerja dan lengang dini hari, dan warga lebih sedikit
-// keluar saat hujan. Fungsi murni tanpa Three.js/DOM supaya bisa diuji tanpa
-// WebGL dan dipakai tanpa alokasi objek baru di render loop.
+// saat jam berangkat/pulang kerja dan makin lengang seiring malam makin larut,
+// dan warga lebih sedikit keluar saat hujan. Fungsi murni tanpa Three.js/DOM supaya
+// bisa diuji tanpa WebGL dan dipakai tanpa alokasi objek baru di render loop.
 
 export type StreetCrowdPhase = 'dawn' | 'morning_rush' | 'midday' | 'evening_rush' | 'evening' | 'late_night';
 
@@ -21,9 +21,28 @@ const RAIN_CROWD_SCALE = 0.55;
 /** Minimal satu aktor tetap ada walau hujan deras di dini hari. */
 export const STREET_MIN_ACTORS = 1;
 
+// Malam makin larut = makin sepi: keramaian menyusut bertahap sejak sore sampai
+// tengah malam, lalu tetap lengang sampai subuh (bukan datar sepanjang malam).
+const EVENING_START_HOUR = 19;
+const LATE_NIGHT_START_HOUR = 22;
+const MIDNIGHT_HOUR = 24;
+const EVENING_PEDESTRIAN_START = 0.6;
+const EVENING_PEDESTRIAN_END = 0.24;
+const EVENING_TRAFFIC_START = 0.55;
+const EVENING_TRAFFIC_END = 0.15;
+const EVENING_SPEED_START = 1.04;
+const EVENING_SPEED_END = 1.1;
+const LATE_NIGHT_PEDESTRIAN_MIN = 0.06;
+const LATE_NIGHT_TRAFFIC_MIN = 0.04;
+const LATE_NIGHT_SPEED_MAX = 1.2;
+
 function clamp01(value: number): number {
   if (!Number.isFinite(value)) return 0;
   return value < 0 ? 0 : value > 1 ? 1 : value;
+}
+
+function lerp(from: number, to: number, t: number): number {
+  return from + (to - from) * t;
 }
 
 /**
@@ -62,17 +81,22 @@ export function computeStreetCrowdLevelsInto(
     pedestrianDensity = 1.0;
     trafficDensity = 1.0;
     trafficSpeedMultiplier = 0.9;
-  } else if (h >= 19.0 && h < 22.0) {
+  } else if (h >= EVENING_START_HOUR && h < LATE_NIGHT_START_HOUR) {
+    // Malam: makin larut makin sepi — trotoar & kendaraan menyusut bertahap.
+    const t = (h - EVENING_START_HOUR) / (LATE_NIGHT_START_HOUR - EVENING_START_HOUR);
     phase = 'evening';
-    pedestrianDensity = 0.6;
-    trafficDensity = 0.6;
-    trafficSpeedMultiplier = 1.04;
+    pedestrianDensity = lerp(EVENING_PEDESTRIAN_START, EVENING_PEDESTRIAN_END, t);
+    trafficDensity = lerp(EVENING_TRAFFIC_START, EVENING_TRAFFIC_END, t);
+    trafficSpeedMultiplier = lerp(EVENING_SPEED_START, EVENING_SPEED_END, t);
   } else {
-    // Dini hari: jalan nyaris kosong, kendaraan yang lewat melaju lebih kencang.
+    // Dini hari: jalan hampir kosong, kendaraan yang lewat melaju lebih kencang.
+    // Kepadatan terus menyusut sampai tengah malam lalu bertahan lengang sampai subuh.
+    const nightSpan = MIDNIGHT_HOUR - LATE_NIGHT_START_HOUR;
+    const t = h >= LATE_NIGHT_START_HOUR ? Math.min(1, (h - LATE_NIGHT_START_HOUR) / nightSpan) : 1;
     phase = 'late_night';
-    pedestrianDensity = 0.25;
-    trafficDensity = 0.3;
-    trafficSpeedMultiplier = 1.16;
+    pedestrianDensity = lerp(EVENING_PEDESTRIAN_END, LATE_NIGHT_PEDESTRIAN_MIN, t);
+    trafficDensity = lerp(EVENING_TRAFFIC_END, LATE_NIGHT_TRAFFIC_MIN, t);
+    trafficSpeedMultiplier = lerp(EVENING_SPEED_END, LATE_NIGHT_SPEED_MAX, t);
   }
 
   if (isRaining) {
@@ -128,16 +152,19 @@ export function approachStreetCrowdLevelsInto(
 
 /**
  * Jumlah aktor yang aktif dari `total` slot untuk keramaian 0..1.
- * Selalu menyisakan `STREET_MIN_ACTORS` supaya jalan tidak pernah benar-benar mati,
- * lalu dibatasi `maxActive` (mis. batas NPC preset grafis Hemat) bila diisi.
+ * Menyisakan minimal `minActive` aktor (bawaan `STREET_MIN_ACTORS`) supaya trotoar
+ * tidak pernah benar-benar mati, lalu dibatasi `maxActive` (mis. batas NPC preset
+ * grafis Hemat) bila diisi. Jalan raya bisa memakai `minActive = 0` saat dini hari.
  */
 export function activeActorCount(
   total: number,
   density: number,
-  maxActive = Number.POSITIVE_INFINITY
+  maxActive = Number.POSITIVE_INFINITY,
+  minActive = STREET_MIN_ACTORS
 ): number {
   if (!Number.isFinite(total) || total <= 0) return 0;
-  const minimum = Math.min(STREET_MIN_ACTORS, total);
+  const safeMin = Number.isFinite(minActive) ? Math.max(0, Math.floor(minActive)) : STREET_MIN_ACTORS;
+  const minimum = Math.min(safeMin, total);
   // Nilai keramaian yang tidak valid dianggap "semua aktif" agar tidak ada aktor yang hilang.
   const safeDensity = Number.isFinite(density) ? clamp01(density) : 1;
   const wanted = Math.max(minimum, Math.min(total, Math.round(total * safeDensity)));
