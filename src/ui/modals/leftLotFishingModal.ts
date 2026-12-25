@@ -30,6 +30,7 @@ import {
   type FishingCatchSpec,
 } from '../../game/sideZone/fishingRules.ts';
 import { getBagStatus } from '../../game/sideZone/bagRules.ts';
+import { FISHING_CAST_DURATION_MS } from '../../game/sideZone/fishingCastAnim.ts';
 import { sfx } from '../../audio/index.ts';
 import { playActionJuice } from '../hud/actionJuice.ts';
 
@@ -395,7 +396,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
             host.setFishingAnimState('bite', activeCatch?.rarityColorHex, 0.5);
             render();
           }, waitMs);
-        }, 560);
+        }, FISHING_CAST_DURATION_MS);
       });
       return;
     }
