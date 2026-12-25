@@ -90,23 +90,38 @@ const SEASON_DEFS: Record<SeasonId, Omit<SeasonMeta, 'dayInSeason'>> = {
   },
 };
 
+/** Cache metadata musim per (musim, hari ke-n) — dipakai jalur render/HUD agar nol alokasi per panggilan. */
+const SEASON_INDEX: Readonly<Record<SeasonId, number>> = {
+  spring: 0,
+  summer: 1,
+  autumn: 2,
+  winter: 3,
+};
+const SEASON_META_CACHE: (SeasonMeta | undefined)[] = new Array(SEASON_ORDER.length * DAYS_PER_SEASON);
+
+function getCachedSeasonMeta(id: SeasonId, dayInSeason: number): SeasonMeta {
+  const idx = SEASON_INDEX[id] * DAYS_PER_SEASON + (dayInSeason - 1);
+  const cached = SEASON_META_CACHE[idx];
+  if (cached) return cached;
+  const meta: SeasonMeta = { ...SEASON_DEFS[id], dayInSeason };
+  SEASON_META_CACHE[idx] = meta;
+  return meta;
+}
+
 export function getSeasonForDay(day: number): SeasonMeta {
   const safeDay = Math.max(1, Math.floor(Number.isFinite(day) ? day : 1));
   const zeroBased = safeDay - 1;
   const seasonIdx = Math.floor(zeroBased / DAYS_PER_SEASON) % SEASON_ORDER.length;
   const id = SEASON_ORDER[seasonIdx];
   const dayInSeason = (zeroBased % DAYS_PER_SEASON) + 1;
-  return {
-    ...SEASON_DEFS[id],
-    dayInSeason,
-  };
+  return getCachedSeasonMeta(id, dayInSeason);
 }
 
 export function getSeasonMeta(id: SeasonId, dayInSeason = 1): SeasonMeta {
-  return {
-    ...SEASON_DEFS[id],
-    dayInSeason: Math.max(1, Math.min(DAYS_PER_SEASON, Math.floor(dayInSeason))),
-  };
+  const safeDay = Number.isFinite(dayInSeason)
+    ? Math.max(1, Math.min(DAYS_PER_SEASON, Math.floor(dayInSeason)))
+    : 1;
+  return getCachedSeasonMeta(id, safeDay);
 }
 
 export function formatSeasonBadge(meta: SeasonMeta): string {

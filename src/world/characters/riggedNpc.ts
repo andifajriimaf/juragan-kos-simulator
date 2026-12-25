@@ -293,6 +293,7 @@ export function createRiggedGlbNpc(
   let walkTimeScale = 1;
   let umbrellaGroup: THREE.Group | null = null;
   let umbrellaCanopyMat: THREE.MeshStandardMaterial | null = null;
+  let umbrellaHex = -1;
   let handPhoneGroup: THREE.Group | null = null;
   if (actIdle && explicitIdle && explicitIdle.duration > 0.1) {
     // Randomize idle clip starting phase so nearby NPCs never bob in robotic unison
@@ -410,7 +411,11 @@ export function createRiggedGlbNpc(
     },
     setUmbrella(visible: boolean, canopyHex = 0x2563eb) {
       hasUmbrella = visible;
-      if (visible && !umbrellaGroup) {
+      if (!visible) {
+        if (umbrellaGroup) umbrellaGroup.visible = false;
+        return;
+      }
+      if (!umbrellaGroup) {
         // Realistic 8-panel scalloped umbrella with pivot (0, 0, 0) dead-center in the palm
         const built = createPalmUmbrellaMesh(canopyHex);
         umbrellaGroup = built.group;
@@ -418,10 +423,12 @@ export function createRiggedGlbNpc(
         umbrellaGroup.position.set(-0.18, 0.98, 0.16);
         umbrellaGroup.rotation.set(-0.14, 0, 0.16);
         root.add(umbrellaGroup);
+        umbrellaHex = canopyHex;
       }
-      if (umbrellaGroup) {
-        umbrellaGroup.visible = visible;
-        if (umbrellaCanopyMat) umbrellaCanopyMat.color.setHex(canopyHex);
+      umbrellaGroup.visible = true;
+      if (umbrellaCanopyMat && umbrellaHex !== canopyHex) {
+        umbrellaCanopyMat.color.setHex(canopyHex);
+        umbrellaHex = canopyHex;
       }
     },
     setBuildAndHeight(_bodyBuild: number, _heightRatio: number) {},

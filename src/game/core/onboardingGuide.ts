@@ -102,7 +102,12 @@ export function setFirstTenantTutorialStage(
 
 /** Sudah ada penghuni pertama yang menempati kamar? */
 export function hasFirstTenant(state: GameState): boolean {
-  return state.tenantsServed > 0 || state.rooms.some((r) => r.tenant !== null);
+  if (state.tenantsServed > 0) return true;
+  const rooms = state.rooms;
+  for (let i = 0; i < rooms.length; i++) {
+    if (rooms[i].tenant !== null) return true;
+  }
+  return false;
 }
 
 /** Nomor kamar kosong yang sudah punya kasur (siap ditempati calon penghuni). */
@@ -298,22 +303,37 @@ export function isFeatureGuideAvailable(state: GameState, id: FeatureGuideId): b
   }
 }
 
+const EMPTY_SEEN_GUIDES: FeatureGuideId[] = [];
+const seenGuidesCache = new WeakMap<GuideStorage, { raw: string | null; ids: FeatureGuideId[] }>();
+
 export function getSeenFeatureGuides(
   storage: GuideStorage | null | undefined
 ): FeatureGuideId[] {
-  if (!storage) return [];
+  if (!storage) return EMPTY_SEEN_GUIDES;
+  let raw: string | null = null;
   try {
-    const raw = storage.getItem(FEATURE_GUIDES_SEEN_KEY);
-    if (!raw) return [];
-    const arr: unknown = JSON.parse(raw);
-    if (!Array.isArray(arr)) return [];
-    return arr.filter(
-      (x): x is FeatureGuideId =>
-        typeof x === 'string' && FEATURE_GUIDES.some((g) => g.id === x)
-    );
+    raw = storage.getItem(FEATURE_GUIDES_SEEN_KEY);
   } catch {
-    return [];
+    return EMPTY_SEEN_GUIDES;
   }
+  const cached = seenGuidesCache.get(storage);
+  if (cached && cached.raw === raw) return cached.ids;
+  let ids: FeatureGuideId[] = EMPTY_SEEN_GUIDES;
+  if (raw) {
+    try {
+      const arr: unknown = JSON.parse(raw);
+      if (Array.isArray(arr)) {
+        ids = arr.filter(
+          (x): x is FeatureGuideId =>
+            typeof x === 'string' && FEATURE_GUIDES.some((g) => g.id === x)
+        );
+      }
+    } catch {
+      ids = EMPTY_SEEN_GUIDES;
+    }
+  }
+  seenGuidesCache.set(storage, { raw, ids });
+  return ids;
 }
 
 export function markFeatureGuideSeen(
@@ -322,7 +342,7 @@ export function markFeatureGuideSeen(
 ): void {
   if (!storage) return;
   try {
-    const seen = getSeenFeatureGuides(storage);
+    const seen = getSeenFeatureGuides(storage).slice();
     if (!seen.includes(id)) seen.push(id);
     storage.setItem(FEATURE_GUIDES_SEEN_KEY, JSON.stringify(seen));
   } catch {
@@ -335,9 +355,11 @@ export function nextPendingFeatureGuide(
   state: GameState,
   storage: GuideStorage | null | undefined
 ): FeatureGuideDef | null {
-  const seen = new Set(getSeenFeatureGuides(storage));
-  for (const def of FEATURE_GUIDES) {
-    if (seen.has(def.id)) continue;
+  const seen = getSeenFeatureGuides(storage);
+  if (seen.length >= FEATURE_GUIDES.length) return null;
+  for (let i = 0; i < FEATURE_GUIDES.length; i++) {
+    const def = FEATURE_GUIDES[i];
+    if (seen.includes(def.id)) continue;
     if (isFeatureGuideAvailable(state, def.id)) return def;
   }
   return null;

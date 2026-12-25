@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameState, InteractableInfo } from '../../types';
 import { resolveInteractionLabel } from '../../game/core/interactionLabels.ts';
+import { readCachedWorldPosition } from '../../world/kosUtils.ts';
 
 export interface RaycastTargetHost {
   readonly state: GameState;
@@ -124,7 +125,7 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
     nearbyTargetsScratch.length = 0;
     for (const obj of host.interactables) {
       if (!obj.visible) continue;
-      obj.getWorldPosition(host.rayWorldPos);
+      readCachedWorldPosition(obj, host.rayWorldPos);
       if (host.rayWorldPos.distanceToSquared(host.playerPos) <= 72.25) {
         nearbyTargetsScratch.push(obj);
       }
@@ -150,7 +151,7 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
         if (info.kind === 'garden_bench' && !isPlayerNearBenchFront(hit.object, host.playerPos)) {
           continue;
         }
-        hit.object.getWorldPosition(host.rayWorldPos);
+        readCachedWorldPosition(hit.object, host.rayWorldPos);
         const d = host.rayWorldPos.distanceTo(host.playerPos);
         const maxHitDist =
           info.kind === 'weed'
@@ -213,7 +214,7 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
       }
       if (!visible) continue;
 
-      obj.getWorldPosition(worldPos);
+      readCachedWorldPosition(obj, worldPos);
       const dy = worldPos.y - host.playerPos.y;
       if (dy < -1.15 || dy > 2.85) continue;
       const d = Math.hypot(
@@ -336,7 +337,7 @@ function nearestUnavailableReason(host: RaycastTargetHost): string {
       cur = cur.parent;
     }
     if (!visible) continue;
-    obj.getWorldPosition(reasonWorldPosScratch);
+    readCachedWorldPosition(obj, reasonWorldPosScratch);
     const dy = reasonWorldPosScratch.y - host.playerPos.y;
     if (dy < -1.15 || dy > 2.85) continue;
     const d = Math.hypot(

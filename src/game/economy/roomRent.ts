@@ -276,13 +276,22 @@ export interface HudAlertSummary {
 export function isRivalSomadAtGate(
   state: Pick<GameState, 'story' | 'upgrades' | 'rating'>
 ): boolean {
-  if (state.story?.kosMelatiBought) return false;
-  const claimedCnt = state.story?.claimedChapters?.length ?? 0;
-  const somadStage = state.story?.rivalSomadStage ?? 0;
+  return isRivalSomadStageReady(state.story, state.upgrades, state.rating);
+}
+
+/** Varian tanpa objek argumen (dipakai jalur per-frame agar bebas alokasi). */
+export function isRivalSomadStageReady(
+  story: GameState['story'] | undefined,
+  upgrades: GameState['upgrades'] | undefined,
+  rating: number | undefined
+): boolean {
+  if (story?.kosMelatiBought) return false;
+  const claimedCnt = story?.claimedChapters?.length ?? 0;
+  const somadStage = story?.rivalSomadStage ?? 0;
   return (
     (somadStage === 0 && claimedCnt >= 2) ||
-    (somadStage === 1 && (claimedCnt >= 5 || Boolean(state.upgrades?.lahan_baru))) ||
-    (somadStage === 2 && claimedCnt >= 6 && (state.rating ?? 0) >= 4.25)
+    (somadStage === 1 && (claimedCnt >= 5 || Boolean(upgrades?.lahan_baru))) ||
+    (somadStage === 2 && claimedCnt >= 6 && (rating ?? 0) >= 4.25)
   );
 }
 
@@ -295,13 +304,16 @@ export function computeHudAlerts(
       >
     >
 ): HudAlertSummary {
-  const complaintCount = state.rooms.filter(
-    (r: RoomState) => Boolean(r.tenant?.complaint && !r.tenant.complaint.resolved)
-  ).length;
-  const brokenLampCount = state.rooms.filter((r: RoomState) => Boolean(r.lampBroken)).length;
-  const dueCount = state.rooms.filter(
-    (r: RoomState) => Boolean(r.tenant && (r.tenant.rentStatus === 'due' || r.tenant.rentStatus === 'late'))
-  ).length;
+  let complaintCount = 0;
+  let brokenLampCount = 0;
+  let dueCount = 0;
+  for (let i = 0; i < state.rooms.length; i++) {
+    const room = state.rooms[i];
+    const tenant = room.tenant;
+    if (tenant?.complaint && !tenant.complaint.resolved) complaintCount += 1;
+    if (room.lampBroken) brokenLampCount += 1;
+    if (tenant && (tenant.rentStatus === 'due' || tenant.rentStatus === 'late')) dueCount += 1;
+  }
   // Tagihan mendekati jatuh tempo (H-2/H-1): penghuni aktif yang belum due/late.
   let upcomingDueCount = 0;
   let upcomingDueDays = 0;
@@ -325,11 +337,7 @@ export function computeHudAlerts(
   }
   const hasProspective = Boolean(state.prospectiveTenant);
   const hasOjol = Boolean(state.ojolOrder?.active && !state.ojolOrder.pickedUp);
-  const hasRival = isRivalSomadAtGate({
-    story: state.story,
-    upgrades: state.upgrades ?? ({} as GameState['upgrades']),
-    rating: state.rating ?? 0,
-  });
+  const hasRival = isRivalSomadStageReady(state.story, state.upgrades, state.rating);
   const bd = state.buDewiOrder;
   const buDewiStatus: HudAlertSummary['buDewiStatus'] =
     !bd || bd.status === 'pending_wa'

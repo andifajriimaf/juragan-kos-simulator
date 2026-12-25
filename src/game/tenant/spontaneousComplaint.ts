@@ -28,7 +28,10 @@ export interface SpontaneousComplaintHost {
 
 export function tickSpontaneousComplaintState(host: SpontaneousComplaintHost, dt: number): void {
   if (host.state.timeOfDay < 9.5 || host.state.timeOfDay > 18.5) return;
-  const occupiedRoomsCount = host.state.rooms.filter((r) => r.tenant !== null).length;
+  let occupiedRoomsCount = 0;
+  for (let i = 0; i < host.state.rooms.length; i++) {
+    if (host.state.rooms[i].tenant !== null) occupiedRoomsCount += 1;
+  }
   if (occupiedRoomsCount === 0) return;
 
   host.spontaneousComplaintTimer -= dt;
