@@ -370,6 +370,7 @@ import {
   OWNER_ROOM_ENTRY,
   OWNER_ROOM_EXTERIOR_SPAWN,
   OWNER_ROOM_GROUND_Y,
+  OWNER_ROOM_WAKE_SPOT,
   OWNER_ROOM_WALK_BOUNDS,
   isAtOwnerDeskChair,
 } from './game/core/ownerRoom';
@@ -4385,11 +4386,9 @@ class JuraganKosGame {
         if (woke) return;
         woke = true;
         this.isSleepingWalk = false;
-        // Layar sudah gelap: lepas pose berbaring & selimut sebelum bangun di halaman kos.
+        // Layar sudah gelap: lepas pose berbaring & selimut, lalu bangun tetap di dalam kamar.
         this._sleepCutscene?.stop();
-        // Tidur di Rumah Juragan: bangun pagi sudah di halaman kos seperti biasa.
-        this.exitOwnerRoomImmediate();
-        this.controls.resetToYard();
+        this.wakeInOwnerRoomImmediate();
         this.advanceToNextDay();
         if (labelEl) labelEl.textContent = `☀️ Selamat Pagi · Hari ${this.state.day}`;
         sfx.playBell();
@@ -7481,6 +7480,26 @@ class JuraganKosGame {
       OWNER_ROOM_EXTERIOR_SPAWN.z,
       OWNER_ROOM_EXTERIOR_SPAWN.facingYaw
     );
+    this.renderer.shadowMap.needsUpdate = true;
+    this.aaResetPending = true;
+  }
+
+  /** Bangun tidur di Rumah Juragan: tetap di dalam kamar, berdiri di samping kasur. */
+  private wakeInOwnerRoomImmediate(): void {
+    this.zoneFade.fromBlack();
+    this.ownerRoomActive = true;
+    this.ownerRoomTransitioning = false;
+    this.world.enterOwnerRoom();
+    this.controls.customWalkBounds = OWNER_ROOM_WALK_BOUNDS;
+    this.controls.customGroundY = () => OWNER_ROOM_GROUND_Y;
+    this.controls.resetStandingAt(
+      OWNER_ROOM_WAKE_SPOT.x,
+      OWNER_ROOM_WAKE_SPOT.y,
+      OWNER_ROOM_WAKE_SPOT.z,
+      OWNER_ROOM_WAKE_SPOT.facingYaw
+    );
+    this.world.setPlayerSitting(false);
+    this.currentTarget = null;
     this.renderer.shadowMap.needsUpdate = true;
     this.aaResetPending = true;
   }

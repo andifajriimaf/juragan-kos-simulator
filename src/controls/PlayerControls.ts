@@ -250,7 +250,8 @@ export class PlayerControls {
     return this.sprintLocked;
   }
 
-  public resetToYard() {
+  /** Pasang Juragan berdiri di titik bangun (mis. samping kasur) & aktifkan kembali kontrol. */
+  public resetStandingAt(x: number, y: number, z: number, facingYaw: number) {
     stopSeatTransition(this.seatTransition);
     this.isSitting = false;
     this.isSprinting = false;
@@ -260,8 +261,8 @@ export class PlayerControls {
     this.onDepartureDone = null;
     this.keys.clear();
     this.enabled = true;
-    this.playerPos.set(0, 0, 2.8);
-    this.charFacingYaw = Math.PI;
+    this.playerPos.set(x, y, z);
+    this.charFacingYaw = facingYaw;
     this.syncCameraImmediate();
   }
 
