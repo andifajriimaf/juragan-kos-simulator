@@ -68,7 +68,7 @@ export class LeftLotZone {
     minX: -12.8,
     maxX: 12.8,
     minZ: -8.6,
-    maxZ: 17.1,
+    maxZ: 19.2,
   };
 
   private readonly hemiLight: THREE.HemisphereLight;
@@ -475,7 +475,7 @@ export class LeftLotZone {
       beamLength: 6.2,
       roofLength: 6.55,
       materials: gateMaterials,
-      sign: { offsetX: 0, z: -0.18, y: 2.35, width: 4.4, height: 0.72 },
+      sign: { offsetX: 0, z: -0.18, y: 3.15, width: 4.4, height: 0.72 },
     });
 
     // Papan penunjuk arah "KOSKITA →" panjang & rata tengah gapura, menghadap Lahan Kiri
@@ -483,7 +483,7 @@ export class LeftLotZone {
     const returnSignMat = new THREE.MeshStandardMaterial({ map: returnSignTex, roughness: 0.68 });
     const rg = new THREE.Group();
     rg.position.set(rx, 0, 0);
-    this.addBox(0.12, 0.72, 4.4, -0.18, 2.35, 7.8, returnSignMat, rg, false, false);
+    this.addBox(0.12, 0.72, 4.4, -0.18, 3.15, 7.8, returnSignMat, rg, false, false);
     this.scene.add(rg);
 
     // Trigger interaktif untuk pulang ke KosKita: pita tipis di ambang gapura (bukan menyapu jalan).
@@ -506,7 +506,7 @@ export class LeftLotZone {
       beamLength: 6.2,
       roofLength: 6.55,
       materials: gateMaterials,
-      sign: { offsetX: 0, z: -0.18, y: 2.35, width: 4.4, height: 0.72 },
+      sign: { offsetX: 0, z: -0.18, y: 3.15, width: 4.4, height: 0.72 },
     });
 
     // Papan penunjuk arah "← PASAR" panjang & rata tengah gapura, menghadap Lahan Kiri
@@ -515,7 +515,7 @@ export class LeftLotZone {
     const pasarSignMat = new THREE.MeshStandardMaterial({ map: pasarSignTex, roughness: 0.68 });
     const lg = new THREE.Group();
     lg.position.set(lx, 0, 0);
-    this.addBox(0.12, 0.72, 4.4, 0.18, 2.35, 7.8, pasarSignMat, lg, false, false);
+    this.addBox(0.12, 0.72, 4.4, 0.18, 3.15, 7.8, pasarSignMat, lg, false, false);
     this.scene.add(lg);
 
     // Trigger interaktif menuju Pasar Kampung RT 04 lewat gang kecilnya: pita tipis di ambang gapura barat.
@@ -540,24 +540,24 @@ export class LeftLotZone {
     });
     const snowMat = this.roofSnowMat;
     // Salju di kedua lereng genteng gapura (x = 13.5, z = 7.8, terpisah +0.075 m dari genteng)
-    const gateWestSnow = this.addBox(0.84, 0.06, 6.48, 13.5 - 0.38, 3.375, 7.8, snowMat, this.roofSnowCaps, false, true);
+    const gateWestSnow = this.addBox(0.84, 0.06, 6.48, 13.5 - 0.38, 4.415, 7.8, snowMat, this.roofSnowCaps, false, true);
     gateWestSnow.rotation.z = 0.3;
-    const gateEastSnow = this.addBox(0.84, 0.06, 6.48, 13.5 + 0.38, 3.375, 7.8, snowMat, this.roofSnowCaps, false, true);
+    const gateEastSnow = this.addBox(0.84, 0.06, 6.48, 13.5 + 0.38, 4.415, 7.8, snowMat, this.roofSnowCaps, false, true);
     gateEastSnow.rotation.z = -0.3;
     const gateRidgeSnow = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 6.4, 4, 8), snowMat);
     gateRidgeSnow.rotation.x = Math.PI / 2;
-    gateRidgeSnow.position.set(13.5, 3.55, 7.8);
+    gateRidgeSnow.position.set(13.5, 4.59, 7.8);
     gateRidgeSnow.receiveShadow = true;
     this.roofSnowCaps.add(gateRidgeSnow);
 
     // Salju di kedua lereng genteng gapura Pasar (x = -13.5, z = 7.8, cermin gapura KOSKITA)
-    const pasarSnowA = this.addBox(0.84, 0.06, 6.48, -13.5 - 0.38, 3.375, 7.8, snowMat, this.roofSnowCaps, false, true);
+    const pasarSnowA = this.addBox(0.84, 0.06, 6.48, -13.5 - 0.38, 4.415, 7.8, snowMat, this.roofSnowCaps, false, true);
     pasarSnowA.rotation.z = 0.3;
-    const pasarSnowB = this.addBox(0.84, 0.06, 6.48, -13.5 + 0.38, 3.375, 7.8, snowMat, this.roofSnowCaps, false, true);
+    const pasarSnowB = this.addBox(0.84, 0.06, 6.48, -13.5 + 0.38, 4.415, 7.8, snowMat, this.roofSnowCaps, false, true);
     pasarSnowB.rotation.z = -0.3;
     const pasarRidgeSnow = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 6.4, 4, 8), snowMat);
     pasarRidgeSnow.rotation.x = Math.PI / 2;
-    pasarRidgeSnow.position.set(-13.5, 3.55, 7.8);
+    pasarRidgeSnow.position.set(-13.5, 4.59, 7.8);
     pasarRidgeSnow.receiveShadow = true;
     this.roofSnowCaps.add(pasarRidgeSnow);
 
@@ -622,7 +622,8 @@ export class LeftLotZone {
     });
     // Padang rumput belakang pagar sisi kebun (kecuali danau luas di sisi timur) & seberang jalan gang.
     scatter(60, -19, 4.5, -15.5, -9.6, () => true);
-    scatter(55, -19, 15, 17.9, 21.8, () => true);
+    // Kelilingi lahan ekspansi yang bisa memanjang ke belakang (sampai Z = 18.7 saat Lv.3) agar rumput tidak menembus tanah.
+    scatter(55, -19, 15, 17.9, 21.8, (x, z) => !(x > -11.5 && x < 11.5 && z < 19.0));
     scatter(30, -17.5, -13.4, -8.5, 4.4, () => true);
 
     const inst = new THREE.InstancedMesh(bladeGeo, tuftMat, positions.length);
@@ -659,7 +660,7 @@ export class LeftLotZone {
       [2.4, -11.0, 0.42, 0.26, 0.36],
       [6.8, 19.6, 0.45, 0.27, 0.38],
       [-15.3, 19.6, 0.55, 0.34, 0.45],
-      [-9.8, 18.8, 0.38, 0.24, 0.34],
+      [-10.2, 19.45, 0.38, 0.24, 0.34],
     ];
     const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rockSpots.length);
     rocks.name = 'left-lot-rocks';
@@ -797,7 +798,7 @@ export class LeftLotZone {
     this.snowPoints.frustumCulled = false;
     this.scene.add(this.snowPoints);
 
-    // 14 partikel serbuk sari keemasan (sun motes, 1 draw call, zero-alloc) di atas 4 bedeng subur & sekitar Rumah Kaca
+    // 14 partikel serbuk sari keemasan (sun motes, 1 draw call, zero-alloc) di atas 4 bedeng subur & lahan ekspansi
     this.pollenBasePositions = new Float32Array(POLLEN_PARTICLE_COUNT * 3);
     this.pollenPositions = new Float32Array(POLLEN_PARTICLE_COUNT * 3);
     const pollenAnchors: readonly [number, number, number][] = [
@@ -810,7 +811,7 @@ export class LeftLotZone {
       [-4.5, 1.65, -4.3],
       [0.9, 1.0, -5.3],
       [2.4, 1.55, -4.2],
-      // 6 titik di sekitar Rumah Kaca ([-5.2, 13.0]) & petak selatan ([5.2, 13.0])
+      // 6 titik di sekitar lahan ekspansi lebar ([0, 13.0])
       [-6.8, 1.2, 12.1],
       [-5.1, 1.85, 13.4],
       [-3.5, 1.05, 14.2],
@@ -1113,24 +1114,22 @@ export class LeftLotZone {
     return dx * dx + dz * dz > 0.001 ? Math.atan2(dx, dz) : null;
   }
 
-  /** Putar animasi 3D panen di petak ekspansi Hybrid 2+2. Mengembalikan yaw menghadap petak. */
+  /** Putar animasi 3D panen di lahan ekspansi lebar. Mengembalikan yaw menghadap lahan. */
   public playExpansionActionAnim(
     kind: GardenActionKind,
     plotId: LeftLotExpansionPlotId,
     colorHex = 0x4ade80,
     playerRoot?: THREE.Object3D | null
   ): number | null {
-    for (let i = 0; i < EXPANSION_PLOT_PLACEMENTS.length; i++) {
-      const p = EXPANSION_PLOT_PLACEMENTS[i];
-      if (p.id === plotId) {
-        this.gardenAnimator.trigger(kind, p.x, p.z, -1, colorHex, playerRoot);
-        if (!playerRoot) return null;
-        const dx = p.x - playerRoot.position.x;
-        const dz = p.z - playerRoot.position.z;
-        return dx * dx + dz * dz > 0.001 ? Math.atan2(dx, dz) : null;
-      }
-    }
-    return null;
+    // Lahan ekspansi kini 1 petak lebar — petak lama (save lama) ikut memakai titik tengah lahan ini.
+    const p =
+      EXPANSION_PLOT_PLACEMENTS.find((it) => it.id === plotId) ?? EXPANSION_PLOT_PLACEMENTS[0];
+    if (!p) return null;
+    this.gardenAnimator.trigger(kind, p.x, p.z, -1, colorHex, playerRoot);
+    if (!playerRoot) return null;
+    const dx = p.x - playerRoot.position.x;
+    const dz = p.z - playerRoot.position.z;
+    return dx * dx + dz * dz > 0.001 ? Math.atan2(dx, dz) : null;
   }
 
   /** Batalkan animasi kebun yang sedang berjalan (aman saat pindah zona). */
@@ -1158,7 +1157,7 @@ export class LeftLotZone {
       );
     }
     this.fishingPond.update(safeDt, this.lastTimeOfDay);
-    this.gardenPlots.updateAmbient(this.sparkleClock);
+    this.gardenPlots.updateSparkles(this.sparkleClock);
     const baseY = playerRoot ? getDockWalkableY(playerRoot.position.x, playerRoot.position.z) : 0;
     this.gardenAnimator.update(safeDt, playerRoot, this.gardenAnimCallbacks, baseY);
 
@@ -1244,6 +1243,7 @@ export class LeftLotZone {
   }
 
   public dispose(): void {
+    this.leftLotTrees.dispose();
     this.gardenPlots.dispose();
     this.fishingPond.dispose();
     this.shippingBin.dispose();

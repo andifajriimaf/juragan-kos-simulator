@@ -23,6 +23,15 @@ test('collider gated behind an unbought upgrade is ignored', () => {
   assert.deepEqual(pos, { x: 0.5, y: 0, z: 0 });
 });
 
+test('pot collider under the stairs disappears once Lantai 2 exists', () => {
+  const box: AABB = { minX: 0, maxX: 1, minZ: -1, maxZ: 1, requireNoLantai2: true };
+  const before = { x: 0.5, y: 0, z: 0 };
+  assert.equal(resolvePlayerCollisions(before, 0.3, [box], state()), true);
+  const after = { x: 0.5, y: 0, z: 0 };
+  assert.equal(resolvePlayerCollisions(after, 0.3, [box], state({ lantai_2: true })), false);
+  assert.deepEqual(after, { x: 0.5, y: 0, z: 0 });
+});
+
 test('open room door does not block the player', () => {
   const pos = { x: 0.5, y: 0, z: 0 };
   const box: AABB = { minX: 0, maxX: 1, minZ: -1, maxZ: 1, doorRoomIndex: 0 };

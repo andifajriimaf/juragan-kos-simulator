@@ -3,6 +3,7 @@ import type { GameState } from '../types';
 import type { AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
 import { removeAndDispose } from './disposeObject.ts';
 import { isInStairwayCorridor } from './tenantWaypoints.ts';
+import { clampFrontSidewalkZ } from './walkArea.ts';
 
 export type ProspectivePhase = 'arriving_sidewalk' | 'arriving_gate' | 'waiting';
 
@@ -84,6 +85,8 @@ export function updateProspectiveFlowSystem(
         pos.z += dirZ * step;
         pos.y = pos.z >= 6.02 ? 0.13 : 0.02;
         host.resolveNpcColliderPushout(pos, state, false);
+        // Calon penghuni tetap di trotoar saat menghampiri gerbang — tidak memotong pagar lahan.
+        pos.z = clampFrontSidewalkZ(pos.x, pos.z);
         pr.group.rotation.y = Math.atan2(dirX, dirZ);
         pr.setWalking(true);
       }
@@ -201,6 +204,7 @@ export function updateProspectiveFlowSystem(
       if (dp.stage < 2 && pos.z < 3.4) {
         pos.z = 3.4;
       }
+      pos.z = clampFrontSidewalkZ(pos.x, pos.z);
       pos.y = pos.z >= 6.02 ? 0.13 : 0.02;
       dp.rig.group.rotation.y = Math.atan2(dirX, dirZ);
       dp.rig.setWalking(true);
@@ -244,6 +248,7 @@ export function updateProspectiveFlowSystem(
         }
         pos.x += sDirX * step;
         pos.z += sDirZ * step;
+        pos.z = clampFrontSidewalkZ(pos.x, pos.z);
         pos.y = pos.z >= 6.02 ? 0.13 : pos.z <= -1.4 ? 0.14 : 0.02;
         if (arr.stage > 0) {
           host.resolveNpcColliderPushout(pos, state, false);

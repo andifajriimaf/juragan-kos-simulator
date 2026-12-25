@@ -382,7 +382,7 @@ button, input, select, textarea {
 }
 
 /* Panel lipat kamera: ganti kamera, mode foto, preset jarak. Dibuka/ditutup
-   dari tombol Kamera di dock supaya dock tetap ringkas (Kamera + Tidur). */
+   dari tombol Kamera di dock supaya dock tetap ringkas (Kamera + Tas). */
 .camera-panel {
   position: fixed;
   right: calc(max(14px, env(safe-area-inset-right)) + 62px);
@@ -492,17 +492,6 @@ body.cutscene-locked #camera-panel {
   transform: scale(0.95);
 }
 
-.dock-accent {
-  background: linear-gradient(135deg, #f97316, #ea580c);
-  border-color: rgba(253, 186, 116, 0.65);
-  color: #fff;
-  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.38);
-}
-
-.dock-accent:hover {
-  background: linear-gradient(135deg, #fb923c, #f97316);
-}
-
 #joystick-base.sprinting {
   border-color: rgba(251, 191, 36, 0.92);
   box-shadow: 0 0 18px rgba(245, 158, 11, 0.52);
@@ -520,21 +509,6 @@ body.cutscene-locked #camera-panel {
   content: '🏃';
   font-size: 16px;
   line-height: 1;
-}
-
-.dock-accent.sleep-remind {
-  background: linear-gradient(135deg, #f97316, #ea580c);
-  border-color: #fde047;
-  animation: sleepPulse 1.4s ease-in-out infinite;
-}
-
-@keyframes sleepPulse {
-  0%, 100% {
-    box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.75);
-  }
-  50% {
-    box-shadow: 0 0 0 8px rgba(250, 204, 21, 0);
-  }
 }
 
 /* Crosshair & Floating Interact Prompt */
@@ -861,40 +835,109 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
   }
 }
 
-/* Game Title Screen Overlay — Opsi A: Split Kiri Sinematik (Live 3D Kosan Showcase on Right!) */
+/* ===== Layar Judul: ilustrasi kosan senja (bukan scene 3D di belakang menu) ===== */
 #start-overlay {
   position: fixed;
   inset: 0;
-  background: linear-gradient(
-    90deg,
-    rgba(30, 17, 8, 0.66) 0%,
-    rgba(30, 17, 8, 0.38) 32%,
-    rgba(124, 45, 18, 0.08) 56%,
-    rgba(15, 23, 42, 0) 76%
-  );
   display: flex;
-  align-items: stretch;
+  align-items: center;
   justify-content: flex-start;
-  padding: max(22px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) max(30px, env(safe-area-inset-left));
+  padding: max(18px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(30px, env(safe-area-inset-left));
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   z-index: 50;
+  background: #17122e;
+}
+
+/* Latar ilustrasi + scrim hangat supaya menu di kiri selalu terbaca. */
+.title-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(180deg, #1a1836 0%, #6b3372 46%, #ff9d5c 72%, #2a1839 100%);
+}
+
+.title-bg-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 50%;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.title-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(15, 8, 24, 0.82) 0%, rgba(17, 9, 27, 0.52) 30%, rgba(17, 9, 27, 0.1) 56%, rgba(17, 9, 27, 0) 74%),
+    linear-gradient(180deg, rgba(12, 7, 22, 0.42) 0%, rgba(12, 7, 22, 0) 24%, rgba(12, 7, 22, 0) 68%, rgba(12, 7, 22, 0.5) 100%);
+}
+
+.title-sun-glow {
+  position: absolute;
+  left: 51%;
+  top: 56%;
+  width: 46vmax;
+  height: 46vmax;
+  margin: -23vmax 0 0 -23vmax;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 232, 168, 0.5) 0%, rgba(255, 164, 92, 0.22) 38%, rgba(255, 122, 70, 0) 70%);
+  mix-blend-mode: screen;
+  animation: titleSunPulse 7s ease-in-out infinite;
+}
+
+@keyframes titleSunPulse {
+  0%, 100% { opacity: 0.62; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+
+.title-firefly {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fff4b0;
+  box-shadow: 0 0 10px 3px rgba(255, 214, 110, 0.72);
+  opacity: 0;
+  animation: titleFireflyDrift 9s ease-in-out infinite;
+}
+
+.title-firefly-1 { left: 56%; top: 68%; animation-delay: 0s; animation-duration: 8.5s; }
+.title-firefly-2 { left: 72%; top: 74%; animation-delay: 1.6s; animation-duration: 10s; }
+.title-firefly-3 { left: 84%; top: 62%; animation-delay: 3.2s; animation-duration: 9.2s; }
+.title-firefly-4 { left: 64%; top: 84%; animation-delay: 4.6s; animation-duration: 11s; }
+.title-firefly-5 { left: 90%; top: 78%; animation-delay: 2.4s; animation-duration: 8.8s; }
+.title-firefly-6 { left: 48%; top: 76%; animation-delay: 5.8s; animation-duration: 10.4s; }
+
+@keyframes titleFireflyDrift {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.6); }
+  22% { opacity: 0.95; }
+  50% { opacity: 0.4; transform: translate3d(16px, -26px, 0) scale(1.05); }
+  76% { opacity: 0.85; }
+  100% { opacity: 0; transform: translate3d(-10px, -58px, 0) scale(0.7); }
 }
 
 .title-settings-btn {
-  position: absolute;
+  position: fixed;
   top: max(10px, env(safe-area-inset-top));
   right: max(10px, env(safe-area-inset-right));
-  width: 44px;
-  height: 44px;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  background: rgba(41, 24, 10, 0.55);
-  color: #fff;
-  font-size: 20px;
+  border: 1.5px solid rgba(255, 219, 170, 0.5);
+  background: rgba(28, 16, 10, 0.62);
+  color: #ffe9c4;
+  font-size: 19px;
   line-height: 1;
   cursor: pointer;
   z-index: 5;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
   backdrop-filter: blur(2px);
 }
 
@@ -903,44 +946,30 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
 }
 
 .title-stage {
-  width: min(390px, 46%);
-  min-width: 280px;
+  position: relative;
+  z-index: 1;
+  width: min(400px, 46%);
+  min-width: 290px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   align-items: flex-start;
   text-align: left;
-  gap: 14px;
+  gap: 12px;
 }
 
 .title-hero {
-  margin-top: 1vh;
-  padding: 4px 0;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
-}
-
-.title-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  padding: 5px 13px;
-  border-radius: 999px;
-  background: rgba(254, 243, 199, 0.94);
-  color: #9a3412;
-  font-size: 10.5px;
-  font-weight: 900;
-  letter-spacing: 0.14em;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
-  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  gap: 6px;
+  padding: 2px 0;
 }
 
 .title-logo-row {
   display: flex;
   align-items: center;
   gap: 14px;
-  margin-top: 2px;
   /* Logo utuh ala gim cozy: melayang lembut terus-menerus. */
   animation: titleLogoBob 3.2s ease-in-out infinite;
 }
@@ -950,27 +979,8 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
   50% { transform: translateY(-5px) rotate(0.6deg); }
 }
 
-.title-logo-leaf {
-  font-size: clamp(20px, 3vw, 30px);
-  line-height: 1;
-  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.4));
-  user-select: none;
-}
-.title-logo-leaf-l {
-  transform: rotate(-18deg) translateY(6px);
-}
-.title-logo-leaf-r {
-  transform: rotate(14deg) translateY(-4px);
-}
-
-@keyframes titleIconSway {
-  0%, 100% { transform: rotate(-2deg); }
-  50% { transform: rotate(2.5deg); }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .title-logo-row,
-  .title-brand-icon {
+  .title-logo-row {
     animation: none;
   }
 }
@@ -991,78 +1001,42 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
   transform: rotate(-1.5deg);
   transform-origin: left center;
 }
+
 .title-logo-img {
   display: block;
-  width: clamp(235px, 38vw, 410px);
+  width: clamp(220px, 32vw, 360px);
   height: auto;
   user-select: none;
   -webkit-user-drag: none;
-  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.45));
-}
-
-.title-logo-main {
-  font-size: clamp(36px, 6vw, 62px);
-  font-weight: 900;
-  letter-spacing: 0.01em;
-  line-height: 0.98;
-  background: linear-gradient(180deg, #ffffff 0%, #ccfbf1 34%, #5eead4 66%, #14b8a6 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  /* Outline hijau tua tebal ala logo gim cozy (paint-order via stroke teks). */
-  -webkit-text-stroke: 2px #134e4a;
-  paint-order: stroke fill;
-  text-shadow:
-    0 3px 0 rgba(19, 78, 74, 0.9),
-    0 6px 0 rgba(4, 47, 46, 0.85),
-    0 12px 26px rgba(0, 0, 0, 0.55);
-}
-
-.title-logo-sub {
-  position: relative;
-  display: inline-block;
-  margin-left: 6px;
-  padding: 5px 22px 6px;
-  border-radius: 8px;
-  /* Plang kayu seperti logo referensi. */
-  background:
-    radial-gradient(circle at 10px 50%, #44403c 2.2px, transparent 2.8px),
-    radial-gradient(circle at calc(100% - 10px) 50%, #44403c 2.2px, transparent 2.8px),
-    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.05) 0 46px, rgba(0, 0, 0, 0.1) 46px 48px),
-    linear-gradient(180deg, #b07a45 0%, #8a5a2e 55%, #6f4520 100%);
-  color: #fff7e0;
-  font-size: clamp(12px, 1.8vw, 16px);
-  font-weight: 900;
-  letter-spacing: 0.34em;
-  text-indent: 0.34em;
-  text-shadow: 0 2px 0 rgba(43, 24, 4, 0.65);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 226, 170, 0.55),
-    inset 0 -2px 0 rgba(43, 24, 4, 0.4),
-    0 6px 16px rgba(20, 10, 2, 0.5);
-  border: 2px solid #54331a;
+  filter: drop-shadow(0 12px 26px rgba(8, 4, 16, 0.55));
 }
 
 .title-tagline {
-  max-width: 340px;
+  max-width: 360px;
+  margin: 0;
   font-size: 13px;
-  font-weight: 600;
-  color: #fef3c7;
-  line-height: 1.45;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.78);
-  margin: 2px 0 0;
+  font-weight: 700;
+  color: #ffe9c2;
+  line-height: 1.35;
+  text-shadow: 0 2px 10px rgba(8, 4, 16, 0.85);
 }
 
 .title-menu {
   width: 100%;
-  max-width: 340px;
+  max-width: 380px;
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 10px;
-  margin-bottom: 1vh;
-  /* Menu melayang langsung di atas scene 3D (gaya Warung Life) — tanpa kartu panel. */
-  padding: 2px 0;
+  gap: 9px;
+  padding: 13px;
+  border-radius: 22px;
+  /* Kartu menu kaca hangat di atas ilustrasi (bukan melayang di atas scene 3D). */
+  background: linear-gradient(180deg, rgba(45, 25, 12, 0.74) 0%, rgba(24, 13, 8, 0.86) 100%);
+  border: 1.5px solid rgba(255, 214, 153, 0.3);
+  box-shadow:
+    0 18px 42px rgba(6, 4, 14, 0.5),
+    inset 0 1px 0 rgba(255, 228, 184, 0.2);
+  backdrop-filter: blur(10px);
 }
 
 .title-save-pill {
@@ -1101,9 +1075,9 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
 .title-btn-play {
   width: 100%;
   padding: 13px 20px;
-  border-radius: 14px;
-  border: 2px solid #fef3c7;
-  background: linear-gradient(180deg, #fde047 0%, #facc15 55%, #eab308 100%);
+  border-radius: 15px;
+  border: 2px solid #fff3c4;
+  background: linear-gradient(180deg, #ffe066 0%, #facc15 52%, #eaa90a 100%);
   color: #422006;
   font-size: 17px;
   font-weight: 900;
@@ -1115,7 +1089,8 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
   gap: 1px;
   box-shadow:
     0 5px 0 #713f12,
-    0 12px 26px rgba(0, 0, 0, 0.45);
+    0 14px 28px rgba(0, 0, 0, 0.45),
+    inset 0 2px 0 rgba(255, 255, 255, 0.5);
   transition: transform 0.12s ease, filter 0.15s ease;
 }
 
@@ -1165,7 +1140,7 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
   width: 100%;
   padding: 6px 8px;
   border-radius: 12px;
-  background: rgba(28, 25, 23, 0.42);
+  background: rgba(14, 9, 8, 0.42);
   border: 1.5px solid rgba(253, 230, 200, 0.22);
 }
 
@@ -1222,7 +1197,7 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
   font-size: 11.5px;
   font-weight: 800;
   line-height: 1.15;
-  white-space: nowrap;
+  white-space: normal;
   cursor: pointer;
   transition: transform 0.12s ease, filter 0.15s ease;
 }
@@ -1236,9 +1211,9 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
 .title-sub-lbl {
   font-size: 11.5px;
   letter-spacing: 0.1px;
+  line-height: 1.1;
+  text-align: center;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .title-btn-test {
@@ -1678,7 +1653,7 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
 }
 
 .title-version-pill {
-  position: absolute;
+  position: fixed;
   right: max(12px, env(safe-area-inset-right));
   bottom: max(12px, env(safe-area-inset-bottom));
   padding: 5px 14px;
@@ -1691,6 +1666,7 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
   letter-spacing: 0.04em;
   backdrop-filter: blur(6px);
   pointer-events: none;
+  z-index: 2;
 }
 
 body.on-title-screen #hud-topbar,
@@ -1706,115 +1682,126 @@ body.on-title-screen #hud-dock {
     padding: max(12px, env(safe-area-inset-top)) 16px max(12px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
   }
   .title-stage {
-    width: min(320px, 44%);
-    min-width: 245px;
+    width: min(350px, 44%);
+    min-width: 250px;
     gap: 8px;
   }
   .title-hero {
-    margin-top: 0;
-    gap: 5px;
-  }
-  .title-eyebrow {
-    padding: 3px 10px;
-    font-size: 9.5px;
+    gap: 3px;
   }
   .title-logo-img {
-    width: clamp(195px, 34vw, 280px);
-  }
-  .title-logo-main {
-    font-size: clamp(26px, 4.8vw, 38px);
-  }
-  .title-logo-sub {
-    padding: 3px 12px;
-    font-size: 10.5px;
+    width: clamp(150px, 22vw, 210px);
   }
   .title-tagline {
     font-size: 11px;
-    line-height: 1.3;
+    line-height: 1.25;
   }
   .title-menu {
     gap: 7px;
-    margin-bottom: 0;
+    padding: 10px;
+    border-radius: 18px;
   }
   .title-save-pill {
     padding: 4px 10px;
     font-size: 11px;
   }
   .title-btn-play {
-    padding: 11px 16px;
+    padding: 10px 14px;
     font-size: 14.5px;
+    border-radius: 13px;
   }
   .title-btn-test,
   .title-btn-slot,
   .title-btn-reset {
-    padding: 8px 10px;
-    font-size: 12px;
+    padding: 8px 8px;
+    font-size: 11.5px;
+  }
+  .title-difficulty {
+    padding: 4px 6px;
+  }
+  .title-difficulty-chip {
+    padding: 5px 4px;
+    font-size: 11.5px;
   }
 }
 
 @media (max-width: 640px) and (orientation: portrait) {
   body:not(.auto-landscape-rotated) #start-overlay {
-    background: linear-gradient(
-      180deg,
-      rgba(30, 17, 8, 0.74) 0%,
-      rgba(124, 45, 18, 0.14) 42%,
-      rgba(24, 13, 6, 0.86) 100%
-    );
-    padding: max(22px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+    justify-content: center;
+    padding: max(18px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+  }
+  body:not(.auto-landscape-rotated) .title-bg-img {
+    object-position: 80% 50%;
+  }
+  body:not(.auto-landscape-rotated) .title-sun-glow {
+    left: 36%;
+    top: 60%;
+  }
+  body:not(.auto-landscape-rotated) .title-backdrop::after {
+    background:
+      linear-gradient(180deg, rgba(12, 7, 22, 0.5) 0%, rgba(12, 7, 22, 0.04) 26%, rgba(12, 7, 22, 0.28) 58%, rgba(12, 7, 22, 0.8) 100%);
   }
   body:not(.auto-landscape-rotated) .title-stage {
     width: 100%;
+    max-width: 420px;
     min-width: 0;
+    align-items: center;
+    text-align: center;
+  }
+  body:not(.auto-landscape-rotated) .title-hero {
+    align-items: center;
+  }
+  body:not(.auto-landscape-rotated) .title-logo-row {
+    justify-content: center;
+  }
+  body:not(.auto-landscape-rotated) .title-logo,
+  body:not(.auto-landscape-rotated) .title-logo-emblem {
+    transform-origin: center;
+  }
+  body:not(.auto-landscape-rotated) .title-logo-img {
+    width: min(70vw, 330px);
+  }
+  body:not(.auto-landscape-rotated) .title-tagline {
+    text-align: center;
   }
 }
 
 body.auto-landscape-rotated #start-overlay {
-  padding: 12px 18px 12px max(24px, env(safe-area-inset-top));
+  padding: 12px 18px 12px max(22px, env(safe-area-inset-top));
 }
 body.auto-landscape-rotated .title-stage {
-  width: min(310px, 44%);
+  width: min(330px, 44%);
   min-width: 240px;
   gap: 8px;
 }
 body.auto-landscape-rotated .title-hero {
-  margin-top: 0;
-  gap: 4px;
-}
-body.auto-landscape-rotated .title-eyebrow {
-  padding: 3px 10px;
-  font-size: 9px;
+  gap: 3px;
 }
 body.auto-landscape-rotated .title-logo-img {
-  width: 215px;
-}
-body.auto-landscape-rotated .title-logo-main {
-  font-size: 30px;
-}
-body.auto-landscape-rotated .title-logo-sub {
-  padding: 3px 11px;
-  font-size: 10px;
+  width: 180px;
 }
 body.auto-landscape-rotated .title-tagline {
-  font-size: 11px;
-  line-height: 1.3;
+  font-size: 10.5px;
+  line-height: 1.25;
 }
 body.auto-landscape-rotated .title-menu {
   gap: 6px;
-  margin-bottom: 0;
+  padding: 9px;
+  border-radius: 16px;
 }
 body.auto-landscape-rotated .title-save-pill {
   padding: 4px 10px;
   font-size: 10.5px;
 }
 body.auto-landscape-rotated .title-btn-play {
-  padding: 10px 14px;
-  font-size: 14px;
+  padding: 9px 12px;
+  font-size: 13.5px;
 }
 body.auto-landscape-rotated .title-btn-test,
 body.auto-landscape-rotated .title-btn-slot,
 body.auto-landscape-rotated .title-btn-reset {
-  padding: 8px 10px;
-  font-size: 11.5px;
+  padding: 7px 8px;
+  font-size: 11px;
 }
 
 .btn-primary {
@@ -9252,19 +9239,6 @@ body.cutscene-locked .hud-target-info {
   display: none !important;
 }
 
-/* Sleep button locked/dimmed before 21:00 */
-#btn-sleep.sleep-locked {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.12);
-  color: rgba(226, 232, 240, 0.62);
-  box-shadow: none;
-  opacity: 0.72;
-}
-
-
-
-
-
 
 /* ===== PWA update banner ===== */
 #pwa-update-banner {
@@ -11492,7 +11466,7 @@ body.auto-landscape-rotated .icon-menu-btn {
     padding: 6px 11px;
     min-height: var(--touch-min);
   }
-  #btn-cam-menu, #btn-sleep { min-height: var(--touch-min); }
+  #btn-cam-menu { min-height: var(--touch-min); }
   .icon-menu-btn {
     min-width: 38px;
     min-height: 38px;
@@ -11977,6 +11951,18 @@ body.joy-size-large #joystick-knob {
   padding: 6px 8px;
   font-size: calc(10.5px * var(--ui-text-scale));
   text-align: left;
+}
+/* Kolom cari chat dibuat ramping supaya daftar chat tetap terlihat di layar HP kecil. */
+.wa-list .hp-tools {
+  margin: 0;
+}
+.wa-list .hp-tools > input {
+  flex: 0 0 100%;
+  min-height: 30px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: calc(10.5px * var(--ui-text-scale));
+  line-height: 1.2;
 }
 
 

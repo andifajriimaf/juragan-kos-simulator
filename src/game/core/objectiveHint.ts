@@ -119,8 +119,11 @@ export function computeObjectiveHint(input: ObjectiveHintInput): string {
   if (activeChap?.id === 2 && (ensureStoryProgress(state).dailyActivityCount ?? 0) < 1) {
     return 'Panduan Aktivitas Harian: sapu halaman atau traktir kopi ke anak kos (+Rating)!';
   }
+  if ((state.energy ?? 100) <= 0) {
+    return 'Stamina habis — pulang ke Rumah Juragan di seberang jalan & tidur di kasur untuk pulihkan Energi!';
+  }
   if (state.timeOfDay >= 21.5) {
-    return 'Sudah malam — ketuk tombol Tidur di kanan bawah untuk pulihkan Energi & ganti hari!';
+    return 'Sudah malam — pulang ke Rumah Juragan di seberang jalan & tidur di kasur untuk pulihkan Energi & ganti hari!';
   }
   if (activeChap) {
     return `Lv ${activeChap.id} · ${activeChap.objectiveLabel}`;

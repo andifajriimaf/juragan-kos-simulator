@@ -293,6 +293,8 @@ export interface AABB {
   requireGazebo?: boolean;
   requireKolamMewah?: boolean;
   requireNoKolamMewah?: boolean;
+  /** Pot hias di bawah tangga luar: nonaktif begitu Lantai 2 (tangga) dibangun. */
+  requireNoLantai2?: boolean;
   requireLaundry?: boolean;
   requireBasicLaundry?: boolean;
   requireLuxLaundry?: boolean;
@@ -391,6 +393,8 @@ export class KosWorld {
   private tamanLampsGroup = new THREE.Group();
   private kolamMewahGroup = new THREE.Group();
   private oldGardenBench: THREE.Group | null = null;
+  /** Pot hias halaman yang berada di bawah tangga luar; disembunyikan setelah Lantai 2 berdiri. */
+  private yardUnderStairsPot: THREE.Group | null = null;
   private kolamMewahKoi: { mesh: THREE.Group; radius: number; speed: number; phase: number }[] = [];
   private kolamMewahRipples: THREE.Mesh[] = [];
   private readonly tamanFerns: FernSwayRef[] = [];
@@ -2226,13 +2230,12 @@ export class KosWorld {
     );
   }
 
-  /** Fasad Kos Mewah (pilar marmer, LED, planter, pagar gerbang, papan nama) — isinya di `./luxuryFacadeBuilder.ts`. */
+  /** Fasad Kos Mewah (pilar marmer, LED, pagar gerbang, papan nama) — isinya di `./luxuryFacadeBuilder.ts`. */
   private buildLuxuryFacade(steelMat: THREE.Material, marbleMat: THREE.Material, goldMat: THREE.Material, teakMat: THREE.Material, ledStripMat: THREE.Material) {
     const self = this;
     buildLuxuryFacadeGroup(
       {
         scene: this.scene,
-        colliders: this.colliders,
         fasadMewahGroup: this.fasadMewahGroup,
         floor2LuxPillars: this.floor2LuxPillars,
         secondFloorGroup: this.secondFloorGroup,
@@ -2240,7 +2243,6 @@ export class KosWorld {
         get resSignMesh() { return self.resSignMesh; },
         set resSignMesh(v) { self.resSignMesh = v; },
         makeResidenceSignTexture: (name) => this.makeResidenceSignTexture(name),
-        mat: (color, roughness, map, mutable?: boolean) => this.mat(color, roughness, map, mutable),
         addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
           this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
       },
@@ -2386,6 +2388,8 @@ export class KosWorld {
       set gateSignMesh(v) { self.gateSignMesh = v; },
       get oldGardenBench() { return self.oldGardenBench; },
       set oldGardenBench(v) { self.oldGardenBench = v; },
+      get yardUnderStairsPot() { return self.yardUnderStairsPot; },
+      set yardUnderStairsPot(v) { self.yardUnderStairsPot = v; },
       get gateBannerMesh() { return self.gateBannerMesh; },
       set gateBannerMesh(v) { self.gateBannerMesh = v; },
       get gateBannerPlaceholder() { return self.gateBannerPlaceholder; },
@@ -2530,6 +2534,7 @@ export class KosWorld {
         get tamanLampsGroup() { return self.tamanLampsGroup; },
         get kolamMewahGroup() { return self.kolamMewahGroup; },
         get oldGardenBench() { return self.oldGardenBench; },
+        get yardUnderStairsPot() { return self.yardUnderStairsPot; },
         get gateBannerMesh() { return self.gateBannerMesh; },
         get gateBannerPlaceholder() { return self.gateBannerPlaceholder; },
         get upgradeTierEmblem() { return self.upgradeTierEmblem; },

@@ -726,6 +726,8 @@ export interface LeftLotExpansionPlotState {
   /** Jumlah panen siap ambil yang menumpuk di petak (maks 4). */
   readyBatches: number;
   totalHarvested: number;
+  /** Tingkat perluasan lahan ke belakang (1 = dasar, 3 = paling luas) untuk lahan utama. */
+  landLevel?: number;
 }
 
 export type ExpansionBagItemId = LeftLotExpansionPlotId | 'ikan_asap' | 'selai_buah';

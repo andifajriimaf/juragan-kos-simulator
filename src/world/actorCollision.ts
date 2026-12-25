@@ -32,6 +32,7 @@ export function resolveNpcColliderPushout(
     if (c.requireGazebo && !state.yardDecor?.gazebo_taman) continue;
     if (c.requireKolamMewah && !hasKolamMewah) continue;
     if (c.requireNoKolamMewah && hasKolamMewah) continue;
+    if (c.requireNoLantai2 && state.upgrades.lantai_2) continue;
     if (c.requireLaundry && state.sideBusiness !== 'laundry') continue;
     if (c.requireBasicLaundry && (state.sideBusiness !== 'laundry' || state.upgrades.laundry_mewah)) continue;
     if (c.requireLuxLaundry && (state.sideBusiness !== 'laundry' || !state.upgrades.laundry_mewah)) continue;
@@ -197,6 +198,7 @@ export function steerAroundActors(
       if (c.requireGazebo && !state.yardDecor?.gazebo_taman) continue;
       if (c.requireKolamMewah && !hasKolamMewah) continue;
       if (c.requireNoKolamMewah && hasKolamMewah) continue;
+      if (c.requireNoLantai2 && state.upgrades.lantai_2) continue;
       if (c.requireLaundry && state.sideBusiness !== 'laundry') continue;
     if (c.requireBasicLaundry && (state.sideBusiness !== 'laundry' || state.upgrades.laundry_mewah)) continue;
     if (c.requireLuxLaundry && (state.sideBusiness !== 'laundry' || !state.upgrades.laundry_mewah)) continue;

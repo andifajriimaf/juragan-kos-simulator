@@ -48,6 +48,7 @@ export interface LayoutFacadeSyncHost {
   readonly tamanLampsGroup: THREE.Group;
   readonly kolamMewahGroup: THREE.Group;
   readonly oldGardenBench: THREE.Object3D | null;
+  readonly yardUnderStairsPot: THREE.Object3D | null;
   readonly gateBannerMesh: THREE.Object3D | null;
   readonly gateBannerPlaceholder: THREE.Mesh | null;
   readonly upgradeTierEmblem: UpgradeLevelEmblemRefs | null;
@@ -284,6 +285,7 @@ export function syncLayoutFacadeState(host: LayoutFacadeSyncHost, state: GameSta
   // 3D Emosi Bubble Drama Sosial Antar Anak Kos
   host.syncDramaBadge3D(state);
   const hasFloor2 = Boolean(state.upgrades.lantai_2);
+  if (host.yardUnderStairsPot) host.yardUnderStairsPot.visible = !hasFloor2;
   host.secondFloorGroup.visible = hasFloor2;
   host.roofGroup.position.y = hasFloor2 ? 3.18 : 0;
   host.ceilingMesh.position.y = hasFloor2 ? 6.4 : 3.22;
