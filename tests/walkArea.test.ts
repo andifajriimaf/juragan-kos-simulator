@@ -2,11 +2,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildDepartureWaypoints,
+  clampFrontSidewalkZ,
   clampPlayerPosition,
   clampWalkArea,
+  FRONT_SIDEWALK_LANE,
   LAHAN_USAHA_ALLEY,
   WALK_AREA,
 } from '../src/world/walkArea.ts';
+import { EXTERIOR_OWNER_DOOR_POS } from '../src/game/core/ownerRoom.ts';
+
+/** Titik berhenti rute pulang tidur di depan gerbang Rumah Juragan. */
+const OWNER_HOME_STOP = { x: EXTERIOR_OWNER_DOOR_POS.x, z: EXTERIOR_OWNER_DOOR_POS.z - 0.75 };
 
 test('clampWalkArea menjaga target tetap di area jalan & tidak menembus batas luar', () => {
   assert.deepEqual(clampWalkArea(0, 2, false), { x: 0, z: 2 });
@@ -65,31 +71,31 @@ test('terdorong NPC di trotoar melewati roadZ tidak pernah mementalkan X kembali
   });
 });
 
-test('buildDepartureWaypoints: saat tidur dari luar kos langsung tinggalkan trotoar terdekat tanpa balik nembus pagar', () => {
-  // Di trotoar kiri (misal dekat Warung Bu Dewi, x = -12, z = 7.2): langsung jalan ke kiri, tidak balik ke z=3.8!
+test('buildDepartureWaypoints: saat tidur, rute jalan pulang menuju gerbang Rumah Juragan di seberang', () => {
+  // Titik berhenti di depan gerbang Rumah Juragan (masih di dalam batas jalan).
+  assert.ok(OWNER_HOME_STOP.z > WALK_AREA.roadZ);
+  assert.ok(OWNER_HOME_STOP.z <= WALK_AREA.maxZ);
+
+  // Di trotoar kiri (misal dekat Warung Bu Dewi): langsung menyeberang ke depan gerbang rumah.
   const fromLeftSidewalk = buildDepartureWaypoints(-12, 0, 7.2);
-  assert.deepEqual(fromLeftSidewalk, [{ x: -16.5, z: 7.2 }]);
-  assert.ok(fromLeftSidewalk.every((wp) => wp.z >= WALK_AREA.roadZ));
+  assert.deepEqual(fromLeftSidewalk, [OWNER_HOME_STOP]);
 
-  // Di jalan aspal kanan (x = 8, z = 11): melangkah ke garis trotoar terdekat lalu jalan ke kanan
+  // Di jalan aspal kanan: juga langsung menuju depan gerbang rumah.
   const fromRoad = buildDepartureWaypoints(8, 0, 11);
-  assert.deepEqual(fromRoad, [
-    { x: 8, z: 7.2 },
-    { x: 12.5, z: 7.2 },
-  ]);
+  assert.deepEqual(fromRoad, [OWNER_HOME_STOP]);
 
-  // Di dalam halaman kos (x = 2, z = 2.5): tetap keluar lewat gerbang depan
+  // Di dalam halaman kos: tetap keluar lewat gerbang depan lalu menyeberang ke rumah.
   assert.deepEqual(buildDepartureWaypoints(2, 0, 2.5), [
     { x: 0, z: 3.8 },
     { x: 0, z: 7.2 },
-    { x: 4.5, z: 7.2 },
+    OWNER_HOME_STOP,
   ]);
 
-  // Di lantai 2: turun tangga dulu baru lewat gerbang depan
+  // Di lantai 2: turun tangga dulu baru lewat gerbang depan.
   const fromFloor2 = buildDepartureWaypoints(0, 3.2, -1.0);
   assert.equal(fromFloor2.length, 5);
   assert.deepEqual(fromFloor2[0], { x: -6.85, z: -1.6 });
-  assert.deepEqual(fromFloor2[4], { x: 4.5, z: 7.2 });
+  assert.deepEqual(fromFloor2[4], OWNER_HOME_STOP);
 });
 
 test('gang kecil samping kiri kos (LAHAN_USAHA_ALLEY) bisa dilalui mulus menuju Lahan Usaha', () => {
@@ -106,10 +112,25 @@ test('gang kecil samping kiri kos (LAHAN_USAHA_ALLEY) bisa dilalui mulus menuju 
   // Di luar gang (petak tanah dijual x = -15) tetap ditahan di trotoar roadZ
   assert.equal(clampWalkArea(-15.0, 2.0, false).z, WALK_AREA.roadZ);
 
-  // Tidur dari dalam gang kecil (mis. baru pulang dari Lahan Usaha) langsung keluar lurus ke trotoar depan
+  // Tidur dari dalam gang kecil (mis. baru pulang dari Lahan Usaha) keluar ke trotoar lalu ke Rumah Juragan
   const fromAlley = buildDepartureWaypoints(LAHAN_USAHA_ALLEY.centerX, 0, 4.4);
   assert.deepEqual(fromAlley, [
     { x: LAHAN_USAHA_ALLEY.centerX, z: 7.2 },
-    { x: LAHAN_USAHA_ALLEY.centerX - 4.5, z: 7.2 },
+    OWNER_HOME_STOP,
   ]);
+});
+
+test('jalur trotoar depan menjaga NPC di luar pagar lahan & tembok halaman', () => {
+  // Di jalur trotoar normal (depan petak TANAH DIJUAL) posisi dipertahankan.
+  assert.equal(clampFrontSidewalkZ(-15, 6.92), 6.92);
+  // Terdorong ke utara mendekati pagar lahan (z=6.02) -> ditahan di batas utara jalur aman.
+  assert.equal(clampFrontSidewalkZ(-15, 6.02), FRONT_SIDEWALK_LANE.minZ);
+  // Terdorong ke selatan mendekati kanstin jalan -> ditahan di batas selatan jalur aman.
+  assert.equal(clampFrontSidewalkZ(-15, 7.55), FRONT_SIDEWALK_LANE.maxZ);
+  // Celah gerbang depan tetap bebas untuk masuk/keluar halaman.
+  assert.equal(clampFrontSidewalkZ(0.4, 6.3), 6.3);
+  assert.equal(clampFrontSidewalkZ(1.5, 4.9), 4.9);
+  // Di dalam halaman (z < 6) & di jalan aspal (z > 7.8) tidak diubah.
+  assert.equal(clampFrontSidewalkZ(-3, 5.2), 5.2);
+  assert.equal(clampFrontSidewalkZ(-15, 8.4), 8.4);
 });

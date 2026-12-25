@@ -77,7 +77,7 @@ export function performNightGuestInteraction(host: TenantsAndGuestsHost): void {
   host.syncAndSave();
 }
 
-/** Kasur pemain: mulai urutan tidur (ganti hari). */
+/** Kasur: mulai urutan tidur (bila belum di rumah, Juragan jalan pulang dulu ke Rumah Juragan). */
 export function performBedSleepInteraction(host: TenantsAndGuestsHost): void {
   sfx.playClick();
   host.startSleepSequence();

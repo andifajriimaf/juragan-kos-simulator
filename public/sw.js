@@ -1,7 +1,7 @@
 const APP_CACHE = 'juragan-kos-app-v332';
 const MODELS_CACHE = 'juragan-kos-models-v86';
 const STATIC_CACHE = 'juragan-kos-static-v1';
-const CORE_ASSETS = ['./', './index.html', './manifest.json', './koskita-logo.webp?v=1', './apple-touch-icon.png?v=4', './icon-192.png?v=4', './icon-512.png?v=4', './icon-512-maskable.png?v=4'];
+const CORE_ASSETS = ['./', './index.html', './manifest.json', './koskita-logo.webp?v=1', './title-bg.svg?v=1', './apple-touch-icon.png?v=4', './icon-192.png?v=4', './icon-512.png?v=4', './icon-512-maskable.png?v=4'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

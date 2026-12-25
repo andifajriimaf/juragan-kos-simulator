@@ -116,7 +116,21 @@ test('sampah & lampu tetap didahulukan sebelum petunjuk furnitur', () => {
   assert.match(hint(st, { activeTrash: 0 }), /Perbaiki lampu rusak di Kamar 103/);
 });
 
-test('malam hari mengingatkan tombol Tidur', () => {
+test('stamina habis mengingatkan pulang ke Rumah Juragan untuk tidur', () => {
+  const st = base();
+  st.energy = 0;
+  st.trashSpots = st.trashSpots.map((t) => ({ ...t, active: false }));
+  st.rooms = st.rooms.map((r) => ({ ...r, lampBroken: false }));
+  st.prospectiveTenant = null;
+  st.rooms[0].furniture.kipas = true;
+  st.timeOfDay = 10;
+  const text = hint(st, { activeTrash: 0 });
+  assert.match(text, /Stamina habis/);
+  assert.match(text, /Rumah Juragan/);
+  assert.match(text, /tidur di kasur/);
+});
+
+test('malam hari mengingatkan pulang tidur di Rumah Juragan', () => {
   const st = base();
   st.trashSpots = st.trashSpots.map((t) => ({ ...t, active: false }));
   st.rooms = st.rooms.map((r) => ({ ...r, lampBroken: false }));
@@ -129,5 +143,6 @@ test('malam hari mengingatkan tombol Tidur', () => {
     day1Prefix: '',
     activeTrash: 0,
   });
-  assert.match(text, /tombol Tidur/);
+  assert.match(text, /Rumah Juragan/);
+  assert.match(text, /tidur di kasur/);
 });

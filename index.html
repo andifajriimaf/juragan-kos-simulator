@@ -313,7 +313,6 @@
   <nav id="hud-dock" aria-label="Aksi cepat">
     <button id="btn-hud-bag" class="dock-btn dock-bag-btn" type="button" data-bag-state="ok" title="Buka Tas Panen &amp; Ikan" aria-label="Buka Tas Panen dan Ikan"><span class="dock-ico" aria-hidden="true">🎒</span><span id="hud-bag-val">0/10</span></button>
     <button id="btn-cam-menu" class="dock-btn" type="button" aria-expanded="false" aria-controls="camera-panel" title="Kamera &amp; Foto" aria-label="Buka tutup kontrol kamera dan foto"><span class="dock-ico" aria-hidden="true">🎥</span><span>Kamera</span></button>
-    <button id="btn-sleep" class="dock-btn dock-accent" title="Lanjut Hari Berikutnya" aria-label="Tidur, lanjut hari"><span class="dock-ico" aria-hidden="true">🌙</span><span>Tidur</span></button>
   </nav>
 
   <!-- Panel lipat kamera: ganti kamera, mode foto, dan preset jarak -->
@@ -379,6 +378,16 @@
 
   <!-- Start / Game Title Screen Overlay -->
   <div id="start-overlay">
+    <div class="title-backdrop" aria-hidden="true">
+      <img class="title-bg-img" src="./title-bg.svg?v=1" alt="" decoding="async" draggable="false" />
+      <span class="title-sun-glow"></span>
+      <span class="title-firefly title-firefly-1"></span>
+      <span class="title-firefly title-firefly-2"></span>
+      <span class="title-firefly title-firefly-3"></span>
+      <span class="title-firefly title-firefly-4"></span>
+      <span class="title-firefly title-firefly-5"></span>
+      <span class="title-firefly title-firefly-6"></span>
+    </div>
     <button id="btn-title-settings" type="button" class="title-settings-btn" aria-label="Pengaturan" title="Pengaturan">⚙️</button>
     <div class="title-stage">
       <div class="title-hero">
@@ -387,6 +396,7 @@
             <img src="./koskita-logo.webp?v=1" alt="KosKita Simulator" class="title-logo-img" />
           </h1>
         </div>
+        <p class="title-tagline">Bangun, isi, dan kelola kos impianmu sampai jadi kebanggaan RT!</p>
       </div>
 
       <div class="title-menu">
