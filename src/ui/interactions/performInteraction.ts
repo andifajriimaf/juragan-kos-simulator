@@ -302,5 +302,14 @@ export function dispatchWorldInteraction(
       performMarketShopNoticeInteraction(host.plantsPetsAndNpcsHost(), target);
       break;
     }
+    default: {
+      // Guard exhaustive: kind baru wajib ditangani. Runtime fallback tetap no-op.
+      const _exhaustive: never = target.kind;
+      void _exhaustive;
+      if (import.meta.env.DEV) {
+        console.warn('[interact] unhandled kind:', _exhaustive, target.id);
+      }
+      break;
+    }
   }
 }
