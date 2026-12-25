@@ -31,6 +31,8 @@ export interface YardPropsBuilderHost {
   rightFenceMesh: THREE.Mesh | null;
   gateSignMesh: THREE.Mesh | null;
   oldGardenBench: THREE.Group | null;
+  /** Pot hias di bawah tangga luar (disembunyikan setelah Lantai 2 dibangun). */
+  yardUnderStairsPot: THREE.Group | null;
   gateBannerMesh: THREE.Object3D | null;
   gateBannerPlaceholder: THREE.Mesh | null;
   upgradeTierEmblem?: UpgradeLevelEmblemRefs | null;

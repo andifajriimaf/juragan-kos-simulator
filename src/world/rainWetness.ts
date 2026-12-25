@@ -133,7 +133,8 @@ export class RainWetness {
       if (typeof surfaces.roadTile.metalness === 'number') surfaces.roadTile.metalness = 0.03 + w * 0.24;
       surfaces.roadTile.color.setRGB(1 - w * 0.3, 1 - w * 0.27, 1 - w * 0.21);
     }
-    for (const ym of [surfaces.yard, surfaces.yardB]) {
+    for (let i = 0; i < 2; i++) {
+      const ym = i === 0 ? surfaces.yard : surfaces.yardB;
       if (ym) {
         if (typeof ym.roughness === 'number') ym.roughness = 0.72 - w * 0.46;
         if (typeof ym.metalness === 'number') ym.metalness = 0.04 + w * 0.16;

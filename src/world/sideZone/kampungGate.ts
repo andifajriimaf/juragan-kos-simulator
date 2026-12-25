@@ -52,24 +52,34 @@ export interface KampungGateFrameOptions {
   readonly lanterns?: boolean;
 }
 
-const POST_TOP_Y = 3.1;
+const POST_TOP_Y = 4.15;
 const POST_BOTTOM_Y = 0.37;
 const PLINTH_HEIGHT = 0.32;
 const PLINTH_CAP_HEIGHT = 0.055;
 const COLLAR_HEIGHT = 0.09;
-const BEAM_Y = 3.04;
+const BEAM_Y = 4.08;
 const BEAM_HEIGHT = 0.24;
 const BEAM_DEPTH = 0.28;
-const LOWER_BEAM_Y = 2.865;
+const LOWER_BEAM_Y = BEAM_Y - 0.175;
 const LOWER_BEAM_HEIGHT = 0.11;
 const LOWER_BEAM_DEPTH = 0.2;
-const ROOF_Y = 3.3;
+const ROOF_Y = BEAM_Y + 0.26;
 const ROOF_THICKNESS = 0.09;
 const SLOPE_WIDTH = 0.86;
 const SLOPE_OFFSET = 0.36;
 const ROOF_PITCH = 0.3;
-const RIDGE_CAP_Y = 3.44;
+const RIDGE_CAP_Y = ROOF_Y + 0.14;
 const RIDGE_CAP_RADIUS = 0.075;
+/** Tinggi siku penopang kayu di bawah balok utama (meter). */
+const BRACE_RISE = 0.32;
+/** Titik bawah siku penopang: naik BRACE_RISE sampai menempel di bawah balok utama. */
+const BRACE_BOTTOM_Y = BEAM_Y - BEAM_HEIGHT / 2 - BRACE_RISE;
+/** Tiang raja pendek di ujung balok, tepat di bawah bidang atap. */
+const KING_POST_Y = ROOF_Y - 0.03;
+/** Lengan lentera gantung di sisi luar tiang, sedikit di bawah balok utama. */
+const LANTERN_ARM_Y = BEAM_Y - 0.18;
+/** Tinggi papan nama bawaan bila pemanggil tidak menentukan `sign.y`. */
+const DEFAULT_SIGN_Y = 3.15;
 /** Jarak antar genteng bergaris 3D & antar kaso di bawah atap (meter). */
 const RIB_SPACING = 0.31;
 const RAFTER_SPACING = 0.62;
@@ -262,11 +272,9 @@ export function buildKampungGateFrame(opts: KampungGateFrameOptions): THREE.Grou
   );
 
   const braceRun = Math.min(0.5, Math.max(0.28, span * 0.085));
-  const braceRise = 0.32;
-  const braceLen = Math.hypot(braceRun, braceRise);
-  const braceAngle = Math.atan2(braceRise, braceRun);
+  const braceLen = Math.hypot(braceRun, BRACE_RISE);
+  const braceAngle = Math.atan2(BRACE_RISE, braceRun);
   const braceInsetX = span / 2 - postSize / 2;
-  const braceBottomY = 2.6;
   const braceGeo = new THREE.BoxGeometry(braceLen, 0.09, 0.14);
   addInstanced(
     root,
@@ -275,10 +283,10 @@ export function buildKampungGateFrame(opts: KampungGateFrameOptions): THREE.Grou
     2,
     (d, i) => {
       if (i === 0) {
-        d.position.set(-braceInsetX + braceRun / 2, braceBottomY + braceRise / 2, 0);
+        d.position.set(-braceInsetX + braceRun / 2, BRACE_BOTTOM_Y + BRACE_RISE / 2, 0);
         d.rotation.z = braceAngle;
       } else {
-        d.position.set(braceInsetX - braceRun / 2, braceBottomY + braceRise / 2, 0);
+        d.position.set(braceInsetX - braceRun / 2, BRACE_BOTTOM_Y + BRACE_RISE / 2, 0);
         d.rotation.z = -braceAngle;
       }
     },
@@ -364,7 +372,7 @@ export function buildKampungGateFrame(opts: KampungGateFrameOptions): THREE.Grou
     darkWood,
     2,
     (d, i) => {
-      d.position.set((i === 0 ? -1 : 1) * (beamLength / 2 - 0.14), 3.27, 0);
+      d.position.set((i === 0 ? -1 : 1) * (beamLength / 2 - 0.14), KING_POST_Y, 0);
     },
     true,
     true
@@ -390,7 +398,7 @@ export function buildKampungGateFrame(opts: KampungGateFrameOptions): THREE.Grou
   // 9. Bingkai papan nama + dua gantungan kayu ke balok bawah (papan milik pemanggil).
   if (opts.sign) {
     const sign = opts.sign;
-    const sy = sign.y ?? 2.35;
+    const sy = sign.y ?? DEFAULT_SIGN_Y;
     const sz = sign.z ?? 0.15;
     const outerW = sign.width + 0.17;
     const outerH = sign.height + 0.17;
@@ -427,7 +435,7 @@ export function buildKampungGateFrame(opts: KampungGateFrameOptions): THREE.Grou
   // 10. Lentera gantung di sisi luar tiang (lengan logam, sungkup, & bola lampu hangat).
   if (opts.lanterns !== false) {
     const postOuterFace = span / 2 + postSize / 2;
-    const armY = 2.86;
+    const armY = LANTERN_ARM_Y;
     const lampX = postOuterFace + 0.13;
 
     const armGeo = new THREE.BoxGeometry(0.18, 0.035, 0.035);

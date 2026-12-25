@@ -17,12 +17,14 @@ export function resolvePlayerCollisions(
 ): boolean {
   // Sleek circle-vs-AABB depenetration (2 passes) so Juragan glides smoothly around furniture & corners and NEVER gets stuck!
   const r = Math.min(radius, 0.25);
+  const rSq = r * r;
   const playerFloor: 1 | 2 = pos.y > 1.8 ? 2 : 1;
+  const hasKolamMewah = Boolean(state.upgrades.kolam_mewah && state.upgrades.lahan_baru);
   let hadCollision = false;
 
   for (let pass = 0; pass < 2; pass++) {
-    for (const c of colliders) {
-      const hasKolamMewah = Boolean(state.upgrades.kolam_mewah && state.upgrades.lahan_baru);
+    for (let ci = 0; ci < colliders.length; ci++) {
+      const c = colliders[ci];
       if (c.requireNoBlockB && state.upgrades.lahan_baru) continue;
       if (c.requireBlockB && !state.upgrades.lahan_baru) continue;
       if (c.requireLift && (!state.upgrades.lahan_baru || !state.upgrades.lantai_2 || !state.upgrades.lift)) continue;
@@ -31,6 +33,7 @@ export function resolvePlayerCollisions(
       if (c.requireGazebo && !state.yardDecor?.gazebo_taman) continue;
       if (c.requireKolamMewah && !hasKolamMewah) continue;
       if (c.requireNoKolamMewah && hasKolamMewah) continue;
+      if (c.requireNoLantai2 && state.upgrades.lantai_2) continue;
       if (c.requireLaundry && (!state.upgrades.lahan_baru || state.sideBusiness !== 'laundry')) continue;
       if (c.requireBasicLaundry && (!state.upgrades.lahan_baru || state.sideBusiness !== 'laundry' || state.upgrades.laundry_mewah)) continue;
       if (c.requireLuxLaundry && (!state.upgrades.lahan_baru || state.sideBusiness !== 'laundry' || !state.upgrades.laundry_mewah)) continue;
@@ -40,7 +43,16 @@ export function resolvePlayerCollisions(
       if (c.bathDoorRoomIndex !== undefined && state.rooms[c.bathDoorRoomIndex]?.bathDoorOpen) continue;
       if (c.furnitureRoomIndex !== undefined && c.furnitureTypes) {
         const room = state.rooms[c.furnitureRoomIndex];
-        if (!room || !c.furnitureTypes.some((ft) => room.furniture[ft])) continue;
+        if (!room) continue;
+        let hasFurniture = false;
+        const types = c.furnitureTypes;
+        for (let fi = 0; fi < types.length; fi++) {
+          if (room.furniture[types[fi]]) {
+            hasFurniture = true;
+            break;
+          }
+        }
+        if (!hasFurniture) continue;
       }
 
       const px = pos.x;
@@ -51,7 +63,7 @@ export function resolvePlayerCollisions(
       const dz = pz - closestZ;
       const distSq = dx * dx + dz * dz;
 
-      if (distSq < r * r) {
+      if (distSq < rSq) {
         hadCollision = true;
         if (distSq > 1e-8) {
           const dist = Math.sqrt(distSq);

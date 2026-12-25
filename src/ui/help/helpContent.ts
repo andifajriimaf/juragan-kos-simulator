@@ -99,7 +99,7 @@ export function renderHelpModalHtml(active: HelpTab): string {
           <div class="guide-card">
             <div class="guide-ico">🔧</div>
             <div class="guide-title">Jaga Fasilitas &amp; Energi</div>
-            <div class="guide-desc">Restart router WiFi bila merah, tangani keluhan cepat, &amp; pulihkan <b>Energi ⚡</b> dengan ngopi (☕) atau duduk di taman.</div>
+            <div class="guide-desc">Restart router WiFi bila merah, tangani keluhan cepat, &amp; pulihkan <b>Energi ⚡</b> dengan ngopi (☕) atau duduk di taman. Saat malam atau stamina habis, pulang ke <b>Rumah Juragan</b> di seberang jalan &amp; tidur di kasur.</div>
           </div>
         </div>
       `;

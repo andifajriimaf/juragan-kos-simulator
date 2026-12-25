@@ -5,6 +5,7 @@ import { computeSideDetour, findFreeBenchSeat, getYardBenchSeats, isBenchSeatTak
 import { LAUNDRY_LOT } from './laundryBounds.ts';
 import { getSkybridgeJunctionWaypoint, getStairwayUpWaypoints, isInStairwayCorridor } from './tenantWaypoints.ts';
 import { isReducedMotionActive } from '../ui/settings/motionPref.ts';
+import { clampFrontSidewalkZ, FRONT_SIDEWALK_LANE } from './walkArea.ts';
 
 export interface TenantRoamState {
   mode: 'hangout' | 'walking_to_room' | 'in_room_brief' | 'walking_out_gate' | 'away_outside' | 'returning_yard';
@@ -102,6 +103,10 @@ export function updateTenantRoamStep(
     updateRoamWalking(host, rv, idx, rState, state, dt, rig, roam, pos);
   }
 
+  // Penghuni yang berjalan di trotoar depan tetap di jalurnya — tidak menembus pagar lahan.
+  if (pos.y < 1.2) {
+    pos.z = clampFrontSidewalkZ(pos.x, pos.z);
+  }
   // Keep ground-floor tenant feet flush on top of sidewalk (0.13), veranda tiles (0.145), and room floor (0.16)
   if (pos.y < 1.2 && roam.mode !== 'away_outside') {
     if (pos.z >= 6.02 && pos.y < 0.13) {
@@ -386,9 +391,16 @@ function moveRoamTowardWaypoint(host: TenantRoamHost, rv: TenantRoamRoomVisual, 
           const nearLiftShaft =
             host.elevatorGroup.visible && Math.abs(pos.x - 7.25) < 1.15 && (pos.z < -2.35 || wp.z < -2.35);
           const onStairsOrBalcony = isInStairwayCorridor(pos.x, pos.y, pos.z, wp.x, wp.y, wp.z) || nearLiftShaft;
-          const { dirX, dirZ } = onStairsOrBalcony
-            ? { dirX: dx / horiz, dirZ: dz / horiz }
-            : host.steerAroundActors(rig.group, pos, dx, dz, state, Boolean(roam.benchSeat));
+          let dirX: number;
+          let dirZ: number;
+          if (onStairsOrBalcony) {
+            dirX = dx / horiz;
+            dirZ = dz / horiz;
+          } else {
+            const steered = host.steerAroundActors(rig.group, pos, dx, dz, state, Boolean(roam.benchSeat));
+            dirX = steered.dirX;
+            dirZ = steered.dirZ;
+          }
           const horizStep = (horiz / dist3) * step;
           pos.x += dirX * horizStep;
           pos.z += dirZ * horizStep;
@@ -398,9 +410,14 @@ function moveRoamTowardWaypoint(host: TenantRoamHost, rv: TenantRoamRoomVisual, 
           }
           if (!onStairsOrBalcony) {
             host.resolveNpcColliderPushout(pos, state, Boolean(roam.benchSeat));
+            pos.z = clampFrontSidewalkZ(pos.x, pos.z);
           }
           const moved = Math.hypot(pos.x - prevX, pos.z - prevZ);
           const newDist3 = Math.hypot(wp.x - pos.x, wp.y - pos.y, wp.z - pos.z);
+          const onFrontSidewalk =
+            Math.abs(pos.x) > FRONT_SIDEWALK_LANE.gateHalfWidthX &&
+            pos.z >= FRONT_SIDEWALK_LANE.minZ &&
+            wp.z >= FRONT_SIDEWALK_LANE.minZ;
           if (roam.bestDist === undefined || newDist3 < roam.bestDist - 0.06) {
             roam.bestDist = newDist3;
             roam.stuckSec = 0;
@@ -422,6 +439,10 @@ function moveRoamTowardWaypoint(host: TenantRoamHost, rv: TenantRoamRoomVisual, 
                 roam.timer = 30 + Math.random() * 18;
                 rig.setWalking(false);
                 rig.setSitting(false);
+                return;
+              }
+              if (onFrontSidewalk) {
+                // Sedang di trotoar: jangan lompat ke waypoint halaman/lahan, lanjutkan saja di jalur trotoar.
                 return;
               }
               if (roam.wpIdx < roam.waypoints.length - 1) {
@@ -446,9 +467,19 @@ function moveRoamTowardWaypoint(host: TenantRoamHost, rv: TenantRoamRoomVisual, 
                   ? 1
                   : -1;
               host.npcAvoidTurn.set(rig.group, { sign: turnSign, expiresAt: performance.now() + 1800 });
-              if (roam.stuckCount >= 3 && roam.wpIdx < roam.waypoints.length - 1) {
+              if (!onFrontSidewalk && roam.stuckCount >= 3 && roam.wpIdx < roam.waypoints.length - 1) {
                 roam.wpIdx += 1;
                 roam.stuckCount = 0;
+              } else if (onFrontSidewalk) {
+                // Detour tetap di jalur trotoar: pindah lajur & maju searah tujuan, bukan ke tengah halaman.
+                const aheadDir = dx >= 0 ? 1 : -1;
+                const laneZ = pos.z > 6.95 ? 6.55 : 7.3;
+                const detour = { x: pos.x + aheadDir * 1.4, y: pos.y, z: laneZ };
+                if (roam.waypoints.length >= 10) {
+                  roam.waypoints[roam.wpIdx] = detour;
+                } else {
+                  roam.waypoints.splice(roam.wpIdx, 0, detour);
+                }
               } else if (pos.y < 1.8 && pos.z < -0.6 && pos.x > 3.6 && pos.x < 9.2) {
                 roam.waypoints.splice(roam.wpIdx, 0, { x: pos.x < 6.5 ? 2.8 : 11.4, y: 0.0, z: 0.65 });
               } else if (host.kolamMewahGroup.visible && pos.y < 1.8 && pos.x > 3.9 && pos.x < 11.0 && pos.z > -0.7 && pos.z < 4.0) {

@@ -19,11 +19,11 @@ export function resolveNpcColliderPushout(
 ): void {
   if (pos.y > 1.8) return; // Ground-floor yard & veranda props only (never blocks stairs/balcony)
   const r = 0.34;
+  const hasKolamMewah = Boolean(state.upgrades.kolam_mewah && state.upgrades.lahan_baru);
   for (let i = 0; i < colliders.length; i++) {
     const c = colliders[i];
     if (c.floor === 2) continue;
     if (c.maxZ < -2.75) continue; // Keep room interiors & doorways unobstructed for tenant pathing
-    const hasKolamMewah = Boolean(state.upgrades.kolam_mewah && state.upgrades.lahan_baru);
     if (c.requireNoBlockB && state.upgrades.lahan_baru) continue;
     if (c.requireBlockB && !state.upgrades.lahan_baru) continue;
     if (c.requireLift && (!state.upgrades.lahan_baru || !state.upgrades.lantai_2 || !state.upgrades.lift)) continue;
@@ -32,6 +32,7 @@ export function resolveNpcColliderPushout(
     if (c.requireGazebo && !state.yardDecor?.gazebo_taman) continue;
     if (c.requireKolamMewah && !hasKolamMewah) continue;
     if (c.requireNoKolamMewah && hasKolamMewah) continue;
+    if (c.requireNoLantai2 && state.upgrades.lantai_2) continue;
     if (c.requireLaundry && state.sideBusiness !== 'laundry') continue;
     if (c.requireBasicLaundry && (state.sideBusiness !== 'laundry' || state.upgrades.laundry_mewah)) continue;
     if (c.requireLuxLaundry && (state.sideBusiness !== 'laundry' || !state.upgrades.laundry_mewah)) continue;
@@ -75,6 +76,7 @@ export function resolvePlayerActorCollisions(
   const py = playerPos.y;
   const pz = playerPos.z;
   const minDist = 0.62;
+  const minDistSq = minDist * minDist;
   let nx = px;
   let nz = pz;
   for (let i = 1; i < actorPositions.length; i++) {
@@ -82,9 +84,10 @@ export function resolvePlayerActorCollisions(
     if (Math.abs(a.y - py) > 1.2) continue;
     const dx = nx - a.x;
     const dz = nz - a.z;
-    const d = Math.hypot(dx, dz);
-    if (d < minDist) {
-      if (d > 0.001) {
+    const dSq = dx * dx + dz * dz;
+    if (dSq < minDistSq) {
+      if (dSq > 1e-6) {
+        const d = Math.sqrt(dSq);
         const push = minDist - d;
         nx += (dx / d) * push;
         nz += (dz / d) * push;
@@ -125,22 +128,36 @@ export interface SteerOptions {
   playerObj?: THREE.Object3D;
 }
 
+export interface SteerResult {
+  dirX: number;
+  dirZ: number;
+}
+
+function setSteerResult(out: SteerResult | undefined, dirX: number, dirZ: number): SteerResult {
+  if (!out) return { dirX, dirZ };
+  out.dirX = dirX;
+  out.dirZ = dirZ;
+  return out;
+}
+
 /** Steer an NPC around actors, static props and the koi pond, returning a normalized direction. */
 export function steerAroundActors(
   selfObj: THREE.Object3D,
   pos: THREE.Vector3,
   goalDx: number,
   goalDz: number,
-  opts: SteerOptions
-): { dirX: number; dirZ: number } {
+  opts: SteerOptions,
+  out?: SteerResult
+): SteerResult {
   const { actorPositions, colliders, koiPondVisible, npcAvoidTurn, state, skipBench = false, playerObj } = opts;
   const len = Math.hypot(goalDx, goalDz);
-  if (len < 0.001) return { dirX: 0, dirZ: 0 };
+  if (len < 0.001) return setSteerResult(out, 0, 0);
   const fx = goalDx / len;
   const fz = goalDz / len;
   let steerX = 0;
   let steerZ = 0;
-  for (const a of actorPositions) {
+  for (let i = 0; i < actorPositions.length; i++) {
+    const a = actorPositions[i];
     if (a.obj === selfObj) continue;
     if (playerObj && a.obj === playerObj) continue;
     if (skipBench) continue; // Approaching a reserved bench seat: never bounce off seated neighbors!
@@ -169,10 +186,10 @@ export function steerAroundActors(
   if (state && pos.y < 1.8) {
     const lookX = pos.x + fx * 0.85;
     const lookZ = pos.z + fz * 0.85;
+    const hasKolamMewah = Boolean(state.upgrades.kolam_mewah && state.upgrades.lahan_baru);
     for (let i = 0; i < colliders.length; i++) {
       const c = colliders[i];
       if (c.floor === 2 || c.maxZ < -2.75) continue;
-      const hasKolamMewah = Boolean(state.upgrades.kolam_mewah && state.upgrades.lahan_baru);
       if (c.requireNoBlockB && state.upgrades.lahan_baru) continue;
       if (c.requireBlockB && !state.upgrades.lahan_baru) continue;
       if (c.requireLift && (!state.upgrades.lahan_baru || !state.upgrades.lantai_2 || !state.upgrades.lift)) continue;
@@ -181,6 +198,7 @@ export function steerAroundActors(
       if (c.requireGazebo && !state.yardDecor?.gazebo_taman) continue;
       if (c.requireKolamMewah && !hasKolamMewah) continue;
       if (c.requireNoKolamMewah && hasKolamMewah) continue;
+      if (c.requireNoLantai2 && state.upgrades.lantai_2) continue;
       if (c.requireLaundry && state.sideBusiness !== 'laundry') continue;
     if (c.requireBasicLaundry && (state.sideBusiness !== 'laundry' || state.upgrades.laundry_mewah)) continue;
     if (c.requireLuxLaundry && (state.sideBusiness !== 'laundry' || !state.upgrades.laundry_mewah)) continue;
@@ -216,7 +234,12 @@ export function steerAroundActors(
         const lockedSign = prevTurn && prevTurn.expiresAt > nowMs ? prevTurn.sign : undefined;
         const turnSign = chooseObstacleTurnSign(dot1, dot2, sideBias, lockedSign);
         // Lock turn direction for 1.4s so the NPC commits to curving cleanly around the obstacle (never left-right shuffling!)
-        npcAvoidTurn.set(selfObj, { sign: turnSign, expiresAt: nowMs + 1400 });
+        if (prevTurn) {
+          prevTurn.sign = turnSign;
+          prevTurn.expiresAt = nowMs + 1400;
+        } else {
+          npcAvoidTurn.set(selfObj, { sign: turnSign, expiresAt: nowMs + 1400 });
+        }
         const tanX = turnSign === 1 ? t1x : t2x;
         const tanZ = turnSign === 1 ? t1z : t2z;
         if (cd < 0.56 && movingAway < 0.15) {
@@ -224,7 +247,7 @@ export function steerAroundActors(
           const outX = tanX * 0.88 + nx * 0.47;
           const outZ = tanZ * 0.88 + nz * 0.47;
           const oLen = Math.hypot(outX, outZ) || 1;
-          return { dirX: outX / oLen, dirZ: outZ / oLen };
+          return setSteerResult(out, outX / oLen, outZ / oLen);
         }
         const urgency = cd < 0.64 ? 3.2 : 2.0;
         steerX += tanX * urgency + nx * (cd < 0.58 ? 1.35 : 0.5);
@@ -261,6 +284,6 @@ export function steerAroundActors(
   const rx = fx + steerX;
   const rz = fz + steerZ;
   const rLen = Math.hypot(rx, rz);
-  if (rLen < 0.001) return { dirX: fx, dirZ: fz };
-  return { dirX: rx / rLen, dirZ: rz / rLen };
+  if (rLen < 0.001) return setSteerResult(out, fx, fz);
+  return setSteerResult(out, rx / rLen, rz / rLen);
 }

@@ -7,10 +7,12 @@ import * as THREE from 'three';
 import type { AABB } from '../KosWorld';
 import { makeCanvasTexture, tagInteractable } from '../kosUtils';
 import { disposeObject3D } from '../disposeObject';
+import { FishingActionAnimator } from './fishingActionAnimator';
+import type { FishingAnimPhase } from './fishingActionAnimator';
+
+export type { FishingAnimPhase };
 
 export type LakeWeatherMode = 'sunny' | 'rain' | 'snow';
-
-export type FishingAnimPhase = 'idle' | 'casting' | 'waiting' | 'bite' | 'reeling' | 'caught';
 
 // Batas badan danau luas yang mengalir penuh sampai pojok timur & utara lahan:
 // Tepi barat (seberang kebun): X ≈ 5.35, tepi selatan (sebelah utara gang kampung): Z ≈ 3.75,
@@ -42,26 +44,9 @@ export class FishingPondBuilder {
   private readonly dockPlankMat: THREE.MeshStandardMaterial;
   private readonly dockSnowGroup: THREE.Group;
   private readonly iceHoleGroup: THREE.Group;
-  private readonly idleRodMesh: THREE.Mesh;
   private readonly bobber: THREE.Mesh;
   private readonly rippleRing: THREE.Mesh;
-
-  // Elemen animasi 3D ala Roblox Fish It (seluruhnya pre-allocated, nol alokasi di update())
-  private readonly activeRodGroup: THREE.Group;
-  private readonly rodTipPivot: THREE.Group;
-  private readonly rodTipAnchor: THREE.Object3D;
-  private readonly fishingLine: THREE.Line;
-  private readonly linePositions: Float32Array;
-  private readonly linePosAttr: THREE.BufferAttribute;
-  private readonly biteSignTex: THREE.CanvasTexture;
-  private readonly biteSignSprite: THREE.Sprite;
-  private readonly splashDrops: THREE.Mesh[] = [];
-  private readonly caughtFishGroup: THREE.Group;
-  private readonly caughtFishBodyMat: THREE.MeshStandardMaterial;
-  private readonly sparkleGroup: THREE.Group;
-  private readonly sparkleMat: THREE.MeshBasicMaterial;
-  private readonly sparkles: THREE.Mesh[] = [];
-  private readonly scratchTip = new THREE.Vector3();
+  private readonly fishingAnim: FishingActionAnimator;
 
   // Siluet ikan kecil bawah air & capung tepi alang-alang (pre-allocated, 0 castShadow, nol alokasi di update())
   private readonly ambientFishGroup: THREE.Group;
@@ -78,9 +63,6 @@ export class FishingPondBuilder {
   private isRaining = false;
   private rainWetness = 0;
   private animPhase: FishingAnimPhase = 'idle';
-  private animTimer = 0;
-  private reelTension = 0.5;
-  private splashTimer = 0;
 
   constructor() {
     this.group.name = 'left_lot_fishing_lake';
@@ -413,20 +395,12 @@ export class FishingPondBuilder {
     lantern.position.set(0.95, 1.09, -0.84);
     dockGroup.add(lantern);
 
-    // Ember kayu + joran bambu sandar di ujung dermaga menghadap danau
+    // Ember kayu di ujung dermaga menghadap danau (joran dipegang pemain saat memancing)
     const bucketMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.8 });
     const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.28, 8), bucketMat);
     bucket.position.set(0.62, 0.45, -0.52);
     bucket.castShadow = true;
     dockGroup.add(bucket);
-
-    const rodMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.72 });
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.032, 1.9, 6), rodMat);
-    rod.position.set(1.12, 0.95, 0.58);
-    rod.rotation.z = -0.68;
-    rod.castShadow = true;
-    dockGroup.add(rod);
-    this.idleRodMesh = rod;
 
     // Lapisan salju halus di pagar dermaga saat musim salju (terpisah +0.055 di atas balok -> nol z-fighting)
     this.dockSnowGroup = new THREE.Group();
@@ -475,137 +449,9 @@ export class FishingPondBuilder {
     this.rippleRing.position.set(7.75, 0.105, -1.62);
     this.group.add(this.rippleRing);
 
-    // 8b. Animasi 3D Mancing ala Fish It (pre-allocated & tersembunyi saat idle)
-    this.activeRodGroup = new THREE.Group();
-    this.activeRodGroup.position.set(6.48, 0.92, -1.96);
-    this.activeRodGroup.visible = false;
-
-    const handleMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 });
-    const activeRodMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.5 });
-    const reelMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.5, roughness: 0.3 });
-
-    const rodHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.038, 0.42, 7), handleMat);
-    rodHandle.position.set(0, 0.15, 0);
-    this.activeRodGroup.add(rodHandle);
-
-    const rodReel = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.07, 8), reelMat);
-    rodReel.rotation.x = Math.PI / 2;
-    rodReel.position.set(0.06, 0.24, 0.05);
-    this.activeRodGroup.add(rodReel);
-
-    const rodLower = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.032, 1.15, 6), activeRodMat);
-    rodLower.position.set(0, 0.88, 0);
-    rodLower.castShadow = true;
-    this.activeRodGroup.add(rodLower);
-
-    this.rodTipPivot = new THREE.Group();
-    this.rodTipPivot.position.set(0, 1.44, 0);
-    const rodUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.022, 0.95, 6), activeRodMat);
-    rodUpper.position.set(0, 0.46, 0);
-    this.rodTipPivot.add(rodUpper);
-
-    this.rodTipAnchor = new THREE.Object3D();
-    this.rodTipAnchor.position.set(0, 0.94, 0);
-    this.rodTipPivot.add(this.rodTipAnchor);
-    this.activeRodGroup.add(this.rodTipPivot);
-    this.group.add(this.activeRodGroup);
-
-    // Tali pancing 2 titik (buffer pre-allocated, dimutasi in-place di update())
-    this.linePositions = new Float32Array(6);
-    this.linePosAttr = new THREE.BufferAttribute(this.linePositions, 3);
-    const lineGeo = new THREE.BufferGeometry();
-    lineGeo.setAttribute('position', this.linePosAttr);
-    const lineMat = new THREE.LineBasicMaterial({
-      color: 0xe2e8f0,
-      transparent: true,
-      opacity: 0.88,
-    });
-    this.fishingLine = new THREE.Line(lineGeo, lineMat);
-    this.fishingLine.frustumCulled = false;
-    this.fishingLine.visible = false;
-    this.group.add(this.fishingLine);
-
-    // Tanda seru "!" di atas pelampung saat ikan menyambar
-    this.biteSignTex = makeCanvasTexture(128, 128, (ctx, w, h) => {
-      ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = '#facc15';
-      ctx.strokeStyle = '#991b1b';
-      ctx.lineWidth = 8;
-      ctx.beginPath();
-      ctx.arc(w / 2, h / 2, 50, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#991b1b';
-      ctx.font = 'bold 74px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('!', w / 2, h / 2 + 4);
-    });
-    const biteSignMat = new THREE.SpriteMaterial({
-      map: this.biteSignTex,
-      transparent: true,
-      depthTest: false,
-    });
-    this.biteSignSprite = new THREE.Sprite(biteSignMat);
-    this.biteSignSprite.scale.set(0.52, 0.52, 1);
-    this.biteSignSprite.visible = false;
-    this.group.add(this.biteSignSprite);
-
-    // 8 butir cipratan air ringan (pre-allocated, nol alokasi di update())
-    const dropGeo = new THREE.SphereGeometry(0.042, 6, 6);
-    const dropMat = new THREE.MeshBasicMaterial({
-      color: 0xe0f2fe,
-      transparent: true,
-      opacity: 0.82,
-    });
-    for (let i = 0; i < 8; i++) {
-      const drop = new THREE.Mesh(dropGeo, dropMat);
-      drop.visible = false;
-      this.group.add(drop);
-      this.splashDrops.push(drop);
-    }
-
-    // Mesh ikan 3D ringan untuk animasi melompat keluar dari air saat tertangkap
-    this.caughtFishGroup = new THREE.Group();
-    this.caughtFishGroup.visible = false;
-    this.caughtFishBodyMat = new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
-      roughness: 0.3,
-      metalness: 0.18,
-    });
-    const fishBody = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), this.caughtFishBodyMat);
-    fishBody.scale.set(1.65, 0.92, 0.58);
-    this.caughtFishGroup.add(fishBody);
-
-    const fishTail = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.24, 6), this.caughtFishBodyMat);
-    fishTail.rotation.z = -Math.PI / 2;
-    fishTail.position.set(-0.28, 0, 0);
-    this.caughtFishGroup.add(fishTail);
-
-    const fishFin = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.14, 5), this.caughtFishBodyMat);
-    fishFin.position.set(0.02, 0.15, 0);
-    this.caughtFishGroup.add(fishFin);
-
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
-    const eyeGeo = new THREE.SphereGeometry(0.026, 6, 6);
-    const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
-    eyeL.position.set(0.17, 0.04, 0.075);
-    const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
-    eyeR.position.set(0.17, 0.04, -0.075);
-    this.caughtFishGroup.add(eyeL, eyeR);
-    this.group.add(this.caughtFishGroup);
-
-    // 6 kilau rarity ringan mengorbit ikan yang melompat
-    this.sparkleGroup = new THREE.Group();
-    this.sparkleGroup.visible = false;
-    this.sparkleMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
-    const sparkleGeo = new THREE.OctahedronGeometry(0.06, 0);
-    for (let i = 0; i < 6; i++) {
-      const sp = new THREE.Mesh(sparkleGeo, this.sparkleMat);
-      this.sparkleGroup.add(sp);
-      this.sparkles.push(sp);
-    }
-    this.group.add(this.sparkleGroup);
+    // 8b. Animator 3D aksi memancing (joran lentur, tali melengkung, pelampung, & ikan melompat)
+    this.fishingAnim = new FishingActionAnimator();
+    this.group.add(this.fishingAnim.group);
 
     // 8c. 3 siluet ikan kecil berputar pelan di bawah permukaan air danau (Y = +0.045, 0 castShadow)
     // renderOrder = -1 memastikan siluet digambar sebelum waterMesh (renderOrder = 0, depthWrite = true)
@@ -767,50 +613,33 @@ export class FishingPondBuilder {
     return this.dragonfliesGroup.visible;
   }
 
-  /** Atur fase animasi mancing 3D ala Fish It (nol alokasi). */
+  /** Posisikan joran mengikuti tangan pemancing di dermaga (nol alokasi). */
+  public setAnglerPose(x: number, y: number, z: number, yaw: number): void {
+    this.fishingAnim.setAnglerPose(x, y, z, yaw);
+  }
+
+  /** Atur fase animasi mancing 3D di dermaga/lubang es (nol alokasi). */
   public setFishingAnimState(
     phase: FishingAnimPhase,
     rarityColorHex?: number,
     reelTension?: number
   ): void {
-    if (this.animPhase !== phase) {
-      this.animPhase = phase;
-      this.animTimer = 0;
-      if (phase === 'casting' || phase === 'bite') {
-        this.splashTimer = 0.55;
-      }
-    }
-    if (typeof rarityColorHex === 'number') {
-      this.caughtFishBodyMat.color.setHex(rarityColorHex);
-      this.sparkleMat.color.setHex(rarityColorHex);
-    }
-    if (typeof reelTension === 'number' && Number.isFinite(reelTension)) {
-      this.reelTension = Math.max(0, Math.min(1, reelTension));
-    }
-
+    this.animPhase = phase;
     const isActive = phase !== 'idle';
-    this.idleRodMesh.visible = !isActive;
-    this.activeRodGroup.visible = isActive;
-    this.fishingLine.visible = isActive;
-    this.biteSignSprite.visible = phase === 'bite';
-    this.caughtFishGroup.visible = phase === 'caught';
-    this.sparkleGroup.visible = phase === 'caught';
+    this.bobber.visible = !isActive;
+    this.rippleRing.visible = !isActive;
     if (!isActive) {
-      for (let i = 0; i < this.splashDrops.length; i++) {
-        this.splashDrops[i].visible = false;
-      }
-      this.bobber.visible = true;
       this.bobber.position.set(7.75, 0.125, -1.62);
       this.rippleRing.position.set(7.75, 0.105, -1.62);
     }
+    this.fishingAnim.setState(phase, rarityColorHex, reelTension);
   }
 
-  /** Animasi aliran arus danau (berhenti saat beku di musim salju), kilau basah dermaga, satwa air/capung, & animasi Fish It 3D (nol alokasi). */
+  /** Animasi aliran arus danau (berhenti saat beku di musim salju), kilau basah dermaga, satwa air/capung, & animasi mancing 3D (nol alokasi). */
   public update(dt: number, hour = 10): void {
     const safeDt = dt > 0 && dt < 0.2 ? dt : 0.016;
     const safeHour = Number.isFinite(hour) ? hour : 10;
     this.bobberPhase += safeDt * 2.5;
-    this.animTimer += safeDt;
 
     if (this.isFrozen) {
       this.waterMat.roughness = 0.09 + 0.03 * Math.sin(this.bobberPhase * 0.5);
@@ -896,156 +725,12 @@ export class FishingPondBuilder {
   }
 
   private updateActiveFishingAnim(safeDt: number, targetX: number, targetZ: number): void {
-    const t = this.animTimer;
-    // 1. Gerakan joran & kelengkungan ujung joran
-    if (this.animPhase === 'casting') {
-      const p = Math.min(1, t / 0.55);
-      // Ayun ke belakang lalu pecut ke depan
-      const swing = p < 0.35 ? 0.22 - (p / 0.35) * 0.55 : -0.33 + ((p - 0.35) / 0.65) * 1.28;
-      this.activeRodGroup.rotation.set(0, 0, -swing);
-      this.rodTipPivot.rotation.set(0, 0, -0.18 * Math.sin(p * Math.PI));
-    } else if (this.animPhase === 'waiting') {
-      this.activeRodGroup.rotation.set(0, 0, -0.92 + Math.sin(this.bobberPhase * 0.7) * 0.035);
-      this.rodTipPivot.rotation.set(0, 0, -0.12);
-    } else if (this.animPhase === 'bite') {
-      const jerk = Math.sin(t * 24) * 0.08;
-      this.activeRodGroup.rotation.set(0, 0, -1.06 + jerk);
-      this.rodTipPivot.rotation.set(0, 0, -0.45 - Math.abs(jerk));
-    } else if (this.animPhase === 'reeling') {
-      const vib = Math.sin(t * 32) * (0.045 + this.reelTension * 0.04);
-      this.activeRodGroup.rotation.set(0, Math.sin(t * 9) * 0.08, -0.82 - this.reelTension * 0.24 + vib);
-      this.rodTipPivot.rotation.set(0, 0, -0.42 - this.reelTension * 0.38 + vib);
-    } else if (this.animPhase === 'caught') {
-      const lift = Math.min(1, t / 0.45);
-      this.activeRodGroup.rotation.set(0, 0, -0.78 + lift * 0.52);
-      this.rodTipPivot.rotation.set(0, 0, -0.14);
-    }
-
-    // Ambil posisi ujung joran secara lokal di grup danau (nol alokasi)
-    this.activeRodGroup.updateMatrixWorld(true);
-    this.rodTipAnchor.getWorldPosition(this.scratchTip);
-    this.group.worldToLocal(this.scratchTip);
-
-    // 2. Posisi pelampung, riak, cipratan, & ikan melompat
-    let lineEndX = targetX;
-    let lineEndY = 0.125;
-    let lineEndZ = targetZ;
-
-    if (this.animPhase === 'casting') {
-      const p = Math.min(1, t / 0.55);
-      const bx = this.scratchTip.x + (targetX - this.scratchTip.x) * p;
-      const bz = this.scratchTip.z + (targetZ - this.scratchTip.z) * p;
-      const arcY = this.scratchTip.y * (1 - p) + 0.125 * p + Math.sin(p * Math.PI) * 1.15;
-      this.bobber.visible = true;
-      this.bobber.position.set(bx, arcY, bz);
-      this.rippleRing.position.set(targetX, 0.105, targetZ);
-      const rs = p > 0.8 ? 0.6 + (p - 0.8) * 6.5 : 0.01;
-      this.rippleRing.scale.set(rs, rs, 1);
-      lineEndX = bx;
-      lineEndY = arcY;
-      lineEndZ = bz;
-      if (p > 0.82) this.splashTimer = 0.45;
-    } else if (this.animPhase === 'waiting') {
-      const by = 0.125 + Math.sin(this.bobberPhase * 1.1) * 0.025;
-      this.bobber.visible = true;
-      this.bobber.position.set(targetX, by, targetZ);
-      this.rippleRing.position.set(targetX, 0.105, targetZ);
-      const rs = 0.95 + 0.32 * (0.5 + 0.5 * Math.sin(this.bobberPhase * 1.4));
-      this.rippleRing.scale.set(rs, rs, 1);
-      lineEndX = targetX;
-      lineEndY = by;
-      lineEndZ = targetZ;
-    } else if (this.animPhase === 'bite') {
-      const plungeY = 0.02 + Math.sin(t * 26) * 0.03;
-      this.bobber.visible = true;
-      this.bobber.position.set(targetX, plungeY, targetZ);
-      this.rippleRing.position.set(targetX, 0.105, targetZ);
-      const rs = 1.2 + ((t * 3.4) % 1.4);
-      this.rippleRing.scale.set(rs, rs, 1);
-      this.biteSignSprite.position.set(targetX, 0.72 + Math.sin(t * 18) * 0.07, targetZ);
-      const ss = 0.5 + Math.sin(t * 16) * 0.08;
-      this.biteSignSprite.scale.set(ss, ss, 1);
-      this.splashTimer = 0.35;
-      lineEndX = targetX;
-      lineEndY = plungeY + 0.05;
-      lineEndZ = targetZ;
-    } else if (this.animPhase === 'reeling') {
-      const pull = Math.min(0.65, this.reelTension * 0.55);
-      const bx = targetX - pull + Math.sin(t * 11) * (this.isFrozen ? 0.1 : 0.24);
-      const bz = targetZ + Math.cos(t * 14) * (this.isFrozen ? 0.1 : 0.26);
-      const by = 0.09 + Math.sin(t * 22) * 0.04;
-      this.bobber.visible = true;
-      this.bobber.position.set(bx, by, bz);
-      this.rippleRing.position.set(bx, 0.105, bz);
-      const rs = 1.15 + ((t * 4.2) % 1.25);
-      this.rippleRing.scale.set(rs, rs, 1);
-      this.splashTimer = 0.3;
-      lineEndX = bx;
-      lineEndY = by;
-      lineEndZ = bz;
-    } else if (this.animPhase === 'caught') {
-      // Ikan melompat melengkung dari air menuju dermaga pemain + sparkle rarity
-      const p = Math.min(1, t / 1.05);
-      const endX = 6.72;
-      const endZ = -1.96;
-      const fx = targetX + (endX - targetX) * p;
-      const fz = targetZ + (endZ - targetZ) * p;
-      const fy = 0.14 + Math.sin(p * Math.PI) * 1.65 + p * 0.92;
-      this.bobber.visible = false;
-      this.caughtFishGroup.position.set(fx, fy, fz);
-      this.caughtFishGroup.rotation.set(0, Math.PI + Math.sin(t * 16) * 0.28, Math.cos(p * Math.PI) * 0.85);
-      this.sparkleGroup.position.set(fx, fy, fz);
-      for (let i = 0; i < this.sparkles.length; i++) {
-        const ang = t * 5.2 + (i * Math.PI * 2) / this.sparkles.length;
-        const rad = 0.36 + Math.sin(t * 7 + i) * 0.08;
-        this.sparkles[i].position.set(Math.cos(ang) * rad, Math.sin(ang * 1.3) * 0.24, Math.sin(ang) * rad);
-        const sc = 0.7 + 0.45 * Math.sin(t * 10 + i);
-        this.sparkles[i].scale.set(sc, sc, sc);
-      }
-      this.rippleRing.position.set(targetX, 0.105, targetZ);
-      const rs = 1.0 + p * 1.6;
-      this.rippleRing.scale.set(rs, rs, 1);
-      lineEndX = fx;
-      lineEndY = fy;
-      lineEndZ = fz;
-    }
-
-    // Update 2 titik tali pancing secara in-place
-    this.linePositions[0] = this.scratchTip.x;
-    this.linePositions[1] = this.scratchTip.y;
-    this.linePositions[2] = this.scratchTip.z;
-    this.linePositions[3] = lineEndX;
-    this.linePositions[4] = lineEndY;
-    this.linePositions[5] = lineEndZ;
-    this.linePosAttr.needsUpdate = true;
-
-    // Cipratan air di sekitar pelampung saat jatuh / menyambar / ditarik
-    if (this.splashTimer > 0) {
-      this.splashTimer = Math.max(0, this.splashTimer - safeDt);
-      const cx = this.bobber.visible ? this.bobber.position.x : targetX;
-      const cz = this.bobber.visible ? this.bobber.position.z : targetZ;
-      for (let i = 0; i < this.splashDrops.length; i++) {
-        const drop = this.splashDrops[i];
-        drop.visible = true;
-        const cycle = (t * 3.8 + i * 0.17) % 1;
-        const ang = i * 0.785 + t * 1.4;
-        const dist = 0.08 + cycle * 0.34;
-        const h = Math.sin(cycle * Math.PI) * 0.32;
-        drop.position.set(cx + Math.cos(ang) * dist, 0.12 + h, cz + Math.sin(ang) * dist);
-        const s = 0.65 + (1 - cycle) * 0.65;
-        drop.scale.set(s, s, s);
-      }
-    } else {
-      for (let i = 0; i < this.splashDrops.length; i++) {
-        this.splashDrops[i].visible = false;
-      }
-    }
+    this.fishingAnim.update(safeDt, targetX, targetZ, this.isFrozen);
   }
 
   public dispose(): void {
     disposeObject3D(this.group);
     this.waterTex.dispose();
     this.iceTex.dispose();
-    this.biteSignTex.dispose();
   }
 }

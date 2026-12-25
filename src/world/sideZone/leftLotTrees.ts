@@ -1,20 +1,24 @@
 // Pohon Lahan Kiri (Kebun & Danau): pohon biasa & cemara di tepi danau yang mengikuti musim
-// yang sama dengan pohon kos & pasar. Warna daun, cemara hijau abadi, & tutup salju diterapkan
-// lewat applySeason() tanpa alokasi saat hari, cuaca, atau opsi efek cuaca tidak berubah.
+// yang sama dengan pohon kos & pasar. Cemara danau memakai model .glb yang sama dengan cemara
+// di kosan (snow_pine.glb) sehingga bentuk, warna jarum, & tutup saljunya identik.
+// Warna daun, cemara hijau abadi, & tutup salju diterapkan lewat applySeason() tanpa alokasi
+// saat hari, cuaca, atau opsi efek cuaca tidak berubah.
 
 import * as THREE from 'three';
 import type { AABB } from '../KosWorld';
 import type { WeatherId } from '../../game/core/seasons';
-import { resolveLeftLotTreeSeason } from '../../game/sideZone/leftLotTreeSeason';
+import { resolveLeftLotTreeSeason, type LeftLotTreeSeasonLook } from '../../game/sideZone/leftLotTreeSeason';
 import { makeWoodTexture } from '../stylized';
+import { createGltfLoader } from '../gltfLoader';
+import { disposeObject3D } from '../disposeObject';
+import { resolvePineNeedleTintHex } from '../seasonalFoliageSystem';
 
 export const LAKE_TREE_LEAF_SHADES = 3;
-export const LAKE_PINE_NEEDLE_SHADES = 3;
 
 const LEAF_ROUGHNESS = [0.88, 0.84, 0.8] as const;
-const PINE_ROUGHNESS = 0.86;
 const SNOW_COLOR_HEX = 0xf4f8fd;
 const TREE_COLLIDER_HALF = 0.3;
+const PINE_MODEL_URL = './models/props/snow_pine.glb?v=4';
 
 /** Pohon biasa di tepi lahan + tepi barat/selatan danau: [x, z, skala]. */
 const REGULAR_TREE_SPOTS: readonly [number, number, number][] = [
@@ -23,29 +27,29 @@ const REGULAR_TREE_SPOTS: readonly [number, number, number][] = [
   [-8.5, -12.2, 1.15],
   [0.5, -12.5, 1.0],
   [3.6, -11.8, 1.08],
-  [-11.5, 16.5, 1.0],
-  [-1.5, 17.2, 1.12],
-  [9.5, 16.2, 0.96],
+  [-12.2, 19.4, 1.0],
+  [-2.2, 19.6, 1.12],
+  [10.2, 19.5, 0.96],
   // Tepi barat & selatan danau: rindang di sisi air, senada pohon kos.
   [4.35, -10.55, 0.95],
   [7.55, 4.32, 0.86],
 ];
 
-/** Cemara hijau abadi di tepi danau belakang kebun & sisi jalan (seperti cemara di kosan). */
+/** Cemara hijau abadi di tepi danau belakang kebun & sisi jalan: model & skala sama seperti cemara kosan. */
 const PINE_TREE_SPOTS: readonly [number, number, number][] = [
-  [4.55, -13.6, 0.95],
-  [3.0, -16.6, 0.9],
-  [4.7, -19.6, 0.98],
-  [-4.6, -12.5, 0.92],
-  [4.5, -5.75, 0.8],
-  [12.05, 4.3, 0.84],
+  [4.55, -13.6, 0.8],
+  [3.0, -16.6, 0.76],
+  [4.7, -19.6, 0.82],
+  [-4.6, -12.5, 0.78],
+  [4.5, -5.75, 0.74],
+  [12.05, 4.3, 0.78],
 ];
 
 /** Pohon yang berdiri di area jalan pemain & perlu collider batang. */
 const COLLIDABLE_TREE_SPOTS: readonly (readonly [number, number, number])[] = [
   [7.55, 4.32, 0.86],
-  [4.5, -5.75, 0.8],
-  [12.05, 4.3, 0.84],
+  [4.5, -5.75, 0.74],
+  [12.05, 4.3, 0.78],
 ];
 
 interface RegularTreeGeometry {
@@ -53,11 +57,6 @@ interface RegularTreeGeometry {
   readonly trunk: THREE.CylinderGeometry;
   readonly branch: THREE.CylinderGeometry;
   readonly leaf: THREE.DodecahedronGeometry;
-}
-
-interface PineTreeGeometry {
-  readonly trunk: THREE.CylinderGeometry;
-  readonly tier: THREE.ConeGeometry;
 }
 
 const REGULAR_BRANCHES: readonly [number, number, number, number, number][] = [
@@ -74,25 +73,18 @@ const REGULAR_CLUSTERS: readonly [number, number, number, number, number, number
   [-0.34, 3.2, 0.36, 0.72, 0.54, 0.7, 2],
 ];
 
-/** Tingkatan kerucut cemara dari bawah ke atas: [tinggi Y, radius, tinggi]. */
-const PINE_TIERS: readonly [number, number, number][] = [
-  [1.1, 1.05, 1.0],
-  [1.75, 0.88, 0.95],
-  [2.38, 0.7, 0.88],
-  [2.96, 0.52, 0.78],
-  [3.5, 0.34, 0.66],
-];
-
 export class LeftLotTrees {
   public readonly group = new THREE.Group();
   public readonly colliders: AABB[] = [];
   private readonly leafMats: THREE.MeshStandardMaterial[] = [];
-  private readonly pineMats: THREE.MeshStandardMaterial[] = [];
+  private readonly pineNeedleMats: THREE.MeshStandardMaterial[] = [];
+  private readonly pineSnowCaps: THREE.Mesh[] = [];
   private readonly snowCaps: THREE.Mesh[] = [];
   private readonly snowMat: THREE.MeshStandardMaterial;
   private lastDay = -1;
   private lastWeather: WeatherId | null = null;
   private lastWeatherFx = true;
+  private disposed = false;
 
   constructor() {
     this.group.name = 'left_lot_trees';
@@ -102,14 +94,6 @@ export class LeftLotTrees {
         new THREE.MeshStandardMaterial({
           color: initial.leafColors[i % initial.leafColors.length],
           roughness: LEAF_ROUGHNESS[i % LEAF_ROUGHNESS.length],
-        })
-      );
-    }
-    for (let i = 0; i < LAKE_PINE_NEEDLE_SHADES; i++) {
-      this.pineMats.push(
-        new THREE.MeshStandardMaterial({
-          color: initial.pineColors[i % initial.pineColors.length],
-          roughness: PINE_ROUGHNESS,
         })
       );
     }
@@ -126,21 +110,20 @@ export class LeftLotTrees {
       branch: new THREE.CylinderGeometry(0.055, 0.1, 1.05, 7),
       leaf: new THREE.DodecahedronGeometry(1, 1),
     };
-    const pineGeo: PineTreeGeometry = {
-      trunk: new THREE.CylinderGeometry(0.11, 0.19, 1.35, 8),
-      tier: new THREE.ConeGeometry(1, 1, 8),
-    };
 
     for (const [tx, tz, scale] of REGULAR_TREE_SPOTS) {
       this.buildRegularTree(regularGeo, barkMat, tx, tz, scale);
-    }
-    for (const [tx, tz, scale] of PINE_TREE_SPOTS) {
-      this.buildPineTree(pineGeo, barkMat, tx, tz, scale);
     }
     for (const [tx, tz, scale] of COLLIDABLE_TREE_SPOTS) {
       const half = TREE_COLLIDER_HALF * scale;
       this.colliders.push({ minX: tx - half, maxX: tx + half, minZ: tz - half, maxZ: tz + half, floor: 1 });
     }
+    this.loadPineModel();
+  }
+
+  /** Zona dibuang: model cemara yang selesai dimuat belakangan tidak lagi ditambahkan ke scene. */
+  public dispose(): void {
+    this.disposed = true;
   }
 
   /** Terapkan warna daun musim, cemara hijau abadi, & tutup salju (nol alokasi saat tidak berubah). */
@@ -156,13 +139,11 @@ export class LeftLotTrees {
       mat.emissive.setHex(look.leafEmissiveHex);
       mat.emissiveIntensity = look.leafEmissiveIntensity;
     }
-    for (let i = 0; i < this.pineMats.length; i++) {
-      this.pineMats[i].color.setHex(look.pineColors[i % look.pineColors.length]);
-    }
     const showSnow = look.showSnowCaps && weatherFxEnabled;
     for (let i = 0; i < this.snowCaps.length; i++) {
       this.snowCaps[i].visible = showSnow;
     }
+    this.applyPineSeason(look, weather, showSnow);
   }
 
   private buildRegularTree(
@@ -227,44 +208,87 @@ export class LeftLotTrees {
     this.snowCaps.push(cap);
   }
 
-  private buildPineTree(
-    geo: PineTreeGeometry,
-    barkMat: THREE.Material,
-    tx: number,
-    tz: number,
-    scale: number
-  ): void {
+  /** Muat model cemara .glb yang sama dengan cemara kosan, lalu tanam di tepi danau. */
+  private loadPineModel(): void {
+    const loader = createGltfLoader();
+    void loader
+      .loadAsync(PINE_MODEL_URL)
+      .then((gltf) => {
+        if (this.disposed) {
+          disposeObject3D(gltf.scene);
+          return;
+        }
+        this.buildPineTrees(gltf.scene);
+      })
+      .catch(() => {
+        // GLB opsional: bila gagal dimuat, danau tetap rapi tanpa cemara.
+      });
+  }
+
+  private buildPineTrees(template: THREE.Group): void {
+    for (const [tx, tz, scale] of PINE_TREE_SPOTS) {
+      this.buildPineTree(template, tx, tz, scale);
+    }
+    // Klon memakai material sendiri; material template (tidak masuk scene) dilepas agar tidak bocor.
+    template.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (let i = 0; i < mats.length; i++) mats[i].dispose();
+    });
+    this.refreshPineSeason();
+  }
+
+  private refreshPineSeason(): void {
+    const weather = this.lastWeather ?? 'sunny';
+    const look = resolveLeftLotTreeSeason(this.lastDay >= 0 ? this.lastDay : 1, weather);
+    this.applyPineSeason(look, weather, look.showSnowCaps && this.lastWeatherFx);
+  }
+
+  /** Samakan warna jarum & tutup salju cemara danau dengan cemara kosan (pine_boughs & snow_cap). */
+  private applyPineSeason(look: LeftLotTreeSeasonLook, weather: WeatherId, showSnow: boolean): void {
+    const tintHex = resolvePineNeedleTintHex(look.seasonId, weather === 'rain');
+    for (let i = 0; i < this.pineNeedleMats.length; i++) {
+      const mat = this.pineNeedleMats[i];
+      mat.color.setHex(tintHex);
+      mat.emissive.setHex(0x000000);
+      mat.emissiveIntensity = 0;
+    }
+    for (let i = 0; i < this.pineSnowCaps.length; i++) {
+      this.pineSnowCaps[i].visible = showSnow;
+    }
+  }
+
+  private buildPineTree(template: THREE.Group, tx: number, tz: number, scale: number): void {
     const tree = new THREE.Group();
     tree.position.set(tx, 0, tz);
     tree.scale.setScalar(scale);
     tree.rotation.y = (tx * 4.3 + tz * 2.9) % 6.28;
 
-    const trunk = new THREE.Mesh(geo.trunk, barkMat);
-    trunk.position.y = 0.67;
-    trunk.castShadow = true;
-    trunk.receiveShadow = true;
-    tree.add(trunk);
-
-    for (let i = 0; i < PINE_TIERS.length; i++) {
-      const [oy, radius, height] = PINE_TIERS[i];
-      const tier = new THREE.Mesh(geo.tier, this.pineMats[i % this.pineMats.length]);
-      tier.position.y = oy;
-      tier.scale.set(radius, height, radius);
-      tier.castShadow = true;
-      tier.receiveShadow = true;
-      tree.add(tier);
-
-      // Lapisan salju di puncak tiap tingkat cemara, hanya tampil saat musim salju.
-      const cap = new THREE.Mesh(geo.tier, this.snowMat);
-      cap.position.set(0, oy + height * 0.23, 0);
-      cap.scale.set(radius * 0.66, height * 0.38, radius * 0.66);
-      cap.visible = false;
-      cap.castShadow = false;
-      cap.receiveShadow = false;
-      cap.userData.noOcclusion = true;
-      tree.add(cap);
-      this.snowCaps.push(cap);
-    }
+    const clone = template.clone(true);
+    clone.traverse((c) => {
+      if (!(c instanceof THREE.Mesh)) return;
+      c.castShadow = true;
+      c.receiveShadow = true;
+      const source = c.material;
+      const sourceMats = Array.isArray(source) ? source : [source];
+      const clonedMats = sourceMats.map((m) => m.clone());
+      c.material = Array.isArray(source) ? clonedMats : clonedMats[0];
+      let isSnowCap = false;
+      for (let i = 0; i < clonedMats.length; i++) {
+        const mat = clonedMats[i];
+        const matName = (mat.name || '').toLowerCase();
+        if (matName.includes('snow_cap')) {
+          isSnowCap = true;
+        } else if (matName.includes('pine_boughs') && mat instanceof THREE.MeshStandardMaterial) {
+          this.pineNeedleMats.push(mat);
+        }
+      }
+      if (isSnowCap) {
+        c.visible = false;
+        this.pineSnowCaps.push(c);
+      }
+    });
+    tree.add(clone);
     this.group.add(tree);
   }
 }

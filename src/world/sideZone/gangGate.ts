@@ -118,12 +118,12 @@ export function buildGangGate(scene: THREE.Scene, opts: GangGateOptions): THREE.
       darkWood: darkWoodMat,
       stone: stoneMat,
     },
-    sign: { offsetX: 0, z: 0.15, y: 2.35, width: 2.35, height: 0.72 },
+    sign: { offsetX: 0, z: 0.15, y: 3.15, width: 2.35, height: 0.72 },
   });
 
   const signTex = makeGateSignTexture(2.35, 0.72, { title: opts.title, subtitle: opts.subtitle });
   const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.68 });
-  addBox(gate, 2.35, 0.72, 0.12, 0, 2.35, 0.15, signMat, false, false);
+  addBox(gate, 2.35, 0.72, 0.12, 0, 3.15, 0.15, signMat, false, false);
 
   if (opts.lamps !== false) {
     const bulbMat = new THREE.MeshStandardMaterial({

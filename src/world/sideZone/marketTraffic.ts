@@ -58,6 +58,7 @@ export class MarketTraffic {
   private readonly vehicles: MarketTrafficVehicle[] = [];
   private readonly ctx: TrafficUpdateContext;
   private readonly host: MarketTrafficHost;
+  private readonly passingSoundOut: { kind: 'motor' | 'car'; proximity: number } = { kind: 'motor', proximity: 0 };
 
   constructor(host: MarketTrafficHost) {
     this.host = host;
@@ -142,7 +143,7 @@ export class MarketTraffic {
 
   /** Suara mesin kendaraan pasar yang melintas dekat Juragan (sinkron dengan ambience). */
   getPassingVehicleSound(px: number, pz: number): { kind: 'motor' | 'car'; proximity: number } | null {
-    return getPassingVehicleSound(this.vehicles, px, pz);
+    return getPassingVehicleSound(this.vehicles, px, pz, this.passingSoundOut);
   }
 
   /** True bila ada kendaraan pasar yang terlalu dekat untuk menyeberang di (x, z). */

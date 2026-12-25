@@ -4,6 +4,7 @@
 
 import type * as THREE from 'three';
 import type { RoomVisuals } from './KosWorld';
+import { clampFrontSidewalkZ } from './walkArea.ts';
 
 interface OutdoorRig {
   readonly group: THREE.Object3D;
@@ -150,5 +151,12 @@ export function updateOutdoorSeparationState(host: OutdoorSeparationHost): void 
         }
       }
     }
+  }
+  // Pemisahan anti-tumpuk tidak boleh mendorong aktor menembus pagar "TANAH DIJUAL"/tembok halaman:
+  // aktor yang berada di trotoar depan dijaga tetap di jalur trotoarnya.
+  for (let i = 0; i < count; i++) {
+    const slot = host.outdoorRigPool[i];
+    if (!slot.movable) continue;
+    slot.pos.z = clampFrontSidewalkZ(slot.pos.x, slot.pos.z);
   }
 }

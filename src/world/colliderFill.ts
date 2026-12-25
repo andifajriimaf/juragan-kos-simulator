@@ -48,31 +48,78 @@ export interface ColliderFillHost {
   getActorWorldPos(obj: THREE.Object3D): THREE.Vector3;
 }
 
+// Penambah collider dinamis memakai scratch modul supaya pemanggilan tiap frame bebas closure/objek baru.
+const dynamicFillScratch = { poolIdx: 0 };
+
+function allocBox(
+  host: ColliderFillHost,
+  out: AABB[],
+  minX: number,
+  maxX: number,
+  minZ: number,
+  maxZ: number,
+  floor: 1 | 2
+): void {
+  const poolIdx = dynamicFillScratch.poolIdx++;
+  let box = host.dynamicColliderPool[poolIdx];
+  if (!box) {
+    box = { minX, maxX, minZ, maxZ, floor };
+    host.dynamicColliderPool[poolIdx] = box;
+  } else {
+    box.minX = minX;
+    box.maxX = maxX;
+    box.minZ = minZ;
+    box.maxZ = maxZ;
+    box.floor = floor;
+  }
+  out.push(box);
+}
+
+function pushScooterBox(host: ColliderFillHost, out: AABB[], grp: THREE.Object3D): void {
+  const yaw = grp.rotation.y;
+  const fx = Math.sin(yaw);
+  const fz = Math.cos(yaw);
+  const ex = Math.abs(fx) * 0.95 + Math.abs(fz) * 0.3;
+  const ez = Math.abs(fz) * 0.95 + Math.abs(fx) * 0.3;
+  const p = grp.position;
+  allocBox(host, out, p.x - ex, p.x + ex, p.z - ez, p.z + ez, 1);
+}
+
+function pushCharBox(
+  host: ColliderFillHost,
+  out: AABB[],
+  pos: THREE.Vector3,
+  visible = true
+): void {
+  if (!visible) return;
+  const inDoorway = pos.z > -4.05 && pos.z < -2.85;
+  const half = inDoorway ? 0.16 : 0.28;
+  allocBox(host, out, pos.x - half, pos.x + half, pos.z - half, pos.z + half, pos.y > 1.8 ? 2 : 1);
+}
+
+function pushObjCharBox(
+  host: ColliderFillHost,
+  out: AABB[],
+  obj: THREE.Object3D | null | undefined
+): void {
+  if (!obj || !host.isInVisibleScene(obj)) return;
+  pushCharBox(host, out, host.getActorWorldPos(obj), true);
+}
+
 export function fillAllCollidersFrom(host: ColliderFillHost, out: AABB[]): AABB[] {
   out.length = 0;
-  for (let i = 0; i < host.colliders.length; i++) {
-    out.push(host.colliders[i]);
+  const staticColliders = host.colliders;
+  for (let i = 0; i < staticColliders.length; i++) {
+    out.push(staticColliders[i]);
   }
-  let poolIdx = 0;
-  const allocBox = (minX: number, maxX: number, minZ: number, maxZ: number, floor: 1 | 2) => {
-    let box = host.dynamicColliderPool[poolIdx];
-    if (!box) {
-      box = { minX, maxX, minZ, maxZ, floor };
-      host.dynamicColliderPool[poolIdx] = box;
-    } else {
-      box.minX = minX;
-      box.maxX = maxX;
-      box.minZ = minZ;
-      box.maxZ = maxZ;
-      box.floor = floor;
-    }
-    poolIdx++;
-    out.push(box);
-  };
-  for (let i = 0; i < host.trafficVehicles.length; i++) {
-    const v = host.trafficVehicles[i];
+  dynamicFillScratch.poolIdx = 0;
+  const vehicles = host.trafficVehicles;
+  for (let i = 0; i < vehicles.length; i++) {
+    const v = vehicles[i];
     if (!v.group.visible) continue;
     allocBox(
+      host,
+      out,
       v.group.position.x - v.halfLen,
       v.group.position.x + v.halfLen,
       v.laneZ - v.halfWidth,
@@ -82,70 +129,53 @@ export function fillAllCollidersFrom(host: ColliderFillHost, out: AABB[]): AABB[
   }
   // Ojol courier scooter (parked/riding/departing): yaw-aware AABB so the whole bike
   // is solid, not just the center circle — previously the ends could be walked through.
-  const pushScooter = (grp: THREE.Object3D) => {
-    const yaw = grp.rotation.y;
-    const fx = Math.sin(yaw);
-    const fz = Math.cos(yaw);
-    const ex = Math.abs(fx) * 0.95 + Math.abs(fz) * 0.3;
-    const ez = Math.abs(fz) * 0.95 + Math.abs(fx) * 0.3;
-    const p = grp.position;
-    allocBox(p.x - ex, p.x + ex, p.z - ez, p.z + ez, 1);
-  };
-  if (host.ojolScooter?.group.visible) pushScooter(host.ojolScooter.group);
+  if (host.ojolScooter?.group.visible) pushScooterBox(host, out, host.ojolScooter.group);
   // Active trash piles are solid little heaps you bump into, not walk through.
   for (const grp of host.trashMeshes.values()) {
     if (!grp.visible) continue;
     const p = grp.position;
-    allocBox(p.x - 0.4, p.x + 0.4, p.z - 0.4, p.z + 0.4, 1);
+    allocBox(host, out, p.x - 0.4, p.x + 0.4, p.z - 0.4, p.z + 0.4, 1);
   }
-  if (host.departingOjol?.scooter?.group.visible) pushScooter(host.departingOjol.scooter.group);
-  const pushChar = (pos: THREE.Vector3, visible = true) => {
-    if (!visible) return;
-    const inDoorway = pos.z > -4.05 && pos.z < -2.85;
-    const half = inDoorway ? 0.16 : 0.28;
-    allocBox(pos.x - half, pos.x + half, pos.z - half, pos.z + half, pos.y > 1.8 ? 2 : 1);
-  };
-  for (let i = 0; i < host.rooms.length; i++) {
-    const rv = host.rooms[i];
+  if (host.departingOjol?.scooter?.group.visible) pushScooterBox(host, out, host.departingOjol.scooter.group);
+  const rooms = host.rooms;
+  for (let i = 0; i < rooms.length; i++) {
+    const rv = rooms[i];
     if (rv.tenantRig && rv.tenantRig.group.visible) {
-      pushChar(rv.tenantRig.group.position, true);
+      pushCharBox(host, out, rv.tenantRig.group.position, true);
     }
   }
   if (host.prospectiveRig && host.prospectiveRig.group.visible) {
-    pushChar(host.prospectiveRig.group.position, true);
+    pushCharBox(host, out, host.prospectiveRig.group.position, true);
   }
   if (host.staffRig && host.staffRig.group.visible) {
-    pushChar(host.staffRig.group.position, true);
+    pushCharBox(host, out, host.staffRig.group.position, true);
   }
-  for (let i = 0; i < host.streetWalkers.length; i++) {
-    const w = host.streetWalkers[i];
-    pushChar(w.rig.group.position, w.rig.group.visible);
+  const walkers = host.streetWalkers;
+  for (let i = 0; i < walkers.length; i++) {
+    const w = walkers[i];
+    pushCharBox(host, out, w.rig.group.position, w.rig.group.visible);
   }
   // Full cast pass-through guard: every other rigged character/group that can stand
   // or walk in the world also blocks the player.
-  if (host.laundryStaffRig) pushChar(host.laundryStaffRig.group.position, host.laundryStaffRig.group.visible);
-  if (host.pakRtRig) pushChar(host.pakRtRig.group.position, host.pakRtRig.group.visible);
-  if (host.nightGuestRig) pushChar(host.nightGuestRig.group.position, host.nightGuestRig.group.visible);
-  if (host.movingInTenant) pushChar(host.movingInTenant.rig.group.position, true);
-  if (host.ojolRig) pushChar(host.ojolRig.group.position, host.ojolRig.group.visible);
-  if (host.departingOjol) pushChar(host.departingOjol.rig.group.position, host.departingOjol.rig.group.visible);
-  if (host.rivalSomadRig) pushChar(host.rivalSomadRig.group.position, host.rivalSomadRig.group.visible);
-  if (host.buDewiRig) pushChar(host.buDewiRig.group.position, host.buDewiRig.group.visible);
-  if (host.departingProspective) pushChar(host.departingProspective.rig.group.position, host.departingProspective.rig.group.visible);
-  if (host.departingNightGuest) pushChar(host.departingNightGuest.rig.group.position, host.departingNightGuest.rig.group.visible);
-  if (host.petCatGroup) pushChar(host.petCatGroup.position, host.petCatGroup.visible);
-  if (host.petDogGroup) pushChar(host.petDogGroup.position, host.petDogGroup.visible);
-  const pushObjChar = (obj: THREE.Object3D | null | undefined) => {
-    if (!obj || !host.isInVisibleScene(obj)) return;
-    pushChar(host.getActorWorldPos(obj), true);
-  };
+  if (host.laundryStaffRig) pushCharBox(host, out, host.laundryStaffRig.group.position, host.laundryStaffRig.group.visible);
+  if (host.pakRtRig) pushCharBox(host, out, host.pakRtRig.group.position, host.pakRtRig.group.visible);
+  if (host.nightGuestRig) pushCharBox(host, out, host.nightGuestRig.group.position, host.nightGuestRig.group.visible);
+  if (host.movingInTenant) pushCharBox(host, out, host.movingInTenant.rig.group.position, true);
+  if (host.ojolRig) pushCharBox(host, out, host.ojolRig.group.position, host.ojolRig.group.visible);
+  if (host.departingOjol) pushCharBox(host, out, host.departingOjol.rig.group.position, host.departingOjol.rig.group.visible);
+  if (host.rivalSomadRig) pushCharBox(host, out, host.rivalSomadRig.group.position, host.rivalSomadRig.group.visible);
+  if (host.buDewiRig) pushCharBox(host, out, host.buDewiRig.group.position, host.buDewiRig.group.visible);
+  if (host.departingProspective) pushCharBox(host, out, host.departingProspective.rig.group.position, host.departingProspective.rig.group.visible);
+  if (host.departingNightGuest) pushCharBox(host, out, host.departingNightGuest.rig.group.position, host.departingNightGuest.rig.group.visible);
+  if (host.petCatGroup) pushCharBox(host, out, host.petCatGroup.position, host.petCatGroup.visible);
+  if (host.petDogGroup) pushCharBox(host, out, host.petDogGroup.position, host.petDogGroup.visible);
   for (const vis of host.laundryCustomerVisuals.values()) {
-    pushObjChar(vis.root);
+    pushObjCharBox(host, out, vis.root);
   }
   for (const vis of host.warungCustomerVisuals.values()) {
-    pushObjChar(vis.rig?.group ?? vis.root);
+    pushObjCharBox(host, out, vis.rig?.group ?? vis.root);
   }
-  for (const dep of host.departingWarungCustomers) pushObjChar(dep.root);
-  for (const dep of host.departingLaundryCustomers) pushObjChar(dep.root);
+  for (const dep of host.departingWarungCustomers) pushObjCharBox(host, out, dep.root);
+  for (const dep of host.departingLaundryCustomers) pushObjCharBox(host, out, dep.root);
   return out;
 }

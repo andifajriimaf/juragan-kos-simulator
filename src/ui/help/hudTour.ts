@@ -18,7 +18,7 @@ export const HUD_TOUR_STEPS: HudTourStep[] = [
   {
     selector: '#hud-topbar',
     title: '3. Status & Energi',
-    desc: 'Pantau jam, rating, saldo, dan ⚡ Energi. Ketuk ☕ atau duduk di kursi taman saat energi menipis.',
+    desc: 'Pantau jam, rating, saldo, dan ⚡ Energi. Ketuk ☕ atau duduk di kursi taman saat energi menipis; kalau stamina habis, pulang ke Rumah Juragan untuk tidur.',
   },
   {
     selector: '#btn-phone',
@@ -27,8 +27,8 @@ export const HUD_TOUR_STEPS: HudTourStep[] = [
   },
   {
     selector: '#hud-dock',
-    title: '5. Kamera & Tidur',
-    desc: 'Ganti sudut kamera kapan saja dan ketuk Tidur saat malam untuk ganti hari & pulihkan energi 100%.',
+    title: '5. Kamera, Tas & Tidur di Rumah',
+    desc: 'Ketuk 🎥 Kamera untuk ganti sudut pandang & mode foto, atau 🎒 Tas untuk hasil panen. Saat sore/malam (mulai 18.00) atau stamina habis, pulang ke Rumah Juragan di seberang jalan lalu tidur di kasur untuk ganti hari & pulihkan Energi 100%.',
   },
 ];
 

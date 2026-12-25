@@ -641,7 +641,9 @@ export interface LeftLotGardenState {
   goldHarvestStock?: Partial<Record<GardenCropId, number>>;
 }
 
-export type FishingCatchId = 'lele' | 'nila' | 'gurame' | 'patin' | 'sepatu_tua';
+export type FishingFishId = 'lele' | 'nila' | 'gurame' | 'patin';
+export type FishingTrashId = 'sepatu_tua' | 'kaleng_bekas' | 'ranting_kayu' | 'tulang_ikan' | 'botol_kaca';
+export type FishingCatchId = FishingFishId | FishingTrashId;
 export type FishingBaitId = 'cacing' | 'pelet_emas';
 
 export interface LeftLotFishingState {
@@ -726,6 +728,8 @@ export interface LeftLotExpansionPlotState {
   /** Jumlah panen siap ambil yang menumpuk di petak (maks 4). */
   readyBatches: number;
   totalHarvested: number;
+  /** Tingkat perluasan lahan ke belakang (1 = dasar, 3 = paling luas) untuk lahan utama. */
+  landLevel?: number;
 }
 
 export type ExpansionBagItemId = LeftLotExpansionPlotId | 'ikan_asap' | 'selai_buah';

@@ -1,9 +1,10 @@
 import { escapeHtml } from '../html.ts';
 import { activePin, pinTarget } from '../../game/core/questAgenda.ts';
-// Layar aplikasi Peta Kos di HP Juragan: peta ilustrasi 2D top-down bergaya
-// Harvest Moon (jalan, rumput, pohon, danau, & siluet bangunan) dengan pin
-// lokasi interaktif, penanda "Kamu" yang mengikuti zona/kamar aktif, kartu
-// aksi ringkas, dan legenda status kamar di bagian bawah.
+// Layar aplikasi Peta Kos di HP Juragan: satu pemandangan kampung utuh bergaya
+// Harvest Moon (halaman kos menyatu dengan bangunan, jalan, pasar, kebun, dan
+// danau) dengan jendela kamar menempel di fasad blok, pin lokasi interaktif,
+// penanda "Kamu" yang mengikuti zona/kamar aktif, kartu aksi ringkas, dan
+// legenda status kamar di bagian bawah.
 
 import type { GameState } from '../../types.ts';
 import {
@@ -18,7 +19,11 @@ import {
 import { renderMapIllustration } from './mapIllustration.ts';
 import {
   isMapPinId,
+  MAP_FLOOR_RECTS,
   MAP_PIN_POINTS,
+  MAP_YARD_RECT,
+  type MapFloorKey,
+  type MapFloorRect,
   type MapPinId,
   type MapPoint,
   type MapZoneId,
@@ -59,34 +64,34 @@ function zonePlayerPinHtml(point: MapPoint): string {
   return `<span class="map-player-pin map-player-pin--zone" data-map-player style="left:${point.left}%;top:${point.top}%" aria-label="Posisi kamu sekarang"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" aria-hidden="true"><path d="M12 21s6-5.1 6-10a6 6 0 1 0-12 0c0 4.9 6 10 6 10Z" fill="#0f766e"/><circle cx="12" cy="11" r="2.1" fill="#ffffff"/></svg><span class="map-player-lbl">Kamu</span></span>`;
 }
 
-function renderFloorsHtml(
-  floors: readonly KosMapFloor[],
-  playerBlock: KosMapFloor['block'] | null,
-  playerFloor: KosMapFloor['floor'] | null,
+function floorRect(block: KosMapFloor['block'], floor: KosMapFloor['floor']): MapFloorRect {
+  const key: MapFloorKey = `${block}-${floor}`;
+  return MAP_FLOOR_RECTS[key];
+}
+
+/** Baris jendela kamar yang menempel di fasad Blok A/B. */
+function renderFloorHtml(
+  floor: KosMapFloor,
+  hasPlayer: boolean,
   playerRatio: number,
-  hasBlockPlayer: boolean,
   pinnedRoomId: number | undefined
 ): string {
-  return floors
-    .map((floor) => {
-      const hasPlayer = hasBlockPlayer && playerBlock === floor.block && playerFloor === floor.floor;
-      const roomsHtml = floor.rooms
-        .map((room) => {
-          const label = KOS_MAP_STATUS_LABELS[room.status].toLowerCase();
-          return `<button type="button" class="map-room ${room.status}" data-map-room="${room.id}" aria-label="Kamar ${room.id}: ${label}${pinnedRoomId === room.id ? ' · Target aktif' : ''}"><span class="map-room-num">${pinnedRoomId === room.id ? '📌 ' : ''}${room.id}</span></button>`;
-        })
-        .join('');
-      return `
-        <section class="map-floor${hasPlayer ? ' has-player' : ''}" data-map-floor="${floor.block}-${floor.floor}" aria-label="Blok ${floor.block} lantai ${floor.floor}">
+  const rect = floorRect(floor.block, floor.floor);
+  const roomsHtml = floor.rooms
+    .map((room) => {
+      const label = KOS_MAP_STATUS_LABELS[room.status].toLowerCase();
+      return `<button type="button" class="map-room ${room.status}" data-map-room="${room.id}" aria-label="Kamar ${room.id}: ${label}${pinnedRoomId === room.id ? ' · Target aktif' : ''}"><span class="map-room-num">${pinnedRoomId === room.id ? '📌 ' : ''}${room.id}</span></button>`;
+    })
+    .join('');
+  return `
+        <section class="map-floor${hasPlayer ? ' has-player' : ''}" data-map-floor="${floor.block}-${floor.floor}" style="left:${rect.left}%;top:${rect.top}%;width:${rect.width}%" aria-label="Blok ${floor.block} lantai ${floor.floor}">
           <div class="map-floor-head">
-            <span class="map-floor-title">Blok ${floor.block} · Lantai ${floor.floor}</span>
-            <span class="map-floor-meta">${floor.occupiedCount}/${floor.rooms.length} terisi</span>
+            <span class="map-floor-title">Blok ${floor.block} · Lt.${floor.floor}</span>
+            <span class="map-floor-meta">${floor.occupiedCount}/${floor.rooms.length}</span>
           </div>
           <div class="map-room-grid">${roomsHtml}</div>
           <div class="map-corridor">${hasPlayer ? playerPinHtml(playerRatio) : ''}</div>
         </section>`;
-    })
-    .join('');
 }
 
 function renderFastPinHtml(
@@ -113,6 +118,12 @@ function renderOwnerPinHtml(selectedPin: MapPinId | null, ownerRoom: boolean): s
   const selected = selectedPin === 'rumah_juragan';
   const hereNote = ownerRoom ? ', kamu di sini' : '';
   return `<button type="button" class="map-pin map-pin--rumah_juragan${selected ? ' selected' : ''}" data-map-pin="rumah_juragan" style="left:${point.left}%;top:${point.top}%" aria-pressed="${selected}" aria-label="Rumah Juragan, rumah seberang samping Warung Bu Dewi${hereNote}"><span class="map-pin-badge" aria-hidden="true">🏡</span><span class="map-pin-name">Rumah Juragan</span></button>`;
+}
+
+/** Papan nama kompleks kos di atas pemandangan (membuka daftar Kamar Kos). */
+function renderComplexSignHtml(selected: boolean, occupied: number, total: number): string {
+  const point = MAP_PIN_POINTS.kompleks;
+  return `<button type="button" class="map-sign${selected ? ' selected' : ''}" data-map-pin="kompleks" style="left:${point.left}%;top:${point.top}%" aria-pressed="${selected}" aria-label="Kompleks Kos: ${occupied} dari ${total} kamar terisi"><span aria-hidden="true">🏘️</span> Kompleks Kos</button>`;
 }
 
 function renderTooltipCard(title: string, subtitle: string, actionHtml: string): string {
@@ -184,16 +195,17 @@ export function renderMapTab(st: GameState, view?: MapTabView): string {
   const yardClamped = Math.max(0, Math.min(1, (map.player.xRatio - 0.22) / 0.72));
   const yardPinRatio = 0.18 + yardClamped * 0.64;
 
-  const sections = renderFloorsHtml(
-    map.floors,
-    map.player.block,
-    map.player.floor,
-    map.player.xRatio,
-    blockHasPlayer,
-    pin?.room
-  );
-  const floorListClass = map.floors.length > 1 ? 'map-floor-list multi' : 'map-floor-list';
-  const kompleksPoint = MAP_PIN_POINTS.kompleks;
+  const floorsHtml = map.floors
+    .map((floor) => {
+      const hasPlayer = blockHasPlayer && map.player.block === floor.block && map.player.floor === floor.floor;
+      return renderFloorHtml(floor, hasPlayer, map.player.xRatio, pin?.room);
+    })
+    .join('');
+  const illustrationHtml = renderMapIllustration({
+    floor2A: map.floors.some((f) => f.block === 'A' && f.floor === 2),
+    blockB: map.floors.some((f) => f.block === 'B'),
+    floor2B: map.floors.some((f) => f.block === 'B' && f.floor === 2),
+  });
   const kompleksSelected = selectedPin === 'kompleks';
   const fastPinsHtml = fastTravelSpots
     .map((spot) => renderFastPinHtml(spot, selectedPin, Boolean(pin?.gate)))
@@ -201,6 +213,7 @@ export function renderMapTab(st: GameState, view?: MapTabView): string {
   const selectedSpot = selectedPin ? fastTravelSpots.find((spot) => spot.id === selectedPin) : undefined;
   const tooltipHtml = renderTooltipHtml(selectedPin, selectedSpot, map, ownerRoom);
   const yardMarkerHtml = yardHasPlayer ? playerPinHtml(yardPinRatio) : '';
+  const yardStyle = `left:${MAP_YARD_RECT.left}%;top:${MAP_YARD_RECT.top}%;width:${MAP_YARD_RECT.width}%;height:${MAP_YARD_RECT.height}%`;
 
   return `
       <div class="phone-app-header map-header">
@@ -215,14 +228,12 @@ export function renderMapTab(st: GameState, view?: MapTabView): string {
         ${pin ? `<button class="hp-card" data-app="tugas">📌 ${escapeHtml(pin.hint)}${targetRoom ? ` · Lantai ${targetRoom.floor}` : target ? ` · ${escapeHtml(target.label)}` : ''}</button>` : ''}
         <div class="map-canvas" data-map-key="${map.key}">
           <div class="map-board" role="group" aria-label="Peta ilustrasi KosKita">
-            ${renderMapIllustration()}
+            ${illustrationHtml}
+            <div class="map-floor-list">${floorsHtml}</div>
             ${fastPinsHtml}
             ${renderOwnerPinHtml(selectedPin, ownerRoom)}
-            <section class="map-kos-panel" style="left:${kompleksPoint.left}%;top:${kompleksPoint.top}%" aria-label="Kompleks Kos">
-              <button type="button" class="map-kos-head${kompleksSelected ? ' selected' : ''}" data-map-pin="kompleks" aria-pressed="${kompleksSelected}" aria-label="Kompleks Kos: ${map.occupiedCount} dari ${map.totalCount} kamar terisi"><span aria-hidden="true">🏘️</span> Kompleks Kos</button>
-              <div class="${floorListClass}">${sections}</div>
-            </section>
-            <div class="map-yard${yardHasPlayer ? ' has-player' : ''}">
+            ${renderComplexSignHtml(kompleksSelected, map.occupiedCount, map.totalCount)}
+            <div class="map-yard${yardHasPlayer ? ' has-player' : ''}" style="${yardStyle}">
               <span class="map-yard-label">${target && !targetRoom && !pin?.gate ? '📌 ' : ''}Halaman &amp; Teras</span>
               ${yardMarkerHtml ? `<span class="map-yard-track">${yardMarkerHtml}</span>` : ''}
             </div>

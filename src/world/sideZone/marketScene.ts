@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import type { AABB } from '../KosWorld';
 import type { LeftLotWeather, ZoneWalkBounds } from './leftLotScene';
-import { makeCanvasTexture, tagInteractable } from '../kosUtils';
+import { tagInteractable } from '../kosUtils';
 import {
   makeAsphaltBumpTexture,
   makeAsphaltRoughnessTexture,
@@ -44,7 +44,30 @@ import type { MarketShopId } from '../../types';
 import { getMarketShopStatus, MARKET_SHOP_INFO } from '../../game/sideZone/marketHours';
 import { getDailyMarketPromo, type MarketPromoCategoryId } from '../../game/sideZone/marketRules';
 import { applyMarketTreeSeason, attachMarketTreeSnowCaps, createMarketTreeLeafMats } from './marketTreeFoliage';
+import {
+  getMarketGroundY,
+  MARKET_GANG_CENTER_X,
+  MARKET_GANG_CENTER_Z,
+  MARKET_GANG_DEPTH,
+  MARKET_GANG_THICKNESS,
+  MARKET_GANG_TOP_Y,
+  MARKET_GANG_WIDTH,
+  MARKET_NORTH_SIDEWALK_CENTER_Z,
+  MARKET_NORTH_SIDEWALK_DEPTH,
+  MARKET_PATIO_CENTER_Z,
+  MARKET_PATIO_DEPTH,
+  MARKET_PATIO_THICKNESS,
+  MARKET_PATIO_TOP_Y,
+  MARKET_PATIO_WIDTH,
+  MARKET_SIDEWALK_THICKNESS,
+  MARKET_SIDEWALK_TOP_Y,
+  MARKET_SIDEWALK_WIDTH,
+  MARKET_SOUTH_SIDEWALK_CENTER_Z,
+  MARKET_SOUTH_SIDEWALK_DEPTH,
+} from './marketGround';
 import { makeMarketClosedSignTexture } from './marketClosedSign';
+import { buildMarketShopfront } from './marketShopfronts';
+import { createMarketShopMaterials, type MarketShopMaterials } from './marketShopfrontKit';
 
 const RAIN_PARTICLE_COUNT = 220;
 const SNOW_PARTICLE_COUNT = 150;
@@ -52,12 +75,9 @@ const SNOW_PARTICLE_COUNT = 150;
 /** Jalan aspal Pasar RT 04 (x = -28..28, celah antar kanstin z = 8,0..14,5). */
 const MARKET_ROAD_LENGTH = 56;
 const MARKET_ROAD_DEPTH = 8.6;
-/**
- * Ukuran dunia satu ulangan tekstur aspal jalan raya depan KosKita: tile highway_road.glb
- * 14,75 m × 7 m dengan repeat 4×2 → 3,69 m × 3,5 m per ulangan.
- */
-const KOS_ROAD_TILE_WIDTH_M = 14.75 / 4;
-const KOS_ROAD_TILE_DEPTH_M = 7 / 2;
+/** Repeat tekstur aspal tile jalan depan kos (highway_road.glb 14,75 m × 7 m → 4×2). */
+const KOS_ROAD_REPEAT_X = 4;
+const KOS_ROAD_REPEAT_Y = 2;
 
 /**
  * Titik pohon Pasar RT 04: [x, z, skala]. Selain ujung barat/timur jalan, pohon juga
@@ -116,6 +136,7 @@ export class MarketZone {
   private readonly treeSnowCaps: THREE.Mesh[] = [];
   private readonly shopWindowMats: THREE.MeshStandardMaterial[] = [];
   private readonly shopSignMats: THREE.MeshStandardMaterial[] = [];
+  private readonly shopMats: MarketShopMaterials;
   private readonly pennantMeshes: THREE.Mesh[] = [];
   private readonly traffic: MarketTraffic;
   private readonly isMobileGpu =
@@ -164,6 +185,8 @@ export class MarketZone {
     this.sunLight.shadow.bias = -0.0008;
     this.sunLight.shadow.normalBias = 0.025;
     this.scene.add(this.sunLight);
+
+    this.shopMats = createMarketShopMaterials((mat) => this.shopWindowMats.push(mat));
 
     this.buildRoadAndGround();
     this.buildSeedShop();
@@ -260,6 +283,29 @@ export class MarketZone {
     this.shopSignMats.push(mat);
   }
 
+  /** Bangun fasad & etalase khas ruko: pintu, etalase kaca berisi dagangan, kanopi, & pajangan. */
+  private addShopfront(
+    g: THREE.Group,
+    shop: MarketShopId,
+    width: number,
+    facing: 1 | -1,
+    frontZ: number,
+    groundY: number
+  ): void {
+    buildMarketShopfront({
+      g,
+      shop,
+      width,
+      facing,
+      frontZ,
+      groundY,
+      addBox: (w, h, d, x, y, z, mat, parent, castShadow, receiveShadow) =>
+        this.addBox(w, h, d, x, y, z, mat, parent, castShadow, receiveShadow),
+      mats: this.shopMats,
+      registerGlow: (mat) => this.shopWindowMats.push(mat),
+    });
+  }
+
   /**
    * Papan gantung "TUTUP — BUKA 07.00 – 17.00" di pintu ruko. Papan hanya tampil
    * saat tokonya tutup, menggantikan penjual yang sudah pulang ke rumah.
@@ -302,26 +348,29 @@ export class MarketZone {
     ground.receiveShadow = true;
     this.scene.add(ground);
 
-    // Jalan aspal Pasar RT 04 — resep material & skala teksturnya disamakan dengan tile aspal
-    // jalan raya depan KosKita (highway_road.glb): repeat 4×2 tiap 14,75 m × 7 m, tanpa garis
-    // tepi/jalur ban bawaan (withEdgeLines = false), bump 0,24.
+    // Jalan aspal Pasar RT 04 — material, tekstur, & parameter disamakan dengan tile aspal
+    // jalan raya depan KosKita (highway_road.glb): tekstur & map yang sama (repeat 4×2,
+    // tanpa garis tepi bawaan), bump 0,24.
+    // Mesh "road" highway_road.glb tidak punya atribut UV, jadi roadTileMat di depan kos
+    // mengambil tekstur aspal dari satu titik (0, 0) → aspal tampak rata gelap. Jalan pasar
+    // memakai UV (0, 0) yang sama supaya warna & kilapnya identik dengan aspal depan kos.
     // Tanpa polygonOffset negatif pada aspal agar marka & zebra cross tidak tertutup saat kamera menunduk.
-    const roadRepX = MARKET_ROAD_LENGTH / KOS_ROAD_TILE_WIDTH_M;
-    const roadRepY = MARKET_ROAD_DEPTH / KOS_ROAD_TILE_DEPTH_M;
     this.asphaltMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      map: makeAsphaltTexture(roadRepX, roadRepY, false),
-      bumpMap: makeAsphaltBumpTexture(roadRepX, roadRepY),
+      map: makeAsphaltTexture(KOS_ROAD_REPEAT_X, KOS_ROAD_REPEAT_Y, false),
+      bumpMap: makeAsphaltBumpTexture(KOS_ROAD_REPEAT_X, KOS_ROAD_REPEAT_Y),
       bumpScale: 0.24,
-      roughnessMap: makeAsphaltRoughnessTexture(roadRepX, roadRepY),
+      roughnessMap: makeAsphaltRoughnessTexture(KOS_ROAD_REPEAT_X, KOS_ROAD_REPEAT_Y),
       roughness: 0.92,
       metalness: 0.03,
     });
     this.asphaltMat.userData.mutable = true;
-    const road = new THREE.Mesh(
-      new THREE.PlaneGeometry(MARKET_ROAD_LENGTH, MARKET_ROAD_DEPTH),
-      this.asphaltMat
-    );
+    const roadGeo = new THREE.PlaneGeometry(MARKET_ROAD_LENGTH, MARKET_ROAD_DEPTH);
+    const roadUv = roadGeo.getAttribute('uv');
+    if (roadUv) {
+      for (let i = 0; i < roadUv.count; i++) roadUv.setXY(i, 0, 0);
+    }
+    const road = new THREE.Mesh(roadGeo, this.asphaltMat);
     road.rotation.x = -Math.PI / 2;
     road.position.set(0, 0.014, 11.25);
     road.receiveShadow = true;
@@ -364,15 +413,49 @@ export class MarketZone {
       map: makeWarmFloorTexture('#e3c7ae', '#d9bb9f', '#bfa287', 44, 2),
     });
     this.sidewalkSouthMat.userData.mutable = true;
-    this.addBox(56, 0.12, 4.1, 0, 0.06, 5.95, this.sidewalkMat, this.scene, false, true);
-    this.addBox(56, 0.12, 3.6, 0, 0.06, 16.3, this.sidewalkSouthMat, this.scene, false, true);
+    const sidewalkCenterY = MARKET_SIDEWALK_TOP_Y - MARKET_SIDEWALK_THICKNESS / 2;
+    this.addBox(
+      MARKET_SIDEWALK_WIDTH,
+      MARKET_SIDEWALK_THICKNESS,
+      MARKET_NORTH_SIDEWALK_DEPTH,
+      0,
+      sidewalkCenterY,
+      MARKET_NORTH_SIDEWALK_CENTER_Z,
+      this.sidewalkMat,
+      this.scene,
+      false,
+      true
+    );
+    this.addBox(
+      MARKET_SIDEWALK_WIDTH,
+      MARKET_SIDEWALK_THICKNESS,
+      MARKET_SOUTH_SIDEWALK_DEPTH,
+      0,
+      sidewalkCenterY,
+      MARKET_SOUTH_SIDEWALK_CENTER_Z,
+      this.sidewalkSouthMat,
+      this.scene,
+      false,
+      true
+    );
 
     // Kanstin hitam-putih di kedua tepi jalan (sama seperti jalan depan KosKita)
     this.buildKanstinCurbs();
 
     // Area lapak semen hangat di bawah deretan 4 kios utara
     const patioMat = new THREE.MeshStandardMaterial({ color: 0xc8beb0, roughness: 0.9 });
-    this.addBox(44, 0.06, 6.2, 0, 0.01, 0.9, patioMat, this.scene, false, true);
+    this.addBox(
+      MARKET_PATIO_WIDTH,
+      MARKET_PATIO_THICKNESS,
+      MARKET_PATIO_DEPTH,
+      0,
+      MARKET_PATIO_TOP_Y - MARKET_PATIO_THICKNESS / 2,
+      MARKET_PATIO_CENTER_Z,
+      patioMat,
+      this.scene,
+      false,
+      true
+    );
   }
 
   /**
@@ -427,8 +510,6 @@ export class MarketZone {
     const wallTex = makeWallTexture();
     const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, color: 0xf7ebd6, roughness: 0.82 });
     const trimMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.72 });
-    const woodTex = makeWoodTexture('#9a6840');
-    const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.8 });
     const roofTex = makeRoofTexture(3, 2);
     const roofMat = new THREE.MeshStandardMaterial({ map: roofTex, color: 0xb45309, roughness: 0.78 });
     const windowMat = new THREE.MeshStandardMaterial({
@@ -456,50 +537,9 @@ export class MarketZone {
     snowCap.rotation.x = 0.12;
     this.roofSnowCaps.add(snowCap);
 
-    // Kanopi garis hijau-krem depan kios
-    const canopyGreen = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.65 });
-    const canopyCream = new THREE.MeshStandardMaterial({ color: 0xfef9c3, roughness: 0.68 });
-    for (let i = 0; i < 7; i++) {
-      const strip = this.addBox(
-        0.96,
-        0.08,
-        1.45,
-        -2.9 + i * 0.96,
-        2.58,
-        2.62,
-        i % 2 === 0 ? canopyGreen : canopyCream,
-        g,
-        false,
-        true
-      );
-      strip.rotation.x = 0.22;
-    }
-
-    // Pintu kayu & jendela etalase
-    this.addBox(1.25, 2.25, 0.12, -1.65, 1.15, 2.02, woodMat, g, false, true);
-    this.addShopClosedNotice(g, 'seed', -1.65, 1.48, 2.13);
-    this.addBox(2.4, 1.35, 0.12, 1.15, 1.55, 2.02, windowMat, g, false, false);
-    this.addBox(2.55, 0.14, 0.35, 1.15, 0.85, 2.15, woodMat, g, false, true);
-
-    // Rak pajangan bibit & pot tanaman depan kios
-    this.addBox(2.4, 0.72, 0.65, 1.2, 0.36, 2.55, woodMat, g, false, true);
-    const packetColors = [0x22c55e, 0xef4444, 0xf97316, 0x84cc16] as const;
-    for (let i = 0; i < 4; i++) {
-      const pMat = new THREE.MeshStandardMaterial({ color: packetColors[i], roughness: 0.55 });
-      this.addBox(0.42, 0.32, 0.24, 0.38 + i * 0.55, 0.88, 2.55, pMat, g, false, true);
-    }
-
-    const potMat = new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.82 });
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.72 });
-    for (const px of [-2.95, -0.35, 2.95]) {
-      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.38, 8), potMat);
-      pot.position.set(px, 0.19, 2.55);
-      g.add(pot);
-      const plant = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 0), leafMat);
-      plant.position.set(px, 0.55, 2.55);
-      g.add(plant);
-    }
-    this.buildSeedShopDisplay(g);
+    // Fasad & etalase khas Kios Bibit & Tani: rak bibit, karung pupuk, pot, kanopi hijau.
+    this.addShopfront(g, 'seed', 7.2, 1, 2.0, 0.04);
+    this.addShopClosedNotice(g, 'seed', -1.65, 1.5, 2.16);
 
     // Plang Kios Bibit & Tani
     this.addShopSign(
@@ -536,8 +576,6 @@ export class MarketZone {
     const wallTex = makeWallTexture();
     const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, color: 0xe0f2fe, roughness: 0.8 });
     const blueTrimMat = new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.68 });
-    const woodTex = makeWoodTexture('#7c4a26');
-    const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.78 });
     const roofTex = makeRoofTexture(3, 2);
     const roofMat = new THREE.MeshStandardMaterial({ map: roofTex, color: 0x1e3a5f, roughness: 0.78 });
     const windowMat = new THREE.MeshStandardMaterial({
@@ -563,51 +601,9 @@ export class MarketZone {
     snowCap.rotation.x = 0.12;
     this.roofSnowCaps.add(snowCap);
 
-    // Kanopi garis biru-putih
-    const canopyBlue = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.65 });
-    const canopyWhite = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.68 });
-    for (let i = 0; i < 7; i++) {
-      const strip = this.addBox(
-        0.96,
-        0.08,
-        1.45,
-        -2.9 + i * 0.96,
-        2.58,
-        2.62,
-        i % 2 === 0 ? canopyBlue : canopyWhite,
-        g,
-        false,
-        true
-      );
-      strip.rotation.x = 0.22;
-    }
-
-    // Pintu kayu & jendela toko
-    this.addBox(1.25, 2.25, 0.12, 1.65, 1.15, 2.02, woodMat, g, false, true);
-    this.addShopClosedNotice(g, 'fishing', 1.65, 1.48, 2.13);
-    this.addBox(2.4, 1.35, 0.12, -1.15, 1.55, 2.02, windowMat, g, false, false);
-
-    // Pajangan 4 joran pancing di rak kayu depan toko
-    this.addBox(1.9, 0.55, 0.45, -1.4, 0.28, 2.52, woodMat, g, false, true);
-    const rodMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5 });
-    const rodTipMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.45 });
-    for (let i = 0; i < 4; i++) {
-      const rod = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.018, 0.03, 2.05, 6),
-        i === 3 ? rodTipMat : rodMat
-      );
-      rod.position.set(-2.05 + i * 0.42, 1.25, 2.48);
-      rod.rotation.z = -0.14;
-      g.add(rod);
-    }
-
-    // Ember umpan & peti kayu depan kanan
-    const bucketMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.58 });
-    const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.44, 10), bucketMat);
-    bucket.position.set(0.35, 0.22, 2.58);
-    g.add(bucket);
-    this.addBox(0.75, 0.52, 0.55, 2.85, 0.26, 2.52, woodMat, g, false, true);
-    this.buildFishingShopDisplay(g);
+    // Fasad & etalase khas Toko Pancing: joran, akuarium, pelampung, & kanopi biru-putih.
+    this.addShopfront(g, 'fishing', 7.2, 1, 2.0, 0.04);
+    this.addShopClosedNotice(g, 'fishing', 1.65, 1.5, 2.16);
 
     // Plang Toko Pancing & Tas
     this.addShopSign(
@@ -643,8 +639,6 @@ export class MarketZone {
         wall: 0xfef3c7,
         trim: 0x9a3412,
         roof: 0x7c2d12,
-        awningA: 0xc2410c,
-        awningB: 0xfef3c7,
         winGlow: 0xf59e0b,
         sign: {
           title: 'TOKO FURNITUR & MEBEL',
@@ -656,7 +650,6 @@ export class MarketZone {
           ink: '#fff7ed',
           frameColor: 0x9a3412,
         } satisfies MarketSignSpec,
-        id: 'market_furniture_shop',
         shop: 'furniture',
       },
       {
@@ -664,8 +657,6 @@ export class MarketZone {
         wall: 0xe2e8f0,
         trim: 0x0f766e,
         roof: 0x1e293b,
-        awningA: 0x0891b2,
-        awningB: 0xf0f9ff,
         winGlow: 0x38bdf8,
         sign: {
           title: 'TOKO ELEKTRONIK RT 04',
@@ -677,13 +668,11 @@ export class MarketZone {
           ink: '#f8fafc',
           frameColor: 0x0f766e,
         } satisfies MarketSignSpec,
-        id: 'market_electronics_shop',
         shop: 'electronics',
       },
     ] as const;
 
     const wallTex = makeWallTexture();
-    const woodMat = new THREE.MeshStandardMaterial({ map: makeWoodTexture('#8a5a36'), roughness: 0.78 });
     const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.7 });
 
     for (const spec of specs) {
@@ -716,31 +705,19 @@ export class MarketZone {
       cap.rotation.x = 0.12;
       this.roofSnowCaps.add(cap);
 
-      // Pintu & etalase kaca
-      this.addBox(1.25, 2.2, 0.12, -2.0, 1.1, 2.02, woodMat, g, false, true);
-      this.addShopClosedNotice(g, spec.shop, -2.0, 1.45, 2.13);
-      this.addBox(3.5, 1.38, 0.1, 1.1, 1.65, 2.02, windowMat, g, false, false);
-      this.addBox(3.66, 0.12, 0.28, 1.1, 0.94, 2.08, woodMat, g, false, true);
-
-      // Kanopi belang ringan
-      const awA = new THREE.MeshStandardMaterial({ color: spec.awningA, roughness: 0.65 });
-      const awB = new THREE.MeshStandardMaterial({ color: spec.awningB, roughness: 0.72 });
-      for (let i = 0; i < 6; i++) {
-        const stripe = this.addBox(1.16, 0.1, 1.45, -2.9 + i * 1.16, 2.58, 2.62, i % 2 === 0 ? awA : awB, g, false, true);
-        stripe.rotation.x = 0.22;
-      }
+      // Fasad & etalase khas tiap ruko (mebel kayu atau elektronik modern) + papan "TUTUP".
+      this.addShopfront(g, spec.shop, 7.2, 1, 2.0, 0.04);
+      this.addShopClosedNotice(g, spec.shop, -2.0, 1.5, 2.16);
 
       // Plang nama ruko
       this.addShopSign(g, spec.sign, { y: 3.32, wallZ: 2.0, facing: 1 });
-      if (spec.id === 'market_furniture_shop') this.buildFurnitureDisplay(g);
-      else if (spec.id === 'market_electronics_shop') this.buildElectronicsDisplay(g);
 
       this.scene.add(g);
       this.colliders.push({
         minX: spec.cx - 3.85,
         maxX: spec.cx + 3.85,
         minZ: cz - 2.2,
-        maxZ: cz + 2.65,
+        maxZ: cz + 2.95,
         floor: 1,
       });
     }
@@ -764,7 +741,6 @@ export class MarketZone {
           ink: '#f0fdfa',
           frameColor: 0x0d9488,
         } satisfies MarketSignSpec,
-        id: 'market_sanitation_shop',
         shop: 'sanitation',
       },
       {
@@ -782,7 +758,6 @@ export class MarketZone {
           ink: '#fffbeb',
           frameColor: 0xb45309,
         } satisfies MarketSignSpec,
-        id: 'market_decor_material_shop',
         shop: 'decor_material',
       },
       {
@@ -800,12 +775,10 @@ export class MarketZone {
           ink: '#fff1f2',
           frameColor: 0xbe123c,
         } satisfies MarketSignSpec,
-        id: 'market_pet_shop',
         shop: 'pet',
       },
     ] as const;
 
-    const shutterMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.65 });
     const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.7 });
     const rukoWallTex = makeWallTexture();
 
@@ -835,23 +808,17 @@ export class MarketZone {
 
       this.addBox(8.2, 4.4, 5.2, 0, 2.2, 0, wallMat, g, false, true);
       this.addShopUpperFloor(g, 8.2, 5.2, wallMat, awningMat, rukoWinMat, 4.4);
-      this.addBox(4.4, 2.5, 0.14, 0, 1.25, -2.62, shutterMat, g, false, true);
-      this.addShopClosedNotice(g, spec.shop, 0, 1.48, -2.72);
-      // Etalase jendela hangat kiri-kanan pintu ruko seberang
-      this.addBox(1.3, 1.2, 0.1, -2.95, 1.6, -2.62, rukoWinMat, g, false, false);
-      this.addBox(1.3, 1.2, 0.1, 2.95, 1.6, -2.62, rukoWinMat, g, false, false);
-      const awning = this.addBox(7.4, 0.14, 1.25, 0, 2.75, -3.1, awningMat, g, false, true);
-      awning.rotation.x = -0.2;
       this.addBox(8.8, 0.36, 5.8, 0, 6.58, 0, roofMat, g, false, true);
 
       const cap = new THREE.Mesh(new THREE.BoxGeometry(8.86, 0.1, 5.86), snowCapMat);
       cap.position.set(spec.x, 6.8, 21.4);
       this.roofSnowCaps.add(cap);
 
+      // Fasad & etalase khas ruko seberang (sanitasi, cat/material, atau pet shop) + papan "TUTUP".
+      this.addShopfront(g, spec.shop, 8.2, -1, -2.6, 0.13);
+      this.addShopClosedNotice(g, spec.shop, 0, 1.5, -2.76);
+
       this.addShopSign(g, spec.sign, { y: 3.48, wallZ: -2.6, facing: -1 });
-      if (spec.id === 'market_sanitation_shop') this.buildSanitationDisplay(g);
-      else if (spec.id === 'market_decor_material_shop') this.buildDecorMaterialDisplay(g);
-      else if (spec.id === 'market_pet_shop') this.buildPetShopDisplay(g);
 
       this.scene.add(g);
       this.colliders.push({
@@ -862,315 +829,6 @@ export class MarketZone {
         floor: 1,
       });
     }
-  }
-
-  /** Display khas Kios Bibit & Tani: karung pupuk & nampan polybag bibit. */
-  private buildSeedShopDisplay(g: THREE.Group): void {
-    const sackMat = new THREE.MeshStandardMaterial({ color: 0xf5f0e1, roughness: 0.9 });
-    const bandMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.72 });
-    const sackGeo = new THREE.BoxGeometry(0.48, 0.48, 0.36);
-    const sacks: readonly [number, number, number][] = [
-      [1.52, 0.24, 2.86],
-      [2.0, 0.24, 2.86],
-      [1.76, 0.72, 2.86],
-    ];
-    for (const [sx, sy, sz] of sacks) {
-      const sack = new THREE.Mesh(sackGeo, sackMat);
-      sack.position.set(sx, sy, sz);
-      g.add(sack);
-      this.addBox(0.34, 0.14, 0.03, sx, sy + 0.05, sz + 0.185, bandMat, g, false, false);
-    }
-    // Nampan polybag bibit sayur dekat pot tanaman
-    const trayMat = new THREE.MeshStandardMaterial({ color: 0x7c4a26, roughness: 0.84 });
-    this.addBox(0.92, 0.1, 0.34, -2.85, 0.05, 2.85, trayMat, g, false, true);
-    const polyMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.86 });
-    const sproutMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.72 });
-    const polyGeo = new THREE.CylinderGeometry(0.085, 0.07, 0.16, 7);
-    const sproutGeo = new THREE.IcosahedronGeometry(0.09, 0);
-    for (let i = 0; i < 4; i++) {
-      const px = -3.17 + i * 0.21;
-      const bag = new THREE.Mesh(polyGeo, polyMat);
-      bag.position.set(px, 0.18, 2.85);
-      g.add(bag);
-      const sprout = new THREE.Mesh(sproutGeo, sproutMat);
-      sprout.position.set(px, 0.32, 2.85);
-      g.add(sprout);
-    }
-  }
-
-  /** Display khas Toko Pancing & Tas: pelampung, rompi pelampung, & akuarium ikan. */
-  private buildFishingShopDisplay(g: THREE.Group): void {
-    // Pelampung merah-putih tergantung di bawah kanopi
-    const ropeMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 });
-    this.addBox(4.8, 0.025, 0.025, -0.25, 2.58, 2.12, ropeMat, g, false, false);
-    const buoyMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.5 });
-    const buoyBandMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 });
-    const buoyGeo = new THREE.SphereGeometry(0.115, 8, 6);
-    const buoyBandGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.05, 8);
-    const buoyStringGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.12, 5);
-    for (const bx of [-2.25, -1.65, -1.05, 1.62]) {
-      const line = new THREE.Mesh(buoyStringGeo, ropeMat);
-      line.position.set(bx, 2.5, 2.12);
-      g.add(line);
-      const buoy = new THREE.Mesh(buoyGeo, buoyMat);
-      buoy.position.set(bx, 2.38, 2.12);
-      g.add(buoy);
-      const band = new THREE.Mesh(buoyBandGeo, buoyBandMat);
-      band.position.set(bx, 2.38, 2.12);
-      g.add(band);
-    }
-    // Rompi pelampung oranye di dinding kanan pintu
-    const vestMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.72 });
-    const strapMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.75 });
-    this.addBox(0.44, 0.56, 0.14, 2.95, 1.55, 2.1, vestMat, g, false, true);
-    this.addBox(0.14, 0.12, 0.14, 2.82, 1.86, 2.1, vestMat, g, false, true);
-    this.addBox(0.14, 0.12, 0.14, 3.08, 1.86, 2.1, vestMat, g, false, true);
-    this.addBox(0.46, 0.055, 0.15, 2.95, 1.42, 2.1, strapMat, g, false, false);
-    this.addBox(0.46, 0.055, 0.15, 2.95, 1.68, 2.1, strapMat, g, false, false);
-    // Akuarium display ikan di meja kayu depan kiri
-    const woodMat = new THREE.MeshStandardMaterial({ map: makeWoodTexture('#7c4a26'), roughness: 0.78 });
-    this.addBox(0.9, 0.55, 0.5, -2.9, 0.275, 2.62, woodMat, g, false, true);
-    const tankMat = new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
-      roughness: 0.1,
-      metalness: 0.05,
-      transparent: true,
-      opacity: 0.32,
-      depthWrite: false,
-    });
-    this.addBox(0.8, 0.42, 0.4, -2.9, 0.78, 2.62, tankMat, g, false, false);
-    const fishGeo = new THREE.SphereGeometry(0.085, 6, 4);
-    const fishOrange = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45 });
-    const fishSilver = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.45 });
-    const fishA = new THREE.Mesh(fishGeo, fishOrange);
-    fishA.position.set(-3.06, 0.78, 2.62);
-    fishA.scale.set(1.8, 0.9, 0.6);
-    g.add(fishA);
-    const fishB = new THREE.Mesh(fishGeo, fishSilver);
-    fishB.position.set(-2.74, 0.72, 2.62);
-    fishB.scale.set(1.7, 0.85, 0.6);
-    g.add(fishB);
-  }
-
-  /** Display khas Toko Furnitur & Mebel: kasur, lemari, meja, & kursi. */
-  private buildFurnitureDisplay(g: THREE.Group): void {
-    const woodMat = new THREE.MeshStandardMaterial({ map: makeWoodTexture('#8a5a36'), roughness: 0.78 });
-    const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x7c4a26, roughness: 0.8 });
-    const mattressMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.82 });
-    const pillowMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.85 });
-    const throwMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.8 });
-    // Kasur display di depan etalase
-    this.addBox(1.85, 0.26, 0.62, 1.45, 0.19, 2.46, darkWoodMat, g, false, true);
-    this.addBox(1.75, 0.2, 0.56, 1.45, 0.42, 2.46, mattressMat, g, false, true);
-    this.addBox(0.42, 0.12, 0.36, 0.78, 0.58, 2.46, pillowMat, g, false, true);
-    this.addBox(0.85, 0.035, 0.57, 1.86, 0.54, 2.46, throwMat, g, false, true);
-    // Lemari pakaian di sisi kanan
-    this.addBox(0.88, 1.5, 0.5, 3.05, 0.75, 2.42, woodMat, g, false, true);
-    this.addBox(0.4, 1.34, 0.05, 2.83, 0.77, 2.68, woodMat, g, false, true);
-    this.addBox(0.4, 1.34, 0.05, 3.27, 0.77, 2.68, woodMat, g, false, true);
-    this.addBox(0.03, 0.2, 0.04, 2.99, 0.78, 2.72, darkWoodMat, g, false, false);
-    this.addBox(0.03, 0.2, 0.04, 3.11, 0.78, 2.72, darkWoodMat, g, false, false);
-    // Meja di sisi kiri pintu
-    this.addBox(0.82, 0.07, 0.46, -3.05, 0.72, 2.42, woodMat, g, false, true);
-    for (const lx of [-3.39, -2.71]) {
-      for (const lz of [2.23, 2.61]) {
-        this.addBox(0.06, 0.7, 0.06, lx, 0.35, lz, woodMat, g, false, true);
-      }
-    }
-    // Kursi di antara pintu & etalase
-    this.addBox(0.46, 0.08, 0.42, -1.0, 0.46, 2.46, woodMat, g, false, true);
-    this.addBox(0.46, 0.52, 0.07, -1.0, 0.78, 2.27, woodMat, g, false, true);
-    for (const cx of [-1.18, -0.82]) {
-      for (const cz of [2.28, 2.64]) {
-        this.addBox(0.05, 0.44, 0.05, cx, 0.22, cz, darkWoodMat, g, false, true);
-      }
-    }
-  }
-
-  /** Display khas Toko Elektronik: AC outdoor, TV, & kipas angin. */
-  private buildElectronicsDisplay(g: THREE.Group): void {
-    const casingMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5, metalness: 0.15 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
-    const screenMat = new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
-      emissive: 0x38bdf8,
-      emissiveIntensity: 0.45,
-      roughness: 0.2,
-    });
-    // AC outdoor unit di kiri pintu
-    this.addBox(0.92, 0.64, 0.36, -3.0, 0.42, 2.38, casingMat, g, false, true);
-    this.addBox(0.1, 0.1, 0.4, -3.3, 0.05, 2.38, darkMat, g, false, false);
-    this.addBox(0.1, 0.1, 0.4, -2.7, 0.05, 2.38, darkMat, g, false, false);
-    const grille = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.05, 14), darkMat);
-    grille.rotation.x = Math.PI / 2;
-    grille.position.set(-3.0, 0.42, 2.57);
-    g.add(grille);
-    this.addBox(0.5, 0.05, 0.02, -3.0, 0.66, 2.57, screenMat, g, false, false);
-    // TV + meja display di depan etalase
-    this.addBox(1.5, 0.4, 0.44, 1.35, 0.2, 2.42, darkMat, g, false, true);
-    this.addBox(1.3, 0.76, 0.08, 1.35, 0.86, 2.42, darkMat, g, false, true);
-    this.addBox(1.18, 0.64, 0.02, 1.35, 0.87, 2.47, screenMat, g, false, false);
-    // Kipas angin berdiri di sisi kanan
-    const fanBase = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.05, 12), darkMat);
-    fanBase.position.set(3.1, 0.03, 2.42);
-    g.add(fanBase);
-    const fanPole = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.95, 8), casingMat);
-    fanPole.position.set(3.1, 0.5, 2.42);
-    g.add(fanPole);
-    const fanBlades = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.06, 12), darkMat);
-    fanBlades.rotation.x = Math.PI / 2;
-    fanBlades.position.set(3.1, 1.12, 2.42);
-    g.add(fanBlades);
-    const fanCage = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.025, 6, 16), casingMat);
-    fanCage.position.set(3.1, 1.12, 2.47);
-    g.add(fanCage);
-    const fanHub = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), casingMat);
-    fanHub.position.set(3.1, 1.12, 2.46);
-    g.add(fanHub);
-  }
-
-  /** Display khas Toko Sanitasi: kloset, wastafel + cermin, & shower. */
-  private buildSanitationDisplay(g: THREE.Group): void {
-    const porcelainMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25 });
-    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.3, metalness: 0.65 });
-    const mirrorFrameMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.55, metalness: 0.35 });
-    const mirrorMat = new THREE.MeshStandardMaterial({ color: 0xbfe3ff, roughness: 0.08, metalness: 0.6 });
-    const glassMat = new THREE.MeshStandardMaterial({
-      color: 0xbae6fd,
-      roughness: 0.1,
-      transparent: true,
-      opacity: 0.28,
-      depthWrite: false,
-    });
-    // Kloset duduk di depan jendela kiri
-    this.addBox(0.5, 0.52, 0.18, -2.95, 0.67, -3.05, porcelainMat, g, false, true);
-    this.addBox(0.54, 0.06, 0.22, -2.95, 0.96, -3.05, porcelainMat, g, false, true);
-    const flush = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.03, 10), chromeMat);
-    flush.position.set(-2.95, 1.0, -3.05);
-    g.add(flush);
-    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.2, 0.42, 12), porcelainMat);
-    bowl.position.set(-2.95, 0.21, -3.15);
-    g.add(bowl);
-    const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 12), porcelainMat);
-    seat.position.set(-2.95, 0.45, -3.15);
-    g.add(seat);
-    // Wastafel + cermin di tengah
-    this.addBox(0.22, 0.66, 0.22, 0, 0.33, -3.05, porcelainMat, g, false, true);
-    this.addBox(0.72, 0.16, 0.48, 0, 0.72, -3.05, porcelainMat, g, false, true);
-    const faucet = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.2, 8), chromeMat);
-    faucet.position.set(0, 0.9, -2.88);
-    g.add(faucet);
-    this.addBox(0.04, 0.04, 0.14, 0, 0.97, -2.95, chromeMat, g, false, false);
-    this.addBox(0.66, 0.82, 0.05, 0, 1.78, -2.72, mirrorFrameMat, g, false, false);
-    this.addBox(0.56, 0.72, 0.02, 0, 1.78, -2.75, mirrorMat, g, false, false);
-    // Shower + sekat kaca di kanan
-    this.addBox(0.86, 0.08, 0.72, 3.0, 0.04, -3.05, porcelainMat, g, false, true);
-    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.9, 8), chromeMat);
-    pipe.position.set(3.28, 0.95, -3.18);
-    g.add(pipe);
-    this.addBox(0.22, 0.04, 0.04, 3.18, 1.9, -3.18, chromeMat, g, false, false);
-    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.06, 0.07, 10), chromeMat);
-    head.position.set(3.06, 1.86, -3.18);
-    g.add(head);
-    this.addBox(0.04, 1.7, 0.62, 2.55, 0.93, -3.0, glassMat, g, false, false);
-  }
-
-  /** Display khas Toko Cat & Material: kaleng cat & papan contoh warna (swatch). */
-  private buildDecorMaterialDisplay(g: THREE.Group): void {
-    const canColors = [0xef4444, 0x3b82f6, 0xf59e0b] as const;
-    const lidMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.5, metalness: 0.4 });
-    const canGeo = new THREE.CylinderGeometry(0.17, 0.17, 0.3, 12);
-    const lidGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.025, 12);
-    for (let i = 0; i < 3; i++) {
-      const canMat = new THREE.MeshStandardMaterial({ color: canColors[i], roughness: 0.45 });
-      const can = new THREE.Mesh(canGeo, canMat);
-      can.position.set(-3.12 + i * 0.37, 0.15, -3.0);
-      g.add(can);
-      const lid = new THREE.Mesh(lidGeo, lidMat);
-      lid.position.set(-3.12 + i * 0.37, 0.31, -3.0);
-      g.add(lid);
-    }
-    // Satu kaleng ditumpuk di atas
-    const topCan = new THREE.Mesh(canGeo, new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.45 }));
-    topCan.position.set(-2.93, 0.45, -3.0);
-    g.add(topCan);
-    const topLid = new THREE.Mesh(lidGeo, lidMat);
-    topLid.position.set(-2.93, 0.61, -3.0);
-    g.add(topLid);
-    // Papan contoh warna (swatch) + kaki kayu
-    const frameMat = new THREE.MeshStandardMaterial({ map: makeWoodTexture('#7c4a26'), roughness: 0.8 });
-    this.addBox(1.16, 1.56, 0.06, 2.8, 0.82, -2.86, frameMat, g, false, true);
-    this.addBox(1.2, 0.08, 0.26, 2.8, 0.04, -2.9, frameMat, g, false, true);
-    const swatchColors = [
-      0xef4444, 0xf59e0b, 0xfde047, 0x22c55e, 0x14b8a6, 0x3b82f6, 0x8b5cf6, 0xec4899, 0xf8fafc, 0x94a3b8, 0x78350f,
-      0x0f172a,
-    ] as const;
-    for (let i = 0; i < swatchColors.length; i++) {
-      const col = i % 3;
-      const row = Math.floor(i / 3);
-      const chipMat = new THREE.MeshStandardMaterial({ color: swatchColors[i], roughness: 0.55 });
-      this.addBox(0.25, 0.25, 0.02, 2.47 + col * 0.33, 0.3 + row * 0.33, -2.9, chipMat, g, false, false);
-    }
-  }
-
-  /** Display khas Pet Shop: kandang, papan paw, mangkuk makan, & karung pakan. */
-  private buildPetShopDisplay(g: THREE.Group): void {
-    const cageMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.5, metalness: 0.35 });
-    const trayMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.75 });
-    const cushionMat = new THREE.MeshStandardMaterial({ color: 0xfca5a5, roughness: 0.88 });
-    this.addBox(0.92, 0.09, 0.66, -2.95, 0.045, -3.05, trayMat, g, false, true);
-    this.addBox(0.92, 0.06, 0.66, -2.95, 0.82, -3.05, trayMat, g, false, true);
-    this.addBox(0.5, 0.06, 0.36, -2.95, 0.12, -3.05, cushionMat, g, false, true);
-    for (const cx of [-3.38, -2.52]) {
-      this.addBox(0.05, 0.78, 0.05, cx, 0.42, -3.36, cageMat, g, false, false);
-      this.addBox(0.05, 0.78, 0.05, cx, 0.42, -2.74, cageMat, g, false, false);
-      for (const cz of [-3.2, -2.9]) {
-        this.addBox(0.022, 0.72, 0.022, cx, 0.42, cz, cageMat, g, false, false);
-      }
-    }
-    for (let i = 0; i < 5; i++) {
-      this.addBox(0.022, 0.72, 0.022, -3.28 + i * 0.165, 0.42, -3.36, cageMat, g, false, false);
-    }
-    // Papan paw print
-    const pawTex = makeCanvasTexture(128, 128, (ctx, w, h) => {
-      ctx.fillStyle = '#fef3c7';
-      ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = '#78350f';
-      ctx.beginPath();
-      ctx.ellipse(w / 2, h * 0.66, w * 0.23, h * 0.19, 0, 0, Math.PI * 2);
-      ctx.fill();
-      for (const [tx, ty] of [
-        [0.26, 0.42],
-        [0.42, 0.25],
-        [0.6, 0.25],
-        [0.76, 0.42],
-      ] as const) {
-        ctx.beginPath();
-        ctx.ellipse(w * tx, h * ty, w * 0.1, h * 0.12, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    });
-    const pawMat = new THREE.MeshStandardMaterial({ map: pawTex, roughness: 0.62 });
-    const boardMat = new THREE.MeshStandardMaterial({ map: makeWoodTexture('#7c4a26'), roughness: 0.8 });
-    this.addBox(0.92, 1.0, 0.06, 2.95, 0.78, -2.88, boardMat, g, false, true);
-    this.addBox(0.78, 0.86, 0.02, 2.95, 0.78, -2.915, pawMat, g, false, false);
-    this.addBox(1.0, 0.08, 0.28, 2.95, 0.04, -2.92, boardMat, g, false, true);
-    // Mangkuk makan & karung pakan
-    const bowlMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.5 });
-    const foodMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85 });
-    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.14, 0.13, 12), bowlMat);
-    bowl.position.set(1.9, 0.065, -2.92);
-    g.add(bowl);
-    const food = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.025, 12), foodMat);
-    food.position.set(1.9, 0.13, -2.92);
-    g.add(food);
-    const bagGreen = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.7 });
-    const bagOrange = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.7 });
-    const bagLabel = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
-    this.addBox(0.46, 0.58, 0.26, 0.42, 0.29, -2.82, bagGreen, g, false, true);
-    this.addBox(0.46, 0.58, 0.26, 0.95, 0.29, -2.82, bagOrange, g, false, true);
-    this.addBox(0.3, 0.14, 0.02, 0.42, 0.38, -2.96, bagLabel, g, false, false);
-    this.addBox(0.3, 0.14, 0.02, 0.95, 0.38, -2.96, bagLabel, g, false, false);
   }
 
   private buildStreetLamps(): void {
@@ -1318,23 +976,28 @@ export class MarketZone {
       map: makeRoofTexture(3, 2),
     });
     const westPostZs = [4.4, 7.8, 14.7, 17.9] as const;
+    // Tinggi gapura barat disamakan dengan gapura kampung bersama (tiang 4,15 m).
+    const westPostHeight = 4.15;
+    const westBeamY = 4.08;
+    const westBeamHeight = 0.26;
+    const westRoofY = westBeamY + 0.26;
     for (const postZ of westPostZs) {
-      this.addBox(0.22, 3.1, 0.22, 0, 1.55, postZ, gatePostMat, westGate, true, true);
+      this.addBox(0.22, westPostHeight, 0.22, 0, westPostHeight / 2, postZ, gatePostMat, westGate, true, true);
     }
     const westCenterZ = (westPostZs[0] + westPostZs[westPostZs.length - 1]) / 2;
     const westSpan = westPostZs[westPostZs.length - 1] - westPostZs[0];
-    this.addBox(0.22, 0.26, westSpan + 0.4, 0, 3.05, westCenterZ, gateBeamMat, westGate, false, true);
-    const gateRoofA = this.addBox(0.86, 0.09, westSpan + 0.5, 0.36, 3.3, westCenterZ, gateRoofMat, westGate, false, true);
+    this.addBox(0.22, westBeamHeight, westSpan + 0.4, 0, westBeamY, westCenterZ, gateBeamMat, westGate, false, true);
+    const gateRoofA = this.addBox(0.86, 0.09, westSpan + 0.5, 0.36, westRoofY, westCenterZ, gateRoofMat, westGate, false, true);
     gateRoofA.rotation.z = -0.3;
-    const gateRoofB = this.addBox(0.86, 0.09, westSpan + 0.5, -0.36, 3.3, westCenterZ, gateRoofMat, westGate, false, true);
+    const gateRoofB = this.addBox(0.86, 0.09, westSpan + 0.5, -0.36, westRoofY, westCenterZ, gateRoofMat, westGate, false, true);
     gateRoofB.rotation.z = 0.3;
-    this.addBox(0.18, 0.12, westSpan + 0.6, 0, 3.45, westCenterZ, gateRoofMat, westGate, false, true);
+    this.addBox(0.18, 0.12, westSpan + 0.6, 0, westRoofY + 0.15, westCenterZ, gateRoofMat, westGate, false, true);
 
     // Papan penunjuk arah panjang di tengah mulut jalan gapura barat + bingkai kayu
     // (resep papan gapura kampung yang sama dengan gapura lain).
     const westSignW = 6.4;
     const westSignH = 0.72;
-    const westSignY = 2.35;
+    const westSignY = 3.15;
     const westSignZ = (westPostZs[1] + westPostZs[2]) / 2;
     const backSignTex = makeGateSignTexture(westSignW, westSignH, {
       title: '← PULANG KE KOSKITA',
@@ -1354,6 +1017,24 @@ export class MarketZone {
     this.addBox(0.14, westFrameBar, westFrameW, 0.16, westFrameBottomY, westSignZ, gateBeamMat, westGate, false, false);
     this.addBox(0.14, westFrameSideH, westFrameBar, 0.16, westSignY, westFrameLeftZ, gateBeamMat, westGate, false, false);
     this.addBox(0.14, westFrameSideH, westFrameBar, 0.16, westSignY, westFrameRightZ, gateBeamMat, westGate, false, false);
+    // Dua gantungan kayu dari bingkai atas ke balok utama (sama dengan gapura kampung bersama).
+    const westHangerBottom = westSignY + westFrameH / 2 - 0.02;
+    const westHangerTop = westBeamY - westBeamHeight / 2 + 0.03;
+    const westHangerH = Math.max(0.06, westHangerTop - westHangerBottom);
+    for (const hz of [westSignZ - westSignW * 0.27, westSignZ + westSignW * 0.27]) {
+      this.addBox(
+        0.14,
+        westHangerH,
+        0.09,
+        0.16,
+        (westHangerBottom + westHangerTop) / 2,
+        hz,
+        gateBeamMat,
+        westGate,
+        false,
+        false
+      );
+    }
     this.scene.add(westGate);
 
     // Empat tiang gapura barat solid supaya pemain tidak bisa menembusnya.
@@ -1406,14 +1087,25 @@ export class MarketZone {
    */
   private buildGangAlley(): void {
     const g = new THREE.Group();
-    const cx = -10.4;
+    const cx = MARKET_GANG_CENTER_X;
     // Jalan kerikil & tiang lentera ikut posisi gang (di antara Kios Bibit & Toko Pancing).
     g.position.set(cx, 0, 0);
 
     // Jalan kerikil gang (tekstur, lebar, & tinggi permukaan sama dengan gang samping kos).
     // Diteruskan sampai belakang gapura supaya ujung gang tidak berhenti di hamparan rumput.
     const gravelMat = makeGangGravelMaterial();
-    this.addBox(2.9, 0.03, 10.9, 0, 0.03, -1.35, gravelMat, g, false, true);
+    this.addBox(
+      MARKET_GANG_WIDTH,
+      MARKET_GANG_THICKNESS,
+      MARKET_GANG_DEPTH,
+      0,
+      MARKET_GANG_TOP_Y - MARKET_GANG_THICKNESS / 2,
+      MARKET_GANG_CENTER_Z,
+      gravelMat,
+      g,
+      false,
+      true
+    );
 
     // Tepian batu, semak, pagar bambu, & semak belakang: builder yang sama dengan gang samping kos.
     const decorHost: GangAlleyDressingHost = {
@@ -1710,10 +1402,15 @@ export class MarketZone {
     }
 
     // Respons material & genangan air terhadap cuaca (aspal jalan pasar + trotoar)
-    // Nilai basah/kering mengikuti jalan raya depan kos (aspal digelapkan & dibuat kilap saat hujan).
-    this.asphaltMat.roughness = isRain ? 0.2 : isSnow ? 0.86 : 0.92;
+    // Disamakan persis dengan jalan raya depan kos (RainWetness saat basah penuh: aspal
+    // digelapkan & dibuat kilap; saat kering/salju kembali putih & doff).
+    this.asphaltMat.roughness = isRain ? 0.2 : 0.92;
     this.asphaltMat.metalness = isRain ? 0.27 : 0.03;
-    this.asphaltMat.color.setHex(isSnow ? 0xd9e2ec : isRain ? 0xb2bac9 : 0xffffff);
+    if (isRain) {
+      this.asphaltMat.color.setRGB(0.7, 0.73, 0.79);
+    } else {
+      this.asphaltMat.color.setRGB(1, 1, 1);
+    }
     this.sidewalkMat.roughness = isRain ? 0.32 : 0.86;
     this.sidewalkMat.color.setHex(isSnow ? 0xeef3f9 : isRain ? 0xd9dee6 : 0xffffff);
     this.sidewalkSouthMat.roughness = isRain ? 0.32 : 0.86;
@@ -1746,6 +1443,11 @@ export class MarketZone {
     }
     // Paksa syncLighting berikutnya menerapkan ulang tampilan cuaca/musim (partikel, atap, & pohon).
     this.lastSyncedWeather = null;
+  }
+
+  /** Ketinggian permukaan yang dipijak Juragan di Pasar RT 04: trotoar, patio, & gang (nol alokasi). */
+  public getGroundY(x: number, z: number): number {
+    return getMarketGroundY(x, z);
   }
 
   public update(dt: number, playerPos?: { readonly x: number; readonly z: number }): void {

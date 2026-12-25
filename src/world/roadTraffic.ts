@@ -70,11 +70,17 @@ export function getNearestRoadVehicleKind(
   return bestKind;
 }
 
+export interface PassingVehicleSound {
+  kind: 'motor' | 'car';
+  proximity: number;
+}
+
 export function getPassingVehicleSound(
   vehicles: readonly RoadTrafficVehicle[],
   x: number,
-  z: number
-): { kind: 'motor' | 'car'; proximity: number } | null {
+  z: number,
+  out?: PassingVehicleSound
+): PassingVehicleSound | null {
   let bestDist = Infinity;
   let bestKind: 'motor' | 'car' | null = null;
   for (const vehicle of vehicles) {
@@ -86,7 +92,13 @@ export function getPassingVehicleSound(
     }
   }
   if (!bestKind) return null;
-  return { kind: bestKind, proximity: Math.max(0.25, Math.min(1, 1 - bestDist / 14)) };
+  const proximity = Math.max(0.25, Math.min(1, 1 - bestDist / 14));
+  if (out) {
+    out.kind = bestKind;
+    out.proximity = proximity;
+    return out;
+  }
+  return { kind: bestKind, proximity };
 }
 
 export function isVehicleNearRoadCrossing(

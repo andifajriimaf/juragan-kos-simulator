@@ -127,6 +127,9 @@ export class WeatherSkySystem {
     exterior: [],
   };
 
+  /** Jeda pembaruan payung NPC saat hujan berlangsung (0,25 dtk) supaya tidak dicek tiap frame. */
+  private umbrellaRefreshTimer = 0;
+
   public updateWeather(host: WeatherSkyHost, dt: number, state: GameState, playerPos: THREE.Vector3): boolean {
     const raining = state.weather === 'rain';
     this.wetSurfaces.road = host.roadMat;
@@ -151,7 +154,9 @@ export class WeatherSkySystem {
       }
     }
 
-    if (raining || rainChanged) {
+    const refreshNpcUmbrellas = rainChanged || (raining && (this.umbrellaRefreshTimer -= dt) <= 0);
+    if (refreshNpcUmbrellas) {
+      this.umbrellaRefreshTimer = 0.25;
       if (host.prospectiveRig) {
         const p = host.prospectiveRig.group.position;
         host.prospectiveRig.setUmbrella(raining && !host.isUnderRoof(p.x, p.y, p.z, state), 0xec4899);
@@ -179,11 +184,12 @@ export class WeatherSkySystem {
         host.nightGuestRig.setUmbrella(raining && !host.isUnderRoof(p.x, p.y, p.z, state), 0x334155);
       }
       host.departingNightGuest?.rig.setUmbrella(raining, 0x334155);
-      if (host.playerRig) {
-        const playerOutdoors = !host.isUnderRoof(playerPos.x, playerPos.y, playerPos.z, state);
-        const playerUmbColor = state.player.gender === 'female' ? 0xe11d48 : 0x0f766e;
-        host.playerRig.setUmbrella(raining && playerOutdoors, playerUmbColor);
-      }
+    }
+    // Payung pemain tetap diperbarui tiap frame agar langsung turun saat berteduh / kehujanan.
+    if (host.playerRig && (raining || rainChanged)) {
+      const playerOutdoors = !host.isUnderRoof(playerPos.x, playerPos.y, playerPos.z, state);
+      const playerUmbColor = state.player.gender === 'female' ? 0xe11d48 : 0x0f766e;
+      host.playerRig.setUmbrella(raining && playerOutdoors, playerUmbColor);
     }
 
     host.updateConstructionAnimation(dt);
@@ -219,7 +225,7 @@ export class WeatherSkySystem {
       posAttr.needsUpdate = true;
     }
 
-    if (raining || rainChanged) {
+    if (refreshNpcUmbrellas) {
       for (let idx = 0; idx < host.rooms.length; idx++) {
         const rv = host.rooms[idx];
         const rState = state.rooms[idx];

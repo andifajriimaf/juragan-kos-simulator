@@ -1,8 +1,13 @@
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
-import type { AnimatedFbxCharacter, CarryStyle, CharacterGesture, RiggedGlbBundle } from './types';
+import type { AnimatedFbxCharacter, CarryStyle, CharacterGesture, FishingPose, RiggedGlbBundle } from './types';
 import { computeSkinnedBox3 } from './modelUtils';
 import { createPalmUmbrellaMesh } from '../handPropMeshes';
+import {
+  FISHING_CAST_DURATION_SEC,
+  fishingCastRaise,
+  fishingCastSwing,
+} from '../../game/sideZone/fishingCastAnim';
 
 // Invisible low-poly click/aim hitbox shared by every rigged NPC
 let sharedNpcHitboxGeo: THREE.CylinderGeometry | null = null;
@@ -263,6 +268,11 @@ export function createRiggedGlbNpc(
   let carrying = false;
   let carryStyle: CarryStyle = 'two_hand';
   let hasUmbrella = false;
+  let fishingPose: FishingPose | null = null;
+  let fishingWanted = false;
+  let fishingTension = 0;
+  let fishingClock = 0;
+  let fishingBlend = 0;
   let sitBlend = 0;
   let carryBlend = 0;
   let umbrellaBlend = 0;
@@ -288,6 +298,7 @@ export function createRiggedGlbNpc(
   let walkTimeScale = 1;
   let umbrellaGroup: THREE.Group | null = null;
   let umbrellaCanopyMat: THREE.MeshStandardMaterial | null = null;
+  let umbrellaHex = -1;
   let handPhoneGroup: THREE.Group | null = null;
   if (actIdle && explicitIdle && explicitIdle.duration > 0.1) {
     // Randomize idle clip starting phase so nearby NPCs never bob in robotic unison
@@ -389,9 +400,27 @@ export function createRiggedGlbNpc(
     setRiding(r: boolean) {
       riding = r;
     },
+    setFishingPose(pose: FishingPose | null, tension = 0) {
+      if (pose !== null) {
+        if (pose !== fishingPose) {
+          fishingClock = 0;
+        }
+        fishingPose = pose;
+        fishingWanted = true;
+      } else {
+        fishingWanted = false;
+      }
+      if (Number.isFinite(tension)) {
+        fishingTension = Math.max(0, Math.min(1, tension));
+      }
+    },
     setUmbrella(visible: boolean, canopyHex = 0x2563eb) {
       hasUmbrella = visible;
-      if (visible && !umbrellaGroup) {
+      if (!visible) {
+        if (umbrellaGroup) umbrellaGroup.visible = false;
+        return;
+      }
+      if (!umbrellaGroup) {
         // Realistic 8-panel scalloped umbrella with pivot (0, 0, 0) dead-center in the palm
         const built = createPalmUmbrellaMesh(canopyHex);
         umbrellaGroup = built.group;
@@ -399,10 +428,12 @@ export function createRiggedGlbNpc(
         umbrellaGroup.position.set(-0.18, 0.98, 0.16);
         umbrellaGroup.rotation.set(-0.14, 0, 0.16);
         root.add(umbrellaGroup);
+        umbrellaHex = canopyHex;
       }
-      if (umbrellaGroup) {
-        umbrellaGroup.visible = visible;
-        if (umbrellaCanopyMat) umbrellaCanopyMat.color.setHex(canopyHex);
+      umbrellaGroup.visible = true;
+      if (umbrellaCanopyMat && umbrellaHex !== canopyHex) {
+        umbrellaCanopyMat.color.setHex(canopyHex);
+        umbrellaHex = canopyHex;
       }
     },
     setBuildAndHeight(_bodyBuild: number, _heightRatio: number) {},
@@ -448,6 +479,7 @@ export function createRiggedGlbNpc(
     update(dt: number) {
       const safeDt = Math.min(dt, 0.05);
       idleClock += safeDt;
+      fishingClock += safeDt;
       if (gestureTimer > 0) {
         gestureTimer = Math.max(0, gestureTimer - safeDt);
         if (gestureTimer <= 0) {
@@ -507,6 +539,8 @@ export function createRiggedGlbNpc(
       const wantsPhonePose = holdingPhone && !walking && !sitting && !carrying && gestureTimer <= 0;
       phoneBlend += ((wantsPhonePose ? 1 : 0) - phoneBlend) * Math.min(1, safeDt * 10);
       rideBlend += ((riding && sitting ? 1 : 0) - rideBlend) * Math.min(1, safeDt * 8);
+      const wantsFishingPose = fishingWanted && fishingPose !== null && !sitting && !walking;
+      fishingBlend += ((wantsFishingPose ? 1 : 0) - fishingBlend) * Math.min(1, safeDt * 10);
 
       if (sitBlend > 0.01) {
         wasSitting = true;
@@ -588,7 +622,92 @@ export function createRiggedGlbNpc(
       // Postur tetap tegak menapak lantai; membungkuk hanya lewat tulang pinggang (bSpine) agar kaki tidak pernah tenggelam.
       let desiredSpineBend = 0;
       let desiredHeadPitch = phoneBlend * 0.22;
-      if (activePropGesture === 'sweep') {
+      const fishingBranchActive =
+        fishingPose !== null && fishingBlend > 0.01 && !sitting && !walking;
+      if (fishingBranchActive && fishingPose !== null) {
+        // Pose memancing: dua tangan menggenggam joran di depan dada, dinamis per fase lempar/tarik.
+        wasCarrying = true;
+        const w = fishingBlend;
+        if (fishingPose === 'casting') {
+          // Lempar joran ala Harvest Moon: angkat tinggi ke belakang kepala (ancang-ancang),
+          // lalu pecut kuat ke depan sambil badan condong mengikuti lemparan, lalu redam.
+          const p = Math.min(1, fishingClock / FISHING_CAST_DURATION_SEC);
+          const raise = fishingCastRaise(p);
+          const swing = fishingCastSwing(p);
+          const hold = Math.max(0, 1 - raise - swing);
+          aimBoneToward(
+            bArmR,
+            bForeR,
+            -0.06 * hold - 0.12 * raise - 0.08 * swing,
+            -0.58 * hold + 0.66 * raise + 0.18 * swing,
+            0.81 * hold - 0.34 * raise + 0.94 * swing,
+            w
+          );
+          aimBoneToward(
+            bForeR,
+            bHandR,
+            0.18 * hold + 0.06 * raise + 0.1 * swing,
+            0.22 * hold + 0.86 * raise - 0.02 * swing,
+            0.96 * hold - 0.5 * raise + 0.99 * swing,
+            w
+          );
+          aimBoneToward(
+            bArmL,
+            bForeL,
+            0.16 * hold + 0.14 * raise + 0.12 * swing,
+            -0.64 * hold + 0.6 * raise + 0.14 * swing,
+            0.75 * hold - 0.3 * raise + 0.94 * swing,
+            w
+          );
+          aimBoneToward(
+            bForeL,
+            bHandL,
+            -0.25 * hold - 0.06 * raise - 0.12 * swing,
+            0.16 * hold + 0.82 * raise - 0.04 * swing,
+            0.95 * hold - 0.46 * raise + 0.99 * swing,
+            w
+          );
+          desiredSpineBend = -0.22 * raise + 0.28 * swing;
+          desiredHeadPitch = 0.08 - 0.12 * raise + 0.1 * swing;
+        } else {
+          let dy = 0;
+          let dz = 0;
+          let rightCrank = 0;
+          let leftHandShift = 0;
+          if (fishingPose === 'waiting') {
+            const sway = Math.sin(idleClock * 0.9) * 0.02;
+            dy = sway;
+            dz = -0.02;
+            desiredSpineBend = -0.02;
+            desiredHeadPitch = 0.1;
+          } else if (fishingPose === 'bite') {
+            const jerk = Math.sin(idleClock * 24) * 0.03;
+            dy = 0.08 + jerk;
+            dz = -0.06;
+            desiredSpineBend = -0.12;
+            desiredHeadPitch = 0.08;
+          } else if (fishingPose === 'reeling') {
+            const tremor = Math.sin(idleClock * 30) * (0.015 + fishingTension * 0.025);
+            dy = 0.1 + fishingTension * 0.16 + tremor;
+            dz = -0.05 - fishingTension * 0.1;
+            rightCrank = Math.sin(idleClock * 11) * (0.06 + fishingTension * 0.1);
+            leftHandShift = Math.sin(idleClock * 5.5) * 0.05;
+            desiredSpineBend = -0.05 - fishingTension * 0.14;
+            desiredHeadPitch = 0.12;
+          } else {
+            const lift = Math.min(1, fishingClock / 0.5);
+            const easedLift = lift * lift * (3 - 2 * lift);
+            dy = 0.14 + easedLift * 0.34;
+            dz = -0.08 - easedLift * 0.04;
+            desiredSpineBend = -0.08 * easedLift;
+            desiredHeadPitch = -0.05 * easedLift;
+          }
+          aimBoneToward(bArmR, bForeR, -0.06 + rightCrank, -0.58 + dy, 0.81 + dz, w);
+          aimBoneToward(bForeR, bHandR, 0.18 + rightCrank * 1.4, 0.22 + dy * 0.5, 0.96 + dz * 0.35, w);
+          aimBoneToward(bArmL, bForeL, 0.16 + leftHandShift, -0.64 + dy * 0.85, 0.75 + dz, w);
+          aimBoneToward(bForeL, bHandL, -0.25, 0.16 + dy * 0.4, 0.95 + dz * 0.35, w);
+        }
+      } else if (activePropGesture === 'sweep') {
         wasCarrying = true;
         const sw = Math.sin(idleClock * 8.0);
         // Right hand grips upper broom handle near center-chest, left hand grips lower handle near waist/thigh
@@ -769,7 +888,13 @@ export function createRiggedGlbNpc(
         }
       }
       if (handPhoneGroup) {
-        const showPhone = phoneBlend > 0.25 && sitBlend < 0.2 && !carrying && !hasUmbrella && gestureTimer <= 0;
+        const showPhone =
+          phoneBlend > 0.25 &&
+          sitBlend < 0.2 &&
+          !carrying &&
+          !hasUmbrella &&
+          gestureTimer <= 0 &&
+          fishingBlend < 0.25;
         handPhoneGroup.visible = showPhone;
         if (showPhone && bHandR) {
           bHandR.updateWorldMatrix(true, false);
@@ -780,19 +905,24 @@ export function createRiggedGlbNpc(
         }
       }
       if (hasUmbrella && umbrellaGroup && bHandR) {
-        bHandR.updateWorldMatrix(true, false);
-        bHandR.getWorldPosition(_vA);
-        root.worldToLocal(_vA);
-        if (bForeR) {
-          bForeR.updateWorldMatrix(true, false);
-          bForeR.getWorldPosition(_vB);
-          root.worldToLocal(_vB);
-          // Step 2.4cm past the wrist joint along forearm->hand so the shaft sits dead-center inside the palm
-          // (just behind the curled fingers) identically on both legacy (#1-#4) and rebuilt (#5-#17) rigs.
-          _vB.subVectors(_vA, _vB).normalize();
-          _vA.addScaledVector(_vB, 0.024);
+        if (fishingBlend > 0.5) {
+          umbrellaGroup.visible = false;
+        } else {
+          umbrellaGroup.visible = true;
+          bHandR.updateWorldMatrix(true, false);
+          bHandR.getWorldPosition(_vA);
+          root.worldToLocal(_vA);
+          if (bForeR) {
+            bForeR.updateWorldMatrix(true, false);
+            bForeR.getWorldPosition(_vB);
+            root.worldToLocal(_vB);
+            // Step 2.4cm past the wrist joint along forearm->hand so the shaft sits dead-center inside the palm
+            // (just behind the curled fingers) identically on both legacy (#1-#4) and rebuilt (#5-#17) rigs.
+            _vB.subVectors(_vA, _vB).normalize();
+            _vA.addScaledVector(_vB, 0.024);
+          }
+          umbrellaGroup.position.set(_vA.x + 0.018, _vA.y - 0.03, _vA.z - 0.012);
         }
-        umbrellaGroup.position.set(_vA.x + 0.018, _vA.y - 0.03, _vA.z - 0.012);
       }
     },
     dispose() {

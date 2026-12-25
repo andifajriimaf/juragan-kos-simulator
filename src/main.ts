@@ -1,5 +1,5 @@
 import { recordRunActivity, recordRunTransaction } from './game/core/lifetimeStats.ts';
-import { activePin, rewardForLevel } from './game/core/questAgenda.ts';
+import { rewardForLevel } from './game/core/questAgenda.ts';
 import './ui/phone/hub.css';
 import {
   createNotificationCenter,
@@ -402,7 +402,7 @@ import {
   type SpontaneousComplaintHost,
 } from './game/tenant/spontaneousComplaint';
 import {
-  getProspectiveArrivalRateMultiplier,
+  getProspectiveArrivalRateMultiplierValues,
   isProspectiveArrivalWindowOpen,
   tickGameClockState,
   type GameClockTickHost,
@@ -420,7 +420,12 @@ import { openProspectiveModal, type ProspectiveModalHost } from './ui/modals/pro
 import { openLaundryCashierModal, type LaundryCashierModalHost } from './ui/modals/laundryCashierModal';
 import { openLaundryPanelModal, type LaundryPanelModalHost } from './ui/modals/laundryPanelModal';
 import { updateHUD, type HudUpdateHost } from './ui/hud/updateHud';
-import { computeOffscreenArrow, resolveActiveObjectiveTarget } from './ui/hud/objectiveArrow';
+import {
+  computeOffscreenArrowInto,
+  fillActiveObjectiveTarget,
+  type MutableObjectiveWorldTarget,
+  type MutableOffscreenArrowResult,
+} from './ui/hud/objectiveArrow';
 import { updateRoomDoorLabel, type RoomDoorLabelHost } from './ui/hud/roomDoorLabel';
 import { openDaySummaryModal, type DaySummaryModalHost } from './ui/modals/daySummaryModal';
 import { openBuDewiWarungModal, type BuDewiWarungModalHost } from './ui/modals/buDewiWarungModal';
@@ -457,6 +462,11 @@ const GFX_PRESET_KEY = 'juragan_kos_gfx_preset_v1';
 /** Preferensi efek cuaca visual (OPT-40). */
 const WEATHER_FX_KEY = 'juragan_kos_weather_fx_v1';
 const APP_VERSION = '0.2.0';
+/**
+ * Toleransi vsync untuk pembatas FPS mobile: rAF 60Hz berjarak 16,67 ms sedangkan target 60 FPS
+ * dibulatkan ke 17 ms — tanpa toleransi setiap frame dianggap "terlalu cepat" lalu skip ke 30 FPS.
+ */
+const FRAME_PACING_TOLERANCE_MS = 2.5;
 
 function getJuraganLevel(state: GameState): { level: number; title: string; nextHint: string } {
   return describeJuraganLevel(getActiveChapter(state), getCurrentPlayerLevel(state), MAX_STORY_LEVEL);
@@ -607,7 +617,19 @@ class JuraganKosGame {
   private elHudZoneBadge = document.getElementById('hud-zone-badge');
   private elHudObjArrow = document.getElementById('hud-obj-arrow');
   private readonly _objArrowVec = new THREE.Vector3();
-  private lastObjArrowKey = '';
+  private readonly _objArrowTarget: MutableObjectiveWorldTarget = { label: '', x: 0, y: 0, z: 0 };
+  private readonly _objArrowResult: MutableOffscreenArrowResult = { visible: false, leftPx: 0, topPx: 0, angleDeg: 0 };
+  private lastObjArrowVisible = false;
+  private lastObjArrowLabel = '';
+  private lastObjArrowDistance: number | null = null;
+  private lastObjArrowLeft = -1;
+  private lastObjArrowTop = -1;
+  private lastObjArrowAngle = -1;
+  private _objArrowChev: HTMLElement | null = null;
+  private _objArrowLbl: HTMLElement | null = null;
+  /** Ukuran panggung tersimpan (diperbarui saat resize) agar render loop tidak membaca layout DOM tiap frame. */
+  private stageWidth = window.innerWidth || 1;
+  private stageHeight = window.innerHeight || 1;
   private elHudBagBtn = document.getElementById('btn-hud-bag');
   private elHudBagVal = document.getElementById('hud-bag-val');
   private elHudWeatherChip = document.getElementById('hud-weather-chip');
@@ -625,7 +647,6 @@ class JuraganKosGame {
   private elRoomDoorLabel = document.getElementById('room-door-label');
   private elRoomDoorLabelName = document.getElementById('room-door-label-name');
   private elRoomDoorLabelDays = document.getElementById('room-door-label-days');
-  private elSleepBtn = document.getElementById('btn-sleep');
   private elSleepFade = document.getElementById('sleep-fade-overlay');
   private elSleepFadeLabel = document.getElementById('sleep-fade-label');
   private elFloatLayer = document.getElementById('float-feedback-layer');
@@ -654,7 +675,6 @@ class JuraganKosGame {
     obj: '',
     alertsKey: '',
     chapReady: false,
-    sleepRemind: false,
     lastMoney: null as number | null,
     lastRating: null as number | null,
     lastLevel: null as number | null,
@@ -1089,6 +1109,8 @@ class JuraganKosGame {
       const container = document.getElementById('game-container') || document.body;
       const w = isPhonePortrait ? vh : Math.max(1, container.clientWidth || vw);
       const h = isPhonePortrait ? vw : Math.max(1, container.clientHeight || vh);
+      this.stageWidth = w;
+      this.stageHeight = h;
       if (isPhonePortrait) {
         document.body.style.width = `${w}px`;
         document.body.style.height = `${h}px`;
@@ -2225,7 +2247,6 @@ class JuraganKosGame {
       openPhone: (tab) => this.openPhone(tab),
       openStoryChaptersModal: () => this.openStoryChaptersModal(),
       logBankTx: (title, amount, category) => this.logBankTx(title, amount, category),
-      startSleepSequence: () => this.startSleepSequence(),
       playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
       spawnPlayerFeedback: (kind) => this.world.spawnPlayerFeedback(kind),
     };
@@ -2500,7 +2521,6 @@ class JuraganKosGame {
         this.openPhone('peta');
       },
       exitPhotoMode: () => this.exitPhotoMode(),
-      startSleepSequence: () => this.startSleepSequence(),
       openPauseMenu: () => this.openPauseMenu(),
       closePauseMenu: () => this.closePauseMenu(),
       toggleSprintLock: () => this.tryToggleSprintLock(),
@@ -4268,7 +4288,7 @@ class JuraganKosGame {
       force ||
       canSleepNow(this.state.timeOfDay, this.state.energy ?? 100, Boolean(this.state.testMode));
     if (!canSleep) {
-      this.toast(`Belum sore — tidur lebih awal bisa mulai jam ${EARLY_SLEEP_HOUR}.00 (atau saat Energi 0%).`, 'warn');
+      this.toast(`Belum sore — tidur di kasur Rumah Juragan bisa mulai jam ${EARLY_SLEEP_HOUR}.00 (atau saat Energi 0%).`, 'warn');
       return;
     }
     if (!force && needsEarlySleepConfirmation(this.state.timeOfDay, this.state.energy ?? 100, Boolean(this.state.testMode))) {
@@ -4283,7 +4303,7 @@ class JuraganKosGame {
         '🌙 Istirahat Lebih Awal?',
         `
           <div class="dialog-bubble">
-            Sekarang masih jam <b>${clockStr}</b>. Yakin mau pulang tidur sekarang untuk ganti ke <b>Hari ${this.state.day + 1}</b> dan memulihkan Energi 100%?
+            Sekarang masih jam <b>${clockStr}</b>. Yakin mau tidur sekarang untuk ganti ke <b>Hari ${this.state.day + 1}</b> dan memulihkan Energi 100%?
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
             <button class="btn-primary" id="btn-confirm-early-sleep">🛏️ Ya, Tidur Sekarang (Ganti Hari)</button>
@@ -4302,7 +4322,7 @@ class JuraganKosGame {
       });
       return;
     }
-    const runWake = () => {
+    const runWake = (fadeLabel = '🌙 Beristirahat...') => {
       const fadeEl = this.elSleepFade;
       const labelEl = this.elSleepFadeLabel;
       // Satu-satunya jalan bangun: timer fade dan fallback tanpa overlay tidak boleh
@@ -4325,7 +4345,7 @@ class JuraganKosGame {
         }
       };
       if (fadeEl) {
-        if (labelEl) labelEl.textContent = '🌙 Beristirahat...';
+        if (labelEl) labelEl.textContent = fadeLabel;
         fadeEl.classList.add('visible');
         window.setTimeout(finishWake, 340);
       } else {
@@ -4333,7 +4353,7 @@ class JuraganKosGame {
       }
     };
     if (this.ownerRoomActive || this.ownerRoomTransitioning) {
-      // Sudah di kamar sendiri: tidak perlu jalan pulang, langsung tidur.
+      // Sudah di kamar sendiri: tidak perlu jalan pulang, langsung tidur di kasur.
       this.isSleepingWalk = true;
       this.controls.walkTarget = null;
       this.controls.standUp();
@@ -4341,11 +4361,12 @@ class JuraganKosGame {
       runWake();
       return;
     }
+    // Belum di rumah: jalan pulang ke Rumah Juragan di seberang jalan lalu tidur.
     this.returnToKosZoneImmediate();
     this.isSleepingWalk = true;
-    this.toast(`${this.state.player.name} berjalan pulang beristirahat...`);
+    this.toast(`${this.state.player.name} berjalan pulang ke Rumah Juragan untuk beristirahat...`);
     this.controls.startDepartureWalk(() => {
-      runWake();
+      runWake('🌙 Sampai di Rumah Juragan — beristirahat...');
     });
   }
 
@@ -4912,8 +4933,19 @@ class JuraganKosGame {
     return {
       state: this.state,
       getWeather: () => this.state.weather ?? 'sunny',
-      setFishingAnimState: (phase, rarityColorHex, reelTension) =>
-        this.leftLotZone?.setFishingAnimState(phase, rarityColorHex, reelTension),
+      setFishingAnimState: (phase, rarityColorHex, reelTension) => {
+        if (phase !== 'idle') {
+          const isSnow = (this.state.weather ?? 'sunny') === 'snow';
+          const targetX = isSnow ? 7.75 : 8.55;
+          const targetZ = isSnow ? -1.62 : -1.72;
+          this.controls.charFacingYaw = Math.atan2(
+            targetX - this.controls.playerPos.x,
+            targetZ - this.controls.playerPos.z
+          );
+        }
+        this.world.setPlayerFishingPose(phase === 'idle' ? null : phase, reelTension ?? 0);
+        this.leftLotZone?.setFishingAnimState(phase, rarityColorHex, reelTension);
+      },
       openBagModal: () => openLeftLotBagModal(this.leftLotBagHost()),
       openShopModal: () => this.openBagUpgradeShop(),
       toast: (msg, variant) => this.toast(msg, variant),
@@ -5017,18 +5049,22 @@ class JuraganKosGame {
     if (this.state.energy <= 0 && !this.modalOpen) {
       const coffeePrice = this.state.testMode ? 0 : 15_000;
       const canBuy = this.state.money >= coffeePrice;
+      const atHome = this.ownerRoomActive || this.ownerRoomTransitioning;
+      const sleepHint = atHome
+        ? 'Tinggal tidur di kasur rumah sekarang untuk memulihkan Energi 100% &amp; ganti hari.'
+        : 'Pulang ke <b>Rumah Juragan</b> di seberang jalan lalu <b>tidur di kasur</b> untuk memulihkan Energi 100% &amp; ganti hari.';
       this.openModal(
         '⚡ Energi Habis (0%)!',
         `
           <div class="dialog-bubble">
-            <strong>Kamu kecapekan banget!</strong>
-            <p style="margin:6px 0 0;font-size:13.5px;">Untuk lanjut aktivitas hari ini, kamu bisa beli kopi panas (bayar ${formatRupiah(coffeePrice)}) atau langsung tidur untuk pulih 100% keesokan harinya.</p>
+            <strong>Stamina habis — saatnya pulang!</strong>
+            <p style="margin:6px 0 0;font-size:13.5px;">${sleepHint} Kalau mau lanjut aktivitas hari ini, beli kopi panas dulu (${formatRupiah(coffeePrice)}).</p>
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
             <button class="btn-success" id="btn-energy-coffee" ${canBuy ? '' : 'disabled'}>
               ☕ Beli Kopi Panas (+45% Energi · ${coffeePrice === 0 ? 'GRATIS · Mode Tes' : `Bayar ${formatRupiah(coffeePrice)}`})
             </button>
-            <button class="btn-primary" id="btn-energy-sleep">🛏️ Harus Tidur Sekarang (Pulih 100% → Ganti Hari)</button>
+            <button class="btn-primary" id="btn-energy-go-home">${atHome ? '🛏️ Oke, Tidur di Kasur' : '🏠 Oke, Pulang ke Rumah Juragan'}</button>
           </div>
         `
       );
@@ -5042,13 +5078,19 @@ class JuraganKosGame {
         this.closeModal();
         this.syncAndSave();
       });
-      document.getElementById('btn-energy-sleep')?.addEventListener('click', () => {
+      document.getElementById('btn-energy-go-home')?.addEventListener('click', () => {
         sfx.playClick();
         this.closeModal();
-        this.startSleepSequence();
+        this.toast(
+          this.ownerRoomActive || this.ownerRoomTransitioning
+            ? 'Tidur di kasur rumah untuk memulihkan Energi & ganti hari ya!'
+            : 'Pulang ke Rumah Juragan di seberang jalan, lalu tidur di kasur ya!'
+        );
       });
+    } else if (this.state.energy <= 0) {
+      this.toast('Stamina habis — pulang ke Rumah Juragan di seberang jalan & tidur di kasur ya!', 'warn');
     } else if (this.state.energy <= 15) {
-      this.toast('Energimu mulai tipis! Klik ☕ di kiri atas untuk beli kopi (Rp 15.000) atau tidur.', 'warn');
+      this.toast('Energimu mulai tipis! Klik ☕ di kiri atas untuk beli kopi (Rp 15.000) atau pulang ke Rumah Juragan buat tidur.', 'warn');
     }
   }
 
@@ -5205,7 +5247,6 @@ class JuraganKosGame {
           phoneBadge: this.elPhoneUnreadBadge,
           objective: this.elHudObjective,
           obj: this.elObj,
-          sleepBtn: this.elSleepBtn,
           alerts: this.elHudAlerts,
           zoneBadge: this.elHudZoneBadge,
           bagBtn: this.elHudBagBtn,
@@ -5470,22 +5511,36 @@ class JuraganKosGame {
       return;
     }
     // Day 1: wait until Kamar 103 lamp is fixed before daytime arrivals start
-    if (this.state.day === 1 && this.state.tenantsServed === 0 && this.state.rooms.some((r) => r.lampBroken)) {
-      return;
+    if (this.state.day === 1 && this.state.tenantsServed === 0) {
+      let hasBrokenLamp = false;
+      for (let i = 0; i < this.state.rooms.length; i++) {
+        if (this.state.rooms[i].lampBroken) {
+          hasBrokenLamp = true;
+          break;
+        }
+      }
+      if (hasBrokenLamp) return;
     }
     // Hari 2+: calon penyewa hanya datang siang–malam (12.00–21.00) agar pagi bebas urus Lahan Usaha;
     // Hari 1 / belum terima penghuni pertama tetap boleh datang sejak 08.00.
     if (!isProspectiveArrivalWindowOpen(this.state.day, this.state.timeOfDay, this.state.tenantsServed)) return;
-    const hasReadyRoom = this.state.rooms.some((r) => !r.tenant && roomHasBed(r));
+    let hasReadyRoom = false;
+    for (let i = 0; i < this.state.rooms.length; i++) {
+      const room = this.state.rooms[i];
+      if (!room.tenant && roomHasBed(room)) {
+        hasReadyRoom = true;
+        break;
+      }
+    }
     if (!hasReadyRoom) return;
 
     const risk = this.ensureRisk();
-    const arrivalRate = getProspectiveArrivalRateMultiplier({
-      promoDiscountActive: this.state.promoDiscountActive,
-      bannerInstalled: this.state.bannerInstalled,
-      badReviewPenaltyUntilDay: risk.badReviewPenaltyUntilDay,
-      day: this.state.day,
-    });
+    const arrivalRate = getProspectiveArrivalRateMultiplierValues(
+      this.state.promoDiscountActive,
+      this.state.bannerInstalled,
+      risk.badReviewPenaltyUntilDay,
+      this.state.day
+    );
     this.prospectiveSpawnTimer -= dt * arrivalRate;
     if (this.prospectiveSpawnTimer <= 0) {
       const sp = ensureStoryProgress(this.state);
@@ -5827,6 +5882,9 @@ class JuraganKosGame {
       showDebtGuideModal(this.onboardingGuideModalHost(), 'loan');
       return;
     }
+    const nowMs = performance.now();
+    if (nowMs - this.lastFeatureGuideCheckAt < 1500) return;
+    this.lastFeatureGuideCheckAt = nowMs;
     const feature = nextPendingFeatureGuide(this.state, storage);
     if (feature) {
       markFeatureGuideSeen(storage, feature.id);
@@ -6146,10 +6204,10 @@ class JuraganKosGame {
         get playerPos() { return self.controls.playerPos; },
         get interactables() { return self.world.interactables; },
         get stageWidth() {
-          return document.body.classList.contains('auto-landscape-rotated') ? window.innerHeight : window.innerWidth;
+          return self.stageWidth;
         },
         get stageHeight() {
-          return document.body.classList.contains('auto-landscape-rotated') ? window.innerWidth : window.innerHeight;
+          return self.stageHeight;
         },
         labelEl: this.elRoomDoorLabel,
         nameEl: this.elRoomDoorLabelName,
@@ -6297,6 +6355,13 @@ class JuraganKosGame {
   private hudTopbarHeight = 0;
   private readonly uiAbort = new AbortController();
   private disposed = false;
+  /** Penunda cek peringatan harian (cukup tiap 4 dtk, bukan 2× per detik di render loop). */
+  private dailyAlertsTimer = 0;
+  /** Waktu cek terakhir panduan fitur baru (dibatasi ~1,5 dtk agar tidak memindai state tiap 0,5 dtk). */
+  private lastFeatureGuideCheckAt = 0;
+  /** Penanda pemain baru berhenti di mobile → satu kali refresh bayangan terakhir. */
+  private shadowWasMoving = false;
+  private readonly _clockTickResult = { prevHour: 0, curHour: 0 };
 
   /** Modal konfirmasi keluar in-game untuk tombol Back Android di aplikasi native Capacitor (tanpa window.confirm). */
   private openNativeExitConfirmModal(onConfirmExit: () => void): void {
@@ -6393,7 +6458,7 @@ class JuraganKosGame {
           : isStandingIdle
             ? Math.max(45, activeFrameMs)
             : activeFrameMs;
-      if (now - this.lastRenderTime < minFrameMs) return;
+      if (now - this.lastRenderTime < minFrameMs - FRAME_PACING_TOLERANCE_MS) return;
       this.lastRenderTime = now;
     }
     this.timer.update(now);
@@ -6432,8 +6497,12 @@ class JuraganKosGame {
         this.maybeShowOnboardingGuide();
       }
 
-      if (curHour !== prevHour || Math.floor(this.elapsed * 2) !== Math.floor((this.elapsed - dt) * 2)) {
+      this.dailyAlertsTimer -= dt;
+      if (this.dailyAlertsTimer <= 0) {
+        this.dailyAlertsTimer = 4;
         this.checkDailyAlerts();
+      }
+      if (curHour !== prevHour || Math.floor(this.elapsed * 2) !== Math.floor((this.elapsed - dt) * 2)) {
         this.updateHUD();
       }
     } else if (this.started && this.modalOpen && this.laundryPanelOpen) {
@@ -6597,14 +6666,34 @@ class JuraganKosGame {
           this.controls.playerPos.x - prevPx,
           this.controls.playerPos.z - prevPz
         );
-        const moved =
+        const worldMoving =
           this.activeZone !== 'kos'
             ? playerStep > 0.002
             : this.world.hasMovingActors(this.controls.playerPos);
-        actorsMoving = moved;
+        actorsMoving = worldMoving;
+        let shadowMoved: boolean;
+        if (this.activeZone !== 'kos') {
+          shadowMoved = playerStep > 0.002;
+        } else if (this.isMobileDevice) {
+          // Di HP, bayangan hanya di-refresh saat pemain bergerak (bukan tiap kali NPC latar berjalan)
+          // supaya tidak ada depth-pass berkala 4×/dtk yang membuat frame tersendat.
+          if (playerStep > 0.002) {
+            this.shadowWasMoving = true;
+            shadowMoved = true;
+          } else if (this.shadowWasMoving) {
+            // Pemain baru berhenti: satu kali segarkan agar bayangan mendarat di posisi akhir.
+            this.shadowWasMoving = false;
+            this.shadowActorRefreshTimer = 0;
+            shadowMoved = true;
+          } else {
+            shadowMoved = false;
+          }
+        } else {
+          shadowMoved = worldMoving;
+        }
         const rushing = this.started && (isSprintingNow || playerStep > 0.085);
         this.shadowActorRefreshTimer -= dt;
-        if (moved && !photoModeNow && this.shadowActorRefreshTimer <= 0) {
+        if (shadowMoved && !photoModeNow && this.shadowActorRefreshTimer <= 0) {
           this.shadowActorRefreshTimer = this.isMobileDevice
             ? rushing
               ? 0.14
@@ -6696,7 +6785,7 @@ class JuraganKosGame {
       };
       this._gameClockTickHost = host;
     }
-    return tickGameClockState(host, dt);
+    return tickGameClockState(host, dt, this._clockTickResult);
   }
 
   private _nightGuestTickHost: NightGuestTickHost | null = null;
@@ -6753,10 +6842,10 @@ class JuraganKosGame {
         }
         if (curHour === 21) {
           sfx.playBell();
-          this.toast('Sudah jam 21.00 malam! Ketuk tombol Tidur di kanan bawah untuk istirahat & pulihkan Energi 100%.', 'warn');
+          this.toast('Sudah jam 21.00 malam! Pulang ke Rumah Juragan di seberang jalan & tidur di kasur untuk istirahat + pulihkan Energi 100%.', 'warn');
         } else if (curHour === 23) {
           sfx.playAlert();
-          this.toast('Sudah larut malam (23.00) & Juragan mulai mengantuk! Yuk ketuk tombol Tidur sekarang.', 'danger');
+          this.toast('Sudah larut malam (23.00) & Juragan mulai mengantuk! Yuk pulang ke Rumah Juragan di seberang jalan untuk tidur.', 'danger');
         }
         // Frekuensi Ojol alami: kadang 1×/hari (~40%), kadang 2×/hari (~20%), kadang jeda kosong hingga maks 3 hari (~40%)
         if ((curHour === 9 || curHour === 12 || curHour === 16) && !this.state.ojolOrder.active) {
@@ -7490,7 +7579,7 @@ class JuraganKosGame {
     }
     if (this.started) {
       sfx.playAlert();
-      this.toast('⚡ Stamina kurang — ngopi atau istirahat dulu ya!', 'warn');
+      this.toast('⚡ Stamina kurang — ngopi atau pulang ke Rumah Juragan buat tidur ya!', 'warn');
     }
   }
 
@@ -7550,53 +7639,95 @@ class JuraganKosGame {
     document.body.classList.toggle('hud-focus-dim', near);
   }
 
+  private ensureObjArrowParts(el: HTMLElement): void {
+    if (
+      this._objArrowChev &&
+      this._objArrowChev.isConnected &&
+      this._objArrowLbl &&
+      this._objArrowLbl.isConnected
+    ) {
+      return;
+    }
+    const existingChev = el.querySelector('.obj-arrow-chev');
+    const existingLbl = el.querySelector('.obj-arrow-lbl');
+    if (existingChev instanceof HTMLElement && existingLbl instanceof HTMLElement) {
+      this._objArrowChev = existingChev;
+      this._objArrowLbl = existingLbl;
+      return;
+    }
+    const chev = document.createElement('span');
+    chev.className = 'obj-arrow-chev';
+    chev.textContent = '➤';
+    const lbl = document.createElement('span');
+    lbl.className = 'obj-arrow-lbl';
+    el.replaceChildren(chev, lbl);
+    this._objArrowChev = chev;
+    this._objArrowLbl = lbl;
+  }
+
+  private hideOffscreenObjectiveArrow(el: HTMLElement): void {
+    if (!this.lastObjArrowVisible) return;
+    this.lastObjArrowVisible = false;
+    el.classList.add('hidden');
+  }
+
   private updateOffscreenObjectiveArrow(hide: boolean): void {
     const el = this.elHudObjArrow;
     if (!el) return;
     if (hide || !this.started) {
-      if (this.lastObjArrowKey !== 'hidden') {
-        this.lastObjArrowKey = 'hidden';
-        el.classList.add('hidden');
-      }
+      this.hideOffscreenObjectiveArrow(el);
       return;
     }
-    const target = resolveActiveObjectiveTarget(this.state, this.activeZone);
-    if (!target) {
-      if (this.lastObjArrowKey !== 'hidden') {
-        this.lastObjArrowKey = 'hidden';
-        el.classList.add('hidden');
-      }
+    // Scratch dipakai ulang tiap frame: tanpa objek target/arrow/string key baru di render loop.
+    const target = this._objArrowTarget;
+    if (!fillActiveObjectiveTarget(this.state, this.activeZone, target)) {
+      this.hideOffscreenObjectiveArrow(el);
       return;
     }
     this._objArrowVec.set(target.x, target.y, target.z);
     this._objArrowVec.applyMatrix4(this.camera.matrixWorldInverse);
     const behind = this._objArrowVec.z > 0;
     this._objArrowVec.set(target.x, target.y, target.z).project(this.camera);
-    const stageW = document.body.clientWidth || window.innerWidth;
-    const stageH = document.body.clientHeight || window.innerHeight;
-    const arrow = computeOffscreenArrow(
+    const arrow = this._objArrowResult;
+    computeOffscreenArrowInto(
       this._objArrowVec.x,
       this._objArrowVec.y,
       behind,
-      stageW,
-      stageH
+      this.stageWidth,
+      this.stageHeight,
+      arrow
     );
     if (!arrow.visible) {
-      if (this.lastObjArrowKey !== 'hidden') {
-        this.lastObjArrowKey = 'hidden';
-        el.classList.add('hidden');
-      }
+      this.hideOffscreenObjectiveArrow(el);
       return;
     }
-    const distance = this.activeZone === 'kos' && activePin(this.state)
+    const distance = this.activeZone === 'kos' && target.pinned
       ? Math.round(Math.hypot(target.x - this.controls.playerPos.x, target.z - this.controls.playerPos.z)) : null;
-    const key = `${distance}:${target.label}:${arrow.leftPx}:${arrow.topPx}:${arrow.angleDeg}`;
-    if (key !== this.lastObjArrowKey) {
-      this.lastObjArrowKey = key;
+    const isNewlyVisible = !this.lastObjArrowVisible;
+    const labelChanged =
+      isNewlyVisible || distance !== this.lastObjArrowDistance || target.label !== this.lastObjArrowLabel;
+    const moved = isNewlyVisible || arrow.leftPx !== this.lastObjArrowLeft || arrow.topPx !== this.lastObjArrowTop;
+    const angleChanged = isNewlyVisible || arrow.angleDeg !== this.lastObjArrowAngle;
+    if (labelChanged || moved || angleChanged) {
+      this.lastObjArrowVisible = true;
+      this.lastObjArrowDistance = distance;
+      this.lastObjArrowLabel = target.label;
+      this.lastObjArrowLeft = arrow.leftPx;
+      this.lastObjArrowTop = arrow.topPx;
+      this.lastObjArrowAngle = arrow.angleDeg;
       el.classList.remove('hidden');
-      el.style.left = `${arrow.leftPx}px`;
-      el.style.top = `${arrow.topPx}px`;
-      el.innerHTML = `<span class="obj-arrow-chev" style="transform:rotate(${arrow.angleDeg}deg)">➤</span><span class="obj-arrow-lbl">${target.label}${distance == null ? "" : " · " + distance + " m"}</span>`;
+      if (moved) {
+        el.style.left = `${arrow.leftPx}px`;
+        el.style.top = `${arrow.topPx}px`;
+      }
+      this.ensureObjArrowParts(el);
+      if (angleChanged && this._objArrowChev) {
+        this._objArrowChev.style.transform = `rotate(${arrow.angleDeg}deg)`;
+      }
+      if (labelChanged && this._objArrowLbl) {
+        this._objArrowLbl.textContent =
+          target.label + (distance == null ? '' : ' · ' + distance + ' m');
+      }
     }
   }
 
@@ -7694,7 +7825,8 @@ class JuraganKosGame {
         this.state.weather ?? 'sunny'
       );
       this.controls.customWalkBounds = this.marketZone.walkBounds;
-      this.controls.customGroundY = null;
+      this.controls.customGroundY = (x, z) =>
+        this.marketZone ? this.marketZone.getGroundY(x, z) : 0;
       this.controls.playerPos.set(-18.8, 0, 6.1);
       this.controls.charFacingYaw = Math.PI / 2;
       this.marketEnteredFromWestGate = false;
