@@ -42,7 +42,9 @@ export function updateMobilePerfState(host: MobilePerfHost, dt: number, playerPo
       const dx = playerPos.x - rv.centerX;
       const dy = (playerPos.y - rv.baseY) * 2.2;
       const dz = playerPos.z - -6.0;
-      const showInterior = dx * dx + dy * dy + dz * dz < cullDistSq;
+      // Prioritaskan cull pintu-tertutup dari `updateOcclusion`: jangan hidupkan lagi furnitur
+      // kamar yang sedang `interiorCulled` (dulu ketimpa `visible = true` tiap 4 frame di Android).
+      const showInterior = !rv.interiorCulled && dx * dx + dy * dy + dz * dz < cullDistSq;
       const fm = rv.furnitureMeshes as Record<string, THREE.Group>;
       for (const k in fm) {
         const fg = fm[k];

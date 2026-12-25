@@ -202,7 +202,17 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
     let bestScore = Infinity;
     const worldPos = host.rayWorldPos;
     for (const obj of host.interactables) {
+      // Filter jarak dulu (aritmetika murah) sebelum menelusuri rantai parent & cek skip.
+      readCachedWorldPosition(obj, worldPos);
+      const dy = worldPos.y - host.playerPos.y;
+      if (dy < -1.15 || dy > 2.85) continue;
       const objInfo = obj.userData.interactable as InteractableInfo | undefined;
+      const infoRange = objInfo ? interactMaxDistance(objInfo.kind, isIso) : maxRange;
+      const ddx = worldPos.x - host.playerPos.x;
+      const ddz = worldPos.z - host.playerPos.z;
+      const d2 = ddx * ddx + ddz * ddz;
+      if (d2 >= infoRange * infoRange) continue;
+
       let visible = true;
       let cur: THREE.Object3D | null = objInfo?.kind === 'door' ? obj.parent : obj;
       while (cur) {
@@ -214,48 +224,39 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
       }
       if (!visible) continue;
 
-      readCachedWorldPosition(obj, worldPos);
-      const dy = worldPos.y - host.playerPos.y;
-      if (dy < -1.15 || dy > 2.85) continue;
-      const d = Math.hypot(
-        worldPos.x - host.playerPos.x,
-        worldPos.z - host.playerPos.z
-      );
-      const infoRange = objInfo ? interactMaxDistance(objInfo.kind, isIso) : maxRange;
-      if (d < infoRange) {
-        const info = obj.userData.interactable as InteractableInfo | undefined;
-        if (info && !host.isInteractableSkipped(info, worldPos, d)) {
-          if (info.kind === 'garden_bench' && !isPlayerNearBenchFront(obj, host.playerPos)) {
-            continue;
-          }
-          let bias = 0;
-          if (info.kind === 'banner_kos') {
-            bias = -1.35;
-          } else if (info.kind === 'door') {
-            bias = -0.65;
-          } else if (info.kind === 'lamp') {
-            const rm = info.roomIndex !== undefined ? host.state.rooms[info.roomIndex] : undefined;
-            bias = rm?.lampBroken ? -0.95 : -0.35;
-          } else if (info.kind === 'garden_bench') {
-            bias = 0.7;
-          } else if (info.kind === 'placed_plant') {
-            bias = 0.45;
-          } else if (info.kind === 'street_npc') {
-            const dc = host.state.dailyChores;
-            const doneToday =
-              dc &&
-              dc.day === host.state.day &&
-              ((dc.helpedStreetNpcIds?.includes(info.id) ?? false) ||
-                (dc.promotedStreetNpcIds?.includes(info.id) ?? false));
-            if (doneToday) bias = 0.65;
-          }
-          const score = d + bias;
-          if (score < bestScore) {
-            bestScore = score;
-            found = info;
-            host.highlightPos.copy(host.rayWorldPos);
-            hasFoundPos = true;
-          }
+      const d = Math.sqrt(d2);
+      const info = objInfo;
+      if (info && !host.isInteractableSkipped(info, worldPos, d)) {
+        if (info.kind === 'garden_bench' && !isPlayerNearBenchFront(obj, host.playerPos)) {
+          continue;
+        }
+        let bias = 0;
+        if (info.kind === 'banner_kos') {
+          bias = -1.35;
+        } else if (info.kind === 'door') {
+          bias = -0.65;
+        } else if (info.kind === 'lamp') {
+          const rm = info.roomIndex !== undefined ? host.state.rooms[info.roomIndex] : undefined;
+          bias = rm?.lampBroken ? -0.95 : -0.35;
+        } else if (info.kind === 'garden_bench') {
+          bias = 0.7;
+        } else if (info.kind === 'placed_plant') {
+          bias = 0.45;
+        } else if (info.kind === 'street_npc') {
+          const dc = host.state.dailyChores;
+          const doneToday =
+            dc &&
+            dc.day === host.state.day &&
+            ((dc.helpedStreetNpcIds?.includes(info.id) ?? false) ||
+              (dc.promotedStreetNpcIds?.includes(info.id) ?? false));
+          if (doneToday) bias = 0.65;
+        }
+        const score = d + bias;
+        if (score < bestScore) {
+          bestScore = score;
+          found = info;
+          host.highlightPos.copy(host.rayWorldPos);
+          hasFoundPos = true;
         }
       }
     }
@@ -323,10 +324,19 @@ function nearestUnavailableReason(host: RaycastTargetHost): string {
   const getReason = host.unavailableReason;
   if (!getReason) return '';
   let bestDist = UNAVAILABLE_REASON_MAX_DIST;
+  let bestDistSq = bestDist * bestDist;
   let bestReason = '';
   for (const obj of host.interactables) {
     const info = obj.userData.interactable as InteractableInfo | undefined;
     if (!info) continue;
+    // Filter jarak & tinggi dulu sebelum menelusuri rantai parent (hemat CPU tiap raycast).
+    readCachedWorldPosition(obj, reasonWorldPosScratch);
+    const dy = reasonWorldPosScratch.y - host.playerPos.y;
+    if (dy < -1.15 || dy > 2.85) continue;
+    const ddx = reasonWorldPosScratch.x - host.playerPos.x;
+    const ddz = reasonWorldPosScratch.z - host.playerPos.z;
+    const d2 = ddx * ddx + ddz * ddz;
+    if (d2 > bestDistSq) continue;
     let visible = true;
     let cur: THREE.Object3D | null = obj;
     while (cur) {
@@ -337,18 +347,13 @@ function nearestUnavailableReason(host: RaycastTargetHost): string {
       cur = cur.parent;
     }
     if (!visible) continue;
-    readCachedWorldPosition(obj, reasonWorldPosScratch);
-    const dy = reasonWorldPosScratch.y - host.playerPos.y;
-    if (dy < -1.15 || dy > 2.85) continue;
-    const d = Math.hypot(
-      reasonWorldPosScratch.x - host.playerPos.x,
-      reasonWorldPosScratch.z - host.playerPos.z
-    );
+    const d = Math.sqrt(d2);
     if (d > bestDist) continue;
     if (!host.isInteractableSkipped(info, reasonWorldPosScratch, d)) continue;
     const reason = getReason(info, reasonWorldPosScratch, d);
     if (!reason) continue;
     bestDist = d;
+    bestDistSq = d2;
     bestReason = reason;
   }
   return bestReason;
