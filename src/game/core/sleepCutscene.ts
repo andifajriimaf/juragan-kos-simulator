@@ -104,7 +104,7 @@ export function writeSleepCutscenePose(
     Math.sin(climb * Math.PI) * SLEEP_HOP_HEIGHT +
     breathWave * SLEEP_BREATH_RISE;
   out.yaw = lerpAngle(startYaw, 0, clamp01(climb / SLEEP_TURN_END));
-  out.lieAngle = OWNER_BED_SLEEP_POSE.lieAngle * lieBlend;
+  out.lieAngle = lieBlend > 0 ? OWNER_BED_SLEEP_POSE.lieAngle * lieBlend : 0;
   out.lieBlend = lieBlend;
   out.breath = breathWave;
   out.progress = t >= SLEEP_TOTAL_SEC ? 1 : t / SLEEP_TOTAL_SEC;
