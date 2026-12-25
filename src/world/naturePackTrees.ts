@@ -1,12 +1,15 @@
 // Model pohon nature-pack (Quaternius) yang sama persis untuk pohon kos, Pasar RT 04,
 // & Kebun/Danau: pohon biasa CommonTree_1/2/3 dan cemara Pine_2.
-// Template dinormalisasi seperti di kosan (pangkal batang di tanah, tengah XZ); setiap
-// penanaman mengkloning material agar warna musim tiap zona tidak saling menimpa.
+// Template dinormalisasi seperti di kosan (pangkal batang di tanah, tengah XZ) & dimuat
+// SEKALI untuk semua zona. Tekstur PNG 2048px-nya dianggarkan lewat
+// `applyGltfTextureBudget` lalu dibagi bersama semua klon (satu Texture per file gambar)
+// supaya VRAM HP tidak bengkak; setiap penanaman tetap mengkloning material agar warna
+// musim tiap zona tidak saling menimpa.
 
 import * as THREE from 'three';
 import { addPropContactShadow } from './buildingContactShadows';
-import { disposeObject3D } from './disposeObject';
 import { createGltfLoader } from './gltfLoader';
+import { applyGltfTextureBudget } from './gltfTextureBudget';
 
 /** Pohon biasa kosan (dipilih bergiliran 1→2→3 seperti mount pohon kos). */
 export const COMMON_TREE_MODEL_URLS = [
@@ -19,25 +22,10 @@ export const COMMON_TREE_MODEL_URLS = [
 export const PINE_TREE_MODEL_URL = './models/props/nature-pack/Pine_2.gltf';
 
 const CONTACT_SHADOW_RADIUS = 0.95;
-const TEXTURE_SLOTS = [
-  'map',
-  'normalMap',
-  'roughnessMap',
-  'metalnessMap',
-  'aoMap',
-  'emissiveMap',
-  'alphaMap',
-  'bumpMap',
-  'lightMap',
-] as const;
-type MaterialWithTextures = THREE.Material &
-  Partial<Record<(typeof TEXTURE_SLOTS)[number], THREE.Texture | null | undefined>>;
 
 export interface KosTreeTemplates {
   readonly common: readonly THREE.Group[];
   readonly pine: THREE.Group | null;
-  /** Tekstur yang dipakai bersama semua klon; dibuang saat zona ditutup. */
-  readonly textures: readonly THREE.Texture[];
 }
 
 export interface PlaceKosTreeOptions {
@@ -69,17 +57,11 @@ function normalizeCommonTreeTemplate(scene: THREE.Group): THREE.Group {
   return normalized;
 }
 
-function collectTemplateTextures(root: THREE.Object3D, out: Set<THREE.Texture>): void {
+/** Geometri template dipakai bersama semua klon → jangan dibebaskan saat zona ditutup. */
+function markTemplateGeometryShared(root: THREE.Object3D): void {
   root.traverse((obj) => {
-    if (!(obj instanceof THREE.Mesh)) return;
-    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-    for (let i = 0; i < mats.length; i++) {
-      const mat = mats[i] as MaterialWithTextures;
-      for (let s = 0; s < TEXTURE_SLOTS.length; s++) {
-        const tex = mat[TEXTURE_SLOTS[s]];
-        if (tex) out.add(tex);
-      }
-    }
+    const mesh = obj as THREE.Mesh;
+    if (mesh.isMesh && mesh.geometry) mesh.geometry.userData.shared = true;
   });
 }
 
@@ -90,6 +72,8 @@ async function loadTemplateOrNull(
 ): Promise<THREE.Group | null> {
   try {
     const gltf = await loader.loadAsync(url);
+    applyGltfTextureBudget(gltf.scene);
+    markTemplateGeometryShared(gltf.scene);
     return normalize ? normalizeCommonTreeTemplate(gltf.scene) : gltf.scene;
   } catch {
     // GLB opsional: model yang gagal dimuat dilewati agar zona tetap rapi.
@@ -97,27 +81,32 @@ async function loadTemplateOrNull(
   }
 }
 
-/**
- * Muat template pohon kosan secara berurutan (hemat decode di HP). `includePine = false`
- * dipakai Pasar yang hanya menanam pohon biasa.
- */
-export async function loadKosTreeTemplates(
-  loader: ReturnType<typeof createGltfLoader>,
-  includePine = true
+/** Kit pohon bersama; sekali dimuat lalu dipakai kosan, Pasar, & Kebun/Danau. */
+let sharedTemplatesPromise: Promise<KosTreeTemplates> | null = null;
+
+async function loadAllKosTreeTemplates(
+  loader: ReturnType<typeof createGltfLoader>
 ): Promise<KosTreeTemplates> {
   const common: THREE.Group[] = [];
   for (let i = 0; i < COMMON_TREE_MODEL_URLS.length; i++) {
     const template = await loadTemplateOrNull(loader, COMMON_TREE_MODEL_URLS[i], true);
     if (template) common.push(template);
   }
-  let pine: THREE.Group | null = null;
-  if (includePine) {
-    pine = await loadTemplateOrNull(loader, PINE_TREE_MODEL_URL, false);
-  }
-  const textureSet = new Set<THREE.Texture>();
-  for (let i = 0; i < common.length; i++) collectTemplateTextures(common[i], textureSet);
-  if (pine) collectTemplateTextures(pine, textureSet);
-  return { common, pine, textures: [...textureSet] };
+  const pine = await loadTemplateOrNull(loader, PINE_TREE_MODEL_URL, false);
+  return { common, pine };
+}
+
+/**
+ * Muat kit template pohon kosan (sekali untuk seluruh sesi) secara berurutan agar hemat
+ * decode di HP. `_includePine` dipertahankan demi API pemanggil: kit yang sama selalu
+ * menyertakan cemara, Pasar cukup memakai `templates.common`.
+ */
+export async function loadKosTreeTemplates(
+  loader: ReturnType<typeof createGltfLoader>,
+  _includePine = true
+): Promise<KosTreeTemplates> {
+  if (!sharedTemplatesPromise) sharedTemplatesPromise = loadAllKosTreeTemplates(loader);
+  return sharedTemplatesPromise;
 }
 
 /**
@@ -165,37 +154,4 @@ export function placeKosTree(template: THREE.Group, options: PlaceKosTreeOptions
     addPropContactShadow(group, 0, 0, CONTACT_SHADOW_RADIUS * options.scale);
   }
   return { group, leafMats, snowCaps };
-}
-
-function forEachTemplateMaterial(
-  templates: KosTreeTemplates,
-  visit: (mat: THREE.Material) => void
-): void {
-  const seen = new Set<THREE.Material>();
-  const walk = (root: THREE.Object3D): void => {
-    root.traverse((obj) => {
-      if (!(obj instanceof THREE.Mesh)) return;
-      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-      for (let i = 0; i < mats.length; i++) {
-        const mat = mats[i];
-        if (seen.has(mat)) continue;
-        seen.add(mat);
-        visit(mat);
-      }
-    });
-  };
-  for (let i = 0; i < templates.common.length; i++) walk(templates.common[i]);
-  if (templates.pine) walk(templates.pine);
-}
-
-/** Lepas material template setelah semua klon ditanam (geometri & tekstur tetap dipakai klon). */
-export function releaseKosTreeTemplateMaterials(templates: KosTreeTemplates): void {
-  forEachTemplateMaterial(templates, (mat) => mat.dispose());
-}
-
-/** Buang template yang batal ditanam (zona keburu ditutup) beserta geometri, material, & teksturnya. */
-export function disposeKosTreeTemplates(templates: KosTreeTemplates): void {
-  for (let i = 0; i < templates.common.length; i++) disposeObject3D(templates.common[i]);
-  if (templates.pine) disposeObject3D(templates.pine);
-  for (let i = 0; i < templates.textures.length; i++) templates.textures[i].dispose();
 }

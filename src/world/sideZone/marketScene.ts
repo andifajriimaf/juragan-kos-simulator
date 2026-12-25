@@ -41,10 +41,8 @@ import { disposeObject3D } from '../disposeObject';
 import { createGltfLoader } from '../gltfLoader';
 import {
   commonTreeScaleVariation,
-  disposeKosTreeTemplates,
   loadKosTreeTemplates,
   placeKosTree,
-  releaseKosTreeTemplateMaterials,
   type KosTreeTemplates,
   type PlacedKosTree,
 } from '../naturePackTrees';
@@ -149,7 +147,6 @@ export class MarketZone {
   private readonly treeLeafMats: THREE.MeshStandardMaterial[] = [];
   /** Tutup salju tajuk pohon pasar (tampil hanya saat musim salju). */
   private readonly treeSnowCaps: THREE.Mesh[] = [];
-  private readonly treeTextures: THREE.Texture[] = [];
   private disposed = false;
   private readonly shopWindowMats: THREE.MeshStandardMaterial[] = [];
   private readonly shopSignMats: THREE.MeshStandardMaterial[] = [];
@@ -934,10 +931,7 @@ export class MarketZone {
     const loader = createGltfLoader();
     void loadKosTreeTemplates(loader, false)
       .then((templates) => {
-        if (this.disposed) {
-          disposeKosTreeTemplates(templates);
-          return;
-        }
+        if (this.disposed) return;
         this.plantMarketTrees(templates);
       })
       .catch(() => {
@@ -977,9 +971,7 @@ export class MarketZone {
         this.scene.add(placed.group);
         this.collectMarketTreeMats(placed);
       }
-      for (let i = 0; i < templates.textures.length; i++) this.treeTextures.push(templates.textures[i]);
     }
-    releaseKosTreeTemplateMaterials(templates);
     this.applyCurrentTreeSeason();
   }
 
@@ -1628,8 +1620,6 @@ export class MarketZone {
     this.disposed = true;
     this.villagers.dispose();
     disposeObject3D(this.scene);
-    for (let i = 0; i < this.treeTextures.length; i++) this.treeTextures[i].dispose();
-    this.treeTextures.length = 0;
     this.colliders.length = 0;
     this.interactables.length = 0;
     this.nightPointLights.length = 0;
