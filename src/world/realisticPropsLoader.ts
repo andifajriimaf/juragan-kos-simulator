@@ -154,8 +154,12 @@ async function loadEamesChairProp(host: RealisticPropsHost, loader: ReturnType<t
 }
 
 async function loadOakTreeProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): Promise<void> {
-  // 4. Clean Realistic Oak Tree Model (.glb) mounted around the kos & street (tree_2/tree_3 had broken offset/tilted exports)
-  const treeUrls = ['./models/props/tree.glb?v=3'];
+  // 4. Pohon biasa (Quaternius nature-pack CommonTree) dipasang di mount pohon kos & jalan.
+  const treeUrls = [
+    './models/props/nature-pack/CommonTree_1.gltf',
+    './models/props/nature-pack/CommonTree_2.gltf',
+    './models/props/nature-pack/CommonTree_3.gltf',
+  ];
   for (let variantIdx = 0; variantIdx < treeUrls.length; variantIdx++) {
     const gltf = await loader.loadAsync(treeUrls[variantIdx]);
     const tpl = gltf.scene;
@@ -322,7 +326,7 @@ function buildSnowfall(host: RealisticPropsHost): void {
 }
 
 async function loadSnowPineProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): Promise<void> {
-  const gltf = await loader.loadAsync('./models/props/snow_pine.glb?v=4');
+  const gltf = await loader.loadAsync('./models/props/nature-pack/Pine_2.gltf');
   const tpl = gltf.scene;
   // Placed strictly outside Blok A, Blok B, and all "TANAH DIJUAL" expansion lots
   const pineSpots: [number, number, number][] = [

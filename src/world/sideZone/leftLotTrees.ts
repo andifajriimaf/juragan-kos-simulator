@@ -18,7 +18,7 @@ export const LAKE_TREE_LEAF_SHADES = 3;
 const LEAF_ROUGHNESS = [0.88, 0.84, 0.8] as const;
 const SNOW_COLOR_HEX = 0xf4f8fd;
 const TREE_COLLIDER_HALF = 0.3;
-const PINE_MODEL_URL = './models/props/snow_pine.glb?v=4';
+const PINE_MODEL_URL = './models/props/nature-pack/Pine_2.gltf';
 
 /** Pohon biasa di tepi lahan + tepi barat/selatan danau: [x, z, skala]. */
 const REGULAR_TREE_SPOTS: readonly [number, number, number][] = [
@@ -279,7 +279,7 @@ export class LeftLotTrees {
         const matName = (mat.name || '').toLowerCase();
         if (matName.includes('snow_cap')) {
           isSnowCap = true;
-        } else if (matName.includes('pine_boughs') && mat instanceof THREE.MeshStandardMaterial) {
+        } else if ((matName.includes('pine_boughs') || matName.includes('leaves_pine') || matName.includes('leaf_pine')) && mat instanceof THREE.MeshStandardMaterial) {
           this.pineNeedleMats.push(mat);
         }
       }
