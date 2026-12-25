@@ -510,16 +510,6 @@ async function run() {
     if (freshTitle.hasSave || freshTitle.isContinue) {
       throw new Error('Preview title membuat autosave sebelum konfirmasi karakter: ' + JSON.stringify(freshTitle));
     }
-    await cdp.waitFor("Boolean(document.getElementById('start-scenario-choice') && document.getElementById('start-scenario-seed'))", 'pilihan skenario awal');
-    await cdp.click('#title-start-scenario summary', 'Skenario awal');
-    await cdp.eval(`(() => {
-      const choice = document.getElementById('start-scenario-choice');
-      const seed = document.getElementById('start-scenario-seed');
-      choice.value = 'komunitas';
-      seed.value = '42';
-      if (choice.value !== 'komunitas' || seed.value !== '42') throw new Error('Skenario/seed tidak bisa dipilih');
-    })()`);
-    await cdp.click('#title-start-scenario summary', 'Tutup pilihan skenario');
     await cdp.click('#btn-play', 'Mulai Bermain');
 
     // Tunggu layar berikutnya: Character Creator (pemain baru) atau langsung modal intro Hari 1.
@@ -678,7 +668,6 @@ async function run() {
       const hasEnvelope = Boolean(parsed && typeof parsed.state === 'string');
       const st = hasEnvelope ? JSON.parse(parsed.state) : parsed;
       if (!st || !Array.isArray(st.rooms) || st.rooms.length === 0) return { error: 'rooms kosong' };
-      if (st.startScenario?.id !== 'komunitas' || st.startScenario.seed !== 42) return { error: 'skenario awal/seed tidak tersimpan' };
       const day = 4;
       st.day = day;
       st.runStats = { activeSeconds: 180, bestRating: 4.25, transactions: 12, trackingSinceDay: 1 };
@@ -774,7 +763,6 @@ async function run() {
         claimedChapter1: st.story.claimedChapters.includes(1),
         focusId: st.dailyTaskFocus.focusId,
         sideBusiness: st.sideBusiness,
-        startScenario: st.startScenario,
         runStats: st.runStats,
         monthlyCare: st.monthlyCare,
         laundryRevenue: st.laundry.totalRevenue,
@@ -836,7 +824,6 @@ async function run() {
         claimedChapter1: Boolean(st.story && Array.isArray(st.story.claimedChapters) && st.story.claimedChapters.includes(1)),
         focusId: st.dailyTaskFocus ? st.dailyTaskFocus.focusId : null,
         sideBusiness: st.sideBusiness,
-        startScenario: st.startScenario,
         runStats: st.runStats,
         monthlyCare: st.monthlyCare,
         laundryRevenue: st.laundry ? st.laundry.totalRevenue : null,
@@ -847,7 +834,7 @@ async function run() {
     const compareKeys = [
       'kosName', 'day', 'money', 'tenantName', 'rentStatus', 'missedPayments', 'pendingRent',
       'furnitureKasur', 'furnitureLemari', 'furnitureCondition', 'claimedChapter1', 'focusId',
-      'sideBusiness', 'laundryRevenue', 'startScenario', 'runStats', 'monthlyCare',
+      'sideBusiness', 'laundryRevenue', 'runStats', 'monthlyCare',
     ];
     for (const key of compareKeys) {
       if (JSON.stringify(savedAfter[key]) !== JSON.stringify(expectedSave[key])) {

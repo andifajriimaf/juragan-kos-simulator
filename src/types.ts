@@ -767,7 +767,6 @@ export interface GameState {
   branchCount?: number; // Nomor cabang Prestige (mulai 1); tidak menambah tarif sewa otomatis.
   runStats?: import("./game/core/lifetimeStats.ts").RunStats;
   monthlyCare?: import("./game/core/monthlyGoals.ts").MonthlyCareProgress;
-  startScenario?: { id: 'standar' | 'renovasi' | 'utang' | 'komunitas'; seed: number };
   prestigeScenario?: 'renovasi' | 'komunitas' | 'usaha';
   prestigeHistory?: { branch: number; day: number; rating: number; revenue: number; tenants: number; endings: string[]; trophies: string[] }[];
   bannerInstalled?: boolean; // Spanduk "TERIMA KOS" di pagar depan (mempercepat calon penghuni di awal game)
