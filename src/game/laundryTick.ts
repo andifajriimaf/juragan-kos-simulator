@@ -71,11 +71,14 @@ function advanceLaundryMachines(host: LaundryTickHost, laundry: ReturnType<Laund
     !isStaffOnStrike(host.state, 'rini', host.state.day)
       ? getRiniLaundrySpeedMultiplier(host.state)
       : 1;
-  laundry.machines.forEach((m) => {
+  const machines = laundry.machines;
+  const isLux = Boolean(host.state.upgrades.laundry_mewah);
+  const washDurationBase = (isLux ? LAUNDRY_WASH_SECONDS * 0.75 : LAUNDRY_WASH_SECONDS) * 0.62;
+  for (let i = 0; i < machines.length; i++) {
+    const m = machines[i];
     if (m.status === 'washing') {
       flags.anyWashing = true;
-      const washDuration = (host.state.upgrades.laundry_mewah ? LAUNDRY_WASH_SECONDS * 0.75 : LAUNDRY_WASH_SECONDS) * 0.62;
-      m.progress += (dt * riniMult) / washDuration;
+      m.progress += (dt * riniMult) / washDurationBase;
       if (m.progress >= 1) {
         m.progress = 0;
         m.status = 'washed';
@@ -83,7 +86,7 @@ function advanceLaundryMachines(host: LaundryTickHost, laundry: ReturnType<Laund
       }
     } else if (m.status === 'drying') {
       flags.anyWashing = true;
-      const dryDuration = (host.state.upgrades.laundry_mewah ? LAUNDRY_WASH_SECONDS * 0.75 : LAUNDRY_WASH_SECONDS) * 0.56;
+      const dryDuration = (isLux ? LAUNDRY_WASH_SECONDS * 0.75 : LAUNDRY_WASH_SECONDS) * 0.56;
       m.progress += (dt * riniMult) / dryDuration;
       if (m.progress >= 1) {
         m.progress = 1;
@@ -92,7 +95,7 @@ function advanceLaundryMachines(host: LaundryTickHost, laundry: ReturnType<Laund
         flags.needsSync = true;
       }
     }
-  });
+  }
 }
 
 function syncLaundryCustomerSpawning(host: LaundryTickHost, laundry: ReturnType<LaundryTickHost['ensureLaundry']>, dt: number, flags: LaundryTickFlags): void {
@@ -113,22 +116,43 @@ function syncLaundryCustomerSpawning(host: LaundryTickHost, laundry: ReturnType<
   } else {
     // Laundry closed for NEW orders (18:00 - 08:00): send home only unserved waiting customers,
     // NEVER wipe clothes that are already being washed/dried/held so Juragan can finish active orders!
-    const activeCustomerIds = new Set<string>();
-    laundry.machines.forEach((m) => {
-      if (m.status !== 'idle' && m.customerId) activeCustomerIds.add(m.customerId);
-    });
-    if (laundry.held?.customerId) activeCustomerIds.add(laundry.held.customerId);
-    if (host.laundryStaffJob.phase !== 'idle' && host.laundryStaffJob.customerId) {
-      activeCustomerIds.add(host.laundryStaffJob.customerId);
+    const machines = laundry.machines;
+    const heldCustomerId = laundry.held?.customerId ?? null;
+    const job = host.laundryStaffJob;
+    const jobCustomerId = job.phase !== 'idle' ? job.customerId : null;
+    let hasActiveCustomers = Boolean(heldCustomerId || jobCustomerId);
+    for (let i = 0; i < machines.length; i++) {
+      const m = machines[i];
+      if (m.status !== 'idle' && m.customerId) {
+        hasActiveCustomers = true;
+        break;
+      }
     }
-    const beforeCount = laundry.customers.length;
-    laundry.customers = laundry.customers.filter((c) => activeCustomerIds.has(c.id));
-    if (laundry.customers.length !== beforeCount) {
-      flags.needsSync = true;
+    const customers = laundry.customers;
+    if (customers.length > 0) {
+      let write = 0;
+      for (let i = 0; i < customers.length; i++) {
+        const c = customers[i];
+        let keep = c.id === heldCustomerId || c.id === jobCustomerId;
+        if (!keep) {
+          for (let mi = 0; mi < machines.length; mi++) {
+            const m = machines[mi];
+            if (m.status !== 'idle' && m.customerId === c.id) {
+              keep = true;
+              break;
+            }
+          }
+        }
+        if (keep) customers[write++] = c;
+      }
+      if (write !== customers.length) {
+        customers.length = write;
+        flags.needsSync = true;
+      }
     }
     if (host.state.timeOfDay >= LAUNDRY_CLOSE_HOUR && host.laundryNotifiedCloseDay !== host.state.day) {
       host.laundryNotifiedCloseDay = host.state.day;
-      if (activeCustomerIds.size > 0) {
+      if (hasActiveCustomers) {
         host.toast('Laundry tutup order baru (18:00) — selesaikan cucian yang sedang berjalan ya!', 'warn');
       } else {
         host.toast('Laundry tutup (18:00) — omzet hari ini tercatat di HP → m-Banking.', 'warn');

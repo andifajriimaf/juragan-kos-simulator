@@ -128,9 +128,16 @@ export function updateProspectiveFlowSystem(
       const horiz = Math.hypot(dx, dz);
       if (horiz > 0.05) {
         const onStairsOrBalcony = isInStairwayCorridor(pos.x, pos.y, pos.z, wp.x, wp.y, wp.z);
-        const { dirX, dirZ } = onStairsOrBalcony
-          ? { dirX: dx / horiz, dirZ: dz / horiz }
-          : host.steerAroundActors(mt.rig.group, pos, dx, dz, state, false);
+        let dirX: number;
+        let dirZ: number;
+        if (onStairsOrBalcony) {
+          dirX = dx / horiz;
+          dirZ = dz / horiz;
+        } else {
+          const steered = host.steerAroundActors(mt.rig.group, pos, dx, dz, state, false);
+          dirX = steered.dirX;
+          dirZ = steered.dirZ;
+        }
         const horizStep = (horiz / dist) * step;
         pos.x += dirX * horizStep;
         pos.z += dirZ * horizStep;
@@ -225,17 +232,23 @@ export function updateProspectiveFlowSystem(
         }
       } else {
         const step = Math.min(dist, dt * 1.95);
-        const steered =
-          arr.stage === 0
-            ? { dirX: dx / dist, dirZ: dz / dist }
-            : host.steerAroundActors(ng.group, pos, dx, dz, state, false);
-        pos.x += steered.dirX * step;
-        pos.z += steered.dirZ * step;
+        let sDirX: number;
+        let sDirZ: number;
+        if (arr.stage === 0) {
+          sDirX = dx / dist;
+          sDirZ = dz / dist;
+        } else {
+          const steered = host.steerAroundActors(ng.group, pos, dx, dz, state, false);
+          sDirX = steered.dirX;
+          sDirZ = steered.dirZ;
+        }
+        pos.x += sDirX * step;
+        pos.z += sDirZ * step;
         pos.y = pos.z >= 6.02 ? 0.13 : pos.z <= -1.4 ? 0.14 : 0.02;
         if (arr.stage > 0) {
           host.resolveNpcColliderPushout(pos, state, false);
         }
-        ng.group.rotation.y = Math.atan2(steered.dirX, steered.dirZ);
+        ng.group.rotation.y = Math.atan2(sDirX, sDirZ);
         ng.setWalking(true);
       }
     }

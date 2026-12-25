@@ -503,6 +503,43 @@ export function getPlotVisualStage(plot: LeftLotGardenPlotState): GardenPlotVisu
   return 'growing';
 }
 
+/** Rasio pertumbuhan tanaman pada bedeng (0..1) untuk animasi 3D & bilah progres modal. */
+export function getGardenGrowthRatio(plot: LeftLotGardenPlotState): number {
+  if (!plot.unlocked || !plot.crop) return 0;
+  const spec = GARDEN_CROPS[plot.crop];
+  if (spec.growDays <= 0) return 1;
+  const ratio = plot.growthDays / spec.growDays;
+  if (!Number.isFinite(ratio)) return 0;
+  return Math.max(0, Math.min(1, ratio));
+}
+
+/** Sisa hari tumbuh menuju siap panen (0 bila kosong, terkunci, atau sudah siap panen). */
+export function getGardenDaysRemaining(plot: LeftLotGardenPlotState): number {
+  if (!plot.unlocked || !plot.crop) return 0;
+  const spec = GARDEN_CROPS[plot.crop];
+  return Math.max(0, Math.ceil(spec.growDays - plot.growthDays));
+}
+
+/** Label tahap pertumbuhan tanaman yang ramah pemain untuk kartu kebun. */
+export function getGardenGrowthStageLabel(plot: LeftLotGardenPlotState): string {
+  if (!plot.unlocked) return 'Tersegel';
+  if (!plot.crop) return 'Siap Ditanam';
+  if (isPlotReadyToHarvest(plot)) return 'Siap Panen';
+  if (plot.growthDays <= 0) return 'Semai';
+  if (getGardenGrowthRatio(plot) < 0.6) return 'Tunas Muda';
+  return 'Tumbuh Subur';
+}
+
+/**
+ * Skala visual tanaman saat fase tumbuh (0,62..0,95) agar ukuran tanaman
+ * terlihat membesar bertahap setiap hari seperti game berkebun.
+ */
+export function getGardenPlantVisualScale(plot: LeftLotGardenPlotState): number {
+  if (!plot.unlocked || !plot.crop) return 0;
+  if (isPlotReadyToHarvest(plot)) return 1;
+  return 0.62 + getGardenGrowthRatio(plot) * 0.33;
+}
+
 export function getGardenPlotInteractLabel(plot: LeftLotGardenPlotState, index: number): string {
   const num = index + 1;
   const stage = getPlotVisualStage(plot);

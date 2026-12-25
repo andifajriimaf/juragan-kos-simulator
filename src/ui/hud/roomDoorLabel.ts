@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import type { GameState, InteractableInfo } from '../../types';
+import { readCachedWorldPosition } from '../../world/kosUtils.ts';
 import {
   formatRoomDoorDaysLeft,
   getRoomConditionIndicator,
@@ -91,7 +92,7 @@ export function updateRoomDoorLabel(host: RoomDoorLabelHost): void {
     if (!room || !room.tenant) continue;
     if (!isVisibleChain(obj)) continue;
 
-    obj.getWorldPosition(doorWorld);
+    readCachedWorldPosition(obj, doorWorld);
     // Hanya tampil saat pemain berada dekat pintu (di depan pintu), bukan dari jauh.
     const pdx = doorWorld.x - host.playerPos.x;
     const pdz = doorWorld.z - host.playerPos.z;
@@ -157,7 +158,7 @@ export function updateRoomDoorLabel(host: RoomDoorLabelHost): void {
   }
 
   // Jangkar label sedikit di atas daun pintu.
-  bestObj.getWorldPosition(doorAnchor);
+  readCachedWorldPosition(bestObj, doorAnchor);
   doorAnchor.y += 1.15;
   doorNdc.copy(doorAnchor).project(camera);
 

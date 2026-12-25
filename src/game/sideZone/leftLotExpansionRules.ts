@@ -55,7 +55,7 @@ export const EXPANSION_PLOT_SPECS: Readonly<Record<LeftLotExpansionPlotId, Expan
     baseHarvestPrice: 150_000,
     warungPortions: 8,
     harvestLabel: 'Hasil Full Lahan Tanah',
-    description: 'Lahan tanah perkebunan luas terbuka penuh bedeng subur di sisi kanan — panen raya tiap 2 hari!',
+    description: 'Lahan tanah perkebunan luas terbuka penuh bedeng subur di seberang jalan — panen raya tiap 2 hari!',
   },
   fruit_orchard: {
     id: 'fruit_orchard',
@@ -119,6 +119,15 @@ export const ACTIVE_EXPANSION_PLOT_IDS: readonly LeftLotExpansionPlotId[] = [
   'greenhouse',
   'extra_veggie',
 ];
+
+/** Petak utama lahan ekspansi tunggal di Kebun & Danau (lahan lebar di seberang jalan). */
+export const MAIN_EXPANSION_PLOT_ID: LeftLotExpansionPlotId = 'extra_veggie';
+
+/**
+ * Status penjualan lahan ekspansi tunggal: untuk sementara belum dibuka untuk dijual
+ * (disiapkan untuk pembaruan berikutnya). Ubah ke `true` saat penjualannya dibuka.
+ */
+export const EXPANSION_SALE_OPEN: boolean = false;
 
 export interface ArtisanProductSpec {
   readonly id: ArtisanProductId;
@@ -318,6 +327,10 @@ export function ensureLeftLotExpansion(state: GameState): LeftLotExpansionState 
   }
   if (exp.plots.fish_smokehouse.unlocked && !exp.plots.greenhouse.unlocked) {
     exp.plots.greenhouse.unlocked = true;
+  }
+  // Lahan ekspansi kini 1 petak lebar: save lama yang hanya membuka Rumah Kaca ikut membuka lahan utama.
+  if (exp.plots.greenhouse.unlocked && !exp.plots.extra_veggie.unlocked) {
+    exp.plots.extra_veggie.unlocked = true;
   }
   if (!Number.isFinite(exp.lastAdvancedDay)) exp.lastAdvancedDay = state.day;
   if (!Number.isFinite(exp.totalProcessedShipped) || exp.totalProcessedShipped < 0) {

@@ -62,6 +62,7 @@ import {
   performWifiInteraction,
   type RoomFacilitiesHost,
 } from './roomFacilities.ts';
+import { performMarketShopNoticeInteraction } from './marketNotice.ts';
 
 export interface PerformInteractionHost {
   roomDoorHost(): RoomDoorHost;
@@ -295,6 +296,10 @@ export function dispatchWorldInteraction(
     }
     case 'street_npc': {
       performStreetNpcInteraction(host.plantsPetsAndNpcsHost(), target);
+      break;
+    }
+    case 'market_shop_notice': {
+      performMarketShopNoticeInteraction(host.plantsPetsAndNpcsHost(), target);
       break;
     }
   }

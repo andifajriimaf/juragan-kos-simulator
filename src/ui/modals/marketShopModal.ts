@@ -79,6 +79,8 @@ import {
   formatPaybackCompact,
   FULL_OCCUPANCY_NOTE,
 } from '../../game/economy/renovationPayback.ts';
+import { getMarketShopStatus } from '../../game/sideZone/marketHours.ts';
+import { openMarketShopClosedModal } from './marketShopClosedModal.ts';
 
 export type MarketBankTxCategory = 'sewa' | 'perbaikan' | 'usaha' | 'belanja' | 'lainnya';
 
@@ -1018,6 +1020,11 @@ export function openMarketPetShopModal(host: MarketShopModalHost): void {
 
 /** Buka dagangan ruko Pasar RT 04 sesuai penjual yang sedang diajak ngobrol. */
 export function openMarketShopModalByKind(host: MarketShopModalHost, shop: MarketShopId): void {
+  // Di luar jam buka, penjaga toko sudah pulang & ruko menampilkan kartu info tutup.
+  if (getMarketShopStatus(shop, host.currentState().timeOfDay) !== 'open') {
+    openMarketShopClosedModal(host, shop);
+    return;
+  }
   switch (shop) {
     case 'seed':
       openMarketSeedShopModal(host);

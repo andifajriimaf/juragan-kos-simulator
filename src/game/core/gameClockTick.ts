@@ -38,19 +38,34 @@ export function isProspectiveArrivalWindowOpen(
 }
 
 /** Pengali laju countdown kedatangan calon penyewa (promo, spanduk, & penalti review buruk). */
+export function getProspectiveArrivalRateMultiplierValues(
+  promoDiscountActive: boolean | undefined,
+  bannerInstalled: boolean | undefined,
+  badReviewPenaltyUntilDay: number | undefined,
+  day: number
+): number {
+  let rate = 1.0;
+  if (promoDiscountActive) rate *= 2.0;
+  if (bannerInstalled) rate *= 1.45;
+  if (badReviewPenaltyUntilDay && day <= badReviewPenaltyUntilDay) {
+    rate *= 0.45;
+  }
+  return rate;
+}
+
+/** Pengali laju countdown kedatangan calon penyewa (promo, spanduk, & penalti review buruk). */
 export function getProspectiveArrivalRateMultiplier(params: {
   promoDiscountActive?: boolean;
   bannerInstalled?: boolean;
   badReviewPenaltyUntilDay?: number;
   day: number;
 }): number {
-  let rate = 1.0;
-  if (params.promoDiscountActive) rate *= 2.0;
-  if (params.bannerInstalled) rate *= 1.45;
-  if (params.badReviewPenaltyUntilDay && params.day <= params.badReviewPenaltyUntilDay) {
-    rate *= 0.45;
-  }
-  return rate;
+  return getProspectiveArrivalRateMultiplierValues(
+    params.promoDiscountActive,
+    params.bannerInstalled,
+    params.badReviewPenaltyUntilDay,
+    params.day
+  );
 }
 
 /** Bagian JuraganKosGame yang dibaca & ditulis tick jam permainan. */
@@ -71,7 +86,16 @@ export interface GameClockTickHost {
   toast(msg: string, variant?: 'ok' | 'warn' | 'danger'): void;
 }
 
-export function tickGameClockState(host: GameClockTickHost, dt: number): { prevHour: number; curHour: number } {
+export interface GameClockTickResult {
+  prevHour: number;
+  curHour: number;
+}
+
+export function tickGameClockState(
+  host: GameClockTickHost,
+  dt: number,
+  out?: GameClockTickResult
+): GameClockTickResult {
   host.laundryPanelOpen = false;
   // Progress in-game clock (1 hour per 45 real seconds at 1× — 06.00–18.00 = 9 menit nyata)
   const prevHour = Math.floor(host.state.timeOfDay);
@@ -155,6 +179,11 @@ export function tickGameClockState(host: GameClockTickHost, dt: number): { prevH
       `⏰ Pengingat: Titipan ${bd.itemLabel} buat ${bd.tenantName} belum diantar! Sebentar lagi jam tidur (21:30).`,
       'warn'
     );
+  }
+  if (out) {
+    out.prevHour = prevHour;
+    out.curHour = curHour;
+    return out;
   }
   return { prevHour, curHour };
 }

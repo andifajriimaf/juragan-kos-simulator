@@ -29,6 +29,7 @@ import {
   resolveNpcColliderPushout as resolveNpcColliderPushoutImpl,
   resolvePlayerActorCollisions as resolvePlayerActorCollisionsImpl,
   steerAroundActors as steerAroundActorsImpl,
+  type SteerOptions,
 } from './actorCollision';
 import {
   makeBlockBSignTexture as makeBlockBSignTextureImpl,
@@ -52,7 +53,7 @@ import {
 import { CloudSystem } from './clouds';
 import { RainParticles } from './rainParticles';
 import { RainWetness } from './rainWetness';
-import { appendKolamSafeWaypoints, buildExitRoomWaypointsInRoom, isUnderRoofInBounds } from './roomNavigation';
+import { appendKolamSafeWaypoints, buildExitRoomWaypointsInRoom, isUnderRoofInBounds, type RoofBoundsContext } from './roomNavigation';
 import { FeedbackSystem } from './feedback';
 import { OwnerRoomScene } from './ownerRoomScene';
 import { buildOwnerHomeEntrance } from './ownerRoomDoor';
@@ -258,6 +259,7 @@ import {
   AnimatedFbxCharacter,
   attachContactShadow,
   CharacterGesture,
+  FishingPose,
   quaterniusChars,
   quaterniusOptsFromPlayer,
 } from './QuaterniusCharacterLoader';
@@ -548,7 +550,13 @@ export class KosWorld {
   private isSnowing = false;
   private actorPositions: { obj: THREE.Object3D; x: number; y: number; z: number }[] = [];
   private readonly actorPool: { obj: THREE.Object3D; x: number; y: number; z: number }[] = [];
+  /** Objek aktor yang sudah masuk daftar frame ini — dedupe O(1) tanpa loop bersarang. */
+  private readonly actorSeen = new Set<THREE.Object3D>();
   private actorCount = 0;
+  private readonly _clampOut = { x: 0, z: 0 };
+  private readonly _passingSoundOut: { kind: 'motor' | 'car'; proximity: number } = { kind: 'motor', proximity: 0 };
+  private readonly _roofCtx: RoofBoundsContext = { blockBActive: false, sideBusiness: 'none', laundryLuxury: false };
+  private readonly _steerOut = { dirX: 0, dirZ: 0 };
   private readonly outdoorRigPool: { pos: THREE.Vector3; movable: boolean }[] = [];
   private outdoorRigCount = 0;
   private readonly trafficCollidersPool: AABB[] = [];
@@ -1019,6 +1027,7 @@ export class KosWorld {
         this.playerRig = char;
         this.playerRoot.add(char.group);
         char.setCarrying(this.playerCarryingProp);
+        char.setFishingPose?.(this.playerFishingPose, this.playerFishingTension);
       })
       .catch((err) => logAssetError('Gagal memuat karakter pemain:', err));
   }
@@ -1093,6 +1102,16 @@ export class KosWorld {
 
   public setPlayerHoldingPhone(holding: boolean, instant = false) {
     this.playerRig?.setHoldingPhone?.(holding, instant);
+  }
+
+  private playerFishingPose: FishingPose | null = null;
+  private playerFishingTension = 0;
+
+  /** Pose memancing pemain di dermaga Lahan Kiri (null = kembali berdiri biasa). */
+  public setPlayerFishingPose(pose: FishingPose | null, tension = 0) {
+    this.playerFishingPose = pose;
+    this.playerFishingTension = Number.isFinite(tension) ? tension : 0;
+    this.playerRig?.setFishingPose?.(pose, this.playerFishingTension);
   }
 
   public updatePlayerRigOnly(dt: number): void {
@@ -2793,11 +2812,11 @@ export class KosWorld {
   }
 
   private isUnderRoof(x: number, y: number, z: number, state: GameState): boolean {
-    return isUnderRoofInBounds(x, y, z, {
-      blockBActive: Boolean(state.upgrades.lahan_baru),
-      sideBusiness: state.sideBusiness,
-      laundryLuxury: Boolean(state.upgrades.laundry_mewah),
-    });
+    const ctx = this._roofCtx;
+    ctx.blockBActive = Boolean(state.upgrades.lahan_baru);
+    ctx.sideBusiness = state.sideBusiness;
+    ctx.laundryLuxury = Boolean(state.upgrades.laundry_mewah);
+    return isUnderRoofInBounds(x, y, z, ctx);
   }
 
   private createKresekBag(): THREE.Group {
@@ -3514,7 +3533,7 @@ export class KosWorld {
 
   /** Detects the closest moving 3D vehicle passing near Juragan for real synchronized motor/car engine sounds. */
   public getPassingVehicleSound(px: number, pz: number): { kind: 'motor' | 'car'; proximity: number } | null {
-    return getPassingVehicleSound(this.trafficVehicles, px, pz);
+    return getPassingVehicleSound(this.trafficVehicles, px, pz, this._passingSoundOut);
   }
 
   /** Returns true if a passing vehicle is too close to safely cross the road at (x, z). */
@@ -3559,10 +3578,12 @@ export class KosWorld {
       slot.z = p.z;
     }
     this.actorPositions[idx] = slot;
+    this.actorSeen.add(obj);
   }
 
   private refreshActorPositions() {
     this.actorCount = 0;
+    this.actorSeen.clear();
     this.pushActorPooled(this.playerRoot, false);
     for (let i = 0; i < this.rooms.length; i++) {
       const rig = this.rooms[i].tenantRig;
@@ -3615,14 +3636,7 @@ export class KosWorld {
         kind === 'warung_customer' ||
         kind === 'pet'
       ) {
-        let already = false;
-        for (let k = 1; k < this.actorCount; k++) {
-          if (this.actorPositions[k].obj === obj) {
-            already = true;
-            break;
-          }
-        }
-        if (!already) {
+        if (!this.actorSeen.has(obj)) {
           this.pushActorPooled(obj, false);
         }
       }
@@ -3644,7 +3658,8 @@ export class KosWorld {
       playerPos.z,
       prevZ,
       state.upgrades.lahan_baru,
-      Boolean(state.upgrades.lahan_baru && state.sideBusiness === 'laundry' && state.upgrades.laundry_mewah)
+      Boolean(state.upgrades.lahan_baru && state.sideBusiness === 'laundry' && state.upgrades.laundry_mewah),
+      this._clampOut
     );
     if (clamped.x !== playerPos.x || clamped.z !== playerPos.z) {
       playerPos.x = clamped.x;
@@ -3655,6 +3670,15 @@ export class KosWorld {
   }
 
   private npcAvoidTurn = new WeakMap<THREE.Object3D, { sign: 1 | -1; expiresAt: number }>();
+  private readonly _steerOptions: SteerOptions = {
+    actorPositions: this.actorPositions,
+    colliders: this.colliders,
+    koiPondVisible: false,
+    npcAvoidTurn: this.npcAvoidTurn,
+    state: undefined,
+    skipBench: false,
+    playerObj: this.playerRoot,
+  };
 
   private steerAroundActors(
     selfObj: THREE.Object3D,
@@ -3664,15 +3688,15 @@ export class KosWorld {
     state?: GameState,
     skipBench = false
   ): { dirX: number; dirZ: number } {
-    return steerAroundActorsImpl(selfObj, pos, goalDx, goalDz, {
-      actorPositions: this.actorPositions,
-      colliders: this.colliders,
-      koiPondVisible: this.kolamMewahGroup.visible,
-      npcAvoidTurn: this.npcAvoidTurn,
-      state,
-      skipBench,
-      playerObj: this.playerRoot,
-    });
+    const opts = this._steerOptions;
+    opts.actorPositions = this.actorPositions;
+    opts.colliders = this.colliders;
+    opts.koiPondVisible = this.kolamMewahGroup.visible;
+    opts.npcAvoidTurn = this.npcAvoidTurn;
+    opts.state = state;
+    opts.skipBench = skipBench;
+    opts.playerObj = this.playerRoot;
+    return steerAroundActorsImpl(selfObj, pos, goalDx, goalDz, opts, this._steerOut);
   }
 
   /** Collider perabot Rumah Juragan (dipakai saat pemain berada di dalam rumah). */
@@ -3727,6 +3751,8 @@ export class KosWorld {
     cameraPos: THREE.Vector3,
     isIsometric: boolean
   ) {
+    this.animFrameCounter = (this.animFrameCounter + 1) & 7;
+    this.animFrameParity = this.animFrameCounter & 1;
     this.refreshActorPositions();
     if (!this.playerRig?.isSitting) {
       this.resolvePlayerActorCollisions(playerPos, state);
@@ -3734,7 +3760,8 @@ export class KosWorld {
     this.updateElevator(dt, playerPos);
     this.updatePlayerHandProp(dt, elapsed, state);
     this.updateQuestMarker(dt, elapsed, state);
-    const { inRoom, playerFloor, showRoofA, showRoofB } = this.updateRoomCutaway(dt, playerPos, cameraPos, isIsometric, state);
+    const cutaway = this.updateRoomCutaway(dt, playerPos, cameraPos, isIsometric, state);
+    const { inRoom, playerFloor, showRoofA, showRoofB } = cutaway;
     this.updateKoiPond(elapsed, playerPos);
     this.updateFountain(elapsed, playerPos);
     this.updateGardenLife(elapsed, playerPos);
@@ -4253,9 +4280,13 @@ export class KosWorld {
     syncSceneMetalnessFallback(targetScene);
   }
 
+  private sharedEnvHour = Number.NaN;
+  private sharedEnvWeather: MistWeather | null = null;
+  private sharedEnvIntensity = 0.35;
+
   /**
    * Perbarui `environmentIntensity` scene zona samping mengikuti jam & cuaca secara ringan (zero-alloc,
-   * tanpa traverse seluruh scene tiap frame).
+   * tanpa traverse seluruh scene tiap frame). Hasil dihitung ulang hanya saat jam/cuaca berubah berarti.
    */
   public syncSharedEnvironmentIntensity(
     targetScene: THREE.Scene,
@@ -4264,18 +4295,25 @@ export class KosWorld {
   ): void {
     let intensity = this.getEnvironmentIntensity();
     if (typeof timeOfDay === 'number' && Number.isFinite(timeOfDay)) {
-      const isRaining = weather === 'rain';
-      const isSnow = weather === 'snow';
-      const light = computeLighting(timeOfDay, isRaining);
-      const mist = computeMorningMist(timeOfDay, weather);
-      intensity = computeAtmosphereColors(
-        light.phase,
-        light.t,
-        light.sunIntensity,
-        isRaining,
-        mist,
-        isSnow
-      ).envIntensity;
+      if (!(Math.abs(timeOfDay - this.sharedEnvHour) < 0.05 && weather === this.sharedEnvWeather)) {
+        const isRaining = weather === 'rain';
+        const isSnow = weather === 'snow';
+        const light = computeLighting(timeOfDay, isRaining);
+        const mist = computeMorningMist(timeOfDay, weather);
+        intensity = computeAtmosphereColors(
+          light.phase,
+          light.t,
+          light.sunIntensity,
+          isRaining,
+          mist,
+          isSnow
+        ).envIntensity;
+        this.sharedEnvHour = timeOfDay;
+        this.sharedEnvWeather = weather;
+        this.sharedEnvIntensity = intensity;
+      } else {
+        intensity = this.sharedEnvIntensity;
+      }
     }
     const envTarget = targetScene as THREE.Scene & { environmentIntensity?: number };
     if (envTarget.environmentIntensity !== intensity) {
@@ -4539,6 +4577,14 @@ export class KosWorld {
     }
     updateQuestMarkerSystem(host, dt, elapsed, state);
   }
+  /** State cutaway dipakai ulang tiap frame (tanpa objek hasil baru di render loop). */
+  private readonly _roomCutaway = {
+    inRoom: false,
+    playerFloor: 1 as 1 | 2,
+    showRoofA: true,
+    showRoofB: true,
+  };
+
   private updateRoomCutaway(
     dt: number,
     playerPos: THREE.Vector3,
@@ -4593,7 +4639,12 @@ export class KosWorld {
     this.blockBFloor1BasePillars.visible = !hasFasadMewah;
     this.blockBFloor2LuxPillars.visible = hasFasadMewah && !hideFloor2B;
     this.blockBFloor2BasePillars.visible = !hasFasadMewah;
-    return { inRoom, playerFloor, showRoofA, showRoofB };
+    const out = this._roomCutaway;
+    out.inRoom = inRoom;
+    out.playerFloor = playerFloor;
+    out.showRoofA = showRoofA;
+    out.showRoofB = showRoofB;
+    return out;
   }
 
   private _koiPondHost: KoiPondAnimHost | null = null;
@@ -4686,7 +4737,8 @@ export class KosWorld {
 
     this.feedback.update(dt, this.scene);
 
-    this.rooms.forEach((rv, idx) => {
+    for (let idx = 0; idx < this.rooms.length; idx++) {
+      const rv = this.rooms[idx];
       rv.door.currentAngle += (rv.door.targetAngle - rv.door.currentAngle) * Math.min(1, dt * 8);
       rv.door.pivot.rotation.y = rv.door.currentAngle;
       rv.bathDoor.currentAngle += (rv.bathDoor.targetAngle - rv.bathDoor.currentAngle) * Math.min(1, dt * 8);
@@ -4778,7 +4830,7 @@ export class KosWorld {
           }
         }
       }
-    });
+    }
   }
 
   private _pakRtIntroHost: PakRtIntroHost | null = null;
