@@ -126,10 +126,12 @@ export function settleSideBusinessAndOvernight(ctx: AdvanceDayCtx): void {
       host.adjustTenantSatisfaction(missedRoom.tenant, -10);
     }
     host.clampRating(-0.15, 'routine');
-    host.pushWaSimple(
-      missed.roomIndex,
-      `Juragan, titipan ${missed.itemLabel} semalam nggak jadi diantar ya? Saya tunggu sampai ketiduran 😔`
-    );
+    if (missed.viaWa) {
+      host.pushWaSimple(
+        missed.roomIndex,
+        `Juragan, titipan ${missed.itemLabel} semalam nggak jadi diantar ya? Saya tunggu sampai ketiduran 😔`
+      );
+    }
     events.push(`Titipan Warung Bu Dewi (${missed.itemLabel}) buat ${missed.tenantName} tidak diantar semalam — Rating turun (−0,15★).`);
     st.buDewiOrder = null;
   }

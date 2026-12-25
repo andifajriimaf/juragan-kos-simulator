@@ -81,3 +81,30 @@ test('pesan pengumuman/sistem tetap punya ruang sendiri', () => {
   assert.equal((view.html.match(/class="wa-list-item/g) ?? []).length, 3);
   assert.match(view.html, /Kang Ujang \(Kmr 101\)/);
 });
+
+test('kartu Titipan Aktif di WA hanya muncul untuk titipan yang berasal dari WA', () => {
+  const st = makeState(false);
+  const budiKey = getWhatsAppThreadKey({ senderName: 'Budi', roomId: 101 });
+  const order: NonNullable<GameState['buDewiOrder']> = {
+    roomIndex: 0,
+    tenantName: 'Budi',
+    itemLabel: 'Pecel Lele',
+    cost: 20_000,
+    tip: 4_500,
+    paidUpfront: true,
+    status: 'accepted',
+    viaWa: false,
+    pickedUp: false,
+    day: st.day,
+  };
+  st.buDewiOrder = order;
+
+  const directView = renderWhatsAppTab(st, { activeWaMsgId: budiKey, showWaGuide: false });
+  assert.ok(!directView.html.includes('Titipan Aktif'));
+  assert.ok(!directView.html.includes('budewi-cancel'));
+
+  order.viaWa = true;
+  const waView = renderWhatsAppTab(st, { activeWaMsgId: budiKey, showWaGuide: false });
+  assert.ok(waView.html.includes('Titipan Aktif'));
+  assert.ok(waView.html.includes('budewi-cancel'));
+});

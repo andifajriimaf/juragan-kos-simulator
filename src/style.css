@@ -12995,7 +12995,7 @@ body.auto-landscape-rotated .rpg-dialogue-meta { max-height: 14vh; }
 /* ===== Batch 2 QoL: Garden Tabs/Sticky Footer (#7), Market Bisa Dibeli (#27), Laundry Collect All (#28) ===== */
 .garden-plot-tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, 1fr) 1.35fr;
   gap: 6px;
 }
 .garden-plot-tab {
@@ -13009,6 +13009,11 @@ body.auto-landscape-rotated .rpg-dialogue-meta { max-height: 14vh; }
   font-weight: 800;
   cursor: pointer;
   white-space: nowrap;
+}
+.garden-plot-tab.garden-plot-tab-expansion {
+  font-size: 11px;
+  padding-left: 2px;
+  padding-right: 2px;
 }
 .garden-plot-tab.active {
   background: #166534;

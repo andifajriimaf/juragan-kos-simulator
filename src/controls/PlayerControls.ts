@@ -24,8 +24,19 @@ import {
   computeManualMoveVelocity,
   type MoveVelocity,
 } from './playerMovement';
+import {
+  createSeatTransitionState,
+  startSeatTransition,
+  stepSeatTransition,
+  stopSeatTransition,
+  type SeatPose,
+  type SeatTransitionState,
+} from './seatTransition';
 
 export type { CameraMode } from './camera';
+
+/** Durasi animasi duduk dari berdiri sampai mendarat di kursi (detik). */
+const SEAT_DOWN_DURATION_SEC = 0.42;
 
 export class PlayerControls {
   public camera: THREE.PerspectiveCamera;
@@ -83,6 +94,9 @@ export class PlayerControls {
   private touchInput: TouchInputHandle | null = null;
   /** Vektor kecepatan scratch untuk logika gerak (tanpa alokasi per frame). */
   private readonly moveVec: MoveVelocity = { vx: 0, vz: 0, movingSpeed: 0 };
+  /** Animasi duduk halus ke dudukan (kursi meja dll.) — pose scratch, tanpa alokasi per frame. */
+  private readonly seatTransition: SeatTransitionState = createSeatTransitionState();
+  private readonly seatPose: SeatPose = { x: 0, y: 0, z: 0, yaw: 0 };
 
   constructor(
     camera: THREE.PerspectiveCamera,
@@ -122,6 +136,7 @@ export class PlayerControls {
   private standUpForward() {
     if (!this.isSitting) return;
     this.isSitting = false;
+    stopSeatTransition(this.seatTransition);
     // If seated inside Gazebo Taman, step cleanly onto the yard right outside its east entrance (never trapped inside gazebo collider)
     if (this.playerPos.x >= -6.4 && this.playerPos.x <= -3.9 && this.playerPos.z >= 1.55 && this.playerPos.z <= 4.05) {
       this.playerPos.set(-3.55, 0, 2.8);
@@ -149,13 +164,38 @@ export class PlayerControls {
   }
 
   public sitAt(x: number, y: number, z: number, facingYaw: number) {
+    stopSeatTransition(this.seatTransition);
     this.walkTarget = null;
     this.isSitting = true;
     this.playerPos.set(x, y, z);
     this.charFacingYaw = facingYaw;
   }
 
+  /** Duduk dengan animasi singkat: badan meluncur ke dudukan sambil pose duduk rig menyusul. */
+  public sitDownAt(x: number, y: number, z: number, facingYaw: number) {
+    this.walkTarget = null;
+    this.sprintLocked = false;
+    this.isSitting = true;
+    startSeatTransition(
+      this.seatTransition,
+      this.playerPos,
+      this.charFacingYaw,
+      { x, y, z, yaw: facingYaw },
+      SEAT_DOWN_DURATION_SEC
+    );
+  }
+
+  /** Berdiri dari dudukan lalu langsung ke titik pijakan tertentu (mis. bangkit dari kursi meja). */
+  public standUpAt(x: number, y: number, z: number, facingYaw = this.charFacingYaw) {
+    stopSeatTransition(this.seatTransition);
+    this.isSitting = false;
+    this.walkTarget = null;
+    this.playerPos.set(x, y, z);
+    this.charFacingYaw = facingYaw;
+  }
+
   public teleportTo(x: number, y: number, z: number, facingYaw?: number) {
+    stopSeatTransition(this.seatTransition);
     this.isSitting = false;
     this.walkTarget = null;
     this.playerPos.set(x, y, z);
@@ -211,6 +251,7 @@ export class PlayerControls {
   }
 
   public resetToYard() {
+    stopSeatTransition(this.seatTransition);
     this.isSitting = false;
     this.isSprinting = false;
     this.sprintLocked = false;
@@ -445,7 +486,15 @@ export class PlayerControls {
       return;
     }
 
-    if (this.departureWaypoints.length > 0) {
+    if (this.seatTransition.active) {
+      // Animasi duduk: badan meluncur ke dudukan tanpa dipotong input gerak sesaat.
+      this.walkTarget = null;
+      this.isSprinting = false;
+      this.onWalkState(false);
+      stepSeatTransition(this.seatTransition, dt, this.seatPose);
+      this.playerPos.set(this.seatPose.x, this.seatPose.y, this.seatPose.z);
+      this.charFacingYaw = this.seatPose.yaw;
+    } else if (this.departureWaypoints.length > 0) {
       if (advanceDepartureWalk(this, dt, this.moveVec)) return;
     } else if (this.movementLocked) {
       this.walkTarget = null;

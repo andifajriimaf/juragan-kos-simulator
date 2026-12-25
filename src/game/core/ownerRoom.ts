@@ -10,6 +10,9 @@
 export const OWNER_ROOM_ORIGIN_X = 25.5;
 export const OWNER_ROOM_ORIGIN_Z = -9.5;
 
+/** Posisi lokal kasur di dalam Rumah Juragan (dipakai juga oleh pose tidur Juragan). */
+export const OWNER_ROOM_BED_LOCAL = { x: -2.15, z: -1.35 } as const;
+
 /** Batas jalan di dalam Rumah Juragan (koordinat dunia). */
 export const OWNER_ROOM_WALK_BOUNDS = {
   minX: OWNER_ROOM_ORIGIN_X - 3.15,
@@ -28,6 +31,33 @@ export const OWNER_ROOM_ENTRY = {
 
 /** Lantai rumah selalu rata (tidak ikut naik-turun tinggi teras/trotoar). */
 export const OWNER_ROOM_GROUND_Y = 0;
+
+/** Kursi kerja di depan meja catatan (koordinat lokal interior, sama dengan `ownerRoomScene`). */
+export const OWNER_ROOM_DESK_CHAIR_LOCAL = { x: 1.85, z: -1.48, facingYaw: Math.PI } as const;
+
+/** Dudukan kursi meja catatan Juragan (koordinat dunia, menghadap meja). */
+export const OWNER_ROOM_DESK_CHAIR = {
+  x: OWNER_ROOM_ORIGIN_X + OWNER_ROOM_DESK_CHAIR_LOCAL.x,
+  y: OWNER_ROOM_GROUND_Y,
+  z: OWNER_ROOM_ORIGIN_Z + OWNER_ROOM_DESK_CHAIR_LOCAL.z,
+  facingYaw: OWNER_ROOM_DESK_CHAIR_LOCAL.facingYaw,
+} as const;
+
+/** Titik pijakan saat bangkit dari kursi meja (di belakang kursi, tidak menembus meja). */
+export const OWNER_ROOM_DESK_STAND = {
+  x: OWNER_ROOM_DESK_CHAIR.x,
+  y: OWNER_ROOM_GROUND_Y,
+  z: OWNER_ROOM_ORIGIN_Z - 0.72,
+  facingYaw: OWNER_ROOM_DESK_CHAIR.facingYaw,
+} as const;
+
+/** Lama animasi duduk di kursi meja sebelum popup Buku Catatan Juragan terbuka (ms). */
+export const OWNER_ROOM_READ_SIT_DELAY_MS = 480;
+
+/** True kalau posisi (x, z) berada di dudukan kursi meja catatan. */
+export function isAtOwnerDeskChair(x: number, z: number): boolean {
+  return Math.hypot(x - OWNER_ROOM_DESK_CHAIR.x, z - OWNER_ROOM_DESK_CHAIR.z) < 0.35;
+}
 
 /** Rumah Juragan = rumah seberang jalan di samping Warung Bu Dewi (fasad menghadap jalan). */
 export const OWNER_HOME_HOUSE = {

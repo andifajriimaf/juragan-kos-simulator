@@ -138,10 +138,6 @@ export function addSocialChoices(ctx: TenantChoiceCtx): void {
         if (res.refunded > 0) {
           host.logBankTx(`Kembalikan Uang Titipan Bu Dewi (${t.name})`, -res.refunded, 'usaha');
         }
-        host.pushWaSimple(
-          roomIndex,
-          `Siap Juragan, nggak apa-apa kalau lagi sibuk. Uang titipan ${res.itemLabel} sudah saya terima balik ya!`
-        );
         host.closeModal();
         host.toast(`Titipan ${res.itemLabel} dibatalkan & uang ${formatRupiah(res.refunded)} dikembalikan ke ${t.name}.`);
         host.syncAndSave();
@@ -167,6 +163,7 @@ export function addSocialChoices(ctx: TenantChoiceCtx): void {
           tip,
           paidUpfront: true,
           status: 'accepted',
+          viaWa: false,
           deadlineHour: BU_DEWI_DEFAULT_DEADLINE_HOUR,
           pickedUp: false,
           day: st.day,

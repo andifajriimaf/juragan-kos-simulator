@@ -68,7 +68,7 @@ export function performAdjacentLotInteraction(host: LotAndBannerHost): void {
   const blockBUnlocked = canOpenBlockB(st);
   if (!blockBUnlocked) {
     sfx.playClick();
-    const lt2Status = st.upgrades.lantai_2 ? '✓ Sudah dibangun' : '✗ Belum dibangun (HP → Renovasi → Ekspansi)';
+    const lt2Status = st.upgrades.lantai_2 ? '✓ Sudah dibangun' : '✗ Belum dibangun (HP → Renovasi → Ekspansi atau Pasar RT 04 → Toko Cat, Dekor & Material)';
     const roomStatus = floor2Rooms.length > 0
       ? `${occupiedCount(floor2Rooms)}/${floor2Rooms.length} kamar Lantai 2 terisi`
       : 'Lantai 2 belum ada';

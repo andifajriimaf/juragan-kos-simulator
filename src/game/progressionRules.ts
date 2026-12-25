@@ -532,7 +532,7 @@ const EXPANSION_REMINDER_SPECS: readonly ExpansionReminderSpec[] = [
     role: 'Ketua RT 04 · Kabar Ekspansi #1',
     actionTarget: 'renovasi',
     actionLabel: 'Upgrade Sekarang',
-    actionSublabel: 'Langsung buka HP → Renovasi untuk Bangun Lantai 2 Blok A',
+    actionSublabel: 'Langsung buka HP → Renovasi atau Pasar RT 04 → Toko Cat, Dekor & Material untuk Bangun Lantai 2 Blok A',
     dismissLabel: 'Nanti Saja',
     text: (kos, player) =>
       `"Wah mantap, ${player}! Semua kamar lantai dasar ${kos} (101–103) sudah penuh dan 5 kebutuhan pokoknya lengkap semua. Sekarang kamu sudah bisa Bangun Lantai 2 Blok A (+3 kamar 201–203)!"`,
@@ -552,7 +552,7 @@ const EXPANSION_REMINDER_SPECS: readonly ExpansionReminderSpec[] = [
     role: 'Ketua RT 04 · Kabar Ekspansi #3',
     actionTarget: 'renovasi',
     actionLabel: 'Upgrade Sekarang',
-    actionSublabel: 'Langsung buka HP → Renovasi untuk Pasang Lift Antar Lantai',
+    actionSublabel: 'Langsung buka HP → Renovasi atau Pasar RT 04 → Toko Elektronik untuk Pasang Lift Antar Lantai',
     dismissLabel: 'Nanti Saja',
     text: (_kos, player) =>
       `"Selamat, ${player}! Lantai 2 Blok B (401–403) sudah berdiri dan mulai terisi penghuni. Sekarang kamu sudah bisa Pasang Lift Antar Lantai biar anak kos makin nyaman!"`,
