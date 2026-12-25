@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createGltfLoader } from './gltfLoader';
 import { addPropContactShadow } from './buildingContactShadows';
 import { buildSnowMounds } from './snowDeco';
+import { COMMON_TREE_MODEL_URLS, PINE_TREE_MODEL_URL, commonTreeScaleVariation } from './naturePackTrees';
 
 export interface RealisticPropsHost {
   readonly scene: THREE.Scene;
@@ -155,11 +156,7 @@ async function loadEamesChairProp(host: RealisticPropsHost, loader: ReturnType<t
 
 async function loadOakTreeProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): Promise<void> {
   // 4. Pohon biasa (Quaternius nature-pack CommonTree) dipasang di mount pohon kos & jalan.
-  const treeUrls = [
-    './models/props/nature-pack/CommonTree_1.gltf',
-    './models/props/nature-pack/CommonTree_2.gltf',
-    './models/props/nature-pack/CommonTree_3.gltf',
-  ];
+  const treeUrls = COMMON_TREE_MODEL_URLS;
   for (let variantIdx = 0; variantIdx < treeUrls.length; variantIdx++) {
     const gltf = await loader.loadAsync(treeUrls[variantIdx]);
     const tpl = gltf.scene;
@@ -174,7 +171,7 @@ async function loadOakTreeProp(host: RealisticPropsHost, loader: ReturnType<type
       if (mountIdx % treeUrls.length !== variantIdx) return;
       mount.group.clear();
       const clone = normalizedTpl.clone(true);
-      const scaleVar = 0.88 + ((mountIdx * 37) % 24) * 0.01;
+      const scaleVar = commonTreeScaleVariation(mountIdx);
       clone.scale.setScalar(mount.scale * scaleVar);
       clone.rotation.y = (mountIdx * 1.7) % (Math.PI * 2);
       clone.traverse((c) => {
@@ -326,7 +323,7 @@ function buildSnowfall(host: RealisticPropsHost): void {
 }
 
 async function loadSnowPineProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): Promise<void> {
-  const gltf = await loader.loadAsync('./models/props/nature-pack/Pine_2.gltf');
+  const gltf = await loader.loadAsync(PINE_TREE_MODEL_URL);
   const tpl = gltf.scene;
   // Placed strictly outside Blok A, Blok B, and all "TANAH DIJUAL" expansion lots
   const pineSpots: [number, number, number][] = [
