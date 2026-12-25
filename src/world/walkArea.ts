@@ -68,6 +68,18 @@ export function clampWalkArea(
   return { x: clampedX, z: clampedZ };
 }
 
+export interface WalkPoint {
+  x: number;
+  z: number;
+}
+
+function finishClamp(out: WalkPoint | undefined, x: number, z: number): WalkPoint {
+  if (!out) return { x, z };
+  out.x = x;
+  out.z = z;
+  return out;
+}
+
 /**
  * Clamp posisi berjalan per-frame agar pemain yang berada di dalam halaman tertahan di tembok
  * samping (clamp X, tidak pernah teleport ke depan), sedangkan pemain di jalan tidak
@@ -78,15 +90,16 @@ export function clampPlayerPosition(
   z: number,
   prevZ: number,
   hasBlockB: boolean,
-  hasLaundryLot = false
-): { x: number; z: number } {
+  hasLaundryLot = false,
+  out?: WalkPoint
+): WalkPoint {
   let clampedX = Math.max(WALK_AREA.minX, Math.min(WALK_AREA.maxX, x));
   let clampedZ = Math.max(WALK_AREA.minZ, Math.min(WALK_AREA.maxZ, z));
   if (isInsideLahanUsahaAlley(clampedX, clampedZ)) {
-    return { x: clampedX, z: clampedZ };
+    return finishClamp(out, clampedX, clampedZ);
   }
   if (hasLaundryLot && isInsideLaundryLotFootprint(clampedX, clampedZ)) {
-    return { x: clampedX, z: clampedZ };
+    return finishClamp(out, clampedX, clampedZ);
   }
   const yardMaxX = hasBlockB ? WALK_AREA.yardMaxXWithBlockB : WALK_AREA.yardMaxXWithoutBlockB;
   if ((clampedX < WALK_AREA.yardMinX || clampedX > yardMaxX) && clampedZ < WALK_AREA.roadZ) {
@@ -97,7 +110,7 @@ export function clampPlayerPosition(
     if (nearAlleyWall) {
       clampedX = Math.max(LAHAN_USAHA_ALLEY.minX, Math.min(LAHAN_USAHA_ALLEY.maxX, clampedX));
       clampedZ = Math.max(LAHAN_USAHA_ALLEY.minZ, clampedZ);
-      return { x: clampedX, z: clampedZ };
+      return finishClamp(out, clampedX, clampedZ);
     }
     const nearYardSideWall = clampedX >= WALK_AREA.yardMinX - 0.85 && clampedX <= yardMaxX + 0.85;
     if (prevZ < WALK_AREA.roadZ && nearYardSideWall) {
@@ -113,7 +126,7 @@ export function clampPlayerPosition(
       clampedZ = WALK_AREA.roadZ;
     }
   }
-  return { x: clampedX, z: clampedZ };
+  return finishClamp(out, clampedX, clampedZ);
 }
 
 export interface DepartureWaypoint {

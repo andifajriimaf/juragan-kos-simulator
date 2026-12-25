@@ -386,9 +386,16 @@ function moveRoamTowardWaypoint(host: TenantRoamHost, rv: TenantRoamRoomVisual, 
           const nearLiftShaft =
             host.elevatorGroup.visible && Math.abs(pos.x - 7.25) < 1.15 && (pos.z < -2.35 || wp.z < -2.35);
           const onStairsOrBalcony = isInStairwayCorridor(pos.x, pos.y, pos.z, wp.x, wp.y, wp.z) || nearLiftShaft;
-          const { dirX, dirZ } = onStairsOrBalcony
-            ? { dirX: dx / horiz, dirZ: dz / horiz }
-            : host.steerAroundActors(rig.group, pos, dx, dz, state, Boolean(roam.benchSeat));
+          let dirX: number;
+          let dirZ: number;
+          if (onStairsOrBalcony) {
+            dirX = dx / horiz;
+            dirZ = dz / horiz;
+          } else {
+            const steered = host.steerAroundActors(rig.group, pos, dx, dz, state, Boolean(roam.benchSeat));
+            dirX = steered.dirX;
+            dirZ = steered.dirZ;
+          }
           const horizStep = (horiz / dist3) * step;
           pos.x += dirX * horizStep;
           pos.z += dirZ * horizStep;

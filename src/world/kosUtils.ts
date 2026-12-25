@@ -146,6 +146,12 @@ export function segmentIntersectsBox2D(
   );
 }
 
+/** Baca posisi dunia langsung dari matrixWorld yang sudah dihitung renderer (tanpa updateWorldMatrix). */
+export function readCachedWorldPosition(obj: THREE.Object3D, out: THREE.Vector3): THREE.Vector3 {
+  const e = obj.matrixWorld.elements;
+  return out.set(e[12], e[13], e[14]);
+}
+
 export function tagInteractable(obj: THREE.Object3D, info: InteractableInfo) {
   obj.userData.interactable = info;
   obj.traverse((child) => {
