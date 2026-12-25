@@ -12,11 +12,15 @@ export interface YardAmbientCollider {
   minZ: number;
   maxZ: number;
   floor?: 1 | 2;
+  /** Pot di bawah tangga: collider nonaktif setelah tangga Lantai 2 dibangun. */
+  requireNoLantai2?: boolean;
 }
 
 export interface YardAmbientHost {
   readonly scene: THREE.Scene;
   readonly colliders: YardAmbientCollider[];
+  /** Grup pot hias di bawah tangga luar; disembunyikan setelah Lantai 2 berdiri. */
+  yardUnderStairsPot?: THREE.Group | null;
   mat(color: number, roughness?: number, map?: THREE.Texture): THREE.Material;
   addBox(
     w: number,
@@ -35,13 +39,22 @@ export interface YardAmbientHost {
 /** Kotak surat di depan tiang gerbang kanan (menghadap jalan). */
 export const YARD_MAILBOX_POS = { x: 1.65, y: 1.36, z: 6.17 } as const;
 
+/** Satu titik pot hias: posisi, skala, & penanda pot yang berada di bawah tangga luar. */
+export interface YardPlantSpot {
+  readonly x: number;
+  readonly z: number;
+  readonly scale: number;
+  /** Pot di bawah tangga luar Blok A: disembunyikan begitu Lantai 2 berdiri. */
+  readonly underStairs?: boolean;
+}
+
 /** Pot tanaman hias di sudut pagar halaman (kiri/kanan, depan/tengah). */
-export const YARD_PLANT_SPOTS = [
+export const YARD_PLANT_SPOTS: readonly YardPlantSpot[] = [
   { x: -7.25, z: 5.25, scale: 1.0 },
   { x: 7.25, z: 5.25, scale: 1.0 },
-  { x: -7.25, z: 1.4, scale: 0.88 },
+  { x: -7.25, z: 1.4, scale: 0.88, underStairs: true },
   { x: 7.25, z: 1.4, scale: 0.88 },
-] as const;
+];
 
 const POT_BASE_Y = 0.02;
 /** Setengah sisi collider pot (sebelum skala) — menutup bibir pot terlebar. */
@@ -108,13 +121,16 @@ export function buildYardAmbientDetails(host: YardAmbientHost): void {
     g.scale.setScalar(spot.scale);
     addPropContactShadow(g, 0, 0, 0.42);
     scene.add(g);
+    if (spot.underStairs) host.yardUnderStairsPot = g;
     const half = YARD_POT_COLLIDER_HALF * spot.scale;
-    host.colliders.push({
+    const collider: YardAmbientCollider = {
       minX: spot.x - half,
       maxX: spot.x + half,
       minZ: spot.z - half,
       maxZ: spot.z + half,
       floor: 1,
-    });
+    };
+    if (spot.underStairs) collider.requireNoLantai2 = true;
+    host.colliders.push(collider);
   }
 }

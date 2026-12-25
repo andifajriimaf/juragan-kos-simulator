@@ -87,6 +87,9 @@ test('6.1.7: kotak surat & pot hias ditambahkan di halaman, pot punya collider s
 
     // Setiap pot punya collider lantai 1 yang menutup seluruh bibir pot, jadi tidak bisa ditembus.
     assert.equal(colliders.length, YARD_PLANT_SPOTS.length, 'tiap pot hias punya collider');
+    const underStairsIdx = YARD_PLANT_SPOTS.findIndex((s) => s.underStairs === true);
+    assert.ok(underStairsIdx >= 0, 'ada pot yang berada di bawah tangga luar');
+    assert.equal(host.yardUnderStairsPot, pots[underStairsIdx], 'pot bawah tangga disimpan untuk disembunyikan saat Lantai 2 berdiri');
     for (let i = 0; i < YARD_PLANT_SPOTS.length; i++) {
       const spot = YARD_PLANT_SPOTS[i];
       const box = colliders[i];
@@ -97,6 +100,7 @@ test('6.1.7: kotak surat & pot hias ditambahkan di halaman, pot punya collider s
       assert.equal(box.maxX, spot.x + half);
       assert.equal(box.minZ, spot.z - half);
       assert.equal(box.maxZ, spot.z + half);
+      assert.equal(Boolean(box.requireNoLantai2), i === underStairsIdx, 'hanya collider pot bawah tangga yang nonaktif setelah Lantai 2');
     }
 
     // Pot ditempatkan di dalam pagar halaman (x ±8, z ±5.9), tidak menabrak lorong tengah.

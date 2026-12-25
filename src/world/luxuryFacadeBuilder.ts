@@ -1,21 +1,18 @@
-// Fasad Kos Mewah modern: fasia slate gelap, pilar marmer + LED sconce, planter box,
+// Fasad Kos Mewah modern: fasia slate gelap, pilar marmer + LED sconce,
 // pilar lantai 2 mewah, pagar gerbang marmer, & papan nama kos. Dipisah dari
-// KosWorld; host menyediakan grup tujuan, collider, & material.
+// KosWorld; host menyediakan grup tujuan & material.
 
 import * as THREE from 'three';
-import type { AABB } from './KosWorld';
 
 /** Bagian KosWorld yang diisi oleh builder fasad mewah. */
 export interface LuxuryFacadeBuilderHost {
   readonly scene: THREE.Scene;
-  readonly colliders: AABB[];
   readonly fasadMewahGroup: THREE.Group;
   readonly floor2LuxPillars: THREE.Group;
   readonly secondFloorGroup: THREE.Group;
   readonly currentKosName: string;
   resSignMesh: THREE.Mesh;
   makeResidenceSignTexture(name: string): THREE.CanvasTexture;
-  mat(color: number, roughness?: number, map?: THREE.Texture): THREE.MeshStandardMaterial;
   addBox(
     w: number,
     h: number,
@@ -38,7 +35,7 @@ export function buildLuxuryFacadeGroup(
   teakMat: THREE.Material,
   ledStripMat: THREE.Material
 ): void {
-  // 2. RENOVASI KOS MEWAH MODERN (sleek resort-style luxury architecture: full marble pillars, warm LED strips, designer planters, grand entrance!)
+  // 2. RENOVASI KOS MEWAH MODERN (sleek resort-style luxury architecture: full marble pillars, warm LED strips, grand entrance!)
   host.fasadMewahGroup.visible = false;
   // Modern dark-slate architectural fascia + warm teak wood louvers + continuous warm LED strip!
   host.addBox(12.8, 0.56, 0.22, 0, 3.05, -1.18, steelMat, host.fasadMewahGroup);
@@ -61,28 +58,6 @@ export function buildLuxuryFacadeGroup(
     const ledBot = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
     ledBot.position.set(px, 1.88, -0.98);
     host.fasadMewahGroup.add(ledBot);
-  }
-  // Designer marble planter box on Blok A left veranda only (right side kept completely clear behind central pond!)
-  for (const px of [-4.0]) {
-    host.addBox(1.15, 0.44, 0.46, px, 0.28, -0.78, marbleMat, host.fasadMewahGroup);
-    host.addBox(1.18, 0.05, 0.48, px, 0.48, -0.78, goldMat, host.fasadMewahGroup);
-    host.colliders.push({
-      minX: px - 0.62,
-      maxX: px + 0.62,
-      minZ: -1.06,
-      maxZ: -0.5,
-      floor: 1,
-      requireFasadMewah: true,
-    });
-    for (const ox of [-0.32, 0, 0.32]) {
-      const bush = new THREE.Mesh(
-        new THREE.SphereGeometry(0.24, 12, 10),
-        host.mat(0x15803d, 0.7)
-      );
-      bush.position.set(px + ox, 0.64, -0.78);
-      bush.scale.set(1, 1.25, 0.9);
-      host.fasadMewahGroup.add(bush);
-    }
   }
   // Matching luxury white-marble pillars + gold trim + warm LED sconces for Lantai 2 (auto-shown when both Lantai 2 & Kos Mewah are active!)
   host.floor2LuxPillars.visible = false;
