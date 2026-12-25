@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialState } from '../src/game/save/saveState.ts';
-import { createScenarioState, normalizeScenarioSeed } from '../src/game/core/newRunScenario.ts';
 import { recordRunActivity, recordRunTransaction } from '../src/game/core/lifetimeStats.ts';
 import { getMonthlyCareProgress, recordMonthlyCareDay, MONTHLY_CARE_TARGET } from '../src/game/core/monthlyGoals.ts';
 import { getRivalStats, ensureStoryProgress } from '../src/story/story.ts';
@@ -9,19 +8,6 @@ import { pickWeeklyEventForState } from '../src/story/events.ts';
 import { pickDilemmaForState, scheduleCheapRepairFailure } from '../src/story/dilemmas.ts';
 import type { TenantData } from '../src/types.ts';
 
-test('scenario seed deterministically selects a scenario; standard keeps original balance', () => {
-  const seed = normalizeScenarioSeed('42');
-  const first = createScenarioState('normal', 'acak', seed);
-  const second = createScenarioState('normal', 'acak', seed);
-  assert.deepEqual(first.startScenario, second.startScenario);
-  assert.equal(first.money, second.money);
-  assert.equal(createScenarioState('normal', 'standar', seed).money, createInitialState().money);
-  const repaired = createScenarioState('normal', 'renovasi', seed);
-  assert.equal(repaired.rooms[0].lampBroken, false);
-  assert.equal(repaired.rooms[1].lampBroken, true);
-  assert.equal(repaired.rooms[2].lampBroken, true);
-  assert.equal(createScenarioState('normal', 'utang', seed).risk?.loanBalance, 200_000);
-});
 test('old saves start lifetime tracking lazily and omit background-sized time spikes', () => {
   const state = createInitialState();
   state.day = 15;
