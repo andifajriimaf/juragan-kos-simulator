@@ -85,8 +85,9 @@ export class SleepCutscene {
     this.active = true;
     this.poseApplied = true;
     // Bayangan kontak ikut miring saat badan rebah → sembunyikan hanya selama terangkat.
-    this.contactShadow = this.host.playerRoot.getObjectByName(CONTACT_SHADOW_NAME);
-    this.shadowWasVisible = this.contactShadow ? this.contactShadow.visible : true;
+    const shadow = this.host.playerRoot.getObjectByName(CONTACT_SHADOW_NAME) ?? null;
+    this.contactShadow = shadow;
+    this.shadowWasVisible = shadow ? shadow.visible : true;
     this.fx.setVisible(false);
     writeSleepCutscenePose(this.pose, 0, this.startX, this.startY, this.startZ, this.startYaw);
     this.applyPose();
