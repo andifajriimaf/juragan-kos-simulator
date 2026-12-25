@@ -24,7 +24,10 @@ function applyCozyOwnerLook(root: THREE.Object3D) {
       // Warm tint + gentle lift (texture stays main detail).
       m.color.multiply(new THREE.Color(1.04, 1.01, 0.94));
       m.emissive = new THREE.Color(0xffd7a8);
-      m.emissiveIntensity = Math.max(m.emissiveIntensity ?? 0, 0.08);
+      // Material GLB default emissiveIntensity-nya 1, jadi jangan pakai Math.max:
+      // angka 1 menang dan glow hangat menutupi seluruh tekstur (karakter jadi pucat).
+      // 0.04 cukup untuk lift hangat tipis tanpa memudarkan hitam rambut/baju.
+      m.emissiveIntensity = 0.04;
       m.roughness = Math.min(1, Math.max(0.72, (m.roughness ?? 0.8) * 0.95));
       m.metalness = Math.min(0.08, m.metalness ?? 0);
       m.needsUpdate = true;
