@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import type { AABB } from '../KosWorld';
 import type { LeftLotExpansionPlotId, LeftLotExpansionState } from '../../types';
 import { makeCanvasTexture, tagInteractable } from '../kosUtils.ts';
-import { disposeObject3D } from '../disposeObject3D.ts';
+import { disposeObject3D } from '../disposeObject.ts';
 import {
   EXPANSION_PLOT_SPECS,
   EXPANSION_SALE_OPEN,

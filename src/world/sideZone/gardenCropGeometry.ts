@@ -20,7 +20,6 @@ export interface CropTemplates {
   readonly unitCone: THREE.BufferGeometry;
   readonly unitSphere: THREE.BufferGeometry;
   readonly tinySphere: THREE.BufferGeometry;
-  readonly unitBox: THREE.BufferGeometry;
 }
 
 const LEAF_MIN_BASE_WIDTH = 0.06;
@@ -102,7 +101,6 @@ export function createCropTemplates(): CropTemplates {
     unitCone: prepareTemplate(new THREE.CylinderGeometry(0, 1, 1, 6).translate(0, 0.5, 0)),
     unitSphere: prepareTemplate(new THREE.SphereGeometry(1, 7, 5)),
     tinySphere: prepareTemplate(new THREE.SphereGeometry(1, 5, 4)),
-    unitBox: prepareTemplate(new THREE.BoxGeometry(1, 1, 1)),
   };
 }
 
@@ -117,7 +115,6 @@ export function disposeCropTemplates(templates: CropTemplates): void {
   templates.unitCone.dispose();
   templates.unitSphere.dispose();
   templates.tinySphere.dispose();
-  templates.unitBox.dispose();
 }
 
 /**

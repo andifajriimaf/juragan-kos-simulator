@@ -1156,7 +1156,7 @@ export class LeftLotZone {
       );
     }
     this.fishingPond.update(safeDt, this.lastTimeOfDay);
-    this.gardenPlots.updateAmbient(this.sparkleClock);
+    this.gardenPlots.updateSparkles(this.sparkleClock);
     const baseY = playerRoot ? getDockWalkableY(playerRoot.position.x, playerRoot.position.z) : 0;
     this.gardenAnimator.update(safeDt, playerRoot, this.gardenAnimCallbacks, baseY);
 
@@ -1242,6 +1242,7 @@ export class LeftLotZone {
   }
 
   public dispose(): void {
+    this.leftLotTrees.dispose();
     this.gardenPlots.dispose();
     this.fishingPond.dispose();
     this.shippingBin.dispose();

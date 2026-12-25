@@ -176,9 +176,11 @@ export function openLeftLotExpansionModal(
         </div>`
       : '';
 
-    const artisanHtml =
-      isGreenhouse || isSmokehouse
-        ? `
+    // Meja Olahan ikut tampil di lahan utama bila save lama sudah membuka Rumah Kaca.
+    const hasArtisanTable =
+      isGreenhouse || isSmokehouse || (plotId === 'extra_veggie' && exp.plots.greenhouse.unlocked);
+    const artisanHtml = hasArtisanTable
+      ? `
         <div style="padding:8px 10px;border-radius:10px;background:#fff7ed;border:1px solid #fdba74;font-size:11.5px;color:#9a3412;display:flex;flex-direction:column;gap:6px;">
           <b>🔥 Meja Olahan 2× Nilai Jual (Olah dari Tas → Setor ke Kotak Kirim)</b>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">

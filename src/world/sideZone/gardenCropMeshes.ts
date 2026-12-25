@@ -16,14 +16,16 @@ import {
   type GardenCropVisualStage,
 } from './gardenCropGeometry.ts';
 import {
-  drawCabai,
-  drawJagung,
   drawKangkung,
   drawSawi,
-  drawTomat,
   drawWortel,
-  type GardenCropPlantDrawer,
-} from './gardenCropDrawers.ts';
+} from './gardenCropDrawersLeafy.ts';
+import {
+  drawCabai,
+  drawJagung,
+  drawTomat,
+} from './gardenCropDrawersFruiting.ts';
+import type { GardenCropPlantDrawer } from './gardenCropPalette.ts';
 
 export type GardenCropGeometryTable = Readonly<Record<GardenCropId, GardenCropGeometrySet>>;
 export type { GardenCropGeometrySet, GardenCropVisualStage };
