@@ -3,6 +3,11 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { AnimatedFbxCharacter, CarryStyle, CharacterGesture, FishingPose, RiggedGlbBundle } from './types';
 import { computeSkinnedBox3 } from './modelUtils';
 import { createPalmUmbrellaMesh } from '../handPropMeshes';
+import {
+  FISHING_CAST_DURATION_SEC,
+  fishingCastRaise,
+  fishingCastSwing,
+} from '../../game/sideZone/fishingCastAnim';
 
 // Invisible low-poly click/aim hitbox shared by every rigged NPC
 let sharedNpcHitboxGeo: THREE.CylinderGeometry | null = null;
@@ -623,50 +628,85 @@ export function createRiggedGlbNpc(
         // Pose memancing: dua tangan menggenggam joran di depan dada, dinamis per fase lempar/tarik.
         wasCarrying = true;
         const w = fishingBlend;
-        let dy = 0;
-        let dz = 0;
-        let rightCrank = 0;
-        let leftHandShift = 0;
         if (fishingPose === 'casting') {
-          const p = Math.min(1, fishingClock / 0.56);
-          const raise = p < 0.28 ? p / 0.28 : Math.max(0, 1 - (p - 0.28) / 0.24);
-          const whip = p > 0.24 && p < 0.56 ? Math.sin(((p - 0.24) / 0.32) * Math.PI) : 0;
-          dy = raise * 0.28 - whip * 0.06;
-          dz = whip * 0.2 - raise * 0.16;
-          desiredSpineBend = 0.1 * raise - 0.06 * whip;
-          desiredHeadPitch = 0.06;
-        } else if (fishingPose === 'waiting') {
-          const sway = Math.sin(idleClock * 0.9) * 0.02;
-          dy = sway;
-          dz = -0.02;
-          desiredSpineBend = -0.02;
-          desiredHeadPitch = 0.1;
-        } else if (fishingPose === 'bite') {
-          const jerk = Math.sin(idleClock * 24) * 0.03;
-          dy = 0.08 + jerk;
-          dz = -0.06;
-          desiredSpineBend = -0.12;
-          desiredHeadPitch = 0.08;
-        } else if (fishingPose === 'reeling') {
-          const tremor = Math.sin(idleClock * 30) * (0.015 + fishingTension * 0.025);
-          dy = 0.1 + fishingTension * 0.16 + tremor;
-          dz = -0.05 - fishingTension * 0.1;
-          rightCrank = Math.sin(idleClock * 11) * (0.06 + fishingTension * 0.1);
-          leftHandShift = Math.sin(idleClock * 5.5) * 0.05;
-          desiredSpineBend = -0.05 - fishingTension * 0.14;
-          desiredHeadPitch = 0.12;
+          // Lempar joran ala Harvest Moon: angkat tinggi ke belakang kepala (ancang-ancang),
+          // lalu pecut kuat ke depan sambil badan condong mengikuti lemparan, lalu redam.
+          const p = Math.min(1, fishingClock / FISHING_CAST_DURATION_SEC);
+          const raise = fishingCastRaise(p);
+          const swing = fishingCastSwing(p);
+          const hold = Math.max(0, 1 - raise - swing);
+          aimBoneToward(
+            bArmR,
+            bForeR,
+            -0.06 * hold - 0.12 * raise - 0.08 * swing,
+            -0.58 * hold + 0.66 * raise + 0.18 * swing,
+            0.81 * hold - 0.34 * raise + 0.94 * swing,
+            w
+          );
+          aimBoneToward(
+            bForeR,
+            bHandR,
+            0.18 * hold + 0.06 * raise + 0.1 * swing,
+            0.22 * hold + 0.86 * raise - 0.02 * swing,
+            0.96 * hold - 0.5 * raise + 0.99 * swing,
+            w
+          );
+          aimBoneToward(
+            bArmL,
+            bForeL,
+            0.16 * hold + 0.14 * raise + 0.12 * swing,
+            -0.64 * hold + 0.6 * raise + 0.14 * swing,
+            0.75 * hold - 0.3 * raise + 0.94 * swing,
+            w
+          );
+          aimBoneToward(
+            bForeL,
+            bHandL,
+            -0.25 * hold - 0.06 * raise - 0.12 * swing,
+            0.16 * hold + 0.82 * raise - 0.04 * swing,
+            0.95 * hold - 0.46 * raise + 0.99 * swing,
+            w
+          );
+          desiredSpineBend = -0.22 * raise + 0.28 * swing;
+          desiredHeadPitch = 0.08 - 0.12 * raise + 0.1 * swing;
         } else {
-          const lift = Math.min(1, fishingClock / 0.5);
-          const easedLift = lift * lift * (3 - 2 * lift);
-          dy = 0.14 + easedLift * 0.34;
-          dz = -0.08 - easedLift * 0.04;
-          desiredSpineBend = -0.08 * easedLift;
-          desiredHeadPitch = -0.05 * easedLift;
+          let dy = 0;
+          let dz = 0;
+          let rightCrank = 0;
+          let leftHandShift = 0;
+          if (fishingPose === 'waiting') {
+            const sway = Math.sin(idleClock * 0.9) * 0.02;
+            dy = sway;
+            dz = -0.02;
+            desiredSpineBend = -0.02;
+            desiredHeadPitch = 0.1;
+          } else if (fishingPose === 'bite') {
+            const jerk = Math.sin(idleClock * 24) * 0.03;
+            dy = 0.08 + jerk;
+            dz = -0.06;
+            desiredSpineBend = -0.12;
+            desiredHeadPitch = 0.08;
+          } else if (fishingPose === 'reeling') {
+            const tremor = Math.sin(idleClock * 30) * (0.015 + fishingTension * 0.025);
+            dy = 0.1 + fishingTension * 0.16 + tremor;
+            dz = -0.05 - fishingTension * 0.1;
+            rightCrank = Math.sin(idleClock * 11) * (0.06 + fishingTension * 0.1);
+            leftHandShift = Math.sin(idleClock * 5.5) * 0.05;
+            desiredSpineBend = -0.05 - fishingTension * 0.14;
+            desiredHeadPitch = 0.12;
+          } else {
+            const lift = Math.min(1, fishingClock / 0.5);
+            const easedLift = lift * lift * (3 - 2 * lift);
+            dy = 0.14 + easedLift * 0.34;
+            dz = -0.08 - easedLift * 0.04;
+            desiredSpineBend = -0.08 * easedLift;
+            desiredHeadPitch = -0.05 * easedLift;
+          }
+          aimBoneToward(bArmR, bForeR, -0.06 + rightCrank, -0.58 + dy, 0.81 + dz, w);
+          aimBoneToward(bForeR, bHandR, 0.18 + rightCrank * 1.4, 0.22 + dy * 0.5, 0.96 + dz * 0.35, w);
+          aimBoneToward(bArmL, bForeL, 0.16 + leftHandShift, -0.64 + dy * 0.85, 0.75 + dz, w);
+          aimBoneToward(bForeL, bHandL, -0.25, 0.16 + dy * 0.4, 0.95 + dz * 0.35, w);
         }
-        aimBoneToward(bArmR, bForeR, -0.06 + rightCrank, -0.58 + dy, 0.81 + dz, w);
-        aimBoneToward(bForeR, bHandR, 0.18 + rightCrank * 1.4, 0.22 + dy * 0.5, 0.96 + dz * 0.35, w);
-        aimBoneToward(bArmL, bForeL, 0.16 + leftHandShift, -0.64 + dy * 0.85, 0.75 + dz, w);
-        aimBoneToward(bForeL, bHandL, -0.25, 0.16 + dy * 0.4, 0.95 + dz * 0.35, w);
       } else if (activePropGesture === 'sweep') {
         wasCarrying = true;
         const sw = Math.sin(idleClock * 8.0);
