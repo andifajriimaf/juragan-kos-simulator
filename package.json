@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5173",
     "build": "tsc --noEmit && vite build",
-    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "test": "node --experimental-strip-types --test --test-reporter=spec tests/*.test.ts",
     "test:e2e": "node scripts/smoke-e2e.mjs",
     "test:e2e:portrait": "node scripts/smoke-e2e.mjs --viewport=portrait",
     "test:e2e:desktop": "node scripts/smoke-e2e.mjs --viewport=desktop",
