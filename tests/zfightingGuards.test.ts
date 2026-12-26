@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
 import { GardenPlotBuilder } from '../src/world/sideZone/gardenPlotBuilder.ts';
+import { normalizeGardenField } from '../src/game/sideZone/gardenField.ts';
+import type { LeftLotGardenState } from '../src/types.ts';
 
 test('main PerspectiveCamera keeps near >= 0.35 for mobile depth-buffer precision', () => {
   const src = fs.readFileSync(path.resolve('src/main.ts'), 'utf8');
@@ -29,6 +31,26 @@ test('GardenPlotBuilder natural soil sits above the ground and locked plots are 
     }
     assert.equal(builder.interactables.filter(o => o.visible).length, 7, 'six plots plus next upgrade');
     assert.equal(builder.colliders.length, 0, 'natural ground remains walkable');
+    assert.equal(builder.group.children.filter(o => o instanceof THREE.InstancedMesh).length, 2,
+      'empty garden allocates only soil and sparkle batches, not 18 crop geometries');
+  } finally { builder.dispose(); }
+});
+
+test('garden crop geometry is allocated on demand and reused across visits', () => {
+  const builder = new GardenPlotBuilder();
+  try {
+    const garden = normalizeGardenField({ plots: [] } as unknown as LeftLotGardenState);
+    garden.plots[0].crop = 'kangkung';
+    garden.plots[0].tilled = true;
+    builder.syncState(garden);
+    const batches = builder.group.children.filter(o => o instanceof THREE.InstancedMesh);
+    assert.equal(batches.length, 3);
+    garden.plots[0].crop = null;
+    builder.syncState(garden);
+    garden.plots[0].crop = 'kangkung';
+    builder.syncState(garden);
+    assert.equal(builder.group.children.filter(o => o instanceof THREE.InstancedMesh).length, 3);
+    assert.equal(batches[2].visible, true);
   } finally { builder.dispose(); }
 });
 

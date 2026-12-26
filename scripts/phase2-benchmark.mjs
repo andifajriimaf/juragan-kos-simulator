@@ -99,12 +99,24 @@ export async function benchmark(cdp, androidPort) {
   try {
     await server.listen();
     const port = server.httpServer.address().port;
-    if (!androidPort) await cdp.send('Emulation.setDeviceMetricsOverride', { width: 480, height: 270, deviceScaleFactor: 1, mobile: true });
+    if (!androidPort) {
+      const gardenRegression = process.argv.includes('--garden-transition');
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: gardenRegression ? 844 : 480, height: gardenRegression ? 390 : 270, deviceScaleFactor: 1, mobile: true });
+      if (gardenRegression) {
+        await cdp.send('Network.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36' });
+        await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+      }
+    }
     await cdp.navigate(`http://127.0.0.1:${androidPort ? androidPort(port) : port}/?seed=42`);
     await cdp.waitFor('!!window.qaGame', 'boot', 300000);
     if (androidPort) {
       assert.ok(await cdp.eval('/Android/i.test(navigator.userAgent)'), 'Target bukan Android');
       assert.ok(await cdp.eval('innerWidth > innerHeight'), 'Putar HP ke landscape');
+    }
+    if (process.argv.includes('--garden-transition')) {
+      const { checkGardenTransition } = await import('./garden-transition-regression.mjs');
+      await checkGardenTransition(cdp);
+      return;
     }
     if (process.argv.includes('--gameplay')) {
       const days = Number(process.argv.find(s => s.startsWith('--days='))?.split('=')[1] ?? 1095);
