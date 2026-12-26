@@ -13307,3 +13307,8 @@ body.reduce-motion .ui-state-loading .ui-state-icon { animation: none; }
   padding: 5px 14px; color: #fff9e9; background: #394b3b; font: inherit; cursor: pointer;
 }
 body.village-cinematic-active #hud-obj-arrow { display: none !important; }
+
+.garden-field-tabs {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, .9fr) minmax(0, 1.15fr);
+}
+.garden-field-tabs select { min-width: 0; width: 100%; }

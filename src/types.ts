@@ -629,6 +629,8 @@ export interface LeftLotGardenPlotState {
   crop: GardenCropId | null;
   growthDays: number;
   wateredToday: boolean;
+  /** Tanah alami telah dicangkul (opsional pada save kebun lama). */
+  tilled?: boolean;
   /** Berapa kali bedeng ini diberi Pupuk Subur (naikkan peluang Panen Kualitas Emas ★). */
   fertilizedCount?: number;
   /** Berapa kali tanaman dirawat/disiram secara rutin sejak ditanam. */
@@ -636,6 +638,8 @@ export interface LeftLotGardenPlotState {
 }
 
 export interface LeftLotGardenState {
+  /** Tingkat lahan kebun tepi danau 1–5; tidak ada pada save lama. */
+  fieldLevel?: number;
   plots: LeftLotGardenPlotState[];
   totalHarvested: number;
   /** Stok bibit sayur yang dibeli di Toko Tanaman Pasar RT 04 (opsional demi kompatibilitas save lama). */

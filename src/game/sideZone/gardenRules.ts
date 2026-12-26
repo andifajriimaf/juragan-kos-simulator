@@ -8,7 +8,8 @@ import type {
   LeftLotGardenState,
 } from '../../types.ts';
 import { createDefaultRiskState } from '../save/saveState.ts';
-import { ensureStoryProgress } from '../../story/story.ts';
+import { ensureStoryProgress, getCurrentPlayerLevel } from '../../story/story.ts';
+import { GARDEN_FIELD_LEVELS, gardenFieldSpec, normalizeGardenField } from './gardenField.ts';
 import { hasBagSpace } from './bagRules.ts';
 import { depositToShippingBin } from './shippingBinRules.ts';
 import { getSeasonForDay, type WeatherId } from '../core/seasons.ts';
@@ -210,16 +211,17 @@ export function ensureLeftLotGarden(state: GameState): LeftLotGardenState {
     return state.leftLotGarden;
   }
   const garden = state.leftLotGarden;
+  if (garden.fieldLevel !== undefined) normalizeGardenField(garden);
   while (garden.plots.length < GARDEN_PLOT_COUNT) {
     garden.plots.push(createDefaultPlot(garden.plots.length));
   }
-  for (let i = 0; i < GARDEN_PLOT_COUNT; i++) {
+  for (let i = 0; i < garden.plots.length; i++) {
     const p = garden.plots[i];
     if (!p || typeof p !== 'object') {
       garden.plots[i] = createDefaultPlot(i);
       continue;
     }
-    if ((GARDEN_PLOT_UNLOCK_COSTS[i] ?? 0) === 0) {
+    if (garden.fieldLevel === undefined && (GARDEN_PLOT_UNLOCK_COSTS[i] ?? -1) === 0) {
       p.unlocked = true;
     }
     if (p.crop !== null && !(p.crop in GARDEN_CROPS)) {
@@ -457,7 +459,7 @@ export function buyFertilizerInMarket(
 
 /** Gunakan 1 Pupuk Subur pada bedeng yang sedang tumbuh untuk mempercepat +1 hari tumbuh. */
 export function applyFertilizerToPlot(state: GameState, plotIndex: number): GardenActionResult {
-  if (plotIndex < 0 || plotIndex >= GARDEN_PLOT_COUNT) {
+  if (!Number.isInteger(plotIndex) || plotIndex < 0 || plotIndex >= ensureLeftLotGarden(state).plots.length) {
     return { ok: false, reason: 'Bedeng tidak ditemukan.' };
   }
   const garden = ensureLeftLotGarden(state);
@@ -484,6 +486,32 @@ export function applyFertilizerToPlot(state: GameState, plotIndex: number): Gard
   return { ok: true, crop: spec };
 }
 
+/** Aktifkan layout alami ketika pemain pertama kali menjelajahi zona kebun. */
+export function enableGardenField(state: GameState): LeftLotGardenState {
+  return normalizeGardenField(ensureLeftLotGarden(state));
+}
+export function hoeGardenPlot(state: GameState, plotIndex: number): GardenActionResult {
+  const plot = enableGardenField(state).plots[plotIndex];
+  if (!plot?.unlocked || plot.crop || plot.tilled) return { ok: false, reason: 'Tanah tidak bisa dicangkul.' };
+  plot.tilled = true;
+  return { ok: true };
+}
+export function upgradeGardenField(state: GameState, plotIndex: number): GardenActionResult {
+  const garden = enableGardenField(state);
+  const current = gardenFieldSpec(garden.fieldLevel);
+  const next = GARDEN_FIELD_LEVELS[current.level];
+  if (!next) return { ok: false, reason: 'Kebun sudah mencapai luas maksimal.' };
+  if (!Number.isInteger(plotIndex) || plotIndex < current.count || plotIndex >= next.count) return { ok: false, reason: 'Buka tahap lahan berikutnya dulu.' };
+  if (!state.testMode && getCurrentPlayerLevel(state) < next.minLevel && garden.totalHarvested < next.harvests) {
+    return { ok: false, reason: `Butuh Level ${next.minLevel} atau ${next.harvests} kali panen.` };
+  }
+  if (!state.testMode && state.money < next.cost) return { ok: false, reason: 'Saldo belum cukup untuk perluasan kebun.' };
+  const paid = state.testMode ? 0 : next.cost;
+  state.money -= paid;
+  garden.fieldLevel = next.level;
+  normalizeGardenField(garden);
+  return { ok: true, cost: paid };
+}
 export function getPlotUnlockCost(plotIndex: number): number {
   return GARDEN_PLOT_UNLOCK_COSTS[plotIndex] ?? 250_000;
 }
@@ -523,7 +551,7 @@ export function getGardenDaysRemaining(plot: LeftLotGardenPlotState): number {
 /** Label tahap pertumbuhan tanaman yang ramah pemain untuk kartu kebun. */
 export function getGardenGrowthStageLabel(plot: LeftLotGardenPlotState): string {
   if (!plot.unlocked) return 'Tersegel';
-  if (!plot.crop) return 'Siap Ditanam';
+  if (!plot.crop) return plot.tilled === false ? 'Tanah Rumput' : 'Siap Ditanam';
   if (isPlotReadyToHarvest(plot)) return 'Siap Panen';
   if (plot.growthDays <= 0) return 'Semai';
   if (getGardenGrowthRatio(plot) < 0.6) return 'Tunas Muda';
@@ -543,6 +571,12 @@ export function getGardenPlantVisualScale(plot: LeftLotGardenPlotState): number 
 export function getGardenPlotInteractLabel(plot: LeftLotGardenPlotState, index: number): string {
   const num = index + 1;
   const stage = getPlotVisualStage(plot);
+  if (plot.tilled !== undefined) {
+    if (stage === 'locked') return 'Perluas kebun';
+    if (stage === 'empty') return plot.tilled ? `Tanam petak #${num}` : `Cangkul petak #${num}`;
+    if (stage === 'ready') return `Panen ${plot.crop ? GARDEN_CROPS[plot.crop].name : ''}`;
+    return plot.wateredToday ? `Rawat petak #${num}` : `Siram petak #${num}`;
+  }
   if (stage === 'locked') return `Buka Bedeng #${num}`;
   if (stage === 'empty') return `Tanam di Bedeng #${num}`;
   const spec = GARDEN_CROPS[plot.crop as GardenCropId];
@@ -553,7 +587,7 @@ export function getGardenPlotInteractLabel(plot: LeftLotGardenPlotState, index: 
 }
 
 export function unlockGardenPlot(state: GameState, plotIndex: number): GardenActionResult {
-  if (plotIndex < 0 || plotIndex >= GARDEN_PLOT_COUNT) {
+  if (!Number.isInteger(plotIndex) || plotIndex < 0 || plotIndex >= ensureLeftLotGarden(state).plots.length) {
     return { ok: false, reason: 'Bedeng tidak ditemukan.' };
   }
   const garden = ensureLeftLotGarden(state);
@@ -561,6 +595,7 @@ export function unlockGardenPlot(state: GameState, plotIndex: number): GardenAct
   if (plot.unlocked) {
     return { ok: false, reason: 'Bedeng sudah terbuka.' };
   }
+  if (garden.fieldLevel !== undefined) return upgradeGardenField(state, plotIndex);
   const cost = getPlotUnlockCost(plotIndex);
   if (!state.testMode && state.money < cost) {
     return { ok: false, reason: 'Saldo belum cukup untuk membuka bedeng ini.' };
@@ -578,7 +613,7 @@ export function plantGardenCrop(
   plotIndex: number,
   cropId: GardenCropId
 ): GardenActionResult {
-  if (plotIndex < 0 || plotIndex >= GARDEN_PLOT_COUNT) {
+  if (!Number.isInteger(plotIndex) || plotIndex < 0 || plotIndex >= ensureLeftLotGarden(state).plots.length) {
     return { ok: false, reason: 'Bedeng tidak ditemukan.' };
   }
   const spec = GARDEN_CROPS[cropId];
@@ -591,8 +626,9 @@ export function plantGardenCrop(
     return { ok: false, reason: 'Buka bedeng dulu sebelum menanam.' };
   }
   if (plot.crop !== null) {
-    return { ok: false, reason: 'Bedeng ini masih ada tanamannya.' };
+    return { ok: false, reason: 'Petak ini masih ada tanamannya.' };
   }
+  if (plot.tilled === false) return { ok: false, reason: 'Cangkul tanah dulu sebelum menanam.' };
   if (!state.testMode) {
     const stock = getGardenSeedStock(state)[cropId];
     if (stock <= 0) {
@@ -620,7 +656,7 @@ export function syncRainAutoWater(state: GameState): number {
   if (state.weather !== 'rain') return 0;
   const garden = ensureLeftLotGarden(state);
   let newlyWatered = 0;
-  for (let i = 0; i < GARDEN_PLOT_COUNT; i++) {
+  for (let i = 0; i < garden.plots.length; i++) {
     const plot = garden.plots[i];
     if (plot.unlocked && plot.crop && !isPlotReadyToHarvest(plot) && !plot.wateredToday) {
       plot.wateredToday = true;
@@ -632,7 +668,7 @@ export function syncRainAutoWater(state: GameState): number {
 }
 
 export function waterGardenPlot(state: GameState, plotIndex: number): GardenActionResult {
-  if (plotIndex < 0 || plotIndex >= GARDEN_PLOT_COUNT) {
+  if (!Number.isInteger(plotIndex) || plotIndex < 0 || plotIndex >= ensureLeftLotGarden(state).plots.length) {
     return { ok: false, reason: 'Bedeng tidak ditemukan.' };
   }
   const garden = ensureLeftLotGarden(state);
@@ -657,7 +693,7 @@ export function harvestGardenPlot(
   mode: GardenHarvestMode,
   rng: () => number = Math.random
 ): GardenActionResult {
-  if (plotIndex < 0 || plotIndex >= GARDEN_PLOT_COUNT) {
+  if (!Number.isInteger(plotIndex) || plotIndex < 0 || plotIndex >= ensureLeftLotGarden(state).plots.length) {
     return { ok: false, reason: 'Bedeng tidak ditemukan.' };
   }
   const garden = ensureLeftLotGarden(state);
@@ -744,7 +780,7 @@ export function advanceLeftLotGardenDay(
   const hasAutoSprinkler = Boolean(state.toolUpgrades?.autoSprinkler);
   let grownCount = 0;
   let readyCount = 0;
-  for (let i = 0; i < GARDEN_PLOT_COUNT; i++) {
+  for (let i = 0; i < garden.plots.length; i++) {
     const plot = garden.plots[i];
     if (!plot.unlocked || !plot.crop) {
       plot.wateredToday = false;

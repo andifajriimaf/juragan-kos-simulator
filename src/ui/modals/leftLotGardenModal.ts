@@ -19,6 +19,7 @@ import {
   getGardenGrowthStageLabel,
   getGardenSeedStock,
   getPlotUnlockCost,
+  hoeGardenPlot,
   getPlotVisualStage,
   harvestGardenPlot,
   plantGardenCrop,
@@ -26,6 +27,7 @@ import {
   unlockGardenPlot,
   waterGardenPlot,
 } from '../../game/sideZone/gardenRules.ts';
+import { GARDEN_FIELD_LEVELS, gardenFieldSpec } from '../../game/sideZone/gardenField.ts';
 import { ensureLeftLotExpansion, MAIN_EXPANSION_PLOT_ID } from '../../game/sideZone/leftLotExpansionRules.ts';
 import { getBagStatus } from '../../game/sideZone/bagRules.ts';
 import { getEstimatedShippingUnitPrice } from '../../game/sideZone/shippingBinRules.ts';
@@ -50,7 +52,7 @@ export interface LeftLotGardenModalHost {
   syncGardenVisuals(): void;
   syncShippingBinVisuals(): void;
   syncExpansionVisuals(): void;
-  playGardenAnim?(kind: 'plant' | 'water' | 'harvest', plotIndex: number, colorHex?: number): void;
+  playGardenAnim?(kind: 'hoe' | 'plant' | 'water' | 'harvest', plotIndex: number, colorHex?: number): void;
   playExpansionAnim?(
     kind: 'plant' | 'water' | 'harvest',
     plotId: LeftLotExpansionPlotId,
@@ -151,18 +153,21 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, tab: Garden
   if (isExpansionTab) {
     bodyHtml = buildLeftLotExpansionPanel(host, MAIN_EXPANSION_PLOT_ID).html;
   } else if (plot && stage === 'locked') {
-    const cost = getPlotUnlockCost(plotIndex);
+    const nextField = garden.fieldLevel !== undefined ? GARDEN_FIELD_LEVELS[gardenFieldSpec(garden.fieldLevel).level] : undefined;
+    const cost = nextField?.cost ?? getPlotUnlockCost(plotIndex);
     const costLabel = st.testMode ? 'Gratis (Mode Tes)' : formatRupiah(cost);
     bodyHtml = `
       <div style="display:flex;flex-direction:column;gap:8px;">
         <p style="margin:0;font-size:13px;color:#57534e;">
-          Bedeng #${plotNum} masih ditutup papan. Buka bedeng ini supaya bisa tanam lebih banyak sayur sekaligus!
+          ${nextField ? `Perluas ke ${nextField.name} · ${nextField.count} petak. Butuh Level ${nextField.minLevel} atau ${nextField.harvests} kali panen.` : `Bedeng #${plotNum} masih terkunci.`}
         </p>
         <button id="btn-garden-unlock" class="btn-primary" style="width:100%;">
-          Buka Bedeng #${plotNum} (${costLabel})
+          ${nextField ? `Upgrade ke ${nextField.count} petak` : `Buka Bedeng #${plotNum}`} (${costLabel})
         </button>
       </div>
     `;
+  } else if (plot && stage === 'empty' && plot.tilled === false) {
+    bodyHtml = '<p>Tanah masih berumput. Cangkul untuk menyiapkan petak.</p><button id="btn-garden-hoe" class="btn-primary">⛏️ Cangkul tanah</button>';
   } else if (plot && stage === 'empty') {
     const seedStock = getGardenSeedStock(st);
     const totalSeeds = GARDEN_CROP_LIST.reduce((acc, c) => acc + (seedStock[c.id] ?? 0), 0);
@@ -292,7 +297,17 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, tab: Garden
     : expansionPlot.readyBatches > 0
       ? '🌾'
       : '🌿';
-  const tabsHtml = `
+  const field = garden.fieldLevel !== undefined ? gardenFieldSpec(garden.fieldLevel) : null;
+  const tabsHtml = field ? `
+    <div class="garden-plot-tabs garden-field-tabs" role="group" aria-label="Pilih petak kebun">
+      <select id="garden-field-select" aria-label="Pilih petak" class="garden-plot-tab">
+        ${plotIndex<0||plotIndex>=field.count?'<option selected disabled>Pilih petak</option>':''}
+        ${plotTabs.filter(t=>t.index<field.count).map(t=>`<option value="${t.index}" ${t.index===plotIndex?'selected':''}>${t.icon} Petak #${t.num}</option>`).join('')}
+      </select>
+      ${field.level<5?`<button class="garden-plot-tab" data-garden-tab="${field.count}">Perluas</button>`:''}
+      <button class="garden-plot-tab garden-plot-tab-expansion" data-garden-tab="${GARDEN_EXPANSION_TAB}">${expansionTabIcon} Lahan seberang</button>
+    </div>
+    <div style="font-size:12px;color:#496342;font-weight:700;">${field.name} · ${field.count}/48 petak</div>` : `
     <div class="garden-plot-tabs" role="tablist" aria-label="Pilih bedeng kebun & lahan ekspansi">
       ${plotTabs
         .map(
@@ -306,11 +321,11 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, tab: Garden
     ? ''
     : `
     <div class="garden-sticky-footer">
-      <button type="button" id="btn-garden-water-all" class="btn-secondary" ${waterableCount === 0 ? 'disabled' : ''}>
-        💧 Siram Semua${waterableCount > 0 ? ` (${waterableCount})` : ''}
+      <button type="button" id="btn-garden-water-all" class="btn-secondary" ${waterableCount === 0 || (field && field.level<2) ? 'disabled' : ''}>
+        💧 Siram Semua${field && field.level<2 ? ' · Tahap 2' : waterableCount > 0 ? ` (${waterableCount})` : ''}
       </button>
-      <button type="button" id="btn-garden-harvest-all" class="btn-primary" ${readyCount === 0 ? 'disabled' : ''}>
-        🧺 Panen Semua ke Tas${readyCount > 0 ? ` (${readyCount})` : ''}
+      <button type="button" id="btn-garden-harvest-all" class="btn-primary" ${readyCount === 0 || (field && field.level<3) ? 'disabled' : ''}>
+        🧺 Panen Semua ke Tas${field && field.level<3 ? ' · Tahap 3' : readyCount > 0 ? ` (${readyCount})` : ''}
       </button>
     </div>
   `;
@@ -327,17 +342,27 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, tab: Garden
         </div>`;
 
   host.openModal(
-    isExpansionTab ? 'Kebun KosKita · Lahan Ekspansi' : `Kebun KosKita · Bedeng #${plotNum}`,
+    isExpansionTab ? 'Kebun KosKita · Lahan Ekspansi' : `Kebun KosKita · ${field?'Petak':'Bedeng'} #${plotNum}`,
     `
       <div style="display:flex;flex-direction:column;gap:8px;">
         ${tabsHtml}
         ${statusRowHtml}
-        ${bodyHtml}
+        ${field ? bodyHtml.replaceAll('Bedeng','Petak').replaceAll('bedeng','petak') : bodyHtml}
         ${stickyFooterHtml}
       </div>
     `
   );
 
+  document.getElementById('garden-field-select')?.addEventListener('change', event => {
+    const select = event.currentTarget;
+    if (select instanceof HTMLSelectElement) openLeftLotGardenModal(host, Number(select.value));
+  });
+  document.getElementById('btn-garden-hoe')?.addEventListener('click', () => {
+    const res = hoeGardenPlot(st, plotIndex);
+    if (!res.ok) { host.toast(res.reason ?? 'Gagal mencangkul.', 'warn'); return; }
+    sfx.playPlace(); host.syncGardenVisuals(); host.playGardenAnim?.('hoe',plotIndex); host.syncAndSave();
+    openLeftLotGardenModal(host, plotIndex);
+  });
   document.querySelectorAll<HTMLButtonElement>('[data-garden-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const rawTab = btn.dataset.gardenTab;
@@ -345,7 +370,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, tab: Garden
         rawTab === GARDEN_EXPANSION_TAB ? GARDEN_EXPANSION_TAB : Number(rawTab);
       if (nextTab === GARDEN_EXPANSION_TAB) {
         if (isExpansionTab) return;
-      } else if (isExpansionTab || nextTab === plotIndex) {
+      } else if (!isExpansionTab && nextTab === plotIndex) {
         return;
       }
       sfx.playClick();
@@ -420,7 +445,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, tab: Garden
     host.syncGardenVisuals();
     host.syncAndSave();
     host.refreshPhone();
-    host.toast(`Bedeng #${plotNum} terbuka! Siap ditanami sayur.`);
+    host.toast(garden.fieldLevel !== undefined ? `Kebun kini memiliki ${gardenFieldSpec(garden.fieldLevel).count} petak!` : `Bedeng #${plotNum} terbuka! Siap ditanami sayur.`);
     openLeftLotGardenModal(host, plotIndex);
   });
 
@@ -458,7 +483,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, tab: Garden
     host.syncGardenVisuals();
     host.playGardenAnim?.('water', plotIndex, 0x38bdf8);
     host.syncAndSave();
-    host.toast(`💧 Bedeng #${plotNum} disiram segar!`);
+    host.toast(`💧 ${field?'Petak':'Bedeng'} #${plotNum} disiram segar!`);
     host.closeModal();
   });
 

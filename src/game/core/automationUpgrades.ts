@@ -46,7 +46,7 @@ export const TOOL_UPGRADE_CATALOG: Readonly<Record<ToolUpgradeId, ToolUpgradeSpe
     name: 'Penyiram Otomatis Kebun',
     icon: '🚿',
     price: 1_250_000,
-    description: 'Semua bedeng Kebun KosKita otomatis tersiram tiap ganti hari tanpa perlu disiram manual.',
+    description: 'Semua petak Kebun KosKita otomatis tersiram tiap ganti hari tanpa perlu disiram manual.',
   },
   proFishingRod: {
     id: 'proFishingRod',

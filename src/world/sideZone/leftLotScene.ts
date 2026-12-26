@@ -18,6 +18,8 @@ import type { GraphicsPresetId } from '../../game/core/graphicsPreset';
 import { applyGraphicsPresetToScene } from './sideZonePerf';
 import { disposeObject3D } from '../disposeObject';
 import { GardenPlotBuilder } from './gardenPlotBuilder';
+import { GardenFieldDecor } from './gardenFieldDecor';
+import { gardenFieldSpec, isGardenAreaCleared } from '../../game/sideZone/gardenField';
 import { FishingPondBuilder, getDockWalkableY, type FishingAnimPhase } from './fishingPondBuilder';
 import { ShippingBinBuilder } from './shippingBinBuilder';
 import { EXPANSION_PLOT_PLACEMENTS, LeftLotExpansionBuilder } from './leftLotExpansionBuilder';
@@ -70,7 +72,7 @@ export class LeftLotZone {
   public readonly walkBounds: ZoneWalkBounds = {
     minX: -12.8,
     maxX: 12.8,
-    minZ: -8.6,
+    minZ: -20.35,
     maxZ: 19.2,
   };
 
@@ -96,6 +98,8 @@ export class LeftLotZone {
   private lightningBoltPosAttr!: THREE.BufferAttribute;
   private readonly fog: THREE.Fog;
   private readonly gardenPlots: GardenPlotBuilder;
+  private readonly gardenFieldDecor: GardenFieldDecor;
+  private fieldLevel = 0;
   private readonly fishingPond: FishingPondBuilder;
   private readonly shippingBin: ShippingBinBuilder;
   private readonly expansionPlots: LeftLotExpansionBuilder;
@@ -198,6 +202,8 @@ export class LeftLotZone {
 
     this.gardenPlots = new GardenPlotBuilder();
     this.scene.add(this.gardenPlots.group);
+    this.gardenFieldDecor = new GardenFieldDecor();
+    this.scene.add(this.gardenFieldDecor.group);
     this.colliders.push(...this.gardenPlots.colliders);
     this.interactables.push(...this.gardenPlots.interactables);
 
@@ -228,6 +234,7 @@ export class LeftLotZone {
         }
       },
     };
+    this.syncGarden();
   }
 
   private addBox(
@@ -391,7 +398,6 @@ export class LeftLotZone {
     // lalu terbuka alami menghadap Danau Pancing penuh di sisi timur-utara.
     addFenceSpan(-12.4, 4.65, -2.8, 4.65);
     addFenceSpan(2.8, 4.65, 5.1, 4.65);
-    addFenceSpan(-12.4, -8.8, 5.1, -8.8);
     addFenceSpan(-12.4, -8.8, -12.4, 4.65);
 
     // Papan nama kayu cozy di samping pintu masuk
@@ -702,9 +708,9 @@ export class LeftLotZone {
     ];
     const glowGeo = new THREE.CircleGeometry(2.6, 16);
     for (const [lx, lz, dx, dz] of streetLampSpots) {
-      if (lx === 4.2 && lz === -0.8) {
+      if ((lx === 4.2 && lz === -0.8) || lx === -1.8 || lx === -11.2 || lx === -4.6) {
         const lamp = buildLakeLantern(this.lampBulbMat);
-        lamp.name = 'lake_approach_lantern';
+        lamp.name = lx === 4.2 ? 'lake_approach_lantern' : 'garden_path_lantern';
         lamp.position.set(lx, 0, lz);
         this.scene.add(lamp);
         const glow = new THREE.Mesh(glowGeo, this.lampGlowDiscMat);
@@ -906,6 +912,13 @@ export class LeftLotZone {
   /** Sinkronkan visual 4 bedeng kebun dengan state game (nol alokasi). */
   public syncGarden(garden?: LeftLotGardenState): void {
     this.gardenPlots.syncState(garden);
+    const level = gardenFieldSpec(garden?.fieldLevel).level;
+    if (level !== this.fieldLevel) {
+      this.fieldLevel = level;
+      this.gardenFieldDecor.sync(level, this.scene, this.colliders);
+      this.leftLotTrees.setGardenFieldLevel(level);
+      this.plantScatter.setVisibleFilter((x, z) => !isGardenAreaCleared(x, z, level));
+    }
   }
 
   public syncShippingBin(bin?: LeftLotShippingBinState | null): void {
@@ -1268,6 +1281,7 @@ export class LeftLotZone {
   public dispose(): void {
     this.leftLotTrees.dispose();
     this.gardenPlots.dispose();
+    this.gardenFieldDecor.dispose();
     this.fishingPond.dispose();
     this.shippingBin.dispose();
     this.expansionPlots.dispose();
