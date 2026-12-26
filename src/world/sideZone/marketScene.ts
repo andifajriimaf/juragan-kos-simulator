@@ -77,6 +77,7 @@ import {
 import { makeMarketClosedSignTexture } from './marketClosedSign';
 import { buildMarketShopfront } from './marketShopfronts';
 import { createMarketShopMaterials, type MarketShopMaterials } from './marketShopfrontKit';
+import { installMarketV4Shops, type LegacyMarketShop } from './marketV4Assets';
 
 const RAIN_PARTICLE_COUNT = 220;
 const SNOW_PARTICLE_COUNT = 150;
@@ -162,6 +163,7 @@ export class MarketZone {
     (typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent));
   private vehicleHost: VehicleFactoryHost | null = null;
   private readonly promoBanners: { category: MarketPromoCategoryId; group: THREE.Group }[] = [];
+  private readonly legacyShops: LegacyMarketShop[] = [];
   private readonly marketNotices: { shop: MarketShopId; mesh: THREE.Mesh }[] = [];
   private lastPromoDay = -1;
   private lastMarketOpenMinute = -1;
@@ -212,6 +214,24 @@ export class MarketZone {
     this.buildNorthCategoryRukos();
     this.buildAcrossStreetRukos();
     this.buildPromoBanners();
+    void installMarketV4Shops({
+      scene: this.scene, shops: this.legacyShops, roofSnowCaps: this.roofSnowCaps,
+      disposed: () => this.disposed,
+      onSwap: (glow, removed) => {
+        // Do not keep disposed legacy window/sign materials in the weather update lists.
+        for (const mats of [this.shopWindowMats, this.shopSignMats]) {
+          for (let i = mats.length - 1; i >= 0; i--) if (removed.has(mats[i])) mats.splice(i, 1);
+        }
+        this.shopWindowMats.push(...glow);
+        // Move existing promo banners to the lower V4 storefronts, preserving daily logic.
+        for (const banner of this.promoBanners) {
+          const south = banner.category === 'sanitation' || banner.category === 'decor_material' || banner.category === 'pet';
+          banner.group.position.set(south ? -0.25 : 0, south ? -1.15 : -0.55, south ? 1.03 : -0.53);
+        }
+        this.legacyShops.length = 0;
+        this.lastSyncedWeather = null;
+      },
+    });
     this.buildStreetLamps();
     this.buildFestiveStringLightsAndPennants();
     this.buildRoadsideTrees();
@@ -348,6 +368,7 @@ export class MarketZone {
       marketShop: shop,
     });
     this.marketNotices.push({ shop, mesh: board });
+    this.legacyShops.push({ shop, group: g, notice: board });
     this.interactables.push(board);
   }
 
@@ -1642,5 +1663,6 @@ export class MarketZone {
     this.traffic.dispose();
     this.promoBanners.length = 0;
     this.marketNotices.length = 0;
+    this.legacyShops.length = 0;
   }
 }
