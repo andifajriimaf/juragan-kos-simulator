@@ -5024,7 +5024,7 @@ class JuraganKosGame {
     return {
       state: this.state,
       getWeather: () => this.state.weather ?? 'sunny',
-      setFishingAnimState: (phase, rarityColorHex, reelTension) => {
+      setFishingAnimState: (phase, rarityColorHex, reelTension, catchId) => {
         if (phase !== 'idle') {
           const isSnow = (this.state.weather ?? 'sunny') === 'snow';
           const targetX = isSnow ? 7.75 : 8.55;
@@ -5035,7 +5035,7 @@ class JuraganKosGame {
           );
         }
         this.world.setPlayerFishingPose(phase === 'idle' ? null : phase, reelTension ?? 0);
-        this.leftLotZone?.setFishingAnimState(phase, rarityColorHex, reelTension);
+        this.leftLotZone?.setFishingAnimState(phase, rarityColorHex, reelTension, catchId);
       },
       openBagModal: () => openLeftLotBagModal(this.leftLotBagHost()),
       openShopModal: () => this.openBagUpgradeShop(),

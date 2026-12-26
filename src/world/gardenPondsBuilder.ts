@@ -6,6 +6,7 @@ import { getPropTexture } from './propTextures';
 import { getEdgeFoamTexture, getSkyReflectionTexture, getWaterRippleTexture } from './waterTextures';
 import type { ButterflyRef, FernSwayRef } from './gardenLifeSystem';
 import type { KoiFishRef } from './sideBusinessAnimSystem';
+import { createKoiFishMesh, type KoiPattern } from './fishModels';
 
 export interface GardenPondsHost {
   readonly scene: THREE.Scene;
@@ -268,48 +269,6 @@ function addEdgeStoneAndFern(
       amp: 0.09,
     });
   }
-}
-
-/** Detailed Koi fish mesh with fins, fan tail, & Kohaku accent patch. */
-function buildKoiFishMesh(
-  host: GardenPondsHost,
-  primaryHex: number,
-  spotHex: number,
-  scale = 1
-): THREE.Group {
-  const kg = new THREE.Group();
-  const bodyMat = host.mat(primaryHex, 0.28);
-  const spotMat = host.mat(spotHex, 0.32);
-
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.048 * scale, 0.145 * scale, 5, 10), bodyMat);
-  body.rotation.x = Math.PI / 2;
-  body.scale.set(0.86, 1, 0.72);
-  kg.add(body);
-
-  // Kohaku dorsal color patch
-  const spot = new THREE.Mesh(new THREE.SphereGeometry(0.042 * scale, 6, 6), spotMat);
-  spot.scale.set(0.85, 0.45, 1.35);
-  spot.position.set(0, 0.022 * scale, 0.02 * scale);
-  kg.add(spot);
-
-  // Flowing fan tail
-  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.055 * scale, 0.11 * scale, 4), spotMat);
-  tail.rotation.x = Math.PI / 2;
-  tail.scale.set(0.32, 1, 1.15);
-  tail.position.z = -0.135 * scale;
-  kg.add(tail);
-
-  // Pectoral side fins
-  for (const s of [-1, 1]) {
-    const fin = new THREE.Mesh(new THREE.ConeGeometry(0.028 * scale, 0.075 * scale, 4), spotMat);
-    fin.scale.set(0.28, 1, 0.8);
-    fin.position.set(s * 0.046 * scale, -0.008 * scale, 0.025 * scale);
-    fin.rotation.z = s * 1.25;
-    fin.rotation.x = -0.35;
-    kg.add(fin);
-  }
-
-  return kg;
 }
 
 /** Membangun 3D Taman Mewah, Kolam Air Mancur, Kolam Koi Mewah, & Lampu Taman. */
@@ -746,20 +705,21 @@ function buildCentralKoiLife(
   luxDarkStoneMat: THREE.Material,
   luxGoldMat: THREE.Material
 ): void {
-  // 5 patterned colorful Koi fish swimming smoothly in circles
-  const koiPairs: [number, number][] = [
-    [0xf97316, 0xffffff],
-    [0xfef08a, 0xf59e0b],
-    [0xef4444, 0xffffff],
-    [0xf8fafc, 0xef4444],
-    [0xfb923c, 0x1e293b],
+  // 5 patterned real Koi (Kohaku, Ogon, Sanke, Tancho, Showa) swimming in circles
+  const koiPatterns: readonly KoiPattern[] = [
+    'koi_kohaku',
+    'koi_ogon',
+    'koi_sanke',
+    'koi_tancho',
+    'koi_showa',
   ];
   const splashRingGeometry = new THREE.RingGeometry(0.28, 0.34, 20);
   const splashDropGeometry = new THREE.SphereGeometry(0.028, 6, 5);
-  koiPairs.forEach(([primary, spot], ki) => {
-    const kg = buildKoiFishMesh(host, primary, spot, 1.05);
+  koiPatterns.forEach((pattern, ki) => {
+    const koiModel = createKoiFishMesh(pattern, 1.05);
+    const kg = koiModel.group;
     const radius = 0.74 + (ki % 3) * 0.23;
-    const phase = (ki * Math.PI * 2) / koiPairs.length;
+    const phase = (ki * Math.PI * 2) / koiPatterns.length;
     kg.position.set(cxK + Math.cos(phase) * radius, 0.255, czK + Math.sin(phase) * radius);
     kg.rotation.y = -phase;
     host.kolamMewahGroup.add(kg);
@@ -791,6 +751,7 @@ function buildCentralKoiLife(
       radius,
       speed: (ki % 2 === 0 ? 1 : -1) * (0.45 + ki * 0.08),
       phase,
+      tailPivot: koiModel.tailPivot,
       jump: {
         interval: jumpInterval,
         phase: Math.random() * jumpInterval,
@@ -1099,15 +1060,10 @@ function buildLatheFountain(
     );
   }
 
-  const miniKoiPairs: [number, number][] = [
-    [0xf97316, 0xffffff],
-    [0xfef2f2, 0xef4444],
-    [0xef4444, 0xfef08a],
-  ];
-  for (let ki = 0; ki < miniKoiPairs.length; ki++) {
+  const miniKoiPatterns: readonly KoiPattern[] = ['koi_kohaku', 'koi_tancho', 'koi_sanke'];
+  for (let ki = 0; ki < miniKoiPatterns.length; ki++) {
     const ka = ki * 2.1 + 0.5;
-    const [primary, spot] = miniKoiPairs[ki];
-    const koi = buildKoiFishMesh(host, primary, spot, 0.88);
+    const koi = createKoiFishMesh(miniKoiPatterns[ki], 0.88).group;
     koi.position.set(fx0 + Math.cos(ka) * 1.02, 0.27, fz0 + Math.sin(ka) * 1.02);
     koi.rotation.y = -ka;
     host.tamanMewahGroup.add(koi);

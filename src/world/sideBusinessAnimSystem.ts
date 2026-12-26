@@ -72,6 +72,8 @@ export interface KoiFishRef {
   readonly radius: number;
   readonly speed: number;
   readonly phase: number;
+  /** Pivot sirip ekor opsional agar koi mengibaskan ekor saat berenang. */
+  readonly tailPivot?: THREE.Object3D;
   readonly jump?: KoiJumpAnimationRef;
 }
 
@@ -374,6 +376,10 @@ export function stepKoiPondAnimation(
 
     koi.mesh.position.set(x, y, z);
     koi.mesh.rotation.y = -ang + (koi.speed > 0 ? 0 : Math.PI);
+    if (koi.tailPivot) {
+      const swishRate = 4.6 + Math.abs(koi.speed) * 2.2;
+      koi.tailPivot.rotation.y = Math.sin(elapsed * swishRate + koi.phase) * 0.34;
+    }
   }
 
   const rippleCount = host.kolamMewahRipples.length;
