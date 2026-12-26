@@ -287,8 +287,15 @@ button, input, select, textarea {
   z-index: 25;
   pointer-events: none;
 }
-#hud-left-stack:has(.hud-tour-highlight) {
+/* Sorotan Panduan Awal: wadah elemen HUD naik di atas backdrop tur & tidak memotong glow kuning. */
+#hud-left-stack:has(.hud-tour-highlight),
+#touch-controls:has(.hud-tour-highlight),
+.hud-tour-highlight-host {
   z-index: 125 !important;
+}
+#hud-left-stack:has(.hud-tour-highlight),
+#hud-left-stack.hud-tour-highlight-host {
+  overflow: visible !important;
 }
 .hud-zone-pill {
   display: inline-flex;
@@ -1382,21 +1389,17 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
   position: relative;
   z-index: 1;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
-  height: clamp(175px, 54vh, 320px);
-  aspect-ratio: 1.08 / 1;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 76%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 76%, transparent 100%);
+  height: clamp(150px, 44vh, 268px);
+  aspect-ratio: 560 / 832;
 }
 .intro-babyze-asset {
   width: 100%;
-  height: 158%;
-  object-fit: cover;
-  object-position: 50% 4%;
+  height: 100%;
+  object-fit: contain;
   display: block;
-  filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.55));
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.5));
 }
 .intro-studio-brand {
   position: relative;
@@ -8226,9 +8229,15 @@ body.reduce-motion .btn-back:active {
 /* Interactive HUD Onboarding Spotlight Tour */
 .hud-tour-highlight {
   z-index: 125 !important;
-  box-shadow: 0 0 0 4px #facc15, 0 0 24px rgba(250, 204, 21, 0.85) !important;
   border-radius: 14px;
-  transition: box-shadow 0.2s ease;
+  background-color: rgba(24, 18, 15, 0.68) !important;
+  background-image: linear-gradient(rgba(250, 204, 21, 0.28), rgba(250, 204, 21, 0.28)) !important;
+  box-shadow: inset 0 0 0 3px #facc15, 0 0 0 4px #facc15, 0 0 24px rgba(250, 204, 21, 0.85) !important;
+  transition: box-shadow 0.2s ease, background-color 0.2s ease;
+}
+#hud-objective.hud-tour-highlight {
+  border-left-color: #fde047;
+  color: #fffbeb;
 }
 /* Selama Panduan Awal, HUD hanya disorot. Tombol baru boleh dipakai setelah semua step selesai. */
 body.hud-tour-active :is(#hud-topbar, #hud-left-stack, #hud-right-stack, #hud-dock, #camera-panel, #btn-phone, #btn-hud-show, #hud-notif-history, #hud-notif-history-panel, #touch-sprint-btn, #touch-interact-btn, #hud-target-info),
@@ -12445,6 +12454,12 @@ body.on-title-screen #btn-hud-show { display: none !important; }
 body.hud-focus-dim #hud-left-stack {
   opacity: 0.16;
   pointer-events: none;
+}
+/* Sorotan Panduan Awal tidak boleh ikut pudar oleh UX-28. */
+body.hud-tour-active #hud-left-stack,
+body.hud-focus-dim #hud-left-stack:has(.hud-tour-highlight),
+body.hud-focus-dim #hud-left-stack.hud-tour-highlight-host {
+  opacity: 1;
 }
 
 /* UX-30: skala ukuran HUD (terpisah dari ukuran teks UI) */

@@ -1,5 +1,5 @@
 import { sfx } from '../../audio/index.ts';
-import type { GameState } from '../../types.ts';
+import type { GameState, NpcModelLook } from '../../types.ts';
 import { isFemaleTenantName, pickDynamicTenantGlb } from '../../world/tenantModels.ts';
 import { makeSpeakerIconDataUrl, resolveNonHumanSpeakerIcon } from '../../world/streetWalkers.ts';
 import type { NpcDialogueUI } from './NpcDialogueUI.ts';
@@ -130,6 +130,24 @@ export function resolveDialoguePortrait(
     }
   }
   return p;
+}
+
+/**
+ * Potret dialog memakai model 3D NPC yang diajak bicara (mis. penjual Pasar RT 04),
+ * supaya orang di kotak dialog sama persis dengan NPC yang berdiri di dunia.
+ */
+export function applyNpcModelToPortrait(
+  portrait: QuaterniusCharOptions | undefined,
+  model: NpcModelLook | undefined
+): QuaterniusCharOptions | undefined {
+  if (!portrait || !model) return portrait;
+  return {
+    ...portrait,
+    gender: model.gender,
+    outfitStyle: model.gender === 'female' ? 'polo' : 'shirt',
+    customGlbUrl: model.glb,
+    customGlbHeight: model.height,
+  };
 }
 
 export function launchRpgDialogue(
