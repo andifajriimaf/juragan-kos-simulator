@@ -8,6 +8,18 @@ import {
   fishingCastRaise,
   fishingCastSwing,
 } from '../../game/sideZone/fishingCastAnim';
+import {
+  WAVE_FOREARM_DIR_X,
+  WAVE_FOREARM_DIR_Y,
+  WAVE_FOREARM_DIR_Z,
+  WAVE_SHOULDER_FOLLOW_X,
+  WAVE_SWAY_AMPLITUDE_X,
+  WAVE_UPPER_ARM_DIR_X,
+  WAVE_UPPER_ARM_DIR_Y,
+  WAVE_UPPER_ARM_DIR_Z,
+  waveRaiseWeight,
+  waveSway,
+} from './waveGestureAnim';
 
 // Invisible low-poly click/aim hitbox shared by every rigged NPC
 let sharedNpcHitboxGeo: THREE.CylinderGeometry | null = null;
@@ -160,17 +172,11 @@ function setupRigAnimations(cloned: THREE.Group, bundle: RiggedGlbBundle, bones:
   });
   const explicitIdle = clips.find((c) => /^idle/i.test(c.name)) ?? null;
   const clipWalk = clips.find((c) => /walk/i.test(c.name)) ?? null;
-  const explicitSpecial =
-    clips.find((c) => /wave|lookphone|lookaround|talk|greet/i.test(c.name)) ?? null;
+  // Legacy gate: rigs that ship a baked wave/talk clip never used the crude arm-raise fallback.
+  const hasSpecialClip = clips.some((c) => /wave|lookphone|lookaround|talk|greet/i.test(c.name));
 
   const actIdle = explicitIdle ? mixer.clipAction(explicitIdle) : null;
   const actWalk = clipWalk ? mixer.clipAction(clipWalk) : null;
-  const actSpecial = explicitSpecial ? mixer.clipAction(explicitSpecial) : null;
-  // Gestures are one-shots: play once and hold the final pose instead of looping the wave/talk clip.
-  if (actSpecial) {
-    actSpecial.setLoop(THREE.LoopOnce, 1);
-    actSpecial.clampWhenFinished = true;
-  }
 
   const animState: { current: THREE.AnimationAction | null } = { current: null };
   const switchAction = (next: THREE.AnimationAction | null, fade = 0.22) => {
@@ -234,7 +240,7 @@ function setupRigAnimations(cloned: THREE.Group, bundle: RiggedGlbBundle, bones:
   const restArmRX = bArmR?.rotation.x ?? 0;
   const restForeLX = bForeL?.rotation.x ?? 0;
   const restForeRX = bForeR?.rotation.x ?? 0;
-  return { mixer, actIdle, actWalk, actSpecial, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX };
+  return { mixer, actIdle, actWalk, hasSpecialClip, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX };
 }
 
 export interface RiggedSitPoseOptions {
@@ -259,7 +265,7 @@ export function createRiggedGlbNpc(
     root.worldToLocal(_vA);
     sitDropY = Math.max(sitDropY, _vA.y - targetHeight * 0.293);
   }
-  const { mixer, actIdle, actWalk, actSpecial, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX } = setupRigAnimations(cloned, bundle, bones, root, baseClonedY);
+  const { mixer, actIdle, actWalk, hasSpecialClip, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX } = setupRigAnimations(cloned, bundle, bones, root, baseClonedY);
   let walking = false;
   let sprinting = false;
   let holdingPhone = false;
@@ -274,6 +280,8 @@ export function createRiggedGlbNpc(
   let fishingClock = 0;
   let fishingBlend = 0;
   let sitBlend = 0;
+  let sleepSitBlend = 0;
+  let sleepLieBlend = 0;
   let carryBlend = 0;
   let umbrellaBlend = 0;
   let sprintBlend = 0;
@@ -392,6 +400,10 @@ export function createRiggedGlbNpc(
         }
       }
     },
+    setSleepPose(sit: number, lie: number) {
+      sleepSitBlend = Number.isFinite(sit) ? Math.max(0, Math.min(1, sit)) : 0;
+      sleepLieBlend = Number.isFinite(lie) ? Math.max(0, Math.min(1, lie)) : 0;
+    },
     setCarrying(c: boolean, style: CarryStyle = 'two_hand') {
       carrying = c;
       if (c) carryStyle = style;
@@ -443,19 +455,6 @@ export function createRiggedGlbNpc(
       gestureKind = gesture;
       gestureDuration = Math.max(0.2, duration);
       gestureTimer = duration;
-      const isProceduralPropGesture =
-        gesture === 'sweep' ||
-        gesture === 'water' ||
-        gesture === 'sip' ||
-        gesture === 'router' ||
-        gesture === 'bulb' ||
-        gesture === 'drop';
-      if (actSpecial && !isProceduralPropGesture && gesture === 'wave' && !sitting && !hasUmbrella && !carrying) {
-        // Restart a finished one-shot wave gesture instead of holding its final pose.
-        // Never fire Wave for 'nod' or while sitting/holding umbrella/carrying, which would fight procedural arm aims.
-        actSpecial.time = 0;
-        switchAction(actSpecial, 0.16);
-      }
     },
     getHandPosition(side: 'left' | 'right', out: THREE.Vector3): boolean {
       const handBone = side === 'left' ? bHandL : bHandR;
@@ -517,14 +516,17 @@ export function createRiggedGlbNpc(
         bSpine.rotation.x -= prevAppliedSpineBend;
         prevAppliedSpineBend = 0;
       }
-      if (walking && !sitting) {
-        mixer.update(safeDt);
-      } else if (actIdle || (gestureTimer > 0 && actSpecial)) {
-        mixer.update(safeDt);
+      const sleepEngaged = sleepSitBlend > 0.01 || sleepLieBlend > 0.01;
+      if (!sleepEngaged) {
+        if (walking && !sitting) {
+          mixer.update(safeDt);
+        } else if (actIdle) {
+          mixer.update(safeDt);
+        }
       }
 
       // Subtle natural breathing + gentle weight shift when standing idle (Walk-only GLBs never freeze stiff!)
-      if (!walking && !sitting) {
+      if (!walking && !sitting && !sleepEngaged) {
         const breathe = 1 + Math.sin(idleClock * 2.2) * 0.008;
         cloned.scale.set(sc, sc * breathe, sc);
       } else {
@@ -539,35 +541,36 @@ export function createRiggedGlbNpc(
       const wantsPhonePose = holdingPhone && !walking && !sitting && !carrying && gestureTimer <= 0;
       phoneBlend += ((wantsPhonePose ? 1 : 0) - phoneBlend) * Math.min(1, safeDt * 10);
       rideBlend += ((riding && sitting ? 1 : 0) - rideBlend) * Math.min(1, safeDt * 8);
-      const wantsFishingPose = fishingWanted && fishingPose !== null && !sitting && !walking;
+      const wantsFishingPose = fishingWanted && fishingPose !== null && !sitting && !walking && !sleepEngaged;
       fishingBlend += ((wantsFishingPose ? 1 : 0) - fishingBlend) * Math.min(1, safeDt * 10);
+      const poseSitWeight = Math.max(sitBlend, sleepSitBlend);
 
-      if (sitBlend > 0.01) {
+      if (poseSitWeight > 0.01) {
         wasSitting = true;
         // Bench/chair seat tops sit at y ≈ 0.46–0.48m; drop hips by 0.23m (not 0.34m)
         // and keep thighs nearly level so pelvis & thighs rest cleanly ON TOP of the slats
         // instead of clipping through the seat wood.
-        cloned.position.y = baseClonedY - sitDropY * sitBlend;
-        aimBoneToward(bThighL, bShinL, 0.04, -0.04, 0.99, sitBlend);
-        aimBoneToward(bThighR, bShinR, -0.04, -0.04, 0.99, sitBlend);
-        aimBoneToward(bShinL, bFootL, 0.0, -0.99, 0.12, sitBlend);
-        aimBoneToward(bShinR, bFootR, 0.0, -0.99, 0.12, sitBlend);
+        cloned.position.y = baseClonedY - sitDropY * poseSitWeight;
+        aimBoneToward(bThighL, bShinL, 0.04, -0.04, 0.99, poseSitWeight);
+        aimBoneToward(bThighR, bShinR, -0.04, -0.04, 0.99, poseSitWeight);
+        aimBoneToward(bShinL, bFootL, 0.0, -0.99, 0.12, poseSitWeight);
+        aimBoneToward(bShinR, bFootR, 0.0, -0.99, 0.12, poseSitWeight);
         if (sitHandsOnThighs) {
-          aimBoneToward(bArmL, bForeL, 0.06, -0.94, 0.34, sitBlend);
-          aimBoneToward(bForeL, bHandL, -0.12, -0.52, 0.85, sitBlend);
+          aimBoneToward(bArmL, bForeL, 0.06, -0.94, 0.34, poseSitWeight);
+          aimBoneToward(bForeL, bHandL, -0.12, -0.52, 0.85, poseSitWeight);
           if (umbrellaBlend <= 0.01) {
-            aimBoneToward(bArmR, bForeR, -0.06, -0.94, 0.34, sitBlend);
-            aimBoneToward(bForeR, bHandR, 0.12, -0.52, 0.85, sitBlend);
+            aimBoneToward(bArmR, bForeR, -0.06, -0.94, 0.34, poseSitWeight);
+            aimBoneToward(bForeR, bHandR, 0.12, -0.52, 0.85, poseSitWeight);
           } else {
             aimBoneToward(bArmR, bForeR, -0.1, -0.82, 0.56, umbrellaBlend);
             aimBoneToward(bForeR, bHandR, 0.14, 0.72, 0.68, umbrellaBlend);
           }
         } else {
-          aimBoneToward(bArmL, bForeL, 0.12, -0.82, 0.55, sitBlend);
-          aimBoneToward(bForeL, bHandL, -0.22, -0.35, 0.91, sitBlend);
+          aimBoneToward(bArmL, bForeL, 0.12, -0.82, 0.55, poseSitWeight);
+          aimBoneToward(bForeL, bHandL, -0.22, -0.35, 0.91, poseSitWeight);
           if (umbrellaBlend <= 0.01) {
-            aimBoneToward(bArmR, bForeR, -0.12, -0.82, 0.55, sitBlend);
-            aimBoneToward(bForeR, bHandR, 0.22, -0.35, 0.91, sitBlend);
+            aimBoneToward(bArmR, bForeR, -0.12, -0.82, 0.55, poseSitWeight);
+            aimBoneToward(bForeR, bHandR, 0.22, -0.35, 0.91, poseSitWeight);
           } else {
             // Keep right hand holding umbrella handle close to shoulder so canopy centers over head!
             aimBoneToward(bArmR, bForeR, -0.1, -0.82, 0.56, umbrellaBlend);
@@ -588,7 +591,7 @@ export function createRiggedGlbNpc(
       } else if (wasSitting) {
         wasSitting = false;
         cloned.position.y = baseClonedY;
-        if (!walking && !actIdle) {
+        if (!walking && !actIdle && !sleepEngaged) {
           resetToStandPose();
         } else {
           if (bThighL) bThighL.rotation.x = restThighLX;
@@ -608,6 +611,7 @@ export function createRiggedGlbNpc(
       // - Procedural prop gestures (sweep, water, sip): natural two-hand/one-hand action poses
       const activePropGesture =
         !sitting &&
+        !sleepEngaged &&
         gestureTimer > 0 &&
         (gestureKind === 'sweep' ||
           gestureKind === 'water' ||
@@ -623,7 +627,7 @@ export function createRiggedGlbNpc(
       let desiredSpineBend = 0;
       let desiredHeadPitch = phoneBlend * 0.22;
       const fishingBranchActive =
-        fishingPose !== null && fishingBlend > 0.01 && !sitting && !walking;
+        fishingPose !== null && fishingBlend > 0.01 && !sitting && !walking && !sleepEngaged;
       if (fishingBranchActive && fishingPose !== null) {
         // Pose memancing: dua tangan menggenggam joran di depan dada, dinamis per fase lempar/tarik.
         wasCarrying = true;
@@ -806,12 +810,12 @@ export function createRiggedGlbNpc(
         aimBoneToward(bForeR, bHandR, 0.12 + stroke * 0.18 * dip, -0.72 - 0.12 * dip, 0.64 + stroke * 0.1 * dip, 1);
         aimBoneToward(bArmL, bForeL, 0.16, -0.9, 0.32, 1);
         aimBoneToward(bForeL, bHandL, -0.1, -0.7, 0.56, 1);
-      } else if (sitBlend < 0.2 && phoneBlend > 0.01 && carryBlend <= 0.01 && umbrellaBlend <= 0.01) {
+      } else if (!sleepEngaged && poseSitWeight < 0.2 && phoneBlend > 0.01 && carryBlend <= 0.01 && umbrellaBlend <= 0.01) {
         // Pose pegang & melihat HP Juragan saat layar HP sedang dibuka.
         wasCarrying = true;
         aimBoneToward(bArmR, bForeR, -0.14, -0.58, 0.78, phoneBlend);
         aimBoneToward(bForeR, bHandR, 0.34, 0.36, 0.86, phoneBlend);
-      } else if (sitBlend < 0.2 && (carryBlend > 0.01 || umbrellaBlend > 0.01)) {
+      } else if (!sleepEngaged && poseSitWeight < 0.2 && (carryBlend > 0.01 || umbrellaBlend > 0.01)) {
         wasCarrying = true;
         if (carryBlend > 0.01 && umbrellaBlend > 0.01) {
           if (carryStyle === 'one_hand') {
@@ -838,22 +842,60 @@ export function createRiggedGlbNpc(
           aimBoneToward(bArmR, bForeR, -0.1, -0.82, 0.56, umbrellaBlend);
           aimBoneToward(bForeR, bHandR, 0.14, 0.72, 0.68, umbrellaBlend);
         }
-      } else if (!sitting && gestureTimer > 0 && !actSpecial) {
+      } else if (!sitting && !sleepEngaged && gestureTimer > 0 && (gestureKind === 'wave' || !hasSpecialClip)) {
         wasCarrying = true;
-        if (bArmR) bArmR.rotation.x = (isMixamoRig ? 1.25 : restArmRX - 1.35) + Math.sin(idleClock * 11) * 0.22;
-        if (bForeR) bForeR.rotation.x = isMixamoRig ? 0.45 : restForeRX - 0.5;
-      } else if (wasCarrying && !sitting) {
+        if (gestureKind === 'wave') {
+          // Lambaian tangan realistis (prosedural, rig-agnostic): angkat lengan atas ke samping,
+          // tekuk siku, telapak terbuka ke depan, lalu ayun lengan bawah kiri-kanan dengan halus.
+          const progress = 1 - gestureTimer / Math.max(0.2, gestureDuration);
+          const weight = waveRaiseWeight(progress);
+          const sway = waveSway(Math.max(0, gestureDuration - gestureTimer));
+          aimBoneToward(
+            bArmR,
+            bForeR,
+            WAVE_UPPER_ARM_DIR_X + sway * WAVE_SHOULDER_FOLLOW_X,
+            WAVE_UPPER_ARM_DIR_Y,
+            WAVE_UPPER_ARM_DIR_Z,
+            weight
+          );
+          aimBoneToward(
+            bForeR,
+            bHandR,
+            WAVE_FOREARM_DIR_X + sway * WAVE_SWAY_AMPLITUDE_X,
+            WAVE_FOREARM_DIR_Y,
+            WAVE_FOREARM_DIR_Z,
+            weight
+          );
+        } else {
+          if (bArmR) bArmR.rotation.x = (isMixamoRig ? 1.25 : restArmRX - 1.35) + Math.sin(idleClock * 11) * 0.22;
+          if (bForeR) bForeR.rotation.x = isMixamoRig ? 0.45 : restForeRX - 0.5;
+        }
+      } else if (wasCarrying && !sitting && !sleepEngaged) {
         wasCarrying = false;
         if (!walking && !actIdle) {
           resetToStandPose();
         }
       }
       cloned.rotation.x = 0;
-      if (sitBlend <= 0.01) {
+      if (poseSitWeight <= 0.01) {
         cloned.position.y = baseClonedY;
       }
+      if (sleepLieBlend > 0.01) {
+        // Berbaring telentang: kaki lurus sedikit terbuka, satu tangan di perut, tangan
+        // lain selonjor di sisi badan. Arah memakai ruang lokal karakter (root sudah
+        // diputar -90° oleh cutscene), jadi +z lokal = menghadap langit.
+        const w = sleepLieBlend;
+        aimBoneToward(bThighL, bShinL, 0.08, -0.99, 0.02, w);
+        aimBoneToward(bThighR, bShinR, -0.08, -0.99, 0.02, w);
+        aimBoneToward(bShinL, bFootL, 0.04, -0.99, 0.04, w);
+        aimBoneToward(bShinR, bFootR, -0.04, -0.99, 0.04, w);
+        aimBoneToward(bArmL, bForeL, 0.3, -0.92, 0.16, w);
+        aimBoneToward(bForeL, bHandL, -0.62, -0.5, 0.6, w);
+        aimBoneToward(bArmR, bForeR, -0.26, -0.95, 0.14, w);
+        aimBoneToward(bForeR, bHandR, 0.1, -0.96, 0.24, w);
+      }
       if (bSpine) {
-        const targetSpine = sitBlend <= 0.01 ? desiredSpineBend : 0;
+        const targetSpine = poseSitWeight <= 0.01 && !sleepEngaged ? desiredSpineBend : 0;
         spineBendCur += (targetSpine - spineBendCur) * Math.min(1, safeDt * 12);
         if (Math.abs(spineBendCur) > 0.005) {
           bSpine.rotation.x += spineBendCur;
@@ -863,7 +905,7 @@ export function createRiggedGlbNpc(
       // Natural clamped head look-at (±35°) & gentle pitch (phone/bulb/drop)
       if (bHead) {
         let desiredYaw = 0;
-        if (lookTarget) {
+        if (lookTarget && !sleepEngaged) {
           root.getWorldPosition(_vA);
           const dx = lookTarget.x - _vA.x;
           const dz = lookTarget.z - _vA.z;
@@ -890,7 +932,8 @@ export function createRiggedGlbNpc(
       if (handPhoneGroup) {
         const showPhone =
           phoneBlend > 0.25 &&
-          sitBlend < 0.2 &&
+          poseSitWeight < 0.2 &&
+          !sleepEngaged &&
           !carrying &&
           !hasUmbrella &&
           gestureTimer <= 0 &&

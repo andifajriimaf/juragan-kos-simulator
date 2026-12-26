@@ -279,11 +279,15 @@ export function stepCameraOcclusionFade(
   nearbyCandidatesScratch.length = 0;
   const posArr = host.occlusionCandidatePos;
   for (let i = 0; i < candidates.length; i++) {
+    const m = candidates[i];
+    // Mesh yang sedang disembunyikan sendiri (mis. dinding cutaway) tidak bisa menghalangi kamera:
+    // hit-nya memang dilewati di bawah, jadi saring sebelum raycast supaya daftar uji lebih kecil.
+    if (!m.visible && !host.occludingMeshes.has(m)) continue;
     const dx = posArr[i * 3] - midX;
     const dy = posArr[i * 3 + 1] - midY;
     const dz = posArr[i * 3 + 2] - midZ;
     if (dx * dx + dy * dy + dz * dz <= maxRadSq) {
-      nearbyCandidatesScratch.push(candidates[i]);
+      nearbyCandidatesScratch.push(m);
     }
   }
 

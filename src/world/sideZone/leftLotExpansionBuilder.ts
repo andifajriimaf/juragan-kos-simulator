@@ -2,7 +2,8 @@
 // - Sebelum dibeli: pagar patok ringan keliling lahan + 1 papan kayu "TANAH DIJUAL" di tengah
 // - Sesudah dibeli: Full Lahan Tanah lebar yang bisa diperluas ke belakang (3 tingkat luas:
 //   makin tinggi tingkatnya, tanah & bedeng makin panjang ke belakang + tanaman InstancedMesh)
-// Penjualan lahan ini belum dibuka (lihat EXPANSION_SALE_OPEN) — disiapkan untuk pembaruan berikutnya.
+// Penjualan & perluasan lahan diatur dari tab "Lahan Ekspansi" di halaman Kebun KosKita
+// (lihat EXPANSION_SALE_OPEN) — papan di dunia tetap jadi penanda lokasi lahannya.
 // Zero allocation di syncState() / syncWeather(), 0 shadow caster prop kecil, .dispose() lengkap.
 
 import * as THREE from 'three';
@@ -248,7 +249,7 @@ export class LeftLotExpansionBuilder {
       tagInteractable(trigger, {
         id: `left_lot_exp_${place.id}`,
         kind: 'left_lot_expansion_plot',
-        label: '🪧 Tanah Dijual — Lahan Ekspansi',
+        label: '🌿 Lahan Ekspansi — Buka di Halaman Kebun',
         expansionPlotId: place.id,
       });
       this.group.add(trigger);

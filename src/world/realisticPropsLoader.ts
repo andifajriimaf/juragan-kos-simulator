@@ -2,6 +2,12 @@ import * as THREE from 'three';
 import { createGltfLoader } from './gltfLoader';
 import { addPropContactShadow } from './buildingContactShadows';
 import { buildSnowMounds } from './snowDeco';
+import {
+  COMMON_TREE_MODEL_URLS,
+  PINE_TREE_MODEL_URL,
+  commonTreeScaleVariation,
+  loadKosTreeTemplates,
+} from './naturePackTrees';
 
 export interface RealisticPropsHost {
   readonly scene: THREE.Scene;
@@ -64,18 +70,21 @@ export function loadRealisticPropsWorld(host: RealisticPropsHost): void {
   host.snowCoverGroup.visible = false;
   host.scene.add(host.snowCoverGroup);
 
-  const secondaryDelay = host.isMobileGpu ? 160 : 80;
+  const firstDelay = host.isMobileGpu ? 60 : 0;
+  const furnitureDelay = host.isMobileGpu ? 90 : 40;
+  const secondaryDelay = host.isMobileGpu ? 240 : 80;
   const tasks: { run: () => Promise<void>; delayMs?: number }[] = [
     // Prioritas 1: eksterior yang langsung terlihat saat pemain mulai
-    { run: () => loadHighwayRoadProp(host, loader) },
-    { run: () => loadOakTreeProp(host, loader) },
-    // Prioritas 2: furnitur kamar (diantrekan 1 per jeda frame)
-    { run: () => loadBedProp(host, loader), delayMs: 40 },
-    { run: () => loadEamesChairProp(host, loader), delayMs: 40 },
-    { run: () => loadAcProp(host, loader), delayMs: 40 },
-    { run: () => loadStandingFanProp(host, loader), delayMs: 40 },
-    { run: () => loadLightSwitchProp(host, loader), delayMs: 40 },
-    ...(!host.isMobileGpu ? [{ run: () => loadBasinProp(host, loader), delayMs: 40 }] : []),
+    { run: () => loadHighwayRoadProp(host, loader), delayMs: firstDelay },
+    { run: () => loadOakTreeProp(host, loader), delayMs: firstDelay },
+    // Prioritas 2: furnitur kamar (diantrekan 1 per jeda frame; di HP jaraknya lebih renggang
+    // supaya clone + upload tekstur GLB tidak menumpuk di frame berurutan)
+    { run: () => loadBedProp(host, loader), delayMs: furnitureDelay },
+    { run: () => loadEamesChairProp(host, loader), delayMs: furnitureDelay },
+    { run: () => loadAcProp(host, loader), delayMs: furnitureDelay },
+    { run: () => loadStandingFanProp(host, loader), delayMs: furnitureDelay },
+    { run: () => loadLightSwitchProp(host, loader), delayMs: furnitureDelay },
+    ...(!host.isMobileGpu ? [{ run: () => loadBasinProp(host, loader), delayMs: furnitureDelay }] : []),
     // Prioritas 3: prop pinggiran/opsional & musiman dimuat paling akhir
     { run: () => loadSnowPineProp(host, loader), delayMs: secondaryDelay },
     { run: () => loadBonsaiProp(host, loader), delayMs: secondaryDelay },
@@ -154,36 +163,36 @@ async function loadEamesChairProp(host: RealisticPropsHost, loader: ReturnType<t
 }
 
 async function loadOakTreeProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): Promise<void> {
-  // 4. Clean Realistic Oak Tree Model (.glb) mounted around the kos & street (tree_2/tree_3 had broken offset/tilted exports)
-  const treeUrls = ['./models/props/tree.glb?v=3'];
-  for (let variantIdx = 0; variantIdx < treeUrls.length; variantIdx++) {
-    const gltf = await loader.loadAsync(treeUrls[variantIdx]);
-    const tpl = gltf.scene;
-    const treeBox = new THREE.Box3().setFromObject(tpl);
-    const treeCtr = new THREE.Vector3();
-    treeBox.getCenter(treeCtr);
-    const normalizedTpl = new THREE.Group();
-    tpl.position.set(-treeCtr.x, -treeBox.min.y, -treeCtr.z);
-    normalizedTpl.add(tpl);
-
-    host.treeModelMounts.forEach((mount, mountIdx) => {
-      if (mountIdx % treeUrls.length !== variantIdx) return;
-      mount.group.clear();
-      const clone = normalizedTpl.clone(true);
-      const scaleVar = 0.88 + ((mountIdx * 37) % 24) * 0.01;
-      clone.scale.setScalar(mount.scale * scaleVar);
-      clone.rotation.y = (mountIdx * 1.7) % (Math.PI * 2);
-      clone.traverse((c) => {
-        if (c instanceof THREE.Mesh) {
-          c.castShadow = true;
-          c.receiveShadow = true;
-        }
-      });
-      mount.group.add(clone);
-      // Pangkal pohon GLB juga diberi bayangan kontak lembut (group.clear di atas menghapus decal awal).
-      addPropContactShadow(mount.group, 0, 0, 0.95 * mount.scale);
-    });
+  // 4. Pohon biasa (Quaternius nature-pack CommonTree) dipasang di mount pohon kos & jalan.
+  // Template dimuat sekali (dibagi dengan Pasar & Kebun/Danau) supaya tekstur 2048px tidak
+  // di-upload ulang per varian.
+  const templates = await loadKosTreeTemplates(loader);
+  const variantTemplates = new Map<string, THREE.Group>();
+  for (let i = 0; i < COMMON_TREE_MODEL_URLS.length; i++) {
+    const template = templates.common[i];
+    if (template) variantTemplates.set(COMMON_TREE_MODEL_URLS[i], template);
   }
+  if (variantTemplates.size === 0) return;
+
+  host.treeModelMounts.forEach((mount, mountIdx) => {
+    const url = COMMON_TREE_MODEL_URLS[mountIdx % COMMON_TREE_MODEL_URLS.length];
+    const normalizedTpl = variantTemplates.get(url);
+    if (!normalizedTpl) return;
+    mount.group.clear();
+    const clone = normalizedTpl.clone(true);
+    const scaleVar = commonTreeScaleVariation(mountIdx);
+    clone.scale.setScalar(mount.scale * scaleVar);
+    clone.rotation.y = (mountIdx * 1.7) % (Math.PI * 2);
+    clone.traverse((c) => {
+      if (c instanceof THREE.Mesh) {
+        c.castShadow = true;
+        c.receiveShadow = true;
+      }
+    });
+    mount.group.add(clone);
+    // Pangkal pohon GLB juga diberi bayangan kontak lembut (group.clear di atas menghapus decal awal).
+    addPropContactShadow(mount.group, 0, 0, 0.95 * mount.scale);
+  });
 }
 
 async function loadBedProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): Promise<void> {
@@ -322,8 +331,15 @@ function buildSnowfall(host: RealisticPropsHost): void {
 }
 
 async function loadSnowPineProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): Promise<void> {
-  const gltf = await loader.loadAsync('./models/props/snow_pine.glb?v=4');
-  const tpl = gltf.scene;
+  const templates = await loadKosTreeTemplates(loader);
+  let tpl: THREE.Group;
+  if (templates.pine) {
+    tpl = templates.pine;
+  } else {
+    // Fallback bila cemara gagal dimuat oleh kit bersama (mis. jaringan putus sesaat).
+    const gltf = await loader.loadAsync(PINE_TREE_MODEL_URL);
+    tpl = gltf.scene;
+  }
   // Placed strictly outside Blok A, Blok B, and all "TANAH DIJUAL" expansion lots
   const pineSpots: [number, number, number][] = [
     [-25.5, 3.6, 0.74],

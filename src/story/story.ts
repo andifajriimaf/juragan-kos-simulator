@@ -145,7 +145,7 @@ function addFacilityMissions(level: number, objective: string, lower: string, ou
     const getDecor = (st: GameState) => countYardDecorAndPlants(st);
     out.push({
       id: `l${level}_decor`,
-      label: `Beli/pasang minimal ${decorCount} dekor/tanaman halaman (HP → Toko Online / Pasar RT 04 → Dekor & Cat)`,
+      label: `Beli/pasang minimal ${decorCount} dekor/tanaman halaman (HP → Renovasi → Taman & Hiasan atau Pasar RT 04 → Toko Cat, Dekor & Material)`,
       progressText: (st) => `${Math.min(decorCount, getDecor(st))}/${decorCount}`,
       isDone: (st) => getDecor(st) >= decorCount,
     });
@@ -153,10 +153,15 @@ function addFacilityMissions(level: number, objective: string, lower: string, ou
 
   if (lower.includes('rapikan fasad')) {
     const isDone = (st: GameState) =>
-      Boolean(st.bannerInstalled || (st.exteriorPaint && st.exteriorPaint !== 'default') || st.upgrades.fasad_mewah);
+      Boolean(
+        st.bannerInstalled ||
+          (st.exteriorPaint && st.exteriorPaint !== 'default') ||
+          (st.kosTheme && st.kosTheme !== 'klasik') ||
+          st.upgrades.fasad_mewah
+      );
     out.push({
       id: `l${level}_facade`,
-      label: 'Rapikan fasad depan (pasang spanduk pagar / cat luar / Fasad Mewah di HP → Renovasi atau Pasar RT 04 → Cat & Fasad)',
+      label: 'Rapikan fasad depan (pasang spanduk pagar / cat luar / Tema Kos / Fasad Mewah di HP → Renovasi atau Pasar RT 04 → Toko Cat, Dekor & Material)',
       progressText: (st) => (isDone(st) ? '1/1' : '0/1'),
       isDone,
     });
@@ -166,7 +171,7 @@ function addFacilityMissions(level: number, objective: string, lower: string, ou
     const isDone = (st: GameState) => Boolean(st.upgrades.fasad_mewah);
     out.push({
       id: `l${level}_fasad_mewah`,
-      label: 'Pasang upgrade Fasad Mewah kos (HP → Renovasi → Cat & Fasad)',
+      label: 'Pasang upgrade Fasad Mewah kos (HP → Renovasi → Cat & Fasad atau Pasar RT 04 → Toko Cat, Dekor & Material)',
       progressText: (st) => (isDone(st) ? '1/1' : '0/1'),
       isDone,
     });
@@ -191,7 +196,7 @@ function addFacilityMissions(level: number, objective: string, lower: string, ou
       sharedKeys.filter((k) => Boolean(st.upgrades[k])).length;
     out.push({
       id: `l${level}_shared_facilities`,
-      label: `Pasang minimal ${count} fasilitas bersama (HP → Renovasi → Fasilitas)`,
+      label: `Pasang minimal ${count} fasilitas bersama (HP → Renovasi → Fasilitas atau Pasar RT 04 → Toko Elektronik / Toko Cat, Dekor & Material)`,
       progressText: (st) => `${Math.min(count, getSharedCount(st))}/${count}`,
       isDone: (st) => getSharedCount(st) >= count,
     });

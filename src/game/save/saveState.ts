@@ -1,6 +1,6 @@
 import type { GameState, GlobalUpgradeType, LaundryState, PlayerAppearance, RoomState, TrashSpotState } from '../../types.ts';
 import { computeRoomRent, WALL_PAINT_CATALOG } from '../../data/data.ts';
-import { createEmptyFurniture, createEmptyInventory, migrateFurniture } from '../core/furniture.ts';
+import { createEmptyFurniture, createEmptyInventory, migrateFurniture, normalizeFurniturePos } from '../core/furniture.ts';
 import { SAVE_BACKUP_KEYS, SAVE_KEY, type SaveStorage } from './saveBackup.ts';
 import { getDefaultSaveStorage } from './saveStorage.ts';
 import { clearCheckpoint, stripLegacyCheckpoint, writeCheckpoint, type CheckpointStorage } from './checkpoint.ts';
@@ -328,6 +328,7 @@ export function migrateSave(raw: string): GameState | null {
         furniture: furn,
         furnitureCondition: r.furnitureCondition ?? {},
         cheapRepairRiskUntilDay: r.cheapRepairRiskUntilDay ?? {},
+        furniturePos: normalizeFurniturePos(r.furniturePos),
         tenant: t,
       };
     });

@@ -13,6 +13,12 @@ export type FurnitureType =
   | 'shower'
   | 'wastafel';
 
+export interface FurniturePlacement {
+  dx: number;
+  dz: number;
+  ry: number;
+}
+
 export type WallPaintId = 'krem' | 'pink' | 'sage' | 'biru' | 'lavender' | 'modern';
 
 export interface WallPaintCatalogItem {
@@ -299,6 +305,7 @@ export interface RoomState {
   furniture: Record<FurnitureType, boolean>;
   furnitureCondition?: Partial<Record<FurnitureType, number>>; // 0..100% kondisi barang
   cheapRepairRiskUntilDay?: Partial<Record<FurnitureType, number>>; // Risiko rusak lagi dalam 3 hari (tukang murah)
+  furniturePos?: Partial<Record<FurnitureType, FurniturePlacement>>; // offset tata-letak kustom
   customRentDelta?: number; // Penyesuaian tarif khusus per kamar (-100rb .. +150rb)
   tenant: TenantData | null;
 }
@@ -767,7 +774,6 @@ export interface GameState {
   branchCount?: number; // Nomor cabang Prestige (mulai 1); tidak menambah tarif sewa otomatis.
   runStats?: import("./game/core/lifetimeStats.ts").RunStats;
   monthlyCare?: import("./game/core/monthlyGoals.ts").MonthlyCareProgress;
-  startScenario?: { id: 'standar' | 'renovasi' | 'utang' | 'komunitas'; seed: number };
   prestigeScenario?: 'renovasi' | 'komunitas' | 'usaha';
   prestigeHistory?: { branch: number; day: number; rating: number; revenue: number; tenants: number; endings: string[]; trophies: string[] }[];
   bannerInstalled?: boolean; // Spanduk "TERIMA KOS" di pagar depan (mempercepat calon penghuni di awal game)
@@ -825,6 +831,8 @@ export interface GameState {
     paidUpfront?: boolean;
     /** 'pending_wa' = penghuni baru chat WA minta titip (belum transfer); default 'accepted' */
     status?: 'pending_wa' | 'accepted';
+    /** true = titipan berasal dari chat WA (penghuni tidak ditemui langsung). */
+    viaWa?: boolean;
     /** Jam batas antar (default 21.5 = 21:30) */
     deadlineHour?: number;
     pickedUp: boolean;

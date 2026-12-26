@@ -1,15 +1,35 @@
 // Interaksi di Rumah Juragan: meja (Buku Catatan Juragan) & saklar lampu rumah
 // (mirip saklar lampu kamar kos: sekali tekan langsung nyala/mati).
+// Membaca buku catatan selalu lewat animasi duduk di kursi meja dulu, baru
+// popup buku terbuka; saat popup ditutup, Juragan bangkit dari kursi.
 
 import type { GameState } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
 import { sfx } from '../../audio/index.ts';
 import { escapeHtml } from '../html.ts';
+import { OWNER_ROOM_READ_SIT_DELAY_MS } from '../../game/core/ownerRoom.ts';
 
 export interface OwnerRoomDeskHost {
   currentState(): GameState;
   openModal(title: string, html: string): void;
   closeModal(): void;
+  /** Dudukkan Juragan di kursi meja dengan animasi duduk (pose duduk rig menyusul). */
+  sitOnDeskChair(): void;
+  /** True kalau Juragan sudah duduk di kursi meja catatan. */
+  isSittingOnDeskChair(): boolean;
+  /** Jadwalkan aksi setelah animasi duduk selesai; kembalikan fungsi pembatalnya. */
+  schedule(callback: () => void, delayMs: number): () => void;
+}
+
+/** Pembatal jadwal buka buku yang masih menunggu animasi duduk (null = tidak ada). */
+let pendingDeskReadCancel: (() => void) | null = null;
+
+/** Batalkan jadwal buka buku yang tertunda (mis. saat keluar Rumah Juragan). */
+export function cancelOwnerRoomDeskRead(): void {
+  if (!pendingDeskReadCancel) return;
+  const cancel = pendingDeskReadCancel;
+  pendingDeskReadCancel = null;
+  cancel();
 }
 
 /** Saklar lampu Rumah Juragan. */
@@ -25,13 +45,12 @@ export function performOwnerRoomSwitchInteraction(host: OwnerRoomSwitchHost): vo
   host.toast(on ? '💡 Lampu rumah dinyalakan.' : '🌙 Lampu rumah dimatikan.');
 }
 
-export function performOwnerRoomDeskInteraction(host: OwnerRoomDeskHost): void {
+function openOwnerNotebook(host: OwnerRoomDeskHost): void {
   const st = host.currentState();
   const total = st.rooms.length;
   const occupied = st.rooms.filter((r) => Boolean(r.tenant)).length;
   const kosName = escapeHtml(st.kosName || 'Kos Berkah');
   const rating = (Math.round((st.rating ?? 0) * 10) / 10).toFixed(1);
-  sfx.playClick();
   host.openModal(
     '📖 Buku Catatan Juragan',
     `
@@ -54,8 +73,29 @@ export function performOwnerRoomDeskInteraction(host: OwnerRoomDeskHost): void {
       </div>
     `
   );
+  if (typeof document === 'undefined') return;
   document.getElementById('owner-notebook-close')?.addEventListener('click', () => {
     sfx.playClick();
     host.closeModal();
   });
+}
+
+export function performOwnerRoomDeskInteraction(host: OwnerRoomDeskHost): void {
+  sfx.playClick();
+  // Tekan lagi saat animasi duduk masih berjalan: langsung buka bukunya.
+  if (pendingDeskReadCancel) {
+    cancelOwnerRoomDeskRead();
+    openOwnerNotebook(host);
+    return;
+  }
+  if (host.isSittingOnDeskChair()) {
+    openOwnerNotebook(host);
+    return;
+  }
+  // Animasi duduk di kursi meja dulu; popup buku baru terbuka setelah selesai.
+  host.sitOnDeskChair();
+  pendingDeskReadCancel = host.schedule(() => {
+    pendingDeskReadCancel = null;
+    openOwnerNotebook(host);
+  }, OWNER_ROOM_READ_SIT_DELAY_MS);
 }

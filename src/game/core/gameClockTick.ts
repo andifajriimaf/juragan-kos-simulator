@@ -146,6 +146,7 @@ export function tickGameClockState(
   }
   // Enforce 21:30 deadline live
   if (host.state.buDewiOrder && host.state.timeOfDay >= (host.state.buDewiOrder.deadlineHour ?? 21.5)) {
+    const expiring = host.state.buDewiOrder;
     const dl = evaluateBuDewiDeadline(host.state);
     if (dl.kind === 'expired_pending_wa') {
       host.pushWaSimple(dl.roomIndex, dl.waText);
@@ -156,7 +157,7 @@ export function tickGameClockState(
       if (dl.refunded > 0) {
         host.logBankTx(`Kembalikan Titipan Bu Dewi Lewat 21:30 (${dl.tenantName})`, -dl.refunded, 'usaha');
       }
-      host.pushWaSimple(dl.roomIndex, dl.waText);
+      if (expiring.viaWa) host.pushWaSimple(dl.roomIndex, dl.waText);
       host.toast(
         `⏰ Titipan ${dl.itemLabel} (${dl.tenantName}) lewat 21:30 & belum dibeli — dibatalkan otomatis, uang titipan dikembalikan.`,
         'warn'
