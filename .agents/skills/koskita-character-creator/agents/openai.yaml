@@ -1,0 +1,4 @@
+interface:
+  display_name: "KosKita Character Creator"
+  short_description: "Buat dan uji karakter Cozy 3D untuk KosKita"
+  default_prompt: "Gunakan $koskita-character-creator untuk membuat karakter KosKita bergaya Cozy V4 dan tampilkan preview terlebih dahulu."
