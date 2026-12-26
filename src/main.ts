@@ -467,6 +467,7 @@ import { computeTerraceNotice } from './game/core/terraceNotice';
 import type { RoomFacilitiesHost } from './ui/interactions/roomFacilities';
 import { dispatchWorldInteraction } from './ui/interactions/performInteraction';
 import { runIntroCutscene } from './ui/intro/introCutscene';
+import { VillageCinematic } from './ui/intro/villageCinematic';
 import { openHelpModal } from './ui/modals/helpModal';
 import { openAdoptPetModal } from './ui/modals/petAdoptModal';
 import { openStoryChaptersModal } from './ui/modals/storyChaptersModal';
@@ -578,6 +579,7 @@ class JuraganKosGame {
   private titleBootFramesLeft = 45;
   private introWalkActive = false;
   private introCinActive = false;
+  private villageCinematic: VillageCinematic | null = null;
   private introCamElapsed = 0;
   private introCinDoneCb: (() => void) | null = null;
   private firstProspectScheduled = false;
@@ -5437,6 +5439,7 @@ class JuraganKosGame {
   /** Intro selesai atau dilewati: jalur tunggal, pesan panduan & save hanya sekali. */
   private finishIntroPrologue(skipped: boolean) {
     if (!this.pakRtIntroLocked) return;
+    this.clearVillageCinematic();
     if (!this.state.kosName) this.state.kosName = 'Kos Berkah';
     ensureStoryProgress(this.state).prologueSeen = true;
     this.pakRtIntroLocked = false;
@@ -5502,25 +5505,74 @@ class JuraganKosGame {
       sfx.playClick();
       this.closeModal();
       this.controls.setEnabled(false);
-      this.world.playPlayerGesture('wave', 1.2);
-      this.showIntroClosingMonologue();
+      this.startVillageCinematic();
     };
 
     this.openRpgDialogue({
       speakerName: 'Pak RT Hendra',
       speakerRole: 'Ketua RT 04 · Kenal lingkungan',
       portrait: pakRtPortrait,
-      text: buildPakRtNameReactionText(chosenName, this.state.player.name, this.state.starterTrait),
+      text: buildPakRtNameReactionText(chosenName, this.state.player.name, this.state.starterTrait, !isReducedMotionActive()),
       onClose: () => this.skipPrologueFlow(),
       choices: [
         {
-          label: 'Terima kasih Pak RT! Siap mulai bersih-bersih!',
-          sublabel: 'Langsung mulai Hari 1 & lanjut ke panduan HUD',
+          label: isReducedMotionActive() ? 'Terima kasih, Pak!' : 'Boleh, Pak. Kenalkan lingkungan sekitar.',
+          sublabel: 'Lihat kebun, danau, dan pasar',
           tone: 'success',
           onSelect: finishPakRtIntro,
         },
       ],
     });
+  }
+
+  private clearVillageCinematic(): void {
+    if (!this.villageCinematic) return;
+    this.villageCinematic.dispose();
+    this.villageCinematic = null;
+    this.renderer.shadowMap.needsUpdate = true;
+    this.aaResetPending = true;
+    this.controls.syncCameraImmediate(this.state);
+    sfx.updateAmbience(0, this.state.timeOfDay, this.state.weather ?? 'sunny', false, false, 'grass');
+  }
+
+  private startVillageCinematic(): void {
+    const done = (failed = false) => {
+      this.clearVillageCinematic();
+      if (!this.disposed && this.pakRtIntroLocked) {
+        this.world.playPlayerGesture('wave', 1.2);
+        if (failed) {
+          this.openRpgDialogue({
+            speakerName: 'Pak RT Hendra',
+            speakerRole: 'Ketua RT 04',
+            text: 'Di belakang kos ada kebun. Ada juga danau untuk memancing dan Pasar RT 04 untuk berbelanja. Jelajahi saat siap, ya!',
+            choices: [{ label: 'Terima kasih, Pak!', onSelect: () => this.showIntroClosingMonologue() }],
+            onClose: () => this.skipPrologueFlow(),
+          });
+        } else this.showIntroClosingMonologue();
+      }
+    };
+    if (isReducedMotionActive()) { done(); return; }
+    if (this.villageCinematic) return;
+    this.villageCinematic = new VillageCinematic({
+      camera: this.camera,
+      renderer: this.renderer,
+      load: async (zone) => {
+        if (zone === 'kos') return { scene: this.world.scene, update: (dt) => this.world.updatePlayerRigOnly(dt) };
+        await this.buildSideZone(zone);
+        if (this.disposed || !this.villageCinematic) return null;
+        const preview = zone === 'left_lot' ? this.leftLotZone : this.marketZone;
+        if (!preview) return null;
+        if (zone === 'left_lot') this.leftLotZone?.syncGarden(this.state.leftLotGarden);
+        else this.marketZone?.syncDailyPromo(this.state.day);
+        preview.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny', this.state.day);
+        this.world.applySharedEnvironmentTo(preview.scene, this.state.timeOfDay, this.state.weather ?? 'sunny');
+        return { scene: preview.scene, update: (dt) => preview.update(dt) };
+      },
+      ambience: (dt, zone) => sfx.updateAmbience(dt, this.state.timeOfDay,
+        this.state.weather ?? 'sunny', false, false, 'grass', 1, 1, zone),
+      onDone: done,
+    });
+    this.villageCinematic.start();
   }
 
   private getKosAttractivenessDelayFactor(): number {
@@ -6483,6 +6535,7 @@ class JuraganKosGame {
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.clearVillageCinematic();
     if (this.dayPhaseFrameToken) cancelAnimationFrame(this.dayPhaseFrameToken);
     this.dayPhaseFrameToken = 0;
     if (this.autosaveDotTimer !== null) {
@@ -6557,6 +6610,10 @@ class JuraganKosGame {
     this.timer.update(now);
     const frameSeconds = this.timer.getDelta();
     const dt = Math.min(frameSeconds, 0.05);
+    if (this.villageCinematic) {
+      this.villageCinematic.update(frameSeconds);
+      return;
+    }
     if (this.started && !this.modalOpen && !this.photoModeActive && !document.hidden) recordRunActivity(this.state, frameSeconds);
     // Perangkat kewalahan (mis. tablet Android kelas menengah)? Kalau frame benar-benar
     // lambat sementara pemain bergerak, turunkan preset grafis otomatis SEKALI per sesi

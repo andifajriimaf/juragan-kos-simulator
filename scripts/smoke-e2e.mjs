@@ -536,6 +536,8 @@ async function run() {
     let clickedStartWalk = false;
     let enteredGame = false;
     let lastIntroSnapshot = null;
+    const villageLocations = new Set();
+    const skipVillage = process.argv.includes('--skip-village');
     while (Date.now() < introDeadline) {
       const snapshot = await cdp.eval(`(() => {
         const vis = (id) => {
@@ -562,6 +564,10 @@ async function run() {
           startWalk: vis('btn-start-intro-walk'),
           skipCin: vis('btn-skip-intro-cin'),
           skipPrologue: vis('btn-skip-prologue'),
+          nameKos: vis('btn-confirm-intro-kos'),
+          rpgChoice: Boolean(document.querySelector('#rpg-dialogue-choices .rpg-choice-btn') && vis('rpg-dialogue-choices')),
+          village: document.querySelector('.village-cinematic')?.dataset.location || '',
+          villageReady: document.querySelector('.village-cinematic')?.dataset.ready === 'true',
           skipGuide: vis('btn-onboarding-guide-skip'),
           closeDialogue: vis('rpg-dialogue-close'),
           hudTourSkip: vis('hud-tour-skip'),
@@ -586,7 +592,19 @@ async function run() {
         clickedStartWalk = true;
       } else if (snapshot.skipCin) {
         await press('btn-skip-intro-cin');
-      } else if (snapshot.skipPrologue) {
+      } else if (snapshot.village) {
+        if (snapshot.villageReady && !villageLocations.has(snapshot.village)) {
+          villageLocations.add(snapshot.village);
+          if (!snapshot.cutsceneLocked) throw new Error('HUD terbuka saat tur lingkungan');
+          console.log(`      ✓ Tur: ${snapshot.village}`);
+          if (skipVillage) await press('village-cinematic-skip');
+          else await press('village-cinematic-next');
+        }
+      } else if (snapshot.nameKos) {
+        await press('btn-confirm-intro-kos');
+      } else if (snapshot.rpgChoice && snapshot.cutsceneLocked) {
+        await cdp.eval("document.querySelector('#rpg-dialogue-choices .rpg-choice-btn')?.click()");
+      } else if (snapshot.skipPrologue && (skipVillage || villageLocations.size === 4)) {
         await press('btn-skip-prologue');
       } else if (snapshot.skipGuide) {
         await press('btn-onboarding-guide-skip');
@@ -604,6 +622,12 @@ async function run() {
       throw new Error(
         `Timeout menunggu masuk halaman Kos utama setelah alur intro Hari 1 (snapshot terakhir: ${JSON.stringify(lastIntroSnapshot)}).`
       );
+    }
+    if (villageLocations.size !== (skipVillage ? 1 : 4)) {
+      throw new Error('Tur lingkungan tidak lengkap: ' + [...villageLocations].join(', '));
+    }
+    if (await cdp.eval("Boolean(document.querySelector('.village-cinematic, .village-cinematic-shade'))")) {
+      throw new Error('Overlay tur belum dibersihkan.');
     }
     console.log('      ✓ Character Creator dan intro Hari 1 selesai; HUD tidak terkunci.');
     await sleep(800);
