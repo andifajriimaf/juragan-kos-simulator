@@ -1042,6 +1042,7 @@ export class KosWorld {
         }
         this.playerRig = char;
         this.playerRoot.add(char.group);
+        char.setSleepPose?.(this.playerSleepSit, this.playerSleepLie);
         char.setCarrying(this.playerCarryingProp);
         char.setFishingPose?.(this.playerFishingPose, this.playerFishingTension);
       })
@@ -1070,6 +1071,16 @@ export class KosWorld {
 
   public setPlayerSitting(sitting: boolean) {
     this.playerRig?.setSitting(sitting);
+  }
+
+  private playerSleepSit = 0;
+  private playerSleepLie = 0;
+
+  /** Pose tidur prosedural rig pemain (duduk di tepi kasur → telentang rileks). */
+  public setPlayerSleepPose(sitBlend: number, lieBlend: number) {
+    this.playerSleepSit = sitBlend;
+    this.playerSleepLie = lieBlend;
+    this.playerRig?.setSleepPose?.(sitBlend, lieBlend);
   }
 
   /** Returns all bench seats currently occupied or reserved by tenants (for preventing player overlap). */
@@ -5226,6 +5237,8 @@ export class KosWorld {
     this.construction.dispose(this.scene);
     this.renovationSpotFx.dispose(this.scene);
     disposeObject3D(this.scene);
+    this.kosanPlantScatter.dispose();
+    this.kosanPlantScatterMounts.length = 0;
     this.laundryRealismRefs = createEmptyLaundryRealismRefs();
     this.boxGeoCache.dispose();
     for (const m of this.matCache.values()) {

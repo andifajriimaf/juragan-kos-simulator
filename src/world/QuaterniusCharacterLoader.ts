@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { createGltfLoader } from './gltfLoader';
 import type { AnimatedFbxCharacter, QuaterniusCharOptions, RiggedGlbBundle } from './characters/types';
 import { attachContactShadow } from './characters/contactShadow';
@@ -8,6 +9,33 @@ export type { AnimatedFbxCharacter, CharacterGesture, FishingPose, QuaterniusCha
 export { attachContactShadow } from './characters/contactShadow';
 export { computeSkinnedBox3 } from './characters/modelUtils';
 export { quaterniusOptsFromPlayer } from './characters/playerOptions';
+
+function applyCozyOwnerLook(root: THREE.Object3D) {
+  // Harvest-Moon-like cozy warmth: softer, warmer, slightly brighter materials.
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    const next = mats.map((mat) => {
+      if (!mat || !(mat as THREE.MeshStandardMaterial).isMeshStandardMaterial) return mat;
+      const src = mat as THREE.MeshStandardMaterial;
+      // Clone to avoid mutating shared cached material.
+      const m = src.clone();
+      // Warm tint + gentle lift (texture stays main detail).
+      m.color.multiply(new THREE.Color(1.04, 1.01, 0.94));
+      m.emissive = new THREE.Color(0xffd7a8);
+      // Material GLB default emissiveIntensity-nya 1, jadi jangan pakai Math.max:
+      // angka 1 menang dan glow hangat menutupi seluruh tekstur (karakter jadi pucat).
+      // 0.04 cukup untuk lift hangat tipis tanpa memudarkan hitam rambut/baju.
+      m.emissiveIntensity = 0.04;
+      m.roughness = Math.min(1, Math.max(0.72, (m.roughness ?? 0.8) * 0.95));
+      m.metalness = Math.min(0.08, m.metalness ?? 0);
+      m.needsUpdate = true;
+      return m;
+    });
+    mesh.material = Array.isArray(mesh.material) ? next : next[0];
+  });
+}
 
 /** Loads and caches character GLBs (max 2 in flight) and builds animated characters from them. */
 class QuaterniusCharacterManager {
@@ -106,8 +134,10 @@ class QuaterniusCharacterManager {
       const pakRwBundle = await this.loadPakRw();
       ch = createRiggedGlbNpc(pakRwBundle, 1.68, pixarSitPose);
     } else if (opts.isBapakKos) {
-      const priaBundle = await this.loadRiggedGlb('./models/characters/pemilik-pria.glb');
-      ch = createRiggedGlbNpc(priaBundle, 1.68, pixarSitPose);
+      const priaBundle = await this.loadRiggedGlb('./models/characters/pemilik-pria.glb?v=2');
+      // Slightly shorter + warm material pass for a cozier Harvest-Moon-like vibe.
+      ch = createRiggedGlbNpc(priaBundle, 1.6, pixarSitPose);
+      applyCozyOwnerLook(ch.group);
     } else if (opts.isIbuKos) {
       const ibuBundle = await this.loadRiggedGlb('./models/characters/pemilik-wanita.glb');
       ch = createRiggedGlbNpc(ibuBundle, 1.62, pixarSitPose);

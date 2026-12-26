@@ -85,11 +85,9 @@ import {
   bulkMaintainRoomsAction,
   fixRoomLampAction,
   installFurnitureStockAction,
-  openFurnitureLayoutModal,
   repairRoomFurnitureAction,
   setRoomsMarkupAction,
   type RoomsActionHost,
-  type RoomsModalHost,
 } from '../modals/roomsModal.ts';
 
 type Tenant = NonNullable<RoomState['tenant']>;
@@ -119,6 +117,8 @@ export interface PhoneCallbacksHost {
   renderPhone(): void;
   openPhone(tab: 'home' | 'wa' | 'calendar' | 'tugas' | 'peta' | 'billing' | 'bank' | 'shop' | 'renovasi' | 'staf' | 'rival'): void;
   openRoomsModal(roomId?: number): void;
+  /** Buka modal Tata Furnitur kamar dari aplikasi Kamar Kos di layar HP. */
+  openRoomsLayoutModal(roomIdx: number): void;
   fastTravelTo?(targetId: FastTravelTargetId): void;
   /** Masuk ke Rumah Juragan (Kamar Pemilik) dari pin Peta Kos. */
   enterOwnerRoom?(): void;
@@ -345,7 +345,7 @@ function phoneRoomsCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
     onRoomsInstall: (roomIdx, ft) => installFurnitureStockAction(actionHost, roomIdx, ft),
     onRoomsRepair: (roomIdx, ft) => repairRoomFurnitureAction(actionHost, roomIdx, ft),
     onRoomsFixLamp: (roomIdx) => fixRoomLampAction(actionHost, roomIdx),
-    onRoomsLayout: (roomIdx) => openFurnitureLayoutModal(host as unknown as RoomsModalHost, roomIdx),
+    onRoomsLayout: (roomIdx) => host.openRoomsLayoutModal(roomIdx),
     onRoomsBulkMaintain: () => bulkMaintainRoomsAction(actionHost),
     onRoomsBulkInstall: () => bulkInstallRoomStockAction(actionHost),
   };

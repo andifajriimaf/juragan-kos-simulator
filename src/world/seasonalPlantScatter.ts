@@ -1,7 +1,7 @@
 ﻿import * as THREE from 'three';
 import { createGltfLoader } from './gltfLoader';
 import { spawnNaturePlant, type NaturePlantMount } from './seasonalPlantLoader';
-import { getNaturePackEntry, type PlantSeason } from './seasonalPlantManifest';
+import type { PlantSeason } from './seasonalPlantManifest';
 
 export type ScatterZoneId = 'kosan' | 'danau' | 'pasar';
 
@@ -98,8 +98,6 @@ export const SCATTER_ZONES: readonly ScatterZone[] = [
   { id: 'pasar', slots: PASAR_SLOTS },
 ];
 
-const FOLIAGE_CATEGORIES = new Set(['tree', 'bush', 'grass', 'flower', 'plant']);
-
 export class SeasonalPlantScatter {
   private readonly group = new THREE.Group();
   private readonly mounts: NaturePlantMount[] = [];
@@ -165,11 +163,6 @@ export class SeasonalPlantScatter {
       });
       return hasFoliage;
     });
-  }
-
-  /** Mount by id category (more precise when ids known). */
-  getMountsForTreeSystem(): readonly NaturePlantMount[] {
-    return this.getFoliageMounts();
   }
 
   clear(): void {

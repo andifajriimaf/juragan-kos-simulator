@@ -1263,5 +1263,6 @@ export class LeftLotZone {
     // Geometri pohon, rumput dan lampu hanya dibagi dalam zona ini.
     // disposeObject3D mendeduplikasi per scene saat zona dibuang.
     disposeObject3D(this.scene);
+    this.plantScatter.dispose();
   }
 }

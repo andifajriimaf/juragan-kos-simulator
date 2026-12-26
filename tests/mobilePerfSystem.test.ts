@@ -87,6 +87,41 @@ test('mobilePerfSystem men-throttle culling interior kamar di iOS (tiap 3 frame)
   assert.equal(bedGroup.visible, true);
 });
 
+test('mobilePerfSystem menghormati interiorCulled (pintu tertutup) dan tidak menghidupkan furnitur lagi', () => {
+  const { room, bedGroup } = makeRoomStub(0, 0, 0, 0);
+  room.interiorCulled = true;
+  bedGroup.visible = false;
+  const host: MobilePerfHost = {
+    buDewiRig: null,
+    animFrameParity: 0,
+    isMobileGpu: true,
+    isAndroidGpu: true,
+    mobileCullFrame: 0,
+    rooms: [room],
+    mobileRoomLight: null,
+    mobileBathLight: null,
+  };
+
+  // Beberapa siklus cull (Android tiap 4 frame) di dekat kamar: furnitur tetap tersembunyi.
+  for (let f = 0; f < 9; f++) {
+    updateMobilePerfState(host, 1 / 60, new THREE.Vector3(0, 0, -5));
+  }
+  assert.equal(bedGroup.visible, false);
+
+  // Pintu dibuka (interiorCulled=false) & pemain dekat -> furnitur tampil lagi.
+  room.interiorCulled = false;
+  for (let f = 0; f < 9; f++) {
+    updateMobilePerfState(host, 1 / 60, new THREE.Vector3(0, 0, -5));
+  }
+  assert.equal(bedGroup.visible, true);
+
+  // Pemain menjauh -> tetap di-cull oleh jarak.
+  for (let f = 0; f < 9; f++) {
+    updateMobilePerfState(host, 1 / 60, new THREE.Vector3(40, 0, 10));
+  }
+  assert.equal(bedGroup.visible, false);
+});
+
 test('weatherSkySystem menjaga porchLights dan streetLight tetap visible=true saat siang maupun malam', () => {
   const porchLight = new THREE.PointLight(0xffb85c, 0, 20, 1);
   const streetLight = new THREE.PointLight(0xffcf77, 0, 24, 1);

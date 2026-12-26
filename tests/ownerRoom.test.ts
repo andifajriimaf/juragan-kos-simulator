@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
   EXTERIOR_OWNER_DOOR_POS,
   OWNER_HOME_HOUSE,
+  OWNER_ROOM_BED_LOCAL,
   OWNER_ROOM_DESK_CHAIR,
   OWNER_ROOM_DESK_STAND,
   OWNER_ROOM_ENTRY,
@@ -10,6 +13,7 @@ import {
   OWNER_ROOM_ORIGIN_X,
   OWNER_ROOM_ORIGIN_Z,
   OWNER_ROOM_READ_SIT_DELAY_MS,
+  OWNER_ROOM_WAKE_SPOT,
   OWNER_ROOM_WALK_BOUNDS,
   isAtOwnerDeskChair,
   isInsideOwnerRoomBounds,
@@ -56,6 +60,41 @@ test('Rumah Juragan: batas interior, gerbang seberang jalan, & titik masuk/kelua
   assert.ok(OWNER_ROOM_EXTERIOR_SPAWN.z < EXTERIOR_OWNER_DOOR_POS.z);
   assert.ok(OWNER_ROOM_EXTERIOR_SPAWN.z > WALK_AREA.roadZ);
   assert.equal(isInsideOwnerRoomBounds(OWNER_ROOM_EXTERIOR_SPAWN.x, OWNER_ROOM_EXTERIOR_SPAWN.z), false);
+});
+
+test('Rumah Juragan: titik bangun tidur ada di samping kanan kasur, tetap di dalam kamar', () => {
+  const wake = OWNER_ROOM_WAKE_SPOT;
+  const b = OWNER_ROOM_WALK_BOUNDS;
+  assert.equal(isInsideOwnerRoomBounds(wake.x, wake.z), true);
+  assert.ok(wake.x > b.minX && wake.x < b.maxX);
+  assert.ok(wake.z > b.minZ && wake.z < b.maxZ);
+  assert.equal(wake.y, 0);
+  assert.equal(wake.facingYaw, 0, 'menghadap tengah kamar & pintu');
+
+  // Di samping kanan kasur (bukan di atas kasur), dengan jarak aman dari tepi kasur.
+  const localX = wake.x - OWNER_ROOM_ORIGIN_X;
+  const localZ = wake.z - OWNER_ROOM_ORIGIN_Z;
+  const bedRightEdgeX = OWNER_ROOM_BED_LOCAL.x + 0.64;
+  assert.ok(localX >= bedRightEdgeX + 0.3, 'cukup jauh dari tepi kasur untuk radius pemain');
+  assert.ok(localZ > OWNER_ROOM_BED_LOCAL.z - 1.08 && localZ < OWNER_ROOM_BED_LOCAL.z + 1.08);
+});
+
+test('Rumah Juragan: selesai tidur tetap di dalam kamar (bukan dilempar ke halaman kos)', () => {
+  const mainSrc = readFileSync(resolve('src/main.ts'), 'utf8');
+  const wakeIdx = mainSrc.indexOf('private wakeInOwnerRoomImmediate(): void');
+  assert.ok(wakeIdx > 0, 'helper bangun di kamar harus ada');
+  const wakeBody = mainSrc.slice(wakeIdx, mainSrc.indexOf('private exitOwnerRoomImmediate', wakeIdx));
+  assert.ok(wakeBody.includes('this.world.enterOwnerRoom()'));
+  assert.ok(wakeBody.includes('OWNER_ROOM_WAKE_SPOT'));
+  assert.ok(wakeBody.includes('OWNER_ROOM_WALK_BOUNDS'));
+  assert.ok(wakeBody.includes('this.controls.resetStandingAt('));
+
+  const finishWakeIdx = mainSrc.indexOf('const finishWake = () => {');
+  assert.ok(finishWakeIdx > 0);
+  const finishWakeBody = mainSrc.slice(finishWakeIdx, mainSrc.indexOf('if (fadeEl) {', finishWakeIdx));
+  assert.ok(finishWakeBody.includes('this.wakeInOwnerRoomImmediate()'));
+  assert.equal(finishWakeBody.includes('resetToYard'), false, 'tidak dipindah ke halaman kos');
+  assert.equal(finishWakeBody.includes('exitOwnerRoomImmediate'), false, 'tidak keluar dari Rumah Juragan');
 });
 
 test('Rumah Juragan: label interaksi ringkas (pintu, kasur, meja)', () => {

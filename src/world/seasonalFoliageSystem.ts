@@ -1,12 +1,11 @@
 import * as THREE from 'three';
-import { getSeasonForDay, getSeasonMeta, type SeasonId, type WeatherId } from '../game/core/seasons.ts';
-
-/** Tint jarum cemara (pine_boughs) yang sama untuk cemara kosan & cemara danau. */
-export function resolvePineNeedleTintHex(seasonId: SeasonId, isRain: boolean): number {
-  if (seasonId === 'winter') return 0xb7d4cc;
-  if (isRain) return 0xc2d8c2;
-  return 0xffffff;
-}
+import {
+  getSeasonForDay,
+  getSeasonMeta,
+  resolvePineNeedleTintHex,
+  type SeasonId,
+  type WeatherId,
+} from '../game/core/seasons.ts';
 
 export interface TreeMountRef {
   readonly group: THREE.Group;
