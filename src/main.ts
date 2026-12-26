@@ -2085,6 +2085,15 @@ class JuraganKosGame {
       this.triggerRenovationSpot('Pot Gantung Teras', 5.0, 2.5, -1.25, 0x34d399, 2.2);
       return;
     }
+    if (decorId === 'lampu_hias') {
+      // Lampu hias atap & teras: baru terpasang setelah dibeli, menyala saat senja/malam & hujan.
+      sfx.playCash();
+      this.syncAndSave();
+      this.phone.close();
+      this.toast('✨ Lampu hias atap & teras terpasang — menyala hangat saat senja & malam!');
+      this.triggerRenovationSpot('Lampu Hias Atap & Teras', 0.0, 3.05, -0.45, 0xffb85c, 2.4);
+      return;
+    }
     this.clampRating(item.ratingBonus);
     this.addCariKosReview(
       'Anak Kos',
