@@ -1526,7 +1526,7 @@ export class MarketZone {
     this.animPhase += safeDt;
 
     // Warga & pedagang pasar: animasi jalan/idle + mondar-mandir di trotoar.
-    this.villagers.update(safeDt);
+    this.villagers.update(safeDt, playerPos);
 
     // Umbul-umbul berkibar pelan tertiup angin (nol alokasi)
     for (let i = 0; i < this.pennantMeshes.length; i++) {
