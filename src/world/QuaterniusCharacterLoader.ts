@@ -10,6 +10,18 @@ export { attachContactShadow } from './characters/contactShadow';
 export { computeSkinnedBox3 } from './characters/modelUtils';
 export { quaterniusOptsFromPlayer } from './characters/playerOptions';
 
+// Cache model di service worker bersifat cache-first. Pertahankan URL logis di data penghuni.
+const COZY_FACE_V3_MODELS = new Set([
+  './models/characters/pemilik-wanita.glb',
+  './models/npcs/pak-rt-hendra.glb',
+  './models/npcs/sari.glb',
+  './models/smooth/juragan-somad.glb',
+]);
+
+function characterAssetUrl(url: string): string {
+  return COZY_FACE_V3_MODELS.has(url) ? `${url}?v=face-v3` : url;
+}
+
 function applyCozyOwnerLook(root: THREE.Object3D) {
   // Harvest-Moon-like cozy warmth: subtle, no cheek glow/orange overshoot.
   root.traverse((obj) => {
@@ -79,7 +91,7 @@ class QuaterniusCharacterManager {
       await this.acquireGlbSlot();
       try {
         const gltfLoader = createGltfLoader();
-        const gltf = await gltfLoader.loadAsync(url);
+        const gltf = await gltfLoader.loadAsync(characterAssetUrl(url));
         applyTextureFallbacks(gltf.scene);
         const bundle = { scene: gltf.scene, clips: gltf.animations ?? [] };
         this.customGlbCache.set(url, bundle);
@@ -108,7 +120,8 @@ class QuaterniusCharacterManager {
     if (this.pakRwCache) return this.pakRwCache;
     if (this.pakRwLoading) return this.pakRwLoading;
     const gltfLoader = createGltfLoader();
-    this.pakRwLoading = gltfLoader.loadAsync('./models/npcs/pak-rt-hendra.glb?v=3').then((gltf) => {
+    const url = characterAssetUrl('./models/npcs/pak-rt-hendra.glb');
+    this.pakRwLoading = gltfLoader.loadAsync(url).then((gltf) => {
       applyTextureFallbacks(gltf.scene);
       this.pakRwCache = { scene: gltf.scene, clips: gltf.animations ?? [] };
       return this.pakRwCache;
