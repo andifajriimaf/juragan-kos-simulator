@@ -13298,7 +13298,4 @@ body.reduce-motion .ui-state-loading .ui-state-icon { animation: none; }
   min-height: 38px; border: 1px solid #bcbd9d; border-radius: 8px;
   padding: 5px 14px; color: #fff9e9; background: #394b3b; font: inherit; cursor: pointer;
 }
-body.village-cinematic-active #btn-skip-prologue {
-  top: max(8px, env(safe-area-inset-top)); bottom: auto;
-}
 body.village-cinematic-active #hud-obj-arrow { display: none !important; }

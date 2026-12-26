@@ -563,7 +563,6 @@ async function run() {
           cutsceneLocked: document.body.classList.contains('cutscene-locked'),
           startWalk: vis('btn-start-intro-walk'),
           skipCin: vis('btn-skip-intro-cin'),
-          skipPrologue: vis('btn-skip-prologue'),
           nameKos: vis('btn-confirm-intro-kos'),
           rpgChoice: Boolean(document.querySelector('#rpg-dialogue-choices .rpg-choice-btn') && vis('rpg-dialogue-choices')),
           village: document.querySelector('.village-cinematic')?.dataset.location || '',
@@ -604,8 +603,6 @@ async function run() {
         await press('btn-confirm-intro-kos');
       } else if (snapshot.rpgChoice && snapshot.cutsceneLocked) {
         await cdp.eval("document.querySelector('#rpg-dialogue-choices .rpg-choice-btn')?.click()");
-      } else if (snapshot.skipPrologue && (skipVillage || villageLocations.size === 4)) {
-        await press('btn-skip-prologue');
       } else if (snapshot.skipGuide) {
         await press('btn-onboarding-guide-skip');
       } else if (snapshot.closeDialogue) {

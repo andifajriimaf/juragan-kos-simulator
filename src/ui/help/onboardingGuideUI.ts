@@ -1,7 +1,6 @@
 // Tampilan panduan onboarding lanjutan: kartu spotlight penghuni pertama,
-// modal penjelasan siklus sewa & utang, panduan fitur baru terbuka, serta
-// tombol "Lewati Prolog" di dialog pembuka. Logikanya ada di
-// `src/game/core/onboardingGuide.ts`; modul ini hanya merender & mengikat klik.
+// modal penjelasan siklus sewa & utang, serta panduan fitur baru terbuka.
+// Logikanya ada di `src/game/core/onboardingGuide.ts`; modul ini hanya merender & mengikat klik.
 
 import { sfx } from '../../audio/index.ts';
 import { escapeHtml } from '../html.ts';
@@ -160,34 +159,4 @@ export function showFeatureGuideModal(host: OnboardingGuideHost, def: FeatureGui
     else if (def.action === 'side_business') host.openSideBusinessModal();
     else host.openPhone('renovasi');
   });
-}
-
-const PROLOGUE_SKIP_ID = 'btn-skip-prologue';
-
-/** Tampilkan tombol "Lewati Prolog" selama rangkaian dialog pembuka Hari 1 berjalan. */
-export function showPrologueSkipButton(onSkip: () => void): void {
-  removePrologueSkipButton();
-  const btn = document.createElement('button');
-  btn.id = PROLOGUE_SKIP_ID;
-  btn.type = 'button';
-  btn.textContent = 'Lewati Prolog ⏭';
-  btn.style.cssText =
-    'position:fixed;right:16px;bottom:16px;z-index:470;padding:8px 14px;border-radius:999px;' +
-    'border:1px solid rgba(255,255,255,0.35);background:rgba(28,25,23,0.78);color:#fefce8;' +
-    'font-size:12.5px;font-weight:800;cursor:pointer;backdrop-filter:blur(4px);';
-  btn.addEventListener(
-    'click',
-    () => {
-      sfx.playClick();
-      removePrologueSkipButton();
-      onSkip();
-    },
-    { once: true }
-  );
-  document.body.appendChild(btn);
-}
-
-/** Hapus tombol "Lewati Prolog" (dipanggil saat prolog selesai, dilewati, atau HUD tour mulai). */
-export function removePrologueSkipButton(): void {
-  document.getElementById(PROLOGUE_SKIP_ID)?.remove();
 }

@@ -284,11 +284,9 @@ import {
   claimDay1CompletionReward,
 } from './game/core/onboardingGuide';
 import {
-  removePrologueSkipButton,
   renderFirstTenantGuideCard,
   showDebtGuideModal,
   showFeatureGuideModal,
-  showPrologueSkipButton,
   showRentCycleGuideModal,
   type OnboardingGuideHost,
 } from './ui/help/onboardingGuideUI';
@@ -5434,8 +5432,6 @@ class JuraganKosGame {
         },
       ],
     });
-    // Pemain bisa langsung lompat ke tutorial HUD tanpa menunggu seluruh dialog pembuka.
-    showPrologueSkipButton(() => this.skipPrologueFlow());
   }
 
   /** Lewati seluruh dialog pembuka Hari 1 → langsung mulai tur HUD. */
@@ -5451,7 +5447,6 @@ class JuraganKosGame {
     ensureStoryProgress(this.state).prologueSeen = true;
     this.pakRtIntroLocked = false;
     document.body.classList.remove('cutscene-locked');
-    removePrologueSkipButton();
     this.closeModal();
     this.controls.setEnabled(true);
     this.controls.syncCameraImmediate(this.state);
@@ -5801,7 +5796,6 @@ class JuraganKosGame {
         // ignore
       }
     }
-    removePrologueSkipButton();
     const steps = HUD_TOUR_STEPS;
 
     let idx = 0;
