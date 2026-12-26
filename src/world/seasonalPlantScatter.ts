@@ -39,25 +39,28 @@ function S(x: number, z: number, scale: number, seed: number, picks: ScatterSlot
   };
 }
 
+// Halaman kosan sengaja tanpa pilihan musim semi: SeasonalFoliageSystem memberi tint
+// sakura pink ke semua dedaunan di musim semi, sedangkan pohon/tanaman pink di halaman
+// kosan sudah dihapus. Musim lain (panas, gugur, salju) tetap memakai scatter.
 const KOSAN_SLOTS: readonly ScatterSlot[] = [
-  S(-6.2, 3.8, 0.85, 10, { spring: 'Bush_Common_Flowers', summer: 'Bush_Common', autumn: 'Mushroom_Common', winter: 'Rock_Medium_1' }),
-  S(-5.2, 4.6, 0.55, 11, { spring: 'Flower_3_Group', summer: 'Grass_Common_Tall', autumn: 'Petal_2', winter: 'Pebble_Round_2' }),
-  S(-4.1, 4.2, 0.45, 12, { spring: 'Clover_1', summer: 'Plant_1', autumn: 'Petal_4', winter: 'Pebble_Square_1' }),
-  S(-7.0, 2.2, 0.65, 13, { spring: 'Grass_Wispy_Tall', summer: 'Grass_Wispy_Short', autumn: 'Mushroom_Laetiporus', winter: 'Rock_Medium_2' }),
-  S(6.1, 3.9, 0.85, 20, { spring: 'Bush_Common_Flowers', summer: 'Bush_Common', autumn: 'Mushroom_Common', winter: 'Rock_Medium_3' }),
-  S(5.1, 4.7, 0.55, 21, { spring: 'Flower_4_Group', summer: 'Grass_Common_Tall', autumn: 'Petal_1', winter: 'Pebble_Round_3' }),
-  S(4.0, 4.1, 0.45, 22, { spring: 'Clover_2', summer: 'Plant_7', autumn: 'Petal_5', winter: 'Pebble_Square_2' }),
-  S(7.0, 2.3, 0.65, 23, { spring: 'Grass_Wispy_Short', summer: 'Grass_Common_Short', autumn: 'Mushroom_Common', winter: 'Rock_Medium_1' }),
-  S(-2.6, 5.0, 0.50, 30, { spring: 'Flower_3_Single', summer: 'Plant_1_Big', autumn: 'Petal_3', winter: 'Pebble_Round_4' }),
-  S(2.6, 5.0, 0.50, 31, { spring: 'Flower_4_Single', summer: 'Plant_7_Big', autumn: 'Petal_2', winter: 'Pebble_Round_5' }),
-  S(-8.2, -1.5, 0.80, 40, { spring: 'Bush_Common', summer: 'Bush_Common', autumn: 'DeadTree_3', winter: 'DeadTree_3' }),
-  S(-8.8, 1.0, 0.60, 41, { spring: 'Fern_1', summer: 'Grass_Wispy_Tall', autumn: 'Mushroom_Laetiporus', winter: 'Rock_Medium_2' }),
-  S(-8.5, -4.0, 0.55, 42, { spring: 'Plant_1', summer: 'Plant_1_Big', autumn: 'Petal_1', winter: 'Pebble_Square_3' }),
-  S(8.2, -1.5, 0.80, 50, { spring: 'Bush_Common', summer: 'Bush_Common', autumn: 'DeadTree_4', winter: 'DeadTree_4' }),
-  S(8.8, 1.0, 0.60, 51, { spring: 'Fern_1', summer: 'Grass_Wispy_Tall', autumn: 'Mushroom_Common', winter: 'Rock_Medium_3' }),
-  S(8.5, -4.2, 0.55, 52, { spring: 'Plant_7', summer: 'Plant_7_Big', autumn: 'Petal_4', winter: 'Pebble_Square_4' }),
-  S(-7.0, -12.5, 0.70, 60, { spring: 'Bush_Common_Flowers', summer: 'Bush_Common', autumn: 'Rock_Medium_1', winter: 'Pine_5' }),
-  S(7.2, -12.8, 0.70, 61, { spring: 'Bush_Common_Flowers', summer: 'Bush_Common', autumn: 'Rock_Medium_2', winter: 'Pine_4' }),
+  S(-6.2, 3.8, 0.85, 10, { summer: 'Bush_Common', autumn: 'Mushroom_Common', winter: 'Rock_Medium_1' }),
+  S(-5.2, 4.6, 0.55, 11, { summer: 'Grass_Common_Tall', autumn: 'Petal_2', winter: 'Pebble_Round_2' }),
+  S(-4.1, 4.2, 0.45, 12, { summer: 'Plant_1', autumn: 'Petal_4', winter: 'Pebble_Square_1' }),
+  S(-7.0, 2.2, 0.65, 13, { summer: 'Grass_Wispy_Short', autumn: 'Mushroom_Laetiporus', winter: 'Rock_Medium_2' }),
+  S(6.1, 3.9, 0.85, 20, { summer: 'Bush_Common', autumn: 'Mushroom_Common', winter: 'Rock_Medium_3' }),
+  S(5.1, 4.7, 0.55, 21, { summer: 'Grass_Common_Tall', autumn: 'Petal_1', winter: 'Pebble_Round_3' }),
+  S(4.0, 4.1, 0.45, 22, { summer: 'Plant_7', autumn: 'Petal_5', winter: 'Pebble_Square_2' }),
+  S(7.0, 2.3, 0.65, 23, { summer: 'Grass_Common_Short', autumn: 'Mushroom_Common', winter: 'Rock_Medium_1' }),
+  S(-2.6, 5.0, 0.50, 30, { summer: 'Plant_1_Big', autumn: 'Petal_3', winter: 'Pebble_Round_4' }),
+  S(2.6, 5.0, 0.50, 31, { summer: 'Plant_7_Big', autumn: 'Petal_2', winter: 'Pebble_Round_5' }),
+  S(-8.2, -1.5, 0.80, 40, { summer: 'Bush_Common', autumn: 'DeadTree_3', winter: 'DeadTree_3' }),
+  S(-8.8, 1.0, 0.60, 41, { summer: 'Grass_Wispy_Tall', autumn: 'Mushroom_Laetiporus', winter: 'Rock_Medium_2' }),
+  S(-8.5, -4.0, 0.55, 42, { summer: 'Plant_1_Big', autumn: 'Petal_1', winter: 'Pebble_Square_3' }),
+  S(8.2, -1.5, 0.80, 50, { summer: 'Bush_Common', autumn: 'DeadTree_4', winter: 'DeadTree_4' }),
+  S(8.8, 1.0, 0.60, 51, { summer: 'Grass_Wispy_Tall', autumn: 'Mushroom_Common', winter: 'Rock_Medium_3' }),
+  S(8.5, -4.2, 0.55, 52, { summer: 'Plant_7_Big', autumn: 'Petal_4', winter: 'Pebble_Square_4' }),
+  S(-7.0, -12.5, 0.70, 60, { summer: 'Bush_Common', autumn: 'Rock_Medium_1', winter: 'Pine_5' }),
+  S(7.2, -12.8, 0.70, 61, { summer: 'Bush_Common', autumn: 'Rock_Medium_2', winter: 'Pine_4' }),
 ];
 
 const DANAU_SLOTS: readonly ScatterSlot[] = [
@@ -75,19 +78,21 @@ const DANAU_SLOTS: readonly ScatterSlot[] = [
   S(6.0, -8.0, 0.45, 121, { spring: 'Flower_3_Single', summer: 'Clover_1', autumn: 'Petal_3', winter: 'Pebble_Round_5' }),
 ];
 
+// Semua titik dipilih di luar trotoar pasar (trotoar utara z = 3,9..8,0 & selatan z = 14,5..18,1):
+// di rumput belakang ruko utara, sela ruko seberang, & samping ruko seberang.
 const PASAR_SLOTS: readonly ScatterSlot[] = [
-  S(-18.5, 14.5, 0.75, 200, { spring: 'Bush_Common_Flowers', summer: 'Bush_Common', autumn: 'Rock_Medium_1', winter: 'Pine_5' }),
-  S(-14.0, 15.5, 0.55, 201, { spring: 'Flower_3_Group', summer: 'Grass_Common_Tall', autumn: 'Petal_2', winter: 'Pebble_Round_2' }),
-  S(-9.5, 15.0, 0.60, 202, { spring: 'Grass_Wispy_Tall', summer: 'Plant_1_Big', autumn: 'Mushroom_Common', winter: 'Rock_Medium_2' }),
-  S(9.5, 15.0, 0.60, 203, { spring: 'Grass_Wispy_Tall', summer: 'Plant_7_Big', autumn: 'Mushroom_Common', winter: 'Rock_Medium_3' }),
-  S(14.0, 15.5, 0.55, 204, { spring: 'Flower_4_Group', summer: 'Grass_Common_Tall', autumn: 'Petal_4', winter: 'Pebble_Round_3' }),
-  S(18.5, 14.5, 0.75, 205, { spring: 'Bush_Common_Flowers', summer: 'Bush_Common', autumn: 'Rock_Medium_2', winter: 'Pine_4' }),
+  S(-21.4, 20.4, 0.75, 200, { spring: 'Bush_Common_Flowers', summer: 'Bush_Common', autumn: 'Rock_Medium_1', winter: 'Pine_5' }),
+  S(-17.3, 21.6, 0.55, 201, { spring: 'Flower_3_Group', summer: 'Grass_Common_Tall', autumn: 'Petal_2', winter: 'Pebble_Round_2' }),
+  S(-6.5, 19.1, 0.60, 202, { spring: 'Grass_Wispy_Tall', summer: 'Plant_1_Big', autumn: 'Mushroom_Common', winter: 'Rock_Medium_2' }),
+  S(6.5, 19.1, 0.60, 203, { spring: 'Grass_Wispy_Tall', summer: 'Plant_7_Big', autumn: 'Mushroom_Common', winter: 'Rock_Medium_3' }),
+  S(17.3, 21.6, 0.55, 204, { spring: 'Flower_4_Group', summer: 'Grass_Common_Tall', autumn: 'Petal_4', winter: 'Pebble_Round_3' }),
+  S(21.4, 20.4, 0.75, 205, { spring: 'Bush_Common_Flowers', summer: 'Bush_Common', autumn: 'Rock_Medium_2', winter: 'Pine_4' }),
   S(-19.5, -2.5, 0.70, 210, { spring: 'Bush_Common', summer: 'Bush_Common', autumn: 'DeadTree_1', winter: 'DeadTree_1' }),
   S(19.5, -2.5, 0.70, 211, { spring: 'Bush_Common', summer: 'Bush_Common', autumn: 'DeadTree_5', winter: 'DeadTree_5' }),
-  S(-18.0, 4.0, 0.50, 212, { spring: 'Clover_1', summer: 'Grass_Common_Short', autumn: 'Petal_1', winter: 'Pebble_Square_2' }),
-  S(18.0, 4.0, 0.50, 213, { spring: 'Clover_2', summer: 'Grass_Common_Short', autumn: 'Petal_5', winter: 'Pebble_Square_3' }),
-  S(-6.0, 16.0, 0.45, 214, { spring: 'Flower_3_Single', summer: 'Clover_2', autumn: 'Petal_3', winter: 'Pebble_Round_1' }),
-  S(6.0, 16.0, 0.45, 215, { spring: 'Flower_4_Single', summer: 'Clover_1', autumn: 'Petal_2', winter: 'Pebble_Round_4' }),
+  S(-15.8, -3.2, 0.50, 212, { spring: 'Clover_1', summer: 'Grass_Common_Short', autumn: 'Petal_1', winter: 'Pebble_Square_2' }),
+  S(15.8, -3.2, 0.50, 213, { spring: 'Clover_2', summer: 'Grass_Common_Short', autumn: 'Petal_5', winter: 'Pebble_Square_3' }),
+  S(-5.4, -3.0, 0.45, 214, { spring: 'Flower_3_Single', summer: 'Clover_2', autumn: 'Petal_3', winter: 'Pebble_Round_1' }),
+  S(5.2, -3.0, 0.45, 215, { spring: 'Flower_4_Single', summer: 'Clover_1', autumn: 'Petal_2', winter: 'Pebble_Round_4' }),
 ];
 
 export const SCATTER_ZONES: readonly ScatterZone[] = [
