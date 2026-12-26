@@ -7,7 +7,7 @@
 import type * as THREE from 'three';
 import type { AABB } from '../KosWorld.ts';
 import { buildRealisticCar, type VehicleFactoryHost } from '../vehicleFactory.ts';
-import { upgradeGroupWithCarGlb } from '../streetLifeBuilder.ts';
+import { mountCozyVehicle } from '../cozyVehicles.ts';
 import { makeOmelanSprite as createOmelanSprite } from '../signTextures.ts';
 import {
   MARKET_TRAFFIC_PROFILE,
@@ -34,13 +34,13 @@ interface MarketVehicleSpec {
   speed: number;
   color: number;
   isMpv: boolean;
-  glb: string;
+  model: 'mpv' | 'van';
 }
 
 const MARKET_VEHICLE_SPECS: readonly MarketVehicleSpec[] = [
   // Lajur kiri (arah +X di sisi utara) & lajur kanan (arah -X di sisi selatan), senada jalan KosKita
-  { x: -18, z: 9.65, dir: 1, speed: 5.0, color: 0xdc2626, isMpv: false, glb: './models/vehicles/audi_rs_q8.glb' },
-  { x: 20, z: 12.85, dir: -1, speed: 5.0, color: 0x1d4ed8, isMpv: true, glb: './models/vehicles/jeep_compass.glb' },
+  { x: -18, z: 9.65, dir: 1, speed: 5.0, color: 0x41988e, isMpv: true, model: 'mpv' },
+  { x: 20, z: 12.85, dir: -1, speed: 5.0, color: 0x72bfaf, isMpv: true, model: 'van' },
 ];
 
 interface MarketTrafficVehicle extends TrafficVehicleEntity {
@@ -103,7 +103,7 @@ export class MarketTraffic {
       };
       this.vehicles.push(v);
       this.host.colliders.push(collider);
-      void upgradeGroupWithCarGlb(built.group, sp.glb, sp.color, this.host.vehicleHost.isMobileGpu)
+      void mountCozyVehicle(built.group, sp.model, this.host.vehicleHost.isMobileGpu)
         .then((wheels) => {
           if (wheels.length > 0) v.wheels = wheels;
         })
