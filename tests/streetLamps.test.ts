@@ -137,9 +137,9 @@ test('piringan pendar tanah menutup aspal depan kos & ikut nyala malam lewat mat
   const totalPoles = KOS_SIDE_LAMP_XS.length + ACROSS_LAMP_XS.length;
   assert.equal(pools.count, totalPoles + host.lights.length, 'tiap bola lampu & tiap titik cahaya punya piringan');
 
-  // Piringan aspal pas di antara kanstin (7.84..14.60); piringan trotoar pas di trotoar (y = 0.12).
-  const KOS_SIDEWALK_Z_CENTER = 6.84;
-  const ACROSS_SIDEWALK_Z_CENTER = 16.53;
+  // Piringan aspal pas di antara kanstin (9.695..16.455); piringan trotoar pas di trotoar (y = 0.12).
+  const KOS_SIDEWALK_Z_CENTER = 7.825;
+  const ACROSS_SIDEWALK_Z_CENTER = 18.325;
   const matrix = new THREE.Matrix4();
   const pos = new THREE.Vector3();
   const scale = new THREE.Vector3();
@@ -154,7 +154,7 @@ test('piringan pendar tanah menutup aspal depan kos & ikut nyala malam lewat mat
       roadPools++;
       widest = Math.max(widest, scale.x);
       assert.ok(pos.y < 0.06, 'piringan aspal menempel jalan');
-      assert.ok(pos.z - scale.z > 7.84 && pos.z + scale.z < 14.6, 'piringan aspal tidak menabrak kanstin');
+      assert.ok(pos.z - scale.z > 9.695 && pos.z + scale.z < 16.455, 'piringan aspal tidak menabrak kanstin');
     } else {
       sidewalkPools++;
       assert.ok(pos.y > 0.12 && pos.y < 0.14, 'piringan menempel permukaan trotoar (y = 0.12)');

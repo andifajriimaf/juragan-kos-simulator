@@ -1,3 +1,4 @@
+import { SIDEWALK_WIDTH, NEAR_CURB_Z, ROAD_CENTER_Z, FAR_CURB_Z, NEAR_WALK_Z, FAR_WALK_Z, southZ } from '../game/core/streetLayout.ts';
 import * as THREE from 'three';
 import { buildNeighborGrove, buildNeighborPorch, buildNeighborRoof, type HomeStyle } from './cozyPorches';
 import type { AABB } from './KosWorld';
@@ -89,12 +90,12 @@ export function buildEnvironmentWorld(host: EnvironmentBuilderHost): void {
   buildStreetBarriersAndPortal(host);
   buildLahanUsahaAlley(host);
   buildExpansionLots(host);
-  // Neighboring realistic Indonesian houses across the street (z=22.9)
+  // Neighboring realistic Indonesian houses across the street
   const roofTex = makeRoofTexture(5, 2);
   const houseConfigs: NeighborHouse[] = [
-    { style: 'peach', x: -13, z: 22.9, w: 7.0, h: 3.5, d: 5.2, wall: 0xffdcc6, roof: 0xc28a7e, faceRoad: true },
-    { style: 'juragan', x: -1.5, z: 22.9, w: 6.6, h: 3.4, d: 5.0, wall: 0xfff7da, roof: 0xf3cdad, faceRoad: true },
-    { style: 'sage', x: 11, z: 22.9, w: 6.8, h: 3.4, d: 5.2, wall: 0xbadedd, roof: 0xbe9388, faceRoad: true },
+    { style: 'peach', x: -13, z: southZ(22.9), w: 7.0, h: 3.5, d: 5.2, wall: 0xffdcc6, roof: 0xc28a7e, faceRoad: true },
+    { style: 'juragan', x: -1.5, z: southZ(22.9), w: 6.6, h: 3.4, d: 5.0, wall: 0xfff7da, roof: 0xf3cdad, faceRoad: true },
+    { style: 'sage', x: 11, z: southZ(22.9), w: 6.8, h: 3.4, d: 5.2, wall: 0xbadedd, roof: 0xbe9388, faceRoad: true },
   ];
   buildNeighborHouses(host, houseConfigs, roofTex, neighborSnowCaps, neighborRunoff);
   host.neighborRoofSnowCaps = { caps: neighborSnowCaps, lastVisible: false };
@@ -238,7 +239,7 @@ function buildRoadAndSidewalks(host: EnvironmentBuilderHost): void {
     host.roadMat
   );
   road.rotation.x = -Math.PI / 2;
-  road.position.set(0, 0.014, 11.2);
+  road.position.set(0, 0.014, ROAD_CENTER_Z);
   road.receiveShadow = true;
   host.scene.add(road);
 
@@ -256,13 +257,13 @@ function buildRoadAndSidewalks(host: EnvironmentBuilderHost): void {
     if (Math.abs(x) < 3.5) continue;
     const stripe = new THREE.Mesh(centerStripeGeo, stripeMat);
     stripe.rotation.x = -Math.PI / 2;
-    stripe.position.set(x, 0.032, 11.2);
+    stripe.position.set(x, 0.032, ROAD_CENTER_Z);
     stripe.receiveShadow = true;
     host.scene.add(stripe);
   }
   // Zebra cross bars
   const zebraBarGeo = new THREE.PlaneGeometry(2.8, 0.46);
-  for (let z = 8.2; z <= 14.3; z += 1.0) {
+  for (let z = NEAR_CURB_Z + 0.5; z < FAR_CURB_Z; z += 1.0) {
     const zbar = new THREE.Mesh(zebraBarGeo, stripeMat);
     zbar.rotation.x = -Math.PI / 2;
     zbar.position.set(0, 0.034, z);
@@ -270,17 +271,17 @@ function buildRoadAndSidewalks(host: EnvironmentBuilderHost): void {
     host.scene.add(zbar);
   }
 
-  // Wide warm textured concrete-tile sidewalks on Kos side (z = 6.08..7.72) AND across the street (z = 14.72..18.22)
-  const kosSidewalkMat = host.mat(0xffffff, 0.86, makeWarmFloorTexture('#e3c7ae', '#d9bb9f', '#bfa287', 44, 1));
-  const oppSidewalkMat = host.mat(0xffffff, 0.86, makeWarmFloorTexture('#e3c7ae', '#d9bb9f', '#bfa287', 44, 2));
-  host.addBox(160, 0.12, 1.65, 0, 0.06, 6.9, kosSidewalkMat, host.scene, false, true);
-  host.addBox(160, 0.12, 3.5, 0, 0.06, 16.47, oppSidewalkMat, host.scene, false, true);
+  // Both sidewalks share the same tile scale, texture and material.
+  const sidewalkMat = host.mat(0xffffff, 0.86, makeWarmFloorTexture('#e3c7ae', '#d9bb9f', '#bfa287', 44, 2));
+  for (const z of [NEAR_WALK_Z, FAR_WALK_Z]) {
+    host.addBox(160, 0.12, SIDEWALK_WIDTH, 0, 0.06, z, sidewalkMat, host.scene, false, true);
+  }
 
   // Stormwater iron drainage grates (besi selokan) flush along both curbs — instanced (32 meshes -> 2 draw calls)
   const grateFrameMat = host.mat(0x334155, 0.6);
   const grateSlotMat = host.mat(0x0f172a, 0.9);
   const grateXs = [-15, -9.8, -6.5, -2.6, 2.6, 6.5, 11.5, 16];
-  const grateZs = [8.02, 14.42];
+  const grateZs = [NEAR_CURB_Z + 0.3, FAR_CURB_Z - 0.3];
   const roadDummy = new THREE.Object3D();
   const grateFrameInst = new THREE.InstancedMesh(
     new THREE.BoxGeometry(0.76, 0.02, 0.34),
@@ -341,7 +342,7 @@ function buildRoadAndSidewalks(host: EnvironmentBuilderHost): void {
   for (let i = -46; i <= 46; i++) {
     const isBlack = i % 2 === 0;
     const target = isBlack ? curbBlackInst : curbWhiteInst;
-    for (const cz of [7.72, 14.72]) {
+    for (const cz of [NEAR_CURB_Z, FAR_CURB_Z]) {
       roadDummy.position.set(i * 0.96, 0.09, cz);
       roadDummy.updateMatrix();
       target.setMatrixAt(isBlack ? bIdx++ : wIdx++, roadDummy.matrix);
@@ -385,8 +386,8 @@ function buildLeftStreetBarrier(host: EnvironmentBuilderHost): void {
 
   // Palang solid menutup trotoar & seberang jalan di ujung kiri (lalu lintas lewat di bawahnya).
   for (const [z1, z2] of [
-    [4.85, 7.65],
-    [14.85, 17.6],
+    [4.85, southZ(7.65)],
+    [southZ(14.85), southZ(17.6)],
   ] as const) {
     const len = z2 - z1;
     const cz = (z1 + z2) / 2;
@@ -400,11 +401,11 @@ function buildLeftStreetBarrier(host: EnvironmentBuilderHost): void {
   }
 
   // Tiang & balok melintang jalan.
-  host.addBox(0.24, 3.6, 0.24, 0, 1.8, 7.75, barrierPostMat, bg, false, false);
-  host.addBox(0.24, 3.6, 0.24, 0, 1.8, 14.68, barrierPostMat, bg, false, false);
-  host.colliders.push({ minX: bx - 0.16, maxX: bx + 0.16, minZ: 7.59, maxZ: 7.91, floor: 1 });
-  host.colliders.push({ minX: bx - 0.16, maxX: bx + 0.16, minZ: 14.52, maxZ: 14.84, floor: 1 });
-  host.addBox(0.22, 0.24, 7.2, 0, 3.55, 11.22, barrierStripeMat, bg, false, false);
+  host.addBox(0.24, 3.6, 0.24, 0, 1.8, southZ(7.75), barrierPostMat, bg, false, false);
+  host.addBox(0.24, 3.6, 0.24, 0, 1.8, southZ(14.68), barrierPostMat, bg, false, false);
+  host.colliders.push({ minX: bx - 0.16, maxX: bx + 0.16, minZ: southZ(7.59), maxZ: southZ(7.91), floor: 1 });
+  host.colliders.push({ minX: bx - 0.16, maxX: bx + 0.16, minZ: southZ(14.52), maxZ: southZ(14.84), floor: 1 });
+  host.addBox(0.22, 0.24, 7.2, 0, 3.55, ROAD_CENTER_Z, barrierStripeMat, bg, false, false);
 
   // Papan & trigger "Map Belum Dibuka" di ujung jalan kiri.
   host.addBox(0.12, 0.68, 1.85, 0.18, 2.35, 6.25, lockedSignMat, bg, false, false);
@@ -584,9 +585,9 @@ function buildExpansionLots(host: EnvironmentBuilderHost): void {
     { cx: -28.0, cz: -1.14, w: 10.0, d: 14.32, signX: -28.0, signZ: 5.15, rotY: 0.12, faceNegZ: false },
     { cx: -17.0, cz: -1.14, w: 10.0, d: 14.32, signX: -17.0, signZ: 5.15, rotY: 0.12, faceNegZ: false },
     { cx: 28.4, cz: -1.14, w: 10.6, d: 14.32, signX: 28.4, signZ: 5.15, rotY: -0.12, faceNegZ: false },
-    // Across-the-street far-left & far-right expansion lots (flush to across-street sidewalk z=18.28, facing road -Z)
-    { cx: -25.4, cz: 24.28, w: 12.6, d: 12.0, signX: -25.4, signZ: 19.15, rotY: Math.PI - 0.12, faceNegZ: true },
-    { cx: 26.2, cz: 24.28, w: 13.6, d: 12.0, signX: 26.2, signZ: 19.15, rotY: Math.PI + 0.12, faceNegZ: true },
+    // Across-the-street far-left & far-right expansion lots (flush to across-street sidewalk, facing road -Z)
+    { cx: -25.4, cz: southZ(24.28), w: 12.6, d: 12.0, signX: -25.4, signZ: southZ(19.15), rotY: Math.PI - 0.12, faceNegZ: true },
+    { cx: 26.2, cz: southZ(24.28), w: 13.6, d: 12.0, signX: 26.2, signZ: southZ(19.15), rotY: Math.PI + 0.12, faceNegZ: true },
   ]) {
     futureLotIdx += 1;
     const lotGroup = new THREE.Group();
@@ -746,7 +747,7 @@ function buildPerimeterTreesAndLamp(host: EnvironmentBuilderHost): void {
     [-22.2, 2.6], [-22.5, -7.8], [-15.0, -14.8],
     [35.6, 2.6], [35.8, -7.8], [28.4, -14.8],
     [-5.5, -16.2], [2.0, -16.5], [14.5, -17.2],
-    [-7.0, 19.3], [19.2, 21.8],
+    [-7.0, southZ(19.3)], [19.2, southZ(21.8)],
   ];
   for (const [tx, tz] of treeCoords) {
     host.addFluffyTree(tx, tz, 0.95 + Math.random() * 0.35);

@@ -1,3 +1,4 @@
+import { NEAR_CURB_Z, southZ } from '../game/core/streetLayout.ts';
 import * as THREE from 'three';
 import { makePuddleTexture } from './stylized.ts';
 import { disposeObject3D } from './disposeObject.ts';
@@ -53,11 +54,11 @@ export class RainWetness {
       depthWrite: false,
     });
     const puddleSpecs: [number, number, number, number, number][] = [
-      [-11.5, 8.25, 3.4, 1.75, 0.12],
-      [-4.2, 11.85, 3.8, 1.85, -0.18],
-      [3.8, 8.2, 3.5, 1.7, 0.25],
-      [10.5, 11.7, 4.0, 1.95, -0.09],
-      [18.2, 8.35, 3.4, 1.75, 0.3],
+      [-11.5, NEAR_CURB_Z + 1.15, 3.4, 1.75, 0.12],
+      [-4.2, southZ(11.85), 3.8, 1.85, -0.18],
+      [3.8, NEAR_CURB_Z + 1.15, 3.5, 1.7, 0.25],
+      [10.5, southZ(11.7), 4.0, 1.95, -0.09],
+      [18.2, NEAR_CURB_Z + 1.15, 3.4, 1.75, 0.3],
       [-2.1, 3.85, 1.15, 0.8, 0.42],
       [4.4, 3.15, 1.25, 0.85, -0.35],
     ];

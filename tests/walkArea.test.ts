@@ -126,11 +126,11 @@ test('jalur trotoar depan menjaga NPC di luar pagar lahan & tembok halaman', () 
   // Terdorong ke utara mendekati pagar lahan (z=6.02) -> ditahan di batas utara jalur aman.
   assert.equal(clampFrontSidewalkZ(-15, 6.02), FRONT_SIDEWALK_LANE.minZ);
   // Terdorong ke selatan mendekati kanstin jalan -> ditahan di batas selatan jalur aman.
-  assert.equal(clampFrontSidewalkZ(-15, 7.55), FRONT_SIDEWALK_LANE.maxZ);
+  assert.equal(clampFrontSidewalkZ(-15, 9.4), FRONT_SIDEWALK_LANE.maxZ);
   // Celah gerbang depan tetap bebas untuk masuk/keluar halaman.
   assert.equal(clampFrontSidewalkZ(0.4, 6.3), 6.3);
   assert.equal(clampFrontSidewalkZ(1.5, 4.9), 4.9);
-  // Di dalam halaman (z < 6) & di jalan aspal (z > 7.8) tidak diubah.
+  // Di dalam halaman (z < 6) & di jalan aspal (z > 9.575) tidak diubah.
   assert.equal(clampFrontSidewalkZ(-3, 5.2), 5.2);
-  assert.equal(clampFrontSidewalkZ(-15, 8.4), 8.4);
+  assert.equal(clampFrontSidewalkZ(-15, 10.25), 10.25);
 });

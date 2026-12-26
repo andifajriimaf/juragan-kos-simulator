@@ -216,8 +216,9 @@ export function buildNeighborPorch(g: THREE.Group, w: number, f: number, style: 
 export function buildNeighborGrove(scene: THREE.Scene, houseZ: number) {
   const t = new TrimBatch();
   for (let i = 0; i < 21; i++) {
+    // Mundurkan pepohonan di tepi agar tidak memasuki dua kavling ekspansi.
     const x = -26 + i * 2.62,
-      z = houseZ + 9.65 + Math.sin(i * 2.7) * 2.6,
+      z = houseZ + 9.65 + Math.sin(i * 2.7) * 2.6 + (Math.abs(x) > 14 ? 5 : 0),
       s = 1.04 + 0.39 * (1 + Math.sin(i * 5.2));
     t.add(0x795539, x, 1.42 * s, z, 0.36 * s, 2.84 * s, 0.36 * s);
     for (let k = 0; k < 9; k++) {

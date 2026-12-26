@@ -28,9 +28,9 @@ test('gapura arah Pasar di ujung kanan jalan Kos memakai gapura kampung beratap 
   assert.match(pasarGate, /const BOARD_HEIGHT = 0\.72;/);
   // Empat tiang (tepi trotoar kos, kanstin jalan, kanstin seberang, & tepi trotoar seberang) semuanya punya collider.
   assert.match(pasarGate, /const SIDEWALK_POST_Z = 4\.7;/);
-  assert.match(pasarGate, /const CURB_POST_Z = 7\.75;/);
-  assert.match(pasarGate, /const FAR_CURB_POST_Z = 14\.68;/);
-  assert.match(pasarGate, /const FAR_SIDEWALK_POST_Z = 18\.0;/);
+  assert.match(pasarGate, /const CURB_POST_Z = southZ\(7\.75\);/);
+  assert.match(pasarGate, /const FAR_CURB_POST_Z = southZ\(14\.68\);/);
+  assert.match(pasarGate, /const FAR_SIDEWALK_POST_Z = southZ\(18\.0\);/);
   assert.match(
     pasarGate,
     /for \(const postZ of \[SIDEWALK_POST_Z, CURB_POST_Z, FAR_CURB_POST_Z, FAR_SIDEWALK_POST_Z\]\)/
@@ -39,7 +39,7 @@ test('gapura arah Pasar di ujung kanan jalan Kos memakai gapura kampung beratap 
   assert.match(pasarGate, /host\.porchBulbMats\?\.push\(bulbMat\)/);
   // Portal masuk pasar selebar penuh mulut gapura (trotoar kos, jalan, & trotoar seberang).
   assert.match(pasarGate, /const PORTAL_TRIGGER_MIN_Z = 6\.15;/);
-  assert.match(pasarGate, /const PORTAL_TRIGGER_MAX_Z = 17\.9;/);
+  assert.match(pasarGate, /const PORTAL_TRIGGER_MAX_Z = WALK_LIMIT_Z;/);
   assert.match(pasarGate, /id: 'zone_portal_market'/);
   assert.match(pasarGate, /kind: 'zone_portal_market'/);
   assert.match(pasarGate, /label: '→ Masuk Pasar Kampung RT 04 \(Toko Bibit & Pancing\)'/);

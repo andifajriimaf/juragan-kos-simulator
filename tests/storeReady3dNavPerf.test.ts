@@ -166,7 +166,8 @@ test('auto-door: pintu Laundry tidak langsung terbuka ulang di titik keluar inte
 
 test('zebra cross: isPlayerOnZebraCross & kendaraan berhenti ramah saat pemain menyeberang', () => {
   assert.equal(isPlayerOnZebraCross(0, 11), true);
-  assert.equal(isPlayerOnZebraCross(1.8, 7.2), true);
+  assert.equal(isPlayerOnZebraCross(1.8, 7.2), false);
+  assert.equal(isPlayerOnZebraCross(1.8, 9.05), true);
   assert.equal(isPlayerOnZebraCross(5.0, 11), false);
   assert.equal(isPlayerOnZebraCross(0, 4.0), false);
 

@@ -1,3 +1,4 @@
+import { NEAR_CURB_Z, FAR_CURB_Z } from '../game/core/streetLayout.ts';
 export interface RoadTrafficVehicle {
   kind: 'car' | 'mpv' | 'bike';
   group: { visible: boolean; position: { x: number } };
@@ -49,7 +50,7 @@ export const MARKET_TRAFFIC_PROFILE: TrafficRoadProfile = {
 
 /** True bila posisi pemain berada di area penyeberangan zebra cross (termasuk tepi trotoar masuk). */
 export function isPlayerOnZebraCross(x: number, z: number): boolean {
-  return Math.abs(x) <= ZEBRA_CROSS_HALF_X && z >= 6.85 && z <= 15.35;
+  return Math.abs(x) <= ZEBRA_CROSS_HALF_X && z >= NEAR_CURB_Z - 0.87 && z <= FAR_CURB_Z + 0.63;
 }
 
 export function getNearestRoadVehicleKind(
@@ -106,7 +107,7 @@ export function isVehicleNearRoadCrossing(
   x: number,
   z: number
 ): boolean {
-  if (z < 7.75 || z > 14.65) return false;
+  if (z < NEAR_CURB_Z || z > FAR_CURB_Z) return false;
   const onZebra = isPlayerOnZebraCross(x, z);
   for (const vehicle of vehicles) {
     if (!vehicle.group.visible) continue;

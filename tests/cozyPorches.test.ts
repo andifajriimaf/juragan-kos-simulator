@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { buildNeighborGrove, buildNeighborPorch, buildNeighborRoof } from '../src/world/cozyPorches.ts';
+import { southZ } from '../src/game/core/streetLayout.ts';
 import { attachNeighborRoofSnowCap } from '../src/world/snowDeco.ts';
 
 const homes = [
@@ -61,7 +62,7 @@ test('dekorasi teras tetap di dalam batas halaman dan tidak menutup bukaan gerba
 });
 
 test('pohon latar mengikuti posisi baris rumah tanpa masuk ke halaman', () => {
-  for (const z of [22.9, 24.5]) {
+  for (const z of [22.9, southZ(22.9)]) {
     const scene = new THREE.Scene();
     buildNeighborGrove(scene, z);
     assert.equal(scene.children.length, 2);

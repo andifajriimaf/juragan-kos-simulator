@@ -1,3 +1,4 @@
+import { ROAD_CENTER_Z, FAR_CURB_Z, NEAR_WALK_Z } from '../game/core/streetLayout.ts';
 import * as THREE from 'three';
 import { mountCozyVehicle } from './cozyVehicles';
 import { STREET_WALKER_POOL } from './streetWalkers';
@@ -42,10 +43,10 @@ function buildStreetPedestrians(host: StreetLifeHost): void {
   // 2. Friendly pedestrian NPCs walking along the sidewalk in front of & across the kos (clickable to chat!)
   // Keep 4 active walkers on-screen for mobile thermals, rotating through 10 distinct neighborhood citizens on each wrap.
   const walkerLanes: { x: number; laneZ: number; dir: 1 | -1; speed: number }[] = [
-    { x: -16, laneZ: 6.92, dir: 1, speed: 1.45 },
-    { x: 18, laneZ: 6.92, dir: -1, speed: 1.25 },
-    { x: -6, laneZ: 16.47, dir: 1, speed: 1.35 },
-    { x: 12, laneZ: 16.47, dir: -1, speed: 1.3 },
+    { x: -16, laneZ: NEAR_WALK_Z, dir: 1, speed: 1.45 },
+    { x: 18, laneZ: NEAR_WALK_Z, dir: -1, speed: 1.25 },
+    { x: -6, laneZ: FAR_CURB_Z + 0.9, dir: 1, speed: 1.35 },
+    { x: 12, laneZ: FAR_CURB_Z + 0.9, dir: -1, speed: 1.3 },
   ];
   const walkerSpecs = walkerLanes.map((lane, idx) => ({
     ...host.streetWalkerPool[idx],
@@ -124,8 +125,8 @@ function buildStreetPedestrians(host: StreetLifeHost): void {
 
 function createProceduralStreetVehicles(host: StreetLifeHost): TrafficVehicleEntity[] {
   const specs = [
-    { kind: 'car', color: 0xf26656, x: -24, laneZ: 9.45, dir: 1 },
-    { kind: 'bike', color: 0xffb227, x: 8, laneZ: 12.95, dir: -1 },
+    { kind: 'car', color: 0xf26656, x: -24, laneZ: ROAD_CENTER_Z - 1.75, dir: 1 },
+    { kind: 'bike', color: 0xffb227, x: 8, laneZ: ROAD_CENTER_Z + 1.75, dir: -1 },
   ] as const;
   const slots: TrafficVehicleEntity[] = [];
   for (const v of specs) {

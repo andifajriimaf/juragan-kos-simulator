@@ -1,3 +1,4 @@
+import { WALK_LIMIT_Z, southZ } from '../../game/core/streetLayout.ts';
 // Gapura Pasar RT 04 di ujung kanan jalan depan kos (x = +35.5): gapura kayu kampung
 // beratap genteng — umpak batu, tiang berkerah, siku penopang, kaso, bubungan 3D, &
 // lentera gantung dari buildKampungGateFrame — plus papan penunjuk arah panjang bergaya
@@ -32,9 +33,9 @@ export interface PasarStreetGateHost {
 const GATE_X = 35.5;
 /** Empat tiang gapura sepanjang sumbu Z: tepi trotoar kos, kanstin jalan, kanstin seberang, & tepi trotoar seberang. */
 const SIDEWALK_POST_Z = 4.7;
-const CURB_POST_Z = 7.75;
-const FAR_CURB_POST_Z = 14.68;
-const FAR_SIDEWALK_POST_Z = 18.0;
+const CURB_POST_Z = southZ(7.75);
+const FAR_CURB_POST_Z = southZ(14.68);
+const FAR_SIDEWALK_POST_Z = southZ(18.0);
 /** Tengah bentang gapura (dari tepi trotoar kos sampai tepi trotoar seberang). */
 const GATE_CENTER_Z = (SIDEWALK_POST_Z + FAR_SIDEWALK_POST_Z) / 2;
 const GATE_SPAN = FAR_SIDEWALK_POST_Z - SIDEWALK_POST_Z;
@@ -55,7 +56,7 @@ const POST_COLLIDER_HALF = 0.16;
 const PORTAL_TRIGGER_X = GATE_X - 0.95;
 const PORTAL_TRIGGER_Y = 1.2;
 const PORTAL_TRIGGER_MIN_Z = 6.15;
-const PORTAL_TRIGGER_MAX_Z = 17.9;
+const PORTAL_TRIGGER_MAX_Z = WALK_LIMIT_Z;
 const PORTAL_TRIGGER_Z = (PORTAL_TRIGGER_MIN_Z + PORTAL_TRIGGER_MAX_Z) / 2;
 const PORTAL_TRIGGER_SIZE = {
   w: 0.9,

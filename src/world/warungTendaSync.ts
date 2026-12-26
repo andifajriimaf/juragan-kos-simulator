@@ -1,3 +1,4 @@
+import { DEWI_SPAWN_Z, southZ } from '../game/core/streetLayout.ts';
 import * as THREE from 'three';
 import { createGltfLoader } from './gltfLoader';
 import { quaterniusChars, type AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
@@ -30,10 +31,10 @@ export function syncWarungTendaVisuals(host: WarungTendaSyncHost): void {
   host.warungTendaBuilt = 'open';
 
   if (!host.warungTendaGroup.parent) {
-    host.warungTendaGroup.position.set(4.7, 0.0, 19.5);
+    host.warungTendaGroup.position.set(4.7, 0.0, southZ(19.5));
     host.warungTendaGroup.rotation.y = Math.PI;
     host.scene.add(host.warungTendaGroup);
-    host.colliders.push({ minX: 2.85, maxX: 6.55, minZ: 18.25, maxZ: 20.8, floor: 1 });
+    host.colliders.push({ minX: 2.85, maxX: 6.55, minZ: southZ(18.25), maxZ: southZ(20.8), floor: 1 });
   }
   host.removeInteractable(host.warungTendaGroup);
   while (host.warungTendaGroup.children.length > 0) {
@@ -146,7 +147,7 @@ export function syncWarungTendaVisuals(host: WarungTendaSyncHost): void {
       // Her badge rides along; she starts at the east sidewalk spawn, hidden until 17:00.
       rig.group.add(buBadge);
       buBadge.position.set(0, 2.05, 0);
-      rig.group.position.set(14.5, 0.13, 16.9);
+      rig.group.position.set(14.5, 0.13, DEWI_SPAWN_Z);
       rig.group.visible = false;
       host.scene.add(rig.group);
     })

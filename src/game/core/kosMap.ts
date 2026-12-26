@@ -1,3 +1,4 @@
+import { FAR_WALK_Z } from './streetLayout.ts';
 // Data Peta Kos di HP Juragan: denah ringkas blok & lantai yang sudah dimiliki,
 // status tiap kamar (terisi/kosong/jatuh tempo), dan posisi pemain. Murni tanpa
 // DOM/Three.js supaya bisa dites; mengikuti data kamar & ekspansi yang ada.
@@ -124,7 +125,7 @@ export function buildFastTravelSpots(
       zone: 'kos',
       x: 4.7,
       y: 0,
-      z: 16.4,
+      z: FAR_WALK_Z,
       yaw: 0,
       unlocked: true,
     },
