@@ -4,7 +4,7 @@
 // perubahan rating tiap hari bisa direkap. Murni tanpa DOM/Three.js.
 
 import type { BankTransaction, DailyReportSnapshot, GameState } from '../../types.ts';
-import { computeDailyTaskSummary } from './dailyTaskList.ts';
+import { computeDailyTaskSummary, getHistoricalTaskCounts } from './dailyTaskList.ts';
 import type { DailyTaskPlanState } from './dailyTaskVariety.ts';
 
 export const REPORT_DAYS = 7;
@@ -63,6 +63,7 @@ export function recordDailyReportSnapshot(state: DailyReportRecordInput): void {
   const snapshot: DailyReportSnapshot = {
     day,
     tasksDone: summary.doneCount,
+    tasks: summary.tasks.map(({ id, title, done }) => ({ id, title, done })),
     completedTaskIds: summary.tasks.filter(t => t.done).map(t => t.id),
     taskReceipts: (state.bankHistory ?? []).filter(t => t.day === day && t.amount > 0 &&
       /^(Kebersihan Pagi|Bonus Kebersihan Pagi|Bonus Perawatan Teras Sore)/.test(t.title))
@@ -128,11 +129,14 @@ export function buildWeeklyReport(state: WeeklyReportInput, weekOffset = 0): Wee
       if (amount >= 0) income += amount;
       else expense += -amount;
     }
-    const tasksDone = d === day ? todayTasks : snapByDay.get(d)?.tasksDone ?? 0;
+    const snap = snapByDay.get(d);
+    const counts = d === day ? { done: todayTasks, total: tasksTotal } :
+      snap ? getHistoricalTaskCounts(snap) : { done: 0, total: 0 };
+    const tasksDone = counts.done;
     incomeTotal += income;
     expenseTotal += expense;
     tasksDoneTotal += tasksDone;
-    days.push({ day: d, income, expense, tasksDone, tasksTotal, transactions: txs });
+    days.push({ day: d, income, expense, tasksDone, tasksTotal: counts.total, transactions: txs });
   }
 
   // Keluhan yang tuntas di minggu ini = selisih capaian kumulatif tiap hari.
@@ -163,7 +167,7 @@ export function buildWeeklyReport(state: WeeklyReportInput, weekOffset = 0): Wee
     baselineRating !== null && endRating !== null ? Math.round((endRating - baselineRating) * 100) / 100 : 0;
 
   const hasData =
-    incomeTotal > 0 || expenseTotal > 0 || tasksDoneTotal > 0 || complaintsResolvedTotal > 0 || ratingChange !== 0;
+    days.some(d => snapByDay.has(d.day)) || incomeTotal > 0 || expenseTotal > 0 || tasksDoneTotal > 0 || complaintsResolvedTotal > 0 || ratingChange !== 0;
 
   return {
     weekIndex,
@@ -180,6 +184,6 @@ export function buildWeeklyReport(state: WeeklyReportInput, weekOffset = 0): Wee
     complaintsResolvedTotal,
     ratingChange,
     hasData,
-    key: `${weekIndex}:${lastDay}:${incomeTotal}:${expenseTotal}:${tasksDoneTotal}:${complaintsResolvedTotal}:${ratingChange}:${days.length}`,
+    key: `${weekIndex}:${lastDay}:${incomeTotal}:${expenseTotal}:${tasksDoneTotal}:${complaintsResolvedTotal}:${ratingChange}:${days.map(d => `${d.tasksDone}/${d.tasksTotal}`).join(",")}:${hasData}`,
   };
 }

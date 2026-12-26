@@ -4,12 +4,14 @@
 // (level & fasilitas), fokus, & tantangan late game diambil dari `dailyTaskVariety.ts`.
 // Murni tanpa DOM/Three.js.
 
-import type { GameState } from '../../types.ts';
+import type { DailyReportSnapshot, GameState } from '../../types.ts';
 import {
   buildDailyExtraTasks,
   getDailyTaskFocus,
   getDailyTaskFocusOption,
   getDailyTaskVariant,
+  isDailyExtraTaskId,
+  type DailyExtraTaskId,
   type DailyTaskAnyId,
   type DailyTaskPlanState,
 } from './dailyTaskVariety.ts';
@@ -191,6 +193,36 @@ export interface TaskHistoryDay {
   hasData: boolean;
 }
 
+const CORE_IDS: readonly DailyTaskId[] = ['sweep', 'water', 'coffee', 'package'];
+const EXTRA_TITLES: Record<DailyExtraTaskId, string> = {
+  laundry: 'Layani Laundry', dispenser: 'Isi Galon Bersama',
+  pet: 'Main dengan Peliharaan', street: 'Bantu Warga RT 04',
+};
+
+/** New snapshots are exact; legacy snapshots can only establish a minimum total. */
+export function hasHistoricalTaskDetails(snap: DailyReportSnapshot): boolean {
+  return Array.isArray(snap.tasks) && snap.tasks.length > 0 &&
+    snap.tasks.every(t => t && typeof t.id === 'string' && typeof t.title === 'string' && typeof t.done === 'boolean');
+}
+
+export function getHistoricalTaskDetails(snap: DailyReportSnapshot): NonNullable<DailyReportSnapshot['tasks']> | null {
+  if (hasHistoricalTaskDetails(snap) && snap.tasks) return snap.tasks;
+  if (!Array.isArray(snap.completedTaskIds)) return null;
+  const completed = new Set(snap.completedTaskIds);
+  return [
+    ...CORE_IDS.map(id => ({ id, title: getDailyTaskVariant(id, snap.day).title, done: completed.has(id) })),
+    ...[...completed].filter(isDailyExtraTaskId).map(id => ({ id, title: EXTRA_TITLES[id], done: true })),
+  ];
+}
+
+export function getHistoricalTaskCounts(snap: DailyReportSnapshot): { done: number; total: number } {
+  if (hasHistoricalTaskDetails(snap) && snap.tasks) {
+    return { done: snap.tasks.filter(t => t.done).length, total: snap.tasks.length };
+  }
+  const done = Number.isFinite(snap.tasksDone) ? Math.max(0, Math.floor(snap.tasksDone)) : 0;
+  return { done, total: Math.max(done, getHistoricalTaskDetails(snap)?.length ?? CORE_IDS.length) };
+}
+
 /**
  * Strip 7 hari terakhir (tertua → hari ini) dari progres tugas hari ini +
  * snapshot dailyChores yang dicatat otomatis saat ganti hari. Murni, tidak
@@ -205,12 +237,11 @@ export function buildRecentTaskHistory(
   const today = Math.max(1, Math.floor(rawDay));
   const summary = computeDailyTaskSummary({ ...state, day: today });
   const total = summary.total || 4;
-  const recorded = new Map<number, number>();
+  const recorded = new Map<number, { done: number; total: number }>();
   const history = state.dailyReportHistory ?? [];
   for (let i = 0; i < history.length; i++) {
     const snap = history[i];
-    const done = Math.max(0, Math.min(total, Math.floor(snap.tasksDone)));
-    recorded.set(snap.day, done);
+    recorded.set(snap.day, getHistoricalTaskCounts(snap));
   }
   const days: TaskHistoryDay[] = [];
   for (let offset = TASK_HISTORY_DAYS - 1; offset >= 0; offset--) {
@@ -221,8 +252,8 @@ export function buildRecentTaskHistory(
     } else if (day < 1) {
       days.push({ day, done: 0, total, isToday: false, hasData: false });
     } else {
-      const done = recorded.get(day);
-      days.push({ day, done: done ?? 0, total, isToday: false, hasData: done !== undefined });
+      const counts = recorded.get(day);
+      days.push({ day, done: counts?.done ?? 0, total: counts?.total ?? 0, isToday: false, hasData: counts !== undefined });
     }
   }
   return days;
