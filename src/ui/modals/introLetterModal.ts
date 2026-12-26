@@ -1,4 +1,5 @@
 import type { StarterTraitId } from '../../types';
+import { INTRO_LETTER, INTRO_MEMORY, INTRO_MOTIVATIONS, type IntroMotivation } from '../../story/introNarrative.ts';
 
 export interface StarterTraitOption {
   id: StarterTraitId;
@@ -45,12 +46,12 @@ function renderVintagePolaroidSvg(): string {
   `;
 }
 
-export function renderIntroLetterModalHtml(playerName: string, selectedTrait: StarterTraitId): string {
+export function renderIntroLetterModalHtml(playerName: string, selectedTrait: StarterTraitId, motivation: IntroMotivation = 'warisan', traitLocked = false): string {
   const safeName = escapeHtml(playerName || 'Nak');
   const traitButtons = STARTER_TRAIT_OPTIONS.map((t) => {
     const active = t.id === selectedTrait;
     return `
-      <button type="button" class="intro-trait-btn" data-trait="${t.id}" style="
+      <button type="button" class="intro-trait-btn" data-trait="${t.id}" aria-pressed="${active}" ${traitLocked ? 'disabled' : ''} style="
         flex:1 1 0;min-width:92px;padding:7px 8px;border-radius:10px;cursor:pointer;text-align:left;
         border:2px solid ${active ? '#b45309' : '#d6d3d1'};
         background:${active ? '#fef3c7' : '#ffffff'};
@@ -63,16 +64,13 @@ export function renderIntroLetterModalHtml(playerName: string, selectedTrait: St
   }).join('');
 
   return `
+    <p style="margin:0 0 8px;font-size:12.5px;line-height:1.4;font-style:italic;color:#57534e;">${escapeHtml(INTRO_MEMORY)}</p>
     <div style="background:#fefce8;border:1.5px solid #e7d5a8;border-radius:14px;padding:12px 14px;text-align:left;color:#44403c;line-height:1.48;font-size:12.8px;margin-bottom:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
       ${renderVintagePolaroidSvg()}
       <div style="flex:1 1 190px;min-width:170px;">
         <div style="font-weight:800;color:#78350f;margin-bottom:4px;">Untuk ${safeName} tersayang,</div>
-        <p style="margin:0 0 6px 0;">
-          Ayah &amp; Ibu menitipkan kosan lama 3 kamar di <b>RT 04</b> beserta <b>Kebun &amp; Danau</b> (kebun sayur &amp; danau mancing kecil di seberang trotoar) untukmu.
-        </p>
-        <p style="margin:0;">
-          Rapikan kosnya, rawat kebun &amp; warga sekitar, lalu buat RT 04 ramai dan hangat lagi ya. Pak RT Hendra sudah menunggu di depan.
-        </p>
+        ${INTRO_LETTER.map((paragraph) => `<p style="margin:0 0 5px;">${escapeHtml(paragraph)}</p>`).join('')}
+        <p style="margin:0;font-size:11.5px;">Pak RT Hendra akan menunggumu.</p>
         <div style="text-align:right;font-style:italic;color:#78716c;margin-top:5px;font-size:11.5px;">— Ayah &amp; Ibu</div>
       </div>
     </div>
@@ -80,6 +78,13 @@ export function renderIntroLetterModalHtml(playerName: string, selectedTrait: St
       <div style="font-size:11.5px;font-weight:800;color:#57534e;margin-bottom:5px;">Pilih Bakat Awal Juragan:</div>
       <div id="intro-trait-list" style="display:flex;gap:6px;flex-wrap:wrap;">${traitButtons}</div>
     </div>
+    <fieldset style="border:0;padding:0;margin:0 0 10px;text-align:left;">
+      <legend style="font-size:11.5px;font-weight:800;color:#57534e;margin-bottom:5px;">Apa alasanmu kembali?</legend>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        ${INTRO_MOTIVATIONS.map((m) => `<button type="button" class="intro-motivation-btn" data-motivation="${m.id}" aria-pressed="${m.id === motivation}" style="flex:1 1 92px;padding:7px 8px;border-radius:10px;border:2px solid ${m.id === motivation ? '#b45309' : '#d6d3d1'};background:${m.id === motivation ? '#fef3c7' : '#fff'};color:#292524;font-size:12px;font-weight:700;cursor:pointer;">${m.label}</button>`).join('')}
+      </div>
+      <p style="font-size:11px;color:#57534e;margin:5px 0 0;">Pilihan cerita saja; tidak mengubah gameplay.</p>
+    </fieldset>
     <button id="btn-start-intro-walk" class="btn-primary" style="width:100%;">
       Masuk ke Halaman Kos (Hari 1)
     </button>

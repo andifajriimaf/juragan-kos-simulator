@@ -8,6 +8,7 @@ import { DIFFICULTY_PRESETS, isDifficultyId, type DifficultyId } from '../core/d
 import { normalizeTenantImmersionMemory } from '../tenant/tenantImmersionMemory.ts';
 import { applyVersionedSaveMigrations, CURRENT_SAVE_VERSION, detectSaveVersion } from './saveMigration.ts';
 import { isPlausibleGameState, unwrapStateJson } from './saveManager.ts';
+import { normalizeIntroNarrative } from '../../story/introNarrative.ts';
 import { ONBOARDING_GUIDE_KEYS } from '../core/onboardingGuide.ts';
 
 const DEFAULT_PLAYER_APPEARANCE: PlayerAppearance = {
@@ -410,6 +411,7 @@ export function migrateSave(raw: string): GameState | null {
       };
     }
     normalizeTenantImmersionMemory(parsed);
+    normalizeIntroNarrative(parsed);
     return applyVersionedSaveMigrations(parsed, fromVersion);
   } catch {
     return null;

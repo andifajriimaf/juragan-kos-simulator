@@ -574,6 +574,14 @@ async function run() {
         await cdp.eval(`(() => { const el = document.getElementById(${JSON.stringify(id)}); if (el) el.click(); })()`);
       };
       if (snapshot.startWalk && !clickedStartWalk) {
+        // Phase 9: pilihan motivasi wajib ada, tersimpan, dan tidak menghalangi skip.
+        const introChoice = await cdp.eval(`(() => {
+          const button = document.querySelector('[data-motivation="awal_baru"]');
+          if (!button) return false;
+          button.click();
+          return document.querySelector('[data-motivation="awal_baru"]')?.getAttribute('aria-pressed') === 'true';
+        })()`);
+        if (!introChoice) throw new Error('Pilihan motivasi prolog tidak bisa dipilih.');
         await press('btn-start-intro-walk');
         clickedStartWalk = true;
       } else if (snapshot.skipCin) {
@@ -599,6 +607,14 @@ async function run() {
     }
     console.log('      ✓ Character Creator dan intro Hari 1 selesai; HUD tidak terkunci.');
     await sleep(800);
+    const introSaved = await cdp.eval(`(() => {
+      const raw = localStorage.getItem(${JSON.stringify(SAVE_KEY)});
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      const st = typeof parsed.state === 'string' ? JSON.parse(parsed.state) : (parsed.state ?? parsed);
+      return st.story?.prologueSeen === true && st.introNarrative?.motivation === 'awal_baru';
+    })()`);
+    if (!introSaved) throw new Error('Prolog selesai atau pilihan motivasi tidak tersimpan.');
 
     // Pastikan kanvas 3D in-game juga render dengan baik (tidak hitam pekat)
     const inGameCanvas = await sampleCanvasNonBlack(cdp);
