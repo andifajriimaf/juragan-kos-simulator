@@ -34,6 +34,14 @@ function applyCozyOwnerLook(root: THREE.Object3D) {
   });
 }
 
+// Versi khusus empat penghuni agar service worker tidak memakai GLB lama dari cache.
+const COZY_TENANT_MODELS = new Set([
+  './models/smooth/mahasiswa.glb',
+  './models/smooth/karyawati.glb',
+  './models/smooth/karyawan.glb',
+  './models/smooth/gadis-hijab.glb',
+]);
+
 /** Loads and caches character GLBs (max 2 in flight) and builds animated characters from them. */
 class QuaterniusCharacterManager {
   private pakRwCache: RiggedGlbBundle | null = null;
@@ -70,7 +78,8 @@ class QuaterniusCharacterManager {
     }
   }
 
-  private async loadRiggedGlb(url: string): Promise<RiggedGlbBundle> {
+  private async loadRiggedGlb(modelUrl: string): Promise<RiggedGlbBundle> {
+    const url = COZY_TENANT_MODELS.has(modelUrl) ? `${modelUrl}?v=cozy-tenants-2` : modelUrl;
     const cached = this.customGlbCache.get(url);
     if (cached) return cached;
     const inflight = this.customGlbLoading.get(url);
