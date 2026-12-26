@@ -1,6 +1,7 @@
-// Detail alam tepi danau: buih air, lumpur basah, alang-alang & ekor kucing (cattail),
+// Detail alam tepi danau: buih pantai, sisi tanggul basah, alang-alang & ekor kucing (cattail),
 // teratai, kerikil dangkal, riak hujan/ikan, serta perahu kayu yang mengapung lembut.
-// Semua elemen memakai geometri hemat draw call (InstancedMesh) dan update() nol alokasi.
+// Semua elemen ditempatkan mengikuti tata letak tanggul (LAKE_SHORE_BANKS) agar menyatu dengan
+// garis pantai asli, memakai geometri hemat draw call (InstancedMesh), & update() nol alokasi.
 
 import * as THREE from 'three';
 import { makeWoodTexture } from '../stylized';
@@ -15,10 +16,39 @@ export interface LakeNatureBounds {
   readonly waterY: number;
 }
 
-const FOAM_TILE_LENGTH = 3.4;
-const FOAM_WIDTH = 0.55;
-const MUD_TILE_LENGTH = 2.1;
-const MUD_WIDTH = 0.64;
+export interface LakeShoreBank {
+  readonly x: number;
+  readonly z: number;
+  readonly sx: number;
+  readonly sz: number;
+}
+
+/**
+ * Tanggul lumpur tepi danau (satu sumber data untuk FishingPondBuilder & detail alam).
+ * Urutan menentukan rotasi tiap tanggul (i × 0.45 rad), sama seperti tampilan aslinya.
+ */
+export const LAKE_SHORE_BANKS: readonly LakeShoreBank[] = [
+  // Tanggul barat sepanjang seberang kebun
+  { x: 5.25, z: -13.0, sx: 1.2, sz: 2.2 },
+  { x: 5.18, z: -10.2, sx: 1.15, sz: 2.1 },
+  { x: 5.22, z: -7.4, sx: 1.1, sz: 2.0 },
+  { x: 5.12, z: -4.7, sx: 1.05, sz: 1.7 },
+  { x: 5.16, z: 0.35, sx: 1.1, sz: 1.8 },
+  { x: 5.28, z: 2.45, sx: 1.15, sz: 1.65 },
+  // Tanggul selatan sepanjang pinggir utara jalan kampung
+  { x: 6.35, z: 3.62, sx: 1.5, sz: 0.72 },
+  { x: 8.9, z: 3.66, sx: 1.75, sz: 0.72 },
+  { x: 11.4, z: 3.64, sx: 1.7, sz: 0.7 },
+  { x: 14.5, z: 3.65, sx: 1.85, sz: 0.7 },
+  { x: 17.8, z: 3.64, sx: 2.0, sz: 0.72 },
+  { x: 21.5, z: 3.65, sx: 2.2, sz: 0.72 },
+];
+
+const BANK_ROTATION_STEP = 0.45;
+/** Radius puncak tanggul (y = 0.16) relatif terhadap radius dasar silinder 1.35. */
+const BANK_TOP_RADIUS = 0.95;
+/** Radius tanggul di ketinggian permukaan air (y = +0.09). */
+const BANK_WATER_RADIUS = 1.0667;
 const REED_BLADES_PER_CLUSTER = 7;
 const CATTAILS_PER_CLUSTER = 2;
 const TAU = Math.PI * 2;
@@ -36,35 +66,33 @@ const REED_CLUSTERS: readonly (readonly [number, number, number])[] = [
   [9.95, 3.78, 1.1],
   [13.4, 3.82, 1.02],
   [16.0, 3.78, 0.95],
+  // Rumpun di air dangkal di luar tepi tanggul
+  [7.5, -8.3, 0.82],
 ];
 
+// Kandidat pad teratai; yang jatuh di dalam kaki tanggul disaring otomatis.
 const LILY_PAD_SPOTS: readonly (readonly [number, number, number])[] = [
-  [6.35, 1.35, 0.2],
-  [6.62, 1.62, 0.17],
-  [6.12, 1.72, 0.15],
-  [6.55, 0.95, 0.14],
-  [6.25, -8.4, 0.19],
-  [6.58, -8.75, 0.16],
-  [6.02, -8.92, 0.14],
-  [6.85, -11.3, 0.18],
-  [7.15, -11.65, 0.14],
-  [9.0, 3.3, 0.17],
-  [9.35, 3.12, 0.14],
-  [6.2, 2.45, 0.15],
-  [7.4, 3.4, 0.13],
-  [8.2, -9.5, 0.16],
-];
-
-const LOTUS_SPOTS: readonly (readonly [number, number])[] = [
-  [6.35, 1.35],
-  [6.25, -8.4],
+  [7.2, 1.6, 0.2],
+  [7.55, 1.9, 0.17],
+  [7.9, 1.4, 0.15],
+  [7.05, 2.25, 0.14],
+  [7.0, -9.6, 0.19],
+  [7.35, -9.95, 0.16],
+  [6.85, -10.1, 0.14],
+  [7.9, -11.0, 0.18],
+  [8.2, -11.35, 0.14],
+  [9.4, 2.15, 0.17],
+  [9.75, 1.9, 0.14],
+  [7.6, 2.4, 0.15],
+  [8.5, 2.0, 0.13],
+  [8.9, -9.7, 0.16],
 ];
 
 const RAIN_RIPPLE_ANCHORS: readonly (readonly [number, number])[] = [
   [7.0, 0.6],
   [8.4, -4.6],
   [9.8, 1.8],
-  [6.6, -6.4],
+  [8.0, -6.2],
   [10.5, -2.4],
   [7.2, 2.6],
   [11.4, 0.2],
@@ -74,7 +102,7 @@ const RAIN_RIPPLE_ANCHORS: readonly (readonly [number, number])[] = [
 const CALM_RIPPLE_ANCHORS: readonly (readonly [number, number])[] = [
   [8.2, -2.6],
   [9.8, 0.9],
-  [7.3, -6.2],
+  [8.4, -6.8],
 ];
 
 function seededRand(seed: number): () => number {
@@ -85,183 +113,154 @@ function seededRand(seed: number): () => number {
   };
 }
 
-/** Buih lembut yang menempel di garis pantai (v=0 di tepi, memudar ke tengah danau). */
-function createFoamTexture(): THREE.CanvasTexture {
-  const w = 256;
-  const h = 64;
+function smoothstep01(edge0: number, edge1: number, value: number): number {
+  const t = Math.min(1, Math.max(0, (value - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+/** Apakah titik (x, z) berada di dalam elips tapak tanggul (rotasi mengikuti mesh bank). */
+function pointInBankEllipse(
+  bank: LakeShoreBank,
+  index: number,
+  x: number,
+  z: number,
+  radiusFactor: number,
+  margin: number
+): boolean {
+  const theta = index * BANK_ROTATION_STEP;
+  const cos = Math.cos(theta);
+  const sin = Math.sin(theta);
+  const dx = x - bank.x;
+  const dz = z - bank.z;
+  const lx = dx * cos - dz * sin;
+  const lz = dx * sin + dz * cos;
+  const a = bank.sx * radiusFactor + margin;
+  const b = bank.sz * radiusFactor + margin;
+  return (lx * lx) / (a * a) + (lz * lz) / (b * b) < 1;
+}
+
+function isInsideAnyBank(x: number, z: number, radiusFactor: number, margin: number): boolean {
+  for (let i = 0; i < LAKE_SHORE_BANKS.length; i++) {
+    if (pointInBankEllipse(LAKE_SHORE_BANKS[i], i, x, z, radiusFactor, margin)) return true;
+  }
+  return false;
+}
+
+/** Ubah koordinat lokal elips tanggul ke koordinat dunia (rotasi Y sama seperti mesh bank). */
+function bankLocalToWorld(
+  bank: LakeShoreBank,
+  index: number,
+  lx: number,
+  lz: number
+): readonly [number, number] {
+  const theta = index * BANK_ROTATION_STEP;
+  const cos = Math.cos(theta);
+  const sin = Math.sin(theta);
+  return [bank.x + lx * cos + lz * sin, bank.z - lx * sin + lz * cos];
+}
+
+/** Ketinggian dasar yang tepat untuk tanaman tepi danau (puncak tanggul, lereng, air, atau tanah). */
+function resolveReedBaseY(x: number, z: number, bounds: LakeNatureBounds): number {
+  for (let i = 0; i < LAKE_SHORE_BANKS.length; i++) {
+    if (pointInBankEllipse(LAKE_SHORE_BANKS[i], i, x, z, BANK_TOP_RADIUS, 0)) return 0.07;
+  }
+  for (let i = 0; i < LAKE_SHORE_BANKS.length; i++) {
+    if (pointInBankEllipse(LAKE_SHORE_BANKS[i], i, x, z, BANK_WATER_RADIUS, 0)) return 0.03;
+  }
+  if (x > bounds.minX + 0.1 && z < bounds.maxZ - 0.1) return 0.01;
+  return -0.02;
+}
+
+/** Cincin buih radial yang menempel di garis air tiap tanggul (uv melingkar dari tengah). */
+function createFoamRingTexture(): THREE.CanvasTexture {
+  const size = 256;
   const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
+  canvas.width = size;
+  canvas.height = size;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.clearRect(0, 0, w, h);
-    const grad = ctx.createLinearGradient(0, h * 0.3, 0, h);
-    grad.addColorStop(0, 'rgba(255, 255, 255, 0)');
-    grad.addColorStop(0.55, 'rgba(224, 244, 252, 0.3)');
-    grad.addColorStop(1, 'rgba(240, 250, 255, 0.82)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = 'rgba(240, 250, 255, 0.55)';
-    ctx.lineWidth = 2;
-    for (let line = 0; line < 3; line++) {
-      ctx.beginPath();
-      const baseY = h - 5 - line * 7;
-      for (let x = 0; x <= w; x += 4) {
-        const y = baseY + Math.sin((x / w) * Math.PI * 6 + line * 1.7) * 3;
-        if (x === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.stroke();
-    }
-    const rand = seededRand(4021);
-    for (let i = 0; i < 120; i++) {
-      const x = rand() * w;
-      const y = h - rand() * rand() * h * 0.65;
-      const r = 1 + rand() * 2.3;
-      ctx.fillStyle = rand() < 0.7 ? 'rgba(255, 255, 255, 0.5)' : 'rgba(198, 231, 246, 0.38)';
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, TAU);
-      ctx.fill();
-      if (x < r * 2) {
-        ctx.beginPath();
-        ctx.arc(x + w, y, r, 0, TAU);
-        ctx.fill();
-      } else if (x > w - r * 2) {
-        ctx.beginPath();
-        ctx.arc(x - w, y, r, 0, TAU);
-        ctx.fill();
+    const img = ctx.createImageData(size, size);
+    const d = img.data;
+    const half = size / 2;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const nx = (x + 0.5 - half) / half;
+        const ny = (y + 0.5 - half) / half;
+        const r = Math.sqrt(nx * nx + ny * ny);
+        let alpha = 0;
+        if (r > 0.72 && r < 1.02) {
+          const ang = Math.atan2(ny, nx);
+          const wave = 0.5 + 0.5 * Math.sin(ang * 10 + Math.sin(ang * 4 + 0.7) * 2.2);
+          const bandIn = smoothstep01(0.78, 0.88, r);
+          const bandOut = 1 - smoothstep01(0.96, 1.02, r);
+          const clump = bandIn * bandOut * (0.42 + 0.58 * wave);
+          const bubbles = 0.5 + 0.5 * Math.sin(nx * 46 + Math.sin(ny * 37) * 1.7);
+          alpha = Math.min(1, clump * (0.62 + 0.38 * bubbles));
+        }
+        const o = (y * size + x) * 4;
+        const tint = 236 + Math.round(alpha * 19);
+        d[o] = tint;
+        d[o + 1] = 249;
+        d[o + 2] = 255;
+        d[o + 3] = Math.round(alpha * 255);
       }
     }
+    ctx.putImageData(img, 0, 0);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.center.set(0.5, 0.5);
   return tex;
 }
 
-/** Tanah lumpur basah berkerikil tipis di bibir pantai (tileable sepanjang tepi). */
+/** Tekstur lumpur basah berkerikil untuk sisi tanggul yang tercelup air. */
 function createWetMudTexture(): THREE.CanvasTexture {
   const w = 128;
-  const h = 64;
+  const h = 128;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = '#544637';
+    ctx.fillStyle = '#4c4033';
     ctx.fillRect(0, 0, w, h);
     const rand = seededRand(5519);
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < 90; i++) {
       const x = rand() * w;
       const y = rand() * h;
-      const rx = 4 + rand() * 10;
-      const ry = 2 + rand() * 5;
-      const rot = rand() * Math.PI;
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(42, 33, 24, 0.35)' : 'rgba(112, 94, 70, 0.28)';
-      ctx.beginPath();
-      ctx.ellipse(x, y, rx, ry, rot, 0, TAU);
-      ctx.fill();
-      if (x < rx) {
-        ctx.beginPath();
-        ctx.ellipse(x + w, y, rx, ry, rot, 0, TAU);
-        ctx.fill();
-      } else if (x > w - rx) {
-        ctx.beginPath();
-        ctx.ellipse(x - w, y, rx, ry, rot, 0, TAU);
-        ctx.fill();
-      }
-    }
-    for (let i = 0; i < 26; i++) {
-      const x = rand() * w;
-      const y = rand() * h;
-      const rx = 1.4 + rand() * 2.4;
-      const ry = rx * (0.6 + rand() * 0.3);
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(126, 130, 120, 0.75)' : 'rgba(90, 96, 92, 0.75)';
+      const rx = 4 + rand() * 11;
+      const ry = 2 + rand() * 6;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(34, 27, 20, 0.38)' : 'rgba(108, 92, 70, 0.3)';
       ctx.beginPath();
       ctx.ellipse(x, y, rx, ry, rand() * Math.PI, 0, TAU);
       ctx.fill();
+      if (x < rx) {
+        ctx.beginPath();
+        ctx.ellipse(x + w, y, rx, ry, 0, 0, TAU);
+        ctx.fill();
+      } else if (x > w - rx) {
+        ctx.beginPath();
+        ctx.ellipse(x - w, y, rx, ry, 0, 0, TAU);
+        ctx.fill();
+      }
+    }
+    for (let i = 0; i < 34; i++) {
+      const rx = 1.4 + rand() * 2.6;
+      const ry = rx * (0.6 + rand() * 0.3);
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(126, 130, 120, 0.72)' : 'rgba(88, 96, 92, 0.72)';
+      ctx.beginPath();
+      ctx.ellipse(rand() * w, rand() * h, rx, ry, rand() * Math.PI, 0, TAU);
+      ctx.fill();
     }
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 1);
   return tex;
-}
-
-/** Pita permukaan mengikuti garis pantai (v=0 di tepi, v=1 ke arah lebar pita). */
-function buildShoreRibbon(
-  startX: number,
-  startZ: number,
-  dirX: number,
-  dirZ: number,
-  length: number,
-  normalX: number,
-  normalZ: number,
-  widthAt: (t: number) => number,
-  y: number,
-  tileLength: number,
-  segments: number,
-  shoreWobble: number
-): THREE.BufferGeometry {
-  const cols = segments + 1;
-  const positions = new Float32Array(cols * 2 * 3);
-  const uvs = new Float32Array(cols * 2 * 2);
-  const indices = new Uint16Array(segments * 6);
-  for (let i = 0; i < cols; i++) {
-    const t = i / segments;
-    const along = t * length;
-    const wobble =
-      Math.sin(along * 0.9) * shoreWobble + Math.sin(along * 2.3 + 1.1) * shoreWobble * 0.5;
-    const o = i * 6;
-    const sx = startX + dirX * along - normalX * wobble;
-    const sz = startZ + dirZ * along - normalZ * wobble;
-    positions[o] = sx;
-    positions[o + 1] = y;
-    positions[o + 2] = sz;
-    const width = widthAt(t);
-    const drift = Math.sin(along * 1.6 + 0.7) * 0.08;
-    positions[o + 3] = sx + normalX * width + dirX * drift;
-    positions[o + 4] = y;
-    positions[o + 5] = sz + normalZ * width + dirZ * drift;
-    const q = i * 4;
-    uvs[q] = along / tileLength;
-    uvs[q + 1] = 0;
-    uvs[q + 2] = along / tileLength;
-    uvs[q + 3] = 1;
-    if (i < segments) {
-      const k = i * 6;
-      const a = i * 2;
-      const b = a + 1;
-      const c = a + 2;
-      const d = a + 3;
-      indices[k] = a;
-      indices[k + 1] = c;
-      indices[k + 2] = b;
-      indices[k + 3] = b;
-      indices[k + 4] = c;
-      indices[k + 5] = d;
-    }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-  geo.setIndex(new THREE.BufferAttribute(indices, 1));
-  geo.computeVertexNormals();
-  const normals = geo.getAttribute('normal');
-  const index = geo.getIndex();
-  if (normals instanceof THREE.BufferAttribute && index && normals.getY(0) < 0) {
-    const arr = index.array;
-    for (let i = 0; i < arr.length; i += 3) {
-      const tmp = arr[i + 1];
-      arr[i + 1] = arr[i + 2];
-      arr[i + 2] = tmp;
-    }
-    index.needsUpdate = true;
-    geo.computeVertexNormals();
-  }
-  return geo;
 }
 
 /** Helai daun alang-alang melengkung & meruncing ke ujung. */
@@ -288,8 +287,9 @@ export class LakeNatureDecor {
   private readonly waterY: number;
   private readonly foamTex: THREE.CanvasTexture;
   private readonly foamMat: THREE.MeshBasicMaterial;
-  private readonly foamGroup = new THREE.Group();
-  private readonly mudGroup = new THREE.Group();
+  private readonly foamRings: THREE.InstancedMesh;
+  private readonly mudSkirts: THREE.InstancedMesh;
+  private readonly mudSkirtMat: THREE.MeshStandardMaterial;
   private readonly lilyGroup = new THREE.Group();
   private readonly rainRippleGroup = new THREE.Group();
   private readonly calmRippleGroup = new THREE.Group();
@@ -308,16 +308,22 @@ export class LakeNatureDecor {
     this.group.name = 'left_lot_lake_nature';
     this.waterY = bounds.waterY;
 
-    this.foamTex = createFoamTexture();
+    this.foamTex = createFoamRingTexture();
     this.foamMat = new THREE.MeshBasicMaterial({
       map: this.foamTex,
       color: 0xffffff,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.62,
       depthWrite: false,
     });
-    this.buildFoamStrips(bounds);
-    this.buildWetMudShore(bounds);
+    this.foamRings = this.buildFoamRings();
+
+    this.mudSkirtMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.94,
+      map: createWetMudTexture(),
+    });
+    this.mudSkirts = this.buildBankMudSkirts();
 
     this.bladeMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -327,7 +333,7 @@ export class LakeNatureDecor {
     this.cattailHeadMat = new THREE.MeshStandardMaterial({ color: 0x6d4a2a, roughness: 0.9 });
     const bladeGeo = createReedBladeGeometry();
     this.buildReeds(bladeGeo, bounds);
-    this.buildShoreGrass(bladeGeo, bounds);
+    this.buildShoreGrass(bladeGeo);
     this.buildShallowPebbles(bounds);
     this.buildLilyPads();
 
@@ -337,103 +343,48 @@ export class LakeNatureDecor {
 
     this.buildRipples();
     this.syncWeather('sunny');
-    this.group.add(
-      this.foamGroup,
-      this.mudGroup,
-      this.lilyGroup,
-      this.rainRippleGroup,
-      this.calmRippleGroup
-    );
+    this.group.add(this.lilyGroup, this.rainRippleGroup, this.calmRippleGroup);
   }
 
-  private buildFoamStrips(bounds: LakeNatureBounds): void {
-    const addStrip = (geo: THREE.BufferGeometry): void => {
-      const mesh = new THREE.Mesh(geo, this.foamMat);
-      mesh.renderOrder = 2;
-      this.foamGroup.add(mesh);
-    };
-    // Tepi barat (menghadap kebun): memanjang utara-selatan, buih masuk ke arah +X.
-    const westStartX = bounds.minX + 0.055;
-    const westStartZ = bounds.minZ + 0.05;
-    const westLength = bounds.maxZ - bounds.minZ - 0.11;
-    addStrip(
-      buildShoreRibbon(
-        westStartX,
-        westStartZ,
-        0,
-        1,
-        westLength,
-        1,
-        0,
-        (t) => FOAM_WIDTH * (0.72 + 0.28 * Math.abs(Math.sin(t * 9.5 + 0.4))),
-        this.waterY + 0.004,
-        FOAM_TILE_LENGTH,
-        44,
-        0.05
-      )
-    );
-    // Tepi selatan (menghadap jalan kampung): memanjang barat-timur, buih masuk ke arah -Z.
-    const southStartX = bounds.minX + 0.5;
-    const southStartZ = bounds.maxZ - 0.06;
-    const southLength = bounds.maxX - southStartX;
-    addStrip(
-      buildShoreRibbon(
-        southStartX,
-        southStartZ,
-        1,
-        0,
-        southLength,
-        0,
-        -1,
-        (t) => FOAM_WIDTH * (0.72 + 0.28 * Math.abs(Math.sin(t * 8.2 + 1.1))),
-        this.waterY + 0.004,
-        FOAM_TILE_LENGTH,
-        48,
-        0.055
-      )
-    );
+  /** Cincin buih di garis air tiap tanggul, digabung satu InstancedMesh (1 draw call). */
+  private buildFoamRings(): THREE.InstancedMesh {
+    const ringGeo = new THREE.RingGeometry(0.9, 1.16, 36);
+    ringGeo.rotateX(-Math.PI / 2);
+    const inst = new THREE.InstancedMesh(ringGeo, this.foamMat, LAKE_SHORE_BANKS.length);
+    inst.name = 'lake_shore_foam_rings';
+    inst.renderOrder = 2;
+    const scratch = new THREE.Object3D();
+    for (let i = 0; i < LAKE_SHORE_BANKS.length; i++) {
+      const bank = LAKE_SHORE_BANKS[i];
+      scratch.position.set(bank.x, this.waterY + 0.004, bank.z);
+      scratch.rotation.set(0, i * BANK_ROTATION_STEP, 0);
+      scratch.scale.set(bank.sx * BANK_WATER_RADIUS, 1, bank.sz * BANK_WATER_RADIUS);
+      scratch.updateMatrix();
+      inst.setMatrixAt(i, scratch.matrix);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    this.group.add(inst);
+    return inst;
   }
 
-  private buildWetMudShore(bounds: LakeNatureBounds): void {
-    const mudTex = createWetMudTexture();
-    const mudMat = new THREE.MeshStandardMaterial({ map: mudTex, roughness: 0.94 });
-    const addStrip = (geo: THREE.BufferGeometry): void => {
-      const mesh = new THREE.Mesh(geo, mudMat);
-      mesh.receiveShadow = true;
-      this.mudGroup.add(mesh);
-    };
-    addStrip(
-      buildShoreRibbon(
-        bounds.minX - 0.54,
-        bounds.minZ,
-        0,
-        1,
-        bounds.maxZ - bounds.minZ,
-        1,
-        0,
-        (t) => MUD_WIDTH * (0.8 + 0.2 * Math.abs(Math.sin(t * 6.4))),
-        -0.028,
-        MUD_TILE_LENGTH,
-        42,
-        0.12
-      )
-    );
-    addStrip(
-      buildShoreRibbon(
-        bounds.minX,
-        bounds.maxZ + 0.54,
-        1,
-        0,
-        bounds.maxX - bounds.minX,
-        0,
-        -1,
-        (t) => MUD_WIDTH * (0.8 + 0.2 * Math.abs(Math.sin(t * 5.8 + 0.6))),
-        -0.028,
-        MUD_TILE_LENGTH,
-        46,
-        0.12
-      )
-    );
+  /** Selubung lumpur basah tipis di sisi tanggul (sedikit lebih besar dari mesh bank, anti z-fighting). */
+  private buildBankMudSkirts(): THREE.InstancedMesh {
+    const skirtGeo = new THREE.CylinderGeometry(0.956, 1.357, 0.242, 9, 1, true);
+    const inst = new THREE.InstancedMesh(skirtGeo, this.mudSkirtMat, LAKE_SHORE_BANKS.length);
+    inst.name = 'lake_bank_wet_skirt';
+    inst.receiveShadow = true;
+    const scratch = new THREE.Object3D();
+    for (let i = 0; i < LAKE_SHORE_BANKS.length; i++) {
+      const bank = LAKE_SHORE_BANKS[i];
+      scratch.position.set(bank.x, 0.04, bank.z);
+      scratch.rotation.set(0, i * BANK_ROTATION_STEP, 0);
+      scratch.scale.set(bank.sx, 1, bank.sz);
+      scratch.updateMatrix();
+      inst.setMatrixAt(i, scratch.matrix);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    this.group.add(inst);
+    return inst;
   }
 
   private buildReeds(bladeGeo: THREE.BufferGeometry, bounds: LakeNatureBounds): void {
@@ -468,17 +419,12 @@ export class LakeNatureDecor {
     let stemIdx = 0;
     for (let c = 0; c < REED_CLUSTERS.length; c++) {
       const [cx, cz, scale] = REED_CLUSTERS[c];
-      const inWater = cx > bounds.minX + 0.15 && cz < bounds.maxZ - 0.08;
-      const baseY = inWater ? 0.01 : 0.07;
+      const baseY = resolveReedBaseY(cx, cz, bounds);
       for (let b = 0; b < REED_BLADES_PER_CLUSTER; b++) {
         const ang = (b / REED_BLADES_PER_CLUSTER) * TAU + c * 0.7 + rand() * 0.5;
         const dist = 0.04 + rand() * 0.16;
         const height = (0.72 + rand() * 0.6) * scale;
-        scratch.position.set(
-          cx + Math.cos(ang) * dist,
-          baseY,
-          cz + Math.sin(ang) * dist
-        );
+        scratch.position.set(cx + Math.cos(ang) * dist, baseY, cz + Math.sin(ang) * dist);
         scratch.rotation.set(0, ang, (rand() - 0.5) * 0.24);
         scratch.scale.set(0.8 + rand() * 0.45, height, 0.9 + rand() * 0.35);
         scratch.updateMatrix();
@@ -514,16 +460,23 @@ export class LakeNatureDecor {
     this.group.add(bladeInst, stemInst, headInst);
   }
 
-  private buildShoreGrass(bladeGeo: THREE.BufferGeometry, bounds: LakeNatureBounds): void {
+  /** Rumpun rumput pendek di puncak tanggul, mengikuti elips tiap tanggul. */
+  private buildShoreGrass(bladeGeo: THREE.BufferGeometry): void {
     const rand = seededRand(7681);
-    const tufts: { x: number; z: number; s: number }[] = [];
-    for (let z = -14.4; z < bounds.maxZ - 0.4; z += 0.85) {
-      if (z > -3.55 && z < -0.9) continue; // mulut ramp dermaga tetap lapang
-      tufts.push({ x: 4.62 + rand() * 0.28, z: z + (rand() - 0.5) * 0.35, s: 0.3 + rand() * 0.22 });
-    }
-    for (let x = 5.7; x < 12.8; x += 0.8) {
-      if (Math.abs(x - 7.55) < 0.55) continue; // batang pohon tepi danau
-      tufts.push({ x: x + (rand() - 0.5) * 0.3, z: 4.05 + rand() * 0.28, s: 0.28 + rand() * 0.2 });
+    const tufts: { x: number; z: number }[] = [];
+    for (let i = 0; i < LAKE_SHORE_BANKS.length; i++) {
+      const bank = LAKE_SHORE_BANKS[i];
+      if (bank.x > 15) continue;
+      for (let t = 0; t < 3; t++) {
+        const phi = rand() * TAU;
+        const frac = 0.62 + rand() * 0.26;
+        const lx = Math.cos(phi) * bank.sx * BANK_TOP_RADIUS * frac;
+        const lz = Math.sin(phi) * bank.sz * BANK_TOP_RADIUS * frac;
+        const [wx, wz] = bankLocalToWorld(bank, i, lx, lz);
+        // Mulut ramp & dek dermaga dibiarkan lapang
+        if (wx > 3.7 && wx < 7.0 && wz > -3.6 && wz < -0.8) continue;
+        tufts.push({ x: wx, z: wz });
+      }
     }
     const bladesPerTuft = 4;
     const grassPalette = [
@@ -539,13 +492,9 @@ export class LakeNatureDecor {
       const tuft = tufts[i];
       for (let b = 0; b < bladesPerTuft; b++) {
         const ang = b * 1.6 + i * 0.5;
-        scratch.position.set(
-          tuft.x + Math.cos(ang) * 0.06,
-          0.0,
-          tuft.z + Math.sin(ang) * 0.06
-        );
+        scratch.position.set(tuft.x + Math.cos(ang) * 0.06, 0.155, tuft.z + Math.sin(ang) * 0.06);
         scratch.rotation.set(0, rand() * TAU, (rand() - 0.5) * 0.3);
-        scratch.scale.set(0.85, tuft.s * (0.75 + rand() * 0.5), 0.9);
+        scratch.scale.set(0.85, 0.3 + rand() * 0.26, 0.9);
         scratch.updateMatrix();
         inst.setMatrixAt(idx, scratch.matrix);
         inst.setColorAt(idx, grassPalette[(i + b) % grassPalette.length]);
@@ -557,22 +506,25 @@ export class LakeNatureDecor {
     this.group.add(inst);
   }
 
+  /** Kerikil kecil tepat di garis air luar tanggul (setengah tercelup, tanpa collider). */
   private buildShallowPebbles(bounds: LakeNatureBounds): void {
     const rand = seededRand(3391);
     const spots: { x: number; z: number; s: number }[] = [];
-    for (let z = -14.2; z < bounds.maxZ - 0.2; z += 0.62) {
-      spots.push({
-        x: bounds.minX - 0.06 + rand() * 0.38,
-        z: z + (rand() - 0.5) * 0.35,
-        s: 0.055 + rand() * 0.09,
-      });
-    }
-    for (let x = bounds.minX + 0.4; x < bounds.minX + 9.5; x += 0.58) {
-      spots.push({
-        x: x + (rand() - 0.5) * 0.3,
-        z: bounds.maxZ - 0.34 + rand() * 0.34,
-        s: 0.055 + rand() * 0.09,
-      });
+    for (let i = 0; i < LAKE_SHORE_BANKS.length; i++) {
+      const bank = LAKE_SHORE_BANKS[i];
+      if (bank.x > 15.5) continue;
+      for (let p = 0; p < 4; p++) {
+        const phi = rand() * TAU;
+        const factor = BANK_WATER_RADIUS * (1.03 + rand() * 0.16);
+        const lx = Math.cos(phi) * bank.sx * factor;
+        const lz = Math.sin(phi) * bank.sz * factor;
+        const [px, pz] = bankLocalToWorld(bank, i, lx, lz);
+        if (px < bounds.minX + 0.2 || px > bounds.maxX - 0.2) continue;
+        if (pz > bounds.maxZ - 0.01 || pz < bounds.minZ + 0.2) continue;
+        if (isInsideAnyBank(px, pz, BANK_WATER_RADIUS, 0)) continue;
+        if (px > 3.7 && px < 7.2 && pz > -3.6 && pz < -0.8) continue;
+        spots.push({ x: px, z: pz, s: 0.055 + rand() * 0.09 });
+      }
     }
     const geo = new THREE.DodecahedronGeometry(1, 0);
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88 });
@@ -587,7 +539,7 @@ export class LakeNatureDecor {
     const scratch = new THREE.Object3D();
     for (let i = 0; i < spots.length; i++) {
       const p = spots[i];
-      scratch.position.set(p.x, 0.062 + p.s * 0.3, p.z);
+      scratch.position.set(p.x, this.waterY - 0.012 + rand() * 0.022, p.z);
       scratch.rotation.set(rand() * 0.5, rand() * TAU, rand() * 0.5);
       scratch.scale.set(p.s * 1.25, p.s * 0.62, p.s);
       scratch.updateMatrix();
@@ -601,9 +553,17 @@ export class LakeNatureDecor {
   }
 
   private buildLilyPads(): void {
+    const validPads: (readonly [number, number, number])[] = [];
+    for (let i = 0; i < LILY_PAD_SPOTS.length; i++) {
+      const spot = LILY_PAD_SPOTS[i];
+      if (isInsideAnyBank(spot[0], spot[1], BANK_WATER_RADIUS, 0.34)) continue;
+      validPads.push(spot);
+    }
+    if (validPads.length === 0) return;
+
     const padGeo = new THREE.CylinderGeometry(1, 1, 0.012, 14, 1, false, 0.35, Math.PI * 1.82);
     const padMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62 });
-    const padInst = new THREE.InstancedMesh(padGeo, padMat, LILY_PAD_SPOTS.length);
+    const padInst = new THREE.InstancedMesh(padGeo, padMat, validPads.length);
     padInst.name = 'lake_lily_pads';
     padInst.receiveShadow = true;
     const padPalette = [
@@ -614,8 +574,8 @@ export class LakeNatureDecor {
     ];
     const scratch = new THREE.Object3D();
     const y = this.waterY + 0.012;
-    for (let i = 0; i < LILY_PAD_SPOTS.length; i++) {
-      const [x, z, r] = LILY_PAD_SPOTS[i];
+    for (let i = 0; i < validPads.length; i++) {
+      const [x, z, r] = validPads[i];
       scratch.position.set(x, y, z);
       scratch.rotation.set(0, i * 1.37 + 0.4, 0);
       scratch.scale.set(r, 1, r * (0.88 + (i % 3) * 0.05));
@@ -627,23 +587,25 @@ export class LakeNatureDecor {
     if (padInst.instanceColor) padInst.instanceColor.needsUpdate = true;
     this.lilyGroup.add(padInst);
 
-    // Bunga teratai: kelopak pink & putih di atas dua pad, semuanya satu InstancedMesh.
+    // Bunga teratai: kelopak pink & putih di atas dua pad terpilih, satu InstancedMesh kelopak.
+    const lotusPads =
+      validPads.length >= 2 ? [validPads[0], validPads[validPads.length - 1]] : [validPads[0]];
     const petalsPerFlower = 10;
     const petalGeo = new THREE.SphereGeometry(0.052, 6, 6);
     const petalMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.46 });
     const petalInst = new THREE.InstancedMesh(
       petalGeo,
       petalMat,
-      LOTUS_SPOTS.length * petalsPerFlower
+      lotusPads.length * petalsPerFlower
     );
     petalInst.name = 'lake_lotus_petals';
     const centerGeo = new THREE.SphereGeometry(0.024, 8, 6);
     const centerMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 });
-    const centerInst = new THREE.InstancedMesh(centerGeo, centerMat, LOTUS_SPOTS.length);
+    const centerInst = new THREE.InstancedMesh(centerGeo, centerMat, lotusPads.length);
     const pScratch = new THREE.Object3D();
     let petalIdx = 0;
-    for (let f = 0; f < LOTUS_SPOTS.length; f++) {
-      const [cx, cz] = LOTUS_SPOTS[f];
+    for (let f = 0; f < lotusPads.length; f++) {
+      const [cx, cz] = lotusPads[f];
       const outer = new THREE.Color(f === 0 ? 0xf472b6 : 0xfdf2f8);
       const inner = new THREE.Color(f === 0 ? 0xfbcfe8 : 0xffffff);
       for (let p = 0; p < 6; p++) {
@@ -726,7 +688,12 @@ export class LakeNatureDecor {
     paddle.rotation.z = 0.03;
     boat.add(paddle);
 
-    boat.position.set(6.45, bounds.waterY + 0.055, -6.0);
+    // Pastikan perahu berada di air terbuka, tidak menabrak tanggul
+    let boatX = 7.35;
+    while (boatX < 9.6 && isInsideAnyBank(boatX, -5.3, BANK_WATER_RADIUS, 0.35)) {
+      boatX += 0.3;
+    }
+    boat.position.set(boatX, bounds.waterY + 0.055, -5.3);
     boat.rotation.y = Math.PI / 2 + 0.08;
     this.group.add(boat);
     return boat;
@@ -771,13 +738,14 @@ export class LakeNatureDecor {
   public syncWeather(weather: LakeNatureWeather): void {
     const frozen = weather === 'snow';
     const rainy = weather === 'rain';
-    this.foamGroup.visible = !frozen;
-    this.mudGroup.visible = !frozen;
+    this.foamRings.visible = !frozen;
+    this.mudSkirts.visible = !frozen;
     this.lilyGroup.visible = !frozen;
     this.rainRippleGroup.visible = false;
     this.calmRippleGroup.visible = false;
     this.bladeMat.color.setHex(frozen ? 0xc9d9d6 : rainy ? 0xbcd4be : 0xffffff);
     this.cattailHeadMat.color.setHex(frozen ? 0x9a9c92 : rainy ? 0x5c3e22 : 0x6d4a2a);
+    this.mudSkirtMat.color.setHex(rainy ? 0x9c9083 : 0xffffff);
   }
 
   /** Animasi buih, riak hujan/ikan, & perahu mengapung (nol alokasi). */
@@ -793,9 +761,9 @@ export class LakeNatureDecor {
     const day = Number.isFinite(daylight) ? Math.max(0.12, Math.min(1, daylight)) : 1;
 
     if (!isFrozen) {
-      this.foamTex.offset.x = (this.time * 0.028) % 1;
+      this.foamTex.rotation = this.time * 0.02;
       this.foamMat.color.setRGB(day, day, day);
-      this.foamMat.opacity = (0.5 + 0.12 * Math.sin(this.time * 1.5)) * (0.5 + 0.5 * day);
+      this.foamMat.opacity = (0.56 + 0.1 * Math.sin(this.time * 1.5)) * (0.55 + 0.45 * day);
     }
 
     this.updateRainRipples(isRaining && !isFrozen, day);

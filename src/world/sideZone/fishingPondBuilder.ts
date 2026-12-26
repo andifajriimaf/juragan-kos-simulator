@@ -18,7 +18,7 @@ import {
   createLakeWaterRippleTexture,
   lakeDaylightFactor,
 } from './lakeWaterSurface';
-import { LakeNatureDecor } from './lakeNatureBuilder';
+import { LAKE_SHORE_BANKS, LakeNatureDecor } from './lakeNatureBuilder';
 import { createFishSilhouetteMesh } from '../fishModels';
 
 export type { FishingAnimPhase };
@@ -164,23 +164,7 @@ export class FishingPondBuilder {
     // Ditempatkan berundak lembut di luar tepi air agar garis pantai terasa organik, nol z-fighting.
     this.bankMat = new THREE.MeshStandardMaterial({ color: 0x8c7a62, roughness: 0.95 });
     const bankGeo = new THREE.CylinderGeometry(0.95, 1.35, 0.24, 9);
-    const bankSpots: readonly [number, number, number, number][] = [
-      // Tanggul barat sepanjang seberang kebun (melengkung alami)
-      [5.25, -13.0, 1.2, 2.2],
-      [5.18, -10.2, 1.15, 2.1],
-      [5.22, -7.4, 1.1, 2.0],
-      [5.12, -4.7, 1.05, 1.7],
-      [5.16, 0.35, 1.1, 1.8],
-      [5.28, 2.45, 1.15, 1.65],
-      // Sudut barat-daya & tanggul selatan sepanjang pinggir utara jalan kampung (rapi sebelum bahu jalan Z = 4.6)
-      [6.35, 3.62, 1.5, 0.72],
-      [8.9, 3.66, 1.75, 0.72],
-      [11.4, 3.64, 1.7, 0.7],
-      [14.5, 3.65, 1.85, 0.7],
-      [17.8, 3.64, 2.0, 0.72],
-      [21.5, 3.65, 2.2, 0.72],
-    ];
-    const bankInst = new THREE.InstancedMesh(bankGeo, this.bankMat, bankSpots.length);
+    const bankInst = new THREE.InstancedMesh(bankGeo, this.bankMat, LAKE_SHORE_BANKS.length);
     bankInst.receiveShadow = true;
     // Variasi warna tanah tepi agar tanggul tidak tampak seragam
     const bankPalette = [
@@ -190,11 +174,11 @@ export class FishingPondBuilder {
       new THREE.Color(0xf8efe0),
     ];
     const scratch = new THREE.Object3D();
-    for (let i = 0; i < bankSpots.length; i++) {
-      const [bx, bz, sx, sz] = bankSpots[i];
-      scratch.position.set(bx, 0.04, bz);
+    for (let i = 0; i < LAKE_SHORE_BANKS.length; i++) {
+      const bank = LAKE_SHORE_BANKS[i];
+      scratch.position.set(bank.x, 0.04, bank.z);
       scratch.rotation.set(0, i * 0.45, 0);
-      scratch.scale.set(sx, 1, sz);
+      scratch.scale.set(bank.sx, 1, bank.sz);
       scratch.updateMatrix();
       bankInst.setMatrixAt(i, scratch.matrix);
       bankInst.setColorAt(i, bankPalette[i % bankPalette.length]);
