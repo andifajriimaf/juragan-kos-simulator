@@ -1,5 +1,6 @@
 ﻿import * as THREE from 'three';
 import { createGltfLoader } from './gltfLoader';
+import { applyGltfTextureBudget } from './gltfTextureBudget';
 import { addPropContactShadow } from './buildingContactShadows';
 import {
   getNaturePackEntry,
@@ -54,10 +55,26 @@ function prepareClone(root: THREE.Group, entry: NaturePackEntry, castShadow: boo
   });
 }
 
+/** Geometri & material template dipakai bersama semua klon → jangan dibebaskan saat zona ditutup. */
+function markTemplateResourcesShared(root: THREE.Object3D): void {
+  root.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    if (obj.geometry) obj.geometry.userData.shared = true;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const mat of mats) {
+      if (mat && mat.userData) mat.userData.shared = true;
+    }
+  });
+}
+
 async function loadTemplate(id: string, loader: ReturnType<typeof createGltfLoader>): Promise<THREE.Group> {
   const cached = templateCache.get(id);
   if (cached) return cached;
-  const p = loader.loadAsync(naturePackUrl(id)).then((gltf) => gltf.scene);
+  const p = loader.loadAsync(naturePackUrl(id)).then((gltf) => {
+    applyGltfTextureBudget(gltf.scene);
+    markTemplateResourcesShared(gltf.scene);
+    return gltf.scene;
+  });
   templateCache.set(id, p);
   return p;
 }

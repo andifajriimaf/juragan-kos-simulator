@@ -257,7 +257,7 @@ import type { HelpTab } from './ui/help/helpContent';
 import { renderSettingsModalHtml, type SettingsTab } from './ui/settings/settingsContent';
 import { escapeHtml } from './ui/html';
 import { renderBankruptcyModalHtml } from './ui/modals/bankruptcyModal';
-import { renderIntroLetterModalHtml } from './ui/modals/introLetterModal';
+import { collectIntroMilestones, getIntroMemory, unlockIntroMemory, type IntroMemoryId } from './story/introNarrative';
 import {
   buildIntroClosingMonologueText,
   buildPakRtNameReactionText,
@@ -432,7 +432,7 @@ import {
 } from './ui/playerAudioEnergy';
 import { SleepCutscene } from './ui/sleepCutscene';
 import type { LaundryCamView } from './controls/camera';
-import { openRoomsModal } from './ui/modals/roomsModal';
+import { openFurnitureLayoutModal, openRoomsModal } from './ui/modals/roomsModal';
 import { openTenantModal, type TenantModalHost } from './ui/modals/tenantModal';
 import { openSettingsModal, type SettingsModalHost } from './ui/modals/settingsModal';
 import { openProspectiveModal, type ProspectiveModalHost } from './ui/modals/prospectiveModal';
@@ -468,6 +468,7 @@ import { computeTerraceNotice } from './game/core/terraceNotice';
 import type { RoomFacilitiesHost } from './ui/interactions/roomFacilities';
 import { dispatchWorldInteraction } from './ui/interactions/performInteraction';
 import { runIntroCutscene } from './ui/intro/introCutscene';
+import { VillageCinematic } from './ui/intro/villageCinematic';
 import { openHelpModal } from './ui/modals/helpModal';
 import { openAdoptPetModal } from './ui/modals/petAdoptModal';
 import { openStoryChaptersModal } from './ui/modals/storyChaptersModal';
@@ -579,6 +580,7 @@ class JuraganKosGame {
   private titleBootFramesLeft = 45;
   private introWalkActive = false;
   private introCinActive = false;
+  private villageCinematic: VillageCinematic | null = null;
   private introCamElapsed = 0;
   private introCinDoneCb: (() => void) | null = null;
   private firstProspectScheduled = false;
@@ -1395,6 +1397,7 @@ class JuraganKosGame {
       renderPhone: () => this.phone.render(),
       openPhone: (tab) => this.openPhone(tab),
       openRoomsModal: (roomId) => this.openRoomsModal(roomId),
+      openRoomsLayoutModal: (roomIdx) => this.openRoomsLayoutModal(roomIdx),
       fastTravelTo: (targetId) => this.fastTravelTo(targetId),
       enterOwnerRoom: () => this.fastTravelToOwnerRoom(),
       openTenantModal: (roomIdx) => this.openTenantModal(roomIdx),
@@ -2084,6 +2087,15 @@ class JuraganKosGame {
       this.phone.close();
       this.toast('🪴 Pot gantung terpasang di balok teras!');
       this.triggerRenovationSpot('Pot Gantung Teras', 5.0, 2.5, -1.25, 0x34d399, 2.2);
+      return;
+    }
+    if (decorId === 'lampu_hias') {
+      // Lampu hias atap & teras: baru terpasang setelah dibeli, menyala saat senja/malam & hujan.
+      sfx.playCash();
+      this.syncAndSave();
+      this.phone.close();
+      this.toast('✨ Lampu hias atap & teras terpasang — menyala hangat saat senja & malam!');
+      this.triggerRenovationSpot('Lampu Hias Atap & Teras', 0.0, 3.05, -0.45, 0xffb85c, 2.4);
       return;
     }
     this.clampRating(item.ratingBonus);
@@ -3524,6 +3536,12 @@ class JuraganKosGame {
     };
   }
 
+  private rememberIntroVisit(id: IntroMemoryId) {
+    if (!unlockIntroMemory(this.state, id)) return;
+    this.save();
+    this.toast(getIntroMemory(id).text);
+  }
+
   private performInteraction(target: InteractableInfo) {
     dispatchWorldInteraction(
       {
@@ -3542,8 +3560,14 @@ class JuraganKosGame {
         enterOwnerRoom: () => this.enterOwnerRoom(),
         exitOwnerRoom: () => this.exitOwnerRoom(),
         transitionToZone: (zone) => this.transitionToZone(zone),
-        openLeftLotGarden: (plotIndex) => openLeftLotGardenModal(this.leftLotGardenHost(), plotIndex),
-        openLeftLotFishing: () => openLeftLotFishingModal(this.leftLotFishingHost()),
+        openLeftLotGarden: (plotIndex) => {
+          this.rememberIntroVisit('kebun');
+          openLeftLotGardenModal(this.leftLotGardenHost(), plotIndex);
+        },
+        openLeftLotFishing: () => {
+          this.rememberIntroVisit('danau');
+          openLeftLotFishingModal(this.leftLotFishingHost());
+        },
         openLeftLotShippingBin: () => openLeftLotShippingBinModal(this.leftLotShippingBinHost()),
         openLeftLotExpansion: () =>
           openLeftLotGardenModal(this.leftLotGardenHost(), GARDEN_EXPANSION_TAB),
@@ -3555,6 +3579,8 @@ class JuraganKosGame {
 
   private laundrySpawnTimer = 2.0;
   private raycastTimer = 0;
+  private roomDoorLabelTimer = 0;
+  private objectiveArrowTimer = 0;
   private lastToneExposure = 1.18;
   /** Jeda antar-refresh shadow map saat ada aktor bergerak (detik). */
   private shadowActorRefreshTimer = 0;
@@ -3618,6 +3644,14 @@ class JuraganKosGame {
 
   private openRoomsModal(focusRoomId?: number) {
     openRoomsModal(this, focusRoomId);
+  }
+
+  private openRoomsLayoutModal(roomIdx: number) {
+    openFurnitureLayoutModal(this, roomIdx);
+  }
+
+  applyFurnitureLayout(roomIndex: number, roomId: number, pos: RoomState['furniturePos']): void {
+    this.world.setRoomFurnitureLayout(roomIndex, roomId, pos);
   }
 
   /** Kilau 3D singkat di kamar saat furnitur baru terpasang. */
@@ -5018,7 +5052,7 @@ class JuraganKosGame {
     return {
       state: this.state,
       getWeather: () => this.state.weather ?? 'sunny',
-      setFishingAnimState: (phase, rarityColorHex, reelTension) => {
+      setFishingAnimState: (phase, rarityColorHex, reelTension, catchId) => {
         if (phase !== 'idle') {
           const isSnow = (this.state.weather ?? 'sunny') === 'snow';
           const targetX = isSnow ? 7.75 : 8.55;
@@ -5029,7 +5063,7 @@ class JuraganKosGame {
           );
         }
         this.world.setPlayerFishingPose(phase === 'idle' ? null : phase, reelTension ?? 0);
-        this.leftLotZone?.setFishingAnimState(phase, rarityColorHex, reelTension);
+        this.leftLotZone?.setFishingAnimState(phase, rarityColorHex, reelTension, catchId);
       },
       openBagModal: () => openLeftLotBagModal(this.leftLotBagHost()),
       openShopModal: () => this.openBagUpgradeShop(),
@@ -5219,6 +5253,8 @@ class JuraganKosGame {
       this.marketZone.syncDailyPromo(this.state.day);
     }
     this.updateHUD();
+    const newMemories = collectIntroMilestones(this.state);
+    if (newMemories.length) this.toast('Kenangan baru tercatat di HP Juragan → Rival & Prestasi → Cerita.');
     this.save();
     this.checkStoryMilestones();
     this.checkExpansionReminders();
@@ -5369,9 +5405,6 @@ class JuraganKosGame {
   }
 
   private showStoryPrologue() {
-    const sp = ensureStoryProgress(this.state);
-    sp.prologueSeen = true;
-    this.save();
     const pakRtPortrait: QuaterniusCharOptions = {
       gender: 'male',
       outfitStyle: 'batik',
@@ -5386,6 +5419,7 @@ class JuraganKosGame {
       speakerRole: 'Ketua RT 04 · Prolog Cerita',
       portrait: pakRtPortrait,
       text: buildPakRtPrologueText(this.state.player.name),
+      onClose: () => this.skipPrologueFlow(),
       choices: [
         {
           label: 'Tentukan Nama Kosan Sekarang',
@@ -5404,15 +5438,30 @@ class JuraganKosGame {
 
   /** Lewati seluruh dialog pembuka Hari 1 → langsung mulai tur HUD. */
   private skipPrologueFlow() {
+    this.finishIntroPrologue(true);
+  }
+
+  /** Intro selesai atau dilewati: jalur tunggal, pesan panduan & save hanya sekali. */
+  private finishIntroPrologue(skipped: boolean) {
+    if (!this.pakRtIntroLocked) return;
+    this.clearVillageCinematic();
     if (!this.state.kosName) this.state.kosName = 'Kos Berkah';
     ensureStoryProgress(this.state).prologueSeen = true;
     this.pakRtIntroLocked = false;
     document.body.classList.remove('cutscene-locked');
+    removePrologueSkipButton();
     this.closeModal();
     this.controls.setEnabled(true);
-    this.world.sendPakRtAway(() => {
-      /* Pak RT berjalan keluar di belakang layar */
-    });
+    this.controls.syncCameraImmediate(this.state);
+    this.world.sendPakRtAway(() => {});
+    if (!skipped) {
+      sfx.playBell();
+      this.world.playPlayerGesture('celebrate', 1.0);
+      this.showChapterBanner('BAB 1', 'WARISAN KOS TERBENGKALAI');
+    }
+    this.pushWaSimple(-1,
+      'Selamat pulang! Mulai dari sapu halaman, perbaiki lampu Kamar 103, lalu sambut calon penghuni. Kalau lelah, beristirahatlah di Rumah Juragan. Jelajahi kebun, danau, serta pasar saat siap; cek jam buka ruko.',
+      { name: 'Pak RT Hendra', role: 'Ketua RT 04 · Panduan Hari 1' });
     this.save();
     this.startHudOnboardingTour();
   }
@@ -5426,7 +5475,7 @@ class JuraganKosGame {
           Pak RT Hendra menunggu papan nama kosanmu dipasang di gerbang depan. Mau dinamai apa kosan ini?
         </p>
         <input id="intro-kos-name-input" type="text" maxlength="20"
-          value="${(this.state.kosName || 'Kos Berkah').replace(/"/g, '&quot;')}"
+          value="${escapeHtml(this.state.kosName || 'Kos Berkah')}"
           placeholder="Contoh: Kos Harmoni / Kos Sejahtera"
           style="width:100%;padding:11px 13px;border-radius:12px;border:2px solid #d6d3d1;font-size:15px;font-weight:700;margin-bottom:12px;" />
         <button id="btn-confirm-intro-kos" class="btn-primary" style="width:100%;">
@@ -5450,7 +5499,7 @@ class JuraganKosGame {
       this.toast(`Papan nama "${chosen}" terpasang di gerbang depan!`, 'ok');
       this.showPakRtNameReaction(chosen, pakRtPortrait);
     };
-    document.getElementById('btn-confirm-intro-kos')?.addEventListener('click', confirm);
+    document.getElementById('btn-confirm-intro-kos')?.addEventListener('click', confirm, { once: true });
     inp?.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') confirm();
     });
@@ -5461,27 +5510,74 @@ class JuraganKosGame {
       sfx.playClick();
       this.closeModal();
       this.controls.setEnabled(false);
-      this.world.playPlayerGesture('wave', 1.2);
-      this.toast('Pak RT Hendra berpamitan & berjalan keluar gerbang...');
-      this.world.sendPakRtAway(() => {
-        this.showIntroClosingMonologue();
-      });
+      this.startVillageCinematic();
     };
 
     this.openRpgDialogue({
       speakerName: 'Pak RT Hendra',
-      speakerRole: 'Ketua RT 04 · Kenal Kebun & Danau',
+      speakerRole: 'Ketua RT 04 · Kenal lingkungan',
       portrait: pakRtPortrait,
-      text: buildPakRtNameReactionText(chosenName, this.state.player.name),
+      text: buildPakRtNameReactionText(chosenName, this.state.player.name, this.state.starterTrait, !isReducedMotionActive()),
+      onClose: () => this.skipPrologueFlow(),
       choices: [
         {
-          label: 'Terima kasih Pak RT! Siap mulai bersih-bersih!',
-          sublabel: 'Langsung mulai Hari 1 & lanjut ke panduan HUD',
+          label: isReducedMotionActive() ? 'Terima kasih, Pak!' : 'Boleh, Pak. Kenalkan lingkungan sekitar.',
+          sublabel: 'Lihat kebun, danau, dan pasar',
           tone: 'success',
           onSelect: finishPakRtIntro,
         },
       ],
     });
+  }
+
+  private clearVillageCinematic(): void {
+    if (!this.villageCinematic) return;
+    this.villageCinematic.dispose();
+    this.villageCinematic = null;
+    this.renderer.shadowMap.needsUpdate = true;
+    this.aaResetPending = true;
+    this.controls.syncCameraImmediate(this.state);
+    sfx.updateAmbience(0, this.state.timeOfDay, this.state.weather ?? 'sunny', false, false, 'grass');
+  }
+
+  private startVillageCinematic(): void {
+    const done = (failed = false) => {
+      this.clearVillageCinematic();
+      if (!this.disposed && this.pakRtIntroLocked) {
+        this.world.playPlayerGesture('wave', 1.2);
+        if (failed) {
+          this.openRpgDialogue({
+            speakerName: 'Pak RT Hendra',
+            speakerRole: 'Ketua RT 04',
+            text: 'Di belakang kos ada kebun. Ada juga danau untuk memancing dan Pasar RT 04 untuk berbelanja. Jelajahi saat siap, ya!',
+            choices: [{ label: 'Terima kasih, Pak!', onSelect: () => this.showIntroClosingMonologue() }],
+            onClose: () => this.skipPrologueFlow(),
+          });
+        } else this.showIntroClosingMonologue();
+      }
+    };
+    if (isReducedMotionActive()) { done(); return; }
+    if (this.villageCinematic) return;
+    this.villageCinematic = new VillageCinematic({
+      camera: this.camera,
+      renderer: this.renderer,
+      load: async (zone) => {
+        if (zone === 'kos') return { scene: this.world.scene, update: (dt) => this.world.updatePlayerRigOnly(dt) };
+        await this.buildSideZone(zone);
+        if (this.disposed || !this.villageCinematic) return null;
+        const preview = zone === 'left_lot' ? this.leftLotZone : this.marketZone;
+        if (!preview) return null;
+        if (zone === 'left_lot') this.leftLotZone?.syncGarden(this.state.leftLotGarden);
+        else this.marketZone?.syncDailyPromo(this.state.day);
+        preview.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny', this.state.day);
+        this.world.applySharedEnvironmentTo(preview.scene, this.state.timeOfDay, this.state.weather ?? 'sunny');
+        return { scene: preview.scene, update: (dt) => preview.update(dt) };
+      },
+      ambience: (dt, zone) => sfx.updateAmbience(dt, this.state.timeOfDay,
+        this.state.weather ?? 'sunny', false, false, 'grass', 1, 1, zone),
+      onDone: done,
+    });
+    this.villageCinematic.start();
   }
 
   private getKosAttractivenessDelayFactor(): number {
@@ -5679,29 +5775,15 @@ class JuraganKosGame {
         accessory: p.accessory,
         isIbuKos: Boolean(p.useIbuKosModel),
       },
-      text: buildIntroClosingMonologueText(this.state.kosName || 'Kos Berkah'),
+      text: buildIntroClosingMonologueText(this.state.kosName || 'Kos Berkah', this.state.introNarrative?.motivation),
+      onClose: () => this.skipPrologueFlow(),
       choices: [
         {
           label: 'Ayo Mulai Kelola Kosan!',
           sublabel: 'Mulai Bab 1: Warisan Kos Terbengkalai',
           tone: 'success',
           onSelect: () => {
-            sfx.playBell();
-            this.pakRtIntroLocked = false;
-            document.body.classList.remove('cutscene-locked');
-            this.closeModal();
-            removePrologueSkipButton();
-            this.controls.setEnabled(true);
-            this.world.playPlayerGesture('celebrate', 1.0);
-            this.showChapterBanner('BAB 1', 'WARISAN KOS TERBENGKALAI');
-            this.pushWaSimple(
-              -1,
-              `Halo Juragan! Selamat menempati ${this.state.kosName || 'Kos Berkah'}. Biar cepat ramai, mulai dari: 1) Sapu sampah halaman, 2) Perbaiki lampu Kamar 103, 3) Sambut calon penghuni pertama di depan. Semangat ya!`,
-              { name: 'Pak RT Hendra', role: 'Ketua RT 04 · Panduan Hari 1' }
-            );
-            this.save();
-            this.toast(`Bab 1 dimulai! Sapu halaman & ganti bohlam Kamar 103 dulu ya!`);
-            this.startHudOnboardingTour();
+            this.finishIntroPrologue(false);
           },
         },
       ],
@@ -6257,7 +6339,14 @@ class JuraganKosGame {
         get state() { return self.state; },
         get started() { return self.started; },
         get hidden() {
-          return self.modalOpen || self.dialogue.visible || self.photoModeActive || self.pakRtIntroLocked || self.ownerRoomActive;
+          return (
+            self.activeZone !== 'kos' ||
+            self.modalOpen ||
+            self.dialogue.visible ||
+            self.photoModeActive ||
+            self.pakRtIntroLocked ||
+            self.ownerRoomActive
+          );
         },
         get isIsometric() { return self.controls.cameraMode === 'isometric'; },
         camera: this.camera,
@@ -6451,6 +6540,7 @@ class JuraganKosGame {
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.clearVillageCinematic();
     if (this.dayPhaseFrameToken) cancelAnimationFrame(this.dayPhaseFrameToken);
     this.dayPhaseFrameToken = 0;
     if (this.autosaveDotTimer !== null) {
@@ -6525,6 +6615,10 @@ class JuraganKosGame {
     this.timer.update(now);
     const frameSeconds = this.timer.getDelta();
     const dt = Math.min(frameSeconds, 0.05);
+    if (this.villageCinematic) {
+      this.villageCinematic.update(frameSeconds);
+      return;
+    }
     if (this.started && !this.modalOpen && !this.photoModeActive && !document.hidden) recordRunActivity(this.state, frameSeconds);
     // Perangkat kewalahan (mis. tablet Android kelas menengah)? Kalau frame benar-benar
     // lambat sementara pemain bergerak, turunkan preset grafis otomatis SEKALI per sesi
@@ -6712,10 +6806,35 @@ class JuraganKosGame {
     }
     if (onTitleScreen) this.updateTitleCamera();
     else if (this.introCinActive) this.updateIntroCinematicCamera(dt);
-    if (this.activeZone === 'kos') {
+    this.roomDoorLabelTimer += dt;
+    const doorLabelStep = this.isAndroidDevice ? 0.18 : this.isMobileDevice ? 0.14 : 0.08;
+    const doorLabelHidden =
+      this.activeZone !== 'kos' ||
+      this.modalOpen ||
+      this.dialogue.visible ||
+      this.photoModeActive ||
+      this.pakRtIntroLocked ||
+      this.ownerRoomActive;
+    if (doorLabelHidden) {
+      this.roomDoorLabelTimer = 0;
+      this.updateRoomDoorLabel();
+    } else if (this.roomDoorLabelTimer >= doorLabelStep) {
+      this.roomDoorLabelTimer = 0;
       this.updateRoomDoorLabel();
     }
-    this.updateOffscreenObjectiveArrow(onTitleScreen || photoModeNow || this.modalOpen || this.phone.visible || this.ownerRoomActive);
+    const hideObjArrow =
+      onTitleScreen || photoModeNow || this.modalOpen || this.phone.visible || this.ownerRoomActive;
+    if (hideObjArrow) {
+      this.objectiveArrowTimer = 0;
+      this.updateOffscreenObjectiveArrow(true);
+    } else {
+      this.objectiveArrowTimer += dt;
+      const arrowStep = this.isMobileDevice ? 0.12 : 0.05;
+      if (this.objectiveArrowTimer >= arrowStep) {
+        this.objectiveArrowTimer = 0;
+        this.updateOffscreenObjectiveArrow(false);
+      }
+    }
     this.updateHudFocusDim(onTitleScreen || photoModeNow || this.modalOpen || this.phone.visible);
     this.updateActivityBar(now, onTitleScreen || photoModeNow || this.modalOpen || this.phone.visible);
     this.tickNotifications(now);
@@ -6987,7 +7106,7 @@ class JuraganKosGame {
           customGlbUrl: './models/smooth/bu-dewi.glb',
           customGlbHeight: 1.62,
         },
-        text: `"Wah, bersih banget halamannya, ${this.state.player.name}! Saya Bu Dewi, tetangga warung seberang. Ini saya bawakan Es Teh Manis gratis buat Juragan baru ${kosName} biar makin semangat beres-beres!"`,
+        text: `"Wah, bersih banget halamannya, ${this.state.player.name}! Dulu Ayah dan Ibumu sering mampir ke warung saya. Ini Es Teh Manis gratis untuk Juragan baru ${kosName}. Semangat, ya!"`,
         choices: [
           {
             label: 'Terima kasih banyak, Bu Dewi! (+25% Energi)',
@@ -7025,7 +7144,7 @@ class JuraganKosGame {
           customGlbUrl: './models/smooth/juragan-somad.glb',
           customGlbHeight: 1.74,
         },
-        text: `"Hehe, cuma ganti bohlam doang? Kosan tua tembok kelupas kayak ${kosName} ini paling sebulan juga tutup lagi! Anak kos zaman sekarang maunya kos rapi & mewah, bukan bangunan terbengkalai."`,
+        text: `"Oh, jadi kamu yang mengurus ${kosName} sekarang? Saya Somad, pemilik Kos Melati. Pencari kos sekarang makin banyak pilihan. Mari lihat siapa yang bisa memberi pelayanan terbaik."`,
         choices: [
           {
             label: '"Lihat saja nanti, Juragan Somad!"',
@@ -7927,6 +8046,7 @@ class JuraganKosGame {
         this.marketEnteredFromWestGate = true;
       }
       this.toast('🏪 Pasar Kampung RT 04 — 7 ruko belanja tanpa ongkir (cek jam buka tiap ruko ya)!', 'ok');
+      this.rememberIntroVisit('pasar');
     } else {
       this.activeZone = 'kos';
       this.marketEnteredFromWestGate = false;

@@ -10,10 +10,8 @@ import { resolveLeftLotTreeSeason, type LeftLotTreeSeasonLook } from '../../game
 import { createGltfLoader } from '../gltfLoader';
 import {
   commonTreeScaleVariation,
-  disposeKosTreeTemplates,
   loadKosTreeTemplates,
   placeKosTree,
-  releaseKosTreeTemplateMaterials,
   type KosTreeTemplates,
   type PlacedKosTree,
 } from '../naturePackTrees';
@@ -58,7 +56,6 @@ export class LeftLotTrees {
   private readonly leafMats: THREE.MeshStandardMaterial[] = [];
   private readonly pineNeedleMats: THREE.MeshStandardMaterial[] = [];
   private readonly snowCaps: THREE.Mesh[] = [];
-  private readonly textures: THREE.Texture[] = [];
   private lastDay = -1;
   private lastWeather: WeatherId | null = null;
   private lastWeatherFx = true;
@@ -76,8 +73,6 @@ export class LeftLotTrees {
   /** Zona dibuang: model yang selesai dimuat belakangan tidak lagi ditambahkan ke scene. */
   public dispose(): void {
     this.disposed = true;
-    for (let i = 0; i < this.textures.length; i++) this.textures[i].dispose();
-    this.textures.length = 0;
   }
 
   /** Terapkan warna daun musim, cemara hijau abadi, & tutup salju (nol alokasi saat tidak berubah). */
@@ -94,10 +89,7 @@ export class LeftLotTrees {
     const loader = createGltfLoader();
     void loadKosTreeTemplates(loader)
       .then((templates) => {
-        if (this.disposed) {
-          disposeKosTreeTemplates(templates);
-          return;
-        }
+        if (this.disposed) return;
         this.plantTrees(templates);
       })
       .catch(() => {
@@ -132,8 +124,6 @@ export class LeftLotTrees {
         this.collectPlacedTree(placed, this.pineNeedleMats);
       }
     }
-    for (let i = 0; i < templates.textures.length; i++) this.textures.push(templates.textures[i]);
-    releaseKosTreeTemplateMaterials(templates);
     this.refreshSeason();
   }
 

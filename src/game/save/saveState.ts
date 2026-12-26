@@ -1,6 +1,6 @@
 import type { GameState, GlobalUpgradeType, LaundryState, PlayerAppearance, RoomState, TrashSpotState } from '../../types.ts';
 import { computeRoomRent, WALL_PAINT_CATALOG } from '../../data/data.ts';
-import { createEmptyFurniture, createEmptyInventory, migrateFurniture } from '../core/furniture.ts';
+import { createEmptyFurniture, createEmptyInventory, migrateFurniture, normalizeFurniturePos } from '../core/furniture.ts';
 import { SAVE_BACKUP_KEYS, SAVE_KEY, type SaveStorage } from './saveBackup.ts';
 import { getDefaultSaveStorage } from './saveStorage.ts';
 import { clearCheckpoint, stripLegacyCheckpoint, writeCheckpoint, type CheckpointStorage } from './checkpoint.ts';
@@ -8,6 +8,7 @@ import { DIFFICULTY_PRESETS, isDifficultyId, type DifficultyId } from '../core/d
 import { normalizeTenantImmersionMemory } from '../tenant/tenantImmersionMemory.ts';
 import { applyVersionedSaveMigrations, CURRENT_SAVE_VERSION, detectSaveVersion } from './saveMigration.ts';
 import { isPlausibleGameState, unwrapStateJson } from './saveManager.ts';
+import { normalizeIntroNarrative } from '../../story/introNarrative.ts';
 import { ONBOARDING_GUIDE_KEYS } from '../core/onboardingGuide.ts';
 
 const DEFAULT_PLAYER_APPEARANCE: PlayerAppearance = {
@@ -328,6 +329,7 @@ export function migrateSave(raw: string): GameState | null {
         furniture: furn,
         furnitureCondition: r.furnitureCondition ?? {},
         cheapRepairRiskUntilDay: r.cheapRepairRiskUntilDay ?? {},
+        furniturePos: normalizeFurniturePos(r.furniturePos),
         tenant: t,
       };
     });
@@ -409,6 +411,7 @@ export function migrateSave(raw: string): GameState | null {
       };
     }
     normalizeTenantImmersionMemory(parsed);
+    normalizeIntroNarrative(parsed);
     return applyVersionedSaveMigrations(parsed, fromVersion);
   } catch {
     return null;

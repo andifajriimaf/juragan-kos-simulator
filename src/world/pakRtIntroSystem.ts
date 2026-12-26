@@ -54,7 +54,10 @@ export function startPakRtIntroState(host: PakRtIntroHost, onArrived: () => void
       isPakRw: true,
     })
     .then((rig) => {
-      if (reqId !== host.pakRtReqId) return;
+      if (reqId !== host.pakRtReqId) {
+        rig.dispose?.();
+        return;
+      }
       rig.group.position.set(0.2, 0.02, -0.45);
       rig.group.rotation.y = 0;
       rig.setWalking(true);
@@ -73,7 +76,7 @@ export function startPakRtIntroState(host: PakRtIntroHost, onArrived: () => void
       host.pakRtBadge = badge;
     })
     .catch(() => {
-      onArrived();
+      if (reqId === host.pakRtReqId) onArrived();
     });
 }
 

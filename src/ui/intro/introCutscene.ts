@@ -1,6 +1,7 @@
 import type { BankTransaction, GameState, StarterTraitId } from '../../types.ts';
 import { sfx } from '../../audio/index.ts';
 import { renderIntroLetterModalHtml } from '../modals/introLetterModal.ts';
+import { isIntroMotivation, isStarterTrait, selectIntroStart, type IntroMotivation } from '../../story/introNarrative.ts';
 import { isReducedMotionActive } from '../settings/motionPref.ts';
 
 export interface IntroCutsceneHost {
@@ -50,17 +51,20 @@ export function runIntroCutscene(host: IntroCutsceneHost): void {
   document.body.classList.add('cutscene-locked');
   host.setControlsEnabled(false);
   host.setPlayerStartTransform(0.0, 0.02, 7.05, Math.PI);
-  let selectedTrait: StarterTraitId = host.state.starterTrait ?? 'ramah';
+  const traitLocked = isStarterTrait(host.state.starterTrait);
+  let selectedTrait: StarterTraitId = traitLocked && host.state.starterTrait ? host.state.starterTrait : 'ramah';
+  let motivation: IntroMotivation = host.state.introNarrative?.motivation ?? 'warisan';
   let walkStarted = false;
 
   const beginWalk = () => {
     if (walkStarted) return;
     walkStarted = true;
+    document.getElementById('modal-close')?.removeEventListener('click', beginWalk);
     sfx.playClick();
-    host.state.starterTrait = selectedTrait;
-    if (selectedTrait === 'ramah') {
+    const applyBonus = selectIntroStart(host.state, selectedTrait, motivation);
+    if (applyBonus && selectedTrait === 'ramah') {
       host.clampRating(0.15, 'story');
-    } else if (selectedTrait === 'hemat') {
+    } else if (applyBonus && selectedTrait === 'hemat') {
       host.state.money += 50_000;
       host.logBankTx('Tabungan Awal (Bakat Hemat)', 50_000, 'lainnya');
     }
@@ -79,10 +83,12 @@ export function runIntroCutscene(host: IntroCutsceneHost): void {
     let pakRtArrived = false;
     let cinDone = false;
     let prologueOpened = false;
+    let fallbackTimer: number | undefined;
     const removeSkipBtn = () => document.getElementById('btn-skip-intro-cin')?.remove();
     const openPrologueOnce = () => {
       if (prologueOpened) return;
       prologueOpened = true;
+      window.clearTimeout(fallbackTimer);
       host.setIntroCinState(false, undefined, null);
       removeSkipBtn();
       host.showStoryPrologue();
@@ -130,7 +136,16 @@ export function runIntroCutscene(host: IntroCutsceneHost): void {
     );
     document.body.appendChild(skipBtn);
 
+    // Fallback untuk asset Pak RT yang lambat/gagal, tanpa menunggu tanpa batas.
+    fallbackTimer = window.setTimeout(() => {
+      if (prologueOpened) return;
+      host.setIntroWalkActive(false);
+      host.setPlayerWalking(false);
+      host.setPlayerZ(3.72);
+      openPrologueOnce();
+    }, 12000);
     host.startPakRtIntro(() => {
+      if (prologueOpened) return;
       host.setIntroWalkActive(false);
       host.setPlayerWalking(false);
       pakRtArrived = true;
@@ -138,23 +153,39 @@ export function runIntroCutscene(host: IntroCutsceneHost): void {
     });
   };
 
-  const renderLetter = () => {
+  const renderLetter = (keepScroll = false) => {
+    const body = document.getElementById('modal-body');
+    const scrollTop = keepScroll ? body?.scrollTop ?? 0 : 0;
+    const parentScroll = keepScroll ? body?.parentElement?.scrollTop ?? 0 : 0;
     host.openModal(
       'Surat Wasiat Orang Tua',
-      renderIntroLetterModalHtml(host.state.player.name, selectedTrait)
+      renderIntroLetterModalHtml(host.state.player.name, selectedTrait, motivation, traitLocked)
     );
     document.querySelectorAll<HTMLButtonElement>('#intro-trait-list .intro-trait-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const picked = btn.dataset.trait as StarterTraitId | undefined;
-        if (!picked || picked === selectedTrait) return;
+        const picked = btn.dataset.trait;
+        if (traitLocked || !isStarterTrait(picked) || picked === selectedTrait) return;
         sfx.playClick();
         selectedTrait = picked;
-        renderLetter();
+        renderLetter(true);
+      });
+    });
+    document.querySelectorAll<HTMLButtonElement>('.intro-motivation-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const picked = btn.dataset.motivation;
+        if (!isIntroMotivation(picked) || picked === motivation) return;
+        sfx.playClick();
+        motivation = picked;
+        renderLetter(true);
       });
     });
     document.getElementById('btn-start-intro-walk')?.addEventListener('click', beginWalk, { once: true });
-    document.getElementById('modal-close')?.addEventListener('click', beginWalk, { once: true });
+    if (body && keepScroll) {
+      body.scrollTop = scrollTop;
+      if (body.parentElement) body.parentElement.scrollTop = parentScroll;
+    }
   };
 
   renderLetter();
+  document.getElementById('modal-close')?.addEventListener('click', beginWalk, { once: true });
 }

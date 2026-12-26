@@ -4,6 +4,7 @@ import {
   ALL_FURNITURE_TYPES,
   createEmptyFurniture,
   migrateFurniture,
+  normalizeFurniturePos,
 } from '../src/game/core/furniture.ts';
 import { FURNITURE_CATALOG } from '../src/data/data.ts';
 
@@ -47,4 +48,21 @@ test('setiap furnitur di katalog punya entri di ALL_FURNITURE_TYPES & createEmpt
       `furnitur "${item.id}" tidak ada di createEmptyFurniture`
     );
   }
+});
+
+test('normalizeFurniturePos memvalidasi, membatasi, & membuang data tata letak rusak', () => {
+  for (const raw of [null, undefined, 42, 'x', [], {}]) {
+    assert.equal(normalizeFurniturePos(raw), undefined);
+  }
+  const out = normalizeFurniturePos({
+    kasur: { dx: 9, dz: -9, ry: 7 },
+    meja: { dx: 0.5, dz: -0.25, ry: 0.1 },
+    ac: { dx: 'rusak', dz: 0, ry: 0 },
+    entri_aneh: { dx: 1, dz: 1, ry: 1 },
+  });
+  assert.ok(out);
+  assert.deepEqual(out.kasur, { dx: 2.5, dz: -3.5, ry: Math.PI });
+  assert.deepEqual(out.meja, { dx: 0.5, dz: -0.25, ry: 0.1 });
+  assert.equal(out.ac, undefined);
+  assert.equal((out as Record<string, unknown>).entri_aneh, undefined);
 });

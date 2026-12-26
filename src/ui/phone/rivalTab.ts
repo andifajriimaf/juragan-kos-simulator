@@ -14,6 +14,7 @@ import { getDailyVillageGossip } from '../../story/gossip.ts';
 import { ensureStoryProgress, getCurrentPlayerLevel, getRivalStats } from '../../story/story.ts';
 import { evaluateWeeklyChallengeLateGame } from '../../game/core/weeklyChallengeRules.ts';
 import { escapeHtml } from '../html.ts';
+import { renderIntroJournal } from './introJournal.ts';
 
 export interface RivalTabView {
   rivalTab: 'rival' | 'cerita' | 'prestasi';
@@ -141,6 +142,7 @@ function renderRivalTabContent(ctx: RivalTabContentCtx): string {
         `
       : view.rivalTab === 'cerita'
       ? `
+          ${renderIntroJournal(st)}
           <div class="bill-card cerita-card">
             <div class="cerita-card-title">Statistik Cabang</div>
             <div>Hari ${st.day} · ${st.tenantsServed} penghuni dilayani</div>

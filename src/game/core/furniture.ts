@@ -1,4 +1,4 @@
-import type { FurnitureType } from '../../types';
+import type { FurniturePlacement, FurnitureType } from '../../types';
 
 export const ALL_FURNITURE_TYPES: FurnitureType[] = [
   'kasur',
@@ -65,4 +65,27 @@ export function migrateFurniture(raw: unknown): Record<FurnitureType, boolean> {
     }
   }
   return base;
+}
+
+export function normalizeFurniturePos(raw: unknown): Partial<Record<FurnitureType, FurniturePlacement>> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out: Partial<Record<FurnitureType, FurniturePlacement>> = {};
+  let has = false;
+  for (const k of ALL_FURNITURE_TYPES) {
+    const v = (raw as Record<string, unknown>)[k];
+    if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
+    const p = v as Record<string, unknown>;
+    const dx = Number(p.dx);
+    const dz = Number(p.dz);
+    const ry = Number(p.ry);
+    if (!Number.isFinite(dx) || !Number.isFinite(dz) || !Number.isFinite(ry)) continue;
+    // clamp to keep inside room bounds (generous)
+    out[k] = {
+      dx: Math.max(-2.5, Math.min(2.5, dx)),
+      dz: Math.max(-3.5, Math.min(3.5, dz)),
+      ry: Math.max(-Math.PI, Math.min(Math.PI, ry)),
+    };
+    has = true;
+  }
+  return has ? out : undefined;
 }

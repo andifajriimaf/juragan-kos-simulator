@@ -461,7 +461,7 @@ export const KOS_THEME_CATALOG: KosThemeCatalogItem[] = [
 ];
 
 export interface YardDecorCatalogItem {
-  id: 'motor_canopy' | 'gazebo_taman' | 'lonceng_angin' | 'jam_dinding' | 'pot_gantung';
+  id: 'motor_canopy' | 'gazebo_taman' | 'lonceng_angin' | 'jam_dinding' | 'pot_gantung' | 'lampu_hias';
   name: string;
   price: number;
   unlockLevel: number;
@@ -476,7 +476,8 @@ export interface YardDecorCatalogItem {
  * Lonceng angin teras, jam dinding teras, & pot gantung teras dijual di Toko
  * Online (Dekor & Cat → Taman & Hiasan) dan baru muncul di teras setelah
  * dibeli — semuanya baru bisa dibeli setelah seluruh Blok A & Blok B dibangun
- * (Blok B Lantai 2).
+ * (Blok B Lantai 2). Lampu Hias Atap & Teras juga dijual di Toko dan
+ * tersembunyi sampai dibeli, tanpa syarat bangunan.
  */
 export const YARD_DECOR_CATALOG: YardDecorCatalogItem[] = [
   {
@@ -505,6 +506,14 @@ export const YARD_DECOR_CATALOG: YardDecorCatalogItem[] = [
     ratingBonus: 0,
     requiredUpgrade: 'blok_b_lantai_2',
     description: 'Pot bunga gantung di balok teras yang daunnya bergoyang pelan tertiup angin, bikin teras terasa segar.',
+  },
+  {
+    id: 'lampu_hias',
+    name: 'Lampu Hias Atap & Teras',
+    price: 85_000,
+    unlockLevel: 1,
+    ratingBonus: 0,
+    description: 'Untaian lampu hias di tepi atap teras & lampu lisplang hangat yang menyala otomatis saat senja, malam, dan hujan.',
   },
 ];
 
