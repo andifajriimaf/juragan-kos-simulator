@@ -309,25 +309,14 @@ test('Intro / prologue dialogues introduce all major features concisely for mobi
   const p3 = buildPakRtVillageTourText('Kos Harmoni');
   const p4 = buildIntroClosingMonologueText('Kos Harmoni');
 
-  const combined = `${letterHtml} ${p1} ${p2} ${p3} ${p4}`;
-  for (const keyword of [
-    'Pak RT Hendra',
-    'Blok A',
-    'Lantai 2',
-    'Blok B',
-    'Lahan Kiri',
-    'Kebun KosKita',
-    'Danau Mancing',
-    'salju',
-    'Kotak Kirim',
-    'Warung Pecel Bu Dewi',
-    'Laundry',
-    'Kios Teras',
-    'Heart Events',
-    'bingkisan',
-    'Festival 4 Musim',
-  ]) {
-    assert.ok(combined.includes(keyword), `Intro content should mention "${keyword}"`);
+  const intro = `${letterHtml} ${p1} ${p2} ${p4}`;
+  for (const keyword of ['Pak RT Hendra', 'Blok A', 'di belakang kos', 'Danau', 'Pasar RT 04', 'Ayah', 'Ibu']) {
+    assert.ok(intro.toLowerCase().includes(keyword.toLowerCase()), `Intro harus menyebut "${keyword}"`);
+  }
+  assert.doesNotMatch(intro, /kebun sayur &amp; danau mancing kecil di seberang/i);
+  assert.doesNotMatch(p2, /Laundry|Festival 4 Musim|Heart Events/);
+  for (const keyword of ['Lantai 2', 'Blok B', 'Kotak Kirim', 'Warung Pecel Bu Dewi', 'Laundry', 'Kios Teras', 'Heart Events', 'Festival 4 Musim']) {
+    assert.ok(p3.includes(keyword), `Tur lanjutan menyebut "${keyword}"`);
   }
 
   // Keep each RPG dialogue bubble concise for short mobile landscape screens

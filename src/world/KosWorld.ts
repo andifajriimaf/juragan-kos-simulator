@@ -1552,6 +1552,10 @@ export class KosWorld {
 
   public sendPakRtAway(onLeft: () => void) {
     if (!this.pakRtRig) {
+      // Prolog dilewati sebelum rig selesai dimuat: batalkan callback/rig yang tertunda.
+      this.pakRtReqId++;
+      this.pakRtPhase = 'done';
+      this.pakRtOnArrived = null;
       onLeft();
       return;
     }

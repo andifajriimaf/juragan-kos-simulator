@@ -1,42 +1,29 @@
-/**
- * Teks dialog Prolog & Intro Hari 1 (ala Harvest Moon: hangat, ringkas di layar HP landscape,
- * dan memperkenalkan seluruh fitur utama game sejak awal).
- */
+/** Dialog pembuka singkat; praktik fitur ada pada tutorial saat bermain. */
+import type { StarterTraitId } from '../types.ts';
+import { FAMILY_MESSAGE, INTRO_MOTIVATIONS, INTRO_PROMISE, type IntroMotivation } from './introNarrative.ts';
 
 export function buildPakRtPrologueText(playerName: string): string {
   const name = playerName.trim() || 'Juragan';
-  return (
-    `"Wah, akhirnya datang juga! Selamat datang di RT 04, ${name}! Saya Pak RT Hendra. ` +
-    `Almarhum orang tuamu menitipkan kosan 3 kamar Blok A ini — masih terbengkalai, ` +
-    `tapi pelan-pelan bisa dirapikan, diisi penghuni, sampai buka Lantai 2 & Blok B! ` +
-    `Sebelum mulai, mau kasih nama apa buat kosan ini?"`
-  );
+  return `Selamat pulang, ${name}! Saya Pak RT Hendra. Dulu Ayah dan Ibumu selalu membantu warga, termasuk saya. Sejak mereka pergi, kos tiga kamar Blok A ini tak terurus. Jangan khawatir, kamu tidak sendirian. Mari beri nama kos ini.`;
 }
 
-export function buildPakRtNameReactionText(chosenName: string, playerName: string): string {
+export function buildPakRtNameReactionText(chosenName: string, playerName: string, trait?: StarterTraitId): string {
   const kos = chosenName.trim() || 'Kos Berkah';
   const name = playerName.trim() || 'Juragan';
-  return (
-    `"Wah, '${kos}'! Nama yang adem, ${name}! Papan namanya sudah terpasang di gerbang. ` +
-    `Di seberang ada Lahan Kiri: Kebun KosKita, Danau Mancing (membeku jadi salju pas musim dingin!), ` +
-    `& Kotak Kirim hasil panen. Nanti kalau ramai, buka juga Warung Pecel Bu Dewi, Laundry Kiloan, atau Kios Teras!"`
-  );
+  const reaction = trait === 'ramah' ? 'Keramahanmu mengingatkan saya pada orang tuamu.' :
+    trait === 'cekatan' ? 'Kerjakan satu per satu, tak perlu terburu-buru.' :
+    trait === 'hemat' ? 'Bijak memakai modal itu bekal yang baik.' : 'Semoga membawa berkah.';
+  return `Nama yang bagus, ${name}! Semoga ${kos} ramai lagi. ${reaction} Di belakang kos ada kebun, di area Kebun & Danau ada tempat memancing. Di Pasar RT 04 kamu dapat belanja dan menyapa pedagang. Jelajahi saat siap, ya!`;
 }
 
+/** Referensi tur lanjutan, bukan daftar mekanik yang wajib dibaca di intro. */
 export function buildPakRtVillageTourText(chosenName: string): string {
   const kos = chosenName.trim() || 'Kos Berkah';
-  return (
-    `"Nanti kalau ${kos} sudah berkembang, kamu juga bisa buka usaha sampingan — Warung Pecel Bu Dewi, Laundry Kiloan, atau Kios Teras. ` +
-    `Jangan lupa sering sapa anak kos & warga RT 04, kasih bingkisan hasil kebun atau mancing biar makin akrab (buka momen akrab / Heart Events), ` +
-    `dan ikuti Festival 4 Musim tiap pergantian musim ya!"`
-  );
+  return `Kelak ${kos} bisa diperluas ke Lantai 2 & Blok B. Di Kebun KosKita dan Danau Mancing, hasilnya dapat dikirim lewat Kotak Kirim. Kunjungi Warung Pecel Bu Dewi, kelola Laundry atau Kios Teras jika tersedia, dan sapa warga, beri bingkisan, serta ikuti Festival 4 Musim untuk membuka Heart Events.`;
 }
 
-export function buildIntroClosingMonologueText(kosName: string): string {
+export function buildIntroClosingMonologueText(kosName: string, motivation: IntroMotivation = 'warisan'): string {
   const kos = kosName.trim() || 'Kos Berkah';
-  return (
-    `"Resmi jadi Juragan ${kos}! Mulai dari yang dekat: sapu halaman, perbaiki lampu Kamar 103, ` +
-    `lalu sambut anak kos pertama. Rajin sapa warga, beri bingkisan, & ikuti Festival 4 Musim ` +
-    `biar Heart Events makin akrab. Semangat!"`
-  );
+  const line = INTRO_MOTIVATIONS.find((m) => m.id === motivation)?.line ?? INTRO_MOTIVATIONS[0].line;
+  return `Ayah, Ibu... aku sudah pulang. ${line} ${FAMILY_MESSAGE} ${INTRO_PROMISE} Hari ini perjalanan ${kos} dimulai.`;
 }

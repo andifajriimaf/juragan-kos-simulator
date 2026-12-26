@@ -7,6 +7,7 @@ import type { GameState } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
 import { sfx } from '../../audio/index.ts';
 import { escapeHtml } from '../html.ts';
+import { renderIntroJournal } from '../phone/introJournal.ts';
 import { OWNER_ROOM_READ_SIT_DELAY_MS } from '../../game/core/ownerRoom.ts';
 
 export interface OwnerRoomDeskHost {
@@ -68,6 +69,7 @@ function openOwnerNotebook(host: OwnerRoomDeskHost): void {
           <span>💰 Saldo Juragan: ${formatRp(st.money)}</span>
         </div>
       </div>
+      ${renderIntroJournal(st)}
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
         <button class="btn-secondary" id="owner-notebook-close">Tutup Buku</button>
       </div>

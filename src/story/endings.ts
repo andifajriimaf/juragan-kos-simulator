@@ -3,6 +3,7 @@
 // Outcome dihitung saat milestone, bukan di setiap autosave.
 
 import type { GameState } from '../types';
+import { endingPromiseCallback } from './introNarrative.ts';
 import { ensureStoryProgress, getRivalStats } from './story.ts';
 
 export type EndingId = 'bangkrut' | 'kalah_rival' | 'sahabat' | 'emas' | 'bisnis' | 'seimbang';
@@ -14,7 +15,7 @@ export interface EndingSummary {
   body: string;
 }
 
-export function getEndingSummary(state: GameState): EndingSummary {
+function getEndingOutcome(state: GameState): EndingSummary {
   const rep = state.reputation ?? 60;
   const sp = ensureStoryProgress(state);
   const arcsDone = state.story?.completedCharacterArcs?.length ?? 0;
@@ -80,6 +81,13 @@ export function getEndingSummary(state: GameState): EndingSummary {
     subtitle: 'Bisnis Lancar · Reputasi Terjaga',
     body: `Dari kos kumuh warisan, kamu berhasil membawa ${state.kosName} jadi kos idaman di RT 04${boughtMelati ? ' hingga mengambil alih Kos Melati' : ''}! Kamu tetap bisa lanjut bermain & ekspansi cabang baru.`,
   };
+}
+
+/** Janji prolog kembali di ending, tanpa mengubah urutan, syarat atau hadiah. */
+export function getEndingSummary(state: GameState): EndingSummary {
+  const summary = getEndingOutcome(state);
+  if (!state.introNarrative) return summary;
+  return { ...summary, body: summary.body + ' ' + endingPromiseCallback(summary.id, state.introNarrative.motivation) };
 }
 
 // ============================================================================
