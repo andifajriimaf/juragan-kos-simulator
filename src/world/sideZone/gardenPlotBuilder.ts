@@ -2,16 +2,15 @@
 import * as THREE from 'three';
 import type { AABB } from '../KosWorld';
 import type { GardenCropId, LeftLotGardenState } from '../../types';
-import { GARDEN_CROP_LIST, computeGoldHarvestChance, getGardenPlotInteractLabel, getPlotVisualStage } from '../../game/sideZone/gardenRules.ts';
+import { computeGoldHarvestChance, getGardenPlotInteractLabel, getPlotVisualStage } from '../../game/sideZone/gardenRules.ts';
 import { GARDEN_FIELD_CELLS, GARDEN_FIELD_MAX, gardenFieldSpec, emptyFieldPlot } from '../../game/sideZone/gardenField.ts';
-import { buildGardenCropGeometries, type GardenCropVisualStage } from './gardenCropMeshes.ts';
+import { buildGardenCropGeometry, type GardenCropVisualStage } from './gardenCropMeshes.ts';
 import { tagInteractable } from '../kosUtils.ts';
 import { disposeObject3D } from '../disposeObject.ts';
 
 const DRY = new THREE.Color(0x9c7048);
 const WET = new THREE.Color(0x583d28);
 const GRASS = new THREE.Color(0x648047);
-const STAGES = ['seedling', 'growing', 'ready'] as const;
 const CELL_OFFSETS: readonly (readonly [number, number])[] = [[-.31,.24],[.30,.24],[0,-.30]];
 interface CropRef { mesh: THREE.InstancedMesh; index: number; seedling: boolean }
 
@@ -21,7 +20,20 @@ export class GardenPlotBuilder {
   public readonly interactables: THREE.Mesh[] = [];
   private readonly soil: THREE.InstancedMesh;
   private readonly gold: THREE.InstancedMesh;
-  private readonly batches: Record<GardenCropId, Record<GardenCropVisualStage, THREE.InstancedMesh>>;
+  private readonly batches = new Map<string, THREE.InstancedMesh>();
+  private readonly cropMat = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.86, side:THREE.DoubleSide});
+  private getBatch(id: GardenCropId, stage: GardenCropVisualStage): THREE.InstancedMesh {
+    const key = id + ':' + stage;
+    let mesh = this.batches.get(key);
+    if (!mesh) {
+      mesh = new THREE.InstancedMesh(buildGardenCropGeometry(id, stage, CELL_OFFSETS, .035), this.cropMat, GARDEN_FIELD_MAX);
+      mesh.count=0; mesh.visible=false; mesh.frustumCulled=false;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      this.group.add(mesh);
+      this.batches.set(key, mesh);
+    }
+    return mesh;
+  }
   private readonly byPlot: (CropRef | null)[] = Array.from({length:GARDEN_FIELD_MAX}, () => null);
   private readonly matrix = new THREE.Matrix4();
   private readonly scratch = new THREE.Object3D();
@@ -44,24 +56,6 @@ export class GardenPlotBuilder {
     this.group.add(this.soil);
     this.gold = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.064,0),new THREE.MeshBasicMaterial({color:0xfacc15}),GARDEN_FIELD_MAX);
     this.gold.frustumCulled=false;this.gold.count=0;this.gold.visible=false;this.group.add(this.gold);
-    const cropGeos = buildGardenCropGeometries(CELL_OFFSETS, .035);
-    const cropMat = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.86, side:THREE.DoubleSide});
-    const batch = (id: GardenCropId, stage: GardenCropVisualStage) => {
-      const m = new THREE.InstancedMesh(cropGeos[id][stage], cropMat, GARDEN_FIELD_MAX);
-      m.count=0; m.visible=false; m.frustumCulled=false;
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      // Tanaman kecil tidak membuat shadow caster tambahan.
-      this.group.add(m);
-      return m;
-    };
-    this.batches = {
-      kangkung:{seedling:batch('kangkung','seedling'),growing:batch('kangkung','growing'),ready:batch('kangkung','ready')},
-      cabai:{seedling:batch('cabai','seedling'),growing:batch('cabai','growing'),ready:batch('cabai','ready')},
-      tomat:{seedling:batch('tomat','seedling'),growing:batch('tomat','growing'),ready:batch('tomat','ready')},
-      jagung:{seedling:batch('jagung','seedling'),growing:batch('jagung','growing'),ready:batch('jagung','ready')},
-      sawi:{seedling:batch('sawi','seedling'),growing:batch('sawi','growing'),ready:batch('sawi','ready')},
-      wortel:{seedling:batch('wortel','seedling'),growing:batch('wortel','growing'),ready:batch('wortel','ready')},
-    };
     const triggerGeo = new THREE.BoxGeometry(1.36,.65,1.52);
     const triggerMat = new THREE.MeshBasicMaterial({visible:false});
     GARDEN_FIELD_CELLS.forEach((cell,i) => {
@@ -79,7 +73,7 @@ export class GardenPlotBuilder {
     if(key===this.renderedKey)return;
     this.renderedKey=key;
     this.soil.count=0; this.gold.count=0; this.soilIndex.fill(-1);
-    for (const {id} of GARDEN_CROP_LIST) for (const stage of STAGES) this.batches[id][stage].count=0;
+    for (const mesh of this.batches.values()) mesh.count=0;
     for (let i=0;i<GARDEN_FIELD_MAX;i++) {
       const cell=GARDEN_FIELD_CELLS[i];const open=i<tier.count;
       const trigger=this.interactables[i];
@@ -97,7 +91,7 @@ export class GardenPlotBuilder {
       this.soil.setColorAt(soilIndex,plot.tilled||plot.crop?(plot.wateredToday?WET:DRY):GRASS);
       const stage=getPlotVisualStage(plot);
       if(!plot.crop||stage==='locked'||stage==='empty')continue;
-      const mesh=this.batches[plot.crop][stage];
+      const mesh=this.getBatch(plot.crop,stage);
       const index=mesh.count++;
       this.matrix.makeTranslation(cell.x,0,cell.z);
       mesh.setMatrixAt(index,this.matrix);
@@ -109,8 +103,8 @@ export class GardenPlotBuilder {
     this.soil.instanceMatrix.needsUpdate=true;
     this.gold.visible=this.gold.count>0;this.gold.instanceMatrix.needsUpdate=true;
     if(this.soil.instanceColor)this.soil.instanceColor.needsUpdate=true;
-    for(const {id} of GARDEN_CROP_LIST)for(const stage of STAGES){
-      const m=this.batches[id][stage];m.visible=m.count>0;m.instanceMatrix.needsUpdate=true;
+    for(const m of this.batches.values()){
+      m.visible=m.count>0;m.instanceMatrix.needsUpdate=true;
     }
   }
   public getPlotWorldCenter(index:number):readonly[number,number]|null {
@@ -132,6 +126,6 @@ export class GardenPlotBuilder {
   public updateSparkles(elapsedSec:number):void{if(this.gold.visible)this.gold.position.y=.06*Math.sin(elapsedSec*3.1)}
   public dispose():void{
     this.group.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.dispose()});
-    disposeObject3D(this.group);this.group.removeFromParent();
+    disposeObject3D(this.group);if(this.batches.size===0)this.cropMat.dispose();this.group.removeFromParent();this.batches.clear();
   }
 }

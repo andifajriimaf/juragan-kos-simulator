@@ -46,7 +46,8 @@ export function disposeSideZoneGpuExtras(scene: THREE.Scene): void {
 export function applyGraphicsPresetToScene(
   scene: THREE.Scene,
   preset: GraphicsPresetId,
-  envMap?: THREE.Texture | null
+  envMap?: THREE.Texture | null,
+  isMobile = false
 ): void {
   const cfg = GRAPHICS_PRESETS[preset];
   const fogRange = SIDE_ZONE_FOG_RANGE[preset];
@@ -61,7 +62,7 @@ export function applyGraphicsPresetToScene(
   }
 
   const targetMapSize = cfg.shadowsEnabled
-    ? Math.max(512, Math.min(2048, cfg.shadowMapSize || 1024))
+    ? Math.max(512, Math.min(isMobile ? 1024 : 2048, cfg.shadowMapSize || 1024))
     : 0;
 
   scene.traverse((obj) => {

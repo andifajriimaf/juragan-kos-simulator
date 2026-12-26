@@ -77,6 +77,21 @@ function buildCropGeometrySet(
   };
 }
 
+/** Build a single crop stage on demand; an empty farm doesn't allocate 18 geometries. */
+export function buildGardenCropGeometry(
+  id: GardenCropId, stage: GardenCropVisualStage,
+  offsets = GARDEN_PLANT_OFFSETS, soilY = GARDEN_SOIL_TOP_Y
+): THREE.BufferGeometry {
+  const specs: Record<GardenCropId, [number, GardenCropPlantDrawer]> = {
+    kangkung: [3, drawKangkung], cabai: [7, drawCabai], tomat: [13, drawTomat],
+    jagung: [17, drawJagung], sawi: [23, drawSawi], wortel: [29, drawWortel],
+  };
+  const [salt, draw] = specs[id];
+  const templates = createCropTemplates();
+  try { return buildStageGeometry(templates, salt, stage, draw, offsets, soilY); }
+  finally { disposeCropTemplates(templates); }
+}
+
 export function buildGardenCropGeometries(
   offsets = GARDEN_PLANT_OFFSETS,
   soilY = GARDEN_SOIL_TOP_Y

@@ -516,6 +516,7 @@ class JuraganKosGame {
   private leftLotZone: LeftLotZone | null = null;
   private marketZone: MarketZone | null = null;
   private zoneTransitioning = false;
+  private zoneLoading = false;
   /** True saat Juragan berada di dalam Rumah Juragan (interior terpisah dari halaman kos). */
   private ownerRoomActive = false;
   private ownerRoomTransitioning = false;
@@ -523,6 +524,7 @@ class JuraganKosGame {
   private readonly sideZoneDisposer = new SideZoneIdleDisposer();
   /** Detik tanpa input saat menunggu preload zona berikutnya (OPT-50). */
   private zonePreloadIdleSec = 0;
+  private gardenModulePrefetched = false;
   private readonly sideZoneOcclusion = new SideZoneLightOcclusion();
   private readonly tenantPetGreetedDayByRoom = new Map<number, number>();
   private tenantPetRatingDay = -1;
@@ -1005,10 +1007,10 @@ class JuraganKosGame {
       const tex = this.proceduralEnv.rebuild(this.renderer, this.world.getSkyEnv());
       this.world.scene.environment = tex ?? null;
       if (this.leftLotZone) {
-        this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment);
+        this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment, this.isMobileDevice);
       }
       if (this.marketZone) {
-        applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment);
+        applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment, this.isMobileDevice);
       }
       // environmentIntensity diatur weatherSkySystem (mengikuti fase & kekuatan matahari).
     } catch {
@@ -1048,6 +1050,7 @@ class JuraganKosGame {
   private renderScene(): void {
     if (
       this.activeZone === 'kos' &&
+      !this.zoneTransitioning &&
       resolvePostProcessEnabled(this.graphicsPreset, this.isMobileDevice, this.isAndroidDevice) &&
       !this.postProcessDisabled
     ) {
@@ -3799,11 +3802,11 @@ class JuraganKosGame {
     this.world.setGraphicsPreset(preset);
     this.world.setWeatherFxEnabled(this.weatherFxEnabled);
     if (this.leftLotZone) {
-      this.leftLotZone.setGraphicsPreset(preset, this.world.scene.environment);
+      this.leftLotZone.setGraphicsPreset(preset, this.world.scene.environment, this.isMobileDevice);
       this.leftLotZone.setWeatherFxEnabled(this.weatherFxEnabled);
     }
     if (this.marketZone) {
-      applyGraphicsPresetToScene(this.marketZone.scene, preset, this.world.scene.environment);
+      applyGraphicsPresetToScene(this.marketZone.scene, preset, this.world.scene.environment, this.isMobileDevice);
       this.marketZone.setWeatherFxEnabled(this.weatherFxEnabled);
     }
     this.proceduralEnv.setMaxCachedPhases(this.graphicsLite ? 2 : this.isMobileDevice ? 3 : 6);
@@ -6601,7 +6604,7 @@ class JuraganKosGame {
     if (this.lastRafAt > 0) trackDisplayPeriod(this.displayPeriod, now - this.lastRafAt);
     this.lastRafAt = now;
     // Jeda render saat tab/app tersembunyi (battery-saver) & pembatas FPS mobile di bawah.
-    if (document.hidden || this.isBackgrounded || this.contextLost) {
+    if (document.hidden || this.isBackgrounded || this.contextLost || this.zoneLoading) {
       this.timer.update(now);
       return;
     }
@@ -7672,6 +7675,7 @@ class JuraganKosGame {
 
   /** Auto-dispose zona samping yang lama tidak dikunjungi saat di preset Hemat / mobile untuk menjaga VRAM. */
   private maybeDisposeIdleSideZones(dt: number): void {
+    if (this.zoneTransitioning) return;
     this.sideZoneIdleCheckTimer += dt;
     if (this.sideZoneIdleCheckTimer < 5) return;
     this.sideZoneIdleCheckTimer = 0;
@@ -7703,20 +7707,26 @@ class JuraganKosGame {
 
   /**
    * OPT-50: setelah beberapa detik tanpa input, bangun zona samping berikutnya di latar
-   * belakang supaya transisi portal tidak terasa jeda. Dibatasi desktop + preset Tinggi —
-   * di HP & preset rendah zonanya justru sengaja dibuang untuk menghemat VRAM.
+   * belakang supaya transisi portal tidak terasa jeda. Desktop Tinggi boleh membuat scene;
+   * HP/preset rendah hanya mengunduh kode, tanpa mengalokasikan scene atau tekstur GPU.
    */
   private maybePreloadNextZone(dt: number): void {
     if (!this.started || this.activeZone !== 'kos' || this.zoneTransitioning) return;
-    if (this.batterySaver || this.isMobileDevice || this.graphicsPreset !== 'tinggi') return;
     if (this.modalOpen || this.phone.visible || this.controls.isInputActive()) {
       this.zonePreloadIdleSec = 0;
       return;
     }
-    if (this.leftLotZone && this.marketZone) return;
+    const canBuildInBackground = !this.batterySaver && !this.isMobileDevice && this.graphicsPreset === 'tinggi';
+    if (canBuildInBackground ? this.leftLotZone && this.marketZone : this.gardenModulePrefetched) return;
     this.zonePreloadIdleSec += dt;
     if (this.zonePreloadIdleSec < 3) return;
     this.zonePreloadIdleSec = 0;
+    if (!canBuildInBackground) {
+      // Smartphone: prefetch code only. Do not create a second scene/GL textures in the background.
+      this.gardenModulePrefetched = true;
+      void import('./world/sideZone/leftLotScene').catch(() => { this.gardenModulePrefetched = false; });
+      return;
+    }
     if (!this.leftLotZone) {
       void this.buildSideZone('left_lot').catch(() => {});
     } else if (!this.marketZone) {
@@ -7737,7 +7747,7 @@ class JuraganKosGame {
       this.leftLotZone.onLightningThunder = (distance, pan) => {
         sfx.playThunder(distance, pan);
       };
-      this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment);
+      this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment, this.isMobileDevice);
       this.leftLotZone.setWeatherFxEnabled(this.weatherFxEnabled);
       this.sideZoneDisposer.touch('left_lot', Date.now());
     } else if (target === 'market' && !this.marketZone) {
@@ -7746,7 +7756,7 @@ class JuraganKosGame {
       this.marketZone = new MarketZone();
       this.marketPortalMarker = createPortalFloorMarker(-20.85, 0.06, 6.1, -Math.PI / 2, 0x38bdf8);
       this.marketZone.scene.add(this.marketPortalMarker.group);
-      applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment);
+      applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment, this.isMobileDevice);
       this.marketZone.setWeatherFxEnabled(this.weatherFxEnabled);
       this.sideZoneDisposer.touch('market', Date.now());
     }
@@ -7981,109 +7991,116 @@ class JuraganKosGame {
     prevZone: 'kos' | 'left_lot' | 'market'
   ): Promise<void> {
     if (this.disposed) return;
+    this.zoneLoading = true;
     try {
+      // Kos composer is unused in side zones. Release its render targets before building
+      // the garden, reducing peak VRAM on mobile, and reset any saved temporal jitter.
+      if (target !== 'kos' && this.isMobileDevice && this.postProcess) {
+        this.postProcess.dispose();
+        this.postProcess = null;
+        this.camera.clearViewOffset();
+      }
       if (target !== 'kos') await this.buildSideZone(target);
-    } catch {
+      if (this.disposed) return;
+      closeLeftLotFishingOverlay();
+      this.leftLotZone?.cancelGardenActionAnim(this.world.playerRoot);
+      if (target === 'left_lot') {
+        if (!this.leftLotZone) {
+          throw new Error('Side zone was not built');
+        }
+        this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment, this.isMobileDevice);
+        this.leftLotZone.setWeatherFxEnabled(this.weatherFxEnabled);
+        this.sideZoneDisposer.touch('left_lot', Date.now());
+        this.activeZone = 'left_lot';
+        this.leftLotZone.scene.add(this.world.playerRoot);
+        syncRainAutoWater(this.state);
+        this.leftLotZone.syncGarden(enableGardenField(this.state));
+        this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
+        this.leftLotZone.syncHotItem(this.state.day, this.state);
+        this.leftLotZone.syncExpansion(ensureLeftLotExpansion(this.state));
+        this.leftLotZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny', this.state.day);
+        this.world.applySharedEnvironmentTo(
+          this.leftLotZone.scene,
+          this.state.timeOfDay,
+          this.state.weather ?? 'sunny'
+        );
+        this.controls.customWalkBounds = this.leftLotZone.walkBounds;
+        this.controls.customGroundY = (x, z) =>
+          this.leftLotZone ? this.leftLotZone.getGroundY(x, z) : 0;
+        this.controls.playerPos.set(11.4, 0, 6.25);
+        this.controls.charFacingYaw = -Math.PI / 2;
+        if (spawn === 'lake_top') {
+          // Kembali dari gang kecil pasar lewat gapura barat -> mendarat di depan gapura barat Lahan Kiri.
+          this.marketEnteredFromWestGate = false;
+          this.controls.playerPos.set(-10.6, 0, 7.8);
+          this.controls.charFacingYaw = Math.PI / 2;
+        }
+        this.toast('🌱 Kebun & Danau KosKita — siap tanam & panen!', 'ok');
+      } else if (target === 'market') {
+        if (!this.marketZone) {
+          throw new Error('Side zone was not built');
+        }
+        applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment, this.isMobileDevice);
+        this.marketZone.setWeatherFxEnabled(this.weatherFxEnabled);
+        this.sideZoneDisposer.touch('market', Date.now());
+        this.activeZone = 'market';
+        this.marketZone.scene.add(this.world.playerRoot);
+        this.marketZone.syncDailyPromo(this.state.day);
+        this.marketZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny', this.state.day);
+        this.world.applySharedEnvironmentTo(
+          this.marketZone.scene,
+          this.state.timeOfDay,
+          this.state.weather ?? 'sunny'
+        );
+        this.controls.customWalkBounds = this.marketZone.walkBounds;
+        this.controls.customGroundY = (x, z) =>
+          this.marketZone ? this.marketZone.getGroundY(x, z) : 0;
+        this.controls.playerPos.set(-18.8, 0, 6.1);
+        this.controls.charFacingYaw = Math.PI / 2;
+        this.marketEnteredFromWestGate = false;
+        if (spawn === 'market_gang_west') {
+          // Muncul di mulut gang kecil pasar (di luar kotak portal balik), menghadap jalan pasar.
+          this.controls.playerPos.set(-10.4, 0, -3.2);
+          this.controls.charFacingYaw = 0;
+          this.marketEnteredFromWestGate = true;
+        }
+        this.toast('🏪 Pasar Kampung RT 04 — 7 ruko belanja tanpa ongkir (cek jam buka tiap ruko ya)!', 'ok');
+        this.rememberIntroVisit('pasar');
+      } else {
+        this.activeZone = 'kos';
+        this.marketEnteredFromWestGate = false;
+        this.world.scene.add(this.world.playerRoot);
+        this.controls.customWalkBounds = null;
+        this.controls.customGroundY = null;
+        if (prevZone === 'market') {
+          this.controls.playerPos.set(33.5, 0, 6.25);
+          this.controls.charFacingYaw = -Math.PI / 2;
+          this.toast('🏠 Kembali ke KosKita (Ujung Jalan Kanan)', 'ok');
+        } else {
+          this.controls.playerPos.set(-10.2, 0, 4.4);
+          this.controls.charFacingYaw = 0;
+          this.toast('🏠 Kembali ke KosKita (Gang Samping)', 'ok');
+        }
+      }
+      this.controls.syncCameraImmediate();
+      this.currentTarget = null;
+      this.renderer.shadowMap.needsUpdate = true;
+      this.aaResetPending = true;
+
+    } catch (err) {
       if (!this.disposed) {
-        this.zoneTransitioning = false;
-        this.zoneFade.fromBlack();
+        console.warn('[side-zone] setup failed', err);
+        // Any scene setup exception (not only import failure) must unlock the portal.
+        // If it happened after reparenting, place the player safely back at Kos.
+        if (this.activeZone !== prevZone && this.activeZone !== 'kos') this.returnToKosZoneImmediate();
         this.toast('Area belum berhasil dimuat. Coba masuk lagi.', 'warn');
       }
-      return;
-    }
-    if (this.disposed) return;
-    closeLeftLotFishingOverlay();
-    this.leftLotZone?.cancelGardenActionAnim(this.world.playerRoot);
-    if (target === 'left_lot') {
-      if (!this.leftLotZone) {
+    } finally {
+      this.zoneLoading = false;
+      if (!this.disposed) this.zoneFade.fromBlack(() => {
         this.zoneTransitioning = false;
-        this.zoneFade.fromBlack();
-        return;
-      }
-      this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment);
-      this.leftLotZone.setWeatherFxEnabled(this.weatherFxEnabled);
-      this.sideZoneDisposer.touch('left_lot', Date.now());
-      this.activeZone = 'left_lot';
-      this.leftLotZone.scene.add(this.world.playerRoot);
-      syncRainAutoWater(this.state);
-      this.leftLotZone.syncGarden(enableGardenField(this.state));
-      this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
-      this.leftLotZone.syncHotItem(this.state.day, this.state);
-      this.leftLotZone.syncExpansion(ensureLeftLotExpansion(this.state));
-      this.leftLotZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny', this.state.day);
-      this.world.applySharedEnvironmentTo(
-        this.leftLotZone.scene,
-        this.state.timeOfDay,
-        this.state.weather ?? 'sunny'
-      );
-      this.controls.customWalkBounds = this.leftLotZone.walkBounds;
-      this.controls.customGroundY = (x, z) =>
-        this.leftLotZone ? this.leftLotZone.getGroundY(x, z) : 0;
-      this.controls.playerPos.set(11.4, 0, 6.25);
-      this.controls.charFacingYaw = -Math.PI / 2;
-      if (spawn === 'lake_top') {
-        // Kembali dari gang kecil pasar lewat gapura barat -> mendarat di depan gapura barat Lahan Kiri.
-        this.marketEnteredFromWestGate = false;
-        this.controls.playerPos.set(-10.6, 0, 7.8);
-        this.controls.charFacingYaw = Math.PI / 2;
-      }
-      this.toast('🌱 Kebun & Danau KosKita — siap tanam & panen!', 'ok');
-    } else if (target === 'market') {
-      if (!this.marketZone) {
-        this.zoneTransitioning = false;
-        this.zoneFade.fromBlack();
-        return;
-      }
-      applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment);
-      this.marketZone.setWeatherFxEnabled(this.weatherFxEnabled);
-      this.sideZoneDisposer.touch('market', Date.now());
-      this.activeZone = 'market';
-      this.marketZone.scene.add(this.world.playerRoot);
-      this.marketZone.syncDailyPromo(this.state.day);
-      this.marketZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny', this.state.day);
-      this.world.applySharedEnvironmentTo(
-        this.marketZone.scene,
-        this.state.timeOfDay,
-        this.state.weather ?? 'sunny'
-      );
-      this.controls.customWalkBounds = this.marketZone.walkBounds;
-      this.controls.customGroundY = (x, z) =>
-        this.marketZone ? this.marketZone.getGroundY(x, z) : 0;
-      this.controls.playerPos.set(-18.8, 0, 6.1);
-      this.controls.charFacingYaw = Math.PI / 2;
-      this.marketEnteredFromWestGate = false;
-      if (spawn === 'market_gang_west') {
-        // Muncul di mulut gang kecil pasar (di luar kotak portal balik), menghadap jalan pasar.
-        this.controls.playerPos.set(-10.4, 0, -3.2);
-        this.controls.charFacingYaw = 0;
-        this.marketEnteredFromWestGate = true;
-      }
-      this.toast('🏪 Pasar Kampung RT 04 — 7 ruko belanja tanpa ongkir (cek jam buka tiap ruko ya)!', 'ok');
-      this.rememberIntroVisit('pasar');
-    } else {
-      this.activeZone = 'kos';
-      this.marketEnteredFromWestGate = false;
-      this.world.scene.add(this.world.playerRoot);
-      this.controls.customWalkBounds = null;
-      this.controls.customGroundY = null;
-      if (prevZone === 'market') {
-        this.controls.playerPos.set(33.5, 0, 6.25);
-        this.controls.charFacingYaw = -Math.PI / 2;
-        this.toast('🏠 Kembali ke KosKita (Ujung Jalan Kanan)', 'ok');
-      } else {
-        this.controls.playerPos.set(-10.2, 0, 4.4);
-        this.controls.charFacingYaw = 0;
-        this.toast('🏠 Kembali ke KosKita (Gang Samping)', 'ok');
-      }
+      });
     }
-    this.controls.syncCameraImmediate();
-    this.currentTarget = null;
-    this.renderer.shadowMap.needsUpdate = true;
-    this.aaResetPending = true;
-
-    this.zoneFade.fromBlack(() => {
-      this.zoneTransitioning = false;
-    });
   }
 
   private scene() {

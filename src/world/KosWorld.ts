@@ -1033,14 +1033,19 @@ export class KosWorld {
     const reqId = ++this.playerReqId;
     if (this.playerRig) {
       this.playerRoot.remove(this.playerRig.group);
+      this.playerRig.dispose?.();
       this.playerRig = null;
     }
     return quaterniusChars
       .createAsync(quaterniusOptsFromPlayer(appearance))
       .then((char) => {
-        if (reqId !== this.playerReqId) return;
+        if (reqId !== this.playerReqId) {
+          char.dispose?.();
+          return;
+        }
         if (this.playerRig) {
           this.playerRoot.remove(this.playerRig.group);
+          this.playerRig.dispose?.();
         }
         this.playerRig = char;
         this.playerRoot.add(char.group);
