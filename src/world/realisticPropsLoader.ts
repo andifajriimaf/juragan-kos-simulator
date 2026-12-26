@@ -70,9 +70,9 @@ export function loadRealisticPropsWorld(host: RealisticPropsHost): void {
   host.snowCoverGroup.visible = false;
   host.scene.add(host.snowCoverGroup);
 
-  const firstDelay = host.isMobileGpu ? 60 : 0;
-  const furnitureDelay = host.isMobileGpu ? 90 : 40;
-  const secondaryDelay = host.isMobileGpu ? 240 : 80;
+  const firstDelay = host.isMobileGpu ? 80 : 20;
+  const furnitureDelay = host.isMobileGpu ? 140 : 60;
+  const secondaryDelay = host.isMobileGpu ? 320 : 120;
   const tasks: { run: () => Promise<void>; delayMs?: number }[] = [
     // Prioritas 1: eksterior yang langsung terlihat saat pemain mulai
     { run: () => loadHighwayRoadProp(host, loader), delayMs: firstDelay },
@@ -91,7 +91,11 @@ export function loadRealisticPropsWorld(host: RealisticPropsHost): void {
     { run: () => loadMapleProp(host, loader), delayMs: secondaryDelay },
   ];
 
-  void runStaggeredPropQueue(tasks);
+  // Lazy-load (#4): tunda aset non-awal sampai browser idle / setelah frame awal agar boot & intro mulus.
+  const start = () => { void runStaggeredPropQueue(tasks); };
+  const ric = (globalThis as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
+  if (typeof ric === 'function') ric(start, { timeout: host.isMobileGpu ? 2800 : 1500 });
+  else setTimeout(start, host.isMobileGpu ? 1800 : 900);
 }
 
 async function loadAcProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): Promise<void> {
@@ -124,7 +128,7 @@ async function loadAcProp(host: RealisticPropsHost, loader: ReturnType<typeof cr
 async function loadBasinProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): Promise<void> {
   // 2. Realistic Porcelain Basin (.glb) mounted on every room's bathroom vanity (desktop only; mobile keeps lightweight built-in basin to save 2.4MB x 12 rooms VRAM)
   if (host.isMobileGpu) return;
-  const gltf = await loader.loadAsync('./models/props/basin.glb?v=3');
+  const gltf = await loader.loadAsync('./models/props/basin.glb?v=4');
   const tpl = gltf.scene;
   const b = new THREE.Box3().setFromObject(tpl);
   const sz = b.getSize(new THREE.Vector3());
@@ -148,7 +152,7 @@ async function loadBasinProp(host: RealisticPropsHost, loader: ReturnType<typeof
 
 async function loadEamesChairProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): Promise<void> {
   // 3. Realistic Eames Chair (.glb) mounted on every room's study desk
-  const gltf = await loader.loadAsync('./models/props/chair_eames.glb?v=3');
+  const gltf = await loader.loadAsync('./models/props/chair_eames.glb?v=4');
   const tpl = gltf.scene;
   for (const mount of host.chairModelGroups) {
     const clone = tpl.clone(true);
@@ -197,7 +201,7 @@ async function loadOakTreeProp(host: RealisticPropsHost, loader: ReturnType<type
 
 async function loadBedProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): Promise<void> {
   // 4b. Realistic 3D Bed (.glb) mounted on every room's bed & luxury bed slots
-  const gltf = await loader.loadAsync('./models/props/bed.glb?v=3');
+  const gltf = await loader.loadAsync('./models/props/bed.glb?v=4');
   const tpl = gltf.scene;
   for (const entry of host.bedModelGroups) {
     entry.group.clear();
@@ -269,7 +273,7 @@ async function loadLightSwitchProp(host: RealisticPropsHost, loader: ReturnType<
 
 async function loadStandingFanProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): Promise<void> {
   // 4f. Realistic 3D Standing Fan (.glb) mounted on every room's fan slot (facing bed/center)
-  const gltf = await loader.loadAsync('./models/props/fan_room.glb?v=3');
+  const gltf = await loader.loadAsync('./models/props/fan_room.glb?v=4');
   const tpl = gltf.scene;
   for (const fg of host.fanModelGroups) {
     fg.clear();

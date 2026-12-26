@@ -536,6 +536,8 @@ async function run() {
     let clickedStartWalk = false;
     let enteredGame = false;
     let lastIntroSnapshot = null;
+    const villageLocations = new Set();
+    const skipVillage = process.argv.includes('--skip-village');
     while (Date.now() < introDeadline) {
       const snapshot = await cdp.eval(`(() => {
         const vis = (id) => {
@@ -562,6 +564,10 @@ async function run() {
           startWalk: vis('btn-start-intro-walk'),
           skipCin: vis('btn-skip-intro-cin'),
           skipPrologue: vis('btn-skip-prologue'),
+          nameKos: vis('btn-confirm-intro-kos'),
+          rpgChoice: Boolean(document.querySelector('#rpg-dialogue-choices .rpg-choice-btn') && vis('rpg-dialogue-choices')),
+          village: document.querySelector('.village-cinematic')?.dataset.location || '',
+          villageReady: document.querySelector('.village-cinematic')?.dataset.ready === 'true',
           skipGuide: vis('btn-onboarding-guide-skip'),
           closeDialogue: vis('rpg-dialogue-close'),
           hudTourSkip: vis('hud-tour-skip'),
@@ -574,11 +580,31 @@ async function run() {
         await cdp.eval(`(() => { const el = document.getElementById(${JSON.stringify(id)}); if (el) el.click(); })()`);
       };
       if (snapshot.startWalk && !clickedStartWalk) {
+        // Phase 9: pilihan motivasi wajib ada, tersimpan, dan tidak menghalangi skip.
+        const introChoice = await cdp.eval(`(() => {
+          const button = document.querySelector('[data-motivation="awal_baru"]');
+          if (!button) return false;
+          button.click();
+          return document.querySelector('[data-motivation="awal_baru"]')?.getAttribute('aria-pressed') === 'true';
+        })()`);
+        if (!introChoice) throw new Error('Pilihan motivasi prolog tidak bisa dipilih.');
         await press('btn-start-intro-walk');
         clickedStartWalk = true;
       } else if (snapshot.skipCin) {
         await press('btn-skip-intro-cin');
-      } else if (snapshot.skipPrologue) {
+      } else if (snapshot.village) {
+        if (snapshot.villageReady && !villageLocations.has(snapshot.village)) {
+          villageLocations.add(snapshot.village);
+          if (!snapshot.cutsceneLocked) throw new Error('HUD terbuka saat tur lingkungan');
+          console.log(`      ✓ Tur: ${snapshot.village}`);
+          if (skipVillage) await press('village-cinematic-skip');
+          else await press('village-cinematic-next');
+        }
+      } else if (snapshot.nameKos) {
+        await press('btn-confirm-intro-kos');
+      } else if (snapshot.rpgChoice && snapshot.cutsceneLocked) {
+        await cdp.eval("document.querySelector('#rpg-dialogue-choices .rpg-choice-btn')?.click()");
+      } else if (snapshot.skipPrologue && (skipVillage || villageLocations.size === 4)) {
         await press('btn-skip-prologue');
       } else if (snapshot.skipGuide) {
         await press('btn-onboarding-guide-skip');
@@ -597,8 +623,22 @@ async function run() {
         `Timeout menunggu masuk halaman Kos utama setelah alur intro Hari 1 (snapshot terakhir: ${JSON.stringify(lastIntroSnapshot)}).`
       );
     }
+    if (villageLocations.size !== (skipVillage ? 1 : 4)) {
+      throw new Error('Tur lingkungan tidak lengkap: ' + [...villageLocations].join(', '));
+    }
+    if (await cdp.eval("Boolean(document.querySelector('.village-cinematic, .village-cinematic-shade'))")) {
+      throw new Error('Overlay tur belum dibersihkan.');
+    }
     console.log('      ✓ Character Creator dan intro Hari 1 selesai; HUD tidak terkunci.');
     await sleep(800);
+    const introSaved = await cdp.eval(`(() => {
+      const raw = localStorage.getItem(${JSON.stringify(SAVE_KEY)});
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      const st = typeof parsed.state === 'string' ? JSON.parse(parsed.state) : (parsed.state ?? parsed);
+      return st.story?.prologueSeen === true && st.introNarrative?.motivation === 'awal_baru';
+    })()`);
+    if (!introSaved) throw new Error('Prolog selesai atau pilihan motivasi tidak tersimpan.');
 
     // Pastikan kanvas 3D in-game juga render dengan baik (tidak hitam pekat)
     const inGameCanvas = await sampleCanvasNonBlack(cdp);

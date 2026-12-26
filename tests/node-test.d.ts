@@ -29,7 +29,7 @@ declare module 'node:assert/strict' {
 }
 
 declare module 'node:fs' {
-  export function readFileSync(path: string, encoding: 'utf8'): string;
+  export function readFileSync(path: string, encoding: 'utf8' | 'latin1'): string;
   export interface Dirent {
     name: string;
     isDirectory(): boolean;

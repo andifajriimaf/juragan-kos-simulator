@@ -788,6 +788,8 @@ export interface GameState {
   customPlants?: { id: string; kind: 'bonsai' | 'maple'; x: number; z: number; wateredDay?: number }[];
   story?: StoryProgress;
   starterTrait?: StarterTraitId;
+  /** Pilihan cerita & kenangan prolog (kosmetik; tidak mengubah ekonomi). */
+  introNarrative?: import("./story/introNarrative.ts").IntroNarrativeProgress;
   rating: number; // 1.0..5.0
   rooms: RoomState[];
   inventory: Record<FurnitureType, number>;
@@ -923,7 +925,7 @@ export interface GameState {
 }
 
 export type KosThemeId = 'klasik' | 'minimalis' | 'industrial' | 'japandi' | 'sultan';
-export type YardDecorId = 'motor_canopy' | 'gazebo_taman' | 'lonceng_angin' | 'jam_dinding' | 'pot_gantung';
+export type YardDecorId = 'motor_canopy' | 'gazebo_taman' | 'lonceng_angin' | 'jam_dinding' | 'pot_gantung' | 'lampu_hias';
 
 export interface SocialDramaState {
   id: string;

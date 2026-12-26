@@ -243,6 +243,7 @@ import { detailNormalScale, disposeDetailTextures, getDetailMetalnessTexture, ge
 import { addContactShadowDecal, addPropContactShadow, disposeContactShadowResources } from './buildingContactShadows';
 import { disposePropTextures } from './propTextures';
 import { disposeWaterTextures } from './waterTextures';
+import { disposeFishModels } from './fishModels';
 import { disposePatternTextures, getPatternNormalTexture, getPatternRoughnessTexture } from './textureNormals';
 import {
   disposeRoomSurfaceTextures,
@@ -990,7 +991,7 @@ export class KosWorld {
     // Tutup salju di genteng Blok A (Lt.1/Lt.2) & Blok B (Lt.1/Lt.2); ikut naik bersama atapnya.
     this.roofSnowCaps = buildKosRoofSnowCaps(this.roofGroup);
     this.blockBRoofSnowCaps = buildBlockBRoofSnowCaps(this.blockBRoof);
-    // Untaian lampu hias di tepi atap teras (menyala & berkelip pelan saat malam).
+    // Untaian lampu hias di tepi atap teras (menyala & berkelip pelan saat malam, tampil setelah dibeli di Toko).
     this.terraceStringLights = buildTerraceStringLights(this.roofGroup);
     // Lonceng angin kecil di tiang teras (tersembunyi sampai dibeli di Toko).
     this.terraceWindChime = buildTerraceWindChime(this.scene);
@@ -1551,6 +1552,10 @@ export class KosWorld {
 
   public sendPakRtAway(onLeft: () => void) {
     if (!this.pakRtRig) {
+      // Prolog dilewati sebelum rig selesai dimuat: batalkan callback/rig yang tertunda.
+      this.pakRtReqId++;
+      this.pakRtPhase = 'done';
+      this.pakRtOnArrived = null;
       onLeft();
       return;
     }
@@ -2714,6 +2719,8 @@ export class KosWorld {
   }
 
   private _roomTenantHost: RoomTenantSyncHost | null = null;
+  private _gameStarted = false;
+  public setGameStarted(v: boolean): void { this._gameStarted = v; }
 
   private getRoomTenantHost(): RoomTenantSyncHost {
     let host = this._roomTenantHost;
@@ -2730,6 +2737,7 @@ export class KosWorld {
         get tenantGlbByRoom() { return self.tenantGlbByRoom; },
         get tenantPlacementKeys() { return self.tenantPlacementKeys; },
         get movingInTenant() { return self.movingInTenant; },
+        isGameStarted: () => self._gameStarted,
         mat: (c, r, m) => this.mat(c, r, m),
         addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
           this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
@@ -3166,13 +3174,17 @@ export class KosWorld {
     );
   }
 
-  private syncYardDecor3D(_state: GameState) {
+  private syncYardDecor3D(state: GameState) {
     if (this.motorCanopyGroup) {
       this.motorCanopyGroup.visible = false;
     }
     if (this.gazeboTamanGroup) {
       this.gazeboTamanGroup.visible = false;
     }
+    // Lampu hias atap & teras baru tampil setelah dibeli di Toko.
+    const hasLampuHias = Boolean(state.yardDecor?.lampu_hias);
+    if (this.roofEdgeLights) this.roofEdgeLights.group.visible = hasLampuHias;
+    if (this.terraceStringLights) this.terraceStringLights.group.visible = hasLampuHias;
   }
 
   private syncDramaBadge3D(state: GameState) {
@@ -5266,6 +5278,7 @@ export class KosWorld {
     disposePropTextures();
     disposeBedSheetTextures();
     disposeWaterTextures();
+    disposeFishModels();
     disposeContactShadowResources();
     disposeHandPropTextures();
     disposeOjolScooterTextures();

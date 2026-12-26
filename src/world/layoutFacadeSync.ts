@@ -5,9 +5,10 @@
 import type * as THREE from 'three';
 import type { GameState } from '../types';
 import { EXTERIOR_PAINT_CATALOG, KOS_THEME_CATALOG } from '../data/data';
-import { getKosRoofTexture, getKosWallTexture } from './stylized';
+import { getKosRoofTexture, getKosWallTexture, makeAbandonedWallTexture } from './stylized';
 import { getPatternNormalTexture, getPatternRoughnessTexture } from './textureNormals';
 import { syncGatePillarMaterial } from './gatePillarProgression';
+import { syncFenceWallMaterial } from './fenceWallProgression';
 import { setRoofAccentTheme, type RoofAccentTiles } from './roofAccentTiles';
 import { blockBRoofTrimFor } from './blockBRoofTrim';
 import { LAUNDRY_LOT } from './laundryBounds';
@@ -190,10 +191,16 @@ export function syncLayoutFacadeState(host: LayoutFacadeSyncHost, state: GameSta
     host.starterWallMat.metalness = activeTheme?.id === 'sultan' ? 0.08 : 0.0;
   }
   if (host.exteriorFenceMat) {
-    const targetFenceMap = getKosWallTexture(activeTheme?.id ?? 'klasik');
-    if (targetFenceMap) swapFacadeTexture(host.exteriorFenceMat, targetFenceMap);
-    host.exteriorFenceMat.color.setHex(
-      activeTheme ? activeTheme.wallHex : extPaint ? extPaint.hex : hasLuxFacade ? 0xf8fafc : 0xf0dfd0
+    // Pagar plester ikut kusam sebelum dicat, lalu bersih mengikuti tema/cat luar.
+    syncFenceWallMaterial(
+      host.exteriorFenceMat,
+      getKosWallTexture(activeTheme?.id ?? 'klasik'),
+      makeAbandonedWallTexture(),
+      isCleanedUp,
+      activeTheme?.wallHex ?? null,
+      extPaint?.hex ?? null,
+      hasLuxFacade,
+      swapFacadeTexture
     );
   }
   if (host.gatePillarMat) {

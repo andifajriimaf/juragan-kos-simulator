@@ -19,6 +19,7 @@ export function quaterniusOptsFromPlayer(p: PlayerAppearance): QuaterniusCharOpt
     heightRatio = p.bodyHeight === 'pendek' ? 15 : p.bodyHeight === 'tinggi' ? 85 : 50;
   }
 
+  const ibu = Boolean(p.useIbuKosModel) || p.gender === 'female';
   return {
     gender: p.gender,
     outfitStyle: p.outfitStyle,
@@ -29,8 +30,8 @@ export function quaterniusOptsFromPlayer(p: PlayerAppearance): QuaterniusCharOpt
     hairColor: p.hairColor,
     shirtColor: p.shirtColor,
     pantsColor: p.pantsColor,
-    isIbuKos: Boolean(p.useIbuKosModel),
-    isBapakKos: !p.useIbuKosModel && p.gender === 'male',
+    isIbuKos: ibu,
+    isBapakKos: !ibu,
     dynamicGrounding: true,
   };
 }

@@ -33,6 +33,8 @@ export interface RoomTenantSyncHost {
   readonly tenantGlbByRoom: ({ url: string; height: number } | null)[];
   readonly tenantPlacementKeys: Array<string | null>;
   readonly movingInTenant: { readonly roomIndex: number } | null;
+  /** True saat gameplay sudah mulai (bukan title/boot). Dipakai lazy-load (#4). */
+  isGameStarted(): boolean;
   mat(color: number, roughness?: number, map?: THREE.Texture): THREE.MeshStandardMaterial;
   addBox(
     w: number,
@@ -153,6 +155,10 @@ export function syncRoomShellState(
 
   const wantedId = rState.tenant ? rState.tenant.id : null;
   if (host.tenantIds[idx] !== wantedId) {
+    // Lazy-load (#4): jangan muat GLB tenant saat boot/title; tunggu gameplay mulai.
+    if (wantedId && !host.isGameStarted()) {
+      return { hasBrokenItem, hasRepairComplaint };
+    }
     if (rv.tenantRig) {
       host.removeInteractable(rv.tenantRig.group);
       rv.tenantRig.group.parent?.remove(rv.tenantRig.group);

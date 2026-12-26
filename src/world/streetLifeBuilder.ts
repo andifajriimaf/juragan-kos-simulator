@@ -40,11 +40,12 @@ export function buildStreetLifeWorld(host: StreetLifeHost): void {
 
   // Tunda & antrekan upgrade GLB kendaraan supaya start game mulus (di HP menunggu antrean prop selesai).
   void (async () => {
-    await waitStreetMs(host.isMobileGpu ? 2400 : 900);
+    // Lazy-load (#4): kendaraan GLB non-awal, jangan rebut bandwidth/frame awal.
+    await waitStreetMs(host.isMobileGpu ? 3200 : 1600);
     await mountCarGlbAsync(host, gltfLoader, './models/vehicles/audi_rs_q8.glb', audiSlots);
-    await waitStreetMs(host.isMobileGpu ? 450 : 250);
+    await waitStreetMs(host.isMobileGpu ? 700 : 350);
     await mountCarGlbAsync(host, gltfLoader, './models/vehicles/jeep_compass.glb', jeepSlots);
-    await waitStreetMs(host.isMobileGpu ? 450 : 250);
+    await waitStreetMs(host.isMobileGpu ? 700 : 350);
     await mountMotorbikeGlbAsync(host, gltfLoader, bikeSlots);
   })();
 }

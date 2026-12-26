@@ -1,4 +1,4 @@
-// Model pohon nature-pack (Quaternius) yang sama persis untuk pohon kos, Pasar RT 04,
+﻿// Model pohon nature-pack (Quaternius) yang sama persis untuk pohon kos, Pasar RT 04,
 // & Kebun/Danau: pohon biasa CommonTree_1/2/3 dan cemara Pine_2.
 // Template dinormalisasi seperti di kosan (pangkal batang di tanah, tengah XZ) & dimuat
 // SEKALI untuk semua zona. Tekstur PNG 2048px-nya dianggarkan lewat
