@@ -134,7 +134,7 @@ class QuaterniusCharacterManager {
       const pakRwBundle = await this.loadPakRw();
       ch = createRiggedGlbNpc(pakRwBundle, 1.68, pixarSitPose);
     } else if (opts.isBapakKos) {
-      const priaBundle = await this.loadRiggedGlb('./models/characters/pemilik-pria.glb?v=2');
+      const priaBundle = await this.loadRiggedGlb('./models/characters/pemilik-pria.glb?v=4');
       // Slightly shorter + warm material pass for a cozier Harvest-Moon-like vibe.
       ch = createRiggedGlbNpc(priaBundle, 1.6, pixarSitPose);
       applyCozyOwnerLook(ch.group);
