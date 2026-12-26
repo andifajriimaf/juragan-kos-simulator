@@ -1,3 +1,4 @@
+import { OJOL_LANE_Z } from '../game/core/streetLayout.ts';
 // Sinkronisasi aktor kurir Ojol di dunia: datang naik motor sambil membawa paket,
 // atau pulang menaiki motornya lagi. Dipisah dari KosWorld; host menyediakan state
 // aktor & aksi scene.
@@ -65,7 +66,7 @@ export function syncOjolCourierActor(host: OjolCourierSyncHost, state: GameState
         if (ojolReqId !== host.ojolReqId) return;
         const scooter = buildOjolScooterMesh((c, r) => host.mat(c, r));
         const startX = -22.5;
-        const rideZ = 8.45; // Real asphalt road lane (sidewalk ends at z=7.72)!
+        const rideZ = OJOL_LANE_Z;
         const faceYaw = Math.PI / 2;
         scooter.group.position.set(startX, 0.02, rideZ);
         scooter.group.rotation.y = faceYaw;

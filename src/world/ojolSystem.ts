@@ -1,3 +1,4 @@
+import { NEAR_CURB_Z, OJOL_LANE_Z } from '../game/core/streetLayout.ts';
 import * as THREE from 'three';
 import { removeAndDispose } from './disposeObject';
 import type { AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
@@ -62,8 +63,8 @@ export function updateOjolSystem(host: OjolSystemHost, dt: number): void {
     const oj = host.ojolRig;
     const sc = host.ojolScooter;
     const parkX = -1.35;
-    const parkZ = 7.98; // Asphalt roadside curb right outside sidewalk (z=7.72) — NEVER on the sidewalk!
-    const laneZ = 8.45;
+    const parkZ = NEAR_CURB_Z + 0.26;
+    const laneZ = OJOL_LANE_Z;
     if (host.ojolPhase === 'riding_in' && sc) {
       updateOjolRidingIn(host, oj, sc, parkX, parkZ, laneZ, dt);
     } else if (host.ojolPhase === 'dismount_bag') {
@@ -95,7 +96,7 @@ function updateOjolRidingIn(host: OjolSystemHost, oj: NonNullable<OjolSystemHost
         oj.setSitting(false);
         oj.setRiding?.(false);
         oj.setWalking(false);
-        oj.group.position.set(parkX - 0.55, 0.13, 7.12);
+        oj.group.position.set(parkX - 0.55, 0.13, NEAR_CURB_Z - 0.6);
         oj.group.rotation.y = 0; // Face the rear delivery bag (+Z)
         oj.playGesture?.('repair', 1.0);
         host.ojolPhase = 'dismount_bag';
@@ -192,7 +193,7 @@ function updateDepartingOjol(host: OjolSystemHost, dt: number): void {
     const sc = doj.scooter;
     if (doj.stage === 0 || doj.stage === 1) {
       const tx = doj.stage === 0 ? -0.35 : -1.9;
-      const tz = doj.stage === 0 ? 6.85 : 7.12;
+      const tz = doj.stage === 0 ? 6.85 : NEAR_CURB_Z - 0.6;
       const dx = tx - pos.x;
       const dz = tz - pos.z;
       const dist = Math.hypot(dx, dz);
@@ -251,8 +252,8 @@ function updateDepartingOjol(host: OjolSystemHost, dt: number): void {
         if (speed > 0.001) {
           const prevZ = sc.group.position.z;
           sc.group.position.x += dir * speed;
-          // Smoothly merge from roadside curb (7.98) back into the asphalt road lane (8.45)!
-          sc.group.position.z += (8.45 - sc.group.position.z) * Math.min(1, dt * 2.2);
+          // Smoothly merge from roadside curb back into the asphalt road lane.
+          sc.group.position.z += (OJOL_LANE_Z - sc.group.position.z) * Math.min(1, dt * 2.2);
           const rawHeading = Math.atan2(dir * speed, sc.group.position.z - prevZ);
           const deltaYaw = Math.max(-0.26, Math.min(0.26, rawHeading - baseYaw));
           sc.group.rotation.y += (baseYaw + deltaYaw - sc.group.rotation.y) * Math.min(1, dt * 8);

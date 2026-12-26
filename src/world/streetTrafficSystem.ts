@@ -1,3 +1,4 @@
+import { NEAR_CURB_Z, ROAD_CENTER_Z, FAR_CURB_Z, WALK_LIMIT_Z, southZ } from '../game/core/streetLayout.ts';
 import * as THREE from 'three';
 import type { GameState } from '../types';
 import { isBuDewiOpenTime } from '../game/economy/businessHours.ts';
@@ -135,7 +136,7 @@ export function updateStreetWalkersSystem(
     if (
       w.pecelPhase === 'walk' &&
       warungOpenNow &&
-      w.laneZ > 12 &&
+      w.laneZ > ROAD_CENTER_Z &&
       w.pecelCooldown <= 0 &&
       warungOccupants === 0 &&
       Math.abs(w.rig.group.position.x - 4.7) < 1.15
@@ -151,7 +152,7 @@ export function updateStreetWalkersSystem(
         w.pecelCooldown = 12;
       }
       const targetX = 4.7;
-      const targetZ = w.pecelPhase === 'from_warung' ? w.laneZ : 17.75;
+      const targetZ = w.pecelPhase === 'from_warung' ? w.laneZ : southZ(17.75);
       if (w.pecelPhase === 'waiting') {
         w.rig.setWalking(false);
         w.rig.group.rotation.y = 0;
@@ -207,8 +208,8 @@ export function updateStreetWalkersSystem(
     w.zOffset += (desiredOffset - w.zOffset) * Math.min(1, dt * 5.5);
     w.rig.setWalking(true);
     w.rig.group.position.x += w.dir * w.speed * dt;
-    const minSafeZ = w.laneZ < 10 ? 6.48 : 15.05;
-    const maxSafeZ = w.laneZ < 10 ? 7.38 : 17.9;
+    const minSafeZ = w.laneZ < ROAD_CENTER_Z ? 6.48 : FAR_CURB_Z + 0.35;
+    const maxSafeZ = w.laneZ < ROAD_CENTER_Z ? NEAR_CURB_Z - 0.35 : WALK_LIMIT_Z;
     w.rig.group.position.z = Math.max(minSafeZ, Math.min(maxSafeZ, w.laneZ + w.zOffset));
     w.rig.group.rotation.y = w.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
 
@@ -354,7 +355,7 @@ export function updateTrafficSystem(
         zebraYieldGap = distToStopLine;
       }
     }
-    if (!yieldedAtZebra && playerPos.z >= 7.15 && playerPos.z <= 14.95 && Math.abs(v.laneZ - playerPos.z) < 2.05) {
+    if (!yieldedAtZebra && playerPos.z >= southZ(7.15) && playerPos.z <= southZ(14.95) && Math.abs(v.laneZ - playerPos.z) < 2.05) {
       const aheadPlayer = v.dir === 1 ? playerPos.x - vx : vx - playerPos.x;
       // Hanya rem darurat jika pemain memang masih di depan bumper depan kendaraan;
       // bila badan kendaraan sudah melintang melewati X pemain, biarkan kendaraan tuntas melintas agar tidak mogok menutup zebra cross.

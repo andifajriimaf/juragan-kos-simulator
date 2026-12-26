@@ -1,3 +1,4 @@
+import { isKosSidewalk } from '../game/core/streetLayout.ts';
 import type { GameState } from '../types';
 import type { MutablePoint } from './collision';
 
@@ -57,9 +58,7 @@ export function blockStairClipping(pos: MutablePoint, curX: number, curZ: number
 /** Floor height the player should ease toward: stairs, 2nd floor, veranda step, sidewalks. */
 export function targetGroundY(pos: MutablePoint, isSitting: boolean, state: GameState): number {
   // Smooth elevation for Lantai 2 staircase + 2nd floor balcony + veranda step + BOTH raised sidewalks!
-  const onSidewalk =
-    (pos.z >= 5.88 && pos.z <= 7.82) ||
-    (pos.z >= 14.68 && pos.z <= 18.25);
+  const onSidewalk = isKosSidewalk(pos.z);
   const onBlockBVeranda = Boolean(state.upgrades.lahan_baru) && pos.x > 7.8 && pos.z < -1.1;
   const onLiftLobbyF1 =
     Boolean(state.upgrades.lift && state.upgrades.lahan_baru && state.upgrades.lantai_2) &&

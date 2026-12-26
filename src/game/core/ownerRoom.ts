@@ -1,3 +1,4 @@
+import { southZ } from './streetLayout.ts';
 // Rumah Juragan (kamar pribadi pemilik kos): batas dunia, titik masuk/keluar, &
 // aturan murni tanpa DOM/Three.js supaya bisa dites.
 //
@@ -75,7 +76,7 @@ export const OWNER_HOME_HOUSE = {
   /** Tengah rumah seberang (rumah tetangga di `environmentBuilder`, di samping warung Bu Dewi). */
   centerX: -1.5,
   /** Garis pagar halaman depan (gerbang yang diketuk untuk masuk). */
-  gateZ: 18.35,
+  gateZ: southZ(18.35),
 } as const;
 
 /** Gerbang halaman Rumah Juragan di rumah seberang jalan (samping Warung Bu Dewi). */

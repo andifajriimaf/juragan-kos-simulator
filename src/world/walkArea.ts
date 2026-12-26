@@ -1,3 +1,4 @@
+import { NEAR_CURB_Z, WALK_LIMIT_Z } from '../game/core/streetLayout.ts';
 // Batas area jalan yang sah — satu sumber kebenaran untuk tap-to-walk (PlayerControls.setWalkTarget)
 // dan clamp per-frame. Murni (tanpa THREE) supaya bisa diuji.
 import { EXTERIOR_OWNER_DOOR_POS } from '../game/core/ownerRoom.ts';
@@ -7,7 +8,7 @@ export const WALK_AREA = {
   minX: -32.8,
   maxX: 34.8,
   minZ: -12.35,
-  maxZ: 17.9,
+  maxZ: WALK_LIMIT_Z,
   yardMinX: -7.55,
   yardMaxXWithBlockB: 21.0,
   yardMaxXWithoutBlockB: 7.35,
@@ -50,19 +51,19 @@ function isInsideLaundryLotFootprint(x: number, z: number): boolean {
  */
 export const FRONT_SIDEWALK_LANE = {
   minZ: 6.5,
-  maxZ: 7.4,
+  maxZ: NEAR_CURB_Z - 0.325,
   gateHalfWidthX: 1.6,
 } as const;
 
 /**
  * Batasi Z aktor yang sedang berada di trotoar depan ke jalur amannya.
- * Posisi di celah gerbang, di dalam halaman (z < 6), di jalan aspal (z > 7.8), atau di seberang
+ * Posisi di celah gerbang, di dalam halaman (z < 6), di jalan aspal (z > NEAR_CURB_Z), atau di seberang
  * jalan dibiarkan apa adanya supaya rute masuk/keluar halaman tidak terganggu.
  */
 export function clampFrontSidewalkZ(x: number, z: number): number {
   if (!Number.isFinite(x) || !Number.isFinite(z)) return z;
   if (Math.abs(x) <= FRONT_SIDEWALK_LANE.gateHalfWidthX) return z;
-  if (z < 6.0 || z > 7.8) return z;
+  if (z < 6.0 || z > NEAR_CURB_Z) return z;
   return Math.max(FRONT_SIDEWALK_LANE.minZ, Math.min(FRONT_SIDEWALK_LANE.maxZ, z));
 }
 

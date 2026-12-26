@@ -1,3 +1,4 @@
+import { DEWI_SPAWN_Z, southZ } from '../game/core/streetLayout.ts';
 import * as THREE from 'three';
 import { GRAPHICS_PRESETS, type GraphicsPresetId } from '../game/core/graphicsPreset';
 import { createGltfLoader } from './gltfLoader';
@@ -571,11 +572,11 @@ export class KosWorld {
   private readonly trafficCollidersPool: AABB[] = [];
   private readonly trafficCollidersOut: AABB[] = [];
   private static readonly BU_DEWI_ARRIVE_ROUTE = [
-    { x: 14.5, y: 0.13, z: 16.9 }, // spawn di trotoar timur
-    { x: 7.25, y: 0.13, z: 16.9 }, // ikut trotoar sampai depan sisi timur Warung Pecel
-    { x: 7.25, y: 0.0, z: 20.95 }, // muter sisi timur warung (bebas collider maxX=6.55 & pohon x=8.5)
-    { x: 4.6, y: 0.0, z: 20.95 }, // ke belakang tenda warung
-    { x: 4.6, y: 0.0, z: 19.85 }, // posisi jaga di balik meja pecel
+    { x: 14.5, y: 0.13, z: DEWI_SPAWN_Z }, // spawn di trotoar timur
+    { x: 7.25, y: 0.13, z: DEWI_SPAWN_Z }, // ikut trotoar sampai depan sisi timur Warung Pecel
+    { x: 7.25, y: 0.0, z: southZ(20.95) }, // muter sisi timur warung (bebas collider maxX=6.55 & pohon x=8.5)
+    { x: 4.6, y: 0.0, z: southZ(20.95) }, // ke belakang tenda warung
+    { x: 4.6, y: 0.0, z: southZ(19.85) }, // posisi jaga di balik meja pecel
   ] as const;
   private treeModelMounts: { group: THREE.Group; scale: number }[] = [];
   private readonly seasonalFoliage = new SeasonalFoliageSystem();

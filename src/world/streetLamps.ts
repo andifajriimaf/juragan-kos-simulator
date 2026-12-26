@@ -1,3 +1,4 @@
+import { ROAD_CENTER_Z, NEAR_WALK_Z, FAR_WALK_Z, southZ } from '../game/core/streetLayout.ts';
 import * as THREE from 'three';
 import type { NightLampHalos } from './nightLampHalos.ts';
 import { makeGroundGlowTexture } from './stylized.ts';
@@ -53,10 +54,10 @@ const POLE_COLLIDER_HALF = 0.19;
  * tidak gelap pekat saat malam.
  */
 const KOS_SIDE_POLE_XS: readonly number[] = [-31.5, -20.5, -7.2, 8.2, 22.0, 34.0];
-/** Tiang baru di seberang jalan (trotoar utara, z = 16.6) — lengan mengarah ke jalan, termasuk ujung. */
+/** Tiang baru di seberang jalan — lengan mengarah ke jalan, termasuk ujung. */
 const ACROSS_POLE_XS: readonly number[] = [-31.5, -13.5, 1.5, 15.5, 34.0];
 const KOS_SIDE_POLE_Z = 6.22;
-const ACROSS_POLE_Z = 16.6;
+const ACROSS_POLE_Z = southZ(16.6);
 
 /** Posisi tiang sisi kos, dipakai pemanggil untuk bayangan kontak di kaki tiang. */
 export const KOS_SIDE_LAMP_XS: readonly number[] = KOS_SIDE_POLE_XS;
@@ -65,8 +66,8 @@ export const KOS_SIDE_LAMP_Z = KOS_SIDE_POLE_Z;
 export const ACROSS_LAMP_XS: readonly number[] = ACROSS_POLE_XS;
 export const ACROSS_LAMP_Z = ACROSS_POLE_Z;
 
-/** Tengah aspal depan kos (di antara kanstin z = 7.84..14.60). */
-export const STREET_LAMP_LIGHT_Z = 11.2;
+/** Tengah aspal depan kos. */
+export const STREET_LAMP_LIGHT_Z = ROAD_CENTER_Z;
 const STREET_LAMP_LIGHT_Y = 4.5;
 const STREET_LAMP_LIGHT_DISTANCE = 30;
 const STREET_LAMP_LIGHT_DECAY = 1;
@@ -82,11 +83,11 @@ const ROAD_LIGHT_XS_MOBILE: readonly number[] = [-24.0, -8.5, 8.5, 24.0];
 /** Piringan pendar tanah (additive, 1 draw call): di tengah aspal & di trotoar bawah lampu. */
 const ROAD_POOL_RX = 5.4;
 const ROAD_POOL_RZ = 3.35;
-/** Trotoar: 6.075..7.60 (sisi kos) & 14.84..18.22 (seberang), permukaan atas y = 0.12. */
-const KOS_SIDEWALK_Z = 6.84;
-const ACROSS_SIDEWALK_Z = 16.53;
+/** Trotoar: kedua sisi jalan, permukaan atas y = 0.12. */
+const KOS_SIDEWALK_Z = NEAR_WALK_Z;
+const ACROSS_SIDEWALK_Z = FAR_WALK_Z;
 const SIDEWALK_POOL_RX = 2.2;
-const SIDEWALK_POOL_RZ = 0.72;
+const SIDEWALK_POOL_RZ = 1.45;
 /** Di atas garis jalan (y = 0.032..0.034) & permukaan trotoar (0.12) supaya tidak z-fighting. */
 const ROAD_POOL_Y = 0.045;
 const SIDEWALK_POOL_Y = 0.128;
@@ -169,7 +170,7 @@ export function buildStreetLamps(host: StreetLampHost): StreetLampRefs {
     pl.visible = true;
     group.add(pl);
     host.lights.push(pl);
-    // Pendar lebar di tengah aspal (pas di antara kanstin z = 7.84..14.60).
+    // Pendar lebar di tengah aspal.
     glowSpots.push([lx, ROAD_POOL_Y, STREET_LAMP_LIGHT_Z, ROAD_POOL_RX, ROAD_POOL_RZ]);
   }
 
