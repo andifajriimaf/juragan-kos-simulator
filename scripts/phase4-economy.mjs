@@ -7,12 +7,14 @@ import { DIFFICULTY_ORDER } from '../src/game/core/difficulty.ts';
 import { SIM_PLAY_STYLES, simulateEconomy } from '../src/game/economy/economySimulator.ts';
 
 const scenarios = [];
+const checkpoints = [7, 30, 90, 365, 730, 1095];
 for (const difficulty of DIFFICULTY_ORDER) {
   for (const playStyle of SIM_PLAY_STYLES) {
     for (const reserve of [0, 500_000]) {
       const runs = Array.from({ length: 20 }, (_, i) => ({
         difficulty, playStyle, reserve, days: 1095, seed: i + 1, contract: 'mixed',
         level: day => day <= 90 ? 1 : 6,
+        reportDays: checkpoints,
       }));
       const results = runs.map(options => simulateEconomy(options));
       const failed = results.filter(r => r.final.bankruptcyDay !== null);
@@ -25,6 +27,17 @@ for (const difficulty of DIFFICULTY_ORDER) {
         difficulty, playStyle, reserve,
         belowReserve: results.filter(r => r.final.daysBelowReserve > 0).length,
         avgDaysBelowReserve: results.reduce((n, r) => n + r.final.daysBelowReserve, 0) / results.length,
+        checkpoints: checkpoints.map(day => {
+          const alive = results.map(r => r.reports.find(report => report.day === day))
+            .filter(report => report && report.bankruptcyDay === null);
+          return {
+            day,
+            survived: alive.length,
+            minCash: alive.length ? Math.min(...alive.map(report => report.money)) : null,
+            maxCash: alive.length ? Math.max(...alive.map(report => report.money)) : null,
+            fullDevelopment: alive.filter(report => report.roomsTotal === 12).length,
+          };
+        }),
         failed365: countFailed(365), failed730: countFailed(730), failed1095: countFailed(1095),
         recoveredBeforeFailure: results.filter(r => r.final.recoveredCrises > 0).length,
         restarted: retries.length,

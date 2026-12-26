@@ -11,6 +11,7 @@ import {
 } from '../../data/economyConfig.ts';
 import { FURNITURE_CATALOG, formatRp, roomHasBed } from '../../data/data.ts';
 import { CASH_FORECAST_MAX_DAYS, forecastCashFlow } from './cashFlowForecast.ts';
+import { getContractCycleDays } from './rentContracts.ts';
 
 export interface EmergencyDailyRentOffer {
   roomIndex: number;
@@ -62,31 +63,48 @@ export interface EmergencyAdvanceOffer {
   roomId: number;
   tenantName: string;
   advance: number;
-  newBillDay: number;
+  billDay: number;
   satisfactionPenalty: number;
 }
 
-/** Penghuni aktif (jatuh tempo ≤1 siklus) yang bisa dimintai bayar di muka 50% (maks. 1×/hari). */
+/** Uang muka 50% adalah kredit untuk tagihan yang sama, bukan siklus sewa tambahan. */
 export function getEmergencyAdvanceRentOffer(st: GameState): EmergencyAdvanceOffer | null {
-  const roomIndex = st.rooms.findIndex(
-    (r) =>
-      r.tenant &&
-      r.tenant.rentStatus === 'paid' &&
-      (r.tenant.nextBillDay ?? st.day + BILLING_CYCLE_DAYS) - st.day <= BILLING_CYCLE_DAYS
-  );
-  if (roomIndex < 0) return null;
-  const room = st.rooms[roomIndex];
-  const t = room.tenant;
-  if (!t) return null;
-  const billDay = t.nextBillDay ?? st.day + BILLING_CYCLE_DAYS;
-  return {
-    roomIndex,
-    roomId: room.id,
-    tenantName: t.name,
-    advance: Math.round((t.agreedRent || 250_000) * 0.5),
-    newBillDay: billDay + Math.ceil(BILLING_CYCLE_DAYS / 2),
-    satisfactionPenalty: ECONOMY_CONFIG.debt.advanceRentSatisfactionPenalty,
-  };
+  for (let roomIndex = 0; roomIndex < st.rooms.length; roomIndex++) {
+    const room = st.rooms[roomIndex];
+    const t = room.tenant;
+    if (!t || t.rentStatus !== 'paid' || (t.partialRentPaid ?? 0) > 0) continue;
+    if (!Number.isFinite(t.agreedRent) || t.agreedRent <= 0) continue;
+    const billDay = t.nextBillDay ?? st.day + getContractCycleDays(t.contractType);
+    const daysUntilBill = billDay - st.day;
+    if (!Number.isFinite(daysUntilBill) || daysUntilBill <= 0 || daysUntilBill > BILLING_CYCLE_DAYS) continue;
+    const advance = Math.round(t.agreedRent * 0.5);
+    if (advance <= 0) continue;
+    return {
+      roomIndex,
+      roomId: room.id,
+      tenantName: t.name,
+      advance,
+      billDay,
+      satisfactionPenalty: ECONOMY_CONFIG.debt.advanceRentSatisfactionPenalty,
+    };
+  }
+  return null;
+}
+
+/** Catat kas dan kredit secara atomik; kredit menghalangi permintaan ulang untuk siklus ini. */
+export function applyEmergencyAdvanceRent(st: GameState): EmergencyAdvanceOffer | null {
+  const chores = st.dailyChores;
+  if (!chores || chores.day !== st.day || chores.emergencyAdvanceRentUsed) return null;
+  const offer = getEmergencyAdvanceRentOffer(st);
+  if (!offer) return null;
+  const tenant = st.rooms[offer.roomIndex]?.tenant;
+  if (!tenant) return null;
+  chores.emergencyAdvanceRentUsed = true;
+  tenant.partialRentPaid = offer.advance;
+  tenant.nextBillDay = offer.billDay;
+  st.money += offer.advance;
+  st.totalEarned += offer.advance;
+  return offer;
 }
 
 export interface LoanOffer {
@@ -238,12 +256,12 @@ export function buildCashRecoveryPlan(st: GameState): CashRecoveryPlan {
       available: advanceAvailable,
       cash: advanceAvailable && advanceOffer ? advanceOffer.advance : 0,
       effectLabel: advanceOffer
-        ? `Kepuasan penghuni −${Math.abs(advanceOffer.satisfactionPenalty)} · jatuh tempo mundur ke Hari ${advanceOffer.newBillDay}`
-        : 'Kepuasan penghuni turun · jatuh tempo mundur 5 hari',
+        ? `Kepuasan penghuni −${Math.abs(advanceOffer.satisfactionPenalty)} · uang muka mengurangi tagihan Hari ${advanceOffer.billDay}`
+        : 'Kepuasan penghuni turun · tagihan berikut dikurangi 50%',
       reason: advanceUsed
         ? 'Sudah diminta hari ini (maks. 1×/hari)'
         : !advanceOffer
-          ? 'Tidak ada penghuni aktif (jatuh tempo ≤10 hari)'
+          ? 'Tidak ada penghuni aktif yang memenuhi syarat uang muka (jatuh tempo ≤10 hari, belum menerima cicilan)'
           : undefined,
     },
     {

@@ -34,6 +34,7 @@ import {
   startInvestmentGoal,
 } from '../src/game/economy/lateGameInvestment.ts';
 import {
+  applyEmergencyAdvanceRent,
   buildCashRecoveryPlan,
   getAvailableLoanOffer,
   getEmergencyAdvanceRentOffer,
@@ -328,4 +329,36 @@ test('rencana pemulihan saldo minus: sisa hari kritis, perkiraan kas, dampak, & 
   const plan3 = buildCashRecoveryPlan(st);
   assert.equal(plan3.daysLeft, 2);
   assert.equal(plan3.options.find((o) => o.id === 'loan')!.recommended, true);
+});
+
+test('pembayaran di muka 50% mengurangi tagihan siklus berikutnya, bukan membuat sewa tambahan', () => {
+  for (const contractType of ['weekly', 'monthly', 'quarterly'] as const) {
+    const st = createInitialState('normal');
+    st.day = 20;
+    st.money = -100_000;
+    st.rooms[0].tenant = makeTenant({ contractType, agreedRent: 600_000, nextBillDay: 23 });
+    const offer = getEmergencyAdvanceRentOffer(st);
+    assert.ok(offer);
+    assert.equal(offer.advance, 300_000);
+    assert.equal(offer.billDay, 23);
+    st.dailyChores = { day: st.day, sweptMorning: false, wateredAfternoon: false, codDelivered: false, coffeeSoldCount: 0, galonRefilled: false };
+    const tenant = st.rooms[0].tenant;
+    const earnedBefore = st.totalEarned;
+    assert.deepEqual(applyEmergencyAdvanceRent(st), offer);
+    assert.equal(st.money, 200_000);
+    assert.equal(st.totalEarned, earnedBefore + 300_000);
+    assert.equal(tenant.nextBillDay, 23);
+    assert.equal(tenant.partialRentPaid, 300_000);
+    assert.equal(applyEmergencyAdvanceRent(st), null);
+    st.day++;
+    st.dailyChores.day = st.day;
+    st.dailyChores.emergencyAdvanceRentUsed = false;
+    assert.equal(computeRemainingCycleDue(tenant.agreedRent, tenant.partialRentPaid), 300_000);
+    assert.equal(getEmergencyAdvanceRentOffer(st), null, 'tidak dapat meminta 50% dua kali untuk siklus sama');
+    assert.equal(applyEmergencyAdvanceRent(st), null);
+    const rest = computeRemainingCycleDue(tenant.agreedRent, tenant.partialRentPaid);
+    assert.equal(offer.advance + rest, tenant.agreedRent);
+    finalizeBillingCycleForTenant(st, 0);
+    assert.equal(tenant.partialRentPaid, 0);
+  }
 });

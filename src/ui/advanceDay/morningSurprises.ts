@@ -134,32 +134,34 @@ export function settleMorningSurprises(ctx: AdvanceDayCtx): void {
     }
 
     // Rating < 1.5 Emergency Mission ("Selamatkan Nama Kos" 7 days)
-    if (st.rating < ECONOMY_CONFIG.ratingTiers.crisisMin) {
-      if (risk.emergencyRescueStartDay == null) {
-        risk.emergencyRescueStartDay = st.day;
-        host.pushWaSimple(
-          0,
-          'GAWAT! Nama kos viral jelek di grup WA kampung (Rating <1,5★)! Naikkan rating ke 2,0★ dalam 7 hari atau kos bangkrut!',
-          { name: 'Grup WA Kampung RT 04', role: 'Misi Darurat' }
-        );
-        // Mass move-out: 1 tenant leaves immediately
-        const leaveRoom = rooms.find((r) => r.tenant);
-        if (leaveRoom?.tenant) {
-          events.push(`😱 ${leaveRoom.tenant.name} (Kamar ${leaveRoom.id}) langsung pindah karena rating kos <1,5★!`);
-          // Pindah karena kos jelek juga bukan alumni yang merekomendasikan kos.
-          recordTenantDeparture(st, leaveRoom, 'kepuasan_anjlok');
-          if (sp.tenantRoster) delete sp.tenantRoster[String(leaveRoom.id)];
-          leaveRoom.tenant = null;
-        }
+    if (st.rating < ECONOMY_CONFIG.ratingTiers.crisisMin && risk.emergencyRescueStartDay == null) {
+      risk.emergencyRescueStartDay = st.day;
+      host.pushWaSimple(
+        0,
+        'GAWAT! Nama kos viral jelek di grup WA kampung (Rating <1,5★)! Naikkan rating ke 2,0★ dalam 7 hari atau kos bangkrut!',
+        { name: 'Grup WA Kampung RT 04', role: 'Misi Darurat' }
+      );
+      // Mass move-out: 1 tenant leaves immediately
+      const leaveRoom = rooms.find((r) => r.tenant);
+      if (leaveRoom?.tenant) {
+        events.push(`😱 ${leaveRoom.tenant.name} (Kamar ${leaveRoom.id}) langsung pindah karena rating kos <1,5★!`);
+        // Pindah karena kos jelek juga bukan alumni yang merekomendasikan kos.
+        recordTenantDeparture(st, leaveRoom, 'kepuasan_anjlok');
+        if (sp.tenantRoster) delete sp.tenantRoster[String(leaveRoom.id)];
+        leaveRoom.tenant = null;
+      }
+    }
+    // Setelah misi aktif, targetnya 2,0★, bukan sekadar keluar dari zona <1,5★.
+    if (risk.emergencyRescueStartDay != null) {
+      if (st.rating >= ECONOMY_CONFIG.ratingTiers.emergencyTargetRating) {
+        risk.emergencyRescueStartDay = null;
+        events.push('🎉 Misi Darurat "Selamatkan Nama Kos" BERHASIL! Reputasi kos mulai pulih.');
       } else {
         const left = ECONOMY_CONFIG.ratingTiers.emergencyRescueDays - (st.day - risk.emergencyRescueStartDay);
         if (left <= 0) {
           ctx.bankruptcyTriggered = 'Gagal menyelesaikan misi darurat "Selamatkan Nama Kos" dalam 7 hari.';
         }
       }
-    } else if (st.rating >= ECONOMY_CONFIG.ratingTiers.emergencyTargetRating && risk.emergencyRescueStartDay != null) {
-      risk.emergencyRescueStartDay = null;
-      events.push('🎉 Misi Darurat "Selamatkan Nama Kos" BERHASIL! Reputasi kos mulai pulih.');
     }
   }
 

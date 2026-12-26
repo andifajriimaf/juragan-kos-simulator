@@ -187,3 +187,23 @@ describe('shippingBinRules (Kotak Kirim Lahan Kiri)', () => {
     assert.equal(ensureLeftLotShippingBin(reloaded).items[0].itemId, 'kangkung');
   });
 });
+
+it('harga setoran lama tetap terkunci saat harga satuan panen naik', () => {
+  const st = makeStubState();
+  depositToShippingBin(st, 'garden', 'exp_extra_veggie', 'Panen', 100_000, 2);
+  const after = depositToShippingBin(st, 'garden', 'exp_extra_veggie', 'Panen', 150_000, 1);
+  assert.equal(after.quote.baseTotal, 350_000);
+  assert.equal(after.quote.itemCount, 3);
+  const settled = settleShippingBinMorning(st);
+  assert.equal(settled.baseTotal, 350_000);
+  const cash = st.money;
+  assert.equal(settleShippingBinMorning(st).settled, false);
+  assert.equal(st.money, cash);
+});
+
+it('menolak kuantitas non-finite tanpa menambah isi kotak', () => {
+  const st = makeStubState();
+  assert.equal(depositToShippingBin(st, 'garden', 'tomat', 'Tomat', 50_000, NaN).ok, false);
+  assert.equal(depositToShippingBin(st, 'garden', 'tomat', 'Tomat', 50_000, Infinity).ok, false);
+  assert.equal(ensureLeftLotShippingBin(st).items.length, 0);
+});
