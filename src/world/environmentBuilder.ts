@@ -1,5 +1,6 @@
 import { SIDEWALK_WIDTH, NEAR_CURB_Z, ROAD_CENTER_Z, FAR_CURB_Z, NEAR_WALK_Z, FAR_WALK_Z, southZ } from '../game/core/streetLayout.ts';
 import * as THREE from 'three';
+import { buildNeighborGrove, buildNeighborPorch, buildNeighborRoof, type HomeStyle } from './cozyPorches';
 import type { AABB } from './KosWorld';
 import { makeCanvasTexture, tagInteractable } from './kosUtils';
 import type { RainWetness } from './rainWetness';
@@ -90,15 +91,16 @@ export function buildEnvironmentWorld(host: EnvironmentBuilderHost): void {
   buildLahanUsahaAlley(host);
   buildExpansionLots(host);
   // Neighboring realistic Indonesian houses across the street
-  const roofTex = makeRoofTexture();
-  const houseConfigs = [
-    { x: -13, z: southZ(22.9), w: 7.0, h: 3.5, d: 5.2, wall: 0xfde8d8, roof: 0xc4562a, faceRoad: true },
-    { x: -1.5, z: southZ(22.9), w: 6.6, h: 3.4, d: 5.0, wall: 0xe6f4ea, roof: 0x9a3412, faceRoad: true },
-    { x: 11, z: southZ(22.9), w: 6.8, h: 3.4, d: 5.2, wall: 0xe3e8fa, roof: 0xb54420, faceRoad: true },
+  const roofTex = makeRoofTexture(5, 2);
+  const houseConfigs: NeighborHouse[] = [
+    { style: 'peach', x: -13, z: southZ(22.9), w: 7.0, h: 3.5, d: 5.2, wall: 0xffdcc6, roof: 0xc28a7e, faceRoad: true },
+    { style: 'juragan', x: -1.5, z: southZ(22.9), w: 6.6, h: 3.4, d: 5.0, wall: 0xfff7da, roof: 0xf3cdad, faceRoad: true },
+    { style: 'sage', x: 11, z: southZ(22.9), w: 6.8, h: 3.4, d: 5.2, wall: 0xbadedd, roof: 0xbe9388, faceRoad: true },
   ];
   buildNeighborHouses(host, houseConfigs, roofTex, neighborSnowCaps, neighborRunoff);
   host.neighborRoofSnowCaps = { caps: neighborSnowCaps, lastVisible: false };
   host.neighborRoofRunoff = neighborRunoff;
+  buildNeighborGrove(host.scene, houseConfigs[0].z);
   buildPerimeterTreesAndLamp(host);
 }
 
@@ -633,17 +635,19 @@ function buildExpansionLots(host: EnvironmentBuilderHost): void {
   }
 }
 
+type NeighborHouse = { style: HomeStyle; x: number; z: number; w: number; h: number; d: number; wall: number; roof: number; faceRoad: boolean };
+
 function buildNeighborHouses(
   host: EnvironmentBuilderHost,
-  houseConfigs: { x: number; z: number; w: number; h: number; d: number; wall: number; roof: number; faceRoad: boolean }[],
+  houseConfigs: NeighborHouse[],
   roofTex: ReturnType<typeof makeRoofTexture>,
   neighborSnowCaps: THREE.Object3D[],
   neighborRunoff: NeighborRoofRunoffRefs
 ): void {
-  const hWoodMat = host.mat(0x7c2d12, 0.72);
-  const hFrameMat = host.mat(0xf8fafc, 0.65);
+  const hWoodMat = host.mat(0xffffff, 0.78, makeWoodTexture('#93603a', '#67452e'));
+  const hFrameMat = host.mat(0xf3d9b3, 0.82);
   const hWarmGlassMat = new THREE.MeshStandardMaterial({
-    color: 0x7dd3fc,
+    color: 0x96b2ac,
     emissive: 0xfde68a,
     emissiveIntensity: 0,
     roughness: 0.16,
@@ -652,23 +656,21 @@ function buildNeighborHouses(
   hWarmGlassMat.userData.mutable = true;
   host.cozyWindowMats?.push(hWarmGlassMat);
   const hTvGlassMat = new THREE.MeshStandardMaterial({
-    color: 0x7dd3fc,
-    emissive: 0x60a5fa,
+    color: 0x96b2ac,
+    emissive: 0xffbb80,
     emissiveIntensity: 0,
     roughness: 0.16,
     metalness: 0.28,
   });
   hTvGlassMat.userData.mutable = true;
   host.tvWindowMats?.push(hTvGlassMat);
-  const hPlinthMat = host.mat(0x64748b, 0.85);
-  const hTileMat = host.mat(0xe2e8f0, 0.78);
-  const hCanopyMat = host.mat(0x334155, 0.6, undefined, true);
+  const hPlinthMat = host.mat(0xa18b77, 0.9);
+  const hTileMat = host.mat(0xffffff, 0.82, makeWarmFloorTexture('#e5c4a3', '#d7ad8b', '#aa896f', 6, 2));
+  const hCanopyMat = host.mat(0xd5a888, 0.76, roofTex, true);
   host.addRainWetExt?.(hCanopyMat);
   const hLampMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0 });
   hLampMat.userData.mutable = true;
   host.porchBulbMats?.push(hLampMat);
-  const hFenceMat = host.mat(0xf1f5f9, 0.8);
-
   const hWallTex = makeWallTexture();
   for (let hi = 0; hi < houseConfigs.length; hi++) {
     const h = houseConfigs[hi];
@@ -684,25 +686,18 @@ function buildNeighborHouses(
     host.addBox(h.w + 0.45, 0.16, h.d + 0.45, 0, h.h + 0.16, 0, hFrameMat, g);
 
     // Pitched tiled roof with overhanging eaves (mutable so rain wetness & snow cap animate like kos roof)
-    const roofRadius = Math.max(h.w, h.d) * 0.8;
     const roofMat = host.mat(h.roof, 0.76, roofTex, true);
     host.addRainWetExt?.(roofMat);
-    const roof = new THREE.Mesh(
-      new THREE.ConeGeometry(roofRadius, 2.25, 4),
-      roofMat
-    );
-    roof.position.y = h.h + 1.25;
-    roof.rotation.y = Math.PI / 4;
-    roof.name = 'simsRoof';
-    roof.castShadow = true;
-    neighborSnowCaps.push(attachNeighborRoofSnowCap(roof, roofRadius, 2.25));
+    const roof = buildNeighborRoof(h.w, h.d, h.style, roofMat);
+    roof.position.y = h.h + 0.26;
+    neighborSnowCaps.push(attachNeighborRoofSnowCap(roof, roof.geometry));
     g.add(roof);
 
     // Raised tiled front porch (teras) + step + 2 veranda pillars + sloped canopy roof
     host.addBox(h.w * 0.88, 0.24, 1.35, 0, 0.12, frontZ + 0.65, hTileMat, g);
     host.addBox(1.6, 0.12, 0.42, 0, 0.06, frontZ + 1.45, hPlinthMat, g);
     for (const px of [-h.w * 0.38, h.w * 0.38]) {
-      host.addBox(0.24, 2.55, 0.24, px, 1.48, frontZ + 1.15, hFrameMat, g);
+      host.addBox(0.24, 2.55, 0.24, px, 1.48, frontZ + 1.15, hWoodMat, g);
       host.addBox(0.3, 0.32, 0.3, px, 0.36, frontZ + 1.15, hPlinthMat, g);
     }
     const canopy = host.addBox(h.w * 0.92, 0.12, 1.55, 0, 2.82, frontZ + 0.72, hCanopyMat, g);
@@ -714,11 +709,8 @@ function buildNeighborHouses(
     host.addBox(1.12, 2.22, 0.09, -0.35, 1.32, frontZ + 0.03, hFrameMat, g);
     host.addBox(0.96, 2.1, 0.11, -0.35, 1.28, frontZ + 0.05, hWoodMat, g);
     host.addBox(0.06, 0.16, 0.05, 0.02, 1.24, frontZ + 0.12, host.mat(0xfbbf24, 0.35), g);
-    const porchLamp = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), hLampMat);
-    porchLamp.position.set(-0.35, 2.56, frontZ + 0.16);
-    g.add(porchLamp);
 
-    // 2 Front framed glass windows (left & right of door) — variasi kuning hangat & pendar TV biru saat malam
+    // 2 Front framed glass windows (left & right of door) — variasi kuning hangat & pendar TV jingga saat malam
     const frontWinXs = [-h.w * 0.32, h.w * 0.22] as const;
     for (let wi = 0; wi < frontWinXs.length; wi++) {
       const wx = frontWinXs[wi];
@@ -735,23 +727,7 @@ function buildNeighborHouses(
     host.addBox(0.06, 0.9, 0.96, h.w / 2 + 0.06, 1.75, 0, hWarmGlassMat, g);
     host.addBox(0.28, 0.44, 0.62, -h.w / 2 - 0.14, 2.25, 0.8, hFrameMat, g);
 
-    // Low front yard fence + potted shrubs flanking the porch
-    const fenceZ = frontZ + 2.05;
-    host.addBox(h.w * 0.34, 0.82, 0.18, -h.w * 0.33, 0.41, fenceZ, hFenceMat, g);
-    host.addBox(h.w * 0.34, 0.82, 0.18, h.w * 0.33, 0.41, fenceZ, hFenceMat, g);
-    host.addBox(0.28, 1.08, 0.28, -0.95, 0.54, fenceZ, hPlinthMat, g);
-    host.addBox(0.28, 1.08, 0.28, 0.95, 0.54, fenceZ, hPlinthMat, g);
-    for (const potX of [-1.45, 1.45]) {
-      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.32, 10), host.mat(0xb45309, 0.78));
-      pot.position.set(potX, 0.38, frontZ + 1.05);
-      g.add(pot);
-      const bush = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), host.mat(0x22c55e, 0.75));
-      bush.position.set(potX, 0.68, frontZ + 1.05);
-      g.add(bush);
-      // Bayangan kontak lembut di bawah pot tanaman tetangga.
-      addPropContactShadow(g, potX, frontZ + 1.05, 0.42);
-    }
-
+    buildNeighborPorch(g, h.w, frontZ, h.style, hLampMat);
     host.scene.add(g);
 
     // Solid collider covering neighbor house, porch, & front yard fence (fenceZ = frontZ + 2.05)

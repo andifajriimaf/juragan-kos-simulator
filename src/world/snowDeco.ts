@@ -207,11 +207,13 @@ export function updateSnowRoofCaps(refs: SnowRoofRefs | null, snowing: boolean):
 }
 
 /**
- * Pasang tutup salju limas sebagai anak mesh genteng rumah tetangga (`simsRoof`),
+ * Pasang tutup salju mengikuti bidang atap sebagai anak mesh genteng rumah tetangga (`simsRoof`),
  * terangkat +0.08m agar nol z-fighting dan otomatis ikut tersembunyi saat occlusion.
  */
-export function attachNeighborRoofSnowCap(roof: THREE.Mesh, radius: number, height: number): THREE.Mesh {
-  const cap = new THREE.Mesh(new THREE.ConeGeometry(radius * 0.99, height, 4), getSnowMaterial());
+export function attachNeighborRoofSnowCap(roof: THREE.Mesh, shape: number | THREE.BufferGeometry, height = 2.25): THREE.Mesh {
+  // Siluet jauh tetap limas. Rumah depan berbagi geometri genteng agar salju mengikuti bubungan.
+  const geometry = typeof shape === 'number' ? new THREE.ConeGeometry(shape * 0.99, height, 4) : shape;
+  const cap = new THREE.Mesh(geometry, getSnowMaterial());
   cap.name = 'neighbor-roof-snow-cap';
   cap.position.y = 0.08;
   cap.receiveShadow = true;
