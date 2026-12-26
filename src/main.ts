@@ -30,6 +30,7 @@ import './ui/settings/accessibility.css';
 import { bindAccessibility } from './ui/settings/accessibility';
 import { setMaxProceduralTextureSize, setTextureMaxAnisotropy, setTextureQualityScale } from './world/stylized';
 import { createPostProcess, type PostProcessRig } from './world/postProcess';
+import { configureGltfKtx2Support } from './world/gltfLoader';
 import { ProceduralEnvMap, syncSceneMetalnessFallback } from './world/proceduralEnvMap';
 import type { LeftLotZone } from './world/sideZone/leftLotScene';
 import type { MarketZone } from './world/sideZone/marketScene';
@@ -916,6 +917,7 @@ class JuraganKosGame {
     window.addEventListener('touchstart', markInputActive, { passive: true, signal: this.uiAbort.signal });
     window.addEventListener('touchmove', markInputActive, { passive: true, signal: this.uiAbort.signal });
     window.addEventListener('keydown', markInputActive, { passive: true, signal: this.uiAbort.signal });
+    configureGltfKtx2Support(this.renderer);
   }
 
   private initCameraAndWorld(): void {
@@ -2310,6 +2312,9 @@ class JuraganKosGame {
       this.titleScreenFrozen = false;
       this.modalOpen = false;
       this.started = true;
+      this.world.setGameStarted(true);
+      // Muat tenant GLB yang ditunda saat boot/title (#4 lazy-load).
+      this.world.syncState(this.state);
       // Di mode Lite, envMap saat layar judul masih merekam sunset menu; bangun ulang sekali
       // setelah frame gameplay pertama memperbarui langit sesuai jam in-game.
       window.setTimeout(() => this.rebuildEnvironmentMap(), 120);

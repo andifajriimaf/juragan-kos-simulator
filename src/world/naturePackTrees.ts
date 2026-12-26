@@ -1,4 +1,4 @@
-// Model pohon nature-pack (Quaternius) yang sama persis untuk pohon kos, Pasar RT 04,
+﻿// Model pohon nature-pack (Quaternius) yang sama persis untuk pohon kos, Pasar RT 04,
 // & Kebun/Danau: pohon biasa CommonTree_1/2/3 dan cemara Pine_2.
 // Template dinormalisasi seperti di kosan (pangkal batang di tanah, tengah XZ); setiap
 // penanaman mengkloning material agar warna musim tiap zona tidak saling menimpa.
@@ -8,15 +8,15 @@ import { addPropContactShadow } from './buildingContactShadows';
 import { disposeObject3D } from './disposeObject';
 import { createGltfLoader } from './gltfLoader';
 
-/** Pohon biasa kosan (dipilih bergiliran 1→2→3 seperti mount pohon kos). */
+/** Pohon biasa kosan (dipilih bergiliran 1â†’2â†’3 seperti mount pohon kos). */
 export const COMMON_TREE_MODEL_URLS = [
-  './models/props/nature-pack/CommonTree_1.gltf',
-  './models/props/nature-pack/CommonTree_2.gltf',
-  './models/props/nature-pack/CommonTree_3.gltf',
+  './models/props/nature-pack/CommonTree_1.glb',
+  './models/props/nature-pack/CommonTree_2.glb',
+  './models/props/nature-pack/CommonTree_3.glb',
 ] as const;
 
 /** Cemara kosan. */
-export const PINE_TREE_MODEL_URL = './models/props/nature-pack/Pine_2.gltf';
+export const PINE_TREE_MODEL_URL = './models/props/nature-pack/Pine_2.glb';
 
 const CONTACT_SHADOW_RADIUS = 0.95;
 const TEXTURE_SLOTS = [
@@ -54,7 +54,7 @@ export interface PlacedKosTree {
   readonly snowCaps: THREE.Mesh[];
 }
 
-/** Variasi skala pohon biasa kosan (0,88–1,11×) berdasarkan indeks pohon. */
+/** Variasi skala pohon biasa kosan (0,88â€“1,11Ã—) berdasarkan indeks pohon. */
 export function commonTreeScaleVariation(index: number): number {
   return 0.88 + ((index * 37) % 24) * 0.01;
 }
@@ -199,3 +199,4 @@ export function disposeKosTreeTemplates(templates: KosTreeTemplates): void {
   if (templates.pine) disposeObject3D(templates.pine);
   for (let i = 0; i < templates.textures.length; i++) templates.textures[i].dispose();
 }
+

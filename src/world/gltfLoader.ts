@@ -1,10 +1,23 @@
+import * as THREE from 'three';
 import { DefaultLoadingManager } from 'three';
 import { installAssetLoadDiagnostics } from './assetLoadDiagnostics.ts';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { polishGltfMaterials } from './gltfMaterialPolish';
 
 installAssetLoadDiagnostics(DefaultLoadingManager);
+
+let ktx2Loader: KTX2Loader | null = null;
+
+/**
+ * Aktifkan dukungan KTX2/Basis (KHR_texture_basisu) untuk semua GLTFLoader.
+ * Dipanggil sekali setelah renderer WebGL siap; transcoder diambil dari public/basis/.
+ */
+export function configureGltfKtx2Support(renderer: THREE.WebGLRenderer): void {
+  if (ktx2Loader) return;
+  ktx2Loader = new KTX2Loader().setTranscoderPath('./basis/').detectSupport(renderer);
+}
 
 /**
  * Creates a GLTFLoader with the meshopt decoder registered.
@@ -19,6 +32,7 @@ installAssetLoadDiagnostics(DefaultLoadingManager);
 export function createGltfLoader(): GLTFLoader {
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
+  if (ktx2Loader) loader.setKTX2Loader(ktx2Loader);
 
   const origLoad = loader.load.bind(loader);
   loader.load = (url, onLoad, onProgress, onError) => {
