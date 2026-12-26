@@ -7,7 +7,9 @@ import type { GameState } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
 import { getActiveChapter } from '../../story/story.ts';
 import { isMissionDone } from './missionProgress.ts';
-import { computeDailyTaskSummary } from './dailyTaskList.ts';
+import { computeDailyTaskSummary, isDailyTaskId } from './dailyTaskList.ts';
+import { taskStep } from './questAgenda.ts';
+import { formatWeeklyChallengeTitle, getCurrentWeeklyChallenge } from './weeklyChallengeRules.ts';
 import { computeRemainingCycleDue } from '../economy/rentContracts.ts';
 import { getEndgamePlan } from './endgameGoals.ts';
 
@@ -104,26 +106,31 @@ export function buildReturnSummary(state: GameState): ReturnSummary {
 
   // 3) Tugas harian yang belum selesai (paling relevan untuk langkah pertama sesi).
   const daily = computeDailyTaskSummary(state);
-  const pendingDaily = daily.tasks.find((t) => !t.done);
-  if (pendingDaily) {
+  const candidates = daily.tasks.filter(t => !t.done).map(task => ({
+    task, step: isDailyTaskId(task.id) ? taskStep(state, task.id) : null,
+  }));
+  const next = candidates.find(({ step }) => step?.status === 'Tersedia' || step?.status === 'Dikerjakan') ??
+    candidates.find(({ step }) => !step) ?? candidates.find(({ step }) => step?.status === 'Menunggu');
+  if (next) {
+    const pendingDaily = next.task;
     add({
       id: `daily_${state.day}_${pendingDaily.id}`,
       icon: pendingDaily.icon || '✅',
       title: `Tugas harian: ${pendingDaily.title}`,
-      detail: `${daily.doneCount}/${daily.total} selesai · ${pendingDaily.hint}`,
+      detail: `${daily.doneCount}/${daily.total} selesai · ${next.step?.hint ?? pendingDaily.hint}`,
       menuHint: 'HP → Tugas',
     });
   }
 
   // 4) Tantangan mingguan aktif (klaim dulu bila sudah tuntas).
-  const wc = state.weeklyChallenge;
+  const wc = getCurrentWeeklyChallenge(state);
   if (wc && !wc.claimed) {
     if (wc.progress >= wc.target) {
       add({
         id: `weekly_claim_${wc.week}`,
         icon: '🎁',
         title: 'Klaim hadiah tantangan mingguan',
-        detail: `Minggu #${wc.week} · ${wc.title} · ${wc.rewardLabel}`,
+        detail: `Minggu #${wc.week} · ${formatWeeklyChallengeTitle(wc)} · ${wc.rewardLabel}`,
         menuHint: 'HP → Tugas → Tantangan mingguan',
       });
     } else {
@@ -131,7 +138,7 @@ export function buildReturnSummary(state: GameState): ReturnSummary {
         id: `weekly_${wc.week}`,
         icon: '🎯',
         title: `Tantangan mingguan #${wc.week}`,
-        detail: `${wc.title} · ${wc.progress}/${wc.target}`,
+        detail: `${formatWeeklyChallengeTitle(wc)} · ${wc.progress}/${wc.target}`,
         menuHint: 'HP → Tugas → Tantangan mingguan',
       });
     }

@@ -145,6 +145,8 @@ export interface DailyReportSnapshot {
   day: number;
   tasksDone: number;
   completedTaskIds?: string[];
+  /** Daftar tugas sebagaimana tersedia pada akhir hari, bukan fasilitas saat ini. */
+  tasks?: { id: string; title: string; done: boolean }[];
   taskReceipts?: { title: string; amount: number }[];
   /** Capaian kumulatif keluhan tuntas saat hari itu berakhir. */
   complaintsTotal: number;
