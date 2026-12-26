@@ -336,3 +336,13 @@ test('advanceToNextDay: menjalankan seluruh fase dan membuka modal ringkasan ata
   assert.equal(bankrupt.calls.bankruptcyReasons.length, 1);
   assert.equal(bankrupt.calls.daySummaries.length, 0);
 });
+
+test('misi rating darurat tetap berjalan pada rating 1,5–1,99 hingga target 2,0', () => {
+  const st = createInitialState();
+  st.day = 20;
+  st.rating = 1.8;
+  const { ctx } = createHarness(st);
+  ctx.risk.emergencyRescueStartDay = st.day - ECONOMY_CONFIG.ratingTiers.emergencyRescueDays;
+  settleMorningSurprises(ctx);
+  assert.match(ctx.bankruptcyTriggered ?? '', /Selamatkan Nama Kos/);
+});
