@@ -12,6 +12,7 @@ import { tagInteractable } from '../kosUtils';
 import type { AABB } from '../KosWorld';
 import { getMarketGroundY } from './marketGround';
 import { isMarketShopOpen } from '../../game/sideZone/marketHours';
+import { loadMarketV4Npc } from './marketV4Assets';
 
 export interface MarketVillagerHost {
   readonly scene: THREE.Scene;
@@ -27,6 +28,8 @@ const VILLAGER_COLLIDER_HALF = 0.28;
 interface MarketVillagerSpec {
   id: string;
   name: string;
+  asset: string;
+  height: number;
   role: string;
   gender: 'male' | 'female';
   shirt: number;
@@ -73,6 +76,8 @@ const MARKET_VILLAGER_SPECS: readonly MarketVillagerSpec[] = [
   {
     id: 'market_villager_seed',
     name: 'Bu Tarmi',
+    asset: 'tarmi',
+    height: 1.57,
     role: 'Pedagang Bibit & Tani',
     gender: 'female',
     shirt: 0x15803d,
@@ -90,6 +95,8 @@ const MARKET_VILLAGER_SPECS: readonly MarketVillagerSpec[] = [
   {
     id: 'market_villager_fishing',
     name: 'Bang Ujang',
+    asset: 'ujang',
+    height: 1.7,
     role: 'Penjaga Toko Pancing',
     gender: 'male',
     shirt: 0x0369a1,
@@ -107,6 +114,8 @@ const MARKET_VILLAGER_SPECS: readonly MarketVillagerSpec[] = [
   {
     id: 'market_villager_furniture',
     name: 'Pak Harun',
+    asset: 'harun',
+    height: 1.67,
     role: 'Pemilik Toko Mebel',
     gender: 'male',
     shirt: 0x9a3412,
@@ -124,6 +133,8 @@ const MARKET_VILLAGER_SPECS: readonly MarketVillagerSpec[] = [
   {
     id: 'market_villager_electronics',
     name: 'Pak Darma',
+    asset: 'darma',
+    height: 1.72,
     role: 'Penjual Toko Elektronik',
     gender: 'male',
     shirt: 0x0e7490,
@@ -141,6 +152,8 @@ const MARKET_VILLAGER_SPECS: readonly MarketVillagerSpec[] = [
   {
     id: 'market_villager_sanitation',
     name: 'Bu Lilis',
+    asset: 'lilis',
+    height: 1.56,
     role: 'Penjual Toko Sanitasi',
     gender: 'female',
     shirt: 0x14b8a6,
@@ -158,6 +171,8 @@ const MARKET_VILLAGER_SPECS: readonly MarketVillagerSpec[] = [
   {
     id: 'market_villager_decor_material',
     name: 'Bu Wati',
+    asset: 'wati',
+    height: 1.6,
     role: 'Penjual Toko Cat & Material',
     gender: 'female',
     shirt: 0xc2410c,
@@ -175,6 +190,8 @@ const MARKET_VILLAGER_SPECS: readonly MarketVillagerSpec[] = [
   {
     id: 'market_villager_pet',
     name: 'Mbak Sinta',
+    asset: 'sinta',
+    height: 1.64,
     role: 'Penjaga Pet Shop',
     gender: 'female',
     shirt: 0x9333ea,
@@ -192,6 +209,8 @@ const MARKET_VILLAGER_SPECS: readonly MarketVillagerSpec[] = [
   {
     id: 'market_villager_walk_1',
     name: 'Mbak Rina',
+    asset: 'rina',
+    height: 1.64,
     role: 'Warga Belanja',
     gender: 'female',
     shirt: 0xdb2777,
@@ -208,6 +227,8 @@ const MARKET_VILLAGER_SPECS: readonly MarketVillagerSpec[] = [
   {
     id: 'market_villager_walk_2',
     name: 'Mas Dedi',
+    asset: 'dedi',
+    height: 1.73,
     role: 'Warga Belanja',
     gender: 'male',
     shirt: 0x2563eb,
@@ -224,6 +245,8 @@ const MARKET_VILLAGER_SPECS: readonly MarketVillagerSpec[] = [
   {
     id: 'market_villager_walk_3',
     name: 'Bu Yati',
+    asset: 'yati',
+    height: 1.53,
     role: 'Warga Belanja',
     gender: 'female',
     shirt: 0xf59e0b,
@@ -240,6 +263,8 @@ const MARKET_VILLAGER_SPECS: readonly MarketVillagerSpec[] = [
   {
     id: 'market_villager_walk_4',
     name: 'Koh Ahong',
+    asset: 'ahong',
+    height: 1.67,
     role: 'Warga Belanja',
     gender: 'male',
     shirt: 0x0f766e,
@@ -257,6 +282,7 @@ const MARKET_VILLAGER_SPECS: readonly MarketVillagerSpec[] = [
 
 interface MarketVillagerEntity {
   rig: AnimatedFbxCharacter;
+  release?: () => void;
   spec: MarketVillagerSpec;
   dir: 1 | -1;
   umbrellaColor: number;
@@ -270,6 +296,7 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
   let raining = false;
   let disposed = false;
   let loadTimer = 0;
+  let started = false;
   let lastOpenMinute = -1;
   let currentTimeOfDay = 9;
 
@@ -291,9 +318,10 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
     }
   };
 
-  const mount = (rig: AnimatedFbxCharacter, spec: MarketVillagerSpec, index: number) => {
+  const mount = (rig: AnimatedFbxCharacter, spec: MarketVillagerSpec, index: number, release?: () => void) => {
     if (disposed) {
-      rig.dispose?.();
+      if (release) release();
+      else rig.dispose?.();
       return;
     }
     // Penjual hanya datang saat jam buka tokonya; di luar jam buka dia sudah pulang.
@@ -328,12 +356,20 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
     if (present) attachCollider(collider);
     // Hadapan +π/2 berarti menghadap +X (jalan ke +X), -π/2 menghadap -X.
     // Pejalan kaki berjalan searah hadapannya, tanpa berbalik arah di ujung.
-    villagers.push({ rig, spec, dir: spec.yaw > 0 ? 1 : -1, umbrellaColor, collider, present });
+    villagers.push({ rig, release, spec, dir: spec.yaw > 0 ? 1 : -1, umbrellaColor, collider, present });
   };
 
-  const spawn = (spec: MarketVillagerSpec, index: number) => {
-    quaterniusChars
-      .createAsync({
+  const spawn = async (spec: MarketVillagerSpec, index: number): Promise<void> => {
+    try {
+      const loaded = await loadMarketV4Npc(spec.asset, spec.height);
+      mount(loaded.rig, spec, index, loaded.release);
+      return;
+    } catch {
+      if (disposed) return;
+      // A failed V4 download still uses the existing shared lightweight NPC.
+    }
+    try {
+      const rig = await quaterniusChars.createAsync({
         gender: spec.gender,
         outfitStyle: spec.gender === 'female' ? 'polo' : 'shirt',
         bodyBuild: 45,
@@ -343,34 +379,30 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
         hairColor: spec.hair,
         shirtColor: spec.shirt,
         pantsColor: spec.pants,
-      })
-      .then((rig) => mount(rig, spec, index))
-      .catch(() => {
-        // Karakter cadangan tanpa GLB supaya pasar tidak pernah kosong lagi.
-        quaterniusChars
-          .createAsync({
-            gender: spec.gender,
-            outfitStyle: 'shirt',
-            bodyBuild: 45,
-            heightRatio: 47,
-            accessory: 'none',
-            skinColor: spec.skin,
-            hairColor: spec.hair,
-            shirtColor: spec.shirt,
-            pantsColor: spec.pants,
-          })
-          .then((rig) => mount(rig, spec, index))
-          .catch(() => {});
       });
+      mount(rig, spec, index);
+    } catch {
+      // Preserve the old failure behavior if both models cannot load.
+    }
+  };
+
+  const loadLane = async (lane: number) => {
+    // Max two unique models in flight. Sellers are first, followed by walkers.
+    for (let i = lane; i < MARKET_VILLAGER_SPECS.length && !disposed; i += 2) {
+      await spawn(MARKET_VILLAGER_SPECS[i], i);
+    }
   };
 
   return {
     load() {
+      if (started || disposed) return;
+      started = true;
       // Ditunda seperti pejalan kaki depan kos supaya boot pasar tetap mulus di HP.
       loadTimer = window.setTimeout(() => {
         loadTimer = 0;
         if (disposed) return;
-        for (let i = 0; i < MARKET_VILLAGER_SPECS.length; i++) spawn(MARKET_VILLAGER_SPECS[i], i);
+        void loadLane(0);
+        void loadLane(1);
       }, 1200);
     },
     update(dt: number) {
@@ -423,8 +455,11 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
       }
       for (let i = 0; i < villagers.length; i++) {
         const v = villagers[i];
-        v.rig.dispose?.();
+        if (v.release) v.release();
+        else v.rig.dispose?.();
         v.rig.group.removeFromParent();
+        const interaction = host.interactables.indexOf(v.rig.group);
+        if (interaction >= 0) host.interactables.splice(interaction, 1);
         const idx = host.colliders.indexOf(v.collider);
         if (idx >= 0) host.colliders.splice(idx, 1);
       }
