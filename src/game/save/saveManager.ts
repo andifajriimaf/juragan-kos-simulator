@@ -1,7 +1,7 @@
 // SaveManager: envelope aman + validasi unknown + metadata slot ringan, di atas sistem save lama.
 // GameState/migrasi/backup ring TIDAKdiganti — hanya cara tulis/baca dan indeks metadata slot.
 import { SAVE_KEY, SAVE_BACKUP_KEYS, SAVE_SLOT_KEYS, type SaveStorage } from './saveBackup.ts';
-import { getDefaultSaveStorage } from './saveStorage.ts';
+import { getDefaultSaveStorage, SaveStorageUnavailableError } from './saveStorage.ts';
 import type { SaveSlotInfo } from './saveSlots.ts';
 import { CURRENT_SAVE_VERSION } from './saveMigration.ts';
 import type { GameState } from '../../types.ts';
@@ -65,9 +65,16 @@ export function isPlausibleGameState(v: unknown): v is GameState {
   return true;
 }
 
+export type SaveFailureReason = 'quota' | 'unavailable';
+
+function saveFailureReason(error: unknown): SaveFailureReason {
+  return error instanceof SaveStorageUnavailableError ||
+    (error instanceof Error && error.name === 'SecurityError') ? 'unavailable' : 'quota';
+}
+
 export type SaveWriteResult =
   | { ok: true; savedAt: number }
-  | { ok: false; reason: 'quota' | 'unavailable' };
+  | { ok: false; reason: SaveFailureReason };
 
 /** Jeda percobaan ulang setelah tulis gagal (1 dtk, 4 dtk, 10 dtk) sebelum menyerah. */
 export const SAVE_RETRY_DELAYS_MS = [1_000, 4_000, 10_000] as const;
@@ -123,7 +130,7 @@ export function writeSlotMetaIndex(storage: SaveStorage, meta: (SaveSlotInfo | n
 export class SaveManager {
   private storage: SaveStorage;
   private onQuotaRecover?: () => void;
-  private onQuotaError?: () => void;
+  private onQuotaError?: (reason: SaveFailureReason) => void;
   private onRetrySucceeded?: () => void;
   private readonly retryDelaysMs: readonly number[];
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -133,7 +140,7 @@ export class SaveManager {
   constructor(
     storage: SaveStorage = getDefaultSaveStorage(),
     onQuotaRecover?: () => void,
-    onQuotaError?: () => void,
+    onQuotaError?: (reason: SaveFailureReason) => void,
     options?: SaveManagerOptions
   ) {
     this.storage = storage;
@@ -154,17 +161,21 @@ export class SaveManager {
     try {
       this.storage.setItem(SAVE_KEY, raw);
       return { ok: true, savedAt };
-    } catch {
-      try {
-        this.onQuotaRecover?.();
-        this.storage.setItem(SAVE_KEY, raw);
-        return { ok: true, savedAt };
-      } catch {
-        this.onQuotaError?.();
-        // Kuota bisa pulih sendiri (mis. cache browser dibersihkan): coba lagi dengan jeda naik.
-        this.scheduleRetry(raw);
-        return { ok: false, reason: 'quota' };
+    } catch (error) {
+      let reason = saveFailureReason(error);
+      if (reason === 'quota') {
+        try {
+          this.onQuotaRecover?.();
+          this.storage.setItem(SAVE_KEY, raw);
+          return { ok: true, savedAt };
+        } catch (retryError) {
+          reason = saveFailureReason(retryError);
+        }
       }
+      this.onQuotaError?.(reason);
+      // Penyimpanan mungkin pulih; jangan laporkan berhasil sebelum benar-benar tertulis.
+      this.scheduleRetry(raw);
+      return { ok: false, reason };
     }
   }
 
@@ -215,7 +226,7 @@ export class SaveManager {
   readStateJson(): string | null {
     for (const key of [SAVE_KEY, ...SAVE_BACKUP_KEYS]) {
       let raw: string | null = null;
-      try { raw = this.storage.getItem(key); } catch { return null; }
+      try { raw = this.storage.getItem(key); } catch { continue; }
       if (!raw) continue;
       const stateJson = unwrapStateJson(raw);
       if (!stateJson) continue;

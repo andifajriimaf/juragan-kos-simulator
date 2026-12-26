@@ -1,3 +1,5 @@
+import type { SaveFailureReason } from './saveManager.ts';
+
 // Orkestrasi simpan: debounce tulis sinkron, mode tes in-memory, backup, dan
 // catatan jam simpan terakhir di menu Pause. Dipindah dari `main.ts`.
 
@@ -13,7 +15,7 @@ export interface SaveOrchestrationHost {
   /** Backup cepat sebelum envelope SaveManager ditulis. */
   backup(): void;
   /** Tulis save sekarang; `ok: false` berarti penyimpanan penuh/gagal. */
-  writeNow(): { ok: boolean };
+  writeNow(): { ok: boolean; reason?: SaveFailureReason };
   /** Batalkan tulis tertunda SaveManager (dipakai Mode Tes). */
   cancelPending(): void;
   /** Umumkan jam simpan terakhir ke bagian lain orkestrator. */
@@ -24,7 +26,9 @@ export interface SaveOrchestrator {
   /** Debounce 220 ms supaya aksi beruntun tidak membekukan frame HP. */
   save(): void;
   /** Tulis save langsung tanpa menunggu debounce. */
-  flushSaveNow(): void;
+  flushSaveNow(): boolean;
+  /** Batalkan debounce dan retry saat game dibuang. */
+  dispose(): void;
 }
 
 /** Selama pemain menekan gerak, tulis save ditunda paling lama selama ini agar progres tidak tertahan. */
@@ -34,6 +38,7 @@ export function createSaveOrchestrator(host: SaveOrchestrationHost): SaveOrchest
   let debounceTimer: number | null = null;
   /** Waktu (ms) sejak tulis save ditunda karena pemain sedang bergerak; 0 = tidak menunda. */
   let deferredSince = 0;
+  let disposed = false;
 
   const markSavedNow = (): void => {
     const now = new Date();
@@ -46,15 +51,15 @@ export function createSaveOrchestrator(host: SaveOrchestrationHost): SaveOrchest
     }
   };
 
-  const flushSaveNow = (): void => {
+  const flushSaveNow = (): boolean => {
     if (debounceTimer !== null) {
       clearTimeout(debounceTimer);
       debounceTimer = null;
     }
     deferredSince = 0;
-    if (host.canPersist?.() === false) {
+    if (disposed || host.canPersist?.() === false) {
       host.cancelPending();
-      return;
+      return false;
     }
     // Mode Tes runs in-memory only so it NEVER overwrites the player's real progress save!
     if (host.testMode) {
@@ -62,7 +67,7 @@ export function createSaveOrchestrator(host: SaveOrchestrationHost): SaveOrchest
       if (host.elPauseSaveNote) {
         host.elPauseSaveNote.textContent = 'Mode Tes aktif · progres aslimu tetap aman (tidak tertimpa).';
       }
-      return;
+      return false;
     }
     // Ring backup dulu (lapis terakhir bila HP mati di tengah tulis), lalu envelope SaveManager.
     // Kuota penuh ditangani SaveManager dengan mengosongkan log error lalu mencoba sekali lagi.
@@ -70,9 +75,13 @@ export function createSaveOrchestrator(host: SaveOrchestrationHost): SaveOrchest
     const result = host.writeNow();
     if (result.ok) {
       markSavedNow();
+      return true;
     } else if (host.elPauseSaveNote) {
-      host.elPauseSaveNote.textContent = 'Peringatan: gagal menyimpan ke penyimpanan browser (kuota penuh).';
+      host.elPauseSaveNote.textContent = result.reason === 'unavailable'
+        ? 'Penyimpanan browser tidak tersedia — progres sementara di memori. Ekspor save sebelum menutup game.'
+        : 'Peringatan: gagal menyimpan ke penyimpanan browser (kuota penuh).';
     }
+    return false;
   };
 
   /**
@@ -97,7 +106,7 @@ export function createSaveOrchestrator(host: SaveOrchestrationHost): SaveOrchest
   };
 
   const save = (): void => {
-    if (host.canPersist?.() === false) return;
+    if (disposed || host.canPersist?.() === false) return;
     if (debounceTimer !== null) {
       clearTimeout(debounceTimer);
     }
@@ -107,5 +116,12 @@ export function createSaveOrchestrator(host: SaveOrchestrationHost): SaveOrchest
     }, 220);
   };
 
-  return { save, flushSaveNow };
+  const dispose = (): void => {
+    disposed = true;
+    if (debounceTimer !== null) clearTimeout(debounceTimer);
+    debounceTimer = null;
+    host.cancelPending();
+  };
+
+  return { save, flushSaveNow, dispose };
 }

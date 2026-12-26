@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createGltfLoader } from './gltfLoader';
+import { AsyncLoadCache } from './asyncLoadCache.ts';
 import type { AnimatedFbxCharacter, QuaterniusCharOptions, RiggedGlbBundle } from './characters/types';
 import { attachContactShadow } from './characters/contactShadow';
 import { applyTextureFallbacks } from './characters/modelUtils';
@@ -56,86 +57,22 @@ const COZY_TENANT_MODELS = new Set([
 
 /** Loads and caches character GLBs (max 2 in flight) and builds animated characters from them. */
 class QuaterniusCharacterManager {
-  private pakRwCache: RiggedGlbBundle | null = null;
-  private pakRwLoading: Promise<RiggedGlbBundle> | null = null;
-  private ojolCache: RiggedGlbBundle | null = null;
-  private ojolLoading: Promise<RiggedGlbBundle> | null = null;
-  private customGlbCache = new Map<string, RiggedGlbBundle>();
-  private customGlbLoading = new Map<string, Promise<RiggedGlbBundle>>();
-  private activeGlbLoads = 0;
-  private glbLoadQueue: (() => void)[] = [];
-
-  private acquireGlbSlot(): Promise<void> {
-    if (this.activeGlbLoads < 2) {
-      this.activeGlbLoads++;
-      return Promise.resolve();
+  private readonly glbCache = new AsyncLoadCache<RiggedGlbBundle>(
+    async (url) => {
+      const gltf = await createGltfLoader().loadAsync(url);
+      applyTextureFallbacks(gltf.scene);
+      return { scene: gltf.scene, clips: gltf.animations ?? [] };
+    },
+    2,
+    (next) => {
+      if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(next);
+      else setTimeout(next, 0);
     }
-    return new Promise((resolve) => {
-      this.glbLoadQueue.push(() => {
-        this.activeGlbLoads++;
-        resolve();
-      });
-    });
-  }
+  );
 
-  private releaseGlbSlot() {
-    this.activeGlbLoads = Math.max(0, this.activeGlbLoads - 1);
-    const next = this.glbLoadQueue.shift();
-    if (next) {
-      if (typeof requestAnimationFrame !== 'undefined') {
-        requestAnimationFrame(() => next());
-      } else {
-        setTimeout(next, 0);
-      }
-    }
-  }
-
-  private async loadRiggedGlb(modelUrl: string): Promise<RiggedGlbBundle> {
+  private loadRiggedGlb(modelUrl: string): Promise<RiggedGlbBundle> {
     const url = COZY_TENANT_MODELS.has(modelUrl) ? `${modelUrl}?v=cozy-tenants-2` : modelUrl;
-    const cached = this.customGlbCache.get(url);
-    if (cached) return cached;
-    const inflight = this.customGlbLoading.get(url);
-    if (inflight) return inflight;
-    const p = (async () => {
-      await this.acquireGlbSlot();
-      try {
-        const gltfLoader = createGltfLoader();
-        const gltf = await gltfLoader.loadAsync(characterAssetUrl(url));
-        applyTextureFallbacks(gltf.scene);
-        const bundle = { scene: gltf.scene, clips: gltf.animations ?? [] };
-        this.customGlbCache.set(url, bundle);
-        return bundle;
-      } finally {
-        this.releaseGlbSlot();
-      }
-    })();
-    this.customGlbLoading.set(url, p);
-    return p;
-  }
-
-  private async loadOjol(): Promise<RiggedGlbBundle> {
-    if (this.ojolCache) return this.ojolCache;
-    if (this.ojolLoading) return this.ojolLoading;
-    const gltfLoader = createGltfLoader();
-    this.ojolLoading = gltfLoader.loadAsync('./models/smooth/ojol-smooth.glb').then((gltf) => {
-      applyTextureFallbacks(gltf.scene);
-      this.ojolCache = { scene: gltf.scene, clips: gltf.animations ?? [] };
-      return this.ojolCache;
-    });
-    return this.ojolLoading;
-  }
-
-  private async loadPakRw(): Promise<RiggedGlbBundle> {
-    if (this.pakRwCache) return this.pakRwCache;
-    if (this.pakRwLoading) return this.pakRwLoading;
-    const gltfLoader = createGltfLoader();
-    const url = characterAssetUrl('./models/npcs/pak-rt-hendra.glb');
-    this.pakRwLoading = gltfLoader.loadAsync(url).then((gltf) => {
-      applyTextureFallbacks(gltf.scene);
-      this.pakRwCache = { scene: gltf.scene, clips: gltf.animations ?? [] };
-      return this.pakRwCache;
-    });
-    return this.pakRwLoading;
+    return this.glbCache.get(characterAssetUrl(url));
   }
 
   public async createAsync(opts: QuaterniusCharOptions): Promise<AnimatedFbxCharacter> {
@@ -147,10 +84,10 @@ class QuaterniusCharacterManager {
       const bundle = await this.loadRiggedGlb(opts.customGlbUrl);
       ch = createRiggedGlbNpc(bundle, opts.customGlbHeight ?? 1.66, pixarSitPose);
     } else if (opts.isOjol) {
-      const ojolBundle = await this.loadOjol();
+      const ojolBundle = await this.loadRiggedGlb('./models/smooth/ojol-smooth.glb');
       ch = createRiggedGlbNpc(ojolBundle, 1.68);
     } else if (opts.isPakRw) {
-      const pakRwBundle = await this.loadPakRw();
+      const pakRwBundle = await this.loadRiggedGlb('./models/npcs/pak-rt-hendra.glb');
       ch = createRiggedGlbNpc(pakRwBundle, 1.68, pixarSitPose);
     } else if (opts.isBapakKos) {
       const priaBundle = await this.loadRiggedGlb('./models/characters/pemilik-pria.glb?v=4');

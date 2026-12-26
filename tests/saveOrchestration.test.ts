@@ -104,3 +104,24 @@ test('flush tertunda dibatalkan jika run tidak lagi boleh disimpan', async () =>
   await new Promise(resolve => setTimeout(resolve, 260));
   assert.equal(writes(), 0);
 });
+
+test('dispose membatalkan debounce dan retry, tidak menulis ulang sesudah game dibuang', async () => {
+  let cancels = 0;
+  const { host, writes } = makeHost({ cancelPending: () => { cancels++; } });
+  const orchestrator = createSaveOrchestrator(host);
+  orchestrator.save();
+  orchestrator.dispose();
+  orchestrator.save();
+  orchestrator.flushSaveNow();
+  await new Promise(resolve => setTimeout(resolve, 260));
+  assert.equal(writes(), 0);
+  assert.ok(cancels >= 1);
+});
+
+test('flush sinkron mengembalikan hasil aktual untuk penyimpanan slot manual', () => {
+  const { host } = makeHost({ writeNow: () => ({ ok: false, reason: 'unavailable' }) });
+  const orchestrator = createSaveOrchestrator(host);
+  assert.equal(orchestrator.flushSaveNow(), false);
+  const success = createSaveOrchestrator(makeHost().host);
+  assert.equal(success.flushSaveNow(), true);
+});
