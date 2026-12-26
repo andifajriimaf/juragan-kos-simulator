@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   CapacitorFilesystemStorageAdapter,
   WebLocalStorageAdapter,
+  SaveStorageUnavailableError,
   getCloudSaveProvider,
   getDefaultSaveStorage,
   isCapacitorNativePlatform,
@@ -83,7 +84,7 @@ test('WebLocalStorageAdapter: baca/tulis/hapus kompatibel localStorage & aman ta
 
   // Tanpa Storage (mis. private mode / Node headless) tetap jalan lewat memori fallback.
   const memOnly = new WebLocalStorageAdapter(null);
-  memOnly.setItem('k', 'v');
+  assert.throws(() => memOnly.setItem('k', 'v'), SaveStorageUnavailableError);
   assert.equal(memOnly.getItem('k'), 'v');
   memOnly.removeItem('k');
   assert.equal(memOnly.getItem('k'), null);
@@ -230,4 +231,18 @@ test('CloudSaveProvider: hook opsional aman no-op saat kosong & sinkron saat ter
   } finally {
     registerCloudSaveProvider(null);
   }
+});
+
+test('write gagal menjaga versi terbaru di RAM, lalu retry benar-benar menulis versi itu', () => {
+  const raw = makeMockStorage();
+  const web = new WebLocalStorageAdapter(raw);
+  web.setItem(SAVE_KEY, 'old');
+  const realSet = raw.setItem;
+  raw.setItem = () => { throw Error('quota'); };
+  assert.throws(() => web.setItem(SAVE_KEY, 'new'));
+  assert.equal(raw.getItem(SAVE_KEY), 'old');
+  assert.equal(web.getItem(SAVE_KEY), 'new');
+  raw.setItem = realSet;
+  web.setItem(SAVE_KEY, 'new');
+  assert.equal(raw.getItem(SAVE_KEY), 'new');
 });

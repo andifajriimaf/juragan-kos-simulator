@@ -1,3 +1,4 @@
+import { WebLocalStorageAdapter } from '../src/game/save/saveStorage.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseEnvelope, unwrapStateJson, isPlausibleGameState, SaveManager, SLOT_META_INDEX_KEY } from '../src/game/save/saveManager.ts';
@@ -128,4 +129,25 @@ test('SaveManager mencoba ulang tulis yang gagal lalu melapor saat pulih', async
   await new Promise((resolve) => setTimeout(resolve, 25));
   assert.equal(recovered, 1);
   assert.ok(map.get(SAVE_KEY), 'save harus tertulis setelah percobaan ulang berhasil');
+});
+
+test('save RAM saja tidak dianggap berhasil, termasuk slot manual', () => {
+  const storage = new WebLocalStorageAdapter(null);
+  const errors: string[] = [];
+  const mgr = new SaveManager(storage, undefined, reason => errors.push(reason), { retryDelaysMs: [] });
+  const res = mgr.writeNow(createInitialState());
+  assert.deepEqual(res, { ok: false, reason: 'unavailable' });
+  assert.deepEqual(errors, ['unavailable']);
+  assert.ok(storage.getItem(SAVE_KEY), 'cadangan RAM tetap dapat diekspor');
+  assert.equal(saveToSlot(storage, 1), false);
+});
+
+test('backup tetap dibaca jika baca kunci utama melempar', () => {
+  const raw = JSON.stringify(createInitialState());
+  const mgr = new SaveManager({
+    getItem: key => { if (key === SAVE_KEY) throw Error('rusak'); return raw; },
+    setItem: () => {},
+    removeItem: () => {},
+  });
+  assert.equal(mgr.readStateJson(), raw);
 });

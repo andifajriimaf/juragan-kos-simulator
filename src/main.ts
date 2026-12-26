@@ -1,3 +1,4 @@
+import { runGameBoot, showGameBootFailure } from './ui/bootFailure.ts';
 import { recordRunActivity, recordRunTransaction } from './game/core/lifetimeStats.ts';
 import { rewardForLevel } from './game/core/questAgenda.ts';
 import './ui/phone/hub.css';
@@ -711,6 +712,7 @@ class JuraganKosGame {
   private lastSavedAtMs = 0;
 
   constructor() {
+    this.initRenderer();
     // Environment badge: label the build by git branch (dev/test/main) + version/sha.
     const envBadge = document.getElementById('env-badge');
     if (envBadge) {
@@ -791,7 +793,6 @@ class JuraganKosGame {
     this.creator = new CharacterCreatorUI();
     this.dialogue = new NpcDialogueUI();
     this.phone = new JuraganPhoneUI(this.createPhoneCallbacks());
-    this.initRenderer();
     this.initCameraAndWorld();
     this.initWorldCallbacksAndControls();
     this.initViewportSync();
@@ -811,8 +812,8 @@ class JuraganKosGame {
     this.animate();
   }
 
-  private lastQuotaToastAt = 0;
-  private lastSaveFailToastAt = 0;
+  private lastQuotaToastAt = -Infinity;
+  private lastSaveFailToastAt = -Infinity;
 
   /**
    * Beri tahu pemain saat progres dipulihkan dari cadangan atau saat semua salinan rusak.
@@ -832,16 +833,18 @@ class JuraganKosGame {
   private saveManager = new SaveManager(
     getDefaultSaveStorage(),
     () => clearErrorLog(localStorage),
-    () => {
+    (reason) => {
       const now = performance.now();
       if (now - this.lastQuotaToastAt < 8000) return;
       this.lastQuotaToastAt = now;
-      this.toast('Memori penyimpanan HP penuh — autosave gagal! Hapus slot lama atau ekspor save JSON.', 'danger');
+      this.toast(reason === 'unavailable'
+        ? 'Penyimpanan browser tidak tersedia — progres sementara di memori. Ekspor save sebelum menutup game.'
+        : 'Memori penyimpanan HP penuh — autosave gagal! Hapus slot lama atau ekspor save JSON.', 'danger');
     },
     {
       // Kuota bisa pulih sendiri (cache dibersihkan / ruang HP lega): retry berhasil → beri tahu.
       onRetrySucceeded: () => {
-        this.lastQuotaToastAt = 0;
+        this.lastQuotaToastAt = -Infinity;
         if (this.elPauseSaveNote && this.started) {
           this.elPauseSaveNote.textContent = 'Penyimpanan pulih — progres berhasil disimpan lagi.';
         }
@@ -1117,8 +1120,8 @@ class JuraganKosGame {
     // Prune shadow casting on small/late-loaded static decor meshes once after boot & late loads
     // (<0.75m mobile, <0.45m desktop; characters keep crisp shadows) — slashes shadow-pass draw calls!
     this.world.pruneMobileShadowCasters();
-    window.setTimeout(() => this.world.pruneMobileShadowCasters(), 2500);
-    window.setTimeout(() => this.world.pruneMobileShadowCasters(), 7000);
+    window.setTimeout(() => { if (!this.disposed) this.world.pruneMobileShadowCasters(); }, 2500);
+    window.setTimeout(() => { if (!this.disposed) this.world.pruneMobileShadowCasters(); }, 7000);
   }
 
   private initViewportSync(): void {
@@ -1169,7 +1172,13 @@ class JuraganKosGame {
     };
     syncViewportSize();
     window.addEventListener('resize', syncViewportSize, { signal: this.uiAbort.signal });
-    window.addEventListener('orientationchange', () => setTimeout(syncViewportSize, 150), { signal: this.uiAbort.signal });
+    window.addEventListener('orientationchange', () => {
+      if (this.orientationSyncTimer) window.clearTimeout(this.orientationSyncTimer);
+      this.orientationSyncTimer = window.setTimeout(() => {
+        this.orientationSyncTimer = 0;
+        if (!this.disposed) syncViewportSize();
+      }, 150);
+    }, { signal: this.uiAbort.signal });
     window.visualViewport?.addEventListener('resize', syncViewportSize, { signal: this.uiAbort.signal });
     window.visualViewport?.addEventListener('scroll', syncViewportSize, { signal: this.uiAbort.signal });
     const canvasHost = document.getElementById('game-container');
@@ -1478,7 +1487,7 @@ class JuraganKosGame {
     if (this.started && !this.retentionWelcomePending && !this.isBackgrounded) {
       touchLastSeenTimestamp(this.state, Date.now());
     }
-    this.saveOrchestrator.flushSaveNow();
+    return this.saveOrchestrator.flushSaveNow();
   }
 
   /**
@@ -3817,6 +3826,7 @@ class JuraganKosGame {
         this.settingsTab = nextTab;
       },
       save: () => this.save(),
+      flushSaveNow: () => this.flushSaveNow(),
       syncAndSave: () => this.syncAndSave(),
       cameraMode: () => this.controls.cameraMode,
       toggleCameraMode: () => {
@@ -6502,6 +6512,8 @@ class JuraganKosGame {
   private hudTopbarHeight = 0;
   private readonly uiAbort = new AbortController();
   private disposed = false;
+  private renderFrameToken = 0;
+  private orientationSyncTimer = 0;
   /** Penunda cek peringatan harian (cukup tiap 4 dtk, bukan 2× per detik di render loop). */
   private dailyAlertsTimer = 0;
   /** Waktu cek terakhir panduan fitur baru (dibatasi ~1,5 dtk agar tidak memindai state tiap 0,5 dtk). */
@@ -6538,6 +6550,13 @@ class JuraganKosGame {
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    if (this.renderFrameToken) cancelAnimationFrame(this.renderFrameToken);
+    this.renderFrameToken = 0;
+    if (this.orientationSyncTimer) window.clearTimeout(this.orientationSyncTimer);
+    this.orientationSyncTimer = 0;
+    this.saveOrchestratorInstance?.dispose();
+    this.saveManager.cancelPending();
+    setSaveWriteErrorHandler(null);
     this.clearVillageCinematic();
     if (this.dayPhaseFrameToken) cancelAnimationFrame(this.dayPhaseFrameToken);
     this.dayPhaseFrameToken = 0;
@@ -6572,7 +6591,7 @@ class JuraganKosGame {
 
   private animate = (now = performance.now()) => {
     if (this.disposed) return;
-    requestAnimationFrame(this.animate);
+    this.renderFrameToken = requestAnimationFrame(this.animate);
     // Ukur periode refresh layar dari jarak antar-callback rAF (60/90/120 Hz) untuk pembatas FPS mobile.
     if (this.lastRafAt > 0) trackDisplayPeriod(this.displayPeriod, now - this.lastRafAt);
     this.lastRafAt = now;
@@ -6618,19 +6637,6 @@ class JuraganKosGame {
       return;
     }
     if (this.started && !this.modalOpen && !this.photoModeActive && !document.hidden) recordRunActivity(this.state, frameSeconds);
-    // Perangkat kewalahan (mis. tablet Android kelas menengah)? Kalau frame benar-benar
-    // lambat sementara pemain bergerak, turunkan preset grafis otomatis SEKALI per sesi
-    // (pixelRatio tidak pernah diubah dinamis — hanya preset: bayangan, partikel, jarak).
-    if (this.started && this.isMobileDevice && !this.photoModeActive && !this.batterySaver) {
-      if (dt > 0.045 && this.controls.isInputActive()) this.slowFrameAcc += dt;
-      else this.slowFrameAcc = Math.max(0, this.slowFrameAcc - dt * 0.6);
-      if (!this.autoPresetDropped && this.slowFrameAcc > 4 && this.graphicsPreset !== 'hemat') {
-        this.autoPresetDropped = true;
-        // Hanya sesi ini — jangan timpa preset pilihan pemain yang tersimpan.
-        this.applyGraphicsPreset('hemat', false, false);
-        this.toast('Grafis diturunkan otomatis ke Hemat biar lancar. Bisa diubah di Pause → Pengaturan.', 'warn');
-      }
-    }
     const photoModeNow = this.started && this.photoModeActive;
     if (!photoModeNow) this.elapsed += dt;
 
@@ -7335,9 +7341,6 @@ class JuraganKosGame {
   private bootDurationMs: number | null = null;
   private lastDayAdvanceMs: number | null = null;
   private readonly renderFps = new RenderFpsCounter();
-  /** Akumulasi detik frame lambat saat pemain bergerak (untuk turun preset otomatis sekali). */
-  private slowFrameAcc = 0;
-  private autoPresetDropped = false;
   private _perfOverlayHost: PerfOverlayHost | null = null;
 
   /** Host overlay perf: angka mentah dari renderer & loop, tanpa alokasi per frame. */
@@ -8093,10 +8096,10 @@ requestAnimationFrame(() => {
       void hydrateDefaultSaveStorage()
         .catch(() => {})
         .finally(() => {
-          new JuraganKosGame();
+          runGameBoot(() => { new JuraganKosGame(); }, showGameBootFailure);
         });
     } else {
-      new JuraganKosGame();
+      runGameBoot(() => { new JuraganKosGame(); }, showGameBootFailure);
     }
   });
 });

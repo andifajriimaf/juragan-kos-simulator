@@ -15,6 +15,9 @@ export interface SaveStorage {
   removeItem(key: string): void;
 }
 
+/** Write went to RAM only; callers must not report durable success. */
+export class SaveStorageUnavailableError extends Error {}
+
 export interface SaveStorageAdapter extends SaveStorage {
   readonly kind: 'web' | 'capacitor';
   hydrate(): Promise<void>;
@@ -153,6 +156,7 @@ export class WebLocalStorageAdapter implements SaveStorageAdapter {
   readonly kind = 'web' as const;
   private readonly explicitStorage: Storage | null | undefined;
   private readonly memoryFallback = new Map<string, string>();
+  private readonly volatileKeys = new Set<string>();
 
   constructor(storage?: Storage | null) {
     this.explicitStorage = storage;
@@ -163,6 +167,7 @@ export class WebLocalStorageAdapter implements SaveStorageAdapter {
   }
 
   getItem(key: string): string | null {
+    if (this.volatileKeys.has(key)) return this.memoryFallback.get(key) ?? null;
     const storage = this.resolveStorage();
     if (storage) {
       try {
@@ -178,14 +183,16 @@ export class WebLocalStorageAdapter implements SaveStorageAdapter {
   setItem(key: string, value: string): void {
     this.memoryFallback.set(key, value);
     const storage = this.resolveStorage();
-    if (storage) {
-      // Biarkan error kuota naik ke pemanggil (SaveManager punya recovery kuota).
-      storage.setItem(key, value);
-    }
+    this.volatileKeys.add(key);
+    if (!storage) throw new SaveStorageUnavailableError('Penyimpanan browser tidak tersedia');
+    // Biarkan error kuota naik ke pemanggil (SaveManager punya recovery kuota).
+    storage.setItem(key, value);
+    this.volatileKeys.delete(key);
   }
 
   removeItem(key: string): void {
     this.memoryFallback.delete(key);
+    this.volatileKeys.delete(key);
     const storage = this.resolveStorage();
     if (storage) {
       try {

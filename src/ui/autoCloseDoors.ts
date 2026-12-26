@@ -36,6 +36,10 @@ function bathDoorKey(index: number): string {
   return key;
 }
 
+function distanceSquared(dx: number, dz: number): number {
+  return dx * dx + dz * dz;
+}
+
 export function updateAutoCloseDoorsState(host: AutoCloseDoorsHost): void {
   const px = host.playerPos.x;
   const py = host.playerPos.y;
@@ -51,13 +55,13 @@ export function updateAutoCloseDoorsState(host: AutoCloseDoorsHost): void {
     const cx = getRoomCenterX(i);
     const sameFloor = playerFloor === floor;
     // Pintu kamar berada di z = -3.50; jarak diukur langsung ke kusen agar responsif dari luar maupun dalam kamar.
-    const roomDoorDist = sameFloor ? Math.hypot(px - cx, pz - -3.5) : 99;
+    const roomDoorDist = sameFloor ? distanceSquared(px - cx, pz - -3.5) : Infinity;
     const roomKey = roomDoorKey(i);
 
     if (room.doorOpen) {
-      if (roomDoorDist < 1.25) {
+      if (roomDoorDist < 1.25 * 1.25) {
         host.passedDoors.add(roomKey);
-      } else if ((host.passedDoors.has(roomKey) && roomDoorDist > 1.75) || roomDoorDist > 3.6) {
+      } else if ((host.passedDoors.has(roomKey) && roomDoorDist > 1.75 * 1.75) || roomDoorDist > 3.6 * 3.6) {
         host.passedDoors.delete(roomKey);
         room.doorOpen = false;
         room.invitedIn = false;
@@ -70,7 +74,7 @@ export function updateAutoCloseDoorsState(host: AutoCloseDoorsHost): void {
       // Auto-open saat mendekati kusen: selalu buka bila dari dalam kamar (keluar), kamar kosong, atau sudah diizinkan masuk.
       const insideRoom = pz < -3.55;
       const canAutoOpen = insideRoom || !room.tenant || Boolean(room.invitedIn);
-      if (canAutoOpen && roomDoorDist < 1.35) {
+      if (canAutoOpen && roomDoorDist < 1.35 * 1.35) {
         room.doorOpen = true;
         host.passedDoors.add(roomKey);
         anyOpened = true;
@@ -80,12 +84,12 @@ export function updateAutoCloseDoorsState(host: AutoCloseDoorsHost): void {
     // Pintu kamar mandi berada di z = -8.15 (Blok A) atau z = -9.35 (Blok B), dengan pusat bukaan di cx + 0.36.
     const bathDoorZ = room.block === 'B' ? -9.35 : -8.15;
     const bathDoorX = cx + 0.36;
-    const bathDoorDist = sameFloor ? Math.hypot(px - bathDoorX, pz - bathDoorZ) : 99;
+    const bathDoorDist = sameFloor ? distanceSquared(px - bathDoorX, pz - bathDoorZ) : Infinity;
     const bathKey = bathDoorKey(i);
     if (room.bathDoorOpen) {
-      if (bathDoorDist < 1.25) {
+      if (bathDoorDist < 1.25 * 1.25) {
         host.passedDoors.add(bathKey);
-      } else if ((host.passedDoors.has(bathKey) && bathDoorDist > 1.65) || bathDoorDist > 3.6) {
+      } else if ((host.passedDoors.has(bathKey) && bathDoorDist > 1.65 * 1.65) || bathDoorDist > 3.6 * 3.6) {
         host.passedDoors.delete(bathKey);
         room.bathDoorOpen = false;
         anyClosed = true;
@@ -96,7 +100,7 @@ export function updateAutoCloseDoorsState(host: AutoCloseDoorsHost): void {
       }
       const insideBath = pz < bathDoorZ - 0.1;
       const canAutoOpenBath = insideBath || !room.tenant || Boolean(room.invitedIn);
-      if (canAutoOpenBath && bathDoorDist < 1.15) {
+      if (canAutoOpenBath && bathDoorDist < 1.15 * 1.15) {
         room.bathDoorOpen = true;
         host.passedDoors.add(bathKey);
         anyOpened = true;
@@ -109,11 +113,11 @@ export function updateAutoCloseDoorsState(host: AutoCloseDoorsHost): void {
   if (hasLaundry && laundry) {
     const activeLot = host.state.upgrades.laundry_mewah ? LAUNDRY_LOT : LAUNDRY_BASIC_LOT;
     const doorCx = (activeLot.doorMinX + activeLot.doorMaxX) * 0.5;
-    const dist = playerFloor === 1 ? Math.hypot(px - doorCx, pz - activeLot.doorZ) : 99;
+    const dist = playerFloor === 1 ? distanceSquared(px - doorCx, pz - activeLot.doorZ) : Infinity;
     if (laundry.doorOpen) {
-      if (dist < 1.35) {
+      if (dist < 1.35 * 1.35) {
         host.passedDoors.add('laundry_door');
-      } else if ((host.passedDoors.has('laundry_door') && dist > 1.85) || dist > 4.2) {
+      } else if ((host.passedDoors.has('laundry_door') && dist > 1.85 * 1.85) || dist > 4.2 * 4.2) {
         host.passedDoors.delete('laundry_door');
         laundry.doorOpen = false;
         anyClosed = true;
@@ -124,7 +128,7 @@ export function updateAutoCloseDoorsState(host: AutoCloseDoorsHost): void {
       }
       // Jarak buka otomatis < 0.85m agar saat pemain keluar lewat tombol interaksi
       // (yang menempatkan pemain di ±0.95m / ±1.25m dari kusen) pintu tidak langsung terbuka ulang.
-      if (dist < 0.85) {
+      if (dist < 0.85 * 0.85) {
         laundry.doorOpen = true;
         host.passedDoors.add('laundry_door');
         anyOpened = true;

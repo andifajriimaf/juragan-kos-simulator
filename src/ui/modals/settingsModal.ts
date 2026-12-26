@@ -91,6 +91,8 @@ export interface SettingsModalHost {
   setSettingsTab(tab: SettingsTab): void;
   /** Simpan cepat (debounce) ke autosave. */
   save(): void;
+  /** Slot manual wajib menunggu penulisan autosave terbaru, bukan salinan lama. */
+  flushSaveNow(): boolean;
   syncAndSave(): void;
   cameraMode(): CameraMode;
   toggleCameraMode(): void;
@@ -428,8 +430,7 @@ function bindSettingsTextPrefs(host: SettingsModalHost): void {
 function commitSaveToSlot(host: SettingsModalHost, slotIndex: number, note: string): void {
   const cleanNote = note.trim().slice(0, 40);
   sfx.playCash();
-  host.save();
-  if (saveToSlot(getDefaultSaveStorage(), slotIndex, Date.now(), cleanNote)) {
+  if (host.flushSaveNow() && saveToSlot(getDefaultSaveStorage(), slotIndex, Date.now(), cleanNote)) {
     host.toast(
       cleanNote
         ? `Progres disimpan ke Slot ${slotIndex} ("${cleanNote}", Hari ${host.currentState().day}).`
@@ -437,7 +438,7 @@ function commitSaveToSlot(host: SettingsModalHost, slotIndex: number, note: stri
     );
   } else {
     sfx.playAlert();
-    host.toast('Belum ada save aktif untuk disalin ke slot.', 'warn');
+    host.toast('Gagal menyimpan progres terbaru ke slot. Cek penyimpanan atau ekspor save JSON.', 'warn');
   }
   host.openSettingsModal('save');
 }
