@@ -41,6 +41,7 @@ export interface RoomsActionHost {
 export interface RoomsModalHost extends RoomsActionHost {
   elModalBody: HTMLElement;
   openModal(title: string, html: string): void;
+  applyFurnitureLayout?(roomIndex: number, roomId: number, pos: RoomState['furniturePos']): void;
 }
 
 /** Filter daftar kamar di aplikasi Kamar Kos (HP Juragan). */
@@ -195,6 +196,7 @@ export function openRoomsModal(host: RoomsModalHost, focusRoomId?: number): void
   bindRoomDeltaButtons(host, st);
   bindInstallButtons(host, st);
   bindRoomMaintenanceButtons(host, st);
+  bindRoomLayoutButtons(host);
   bindRoomStatusFilterButtons(host);
 
   const focusRoom = typeof focusRoomId === 'number' ? st.rooms.find((r) => r.id === focusRoomId) : undefined;
@@ -347,6 +349,10 @@ export function renderRoomCardHtml(
           ]
         : []),
     ].join('');
+    const hasAnyFurniture = ALL_FURNITURE_TYPES.some((ft) => r.furniture[ft]);
+    const layoutBtn = hasAnyFurniture
+      ? `<button type="button" class="btn-secondary" data-layout-room="${rIdx}" style="flex:0 1 auto;padding:6px 10px;font-size:12px;">Tata Furnitur</button>`
+      : '';
 
     return `
         <div class="card-row${focused ? ' room-card-focus' : ''}" style="flex-direction:column; align-items:stretch;" id="${roomCardDomId(r.id)}" data-room-card="${r.id}">
@@ -369,6 +375,7 @@ export function renderRoomCardHtml(
           </div>
           ${installBtns ? `<div class="btn-row">${installBtns}</div>` : ''}
           ${maintBtns ? `<div class="btn-row">${maintBtns}</div>` : ''}
+          ${layoutBtn ? `<div class="btn-row">${layoutBtn}</div>` : ''}
         </div>
       `;
 }
@@ -554,6 +561,127 @@ export function bulkInstallRoomStockAction(host: RoomsActionHost): void {
   }
   host.toast(`🛠️ ${installed} stok furnitur terpasang ke ${plan.roomsTouched} kamar sekaligus!`);
   host.syncAndSave();
+}
+
+function escHtml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function bindRoomLayoutButtons(host: RoomsModalHost): void {
+  host.elModalBody.querySelectorAll<HTMLButtonElement>('[data-layout-room]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const rIdx = Number(btn.dataset.layoutRoom);
+      if (!Number.isFinite(rIdx)) return;
+      openFurnitureLayoutModal(host, rIdx);
+    });
+  });
+}
+
+function layoutFurnitureList(room: RoomState): FurnitureType[] {
+  return ALL_FURNITURE_TYPES.filter((ft) => room.furniture[ft]
+    && !(ft === 'kasur' && room.furniture.kasur_mewah)
+    && !(ft === 'meja' && room.furniture.meja_bagus));
+}
+
+export function openFurnitureLayoutModal(host: RoomsModalHost, roomIndex: number): void {
+  const st = host.currentState();
+  const room = st.rooms[roomIndex];
+  if (!room) return;
+  const installed = layoutFurnitureList(room);
+  if (installed.length === 0) {
+    host.toast('Belum ada furnitur di kamar ini.', 'warn');
+    return;
+  }
+  renderLayoutEditor(host, roomIndex, installed[0]);
+}
+
+function renderLayoutEditor(host: RoomsModalHost, roomIndex: number, selected: FurnitureType): void {
+  const st = host.currentState();
+  const room = st.rooms[roomIndex];
+  if (!room) return;
+  const installed = layoutFurnitureList(room);
+  const sel = installed.includes(selected) ? selected : installed[0];
+  if (!sel) { openRoomsModal(host, room.id); return; }
+  const pos = room.furniturePos?.[sel] ?? { dx: 0, dz: 0, ry: 0 };
+  const options = installed.map((ft) => {
+    const name = FURNITURE_CATALOG.find((c) => c.id === ft)?.name ?? ft;
+    return `<option value="${ft}" ${ft === sel ? 'selected' : ''}>${escHtml(name)}</option>`;
+  }).join('');
+  const name = FURNITURE_CATALOG.find((c) => c.id === sel)?.name ?? sel;
+  host.openModal(`Tata Furnitur - Kamar ${room.id}`, `
+    <div class="dialog-bubble"><strong>Mode Tata Furnitur</strong><br/>Geser / putar furnitur. Posisi tersimpan otomatis.</div>
+    <div style="margin:10px 0;">
+      <label style="font-size:12px;color:#57534e;">Pilih furnitur</label>
+      <select id="layout-furn-select" style="width:100%;margin-top:4px;">${options}</select>
+    </div>
+    <div class="dialog-bubble" style="font-size:12px;">
+      <b>${escHtml(name)}</b><br/>
+      Geser X: <b>${pos.dx.toFixed(2)}</b> &nbsp; Geser Z: <b>${pos.dz.toFixed(2)}</b> &nbsp; Putar: <b>${Math.round((pos.ry * 180) / Math.PI)} deg</b>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,52px);gap:6px;justify-content:center;margin:12px 0;">
+      <div></div><button type="button" class="btn-secondary" data-layout-move="up">Up</button><div></div>
+      <button type="button" class="btn-secondary" data-layout-move="left">Left</button>
+      <button type="button" class="btn-secondary" data-layout-move="down">Down</button>
+      <button type="button" class="btn-secondary" data-layout-move="right">Right</button>
+    </div>
+    <div class="btn-row" style="justify-content:center;">
+      <button type="button" class="btn-secondary" data-layout-rot="-1">Putar Kiri</button>
+      <button type="button" class="btn-secondary" data-layout-rot="1">Putar Kanan</button>
+      <button type="button" class="btn-secondary" data-layout-reset="1">Reset</button>
+    </div>
+    <div class="btn-row" style="justify-content:center;margin-top:10px;">
+      <button type="button" class="btn-success" id="btn-layout-back">Selesai</button>
+    </div>
+  `);
+
+  const apply = (mut: (p: { dx: number; dz: number; ry: number }) => { dx: number; dz: number; ry: number }) => {
+    const cur = room.furniturePos?.[sel] ?? { dx: 0, dz: 0, ry: 0 };
+    const next = mut({ ...cur });
+    next.dx = Math.max(-2.5, Math.min(2.5, Math.round(next.dx * 100) / 100));
+    next.dz = Math.max(-3.5, Math.min(3.5, Math.round(next.dz * 100) / 100));
+    next.ry = Math.max(-Math.PI, Math.min(Math.PI, Math.round(next.ry * 1000) / 1000));
+    if (!room.furniturePos) room.furniturePos = {};
+    room.furniturePos[sel] = next;
+    host.applyFurnitureLayout?.(roomIndex, room.id, room.furniturePos);
+    host.syncAndSave();
+    renderLayoutEditor(host, roomIndex, sel);
+  };
+
+  host.elModalBody.querySelector<HTMLSelectElement>('#layout-furn-select')?.addEventListener('change', (e) => {
+    const v = (e.target as HTMLSelectElement).value as FurnitureType;
+    renderLayoutEditor(host, roomIndex, v);
+  });
+  host.elModalBody.querySelectorAll<HTMLButtonElement>('[data-layout-move]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const dir = btn.dataset.layoutMove;
+      const step = 0.1;
+      apply((p) => {
+        if (dir === 'left') p.dx -= step;
+        if (dir === 'right') p.dx += step;
+        if (dir === 'up') p.dz -= step;
+        if (dir === 'down') p.dz += step;
+        return p;
+      });
+    });
+  });
+  host.elModalBody.querySelectorAll<HTMLButtonElement>('[data-layout-rot]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const dir = Number(btn.dataset.layoutRot);
+      const step = Math.PI / 12;
+      apply((p) => { p.ry += dir * step; return p; });
+    });
+  });
+  host.elModalBody.querySelector<HTMLButtonElement>('[data-layout-reset]')?.addEventListener('click', () => {
+    if (!room.furniturePos) room.furniturePos = {};
+    delete room.furniturePos[sel];
+    if (Object.keys(room.furniturePos).length === 0) delete room.furniturePos;
+    host.applyFurnitureLayout?.(roomIndex, room.id, room.furniturePos);
+    host.syncAndSave();
+    renderLayoutEditor(host, roomIndex, sel);
+  });
+  host.elModalBody.querySelector<HTMLButtonElement>('#btn-layout-back')?.addEventListener('click', () => {
+    openRoomsModal(host, room.id);
+  });
 }
 
 function bindRoomMaintenanceButtons(host: RoomsModalHost, st: GameState): void {

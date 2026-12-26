@@ -1,8 +1,9 @@
 // Modal interaksi ringkas Kebun KosKita (Lahan Kiri):
 // buka bedeng bertahap, tanam kangkung/cabai/tomat, siram harian, dan panen
-// (jual cepat atau simpan jadi stok bahan Warung).
+// (jual cepat atau simpan jadi stok bahan Warung). Tab "Lahan Ekspansi" di halaman
+// yang sama dipakai untuk membeli & memperluas lahan seberang jalan.
 
-import type { DebtAndRiskState, GameState, GardenCropId } from '../../types.ts';
+import type { DebtAndRiskState, GameState, GardenCropId, LeftLotExpansionPlotId } from '../../types.ts';
 import { formatRp as formatRupiah } from '../../data/data.ts';
 import { sfx } from '../../audio/index.ts';
 import { playActionJuice } from '../hud/actionJuice.ts';
@@ -25,10 +26,19 @@ import {
   unlockGardenPlot,
   waterGardenPlot,
 } from '../../game/sideZone/gardenRules.ts';
+import { ensureLeftLotExpansion, MAIN_EXPANSION_PLOT_ID } from '../../game/sideZone/leftLotExpansionRules.ts';
 import { getBagStatus } from '../../game/sideZone/bagRules.ts';
 import { getEstimatedShippingUnitPrice } from '../../game/sideZone/shippingBinRules.ts';
+import {
+  bindLeftLotExpansionPanelEvents,
+  buildLeftLotExpansionPanel,
+} from './leftLotExpansionModal.ts';
 
 export type GardenBankTxCategory = 'sewa' | 'perbaikan' | 'usaha' | 'belanja' | 'lainnya';
+
+/** Tab khusus "Lahan Ekspansi" di halaman Kebun KosKita. */
+export const GARDEN_EXPANSION_TAB = 'expansion' as const;
+export type GardenModalTab = number | typeof GARDEN_EXPANSION_TAB;
 
 export interface LeftLotGardenModalHost {
   currentState(): GameState;
@@ -38,8 +48,14 @@ export interface LeftLotGardenModalHost {
   toast(msg: string, variant?: 'ok' | 'warn' | 'danger'): void;
   logBankTx(title: string, amount: number, category: GardenBankTxCategory): void;
   syncGardenVisuals(): void;
-  syncShippingBinVisuals?(): void;
+  syncShippingBinVisuals(): void;
+  syncExpansionVisuals(): void;
   playGardenAnim?(kind: 'plant' | 'water' | 'harvest', plotIndex: number, colorHex?: number): void;
+  playExpansionAnim?(
+    kind: 'plant' | 'water' | 'harvest',
+    plotId: LeftLotExpansionPlotId,
+    colorHex?: number
+  ): void;
   syncAndSave(): void;
   refreshPhone(): void;
 }
@@ -117,20 +133,24 @@ export function harvestAllGardenPlotsToBag(st: GameState): {
   return { harvestedIndices, goldCount, stoppedByFullBag };
 }
 
-export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: number): void {
+export function openLeftLotGardenModal(host: LeftLotGardenModalHost, tab: GardenModalTab): void {
   const st = host.currentState();
   syncRainAutoWater(st);
   const garden = ensureLeftLotGarden(st);
-  const plot = garden.plots[plotIndex];
-  if (!plot) return;
+  const bag = getBagStatus(st);
+  const isExpansionTab = tab === GARDEN_EXPANSION_TAB;
+  const plotIndex = tab === GARDEN_EXPANSION_TAB ? -1 : tab;
+  const plot = tab === GARDEN_EXPANSION_TAB ? null : garden.plots[plotIndex];
+  if (!isExpansionTab && !plot) return;
 
   const plotNum = plotIndex + 1;
-  const stage = getPlotVisualStage(plot);
-  const bag = getBagStatus(st);
+  const stage = plot ? getPlotVisualStage(plot) : null;
 
   let bodyHtml = '';
 
-  if (stage === 'locked') {
+  if (isExpansionTab) {
+    bodyHtml = buildLeftLotExpansionPanel(host, MAIN_EXPANSION_PLOT_ID).html;
+  } else if (plot && stage === 'locked') {
     const cost = getPlotUnlockCost(plotIndex);
     const costLabel = st.testMode ? 'Gratis (Mode Tes)' : formatRupiah(cost);
     bodyHtml = `
@@ -143,7 +163,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
         </button>
       </div>
     `;
-  } else if (stage === 'empty') {
+  } else if (plot && stage === 'empty') {
     const seedStock = getGardenSeedStock(st);
     const totalSeeds = GARDEN_CROP_LIST.reduce((acc, c) => acc + (seedStock[c.id] ?? 0), 0);
     const cropButtons = GARDEN_CROP_LIST.map((crop) => {
@@ -185,7 +205,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
         ${cropButtons}
       </div>
     `;
-  } else if (stage === 'ready' && plot.crop) {
+  } else if (plot && stage === 'ready' && plot.crop) {
     const spec = GARDEN_CROPS[plot.crop];
     const shipEst = getEstimatedShippingUnitPrice(spec.sellPrice);
     const goldPct = Math.round(computeGoldHarvestChance(plot) * 100);
@@ -211,7 +231,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
         </p>
       </div>
     `;
-  } else if (plot.crop) {
+  } else if (plot && plot.crop) {
     const spec = GARDEN_CROPS[plot.crop];
     const progressText = `${plot.growthDays}/${spec.growDays} hari tumbuh`;
     const progressPct = Math.round(getGardenGrowthRatio(plot) * 100);
@@ -266,16 +286,25 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
   const plotTabs = getGardenPlotTabSummary(st);
   const waterableCount = plotTabs.filter((t) => t.needsWater).length;
   const readyCount = plotTabs.filter((t) => t.isReady).length;
+  const expansionPlot = ensureLeftLotExpansion(st).plots[MAIN_EXPANSION_PLOT_ID];
+  const expansionTabIcon = !expansionPlot.unlocked
+    ? '🪧'
+    : expansionPlot.readyBatches > 0
+      ? '🌾'
+      : '🌿';
   const tabsHtml = `
-    <div class="garden-plot-tabs" role="tablist" aria-label="Pilih bedeng kebun">
+    <div class="garden-plot-tabs" role="tablist" aria-label="Pilih bedeng kebun & lahan ekspansi">
       ${plotTabs
         .map(
-          (t) => `<button type="button" class="garden-plot-tab${t.index === plotIndex ? ' active' : ''}" data-garden-tab="${t.index}" aria-selected="${t.index === plotIndex ? 'true' : 'false'}">${t.icon} #${t.num}</button>`
+          (t) => `<button type="button" class="garden-plot-tab${!isExpansionTab && t.index === plotIndex ? ' active' : ''}" data-garden-tab="${t.index}" aria-selected="${!isExpansionTab && t.index === plotIndex ? 'true' : 'false'}">${t.icon} #${t.num}</button>`
         )
         .join('')}
+      <button type="button" class="garden-plot-tab garden-plot-tab-expansion${isExpansionTab ? ' active' : ''}" data-garden-tab="${GARDEN_EXPANSION_TAB}" aria-selected="${isExpansionTab ? 'true' : 'false'}">${expansionTabIcon} Lahan</button>
     </div>
   `;
-  const stickyFooterHtml = `
+  const stickyFooterHtml = isExpansionTab
+    ? ''
+    : `
     <div class="garden-sticky-footer">
       <button type="button" id="btn-garden-water-all" class="btn-secondary" ${waterableCount === 0 ? 'disabled' : ''}>
         💧 Siram Semua${waterableCount > 0 ? ` (${waterableCount})` : ''}
@@ -285,16 +314,24 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
       </button>
     </div>
   `;
-
-  host.openModal(
-    `Kebun KosKita · Bedeng #${plotNum}`,
-    `
-      <div style="display:flex;flex-direction:column;gap:8px;">
-        ${tabsHtml}
+  const statusRowHtml = isExpansionTab
+    ? `
+        <div style="font-size:12px;color:#57534e;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <span>Saldo: <b>${formatRupiah(st.money)}</b></span>
+          <span>🎒 Tas: <b>${bag.used}/${bag.capacity}</b></span>
+        </div>`
+    : `
         <div style="font-size:12px;color:#57534e;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
           <span>Saldo: <b>${formatRupiah(st.money)}</b></span>
           <span>🎒 Tas: <b>${bag.used}/${bag.capacity}</b> · Panen: <b>${garden.totalHarvested}×</b></span>
-        </div>
+        </div>`;
+
+  host.openModal(
+    isExpansionTab ? 'Kebun KosKita · Lahan Ekspansi' : `Kebun KosKita · Bedeng #${plotNum}`,
+    `
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${tabsHtml}
+        ${statusRowHtml}
         ${bodyHtml}
         ${stickyFooterHtml}
       </div>
@@ -303,12 +340,24 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, plotIndex: 
 
   document.querySelectorAll<HTMLButtonElement>('[data-garden-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const nextIdx = Number(btn.dataset.gardenTab);
-      if (!Number.isFinite(nextIdx) || nextIdx === plotIndex) return;
+      const rawTab = btn.dataset.gardenTab;
+      const nextTab: GardenModalTab =
+        rawTab === GARDEN_EXPANSION_TAB ? GARDEN_EXPANSION_TAB : Number(rawTab);
+      if (nextTab === GARDEN_EXPANSION_TAB) {
+        if (isExpansionTab) return;
+      } else if (isExpansionTab || nextTab === plotIndex) {
+        return;
+      }
       sfx.playClick();
-      openLeftLotGardenModal(host, nextIdx);
+      openLeftLotGardenModal(host, nextTab);
     });
   });
+
+  if (isExpansionTab) {
+    bindLeftLotExpansionPanelEvents(host, MAIN_EXPANSION_PLOT_ID, () =>
+      openLeftLotGardenModal(host, GARDEN_EXPANSION_TAB)
+    );
+  }
 
   document.getElementById('btn-garden-water-all')?.addEventListener('click', () => {
     const res = waterAllGardenPlots(st);

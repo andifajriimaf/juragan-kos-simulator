@@ -1144,12 +1144,6 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
   border: 1.5px solid rgba(253, 230, 200, 0.22);
 }
 
-#title-start-scenario { display: block; }
-.start-scenario-fields { display: grid; gap: 5px; margin-top: 8px; min-width: 0; font-size: 12px; }
-#title-start-scenario .start-scenario-fields { color: #fff4df; }
-.start-scenario-input { width: 100%; min-width: 0; padding: 7px; border: 1px solid #a8a29e; border-radius: 8px; background: #fff7ed; color: #292524; font: inherit; }
-.start-scenario-fields small { font-size: 11px; line-height: 1.3; }
-
 .title-difficulty-lbl {
   font-size: 10.5px;
   font-weight: 800;
@@ -12995,7 +12989,7 @@ body.auto-landscape-rotated .rpg-dialogue-meta { max-height: 14vh; }
 /* ===== Batch 2 QoL: Garden Tabs/Sticky Footer (#7), Market Bisa Dibeli (#27), Laundry Collect All (#28) ===== */
 .garden-plot-tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, 1fr) 1.35fr;
   gap: 6px;
 }
 .garden-plot-tab {
@@ -13009,6 +13003,11 @@ body.auto-landscape-rotated .rpg-dialogue-meta { max-height: 14vh; }
   font-weight: 800;
   cursor: pointer;
   white-space: nowrap;
+}
+.garden-plot-tab.garden-plot-tab-expansion {
+  font-size: 11px;
+  padding-left: 2px;
+  padding-right: 2px;
 }
 .garden-plot-tab.active {
   background: #166534;

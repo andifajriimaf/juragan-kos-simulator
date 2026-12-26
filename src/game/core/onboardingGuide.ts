@@ -140,7 +140,7 @@ export function firstTenantTutorialCard(
       step: 'Panduan Penghuni Pertama (1/2)',
       title: 'Siapkan kamar & sambut calon penghuni',
       desc:
-        'Calon anak kos sudah menunggu di gerbang depan (datang jam 08.00–20.00). Lengkapi dulu 1 furnitur kamar (HP → Toko Online atau Pasar RT 04 → Furnitur), lalu dekati & ketuk dia untuk wawancara singkat.',
+        'Calon anak kos sudah menunggu di gerbang depan (datang jam 08.00–20.00). Lengkapi dulu 1 furnitur kamar (HP → Toko Online atau Pasar RT 04 → Toko Furnitur), lalu dekati & ketuk dia untuk wawancara singkat.',
       actionLabel: 'Siap!',
     };
   }
@@ -240,14 +240,14 @@ export const FEATURE_GUIDES: readonly FeatureGuideDef[] = [
   {
     id: 'lantai_2',
     title: 'Lantai 2 Blok A terbuka!',
-    desc: 'Kamar 101–103 sudah penuh & lengkap. Buka HP → Renovasi untuk bangun Lantai 2 Blok A (3 kamar baru: 201–203) dan naikkan pemasukan.',
+    desc: 'Kamar 101–103 sudah penuh & lengkap. Buka HP → Renovasi atau Pasar RT 04 → Toko Cat, Dekor & Material untuk bangun Lantai 2 Blok A (3 kamar baru: 201–203) dan naikkan pemasukan.',
     actionLabel: 'Buka Renovasi',
     action: 'renovasi',
   },
   {
     id: 'lahan_baru',
     title: 'Lahan Blok B terbuka!',
-    desc: 'Lantai 2 Blok A sudah penuh. Buka HP → Renovasi untuk membeli Lahan Blok B dan membangun 3 kamar baru (301–303).',
+    desc: 'Lantai 2 Blok A sudah penuh. Buka HP → Renovasi atau Pasar RT 04 → Toko Cat, Dekor & Material untuk membeli Lahan Blok B dan membangun 3 kamar baru (301–303).',
     actionLabel: 'Buka Renovasi',
     action: 'renovasi',
   },
@@ -275,7 +275,7 @@ export const FEATURE_GUIDES: readonly FeatureGuideDef[] = [
   {
     id: 'tema',
     title: 'Tema Fasad Kos terbuka!',
-    desc: 'Kamar 201–203 sudah penuh. Ganti tema fasad kos lewat HP → Renovasi → Cat & Fasad untuk menaikkan sewa kamar.',
+    desc: 'Kamar 201–203 sudah penuh. Ganti tema fasad kos lewat HP → Renovasi → Tema Kos atau Pasar RT 04 → Toko Cat, Dekor & Material untuk menaikkan sewa kamar.',
     actionLabel: 'Buka Renovasi',
     action: 'renovasi',
   },

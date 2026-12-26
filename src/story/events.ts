@@ -384,5 +384,5 @@ export function pickWeeklyEventForState(state: GameState): WeeklyEventDef {
     (state.reputation ?? 60) >= 80 ? 'posyandu_donor' :
     state.rooms.some(r => r.tenant) ? null : 'bazar_umkm';
   const preferred = pool.find(e => e.id === preference);
-  return preferred ?? pool[(Math.floor(state.day / 7) + (state.startScenario?.seed ?? 0)) % pool.length];
+  return preferred ?? pool[Math.floor(state.day / 7) % pool.length];
 }

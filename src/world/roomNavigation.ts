@@ -1,6 +1,7 @@
 import { getExitRoomBaseWaypoints, type TenantWaypoint } from './tenantWaypoints.ts';
 import { getKolamSafeWaypoints } from './pondWaypoints.ts';
 import { LAUNDRY_LOT } from './laundryBounds.ts';
+import { isInsideOwnerRoomBounds } from '../game/core/ownerRoom.ts';
 
 export interface RoofBoundsContext {
   blockBActive: boolean;
@@ -10,6 +11,8 @@ export interface RoofBoundsContext {
 
 /** Whether a world position is covered by a roof (so umbrellas are not needed). */
 export function isUnderRoofInBounds(x: number, y: number, z: number, ctx: RoofBoundsContext): boolean {
+  // Interior Rumah Juragan (kamar pribadi pemilik): beratap selama pemain berada di dalamnya.
+  if (isInsideOwnerRoomBounds(x, z)) return true;
   // Kos Blok A rooms + roofed porch/teras (overhang reaches z = -1.1)
   if (x >= -7.8 && x <= 6.8 && z >= -11.2 && z <= -1.1) return true;
   // Kos Blok B rooms + roofed porch/teras (VIP spa bathrooms extend to z = -12.68)

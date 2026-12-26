@@ -242,8 +242,8 @@ describe('leftLotExpansionRules (Opsi C: Hybrid 2+2 Bertahap)', () => {
       lot.z - lot.halfDepth + EXPANSION_LAND_LEVELS[EXPANSION_LAND_LEVELS.length - 1].depthMeters;
     assert.ok(maxBackZ <= 19.0, `Ujung belakang lahan Lv.max (${maxBackZ}) harus di dalam walkBounds`);
 
-    // 3) Penjualan lahan belum dibuka (disiapkan untuk pembaruan berikutnya)
-    assert.equal(EXPANSION_SALE_OPEN, false);
+    // 3) Penjualan lahan sudah dibuka lewat tab "Lahan Ekspansi" di halaman Kebun KosKita
+    assert.equal(EXPANSION_SALE_OPEN, true);
 
     // 4) Mini-game mancing tap-tap (tanpa zona hijau): common >= fresh >= rare >= 10%
     assert.equal(computeReelTapGain(0.9), 16);

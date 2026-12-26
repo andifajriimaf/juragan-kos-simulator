@@ -20,6 +20,8 @@ import {
 } from '../progressionRules.ts';
 import { isMissionDone } from './missionProgress.ts';
 import { countStockedBeds, hasPendingBedOrder } from './shopPurchaseProgress.ts';
+import { hasOwnedFishingRod } from '../sideZone/fishingRules.ts';
+import { getGardenSeedStock } from '../sideZone/gardenRules.ts';
 
 export type BlockerSeverity = 'blocked' | 'slow';
 
@@ -99,7 +101,7 @@ export function findChapterBlockers(state: GameState, chapter: StoryChapter): Ch
         push(
           'blocked',
           `Misi ini minta ${required} kamar terisi, sedangkan kos baru punya ${roomCapacity} kamar.`,
-          'Bangun ekspansi dulu (HP → Renovasi → Ekspansi: Lantai 2 / Blok B) supaya kamar bertambah.'
+          'Bangun ekspansi dulu (HP → Renovasi → Ekspansi atau Pasar RT 04 → Toko Cat, Dekor & Material: Lantai 2 / Blok B) supaya kamar bertambah.'
         );
         continue;
       }
@@ -109,7 +111,7 @@ export function findChapterBlockers(state: GameState, chapter: StoryChapter): Ch
             ? 'Pasang kasur dari stok ke kamar kosong (HP → Toko Online → pilih kamar → Pasang, atau HP → Kamar Kos).'
             : pendingBedOrder
               ? 'Kasur pesanan Toko Online tiba besok pagi — pasang di kamar kosong setelah tiba.'
-              : 'Beli kasur di HP → Toko Online atau Pasar RT 04 → Furnitur, lalu pasang di kamar yang masih kosong.';
+              : 'Beli kasur di HP → Toko Online atau Pasar RT 04 → Toko Furnitur, lalu pasang di kamar yang masih kosong.';
         push(
           'slow',
           `${required - bedRooms} kamar belum ada kasurnya, jadi belum bisa diisi penghuni (${bedRooms}/${roomCapacity} kamar siap).`,
@@ -173,12 +175,37 @@ export function findChapterBlockers(state: GameState, chapter: StoryChapter): Ch
       continue;
     }
 
-    if (suffix === 'harvest' && !state.leftLotGarden) {
-      push('slow', 'Kebun KosKita belum aktif di state permainan ini.', 'Kunjungi Kebun di Lahan Kiri untuk mengaktifkan bedeng.');
+    if (suffix === 'harvest') {
+      if (!state.leftLotGarden) {
+        push('slow', 'Kebun KosKita belum aktif di state permainan ini.', 'Kunjungi Kebun di Lahan Kiri untuk mengaktifkan bedeng.');
+        continue;
+      }
+      const seedStock = getGardenSeedStock(state);
+      const hasSeed = Object.values(seedStock).some((n) => n > 0);
+      const hasPlanted = (Array.isArray(state.leftLotGarden.plots) ? state.leftLotGarden.plots : []).some((p) =>
+        Boolean(p.crop)
+      );
+      if (!hasSeed && !hasPlanted) {
+        push(
+          'slow',
+          'Belum ada bibit atau tanaman di bedeng Kebun KosKita.',
+          'Beli bibit sayur di Kios Bibit & Tani Pasar RT 04 (07.00–17.00), tanam di bedeng, siram tiap hari, lalu panen.'
+        );
+      }
       continue;
     }
-    if (suffix === 'fishing' && !state.leftLotFishing) {
-      push('slow', 'Danau Lahan Kiri belum aktif di state permainan ini.', 'Kunjungi Danau di Lahan Kiri untuk mulai memancing.');
+    if (suffix === 'fishing') {
+      if (!state.leftLotFishing) {
+        push('slow', 'Danau Lahan Kiri belum aktif di state permainan ini.', 'Kunjungi Danau di Lahan Kiri untuk mulai memancing.');
+        continue;
+      }
+      if (!hasOwnedFishingRod(state)) {
+        push(
+          'slow',
+          'Belum punya Joran Pancing — memancing butuh Joran Pemula dulu.',
+          'Beli Joran Pemula di Toko Pancing & Tas Pasar RT 04 (07.00–18.00), lalu mancing di Danau Lahan Kiri.'
+        );
+      }
       continue;
     }
     if (suffix === 'shipping' && !state.leftLotShippingBin) {
@@ -188,7 +215,7 @@ export function findChapterBlockers(state: GameState, chapter: StoryChapter): Ch
 
     if (suffix === 'floor2') {
       const missing = missingListText(floor2MissingRequirements(state));
-      if (missing) push('slow', `Lantai 2 belum bisa dibeli: ${missing}.`, 'Selesaikan syaratnya di HP → Renovasi → Ekspansi.');
+      if (missing) push('slow', `Lantai 2 belum bisa dibeli: ${missing}.`, 'Selesaikan syaratnya di HP → Renovasi → Ekspansi atau Pasar RT 04 → Toko Cat, Dekor & Material.');
       continue;
     }
     if (suffix === 'blokb') {
@@ -230,7 +257,7 @@ export function findChapterBlockers(state: GameState, chapter: StoryChapter): Ch
     }
     if (suffix === 'fasad' || suffix === 'fasad_mewah') {
       const missing = missingListText(fasadMewahMissingRequirements(state));
-      if (missing) push('slow', `Fasad Mewah belum bisa dipasang: ${missing}.`, 'Bangun Lantai 2 & isi kamar 201–203 dulu.');
+      if (missing) push('slow', `Fasad Mewah belum bisa dipasang: ${missing}.`, 'Bangun Lantai 2 & isi kamar 201–203 dulu, lalu pasang di HP → Renovasi → Cat & Fasad atau Pasar RT 04 → Toko Cat, Dekor & Material.');
       continue;
     }
     if (suffix === 'staff' && state.sideBusiness !== 'laundry') {

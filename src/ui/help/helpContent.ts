@@ -51,7 +51,7 @@ export function renderHelpModalHtml(active: HelpTab): string {
             <span class="guide-num">2</span>
             <div>
               <strong>Lengkapi Furnitur &amp; Cat Kamar</strong>
-              <p>Buka <b>HP → Toko Online</b> untuk beli Kasur, Kipas, Meja, Lemari, AC, hingga Cat Tembok supaya nilai sewa naik.</p>
+              <p>Buka <b>HP → Toko Online</b> untuk beli Kasur, Kipas, Meja, Lemari, AC, hingga Cat Tembok, atau beli furnitur &amp; cat luar di <b>Pasar RT 04</b> supaya nilai sewa naik.</p>
             </div>
           </div>
           <div class="guide-step">
@@ -113,8 +113,8 @@ export function renderHelpModalHtml(active: HelpTab): string {
           </div>
           <div class="guide-card">
             <div class="guide-ico">🍜</div>
-            <div class="guide-title">Warung &amp; Laundry</div>
-            <div class="guide-desc">Buka usaha <b>Warung Makan</b> atau <b>Laundry Kiloan</b> di Blok B untuk pemasukan harian tambahan dari warga sekitar.</div>
+            <div class="guide-title">Laundry Kiloan Blok B</div>
+            <div class="guide-desc">Buka usaha <b>Laundry Kiloan</b> di Blok B setelah Kang Ujang direkrut untuk pemasukan harian tambahan dari warga sekitar.</div>
           </div>
           <div class="guide-card">
             <div class="guide-ico">👷</div>

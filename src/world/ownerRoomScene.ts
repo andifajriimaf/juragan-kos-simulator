@@ -8,7 +8,12 @@
 import * as THREE from 'three';
 import type { AABB } from './KosWorld';
 import { segmentIntersectsBox2D, tagInteractable } from './kosUtils';
-import { OWNER_ROOM_ORIGIN_X, OWNER_ROOM_ORIGIN_Z } from '../game/core/ownerRoom.ts';
+import {
+  OWNER_ROOM_BED_LOCAL,
+  OWNER_ROOM_DESK_CHAIR_LOCAL,
+  OWNER_ROOM_ORIGIN_X,
+  OWNER_ROOM_ORIGIN_Z,
+} from '../game/core/ownerRoom.ts';
 import { addBox, addSphere, createOwnerRoomMaterials, type OwnerRoomMaterials } from './ownerRoomKit';
 import {
   makeCalendarTexture,
@@ -274,7 +279,7 @@ export class OwnerRoomScene {
     };
 
     const bed = buildOwnerBed(m);
-    addPiece(bed, -2.15, -1.35, 0, [-2.79, -1.51, -2.43, -0.27]);
+    addPiece(bed, OWNER_ROOM_BED_LOCAL.x, OWNER_ROOM_BED_LOCAL.z, 0, [-2.79, -1.51, -2.43, -0.27]);
     tagInteractable(bed, {
       id: 'owner_room_bed',
       kind: 'owner_room_bed',
@@ -294,7 +299,13 @@ export class OwnerRoomScene {
     });
     this.interactables.push(desk);
 
-    addPiece(buildOwnerChair(m), 1.85, -1.48, Math.PI, null);
+    addPiece(
+      buildOwnerChair(m),
+      OWNER_ROOM_DESK_CHAIR_LOCAL.x,
+      OWNER_ROOM_DESK_CHAIR_LOCAL.z,
+      OWNER_ROOM_DESK_CHAIR_LOCAL.facingYaw,
+      null
+    );
     addPiece(buildOwnerWasteBin(m), 1.46, -2.3, 0, null);
     addPiece(buildOwnerLowCabinet(m), 0, -2.34, 0, [-0.66, 0.66, -2.52, -2.12]);
     addPiece(buildOwnerWardrobe(m), 3.12, 0.6, 0, [2.83, 3.41, 0.02, 1.18]);

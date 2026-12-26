@@ -191,6 +191,27 @@ test('migrateSave mempertahankan field kamar dari save versi lebih baru', () => 
   assert.equal(room.roomMood, 7);
 });
 
+test('migrateSave memulihkan furniturePos kamar yang valid & membuang yang rusak', () => {
+  const migrated = migrateSave(
+    JSON.stringify({
+      rooms: [
+        {
+          id: 101,
+          furniturePos: {
+            kasur: { dx: 12, dz: -0.2, ry: 0.5 },
+            ac: { dx: 'rusak', dz: 0, ry: 0 },
+          },
+        },
+        { id: 102 },
+        { id: 103 },
+      ],
+    })
+  );
+  assert.ok(migrated);
+  assert.deepEqual(migrated.rooms[0].furniturePos, { kasur: { dx: 2.5, dz: -0.2, ry: 0.5 } });
+  assert.equal(migrated.rooms[1].furniturePos, undefined);
+});
+
 test('loadState memindahkan chapterCheckpointJson lama ke kunci terpisah', () => {
   const storage = createMemoryStorage();
   const state = createInitialState('normal');
@@ -238,12 +259,10 @@ test('createDefaultUpgrades mencakup seluruh 14 upgrade global dan menghormati o
 test('phase 7 replayability fields survive loading a saved run', () => {
   const storage = createMemoryStorage();
   const state = createInitialState();
-  state.startScenario = { id: 'utang', seed: 42 };
   state.runStats = { activeSeconds: 60, bestRating: 4, transactions: 10, trackingSinceDay: 1 };
   state.monthlyCare = { month: 1, qualifyingDays: 4, lastDay: 4, badges: 0 };
   storage.setItem(SAVE_KEY, JSON.stringify(state));
   const loaded = loadState(storage);
-  assert.deepEqual(loaded?.startScenario, state.startScenario);
   assert.deepEqual(loaded?.runStats, state.runStats);
   assert.deepEqual(loaded?.monthlyCare, state.monthlyCare);
 });

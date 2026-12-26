@@ -1,12 +1,11 @@
 import * as THREE from 'three';
-import { getSeasonForDay, getSeasonMeta, type SeasonId, type WeatherId } from '../game/core/seasons.ts';
-
-/** Tint jarum cemara (pine_boughs) yang sama untuk cemara kosan & cemara danau. */
-export function resolvePineNeedleTintHex(seasonId: SeasonId, isRain: boolean): number {
-  if (seasonId === 'winter') return 0xb7d4cc;
-  if (isRain) return 0xc2d8c2;
-  return 0xffffff;
-}
+import {
+  getSeasonForDay,
+  getSeasonMeta,
+  resolvePineNeedleTintHex,
+  type SeasonId,
+  type WeatherId,
+} from '../game/core/seasons.ts';
 
 export interface TreeMountRef {
   readonly group: THREE.Group;
@@ -29,6 +28,7 @@ export class SeasonalFoliageSystem {
   private lastTintSeason: SeasonId | null = null;
   private lastTintRain = false;
   private lastTreeChildCount = -1;
+  private treeCountCheckCooldown = 0;
   private cachedDay = -1;
   private cachedBaseSeason: ReturnType<typeof getSeasonForDay> | null = null;
   private cachedWinterSeason: ReturnType<typeof getSeasonMeta> | null = null;
@@ -46,7 +46,7 @@ export class SeasonalFoliageSystem {
         const mat = obj.material;
         if (!(mat instanceof THREE.MeshStandardMaterial)) return;
         const name = (mat.name || '').toLowerCase();
-        if (name.includes('bark') || name.includes('trunk') || name.includes('pot') || name.includes('soil')) return;
+        if (name.includes('bark') || name.includes('trunk') || name.includes('pot') || name.includes('soil') || name.includes('rock') || name.includes('stone') || name.includes('path') || name.includes('mushroom') || name.includes('pebble')) return;
         this.foliageEntries.push({
           mesh: obj,
           baseX: obj.position.x,
@@ -83,11 +83,16 @@ export class SeasonalFoliageSystem {
     const isRain = weather === 'rain';
 
     // 1. Rebuild foliage mesh cache & apply tint only when season/weather or loaded trees change
-    let loadedChildren = 0;
-    for (let i = 0; i < treeMounts.length; i++) {
-      loadedChildren += treeMounts[i].group.children.length;
-    }
     const tintChanged = meta.id !== this.lastTintSeason || isRain !== this.lastTintRain;
+    this.treeCountCheckCooldown -= _dt;
+    let loadedChildren = this.lastTreeChildCount;
+    if (tintChanged || this.treeCountCheckCooldown <= 0 || this.lastTreeChildCount < 0) {
+      this.treeCountCheckCooldown = 1.0; // cek mount load selesai paling sering 1x/detik
+      loadedChildren = 0;
+      for (let i = 0; i < treeMounts.length; i++) {
+        loadedChildren += treeMounts[i].group.children.length;
+      }
+    }
     if (loadedChildren !== this.lastTreeChildCount) {
       this.rebuildFoliageCache(treeMounts);
     }
@@ -106,7 +111,7 @@ export class SeasonalFoliageSystem {
             mesh.visible = meta.id === 'winter';
             continue;
           }
-          if (matName.includes('pine_boughs')) {
+          if (matName.includes('pine_boughs') || matName.includes('leaves_pine') || matName.includes('leaf_pine')) {
             // Evergreen pine needles stay naturally green year-round (subtle rain/winter shift)
             mat.color.setHex(resolvePineNeedleTintHex(meta.id, isRain));
             mat.emissive.setHex(0x000000);

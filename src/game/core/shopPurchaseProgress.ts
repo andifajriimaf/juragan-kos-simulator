@@ -95,24 +95,34 @@ export function hasPendingBedOrder(state: GameState): boolean {
   return false;
 }
 
-/** Misi "beli furnitur pertama / cat kamar": sudah ada furnitur tambahan atau cat kamar. */
+/** Ada dekor halaman atau tanaman hias yang sudah dibeli/dikirim/dipasang. */
+function hasYardDecorOrPlants(state: GameState): boolean {
+  const decor = state.yardDecor;
+  if (decor && Object.values(decor).some(Boolean)) return true;
+  if ((state.customPlants?.length ?? 0) > 0) return true;
+  if (countStockedPlants(state) > 0) return true;
+  return countPendingPlantOrders(state) > 0;
+}
+
+/** Misi "beli furnitur pertama / dekor / cat": sudah ada furnitur, dekor, atau cat (kamar/luar/tema). */
 export function hasFurniturePurchaseOrPaint(state: GameState): boolean {
   if (countOwnedFurniture(state) >= FIRST_PURCHASE_FURNITURE_TARGET) return true;
   const rooms = state.rooms;
-  if (!Array.isArray(rooms)) return false;
-  return rooms.some((r) => Boolean(r && r.wallPaint && r.wallPaint !== 'krem'));
+  if (Array.isArray(rooms) && rooms.some((r) => Boolean(r && r.wallPaint && r.wallPaint !== 'krem'))) return true;
+  if (state.exteriorPaint && state.exteriorPaint !== 'default') return true;
+  if (state.kosTheme && state.kosTheme !== 'klasik') return true;
+  return hasYardDecorOrPlants(state);
 }
 
-/** Renovasi apa pun dianggap sah: upgrade, cat luar, tema fasad, atau tanaman hias (stok/kiriman/terpasang). */
+/** Renovasi apa pun dianggap sah: upgrade, cat (kamar/luar), tema fasad, dekor halaman, atau tanaman hias. */
 export function hasAnyRenovationPurchase(state: GameState): boolean {
   const upgrades = state.upgrades;
   if (upgrades && Object.values(upgrades).some(Boolean)) return true;
   if (state.exteriorPaint && state.exteriorPaint !== 'default') return true;
   if (state.kosTheme && state.kosTheme !== 'klasik') return true;
-  if (countStockedPlants(state) > 0) return true;
-  if ((state.customPlants?.length ?? 0) > 0) return true;
-  if (countPendingPlantOrders(state) > 0) return true;
-  return false;
+  const rooms = state.rooms;
+  if (Array.isArray(rooms) && rooms.some((r) => Boolean(r && r.wallPaint && r.wallPaint !== 'krem'))) return true;
+  return hasYardDecorOrPlants(state);
 }
 
 /** Dekor/tanaman halaman yang sudah dibeli/dipasang (termasuk stok & kiriman Toko Online). */

@@ -497,7 +497,7 @@ export function pickDilemmaForState(state: GameState): DilemmaCardDef | undefine
   );
   const fresh = eligible.filter(card => !recent.slice(-3).includes(card.id));
   const pool = fresh.length ? fresh : eligible;
-  return pool.length ? pool[(state.day + (state.startScenario?.seed ?? 0)) % pool.length] : undefined;
+  return pool.length ? pool[state.day % pool.length] : undefined;
 }
 
 export function scheduleCheapRepairFailure(state: GameState, random = Math.random): void {
