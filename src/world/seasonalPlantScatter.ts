@@ -125,14 +125,20 @@ export class SeasonalPlantScatter {
     for (const slot of zone.slots) {
       const id = slot.picks[season];
       if (!id) continue;
-      const mount = await spawnNaturePlant(id, loader, {
-        scale: slot.scale,
-        position: { x: slot.x, y: 0, z: slot.z },
-        rotationY: slot.rot,
-        castShadow: true,
-        receiveShadow: true,
-        contactShadow: slot.scale > 0.7 ? slot.scale * 0.35 : false,
-      });
+      let mount: NaturePlantMount | null = null;
+      try {
+        mount = await spawnNaturePlant(id, loader, {
+          scale: slot.scale,
+          position: { x: slot.x, y: 0, z: slot.z },
+          rotationY: slot.rot,
+          castShadow: true,
+          receiveShadow: true,
+          contactShadow: slot.scale > 0.7 ? slot.scale * 0.35 : false,
+        });
+      } catch {
+        // Model opsional: aset yang gagal dimuat dilewati agar sisa musim tetap terpasang.
+        mount = null;
+      }
       if (token !== this.loadToken) {
         if (mount) this.group.remove(mount.group);
         return;
