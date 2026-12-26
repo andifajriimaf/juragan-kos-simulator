@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { AnimatedFbxCharacter, CarryStyle, CharacterGesture, FishingPose, RiggedGlbBundle } from './types';
 import { computeSkinnedBox3 } from './modelUtils';
+import { polishWalkClipVerticalBob } from './walkBobPolish';
 import { createPalmUmbrellaMesh } from '../handPropMeshes';
 import {
   FISHING_CAST_DURATION_SEC,
@@ -172,6 +173,8 @@ function setupRigAnimations(cloned: THREE.Group, bundle: RiggedGlbBundle, bones:
   });
   const explicitIdle = clips.find((c) => /^idle/i.test(c.name)) ?? null;
   const clipWalk = clips.find((c) => /walk/i.test(c.name)) ?? null;
+  // Perbaiki track ayunan vertikal yang zig-zag (mis. pemilik-pria.glb Cozy V4) agar langkah tidak gemetar.
+  if (clipWalk) polishWalkClipVerticalBob(clipWalk);
   // Legacy gate: rigs that ship a baked wave/talk clip never used the crude arm-raise fallback.
   const hasSpecialClip = clips.some((c) => /wave|lookphone|lookaround|talk|greet/i.test(c.name));
 
