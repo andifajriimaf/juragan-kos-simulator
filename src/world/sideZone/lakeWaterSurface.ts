@@ -17,12 +17,12 @@ const CLOUD_SIZE = 128;
 const TAU = Math.PI * 2;
 
 // Warna permukaan per jenis cuaca (sRGB). Kedalaman dangkal di tepi memudar ke biru tua.
-const SHALLOW_THAWED = 0x8fe0e8;
-const DEEP_THAWED = 0x1e6b8f;
+const SHALLOW_THAWED = 0xa2d8bf;
+const DEEP_THAWED = 0x4a91a0;
 const SHALLOW_FROZEN = 0xf4fbff;
 const DEEP_FROZEN = 0xb9d7e6;
 /** Jarak (meter) dari tepi barat/selatan sampai air mencapai warna paling dalam. */
-const DEPTH_FALLOFF_DISTANCE = 4.6;
+const DEPTH_FALLOFF_DISTANCE = 12;
 
 function clampChannel(v: number): number {
   return v < 0 ? 0 : v > 255 ? 255 : Math.round(v);
@@ -162,7 +162,7 @@ function fillLakeDepthColors(
   for (let i = 0; i < count; i++) {
     const lx = posAttr.getX(i);
     const ly = posAttr.getY(i);
-    const shoreDist = Math.min(lx + halfW, ly + halfL);
+    const shoreDist = Math.min(lx + halfW, ly + halfL, halfW - lx, halfL - ly);
     const t = Math.min(1, Math.max(0, shoreDist / DEPTH_FALLOFF_DISTANCE));
     const smooth = t * t * (3 - 2 * t);
     // Sedikit variasi organik agar gradasi kedalaman tidak terlihat seperti pita cetak.
@@ -210,10 +210,10 @@ export function createLakeWaterMaterial(
   return new THREE.MeshStandardMaterial({
     map: rippleMap,
     normalMap,
-    normalScale: new THREE.Vector2(0.42, 0.42),
+    normalScale: new THREE.Vector2(0.22, 0.22),
     color: 0xffffff,
-    roughness: 0.1,
-    metalness: 0.08,
+    roughness: 0.64,
+    metalness: 0.02,
     envMapIntensity: 1.35,
     transparent: true,
     opacity: 0.9,

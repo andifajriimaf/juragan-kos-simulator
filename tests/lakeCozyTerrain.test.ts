@@ -1,0 +1,82 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { LakeCozyTerrain } from '../src/world/sideZone/lakeCozyTerrain.ts';
+import { westShoreX, southShoreZ, shoreDistance, lakePlantBaseY, inDockShoreGap } from '../src/world/sideZone/lakeShoreLayout.ts';
+import { applyLakeDepthColors } from '../src/world/sideZone/lakeWaterSurface.ts';
+
+test('cozy lake leaves the ramp open and shoreline stays on its original side', () => {
+  for(let z=-3.35;z<-1.0;z+=0.1) {
+    assert.ok(inDockShoreGap(z));
+    assert.ok(shoreDistance(5.8,z)>0.6);
+  }
+  for(let z=-13;z<-3.4;z+=0.5) {
+    const x=westShoreX(z);
+    assert.ok(x>5.3 && x<6.5);
+    assert.ok(Math.abs(shoreDistance(x,z))<0.001);
+    assert.ok(lakePlantBaseY(x-0.4,z)>0.15);
+  }
+  for(let x=6.5;x<25;x+=0.5) {
+    assert.ok(southShoreZ(x)<3.75);
+    assert.ok(Math.abs(shoreDistance(x,southShoreZ(x)))<0.001);
+  }
+});
+
+test('cozy lake is three static batches, no shadow casters, with bounded geometry', () => {
+  const lake=new LakeCozyTerrain();
+  assert.equal(lake.group.children.length,3);
+  let triangles=0;
+  for(const child of lake.group.children) {
+    assert.ok(child instanceof THREE.Mesh);
+    assert.equal(child.castShadow,false);
+    assert.ok(child.geometry.getAttribute('color'));
+    const pos=child.geometry.getAttribute('position');
+    const normal=child.geometry.getAttribute('normal');
+    assert.equal(pos.count,normal.count);
+    for(const v of pos.array) assert.ok(Number.isFinite(v));
+    triangles+=pos.count/3;
+  }
+  assert.ok(triangles<10_000, 'lake scenery mobile triangle budget: '+triangles);
+  const shore=lake.group.getObjectByName('lake_cozy_shore');
+  assert.ok(shore instanceof THREE.Mesh);
+  const pos=shore.geometry.getAttribute('position');
+  for(let i=0;i<pos.count;i++) {
+    // No shore triangles intrude into the deck/ramp corridor.
+    const x=pos.getX(i), z=pos.getZ(i);
+    assert.ok(!(x>3.95 && x<6.84 && z>-3.06 && z<-1.34));
+  }
+});
+
+test('lake winter and rain appearance recovers without new geometry or visible flowers on ice', () => {
+  const lake=new LakeCozyTerrain();
+  const shore=lake.group.getObjectByName('lake_cozy_shore');
+  const flowers=lake.group.getObjectByName('lake_cozy_flowers');
+  assert.ok(shore instanceof THREE.Mesh);
+  assert.ok(flowers instanceof THREE.Mesh);
+  const attr=shore.geometry.getAttribute('color'), base=Array.from(attr.array);
+  lake.syncWeather('snow');
+  assert.equal(flowers.visible,false);
+  assert.notDeepEqual(Array.from(attr.array),base);
+  lake.syncWeather('rain');
+  assert.equal(flowers.visible,true);
+  assert.deepEqual(Array.from(attr.array),base);
+  assert.equal(shore.geometry.getAttribute('color'),attr);
+  lake.syncWeather('sunny');
+  assert.equal(shore.material.color.getHex(),0xffffff);
+});
+
+test('water is turquoise on all shores and still changes to ice and back', () => {
+  const geo=new THREE.PlaneGeometry(26,35,4,4);
+  applyLakeDepthColors(geo,26,35,'thawed');
+  const color=geo.getAttribute('color');
+  const base=Array.from(color.array);
+  assert.ok(color.getY(0)>color.getY(12));
+  assert.ok(color.getY(4)>color.getY(12));
+  assert.ok(color.getY(24)>color.getY(12));
+  applyLakeDepthColors(geo,26,35,'frozen');
+  assert.notDeepEqual(Array.from(color.array),base);
+  applyLakeDepthColors(geo,26,35,'thawed');
+  assert.equal(geo.getAttribute('color'),color);
+  assert.deepEqual(Array.from(color.array),base);
+  geo.dispose();
+});

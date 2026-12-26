@@ -30,6 +30,7 @@ import { makeGateSignTexture } from './gateSignBoard';
 import { LeftLotTrees } from './leftLotTrees';
 import { SeasonalPlantScatter } from '../seasonalPlantScatter';
 import { getSeasonForDay } from '../../game/core/seasons';
+import { buildLakeLantern } from './lakeCozyDock';
 
 export interface ZoneWalkBounds {
   readonly minX: number;
@@ -701,6 +702,17 @@ export class LeftLotZone {
     ];
     const glowGeo = new THREE.CircleGeometry(2.6, 16);
     for (const [lx, lz, dx, dz] of streetLampSpots) {
+      if (lx === 4.2 && lz === -0.8) {
+        const lamp = buildLakeLantern(this.lampBulbMat);
+        lamp.name = 'lake_approach_lantern';
+        lamp.position.set(lx, 0, lz);
+        this.scene.add(lamp);
+        const glow = new THREE.Mesh(glowGeo, this.lampGlowDiscMat);
+        glow.rotation.x = -Math.PI / 2;
+        glow.position.set(lx, 0.048, lz);
+        this.scene.add(glow);
+        continue;
+      }
       // Pondasi & tiang PJU tinggi 4.4 m
       this.addBox(0.32, 0.34, 0.32, lx, 0.17, lz, baseMat, this.scene, false, false);
       this.addBox(0.11, 4.35, 0.11, lx, 2.2, lz, poleMat, this.scene, false, false);
@@ -1265,5 +1277,7 @@ export class LeftLotZone {
     // disposeObject3D mendeduplikasi per scene saat zona dibuang.
     disposeObject3D(this.scene);
     this.plantScatter.dispose();
+    this.colliders.length = 0;
+    this.interactables.length = 0;
   }
 }
