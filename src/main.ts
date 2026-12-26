@@ -3660,7 +3660,8 @@ class JuraganKosGame {
   }
 
   applyFurnitureLayout(roomIndex: number, roomId: number, pos: RoomState['furniturePos']): void {
-    this.world.setRoomFurnitureLayout(roomIndex, roomId, pos);
+    const room = this.state.rooms[roomIndex];
+    if (room?.id === roomId) this.world.setRoomFurnitureLayout(roomIndex, roomId, room.furniture, pos);
   }
 
   /** Kilau 3D singkat di kamar saat furnitur baru terpasang. */

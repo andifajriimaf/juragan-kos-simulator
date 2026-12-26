@@ -171,6 +171,7 @@ import { buildFloor2BlockAGroup } from './floor2Builder';
 import { buildStarterKumuhDetailsGroup } from './starterKumuhBuilder';
 import { syncLayoutFacadeState, type LayoutFacadeSyncHost } from './layoutFacadeSync';
 import { syncRoomShellState, syncTenantPlacementState, type RoomTenantSyncHost } from './roomTenantSync';
+import { updateFurnitureColliderBounds } from './furnitureColliderLayout';
 import { fillAllCollidersFrom, type ColliderFillHost } from './colliderFill';
 import { updateWallCutawayState, type WallCutawayHost } from './wallCutaway';
 import { updateOutdoorSeparationState, type OutdoorSeparationHost } from './outdoorSeparation';
@@ -2712,7 +2713,7 @@ export class KosWorld {
       const rv = this.rooms.find((r) => r.roomId === rState.id) ?? this.rooms[idx];
       if (!rv) return;
 
-      this.applyFurnitureLayout(idx, rv, rState.furniturePos);
+      this.applyFurnitureLayout(idx, rv, rState.furniture, rState.furniturePos);
       const { hasBrokenItem, hasRepairComplaint } = this.syncRoomShell(state, rState, idx, rv);
       this.syncTenantPlacement(state, rState, idx, rv, hasBrokenItem, hasRepairComplaint);
     });
@@ -2771,13 +2772,13 @@ export class KosWorld {
     this.furnitureBase.set(roomIndex, { mesh, slot, coll });
   }
 
-  public setRoomFurnitureLayout(roomIndex: number, roomId: number, posMap?: Partial<Record<FurnitureType, FurniturePlacement>>): void {
+  public setRoomFurnitureLayout(roomIndex: number, roomId: number, installed: Record<FurnitureType, boolean>, posMap?: Partial<Record<FurnitureType, FurniturePlacement>>): void {
     const rv = this.rooms.find((r) => r.roomId === roomId) ?? this.rooms[roomIndex];
     if (!rv) return;
-    this.applyFurnitureLayout(roomIndex, rv, posMap);
+    this.applyFurnitureLayout(roomIndex, rv, installed, posMap);
   }
 
-  public applyFurnitureLayout(roomIndex: number, rv: RoomVisuals, posMap?: Partial<Record<FurnitureType, FurniturePlacement>>): void {
+  private applyFurnitureLayout(roomIndex: number, rv: RoomVisuals, installed: Record<FurnitureType, boolean>, posMap?: Partial<Record<FurnitureType, FurniturePlacement>>): void {
     const base = this.furnitureBase.get(roomIndex);
     if (!base) return;
     for (const ft of Object.keys(rv.furnitureMeshes) as FurnitureType[]) {
@@ -2801,23 +2802,9 @@ export class KosWorld {
       }
     }
     for (const c of base.coll) {
-      const types = (c.ref.furnitureTypes ?? []) as FurnitureType[];
-      const p = types.map((t) => posMap?.[t]).find(Boolean);
-      const dx = p?.dx ?? 0;
-      const dz = p?.dz ?? 0;
-      const ry = p?.ry ?? 0;
-      const cx = (c.minX + c.maxX) / 2;
-      const cz = (c.minZ + c.maxZ) / 2;
-      let hx = (c.maxX - c.minX) / 2;
-      let hz = (c.maxZ - c.minZ) / 2;
-      const turns = Math.round((((ry % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 2)) % 2;
-      if (turns === 1) { const t = hx; hx = hz; hz = t; }
-      const ncx = cx + dx;
-      const ncz = cz + dz;
-      c.ref.minX = ncx - hx;
-      c.ref.maxX = ncx + hx;
-      c.ref.minZ = ncz - hz;
-      c.ref.maxZ = ncz + hz;
+      if (c.ref.furnitureTypes) {
+        updateFurnitureColliderBounds(c.ref, c, c.ref.furnitureTypes, installed, posMap, base.mesh);
+      }
     }
   }
 

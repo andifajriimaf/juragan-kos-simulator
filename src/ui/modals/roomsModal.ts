@@ -4,6 +4,7 @@
 
 import type { FurnitureType, GameState, RoomState } from '../../types.ts';
 import { computeRoomRent, formatRp as formatRupiah, FURNITURE_CATALOG, getWallPaint, roomHasBed } from '../../data/data.ts';
+import { roomLampNeedsRepair, repairRoomLamp } from '../../game/core/roomLampState.ts';
 import { ALL_FURNITURE_TYPES } from '../../game/core/furniture.ts';
 import {
   clampCustomRentDelta,
@@ -11,6 +12,8 @@ import {
   computeEffectiveRoomRent,
   computeRoomClass,
   getRoomBlock,
+  getFurnitureRepairCost,
+  ROOM_LAMP_REPAIR_COST,
   performBulkRoomMaintenance,
 } from '../../game/economy/roomRent.ts';
 import { planBulkStockInstall } from '../../game/economy/roomBatchManager.ts';
@@ -335,15 +338,15 @@ export function renderRoomCardHtml(
     const brokenFurns = ALL_FURNITURE_TYPES.filter(
       (ft) => r.furniture[ft] && (r.furnitureCondition?.[ft] ?? 100) < ECONOMY_CONFIG.maintenance.brokenThreshold
     );
-    const lampCost = 25_000;
+    const lampCost = ROOM_LAMP_REPAIR_COST;
     const maintBtns = [
       ...brokenFurns.map((ft) => {
         const cat = FURNITURE_CATALOG.find((c) => c.id === ft);
         const cond = Math.round(r.furnitureCondition?.[ft] ?? 20);
-        const repairCost = Math.max(20_000, Math.round(((cat?.price ?? 250_000) * 0.25) / 5_000) * 5_000);
+        const repairCost = getFurnitureRepairCost(ft);
         return `<button type="button" class="btn-secondary" data-repair-room="${rIdx}" data-repair-furn="${ft}" style="flex:0 1 auto;padding:6px 10px;font-size:12px;">🔧 Servis ${cat?.name ?? ft} (${cond}%) −${formatRupiah(repairCost)}</button>`;
       }),
-      ...(r.lampBroken
+      ...(roomLampNeedsRepair(r)
         ? [
             `<button type="button" class="btn-secondary" data-fix-lamp-room="${rIdx}" style="flex:0 1 auto;padding:6px 10px;font-size:12px;">💡 Ganti Lampu −${formatRupiah(lampCost)}</button>`,
           ]
@@ -476,9 +479,9 @@ function bindInstallButtons(host: RoomsModalHost, st: GameState): void {
 export function repairRoomFurnitureAction(host: RoomsActionHost, rIdx: number, ft: FurnitureType): void {
   const st = host.currentState();
   const room = st.rooms[rIdx];
-  if (!room || !room.furniture[ft]) return;
+  if (!room || !room.furniture[ft] || (room.furnitureCondition?.[ft] ?? 100) >= ECONOMY_CONFIG.maintenance.brokenThreshold) return;
   const cat = FURNITURE_CATALOG.find((c) => c.id === ft);
-  const repairCost = Math.max(20_000, Math.round(((cat?.price ?? 250_000) * 0.25) / 5_000) * 5_000);
+  const repairCost = getFurnitureRepairCost(ft);
   if (!st.testMode && st.money < repairCost) {
     sfx.playAlert();
     host.toast(`Saldo belum cukup untuk servis (butuh ${formatRupiah(repairCost)}).`, 'warn');
@@ -498,15 +501,15 @@ export function repairRoomFurnitureAction(host: RoomsActionHost, rIdx: number, f
 export function fixRoomLampAction(host: RoomsActionHost, rIdx: number): void {
   const st = host.currentState();
   const room = st.rooms[rIdx];
-  if (!room || !room.lampBroken) return;
-  const lampCost = 25_000;
+  if (!room || !roomLampNeedsRepair(room)) return;
+  const lampCost = ROOM_LAMP_REPAIR_COST;
   if (!st.testMode && st.money < lampCost) {
     sfx.playAlert();
     host.toast(`Saldo belum cukup ganti lampu (butuh ${formatRupiah(lampCost)}).`, 'warn');
     return;
   }
   if (!st.testMode) st.money -= lampCost;
-  room.lampBroken = false;
+  repairRoomLamp(st, room);
   if (room.tenant) host.adjustTenantSatisfaction(room.tenant, 6);
   sfx.playPlace();
   host.playRoomInstallFx?.(rIdx);

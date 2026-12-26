@@ -1,6 +1,7 @@
 import type { FurnitureType, GameState, RoomState } from '../../types';
 import { FURNITURE_CATALOG, getMaxRoomRent, roomHasBed } from '../../data/data.ts';
 import { ECONOMY_CONFIG, nextRentBillDay } from '../../data/economyConfig.ts';
+import { roomLampNeedsRepair, repairRoomLamp } from '../core/roomLampState.ts';
 import { ALL_FURNITURE_TYPES } from '../core/furniture.ts';
 import { isStaffOnStrike } from './staffSalary.ts';
 
@@ -57,7 +58,7 @@ export function computeRoomClass(room: RoomState): RoomClassInfo {
   if (room.wallPaint && room.wallPaint !== 'krem') {
     score += 10;
   }
-  if (room.lampBroken) {
+  if (roomLampNeedsRepair(room)) {
     score -= 12;
   }
   if (getRoomBlock(room) === 'B') {
@@ -68,7 +69,7 @@ export function computeRoomClass(room: RoomState): RoomClassInfo {
   }
 
   const clampedScore = Math.max(0, Math.min(100, Math.round(score)));
-  if (clampedScore >= 70 && brokenCount === 0 && !room.lampBroken) {
+  if (clampedScore >= 70 && brokenCount === 0 && !roomLampNeedsRepair(room)) {
     return {
       id: 'vip',
       label: 'VIP',
@@ -142,7 +143,7 @@ export function computeBulkRoomMaintenanceSummary(
         totalCost += getFurnitureRepairCost(ft);
       }
     }
-    if (r.lampBroken) {
+    if (roomLampNeedsRepair(r)) {
       brokenLampCount += 1;
       totalCost += ROOM_LAMP_REPAIR_COST;
     }
@@ -210,8 +211,7 @@ export function performBulkRoomMaintenance(state: GameState): BulkRoomMaintenanc
         roomFixed = true;
       }
     }
-    if (r.lampBroken) {
-      r.lampBroken = false;
+    if (repairRoomLamp(state, r)) {
       fixedLamps += 1;
       roomFixed = true;
     }
@@ -311,7 +311,7 @@ export function computeHudAlerts(
     const room = state.rooms[i];
     const tenant = room.tenant;
     if (tenant?.complaint && !tenant.complaint.resolved) complaintCount += 1;
-    if (room.lampBroken) brokenLampCount += 1;
+    if (roomLampNeedsRepair(room)) brokenLampCount += 1;
     if (tenant && (tenant.rentStatus === 'due' || tenant.rentStatus === 'late')) dueCount += 1;
   }
   // Tagihan mendekati jatuh tempo (H-2/H-1): penghuni aktif yang belum due/late.
