@@ -87,3 +87,18 @@ test('kotak misi disorot kuning transparan di atas backdrop tur & tidak ikut pud
   assert.ok(mainSrc.includes('this.hudTourOpen ||'));
   assert.ok(mainSrc.includes('this.onboardingGuideCardStage !== null'));
 });
+
+test('the Lari step spotlights the sprint button above the tour backdrop with the card out of the way', () => {
+  const runStep = HUD_TOUR_STEPS[0];
+  assert.equal(runStep.selector, '#touch-sprint-btn');
+  assert.equal(runStep.cardPlacement, 'top');
+  assert.match(runStep.desc, /🏃 Lari/);
+
+  const css = readFileSync(resolve('src/style.css'), 'utf8');
+  assert.match(css, /#touch-controls:has\(\.hud-tour-highlight\)[\s\S]*?z-index:\s*125/);
+  assert.match(css, /#hud-tour-backdrop\.hud-tour-card-top\s*\{[\s\S]*?align-items:\s*flex-start/);
+  assert.match(css, /body\.hud-tour-active #touch-controls[\s\S]*?opacity:\s*0\.35/);
+
+  const mainSrc = readFileSync(resolve('src/main.ts'), 'utf8');
+  assert.ok(mainSrc.includes("backdrop.classList.toggle('hud-tour-card-top', s.cardPlacement === 'top')"));
+});

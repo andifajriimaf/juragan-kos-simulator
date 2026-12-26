@@ -8244,6 +8244,10 @@ body.hud-tour-active :is(#hud-topbar, #hud-left-stack, #hud-right-stack, #hud-do
 body.hud-tour-active :is(#hud-topbar, #hud-left-stack, #hud-right-stack, #hud-dock, #camera-panel, #btn-phone, #btn-hud-show, #hud-notif-history, #hud-notif-history-panel, #touch-sprint-btn, #touch-interact-btn, #hud-target-info) * {
   pointer-events: none !important;
 }
+/* #touch-controls ikut terangkat saat tombol Lari disorot; redupkan tombol lain di dalamnya. */
+body.hud-tour-active #touch-controls:has(.hud-tour-highlight) > :not(.hud-tour-highlight) {
+  opacity: 0.35;
+}
 #hud-tour-backdrop {
   position: fixed;
   inset: 0;
@@ -8253,6 +8257,10 @@ body.hud-tour-active :is(#hud-topbar, #hud-left-stack, #hud-right-stack, #hud-do
   align-items: flex-end;
   justify-content: center;
   padding: 20px 16px max(24px, env(safe-area-inset-bottom));
+}
+#hud-tour-backdrop.hud-tour-card-top {
+  align-items: flex-start;
+  padding: max(12px, env(safe-area-inset-top)) 16px 20px;
 }
 .hud-tour-card {
   width: min(430px, 100%);

@@ -5853,6 +5853,7 @@ class JuraganKosGame {
         setHudTourHighlight(target, true);
       }
       const isLast = idx === steps.length - 1;
+      backdrop.classList.toggle('hud-tour-card-top', s.cardPlacement === 'top');
       backdrop.innerHTML = renderHudTourCard(s, idx, steps.length);
       document.getElementById('hud-tour-skip')?.addEventListener('click', () => {
         sfx.playClick();
