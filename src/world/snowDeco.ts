@@ -1,3 +1,4 @@
+import { NEAR_CURB_Z, FAR_CURB_Z } from '../game/core/streetLayout.ts';
 // Hiasan musim salju: tumpukan salju di sudut/tepi halaman yang tersebar
 // (tidak berjejer & tidak menutupi jalur pemain/NPC), plus tutup salju di
 // genteng Blok A (Lt.1/Lt.2) dan Blok B (Lt.1/Lt.2). Semua geometri dan
@@ -28,8 +29,8 @@ export type SnowMoundSpot = readonly [x: number, z: number, radius: number, heig
 export const SNOW_PATH_ZONES: readonly SnowMoundZone[] = [
   { minX: -2.0, maxX: 2.0, minZ: 3.4, maxZ: 6.2 }, // gerbang → halaman
   { minX: -1.8, maxX: 1.8, minZ: -1.4, maxZ: 3.4 }, // halaman → pintu kos
-  { minX: -8.2, maxX: 8.2, minZ: 6.0, maxZ: 7.9 }, // trotoar sisi kos
-  { minX: -1.6, maxX: 1.6, minZ: 7.7, maxZ: 14.8 }, // zebra cross
+  { minX: -8.2, maxX: 8.2, minZ: 6.0, maxZ: NEAR_CURB_Z + 0.18 }, // trotoar sisi kos
+  { minX: -1.6, maxX: 1.6, minZ: NEAR_CURB_Z, maxZ: FAR_CURB_Z }, // zebra cross
   { minX: 7.65, maxX: 8.8, minZ: 0.5, maxZ: 3.8 }, // lorong masuk Blok B
   { minX: 8.4, maxX: 20.6, minZ: -1.8, maxZ: 0.1 }, // depan pintu kamar Blok B
   { minX: -6.2, maxX: 6.2, minZ: -3.9, maxZ: -1.0 }, // teras & pintu kamar Blok A

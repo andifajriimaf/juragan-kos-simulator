@@ -1,3 +1,4 @@
+import { WALK_LIMIT_Z } from '../game/core/streetLayout.ts';
 import * as THREE from 'three';
 import type { ActiveZoneId } from './sideZone/sideZonePerf.ts';
 
@@ -42,7 +43,7 @@ export const ZONE_PORTAL_BOXES: readonly ZonePortalBox[] = [
     minX: 34.25,
     maxX: 34.9,
     minZ: 6.15,
-    maxZ: 17.9,
+    maxZ: WALK_LIMIT_Z,
   },
   {
     // Pita tipis tepat di dalam gapura "KOSKITA →" Lahan Kiri.

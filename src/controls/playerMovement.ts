@@ -1,3 +1,4 @@
+import { NEAR_CURB_Z, FAR_CURB_Z } from '../game/core/streetLayout.ts';
 // Logika gerak pemain yang sebelumnya inline di PlayerControls: jalan keluar
 // (cutscene akhir), jalan manual (WASD/joystick/tap-to-walk), tabrakan & clamp
 // area. State tetap dipegang PlayerControls lewat host interface di bawah, dan
@@ -208,8 +209,8 @@ export function applyPlayerMovement(
   // Let Juragan step onto the road so approaching vehicles brake & shout omelan, while solid vehicle AABBs block walking through any car/motorbike!
   if (
     isTrafficBlocking &&
-    nextZ >= 7.7 &&
-    nextZ <= 14.65 &&
+    nextZ >= NEAR_CURB_Z &&
+    nextZ <= FAR_CURB_Z &&
     isTrafficBlocking(nextX, nextZ) &&
     elapsed - host.lastTrafficWarnTime > 2.6
   ) {

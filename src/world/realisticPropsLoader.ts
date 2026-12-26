@@ -1,3 +1,4 @@
+import { ROAD_CENTER_Z } from '../game/core/streetLayout.ts';
 import * as THREE from 'three';
 import { createGltfLoader } from './gltfLoader';
 import { addPropContactShadow } from './buildingContactShadows';
@@ -378,13 +379,13 @@ async function loadSnowPineProp(host: RealisticPropsHost, loader: ReturnType<typ
 }
 
 async function loadHighwayRoadProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): Promise<void> {
-  // 4i. Highway Road 3D (.glb) tiled seamlessly along main street at FULL 7m asphalt width (z=7.72..14.72)
+  // 4i. Highway Road 3D (.glb) tiled seamlessly along main street at FULL 7m asphalt width
   const gltf = await loader.loadAsync('./models/props/highway_road.glb');
   const tpl = gltf.scene;
   const segLen = 14.75;
   for (let i = -3; i <= 3; i++) {
     const seg = tpl.clone(true);
-    seg.position.set(i * segLen, -0.015, 11.22);
+    seg.position.set(i * segLen, -0.015, ROAD_CENTER_Z);
     seg.traverse((c) => {
       if (c instanceof THREE.Mesh) {
         c.castShadow = false;
