@@ -90,3 +90,7 @@ Alur promosi branch: **`agent/<nama-fitur>` → PR ke `dev` → cek manual pemil
 - Jika CLI belum tersedia, install `uv tool install graphifyy==0.9.132` (Python 3.11.5+). Dari root repo, jalankan `npm run graph:build` pada checkout baru atau setelah perubahan kode; gunakan graph terbaru untuk pencarian awal, lalu baca source relevan untuk verifikasi.
 - Graph dibangun lokal dari code saja tanpa backend LLM; jangan mengirim source privat ke Graphify hosted atau API eksternal tanpa izin pemilik. Output `graphify-out/` bersifat generated dan tidak di-commit. Tidak perlu hook Git otomatis.
 - Jika Graphify tidak tersedia, lanjutkan dengan pencarian file terarah seperti biasa. Aturan build/test dan alur PR tidak berubah.
+
+## 8. Karakter Cozy 3D
+
+Untuk pekerjaan karakter humanoid KosKita, baca `.agents/skills/koskita-character-creator/SKILL.md`. Di sana tersedia generator Blender, template rig V4, validator GLB dan cara merender preview. Jalankan generator di direktori kerja terpisah agar aset game tidak tertimpa.
