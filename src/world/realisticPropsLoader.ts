@@ -70,9 +70,9 @@ export function loadRealisticPropsWorld(host: RealisticPropsHost): void {
   host.snowCoverGroup.visible = false;
   host.scene.add(host.snowCoverGroup);
 
-  const firstDelay = host.isMobileGpu ? 60 : 0;
-  const furnitureDelay = host.isMobileGpu ? 90 : 40;
-  const secondaryDelay = host.isMobileGpu ? 240 : 80;
+  const firstDelay = host.isMobileGpu ? 80 : 20;
+  const furnitureDelay = host.isMobileGpu ? 140 : 60;
+  const secondaryDelay = host.isMobileGpu ? 320 : 120;
   const tasks: { run: () => Promise<void>; delayMs?: number }[] = [
     // Prioritas 1: eksterior yang langsung terlihat saat pemain mulai
     { run: () => loadHighwayRoadProp(host, loader), delayMs: firstDelay },
@@ -91,7 +91,11 @@ export function loadRealisticPropsWorld(host: RealisticPropsHost): void {
     { run: () => loadMapleProp(host, loader), delayMs: secondaryDelay },
   ];
 
-  void runStaggeredPropQueue(tasks);
+  // Lazy-load (#4): tunda aset non-awal sampai browser idle / setelah frame awal agar boot & intro mulus.
+  const start = () => { void runStaggeredPropQueue(tasks); };
+  const ric = (globalThis as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
+  if (typeof ric === 'function') ric(start, { timeout: host.isMobileGpu ? 2800 : 1500 });
+  else setTimeout(start, host.isMobileGpu ? 1800 : 900);
 }
 
 async function loadAcProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): Promise<void> {

@@ -2719,6 +2719,8 @@ export class KosWorld {
   }
 
   private _roomTenantHost: RoomTenantSyncHost | null = null;
+  private _gameStarted = false;
+  public setGameStarted(v: boolean): void { this._gameStarted = v; }
 
   private getRoomTenantHost(): RoomTenantSyncHost {
     let host = this._roomTenantHost;
@@ -2735,6 +2737,7 @@ export class KosWorld {
         get tenantGlbByRoom() { return self.tenantGlbByRoom; },
         get tenantPlacementKeys() { return self.tenantPlacementKeys; },
         get movingInTenant() { return self.movingInTenant; },
+        isGameStarted: () => self._gameStarted,
         mat: (c, r, m) => this.mat(c, r, m),
         addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
           this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
