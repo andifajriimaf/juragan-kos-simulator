@@ -81,7 +81,7 @@ export function buildOwnerHomeEntrance(scene: THREE.Scene, interactables: THREE.
     [frame, frame, frame, frame, plaqueFace, plaqueFace]
   );
   plaque.name = 'ownerHomePlaque';
-  plaque.position.set(0, 0.72, 0.07);
+  plaque.position.set(0, 0.72, -0.083); // Di luar bilah, menghadap trotoar (-Z).
   plaque.castShadow = true;
   gate.add(plaque);
 
