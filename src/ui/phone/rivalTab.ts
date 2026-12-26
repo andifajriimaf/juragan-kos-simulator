@@ -12,7 +12,7 @@ import { CHARACTER_ARCS } from '../../story/arcs.ts';
 import { ENDING_CATALOG } from '../../story/endings.ts';
 import { getDailyVillageGossip } from '../../story/gossip.ts';
 import { ensureStoryProgress, getCurrentPlayerLevel, getRivalStats } from '../../story/story.ts';
-import { evaluateWeeklyChallengeLateGame } from '../../game/core/weeklyChallengeRules.ts';
+import { evaluateWeeklyChallengeLateGame, formatWeeklyChallengeTitle, getCurrentWeeklyChallenge } from '../../game/core/weeklyChallengeRules.ts';
 import { escapeHtml } from '../html.ts';
 import { renderIntroJournal } from './introJournal.ts';
 
@@ -189,7 +189,7 @@ function renderRivalTabContent(ctx: RivalTabContentCtx): string {
       : `
           ${(() => {
             const ev = st.activeSeasonEvent;
-            const wc = st.weeklyChallenge;
+            const wc = getCurrentWeeklyChallenge(st);
             const evHtml = ev
               ? `<div class="cal-detail-card" style="background:#eff6ff;border-color:#93c5fd;margin-bottom:8px;">
                   <div class="cal-detail-title" style="color:#1e3a8a;">Event Musiman: ${ev.label}</div>
@@ -204,7 +204,7 @@ function renderRivalTabContent(ctx: RivalTabContentCtx): string {
             const wcHtml = wc
               ? `<div class="cal-detail-card" style="background:#f0fdf4;border-color:#86efac;margin-bottom:8px;">
                   <div class="cal-detail-title" style="color:#166534;">Target Mingguan #${wc.week} (${wc.progress}/${wc.target})</div>
-                  <div class="cal-detail-desc" style="color:#15803d;">${wc.title} · Hadiah: <b>${wc.rewardLabel}</b></div>
+                  <div class="cal-detail-desc" style="color:#15803d;">${escapeHtml(formatWeeklyChallengeTitle(wc))} · Hadiah: <b>${escapeHtml(wc.rewardLabel)}</b></div>
                   <div style="font-size:10.5px;color:#166534;margin-top:4px;">${escapeHtml(evaluateWeeklyChallengeLateGame(st, wc).summary)}</div>
                   ${
                     wc.claimed

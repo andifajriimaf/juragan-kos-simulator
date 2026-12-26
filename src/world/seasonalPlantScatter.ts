@@ -108,6 +108,11 @@ export class SeasonalPlantScatter {
   private readonly mounts: NaturePlantMount[] = [];
   private currentSeason: PlantSeason | null = null;
   private loadToken = 0;
+  private visibleFilter: ((x: number, z: number) => boolean) | null = null;
+  public setVisibleFilter(filter: (x: number, z: number) => boolean): void {
+    this.visibleFilter = filter;
+    for (const child of this.group.children) child.visible = filter(child.position.x, child.position.z);
+  }
 
   constructor(
     private readonly parent: THREE.Object3D,
@@ -149,6 +154,7 @@ export class SeasonalPlantScatter {
         return;
       }
       if (!mount) continue;
+      mount.group.visible = this.visibleFilter?.(slot.x, slot.z) ?? true;
       this.group.add(mount.group);
       this.mounts.push(mount);
     }

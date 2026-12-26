@@ -470,7 +470,7 @@ function buildMotorbikeRider(host: VehicleFactoryHost, bike: THREE.Group, helmet
       rig.group.traverse((obj) => {
         obj.frustumCulled = false;
       });
-      rig.group.position.set(-0.34, 0.32, 0);
+      rig.group.position.set(-0.215, 0.39, 0);
       rig.group.rotation.order = 'YXZ';
       rig.group.rotation.set(0.1, Math.PI / 2, 0);
       riderGroup.add(rig.group);

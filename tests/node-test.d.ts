@@ -1,6 +1,7 @@
 declare module 'node:test' {
   export interface TestContext {
     name: string;
+    after(fn: () => void | Promise<void>): void;
     test(name: string, fn: (t: TestContext) => void | Promise<void>): Promise<void>;
   }
   export function test(name: string, fn: (t: TestContext) => void | Promise<void>): Promise<void>;

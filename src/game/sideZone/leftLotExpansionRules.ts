@@ -591,10 +591,11 @@ export function canUnlockExpansionPlot(
   const spec = EXPANSION_PLOT_SPECS[plotId];
   const garden = ensureLeftLotGarden(state);
   const openedGardenCount = garden.plots.filter((p) => p.unlocked).length;
-  if (openedGardenCount < spec.requiredInitialGardenPlots) {
+  const required = garden.fieldLevel !== undefined ? 12 : spec.requiredInitialGardenPlots;
+  if (openedGardenCount < required) {
     return {
       ok: false,
-      reason: `Buka minimal ${spec.requiredInitialGardenPlots} bedeng Kebun KosKita awal dulu.`,
+      reason: `Buka minimal ${required} petak Kebun KosKita awal dulu.`,
     };
   }
   if (spec.requiredPlotId && !exp.plots[spec.requiredPlotId].unlocked) {

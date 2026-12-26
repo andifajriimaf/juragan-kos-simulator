@@ -162,6 +162,9 @@ test('applyGraphicsPresetToScene menyinkronkan shadow, normalBias, fog, envMap, 
   assert.ok(sun.shadow.normalBias >= 0.025);
   assert.equal(rain.geometry.drawRange.count, 300);
   assert.equal(scene.environment, fakeEnv);
+  // Match the KosWorld 1024px mobile shadow cap; no 2048px side-zone render target.
+  applyGraphicsPresetToScene(scene, 'tinggi', fakeEnv, true);
+  assert.equal(sun.shadow.mapSize.x, 1024);
 });
 
 test('SideZoneIdleDisposer hanya men-dispose zona samping yang idle di preset hemat / mobile saat di Kos', () => {

@@ -34,7 +34,7 @@ export function isInteractionSkipped(
   if (info.kind === 'furniture_slot') return true;
 
   if (info.kind === 'elevator') {
-    if (!state.upgrades.lantai_2 || !state.upgrades.lahan_baru) return true;
+    if (!state.upgrades.lantai_2 || !state.upgrades.lahan_baru || !state.upgrades.lift) return true;
     const onFloor2 = p.y > 1.8;
     if (info.id === 'elevator_f1' && onFloor2) return true;
     if (info.id === 'elevator_f2' && !onFloor2) return true;

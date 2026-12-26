@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import type { AABB } from '../KosWorld';
 import type { WeatherId } from '../../game/core/seasons';
+import { isGardenAreaCleared } from '../../game/sideZone/gardenField';
 import { resolveLeftLotTreeSeason, type LeftLotTreeSeasonLook } from '../../game/sideZone/leftLotTreeSeason';
 import { createGltfLoader } from '../gltfLoader';
 import {
@@ -60,6 +61,12 @@ export class LeftLotTrees {
   private lastWeather: WeatherId | null = null;
   private lastWeatherFx = true;
   private disposed = false;
+  private gardenFieldLevel = 1;
+
+  public setGardenFieldLevel(level: number): void {
+    this.gardenFieldLevel = level;
+    for (const child of this.group.children) child.visible = !isGardenAreaCleared(child.position.x, child.position.z, level);
+  }
 
   constructor() {
     this.group.name = 'left_lot_trees';
@@ -124,6 +131,7 @@ export class LeftLotTrees {
         this.collectPlacedTree(placed, this.pineNeedleMats);
       }
     }
+    this.setGardenFieldLevel(this.gardenFieldLevel);
     this.refreshSeason();
   }
 

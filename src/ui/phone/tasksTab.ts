@@ -8,6 +8,8 @@ import { formatRp } from '../../data/data.ts';
 import {
   buildRecentTaskHistory,
   computeDailyTaskSummary,
+  getHistoricalTaskDetails,
+  hasHistoricalTaskDetails,
   isDailyTaskId,
   type DailyTaskId,
   type DailyTaskItem,
@@ -31,7 +33,7 @@ import { getEndgamePlan } from '../../game/core/endgameGoals.ts';
 import { computeLevelXpProgress, XP_RULE_SHORT } from '../../game/core/levelProgress.ts';
 import { getActiveChapter, ensureStoryProgress } from '../../story/story.ts';
 import { escapeHtml } from '../html.ts';
-import { evaluateWeeklyChallengeLateGame } from '../../game/core/weeklyChallengeRules.ts';
+import { evaluateWeeklyChallengeLateGame, formatWeeklyChallengeTitle, getCurrentWeeklyChallenge } from '../../game/core/weeklyChallengeRules.ts';
 import { renderRetentionEvalCard } from './retentionAuditCard.ts';
 import {
   renderGameplayProgressionCard,
@@ -73,8 +75,8 @@ export function renderTasksTab(st: GameState): string {
   const pin = activePin(st);
   const coffee = coffeeRooms(st);
   const chapter = getActiveChapter(st);
-  const wc = st.weeklyChallenge;
-  const wcEval = evaluateWeeklyChallengeLateGame(st, wc ?? null);
+  const wc = getCurrentWeeklyChallenge(st);
+  const wcEval = evaluateWeeklyChallengeLateGame(st);
   const complaints = (st.rooms ?? []).map(r => {
     const t = r.tenant;
     const c = t?.complaint;
@@ -84,8 +86,10 @@ export function renderTasksTab(st: GameState): string {
   }).join('');
   const history = buildRecentTaskHistory(st).filter(d=>d.hasData && !d.isToday).reverse().map(d=>{
     const snap = st.dailyReportHistory?.find(s=>s.day===d.day);
-    if (!snap?.completedTaskIds) return `<p>Hari ${d.day} · ${d.done}/${d.total} · Detail belum tercatat</p>`;
-    const lines = summary.tasks.map(t=>t.title + (snap.completedTaskIds!.includes(t.id) ? ' ✓' : ' · Terlewat'));
+    const details = snap && getHistoricalTaskDetails(snap);
+    if (!snap || !details) return `<p>Hari ${d.day} · ${d.done}/${d.total} · Detail belum tercatat (total minimum)</p>`;
+    const lines = details.map(t=>escapeHtml(t.title) + (t.done ? ' ✓' : ' · Terlewat'));
+    if (!hasHistoricalTaskDetails(snap)) lines.push('Detail tugas tambahan lama belum tercatat lengkap (total minimum).');
     const receipts = (snap.taskReceipts ?? []).map(tx=>escapeHtml(tx.title)+' +'+formatRp(tx.amount));
     return `<p><b>Hari ${d.day}</b><br>${[...lines,...receipts].join('<br>')}</p>`;
   }).join('');
@@ -220,7 +224,7 @@ export function renderTasksTab(st: GameState): string {
         <details class="hp-card" data-phone-section="complaints"><summary>Keluhan penghuni</summary>
           ${complaints || 'Tidak ada keluhan aktif.'}<button class="hp-card" data-app="wa">Buka WhatsApp</button></details>
         <details class="hp-card" data-phone-section="weekly"><summary>Tantangan mingguan${wc ? ` · ${wc.progress}/${wc.target}${wc.claimed ? ' · Diklaim' : wc.progress >= wc.target ? ' · Klaim hadiah' : ''}` : ''}</summary>
-          ${wc ? `<p>${escapeHtml(wc.title)} · ${wc.progress}/${wc.target}</p>Hadiah · ${escapeHtml(wc.rewardLabel)}
+          ${wc ? `<p>${escapeHtml(formatWeeklyChallengeTitle(wc))} · ${wc.progress}/${wc.target}</p>Hadiah · ${escapeHtml(wc.rewardLabel)}
             ${wc.claimed ? ' · Sudah diklaim' : wc.progress>=wc.target ? '<button id="phone-claim-weekly" class="hp-card">Klaim hadiah</button>' : ' · Selesaikan target dulu'}<br><small>${escapeHtml(wcEval.summary)}</small>` : 'Belum ada tantangan aktif.'}</details>
         ${renderCommunityOrderCard(st)}
         ${renderTaskHistory(st)}

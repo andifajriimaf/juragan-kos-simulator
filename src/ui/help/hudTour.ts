@@ -2,13 +2,16 @@ export interface HudTourStep {
   selector: string;
   title: string;
   desc: string;
+  /** Sisi kartu panduan; 'top' agar kartu tidak menutupi tombol HUD di bagian bawah. */
+  cardPlacement?: 'top' | 'bottom';
 }
 
 export const HUD_TOUR_STEPS: HudTourStep[] = [
   {
     selector: '#touch-sprint-btn',
-    title: '1. Jalan, Kamera & Lari',
-    desc: 'Geser sisi kiri untuk jalan, kanan untuk putar kamera, cubit 2 jari untuk zoom, dan ketuk 🏃 Lari (atau Shift di PC) untuk berlari.',
+    title: '1. Jalan, Kamera & Tombol Lari',
+    desc: 'Geser sisi kiri untuk jalan, sisi kanan untuk putar kamera, cubit 2 jari untuk zoom. Ketuk tombol 🏃 Lari di kiri bawah (atau Shift di PC) untuk berlari.',
+    cardPlacement: 'top',
   },
   {
     selector: '#hud-objective',
@@ -24,11 +27,13 @@ export const HUD_TOUR_STEPS: HudTourStep[] = [
     selector: '#btn-phone',
     title: '4. HP Juragan',
     desc: 'Pusat kelola kos: WA anak kos, Kamar Kos, Toko furnitur, Renovasi, Tagihan, hingga m-Banking.',
+    cardPlacement: 'top',
   },
   {
     selector: '#hud-dock',
     title: '5. Kamera, Tas & Tidur di Rumah',
     desc: 'Ketuk 🎥 Kamera untuk ganti sudut pandang & mode foto, atau 🎒 Tas untuk hasil panen. Saat sore/malam (mulai 18.00) atau stamina habis, pulang ke Rumah Juragan di seberang jalan lalu tidur di kasur untuk ganti hari & pulihkan Energi 100%.',
+    cardPlacement: 'top',
   },
 ];
 

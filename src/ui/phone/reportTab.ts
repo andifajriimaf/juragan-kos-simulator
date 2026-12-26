@@ -26,7 +26,7 @@ export function renderReportTab(st: GameState, view: ReportTabView): string {
   const report = buildWeeklyReport(st, view.weekOffset);
   const title = report.isCurrentWeek ? 'Laporan Minggu Ini' : `Laporan Minggu ${report.weekNumber}`;
   const lastDayInView = report.days.length > 0 ? report.days[report.days.length - 1].day : report.startDay;
-  const taskSlots = report.days.length * (report.days[0]?.tasksTotal ?? 4);
+  const taskSlots = report.days.reduce((sum, d) => sum + d.tasksTotal, 0);
   const ratingPct = report.ratingChange;
   const ratingText = `${ratingPct > 0 ? '+' : ratingPct < 0 ? '−' : ''}${Math.abs(ratingPct).toFixed(2)}★`;
 
@@ -57,7 +57,7 @@ export function renderReportTab(st: GameState, view: ReportTabView): string {
               <span class="report-day-in">+${formatRp(d.income)}</span>
               <span class="report-day-out">−${formatRp(d.expense)}</span>
             </span>
-            <span class="report-day-tasks" title="Tugas harian selesai">✓ ${d.tasksDone}/${d.tasksTotal}</span>
+            <span class="report-day-tasks" title="Tugas harian selesai">${d.tasksTotal ? `✓ ${d.tasksDone}/${d.tasksTotal}` : "–"}</span>
           </button>
           ${detail}
         </div>`;

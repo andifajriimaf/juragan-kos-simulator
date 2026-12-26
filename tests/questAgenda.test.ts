@@ -63,5 +63,8 @@ test('Agenda: rekap satu kali per hari dan kompatibilitas save lama',()=>{
   s.day++;
   assert.match(renderTasksTab(s),/Bonus Kebersihan Pagi/);
   delete s.dailyReportHistory![0].completedTaskIds;
+  assert.doesNotMatch(renderTasksTab(s), /Detail belum tercatat/);
+  // Simulate a truly legacy save without either task detail field.
+  delete s.dailyReportHistory![0].tasks;
   assert.match(renderTasksTab(s),/Detail belum tercatat/);
 });

@@ -28,6 +28,8 @@ test('lift hanya aktif setelah Lantai 2 & Lahan Blok B, dan hanya di lantai yang
   assert.equal(isInteractionSkipped(at('elevator', { id: 'elevator_f1' }), st, probe()), true);
   st.upgrades.lantai_2 = true;
   st.upgrades.lahan_baru = true;
+  assert.equal(isInteractionSkipped(at('elevator', { id: 'elevator_f1' }), st, probe()), true);
+  st.upgrades.lift = true;
   assert.equal(isInteractionSkipped(at('elevator', { id: 'elevator_f1' }), st, probe()), false);
   assert.equal(isInteractionSkipped(at('elevator', { id: 'elevator_f2' }), st, probe()), true);
   assert.equal(

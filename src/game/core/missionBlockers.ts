@@ -177,7 +177,7 @@ export function findChapterBlockers(state: GameState, chapter: StoryChapter): Ch
 
     if (suffix === 'harvest') {
       if (!state.leftLotGarden) {
-        push('slow', 'Kebun KosKita belum aktif di state permainan ini.', 'Kunjungi Kebun di Lahan Kiri untuk mengaktifkan bedeng.');
+        push('slow', 'Kebun KosKita belum aktif di state permainan ini.', 'Kunjungi Kebun di Lahan Kiri untuk mengaktifkan petak.');
         continue;
       }
       const seedStock = getGardenSeedStock(state);
@@ -188,8 +188,8 @@ export function findChapterBlockers(state: GameState, chapter: StoryChapter): Ch
       if (!hasSeed && !hasPlanted) {
         push(
           'slow',
-          'Belum ada bibit atau tanaman di bedeng Kebun KosKita.',
-          'Beli bibit sayur di Kios Bibit & Tani Pasar RT 04 (07.00–17.00), tanam di bedeng, siram tiap hari, lalu panen.'
+          'Belum ada bibit atau tanaman di petak Kebun KosKita.',
+          'Beli bibit sayur di Kios Bibit & Tani Pasar RT 04 (07.00–17.00), cangkul petak, tanam, siram tiap hari, lalu panen.'
         );
       }
       continue;

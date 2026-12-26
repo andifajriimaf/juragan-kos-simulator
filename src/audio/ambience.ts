@@ -68,7 +68,7 @@ export class AmbiencePlayer {
   }
 
   private ensureRainLoop() {
-    if (this.rainSource || !this.core.ctx || this.core.ctx.state !== 'running') return;
+    if (this.core.playbackBlocked || this.rainSource || !this.core.ctx || this.core.ctx.state !== 'running') return;
     const ctx = this.core.ctx;
     const dest = this.core.getDestNode('ambience')!;
     const src = ctx.createBufferSource();
@@ -131,7 +131,7 @@ export class AmbiencePlayer {
       this.syncRainGain();
     }
 
-    if (!this.core.ctx || this.core.ctx.state !== 'running' || this.core.settings.muted) return;
+    if (this.core.playbackBlocked || !this.core.ctx || this.core.ctx.state !== 'running' || this.core.settings.muted) return;
 
     // Rhythmic footsteps synced to actual walking speed & timeSpeed
     if (isWalking) {
@@ -279,7 +279,7 @@ export class AmbiencePlayer {
     nearRoad: boolean,
     passingVehicle?: { kind: 'motor' | 'car'; proximity: number } | null
   ) {
-    if (!nearRoad || !this.core.ctx || this.core.ctx.state !== 'running' || this.core.settings.muted) return;
+    if (!nearRoad || this.core.playbackBlocked || !this.core.ctx || this.core.ctx.state !== 'running' || this.core.settings.muted) return;
     this.trafficCooldown -= dt;
     if (this.trafficCooldown <= 0 && passingVehicle) {
       this.trafficCooldown = passingVehicle.kind === 'motor' ? 2.4 + Math.random() * 1.2 : 2.8 + Math.random() * 1.4;

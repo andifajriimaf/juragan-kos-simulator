@@ -283,7 +283,8 @@ export function depositToShippingBin(
   const bin = ensureLeftLotShippingBin(state);
   const qty = Math.floor(quantity);
   const safeLabel = typeof label === 'string' ? sanitizeShippingLabel(label) : '';
-  if (!isValidSource(source) || !itemId || !safeLabel || !Number.isFinite(basePrice) || basePrice <= 0 || qty <= 0) {
+  const unitPrice = Math.round(basePrice);
+  if (!isValidSource(source) || !itemId || !safeLabel || !Number.isSafeInteger(unitPrice) || unitPrice <= 0 || !Number.isSafeInteger(qty) || qty <= 0 || !Number.isSafeInteger(qty * unitPrice)) {
     return {
       ok: false,
       reason: 'Barang tidak valid untuk dimasukkan ke Kotak Kirim.',
@@ -295,17 +296,17 @@ export function depositToShippingBin(
     bin.lockedHotItemDay = safeDay;
     bin.lockedHotItemId = getDailyHotItem(safeDay, state).itemId;
   }
-  const existing = bin.items.find((it) => it.source === source && it.itemId === itemId);
+  // Harga lot yang sudah disetor tidak boleh berubah ketika harga panen berikutnya naik.
+  const existing = bin.items.find((it) => it.source === source && it.itemId === itemId && it.basePrice === unitPrice);
   if (existing) {
     existing.quantity += qty;
-    existing.basePrice = Math.round(basePrice);
     existing.label = safeLabel;
   } else {
     bin.items.push({
       source,
       itemId,
       label: safeLabel,
-      basePrice: Math.round(basePrice),
+      basePrice: unitPrice,
       quantity: qty,
     });
   }

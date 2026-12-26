@@ -461,12 +461,12 @@ export function updateTrafficSystem(
     }
 
     v.group.position.x += v.dir * v.currentSpeed * dt;
-    if (Math.abs(v.group.position.x - playerPos.x) < 22) {
+    if (v.wheels.length) {
       for (const w of v.wheels) {
         if (w.userData.spinAxis === 'x') {
           w.rotation.x += (w.userData.spinDir ?? 1) * v.currentSpeed * dt * 2.8;
         } else {
-          w.rotation.z -= v.currentSpeed * dt * 2.8;
+          w.rotation.z -= v.currentSpeed * dt * (w.userData.radiansPerMeter ?? 2.8);
         }
       }
     }

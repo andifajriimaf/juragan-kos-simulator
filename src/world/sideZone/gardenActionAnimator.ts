@@ -34,6 +34,7 @@ export class GardenActionAnimator {
   public readonly state: GardenAnimState = createGardenAnimState();
 
   private readonly pouchGroup = new THREE.Group();
+  private readonly hoeGroup = new THREE.Group();
   private readonly canGroup = new THREE.Group();
   private readonly dirtMeshes: THREE.Mesh[] = [];
   private readonly waterDrops: THREE.Mesh[] = [];
@@ -48,6 +49,11 @@ export class GardenActionAnimator {
 
   constructor() {
     this.group.name = 'left_lot_garden_action_animator';
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(.032,.04,1.05,7),new THREE.MeshStandardMaterial({color:0xb78852,roughness:.92}));
+    handle.position.y=.18;
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(.26,.075,.23),new THREE.MeshStandardMaterial({color:0x657368,roughness:.7}));
+    blade.position.set(0,-.36,.095);
+    this.hoeGroup.add(handle,blade);this.hoeGroup.visible=false;this.group.add(this.hoeGroup);
 
     // 1. Kantong bibit 3D (muncul saat animasi Tanam)
     const pouchMat = new THREE.MeshStandardMaterial({ color: 0xc29563, roughness: 0.9 });
@@ -164,6 +170,7 @@ export class GardenActionAnimator {
 
   private hideAllProps(): void {
     this.pouchGroup.visible = false;
+    this.hoeGroup.visible = false;
     this.canGroup.visible = false;
     for (let i = 0; i < this.dirtMeshes.length; i++) this.dirtMeshes[i].visible = false;
     for (let i = 0; i < this.waterDrops.length; i++) this.waterDrops[i].visible = false;
@@ -227,6 +234,17 @@ export class GardenActionAnimator {
 
     this.hideAllProps();
 
+    if (kind === 'hoe') {
+      this.hoeGroup.visible=true;
+      const swing=Math.sin(t*Math.PI*2);
+      this.hoeGroup.position.set(px+dirX*.64,.75+.14*swing,pz+dirZ*.64);
+      this.hoeGroup.rotation.set(.65+swing*.8,yaw,0);
+      for(let i=0;i<this.dirtMeshes.length;i++){
+        const m=this.dirtMeshes[i],u=Math.max(0,Math.min(1,(t-.25)*1.5)),a=i*2.4;
+        m.visible=t>.25&&t<.9;m.position.set(tx+Math.cos(a)*u*.5,.05+Math.sin(u*Math.PI)*.3,tz+Math.sin(a)*u*.55);m.scale.setScalar(1-u*.6);
+      }
+      return;
+    }
     if (kind === 'plant') {
       // Kantong bibit diayun ke arah bedeng
       this.pouchGroup.visible = true;

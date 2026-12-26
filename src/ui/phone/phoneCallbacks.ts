@@ -69,7 +69,7 @@ import {
 import { supplyPackCost } from '../../game/economy/supplyService.ts';
 import { getWhatsAppThreadKey } from './whatsAppTab.ts';
 import {
-  getEmergencyAdvanceRentOffer,
+  applyEmergencyAdvanceRent,
   getEmergencyDailyRentOffer,
   getEmergencySellOffer,
 } from '../../game/economy/cashRecoveryPlan.ts';
@@ -985,10 +985,10 @@ function phoneThemeCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
         host.toast('Minta bayar di muka sudah dipakai hari ini (maks. 1×/hari).', 'warn');
         return;
       }
-      const offer = getEmergencyAdvanceRentOffer(host.state);
+      const offer = applyEmergencyAdvanceRent(host.state);
       if (!offer) {
         host.toast(
-          `Tidak ada penghuni aktif (jatuh tempo ≤${BILLING_CYCLE_DAYS} hari) yang bisa dimintai bayar di muka.`,
+          `Tidak ada penghuni yang belum menerima uang muka dan jatuh tempo ≤${BILLING_CYCLE_DAYS} hari.`,
           'warn'
         );
         return;
@@ -996,15 +996,10 @@ function phoneThemeCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
       const target = host.state.rooms[offer.roomIndex];
       const tenant = target?.tenant;
       if (!tenant) return;
-      chores.emergencyAdvanceRentUsed = true;
-      host.state.money += offer.advance;
-      host.state.totalEarned += offer.advance;
-      // Jatuh tempo mundur sesuai perkiraan di rencana pemulihan (setengah siklus).
-      tenant.nextBillDay = offer.newBillDay;
       host.adjustTenantSatisfaction(tenant, offer.satisfactionPenalty);
       host.logBankTx(`Minta Bayar di Muka Kamar ${offer.roomId} (${tenant.name})`, offer.advance, 'sewa');
       sfx.playCash();
-      host.toast(`${tenant.name} bayar di muka +${formatRupiah(offer.advance)}, tapi kepuasannya turun!`, 'warn');
+      host.toast(`${tenant.name} bayar di muka +${formatRupiah(offer.advance)}; tagihan berikut dikurangi, kepuasan turun.`, 'warn');
       host.syncAndSave();
     },
     onBuyKosTheme: (themeId) => {

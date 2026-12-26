@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createGltfLoader } from './gltfLoader';
+import { applyGltfTextureBudget, getGltfTextureMaxSize } from './gltfTextureBudget';
 import { AsyncLoadCache } from './asyncLoadCache.ts';
 import type { AnimatedFbxCharacter, QuaterniusCharOptions, RiggedGlbBundle } from './characters/types';
 import { attachContactShadow } from './characters/contactShadow';
@@ -18,10 +19,6 @@ const COZY_FACE_V3_MODELS = new Set([
   './models/npcs/sari.glb',
   './models/smooth/juragan-somad.glb',
 ]);
-
-function characterAssetUrl(url: string): string {
-  return COZY_FACE_V3_MODELS.has(url) ? `${url}?v=face-v3` : url;
-}
 
 function applyCozyOwnerLook(root: THREE.Object3D) {
   // Harvest-Moon-like cozy warmth: subtle, no cheek glow/orange overshoot.
@@ -55,11 +52,29 @@ const COZY_TENANT_MODELS = new Set([
   './models/smooth/gadis-hijab.glb',
 ]);
 
+const COZY_STAFF_MODELS = new Set([
+  './models/smooth/bu-dewi.glb',
+  './models/smooth/laundry-staff.glb',
+  './models/smooth/montir-staff.glb',
+  './models/smooth/ojol-smooth.glb',
+]);
+
+function characterAssetUrl(url: string): string {
+  if (COZY_STAFF_MODELS.has(url)) return `${url}?v=cozy-staff-3`;
+  if (COZY_TENANT_MODELS.has(url)) return `${url}?v=cozy-tenants-2`;
+  if (COZY_FACE_V3_MODELS.has(url)) return `${url}?v=face-v3`;
+  return url;
+}
+
 /** Loads and caches character GLBs (max 2 in flight) and builds animated characters from them. */
 class QuaterniusCharacterManager {
   private readonly glbCache = new AsyncLoadCache<RiggedGlbBundle>(
     async (url) => {
       const gltf = await createGltfLoader().loadAsync(url);
+      // Keep portrait detail (512px minimum on mobile), but avoid oversized character
+      // textures competing with garden assets. Embedded portrait names are not shared.
+      const budget = getGltfTextureMaxSize();
+      if (budget > 0) applyGltfTextureBudget(gltf.scene, Math.max(512, budget));
       applyTextureFallbacks(gltf.scene);
       return { scene: gltf.scene, clips: gltf.animations ?? [] };
     },
@@ -71,8 +86,7 @@ class QuaterniusCharacterManager {
   );
 
   private loadRiggedGlb(modelUrl: string): Promise<RiggedGlbBundle> {
-    const url = COZY_TENANT_MODELS.has(modelUrl) ? `${modelUrl}?v=cozy-tenants-2` : modelUrl;
-    return this.glbCache.get(characterAssetUrl(url));
+    return this.glbCache.get(characterAssetUrl(modelUrl));
   }
 
   public async createAsync(opts: QuaterniusCharOptions): Promise<AnimatedFbxCharacter> {

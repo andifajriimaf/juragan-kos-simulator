@@ -1,9 +1,10 @@
 // State machine murni untuk animasi 3D Kebun Lahan Kiri (Tanam, Siram, & Panen).
 // Nol alokasi di loop update(dt), bebas DOM & Three.js, mudah diuji unit test.
 
-export type GardenActionKind = 'plant' | 'water' | 'harvest';
+export type GardenActionKind = 'hoe' | 'plant' | 'water' | 'harvest';
 
 export const GARDEN_ANIM_DURATIONS: Readonly<Record<GardenActionKind, number>> = {
+  hoe: 1.15,
   plant: 1.25,
   water: 1.35,
   harvest: 1.15,
@@ -109,7 +110,7 @@ export function computeGardenCrouchOffset(kind: GardenActionKind, t: number): nu
   const clamped = Math.max(0, Math.min(1, t));
   const wave = Math.sin(Math.PI * clamped);
   if (wave <= 1e-6) return 0;
-  if (kind === 'plant') return -0.22 * wave;
+  if (kind === 'plant' || kind === 'hoe') return -0.22 * wave;
   if (kind === 'harvest') return -0.15 * wave;
   return -0.07 * wave;
 }

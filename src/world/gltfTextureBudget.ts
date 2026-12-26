@@ -2,9 +2,10 @@
 // map + daun) yang di iPhone memakan ±21 MB VRAM per tekstur. Modul ini mengecilkan gambar
 // sesuai budget perangkat lalu membagikan satu THREE.Texture untuk file gambar yang sama
 // (kulit & daun dipakai bersama semua varian pohon, Pasar, & Kebun/Danau), sehingga tekstur
-// tidak di-upload berulang kali. ImageBitmap asli ditutup supaya memorinya benar-benar lepas.
+// tidak di-upload berulang kali. ImageBitmap tidak ditutup paksa karena dapat dipakai oleh tekstur lain.
 
 import * as THREE from 'three';
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { resolveTextureBudget } from '../game/core/graphicsPreset.ts';
 
 const TEXTURE_SLOTS = [
@@ -24,6 +25,24 @@ type MaterialWithTextures = THREE.Material &
   Partial<Record<TextureSlot, THREE.Texture | null | undefined>>;
 
 const sharedBudgetTextures = new Map<string, THREE.Texture>();
+
+/** Only external image URIs from the actual glTF manifest may be shared between assets.
+ * Embedded images (including faces named "uv0") never share just by name.
+ */
+export function externalGltfTextureSources(gltf: GLTF, modelUrl: string): ReadonlyMap<string, string> {
+  const result = new Map<string, string>();
+  const ambiguous = new Set<string>();
+  if (typeof document === 'undefined') return result;
+  const model = new URL(modelUrl, document.baseURI);
+  for (const image of (gltf.parser.json.images ?? []) as Array<{ name?: string; uri?: string }>) {
+    if (!image.name || !image.uri || /^(data:|blob:)/i.test(image.uri)) continue;
+    const uri = new URL(image.uri, model).href;
+    if (result.has(image.name) && result.get(image.name) !== uri) ambiguous.add(image.name);
+    result.set(image.name, uri);
+  }
+  for (const name of ambiguous) result.delete(name);
+  return result;
+}
 
 /** Hitung dimensi tekstur setelah dibatasi `maxSize` (rasio aspek tetap, maksSize 0 = tetap). */
 export function computeBudgetedTextureSize(
@@ -93,6 +112,9 @@ function drawScaledToCanvas(
 function copyTextureSettings(source: THREE.Texture, target: THREE.Texture): void {
   target.name = source.name;
   target.colorSpace = source.colorSpace;
+  target.premultiplyAlpha = source.premultiplyAlpha;
+  target.unpackAlignment = source.unpackAlignment;
+  target.mapping = source.mapping;
   target.flipY = source.flipY;
   target.wrapS = source.wrapS;
   target.wrapT = source.wrapT;
@@ -110,20 +132,19 @@ function copyTextureSettings(source: THREE.Texture, target: THREE.Texture): void
   target.needsUpdate = true;
 }
 
-function textureCacheKey(texture: THREE.Texture, maxSize: number): string | null {
-  let source = '';
-  const image = texture.image;
-  if (image && typeof image === 'object') {
-    const src = (image as { src?: unknown }).src;
-    if (typeof src === 'string' && src.length > 0) source = src;
-  }
-  if (source.length === 0 && texture.name) source = texture.name;
-  if (source.length === 0) return null;
-  return `${source}|${maxSize}`;
+function textureCacheKey(texture: THREE.Texture, maxSize: number, sources: ReadonlyMap<string, string>): string | null {
+  const source = sources.get(texture.name);
+  if (!source) return null;
+  // The same image may be sampled with different color spaces, transforms or wrapping.
+  return JSON.stringify([source, maxSize, texture.colorSpace, texture.flipY, texture.wrapS,
+    texture.wrapT, texture.magFilter, texture.minFilter, texture.generateMipmaps, texture.anisotropy,
+    texture.channel, texture.offset.toArray(), texture.repeat.toArray(), texture.center.toArray(),
+    texture.rotation, texture.matrixAutoUpdate, texture.matrix.elements, texture.premultiplyAlpha,
+    texture.unpackAlignment, texture.mapping]);
 }
 
-function budgetTexture(texture: THREE.Texture, maxSize: number): THREE.Texture {
-  const key = textureCacheKey(texture, maxSize);
+function budgetTexture(texture: THREE.Texture, maxSize: number, sources: ReadonlyMap<string, string>): THREE.Texture {
+  const key = textureCacheKey(texture, maxSize, sources);
   if (key) {
     const cached = sharedBudgetTextures.get(key);
     if (cached) return cached;
@@ -147,19 +168,16 @@ function budgetTexture(texture: THREE.Texture, maxSize: number): THREE.Texture {
   return result;
 }
 
-function closeImageBitmap(image: unknown): void {
-  if (typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap) image.close();
-}
 
 /**
  * Terapkan anggaran tekstur ke seluruh material di `root` lalu bagikan teksturnya:
- * tekstur besar digambar ulang ke kanvas `maxSize` px & di-cache per nama file gambar,
- * sehingga pemuatan glTF berulang tidak menambah VRAM. Tekstur & ImageBitmap lama
- * dilepas setelah semua material selesai dipindai.
+ * tekstur besar digambar ulang ke kanvas `maxSize` px & di-cache berdasarkan URI eksternal yang terverifikasi,
+ * sehingga pemuatan glTF berulang tidak menambah VRAM. Wrapper tekstur yang diganti dilepas setelah semua material selesai dipindai.
  */
 export function applyGltfTextureBudget(
   root: THREE.Object3D,
-  maxSize = getGltfTextureMaxSize()
+  maxSize = getGltfTextureMaxSize(),
+  sources: ReadonlyMap<string, string> = new Map()
 ): void {
   const seenMaterials = new Set<THREE.Material>();
   const converted = new Map<THREE.Texture, THREE.Texture>();
@@ -181,7 +199,7 @@ export function applyGltfTextureBudget(
         if (!texture) continue;
         let next = converted.get(texture);
         if (next === undefined) {
-          next = budgetTexture(texture, maxSize);
+          next = budgetTexture(texture, maxSize, sources);
           converted.set(texture, next);
         }
         if (next !== texture) {
@@ -192,13 +210,11 @@ export function applyGltfTextureBudget(
     }
   });
 
-  const closedImages = new Set<unknown>();
+  // A GLTF image can back multiple Texture wrappers, even across assets via the loader
+  // cache. Calling ImageBitmap.close() here invalidates those still-live textures and can
+  // cause black faces after a context restore. Release only replaced, non-shared GPU wrappers;
+  // the browser owns the bitmap lifetime until every reference disappears.
   for (const old of replaced) {
-    const image = old.image;
-    old.dispose();
-    if (!closedImages.has(image)) {
-      closedImages.add(image);
-      closeImageBitmap(image);
-    }
+    if (!old.userData.shared) old.dispose();
   }
 }

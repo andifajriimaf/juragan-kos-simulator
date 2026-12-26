@@ -1,4 +1,4 @@
-import type { AudioCore } from './core.ts';
+import type { AudioBackgroundSource, AudioCore } from './core.ts';
 import type { AmbienceZone } from './ambience.ts';
 
 /** Read-only view of the world state the music follows. */
@@ -194,9 +194,8 @@ export class BgmPlayer {
   private nextBgmTime = 0;
   private bgmStep = 0;
   private lastPhase: BgmPhase | null = null;
-  private bgmPausedByVisibility = false;
-  private bgmPausedByMenu = false;
-  private bgmWasRunningBeforePause = false;
+  // Playback intent survives independent menu and background blockers.
+  private bgmRequested = false;
 
   private readonly core: AudioCore;
   private readonly mood: BgmMood;
@@ -290,11 +289,18 @@ export class BgmPlayer {
   }
 
   start() {
-    if (this.bgmTimer !== null) return;
+    this.bgmRequested = true;
+    this.startScheduler();
+  }
+
+  private startScheduler(): void {
+    if (!this.bgmRequested || this.core.playbackBlocked ||
+        this.bgmTimer !== null || typeof window === 'undefined') return;
     // Lookahead scheduler (25ms tick scheduling 160ms ahead on AudioContext clock — zero rhythm drift under heavy frames!)
     this.nextBgmTime = 0;
     this.bgmTimer = window.setInterval(() => {
-      if (this.core.settings.muted || this.core.settings.bgm <= 0.01 || !this.core.ctx || this.core.ctx.state !== 'running') {
+      if (this.core.playbackBlocked || this.core.settings.muted || this.core.settings.bgm <= 0.01 ||
+          !this.core.ctx || this.core.ctx.state !== 'running') {
         this.nextBgmTime = 0;
         return;
       }
@@ -411,69 +417,47 @@ export class BgmPlayer {
     }, 25);
   }
 
-  /** Hentikan sementara BGM & AudioContext saat menu Pause dibuka, lalu lanjutkan saat ditutup. */
+  private stopScheduler(): void {
+    if (this.bgmTimer !== null) {
+      window.clearInterval(this.bgmTimer);
+      this.bgmTimer = null;
+    }
+    this.nextBgmTime = 0;
+  }
+
+  private syncPlaybackState(): void {
+    if (this.core.playbackBlocked) {
+      this.stopScheduler();
+      this.core.suspendIfNeeded();
+    } else {
+      this.core.resumeIfNeeded();
+      this.startScheduler();
+    }
+  }
+
+  /** Pause menu is independent of browser/native background. */
   setGamePaused(paused: boolean) {
-    if (paused === this.bgmPausedByMenu) return;
-    this.bgmPausedByMenu = paused;
     this.core.gamePaused = paused;
-    if (paused) {
-      if (this.bgmTimer !== null) {
-        window.clearInterval(this.bgmTimer);
-        this.bgmTimer = null;
-        this.bgmWasRunningBeforePause = true;
-      }
-      this.nextBgmTime = 0;
-      if (this.core.ctx && this.core.ctx.state === 'running') {
-        this.core.ctx.suspend().catch(() => {});
-      }
-    } else if (!this.bgmPausedByVisibility) {
-      if (this.core.ctx && this.core.ctx.state === 'suspended') {
-        this.core.ctx.resume().catch(() => {});
-      }
-      if (this.bgmWasRunningBeforePause) {
-        this.bgmWasRunningBeforePause = false;
-        this.start();
-      }
-    }
+    this.syncPlaybackState();
   }
 
-  /** Hentikan sementara scheduler BGM 25ms & suspend AudioContext saat tab/aplikasi masuk background (hemat baterai HP). */
-  pauseForBackground() {
-    if (this.bgmTimer !== null) {
-      window.clearInterval(this.bgmTimer);
-      this.bgmTimer = null;
-      this.bgmPausedByVisibility = true;
-    }
-    this.nextBgmTime = 0;
-    if (this.core.ctx && this.core.ctx.state === 'running') {
-      this.core.ctx.suspend().catch(() => {});
-    }
+  /** Stop scheduling while the tab/app is in background to save battery. */
+  pauseForBackground(source: AudioBackgroundSource = 'native') {
+    this.core.setBackgrounded(true, source);
+    this.syncPlaybackState();
   }
 
-  /** Lanjutkan AudioContext & scheduler BGM saat pemain kembali ke tab/aplikasi. */
-  resumeFromBackground() {
-    if (this.bgmPausedByMenu) {
-      this.bgmPausedByVisibility = false;
-      return;
-    }
-    if (this.core.ctx && this.core.ctx.state === 'suspended') {
-      this.core.ctx.resume().catch(() => {});
-    }
-    if (this.bgmPausedByVisibility) {
-      this.bgmPausedByVisibility = false;
-      this.start();
-    }
+  /** Resume only if the game has no remaining pause or visibility blocker. */
+  resumeFromBackground(source: AudioBackgroundSource = 'native') {
+    this.core.setBackgrounded(false, source);
+    this.syncPlaybackState();
   }
 
-  /** Stop the scheduler and reset its position when the page is closed. */
+  /** Stop the scheduler and forget playback intent when the page is closed. */
   dispose() {
-    if (this.bgmTimer !== null) {
-      window.clearInterval(this.bgmTimer);
-      this.bgmTimer = null;
-    }
-    this.bgmPausedByVisibility = false;
+    this.bgmRequested = false;
+    this.stopScheduler();
     this.lastPhase = null;
-    this.nextBgmTime = 0;
     this.bgmStep = 0;
   }
 }

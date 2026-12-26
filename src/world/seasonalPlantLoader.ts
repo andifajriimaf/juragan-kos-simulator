@@ -1,6 +1,6 @@
 ﻿import * as THREE from 'three';
 import { createGltfLoader } from './gltfLoader';
-import { applyGltfTextureBudget } from './gltfTextureBudget';
+import { applyGltfTextureBudget, externalGltfTextureSources } from './gltfTextureBudget';
 import { addPropContactShadow } from './buildingContactShadows';
 import {
   getNaturePackEntry,
@@ -71,7 +71,7 @@ async function loadTemplate(id: string, loader: ReturnType<typeof createGltfLoad
   const cached = templateCache.get(id);
   if (cached) return cached;
   const p = loader.loadAsync(naturePackUrl(id)).then((gltf) => {
-    applyGltfTextureBudget(gltf.scene);
+    applyGltfTextureBudget(gltf.scene, undefined, externalGltfTextureSources(gltf, naturePackUrl(id)));
     markTemplateResourcesShared(gltf.scene);
     return gltf.scene;
   });

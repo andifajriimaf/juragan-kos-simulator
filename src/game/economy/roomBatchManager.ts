@@ -4,6 +4,7 @@
 import type { FurnitureType, GameState, RoomState } from '../../types.ts';
 import { FURNITURE_CATALOG, roomHasBed } from '../../data/data.ts';
 import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
+import { roomLampNeedsRepair } from '../core/roomLampState.ts';
 import { ALL_FURNITURE_TYPES } from '../core/furniture.ts';
 import { getRoomBlock } from './roomRent.ts';
 
@@ -134,7 +135,8 @@ export function buildRoomBatchOverview(state: GameState): RoomBatchOverview {
     if (roomNeedsBed) needsBed += 1;
     if (tenant?.rentStatus === 'due') due += 1;
     if (tenant?.rentStatus === 'late') late += 1;
-    if (room.lampBroken) brokenLamps += 1;
+    const lampBroken = roomLampNeedsRepair(room);
+    if (lampBroken) brokenLamps += 1;
     damagedFurniture += cond.damaged;
     nearBrokenFurniture += cond.nearBroken;
 
@@ -148,7 +150,7 @@ export function buildRoomBatchOverview(state: GameState): RoomBatchOverview {
       rentStatus: tenant ? tenant.rentStatus : null,
       readyToRent,
       needsBed: roomNeedsBed,
-      lampBroken: Boolean(room.lampBroken),
+      lampBroken,
       damagedFurniture: cond.damaged,
       nearBrokenFurniture: cond.nearBroken,
     });

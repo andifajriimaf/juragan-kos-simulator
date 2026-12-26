@@ -50,6 +50,7 @@ export function sanitizeAudioSettings(
 export type FootstepSurface = 'tile' | 'road' | 'grass';
 
 export type AudioBus = 'sfx' | 'bgm' | 'ambience';
+export type AudioBackgroundSource = 'native' | 'document';
 
 /** Web Audio graph (master, limiter, warm BGM/SFX reverb sends, ambience bus), persisted settings, and synth primitives. */
 export class AudioCore {
@@ -69,7 +70,9 @@ export class AudioCore {
   private resumeBound = false;
   private needsTouchResume = false;
   private resumeAbort: AbortController | null = null;
-  private backgrounded = false;
+  private nativeBackgrounded = false;
+  private documentBackgrounded = false;
+  private suspendingContext: AudioContext | null = null;
   public gamePaused = false;
 
   public settings: AudioSettings = { ...DEFAULT_AUDIO_SETTINGS };
@@ -103,8 +106,15 @@ export class AudioCore {
     this.masterGain.gain.setTargetAtTime(target, now, 0.035);
   }
 
+  /** Explicit native background, hidden document and game pause are independent blockers. */
+  get playbackBlocked(): boolean {
+    return this.gamePaused || this.nativeBackgrounded || this.documentBackgrounded ||
+      (typeof document !== 'undefined' && (document.hidden || document.visibilityState === 'hidden'));
+  }
+
   ensure(): AudioContext | null {
-    if (typeof window === 'undefined') return null;
+    // Do not queue SFX on a suspended clock or allocate an audio graph while blocked.
+    if (typeof window === 'undefined' || this.playbackBlocked) return null;
     if (!this.ctx) {
       const AC =
         window.AudioContext ||
@@ -210,10 +220,8 @@ export class AudioCore {
       this.ambienceBus = ambBus;
       this.fxNodes = fxNodes;
     }
-    if (!this.backgrounded && !this.gamePaused && this.ctx && this.ctx.state !== 'running') {
-      this.ctx.resume().catch(() => {});
-    }
-    this.bindAutoResume();
+    this.resumeIfNeeded();
+    if (this.ctx) this.bindAutoResume();
     return this.ctx;
   }
 
@@ -222,17 +230,37 @@ export class AudioCore {
    * boleh dihidupkan lagi walau ada SFX/timer yang memanggil `ensure()` — kalau tidak,
    * bunyi nyasar tetap terdengar padahal pemain sedang keluar dari game.
    */
-  setBackgrounded(backgrounded: boolean): void {
-    this.backgrounded = backgrounded;
+  setBackgrounded(backgrounded: boolean, source: AudioBackgroundSource = 'native'): void {
+    if (source === 'document') this.documentBackgrounded = backgrounded;
+    else this.nativeBackgrounded = backgrounded;
   }
 
-  /** Resume AudioContext when mobile OS/browser suspends or interrupts it (e.g. background/call). */
+  /** Resume AudioContext only when no lifecycle blocker remains. */
   resumeIfNeeded(): void {
-    if (!this.ctx || this.gamePaused || this.backgrounded) return;
-    const state = this.ctx.state as string;
+    const ctx = this.ctx;
+    if (!ctx || this.playbackBlocked || this.suspendingContext === ctx) return;
+    const state = ctx.state as string;
     if (state === 'suspended' || state === 'interrupted') {
-      this.ctx.resume().catch(() => {});
+      ctx.resume().then(() => {
+        // An OS pause may arrive before the asynchronous resume completes.
+        if (this.ctx === ctx && this.playbackBlocked) this.suspendIfNeeded();
+      }, () => {});
     }
+  }
+
+  /** Suspend once; reconcile if foreground arrives before the promise resolves. */
+  suspendIfNeeded(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.playbackBlocked || this.suspendingContext === ctx) return;
+    if (ctx.state !== 'running' && (ctx.state as string) !== 'interrupted') return;
+    this.suspendingContext = ctx;
+    const clearPending = () => {
+      if (this.suspendingContext === ctx) this.suspendingContext = null;
+    };
+    ctx.suspend().then(() => {
+      clearPending();
+      if (this.ctx === ctx && !this.playbackBlocked) this.resumeIfNeeded();
+    }, clearPending);
   }
 
   /** Auto-resume listeners for mobile lifecycle (visibilitychange, pageshow, focus, & first touch back). */
@@ -247,22 +275,15 @@ export class AudioCore {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') {
         this.needsTouchResume = true;
-        this.backgrounded = true;
+        this.suspendIfNeeded();
       } else if (document.visibilityState === 'visible') {
-        this.backgrounded = false;
         this.resumeIfNeeded();
       }
     }, opts);
 
-    window.addEventListener('pageshow', () => {
-      this.backgrounded = false;
-      this.resumeIfNeeded();
-    }, opts);
-
-    window.addEventListener('focus', () => {
-      this.backgrounded = false;
-      this.resumeIfNeeded();
-    }, opts);
+    // Browser visibility/focus does not clear the native lifecycle flag.
+    window.addEventListener('pageshow', () => this.resumeIfNeeded(), opts);
+    window.addEventListener('focus', () => this.resumeIfNeeded(), opts);
 
     const onFirstTouchBack = () => {
       if (!this.ctx) return;
@@ -504,8 +525,11 @@ export class AudioCore {
     this.resumeAbort = null;
     this.resumeBound = false;
     this.needsTouchResume = false;
-    this.backgrounded = false;
+    this.nativeBackgrounded = false;
+    this.documentBackgrounded = false;
     this.gamePaused = false;
+    this.suspendingContext = null;
+    this.bgmDucked = false;
     if (this.zoneCrossfadeTimer !== null) {
       clearTimeout(this.zoneCrossfadeTimer);
       this.zoneCrossfadeTimer = null;

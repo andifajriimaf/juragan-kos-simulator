@@ -118,7 +118,11 @@ export function performAdjacentLotInteraction(host: LotAndBannerHost): void {
               onSelect: () => {
                 host.closeDialogueAndResume();
                 const live = host.currentState();
-                if (live.upgrades.lahan_baru || live.money < upg.price) return;
+                if (live.upgrades.lahan_baru) return;
+                if (!canOpenBlockB(live) || live.money < upg.price) {
+                  host.toast('Syarat pembangunan atau saldo berubah. Cek lagi sebelum membeli lahan.', 'warn');
+                  return;
+                }
                 live.money -= upg.price;
                 live.upgrades.lahan_baru = true;
                 host.clampRating(upg.ratingBonus);

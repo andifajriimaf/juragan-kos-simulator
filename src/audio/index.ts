@@ -1,4 +1,4 @@
-import { AudioCore, type AudioSettings, type FootstepSurface } from './core.ts';
+import { AudioCore, type AudioBackgroundSource, type AudioSettings, type FootstepSurface } from './core.ts';
 import { AmbiencePlayer, type AmbienceZone } from './ambience.ts';
 import { BgmPlayer } from './bgm.ts';
 import { SoundEffects, type NotificationSfxLevel } from './effects.ts';
@@ -206,14 +206,12 @@ class SoundEngine {
     this.bgm.setGamePaused(paused);
   }
 
-  public pauseForBackground() {
-    this.core.setBackgrounded(true);
-    this.bgm.pauseForBackground();
+  public pauseForBackground(source: AudioBackgroundSource = 'native') {
+    this.bgm.pauseForBackground(source);
   }
 
-  public resumeFromBackground() {
-    this.core.setBackgrounded(false);
-    this.bgm.resumeFromBackground();
+  public resumeFromBackground(source: AudioBackgroundSource = 'native') {
+    this.bgm.resumeFromBackground(source);
   }
 
   /** Bersihkan timer & AudioContext saat halaman benar-benar ditutup. */

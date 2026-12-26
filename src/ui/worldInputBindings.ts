@@ -1,5 +1,5 @@
 // Binding klik dunia 3D, tombol sentuh (interact/tanam), dan pintasan keyboard.
-// Dipindah dari `main.ts`; guard, teks toast, dan urutan cek tidak diubah.
+// Interaksi dunia diblokir ketika overlay atau panduan mengambil alih input.
 
 import * as THREE from 'three';
 import type { InteractableInfo } from '../types.ts';
@@ -47,18 +47,22 @@ export interface WorldInputBindingsHost {
   cancelCarryingPlant(): void;
 }
 
+function isWorldInteractionBlocked(host: WorldInputBindingsHost): boolean {
+  return !host.started || host.modalOpen || host.dialogueVisible ||
+    host.pakRtIntroLocked || host.hudTourActive || host.photoModeActive ||
+    host.phoneVisible || !host.elPauseOverlay.classList.contains('hidden');
+}
+
+function isEditingText(target: EventTarget | null): boolean {
+  const element = target as HTMLElement | null;
+  return !!element && (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA' ||
+    element.tagName === 'SELECT' || element.isContentEditable);
+}
+
 export function bindWorldClick(host: WorldInputBindingsHost): void {
   // Click / Tap on 3D world: interact directly or walk to clicked ground point!
   host.canvasEl.addEventListener('click', (e) => {
-    if (
-      !host.started ||
-      host.modalOpen ||
-      host.pakRtIntroLocked ||
-      host.photoModeActive ||
-      host.wasDragging
-    ) {
-      return;
-    }
+    if (isWorldInteractionBlocked(host) || host.wasDragging) return;
 
     if (host.isCameraModeIsometric) {
       const rect = host.canvasEl.getBoundingClientRect();
@@ -131,22 +135,22 @@ export function bindWorldClick(host: WorldInputBindingsHost): void {
     if (host.currentTarget) {
       host.performInteraction(host.currentTarget);
     }
-  });
+  }, { signal: host.uiAbortSignal });
 }
 
 export function bindTouchButtons(host: WorldInputBindingsHost): void {
   // Touch interact button
   host.elTouchInteract.addEventListener('click', () => {
-    if (host.currentTarget && !host.modalOpen) {
+    if (host.currentTarget && !isWorldInteractionBlocked(host)) {
       host.performInteraction(host.currentTarget);
     }
-  });
+  }, { signal: host.uiAbortSignal });
   host.btnPlaceCarriedPlant.addEventListener('click', () => {
-    host.placeCarriedPlant();
-  });
+    if (!isWorldInteractionBlocked(host)) host.placeCarriedPlant();
+  }, { signal: host.uiAbortSignal });
   host.btnCancelCarriedPlant.addEventListener('click', () => {
-    host.cancelCarryingPlant();
-  });
+    if (!isWorldInteractionBlocked(host)) host.cancelCarryingPlant();
+  }, { signal: host.uiAbortSignal });
 }
 
 export function bindKeyboardShortcuts(host: WorldInputBindingsHost): void {
@@ -154,7 +158,8 @@ export function bindKeyboardShortcuts(host: WorldInputBindingsHost): void {
   window.addEventListener(
     'keydown',
     (e) => {
-      if (!host.started || host.pakRtIntroLocked) return;
+      if (!host.started || host.pakRtIntroLocked || e.repeat || e.isComposing) return;
+      if (e.code !== 'Escape' && isEditingText(e.target)) return;
       // Panduan Awal: HUD hanya disorot, semua shortcut HUD ditahan sampai tur selesai.
       if (host.hudTourActive) return;
       if (host.photoModeActive) {
@@ -193,13 +198,13 @@ export function bindKeyboardShortcuts(host: WorldInputBindingsHost): void {
         else host.openRoomsModal();
         return;
       }
-      if (e.code === 'KeyV' && !host.modalOpen) {
+      if (e.code === 'KeyV' && !isWorldInteractionBlocked(host)) {
         sfx.playClick();
         const mode = host.toggleCameraMode();
         host.toast(mode === 'isometric' ? 'Kamera: Diorama Isometrik' : 'Kamera: Third-Person Dekat');
         return;
       }
-      if ((e.code === 'KeyE' || e.code === 'KeyF') && !host.modalOpen && host.currentTarget) {
+      if ((e.code === 'KeyE' || e.code === 'KeyF') && !isWorldInteractionBlocked(host) && host.currentTarget) {
         host.performInteraction(host.currentTarget);
       }
     },

@@ -443,12 +443,12 @@ export function createDetailedParcelMesh(
   return pg;
 }
 
-/**
- * Realistic 8-panel scalloped nylon umbrella with ripstop weave + stitched seams,
- * metallic ribs & runner collar, brass ferrule ring, and wood-grain curved J-hook handle.
- * Keeps exact pole coordinate `(0.24, 1.56, 0.14)` so NPC/player hand grips stay 100% aligned.
- */
+/** Standalone umbrella retains its original scene coordinates. */
 export function createDetailedUmbrellaMesh(canopyHex: number, _mat: MatFactory): THREE.Group {
+  return buildUmbrella(canopyHex).group;
+}
+
+function buildUmbrella(canopyHex: number) {
   const g = new THREE.Group();
   const cx = 0.24;
   const cy = 1.56;
@@ -522,23 +522,28 @@ export function createDetailedUmbrellaMesh(canopyHex: number, _mat: MatFactory):
     side: THREE.DoubleSide,
   });
   const dome = new THREE.Mesh(canopyGeo, canopyMat);
-  dome.position.set(cx, cy, cz);
+  // Keep the crown fixed to the shaft while the fabric and ribs unfold together.
+  const crown = new THREE.Group();
+  const crownHeight = 0.62 * 0.82;
+  crown.position.set(cx, cy + crownHeight, cz);
+  g.add(crown);
+  dome.position.y = -crownHeight;
   dome.scale.set(1, 0.82, 1);
   dome.castShadow = true;
-  g.add(dome);
+  crown.add(dome);
 
   // 8 inner metallic support ribs + end beads
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
     const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.44, 6), ribMat);
-    rib.position.set(cx + Math.cos(a) * 0.21, cy + 0.34, cz + Math.sin(a) * 0.21);
+    rib.position.set(Math.cos(a) * 0.21, 0.34 - crownHeight, Math.sin(a) * 0.21);
     rib.rotation.y = -a;
     rib.rotation.z = Math.PI / 2 - 0.42;
-    g.add(rib);
+    crown.add(rib);
 
     const tipBead = new THREE.Mesh(new THREE.SphereGeometry(0.01, 6, 6), poleMat);
-    tipBead.position.set(cx + Math.cos(a) * 0.625, cy + 0.068, cz + Math.sin(a) * 0.625);
-    g.add(tipBead);
+    tipBead.position.set(Math.cos(a) * 0.625, 0.068 - crownHeight, Math.sin(a) * 0.625);
+    crown.add(tipBead);
   }
 
   // Top ferrule cap & finial spike
@@ -551,25 +556,24 @@ export function createDetailedUmbrellaMesh(canopyHex: number, _mat: MatFactory):
 
   g.userData.canopyMat = canopyMat;
   g.visible = false;
-  return g;
+  return { group: g, canopyMat, crown, gripShaft };
 }
 
-/**
- * Palm-centered wrapper of the realistic 8-panel umbrella (pivot `(0, 0, 0)` sits right inside the
- * hand bone so tilting never pulls the shaft out of the palm). Used by `riggedNpc.ts` for all 17 characters.
- */
-export function createPalmUmbrellaMesh(
-  canopyHex: number
-): { group: THREE.Group; canopyMat: THREE.MeshStandardMaterial } {
+/** Pivot at the actual wooden grip so tilting the pole never pulls it out of the hand. */
+export function createPalmUmbrellaMesh(canopyHex: number) {
   const holder = new THREE.Group();
-  const detailed = createDetailedUmbrellaMesh(canopyHex, (c, r = 0.65) =>
-    new THREE.MeshStandardMaterial({ color: c, roughness: r })
-  );
-  detailed.visible = true;
-  detailed.position.set(-0.24, -0.96, -0.14);
-  holder.add(detailed);
-  const canopyMat = detailed.userData.canopyMat as THREE.MeshStandardMaterial;
-  return { group: holder, canopyMat };
+  const { group, canopyMat, crown, gripShaft } = buildUmbrella(canopyHex);
+  group.visible = true;
+  group.position.copy(gripShaft.position).negate();
+  holder.add(group);
+  const setLift = (lift: number) => {
+    // Raise the folded umbrella beside the head before tilting it inwards.
+    const open = THREE.MathUtils.smoothstep(lift, 0.72, 0.98);
+    const radius = 0.08 + 0.92 * open;
+    crown.scale.set(radius, 1.55 - 0.55 * open, radius);
+    holder.rotation.set(-0.185 * open, 0, 0.15 - 0.215 * open);
+  };
+  return { group: holder, canopyMat, setLift };
 }
 
 /**

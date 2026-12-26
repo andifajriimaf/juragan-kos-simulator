@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { addPropContactShadow } from './buildingContactShadows';
 import { createGltfLoader } from './gltfLoader';
-import { applyGltfTextureBudget } from './gltfTextureBudget';
+import { applyGltfTextureBudget, externalGltfTextureSources } from './gltfTextureBudget';
 
 /** Pohon biasa kosan (dipilih bergiliran 1→2→3 seperti mount pohon kos). */
 export const COMMON_TREE_MODEL_URLS = [
@@ -72,7 +72,7 @@ async function loadTemplateOrNull(
 ): Promise<THREE.Group | null> {
   try {
     const gltf = await loader.loadAsync(url);
-    applyGltfTextureBudget(gltf.scene);
+    applyGltfTextureBudget(gltf.scene, undefined, externalGltfTextureSources(gltf, url));
     markTemplateGeometryShared(gltf.scene);
     return normalize ? normalizeCommonTreeTemplate(gltf.scene) : gltf.scene;
   } catch {

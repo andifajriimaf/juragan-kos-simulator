@@ -16,6 +16,7 @@ import {
   getStairwayUpWaypoints,
 } from './tenantWaypoints';
 import { FLOOR2_Y, type RoomVisuals } from './KosWorld';
+import { canRequestTenantVisual, startTenantVisualRequest, isTenantVisualRequestCurrent, failTenantVisualRequest, clearTenantVisualSlot, clearTenantBadge, syncTenantBadgeSprite } from './tenantVisualState';
 import { isRoomLeakActive } from './roomDamageFx';
 import { applyRoomStatusIndicator, resolveRoomStatusVisual } from './roomStatusIndicator';
 
@@ -159,13 +160,11 @@ export function syncRoomShellState(
     if (wantedId && !host.isGameStarted()) {
       return { hasBrokenItem, hasRepairComplaint };
     }
-    if (rv.tenantRig) {
-      host.removeInteractable(rv.tenantRig.group);
-      rv.tenantRig.group.parent?.remove(rv.tenantRig.group);
-      disposeSprite(rv.tenantBadge);
-      rv.tenantRig = null;
-      rv.tenantBadge = null;
+    if (wantedId && !canRequestTenantVisual(rv, wantedId, performance.now())) {
+      return { hasBrokenItem, hasRepairComplaint };
     }
+    clearTenantVisualSlot(rv, obj => host.removeInteractable(obj), disposeSprite);
+    host.tenantPlacementKeys[idx] = null;
     host.tenantIds[idx] = wantedId;
     if (!rState.tenant) {
       host.tenantGlbByRoom[idx] = null;
@@ -185,6 +184,7 @@ export function syncRoomShellState(
       const heightRatio = 30 + ((t.name.charCodeAt(0) * 13) % 55);
       const customGlb = pickUniqueTenantGlbForRoom(state.rooms, idx);
       host.tenantGlbByRoom[idx] = customGlb;
+      const request = startTenantVisualRequest(rv);
       quaterniusChars
         .createAsync({
           gender: female ? 'female' : 'male',
@@ -200,7 +200,10 @@ export function syncRoomShellState(
           customGlbHeight: customGlb.height,
         })
         .then((rig) => {
-          if (host.tenantIds[idx] !== wantedId) return;
+          if (!host.isGameStarted() || host.tenantIds[idx] !== wantedId || !isTenantVisualRequestCurrent(rv, request)) {
+            rig.dispose?.();
+            return;
+          }
           rig.group.position.set(rv.centerX - 0.15, rv.baseY + 0.16, -5.05);
           tagInteractable(rig.group, {
             id: `tenant_${idx}`,
@@ -229,7 +232,13 @@ export function syncRoomShellState(
           host.interactables.push(rig.group);
           rv.tenantRig = rig;
         })
-        .catch((err) => host.logAssetError('Gagal memuat anak kos:', err));
+        .catch((err) => {
+          if (!host.isGameStarted() || host.tenantIds[idx] !== wantedId ||
+              !failTenantVisualRequest(rv, request, t.id, performance.now())) return;
+          host.tenantIds[idx] = null;
+          host.tenantGlbByRoom[idx] = null;
+          host.logAssetError('Gagal memuat anak kos:', err);
+        });
     }
   }
   return { hasBrokenItem, hasRepairComplaint };
@@ -255,13 +264,9 @@ export function syncTenantPlacementState(
     // needs refreshing (movement itself is driven per-frame by updateRoamWalking).
     const placementKey = `${act}|${rState.invitedIn ? 1 : 0}|${rState.doorOpen ? 1 : 0}|${rState.floor}|${rState.block}`;
     if (rv.tenantRoam && host.tenantPlacementKeys[idx] === placementKey) {
-      syncTenantBadgeFor(host, state, rState, rv, act, hasBrokenItem, hasRepairComplaint);
+      if (act === 'out') clearTenantBadge(rv, disposeSprite);
+      else syncTenantBadgeFor(host, state, rState, rv, act, hasBrokenItem, hasRepairComplaint);
       return;
-    }
-    if (rv.tenantBadge) {
-      rv.tenantRig.group.remove(rv.tenantBadge);
-      disposeSprite(rv.tenantBadge);
-      rv.tenantBadge = null;
     }
     host.tenantPlacementKeys[idx] = placementKey;
 
@@ -363,10 +368,12 @@ export function syncTenantPlacementState(
       }
     }
     if (act === 'out' && !walkingBackToRoom) {
+      clearTenantBadge(rv, disposeSprite);
       rv.tenantRig.group.visible = false;
       rv.tenantRig.setSitting(false);
       rv.tenantRig.setWalking(false);
     } else if (walkingBackToRoom) {
+      clearTenantBadge(rv, disposeSprite);
       // Let tenant visibly walk back into their own room instead of popping/vanishing in the yard!
       if (rv.tenantRig.group.parent !== host.scene) host.scene.add(rv.tenantRig.group);
       rv.tenantRig.group.visible = true;
@@ -435,7 +442,8 @@ function syncTenantBadgeFor(
       (tenant.storyArcStep ?? 0) < 3 &&
       state.day >= (tenant.lastArcTriggerDay ?? 0) + 1
   );
-  let badge: THREE.Sprite | null = null;
+  let badgeText: string | null = null;
+  let badgeBg = '';
   const isSleepingInBed =
     act === 'sleeping' &&
     !rv.tenantRoam &&
@@ -445,38 +453,34 @@ function syncTenantBadgeFor(
         Math.abs(rv.tenantRig.group.rotation.x) > 0.5
     );
   if (isSleepingInBed) {
-    badge = makeBadgeSprite('Zzz', '#4f46e5');
+    badgeText = 'Zzz'; badgeBg = '#4f46e5';
   } else if (act === 'sleeping') {
     // Sedang jalan pulang ke kamar untuk tidur — jangan tampilkan badge Zzz di luar kamar!
-    badge = null;
+    badgeText = null;
   } else if (hasReadyArc) {
-    badge = makeBadgeSprite('★!', '#eab308');
+    badgeText = '★!'; badgeBg = '#eab308';
   } else if (tenant.rentStatus === 'late') {
-    badge = makeBadgeSprite('!', '#dc2626');
+    badgeText = '!'; badgeBg = '#dc2626';
   } else if (hasBrokenItem || hasRepairComplaint) {
-    badge = makeBadgeSprite('🔧', '#ea580c');
+    badgeText = '🔧'; badgeBg = '#ea580c';
   } else if (tenant.complaint && !tenant.complaint.resolved) {
-    badge = makeBadgeSprite('💬', '#0284c7');
+    badgeText = '💬'; badgeBg = '#0284c7';
   } else if (tenant.rentStatus === 'due') {
-    badge = makeBadgeSprite('Rp', '#16a34a');
+    badgeText = 'Rp'; badgeBg = '#16a34a';
   } else if (act === 'garden_bench') {
-    badge = makeBadgeSprite('☕', '#0d9488');
+    badgeText = '☕'; badgeBg = '#0d9488';
   } else if (act === 'waiting_ojol') {
-    badge = makeBadgeSprite('🍱', '#f97316');
+    badgeText = '🍱'; badgeBg = '#f97316';
   } else if (act === 'shopping_kios') {
-    badge = makeBadgeSprite('🛍', '#ea580c');
+    badgeText = '🛍'; badgeBg = '#ea580c';
   } else if (act === 'chatting_yard') {
-    badge = makeBadgeSprite('💬', '#059669');
+    badgeText = '💬'; badgeBg = '#059669';
   } else if ((tenant.satisfaction ?? 74) >= 88) {
-    badge = makeBadgeSprite('😊', '#16a34a');
+    badgeText = '😊'; badgeBg = '#16a34a';
   } else if ((tenant.satisfaction ?? 74) <= 45) {
-    badge = makeBadgeSprite('😟', '#d97706');
+    badgeText = '😟'; badgeBg = '#d97706';
   }
-  if (badge) {
-    badge.position.set(0, act === 'sleeping' ? 0.65 : 2.25, act === 'sleeping' ? 0.65 : 0);
-    rv.tenantRig?.group.add(badge);
-    rv.tenantBadge = badge;
-  }
+  syncTenantBadgeSprite(rv, badgeText, badgeBg, act === 'sleeping', makeBadgeSprite, disposeSprite);
 }
 
 function syncTenantPhonePropFor(host: RoomTenantSyncHost, rv: RoomVisuals, chillingOnBed: boolean): void {

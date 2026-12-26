@@ -75,9 +75,7 @@ export function updateTenantActivities(
     const shopChance = routine ? routine.shopChance : 0.18;
     const benchChance = routine ? routine.benchChance : 0.36;
     const chatChance = routine ? routine.chatChance : 0.54;
-    const outWindowOpen = routine
-      ? !isEveningPeak && h >= departHour && h < returnHour
-      : h >= departHour && h < returnHour;
+    const outWindowOpen = h >= departHour && h < returnHour;
 
     let next: TenantActivity = prev;
     if (h >= sleepHour || (h < wakeHour && !isJustMovedIn)) {
@@ -133,9 +131,10 @@ export function updateTenantActivities(
 
     if (next !== prev) {
       t.activity = next;
-      if (next === 'sleeping') {
-        room.doorOpen = false;
-      }
+      changed = true;
+    }
+    if (next === 'sleeping' && room.doorOpen) {
+      room.doorOpen = false;
       changed = true;
     }
   });
