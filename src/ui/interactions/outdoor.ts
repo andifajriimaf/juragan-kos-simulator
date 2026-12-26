@@ -90,8 +90,10 @@ export function performBenchInteraction(host: OutdoorHost, target: InteractableI
 /** Lift Lantai 1 ⇄ Lantai 2 (butuh Lantai 2 & Blok B terbuka). */
 export function performElevatorInteraction(host: OutdoorHost, target: InteractableInfo): void {
   const st = host.currentState();
-  if (!st.upgrades.lantai_2 || !st.upgrades.lahan_baru) return;
-  const goingUp = target.id === 'elevator_f1' || host.playerXZ().y < 1.8;
+  if (!st.upgrades.lantai_2 || !st.upgrades.lahan_baru || !st.upgrades.lift) return;
+  const onFloor2 = host.playerXZ().y > 1.8;
+  if (target.id !== (onFloor2 ? 'elevator_f2' : 'elevator_f1')) return;
+  const goingUp = !onFloor2;
   sfx.playCash();
   host.setPlayerSitting(false);
   if (goingUp) {

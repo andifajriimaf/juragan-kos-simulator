@@ -6,6 +6,7 @@
 import type { FurnitureType, GameState } from '../../types.ts';
 import { formatRp as formatRupiah, FURNITURE_CATALOG, computeRoomRent } from '../../data/data.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
+import { repairRoomLamp, roomLampNeedsRepair } from '../../game/core/roomLampState.ts';
 import { repairRoomAc, roomAcNeedsRepair } from '../../game/core/roomAcState.ts';
 import type { DialogueChoice, DialogueOpenConfig } from '../dialogue/NpcDialogueUI.ts';
 import { sfx } from '../../audio/index.ts';
@@ -92,7 +93,7 @@ export function performLampInteraction(host: RoomFacilitiesHost, roomIndex: numb
     room.tenant.complaint.kind === 'mati_lampu'
       ? room.tenant.complaint
       : null;
-  const isBroken = Boolean(room.lampBroken || lampComplaint);
+  const isBroken = roomLampNeedsRepair(room);
   const roomLampOn = room.lampOn !== false;
   const bathLampOn = room.bathLampOn !== false;
   const fanOn = room.fanOn !== false;
@@ -105,6 +106,7 @@ export function performLampInteraction(host: RoomFacilitiesHost, roomIndex: numb
       sublabel: 'Lampu kamar rusak/mati — ganti bohlam baru biar terang lagi',
       tone: 'primary',
       onSelect: () => {
+        if (host.currentState() !== st || st.rooms[roomIndex] !== room || !roomLampNeedsRepair(room)) return;
         if (st.money < cost) {
           sfx.playAlert();
           host.toast(`Uang kurang! Butuh ${formatRupiah(cost)} buat beli bohlam.`, 'danger');
@@ -114,17 +116,24 @@ export function performLampInteraction(host: RoomFacilitiesHost, roomIndex: numb
           `Pasang Bohlam Kamar ${room.id}`,
           `Sambung kabel & pasang bohlam baru (biaya normal −${formatRupiah(cost)}; sempurna di zona hijau hemat 40%!)`,
           (perfect) => {
-            const finalCost = computeRepairCostWithTiming(cost, Boolean(perfect));
-            st.money -= finalCost;
-            room.lampBroken = false;
-            room.lampOn = true;
-            if (lampComplaint) {
-              lampComplaint.resolved = true;
+            if (host.currentState() !== st || st.rooms[roomIndex] !== room || !roomLampNeedsRepair(room)) return;
+            const liveComplaint = room.tenant?.complaint;
+            const activeComplaint = liveComplaint?.kind === 'mati_lampu' && !liveComplaint.resolved ? liveComplaint : null;
+            if (activeComplaint !== lampComplaint) {
+              host.toast('Kondisi lampu berubah. Buka ulang servis untuk melanjutkan.', 'warn');
+              return;
             }
+            const finalCost = computeRepairCostWithTiming(cost, Boolean(perfect));
+            if (st.money < finalCost) {
+              host.toast(`Uang kurang! Butuh ${formatRupiah(finalCost)} buat beli bohlam.`, 'danger');
+              return;
+            }
+            if (!repairRoomLamp(st, room)) return;
+            st.money -= finalCost;
             if (perfect && room.cheapRepairRiskUntilDay) {
               room.cheapRepairRiskUntilDay = {};
             }
-            ensureStoryProgress(st).complaintsResolvedCount += 1;
+            if (!lampComplaint) ensureStoryProgress(st).complaintsResolvedCount += 1;
             host.logBankTx(`Ganti Bohlam Kamar ${room.id}`, -finalCost, 'perbaikan');
             host.clampRating(0.15);
             sfx.playRepair();
