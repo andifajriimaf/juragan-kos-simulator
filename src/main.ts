@@ -156,6 +156,12 @@ import {
   setFpsCap,
   type FpsCap,
 } from './game/core/perfPrefs';
+import {
+  createDisplayPeriodTracker,
+  isFrameDue,
+  trackDisplayPeriod,
+  type DisplayPeriodTracker,
+} from './game/core/framePacing';
 import { recordDailyReportSnapshot } from './game/core/weeklyReport';
 import { describeJuraganLevel } from './game/core/progression';
 import { computeEffectiveRoomRent, getHighestAvailableRoomClass, getRoomBlock } from './game/economy/roomRent';
@@ -370,6 +376,7 @@ import {
   OWNER_ROOM_ENTRY,
   OWNER_ROOM_EXTERIOR_SPAWN,
   OWNER_ROOM_GROUND_Y,
+  OWNER_ROOM_WAKE_SPOT,
   OWNER_ROOM_WALK_BOUNDS,
   isAtOwnerDeskChair,
 } from './game/core/ownerRoom';
@@ -473,11 +480,9 @@ const GFX_PRESET_KEY = 'juragan_kos_gfx_preset_v1';
 /** Preferensi efek cuaca visual (OPT-40). */
 const WEATHER_FX_KEY = 'juragan_kos_weather_fx_v1';
 const APP_VERSION = '0.2.0';
-/**
- * Toleransi vsync untuk pembatas FPS mobile: rAF 60Hz berjarak 16,67 ms sedangkan target 60 FPS
- * dibulatkan ke 17 ms — tanpa toleransi setiap frame dianggap "terlalu cepat" lalu skip ke 30 FPS.
- */
-const FRAME_PACING_TOLERANCE_MS = 2.5;
+/** Batas frame layar judul (~12 FPS) & dialog (30 FPS) khusus mobile — kelipatan vsync via `framePacing`. */
+const TITLE_SCREEN_FRAME_MS = 75;
+const DIALOGUE_FRAME_MS = 33;
 
 function getJuraganLevel(state: GameState): { level: number; title: string; nextHint: string } {
   return describeJuraganLevel(getActiveChapter(state), getCurrentPlayerLevel(state), MAX_STORY_LEVEL);
@@ -493,6 +498,9 @@ class JuraganKosGame {
   private isMobileDevice = false;
   private isAndroidDevice = false;
   private lastRenderTime = 0;
+  /** Waktu callback rAF sebelumnya + perkiraan periode refresh layar untuk pembatas FPS mobile. */
+  private lastRafAt = 0;
+  private readonly displayPeriod: DisplayPeriodTracker = createDisplayPeriodTracker();
   private lastPlayerInputAt = performance.now();
   private mobileFrameCount = 0;
   private camera!: THREE.PerspectiveCamera;
@@ -4330,6 +4338,8 @@ class JuraganKosGame {
         playerRoot: this.world.playerRoot,
         fxRoot: this.world.ownerRoomEffectRoot,
         controls: this.controls,
+        setWalking: (walking) => this.world.setPlayerWalking(walking),
+        setSleepPose: (sitBlend, lieBlend) => this.world.setPlayerSleepPose(sitBlend, lieBlend),
       });
     }
     return this._sleepCutscene;
@@ -4385,11 +4395,9 @@ class JuraganKosGame {
         if (woke) return;
         woke = true;
         this.isSleepingWalk = false;
-        // Layar sudah gelap: lepas pose berbaring & selimut sebelum bangun di halaman kos.
+        // Layar sudah gelap: lepas pose berbaring & selimut, lalu bangun tetap di dalam kamar.
         this._sleepCutscene?.stop();
-        // Tidur di Rumah Juragan: bangun pagi sudah di halaman kos seperti biasa.
-        this.exitOwnerRoomImmediate();
-        this.controls.resetToYard();
+        this.wakeInOwnerRoomImmediate();
         this.advanceToNextDay();
         if (labelEl) labelEl.textContent = `☀️ Selamat Pagi · Hari ${this.state.day}`;
         sfx.playBell();
@@ -6472,7 +6480,10 @@ class JuraganKosGame {
   private animate = (now = performance.now()) => {
     if (this.disposed) return;
     requestAnimationFrame(this.animate);
-    // Battery-saver: pause 3D rendering when tab/app is hidden; cap mobile to smooth ~36 FPS!
+    // Ukur periode refresh layar dari jarak antar-callback rAF (60/90/120 Hz) untuk pembatas FPS mobile.
+    if (this.lastRafAt > 0) trackDisplayPeriod(this.displayPeriod, now - this.lastRafAt);
+    this.lastRafAt = now;
+    // Jeda render saat tab/app tersembunyi (battery-saver) & pembatas FPS mobile di bawah.
     if (document.hidden || this.isBackgrounded || this.contextLost) {
       this.timer.update(now);
       return;
@@ -6491,26 +6502,19 @@ class JuraganKosGame {
         this.timer.update(now);
         return;
       }
-      // Vsync-aligned thermal-friendly frame pacing on 60Hz iOS & Android (avoids 36ms/50ms vsync beat stutter!):
-      // - Title screen: ~12 FPS (75ms)
-      // - Dialogue open: ~25 FPS (38ms)
-      // - Standing idle >1.5s: locked 20 FPS (45ms, never drops to 15 FPS)
-      // - Walking / camera drag: locked 30 FPS (30ms = every 2nd 60Hz vsync, silky smooth & cool!)
-      // Pemain bisa membatasi FPS sendiri (OPT-61); mode hemat baterai selalu memaksa 30.
-      const isStandingIdle =
-        !this.controls.isInputActive() &&
-        !this._sleepCutscene?.isActive() &&
-        now - this.lastPlayerInputAt > 1500;
+      // Pembatas FPS berbasis kelipatan periode refresh layar (60/90/120 Hz): frame hanya digambar
+      // tiap N vsync penuh supaya ritme rata tanpa beat stutter, dan FPS tidak lagi diturunkan saat
+      // pemain diam (transisi jalan ↔ berhenti tidak terasa patah).
+      // - Layar judul: ~12 FPS · Dialog: 30 FPS · Main: target preset/batas FPS pemain (OPT-61)
+      // Mode hemat baterai selalu memaksa 30 FPS.
       const fpsTarget = resolveFpsTarget(this.fpsCap, this.graphicsPreset, this.batterySaver);
       const activeFrameMs = minFrameMsForFps(fpsTarget);
       const minFrameMs = !this.started
-        ? Math.max(75, activeFrameMs)
+        ? Math.max(TITLE_SCREEN_FRAME_MS, activeFrameMs)
         : this.dialogue.visible
-          ? Math.max(38, activeFrameMs)
-          : isStandingIdle
-            ? Math.max(45, activeFrameMs)
-            : activeFrameMs;
-      if (now - this.lastRenderTime < minFrameMs - FRAME_PACING_TOLERANCE_MS) return;
+          ? Math.max(DIALOGUE_FRAME_MS, activeFrameMs)
+          : activeFrameMs;
+      if (!isFrameDue(now, this.lastRenderTime, minFrameMs, this.displayPeriod.periodMs)) return;
       this.lastRenderTime = now;
     }
     this.timer.update(now);
@@ -7481,6 +7485,26 @@ class JuraganKosGame {
       OWNER_ROOM_EXTERIOR_SPAWN.z,
       OWNER_ROOM_EXTERIOR_SPAWN.facingYaw
     );
+    this.renderer.shadowMap.needsUpdate = true;
+    this.aaResetPending = true;
+  }
+
+  /** Bangun tidur di Rumah Juragan: tetap di dalam kamar, berdiri di samping kasur. */
+  private wakeInOwnerRoomImmediate(): void {
+    this.zoneFade.fromBlack();
+    this.ownerRoomActive = true;
+    this.ownerRoomTransitioning = false;
+    this.world.enterOwnerRoom();
+    this.controls.customWalkBounds = OWNER_ROOM_WALK_BOUNDS;
+    this.controls.customGroundY = () => OWNER_ROOM_GROUND_Y;
+    this.controls.resetStandingAt(
+      OWNER_ROOM_WAKE_SPOT.x,
+      OWNER_ROOM_WAKE_SPOT.y,
+      OWNER_ROOM_WAKE_SPOT.z,
+      OWNER_ROOM_WAKE_SPOT.facingYaw
+    );
+    this.world.setPlayerSitting(false);
+    this.currentTarget = null;
     this.renderer.shadowMap.needsUpdate = true;
     this.aaResetPending = true;
   }

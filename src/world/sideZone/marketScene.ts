@@ -32,18 +32,25 @@ import {
   type MarketSignSpec,
 } from './marketSignboard';
 import {
-  buildGangAlleyBackTrees,
   buildGangAlleyDressing,
   MARKET_ALLEY_DRESSING,
   type GangAlleyDressingHost,
 } from '../gangAlleyDressing';
 import { addContactShadowDecal } from '../buildingContactShadows';
 import { disposeObject3D } from '../disposeObject';
+import { createGltfLoader } from '../gltfLoader';
+import {
+  commonTreeScaleVariation,
+  loadKosTreeTemplates,
+  placeKosTree,
+  type KosTreeTemplates,
+  type PlacedKosTree,
+} from '../naturePackTrees';
 import type { GraphicsPresetId } from '../../game/core/graphicsPreset';
 import type { MarketShopId } from '../../types';
 import { getMarketShopStatus, MARKET_SHOP_INFO } from '../../game/sideZone/marketHours';
 import { getDailyMarketPromo, type MarketPromoCategoryId } from '../../game/sideZone/marketRules';
-import { applyMarketTreeSeason, attachMarketTreeSnowCaps, createMarketTreeLeafMats } from './marketTreeFoliage';
+import { applyMarketTreeSeason } from './marketTreeFoliage';
 import {
   getMarketGroundY,
   MARKET_GANG_CENTER_X,
@@ -84,6 +91,8 @@ const KOS_ROAD_REPEAT_Y = 2;
  * ditanam di celah ruko kedua sisi supaya celah antar toko tidak gersang:
  * Toko Pancing ↔ Furnitur (x = 0), Furnitur ↔ Elektronik (x = 10.4),
  * Sanitasi ↔ Cat & Dekor (x = -5.75), & Cat & Dekor ↔ Pet Shop (x = 5.75).
+ * Modelnya sama dengan pohon kos (CommonTree nature-pack); skala model dikecilkan
+ * agar kanopi tetap muat di sela ruko tanpa menutupi atap & plang toko.
  */
 const MARKET_TREE_SPOTS: readonly [number, number, number][] = [
   [-20.8, 2.2, 1.0],
@@ -96,10 +105,14 @@ const MARKET_TREE_SPOTS: readonly [number, number, number][] = [
   [19.5, 19.2, 1.0],
 ];
 
-/** Tajuk samping pohon pasar: [offset X, Y, Z, skala] relatif terhadap skala pohon. */
-const MARKET_TREE_SIDE_PUFFS: readonly [number, number, number, number][] = [
-  [0.58, 2.3, 0.26, 0.68],
-  [-0.56, 2.26, -0.24, 0.66],
+/** Skala dasar model pohon kosan agar pas dengan celah ruko pasar (kanopi ±1,2 m). */
+const MARKET_TREE_MODEL_SCALE = 0.55;
+
+/** Pohon di balik gapura gang pasar: [offset X dari tengah gang, Z, skala]. */
+const MARKET_GANG_BACK_TREE_SPOTS: readonly [number, number, number][] = [
+  [-2.1, -8.35, 0.92],
+  [0.05, -8.95, 1.05],
+  [2.15, -8.25, 0.9],
 ];
 
 export class MarketZone {
@@ -134,6 +147,7 @@ export class MarketZone {
   private readonly treeLeafMats: THREE.MeshStandardMaterial[] = [];
   /** Tutup salju tajuk pohon pasar (tampil hanya saat musim salju). */
   private readonly treeSnowCaps: THREE.Mesh[] = [];
+  private disposed = false;
   private readonly shopWindowMats: THREE.MeshStandardMaterial[] = [];
   private readonly shopSignMats: THREE.MeshStandardMaterial[] = [];
   private readonly shopMats: MarketShopMaterials;
@@ -199,7 +213,6 @@ export class MarketZone {
     this.buildRoadsideTrees();
     this.buildPortalsAndBarriers();
     this.buildGangAlley();
-    this.buildTreeSnowCaps();
     this.buildRainPuddles();
     this.traffic = new MarketTraffic({
       scene: this.scene,
@@ -903,40 +916,10 @@ export class MarketZone {
   }
 
   private buildRoadsideTrees(): void {
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.9 });
-    this.treeLeafMats.push(...createMarketTreeLeafMats());
-    const trunkGeo = new THREE.CylinderGeometry(0.16, 0.24, 2.2, 7);
-    const canopyGeo = new THREE.IcosahedronGeometry(1.15, 1);
-
+    // Collider batang disiapkan langsung supaya pohon tetap solid sejak frame pertama
+    // meski model .gltf baru muncul setelah selesai dimuat.
     for (let i = 0; i < MARKET_TREE_SPOTS.length; i++) {
       const [tx, tz, scale] = MARKET_TREE_SPOTS[i];
-      const tg = new THREE.Group();
-      tg.position.set(tx, 0, tz);
-      tg.rotation.y = (tx * 3.1 + tz * 5.7) % 6.28;
-
-      const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-      trunk.position.y = 1.1 * scale;
-      trunk.scale.setScalar(scale);
-      trunk.castShadow = true;
-      tg.add(trunk);
-
-      // Tajuk utama + dua tajuk samping: pohon di sela ruko tampak rimbun, bukan lolipop.
-      const mainLeaf = this.treeLeafMats[i % this.treeLeafMats.length];
-      const sideLeaf = this.treeLeafMats[(i + 1) % this.treeLeafMats.length];
-      const canopy = new THREE.Mesh(canopyGeo, mainLeaf);
-      canopy.position.y = 2.65 * scale;
-      canopy.scale.set(1.08 * scale, 0.92 * scale, 1.08 * scale);
-      canopy.castShadow = true;
-      tg.add(canopy);
-      for (const [ox, oy, oz, s] of MARKET_TREE_SIDE_PUFFS) {
-        const puff = new THREE.Mesh(canopyGeo, sideLeaf);
-        puff.position.set(ox * scale, oy * scale, oz * scale);
-        puff.scale.set(s * scale, s * 0.88 * scale, s * scale);
-        puff.castShadow = true;
-        tg.add(puff);
-      }
-
-      this.scene.add(tg);
       this.colliders.push({
         minX: tx - 0.35 * scale,
         maxX: tx + 0.35 * scale,
@@ -945,12 +928,68 @@ export class MarketZone {
         floor: 1,
       });
     }
+    const loader = createGltfLoader();
+    void loadKosTreeTemplates(loader, false)
+      .then((templates) => {
+        if (this.disposed) return;
+        this.plantMarketTrees(templates);
+      })
+      .catch(() => {
+        // GLB opsional: bila gagal dimuat, pasar tetap ramai tanpa pohon.
+      });
   }
 
-  /** Tutup salju di semua tajuk pohon pasar: tampil hanya saat musim salju (sama dengan pohon kos). */
-  private buildTreeSnowCaps(): void {
-    const snowMat = new THREE.MeshStandardMaterial({ color: 0xf4f8fd, roughness: 0.94 });
-    attachMarketTreeSnowCaps(this.scene, this.treeLeafMats, snowMat, this.treeSnowCaps);
+  /** Tanam pohon nature-pack yang sama dengan pohon kos di sela ruko & balik gapura gang. */
+  private plantMarketTrees(templates: KosTreeTemplates): void {
+    const commonCount = templates.common.length;
+    if (commonCount > 0) {
+      for (let i = 0; i < MARKET_TREE_SPOTS.length; i++) {
+        const [tx, tz, scale] = MARKET_TREE_SPOTS[i];
+        const placed = placeKosTree(templates.common[i % commonCount], {
+          x: tx,
+          z: tz,
+          scale: scale * MARKET_TREE_MODEL_SCALE * commonTreeScaleVariation(i),
+          rotationY: (tx * 3.1 + tz * 5.7) % 6.28,
+          contactShadow: true,
+        });
+        this.scene.add(placed.group);
+        this.collectMarketTreeMats(placed);
+      }
+      const cx = MARKET_GANG_CENTER_X;
+      const baseIndex = MARKET_TREE_SPOTS.length;
+      for (let i = 0; i < MARKET_GANG_BACK_TREE_SPOTS.length; i++) {
+        const [offsetX, z, scale] = MARKET_GANG_BACK_TREE_SPOTS[i];
+        const x = cx + offsetX;
+        const treeIndex = baseIndex + i;
+        const placed = placeKosTree(templates.common[treeIndex % commonCount], {
+          x,
+          z,
+          scale: scale * MARKET_TREE_MODEL_SCALE * commonTreeScaleVariation(treeIndex),
+          rotationY: (x * 7 + z * 13) % 6.28,
+          contactShadow: true,
+        });
+        this.scene.add(placed.group);
+        this.collectMarketTreeMats(placed);
+      }
+    }
+    this.applyCurrentTreeSeason();
+  }
+
+  private collectMarketTreeMats(placed: PlacedKosTree): void {
+    for (let i = 0; i < placed.leafMats.length; i++) this.treeLeafMats.push(placed.leafMats[i]);
+    for (let i = 0; i < placed.snowCaps.length; i++) this.treeSnowCaps.push(placed.snowCaps[i]);
+  }
+
+  /** Samakan dedaunan pohon pasar dengan pohon kos untuk hari & cuaca yang sedang aktif. */
+  private applyCurrentTreeSeason(): void {
+    const day = this.lastSyncedDay >= 1 ? this.lastSyncedDay : 1;
+    applyMarketTreeSeason(
+      this.treeLeafMats,
+      this.treeSnowCaps,
+      day,
+      this.activeWeather,
+      this.weatherFxEnabled
+    );
   }
 
   private buildPortalsAndBarriers(): void {
@@ -1081,7 +1120,8 @@ export class MarketZone {
   /**
    * Gang di antara Kios Bibit & Toko Pancing: dibuat sama dengan gang samping kos —
    * jalan kerikil 2,9 m sampai belakang, tepian batu, semak, dua tiang lentera yang ikut
-   * nyala/mati lampu PJU, gapura kayu beratap genteng, pagar bambu, & pohon di balik gapura.
+   * nyala/mati lampu PJU, gapura kayu beratap genteng, pagar bambu, & pohon nature-pack
+   * di balik gapura (ditanam bersama pohon pasar lain di plantMarketTrees).
    * Gang menembus ke belakang toko supaya terasa seperti gang sungguhan, lalu tembus ke
    * Kebun & Danau bagian atas.
    */
@@ -1113,7 +1153,6 @@ export class MarketZone {
       mat: (color, roughness = 0.78, map) => new THREE.MeshStandardMaterial({ color, roughness, map: map ?? null }),
     };
     buildGangAlleyDressing(decorHost, MARKET_ALLEY_DRESSING);
-    buildGangAlleyBackTrees(this.scene, cx, this.treeLeafMats);
 
     // Dua tiang lentera kampung di sisi kiri gang (posisi & bahan sama dengan gang samping kos).
     const lampPostMat = new THREE.MeshStandardMaterial({
@@ -1421,7 +1460,7 @@ export class MarketZone {
 
     this.roofSnowCaps.visible = isSnow && this.weatherFxEnabled;
     // Dedaunan & tutup salju pohon pasar mengikuti musim yang sama dengan pohon kos.
-    applyMarketTreeSeason(this.treeLeafMats, this.treeSnowCaps, safeDay, weather, this.weatherFxEnabled);
+    this.applyCurrentTreeSeason();
     this.rainPoints.visible = isRain && this.weatherFxEnabled;
     this.snowPoints.visible = isSnow && this.weatherFxEnabled;
     this.villagers.setRaining(isRain);
@@ -1578,6 +1617,7 @@ export class MarketZone {
   }
 
   public dispose(): void {
+    this.disposed = true;
     this.villagers.dispose();
     disposeObject3D(this.scene);
     this.colliders.length = 0;
