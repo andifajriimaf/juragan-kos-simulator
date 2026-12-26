@@ -5,6 +5,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { polishGltfMaterials } from './gltfMaterialPolish';
+import { getGltfTextureMaxSize } from './gltfTextureBudget.ts';
+import { selectNatureTextures } from './natureTextureVariants.ts';
 
 installAssetLoadDiagnostics(DefaultLoadingManager);
 
@@ -31,6 +33,13 @@ export function configureGltfKtx2Support(renderer: THREE.WebGLRenderer): void {
  */
 export function createGltfLoader(): GLTFLoader {
   const loader = new GLTFLoader();
+  loader.register((parser) => ({
+    name: 'KosKitaNatureTextures',
+    beforeRoot() {
+      selectNatureTextures(parser.options.path, parser.json, getGltfTextureMaxSize());
+      return null;
+    },
+  }));
   loader.setMeshoptDecoder(MeshoptDecoder);
   if (ktx2Loader) loader.setKTX2Loader(ktx2Loader);
 
