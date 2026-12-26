@@ -356,3 +356,23 @@ test('kendaraan Pasar RT 04 mengikuti aturan KosKita: rem + omelan, zebra cross,
   updateTrafficSystem(wrapCtx, 0.1, { x: 0, z: 0 }, 1, 1, Number.POSITIVE_INFINITY, MARKET_TRAFFIC_PROFILE);
   assert.equal(wrap.group.position.x, -32);
 });
+
+test('roda Cozy mengikuti jarak tempuh dan berhenti ketika kendaraan diam', () => {
+  for (const dir of [1, -1] as const) {
+    for (const radius of [0.258, 0.382]) {
+      const wheel = new THREE.Object3D();
+      wheel.userData.radiansPerMeter = 1 / radius;
+      const v = makeVehicle({ wheels: [wheel], dir });
+      const ctx: TrafficUpdateContext = {
+        vehicles: [v], activeOjolScooter: null, ojolHonkCooldown: 0,
+        makeOmelanSprite: () => new THREE.Sprite(), onTrafficHonk: null,
+      };
+      updateTrafficSystem(ctx, 0.1, { x: 32, z: 0 });
+      const angle = wheel.rotation.z;
+      assert.ok(Math.abs(angle + Math.abs(v.group.position.x) / radius) < 1e-8);
+      v.currentSpeed = 0;
+      updateTrafficSystem(ctx, 0.1, { x: v.group.position.x + dir * 3, z: v.laneZ });
+      assert.equal(wheel.rotation.z, angle);
+    }
+  }
+});
