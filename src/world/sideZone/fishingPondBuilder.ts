@@ -18,7 +18,10 @@ import {
   createLakeWaterRippleTexture,
   lakeDaylightFactor,
 } from './lakeWaterSurface';
-import { LAKE_SHORE_BANKS, LakeNatureDecor } from './lakeNatureBuilder';
+import { LakeNatureDecor } from './lakeNatureBuilder';
+import { LakeCozyTerrain } from './lakeCozyTerrain';
+import { buildLakeLantern, buildLakeFishingSign } from './lakeCozyDock';
+import { LAKE_MIN_X, LAKE_MAX_X, LAKE_MIN_Z, LAKE_MAX_Z } from './lakeShoreLayout';
 import { createFishSilhouetteMesh } from '../fishModels';
 
 export type { FishingAnimPhase };
@@ -28,10 +31,6 @@ export type LakeWeatherMode = 'sunny' | 'rain' | 'snow';
 // Batas badan danau luas yang mengalir penuh sampai pojok timur & utara lahan:
 // Tepi barat (seberang kebun): X ≈ 5.35, tepi selatan (sebelah utara gang kampung): Z ≈ 3.75,
 // membentang penuh sampai ujung timur-utara horizon X = +32, Z = -32.
-const LAKE_MIN_X = 5.35;
-const LAKE_MAX_X = 32.0;
-const LAKE_MIN_Z = -32.0;
-const LAKE_MAX_Z = 3.75;
 const WATER_WIDTH = LAKE_MAX_X - LAKE_MIN_X - 0.12;
 const WATER_LENGTH = LAKE_MAX_Z - LAKE_MIN_Z - 0.12;
 
@@ -56,7 +55,7 @@ export class FishingPondBuilder {
   private readonly iceTex: THREE.CanvasTexture;
   private readonly waterGeo: THREE.PlaneGeometry;
   private readonly waterMat: THREE.MeshStandardMaterial;
-  private readonly bankMat: THREE.MeshStandardMaterial;
+  private readonly terrain: LakeCozyTerrain;
   private readonly nature: LakeNatureDecor;
   private readonly dockPlankMat: THREE.MeshStandardMaterial;
   private readonly dockSnowGroup: THREE.Group;
@@ -160,32 +159,10 @@ export class FishingPondBuilder {
     cloudReflMesh.renderOrder = 1;
     this.group.add(cloudReflMesh);
 
-    // 3. Tepian alami / tanggul rendah sepanjang sisi barat (menghadap kebun) & selatan (utara gang)
-    // Ditempatkan berundak lembut di luar tepi air agar garis pantai terasa organik, nol z-fighting.
-    this.bankMat = new THREE.MeshStandardMaterial({ color: 0x8c7a62, roughness: 0.95 });
-    const bankGeo = new THREE.CylinderGeometry(0.95, 1.35, 0.24, 9);
-    const bankInst = new THREE.InstancedMesh(bankGeo, this.bankMat, LAKE_SHORE_BANKS.length);
-    bankInst.receiveShadow = true;
-    // Variasi warna tanah tepi agar tanggul tidak tampak seragam
-    const bankPalette = [
-      new THREE.Color(0xffffff),
-      new THREE.Color(0xf2e6d4),
-      new THREE.Color(0xe4d4bc),
-      new THREE.Color(0xf8efe0),
-    ];
+    // 3. Garis pantai menyatu dan latar pepohonan low-poly, tanpa shadow tambahan.
+    this.terrain = new LakeCozyTerrain();
+    this.group.add(this.terrain.group);
     const scratch = new THREE.Object3D();
-    for (let i = 0; i < LAKE_SHORE_BANKS.length; i++) {
-      const bank = LAKE_SHORE_BANKS[i];
-      scratch.position.set(bank.x, 0.04, bank.z);
-      scratch.rotation.set(0, i * 0.45, 0);
-      scratch.scale.set(bank.sx, 1, bank.sz);
-      scratch.updateMatrix();
-      bankInst.setMatrixAt(i, scratch.matrix);
-      bankInst.setColorAt(i, bankPalette[i % bankPalette.length]);
-    }
-    bankInst.instanceMatrix.needsUpdate = true;
-    if (bankInst.instanceColor) bankInst.instanceColor.needsUpdate = true;
-    this.group.add(bankInst);
 
     // 4. Cluster batu sungai alami di keliling danau (3 InstancedMesh ringan: batu utama organik,
     //    batu pendamping bertumpuk, & aksen lumut hijau; 0 shadow caster agar tetap dingin di HP).
@@ -299,7 +276,7 @@ export class FishingPondBuilder {
     this.dockPlankMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       roughness: 0.84,
-      map: makeWoodTexture('#9a6337', '#6f4723'),
+      map: makeWoodTexture('#c29462', '#9e7349'),
     });
     const plankMat = this.dockPlankMat;
     const postMat = new THREE.MeshStandardMaterial({
@@ -342,20 +319,37 @@ export class FishingPondBuilder {
 
     // Papan dermaga kayu di Y = +0.28 (jauh di atas permukaan air Y = +0.09 -> nol z-fighting)
     const plankGeo = new THREE.BoxGeometry(0.32, 0.07, 1.88);
+    const planks = new THREE.InstancedMesh(plankGeo, plankMat, 6);
+    const colors = [new THREE.Color(0xfff6e7), new THREE.Color(0xe7d3b6), new THREE.Color(0xf3e4ca)];
     for (let p = 0; p < 6; p++) {
-      const plank = new THREE.Mesh(plankGeo, plankMat);
-      plank.position.set(-0.92 + p * 0.37, 0.28, 0);
-      plank.castShadow = true;
-      plank.receiveShadow = true;
-      dockGroup.add(plank);
+      scratch.position.set(-0.92 + p * 0.37, 0.28, 0);
+      scratch.rotation.set(0, 0, 0);
+      scratch.scale.set(1, 1, 1);
+      scratch.updateMatrix();
+      planks.setMatrixAt(p, scratch.matrix);
+      planks.setColorAt(p, colors[p % colors.length]);
     }
+    planks.instanceMatrix.needsUpdate = true;
+    planks.castShadow = true;
+    planks.receiveShadow = true;
+    dockGroup.add(planks);
 
     // Ramp kayu landai lebar di pangkal barat dermaga (X = 3.95..4.78) agar pemain bisa naik mulus
     const rampLen = DOCK_DECK_START_X - DOCK_RAMP_START_X;
-    const rampGeo = new THREE.BoxGeometry(rampLen + 0.08, 0.07, 1.88);
-    const ramp = new THREE.Mesh(rampGeo, plankMat);
-    ramp.position.set((DOCK_RAMP_START_X + DOCK_DECK_START_X) * 0.5 - 5.8, DOCK_DECK_Y * 0.46, 0);
-    ramp.rotation.z = Math.atan2(DOCK_DECK_Y, rampLen);
+    const rampWidth = rampLen + 0.08;
+    const rampAngle = Math.atan2(DOCK_DECK_Y, rampLen);
+    const rampCenterX = (DOCK_RAMP_START_X + DOCK_DECK_START_X) * 0.5 - 5.8;
+    const rampCenterY = DOCK_DECK_Y * 0.46;
+    const ramp = new THREE.InstancedMesh(new THREE.BoxGeometry(rampWidth / 6 - 0.009, 0.07, 1.88), plankMat, 6);
+    for (let i = 0; i < 6; i++) {
+      const u = -rampWidth / 2 + rampWidth * (i + 0.5) / 6;
+      scratch.position.set(rampCenterX + u * Math.cos(rampAngle), rampCenterY + u * Math.sin(rampAngle), 0);
+      scratch.rotation.set(0, 0, rampAngle);
+      scratch.updateMatrix();
+      ramp.setMatrixAt(i, scratch.matrix);
+      ramp.setColorAt(i, colors[i % colors.length]);
+    }
+    ramp.instanceMatrix.needsUpdate = true;
     ramp.castShadow = true;
     ramp.receiveShadow = true;
     dockGroup.add(ramp);
@@ -418,7 +412,10 @@ export class FishingPondBuilder {
     this.dockSnowGroup.add(railSnow);
     dockGroup.add(this.dockSnowGroup);
 
-    this.group.add(dockGroup);
+    const cozyLamp = buildLakeLantern(lanternGlowMat);
+    cozyLamp.position.set(-0.45, 0.29, -0.84);
+    dockGroup.add(cozyLamp);
+    this.group.add(dockGroup, buildLakeFishingSign());
 
     // 7. Lubang Ice Fishing (hanya tampil saat danau membeku di musim salju, Y = +0.102 di atas es +0.09)
     this.iceHoleGroup = new THREE.Group();
@@ -548,7 +545,6 @@ export class FishingPondBuilder {
       applyLakeDepthColors(this.waterGeo, WATER_WIDTH, WATER_LENGTH, 'frozen');
       this.waterMat.needsUpdate = true;
       this.cloudBaseOpacity = 0.08;
-      this.bankMat.color.setHex(0xe5f0fa);
       this.iceHoleGroup.visible = true;
       this.dockSnowGroup.visible = true;
       this.flowSpeed = 0;
@@ -564,7 +560,6 @@ export class FishingPondBuilder {
       applyLakeDepthColors(this.waterGeo, WATER_WIDTH, WATER_LENGTH, 'thawed');
       this.waterMat.needsUpdate = true;
       this.cloudBaseOpacity = 0.07;
-      this.bankMat.color.setHex(0x6e5f4b);
       this.iceHoleGroup.visible = false;
       this.dockSnowGroup.visible = false;
       this.flowSpeed = 0.2;
@@ -573,20 +568,20 @@ export class FishingPondBuilder {
       this.isRaining = false;
       this.waterMat.map = this.waterTex;
       this.waterMat.color.setHex(0xffffff);
-      this.waterMat.roughness = 0.1;
-      this.waterMat.metalness = 0.08;
+      this.waterMat.roughness = 0.64;
+      this.waterMat.metalness = 0.02;
       this.waterMat.opacity = 0.9;
-      this.waterMat.normalScale.set(0.42, 0.42);
+      this.waterMat.normalScale.set(0.22, 0.22);
       applyLakeDepthColors(this.waterGeo, WATER_WIDTH, WATER_LENGTH, 'thawed');
       this.waterMat.needsUpdate = true;
       this.cloudBaseOpacity = 0.22;
-      this.bankMat.color.setHex(0x8c7a62);
       this.iceHoleGroup.visible = false;
       this.dockSnowGroup.visible = false;
       this.flowSpeed = 0.14;
     }
     this.cloudReflMat.opacity = this.cloudBaseOpacity;
     this.nature.syncWeather(weather);
+    this.terrain.syncWeather(weather);
     const clearWater = !this.isFrozen && !this.isRaining;
     this.ambientFishGroup.visible = clearWater;
     if (!clearWater) {
