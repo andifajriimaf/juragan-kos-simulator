@@ -991,7 +991,7 @@ export class KosWorld {
     // Tutup salju di genteng Blok A (Lt.1/Lt.2) & Blok B (Lt.1/Lt.2); ikut naik bersama atapnya.
     this.roofSnowCaps = buildKosRoofSnowCaps(this.roofGroup);
     this.blockBRoofSnowCaps = buildBlockBRoofSnowCaps(this.blockBRoof);
-    // Untaian lampu hias di tepi atap teras (menyala & berkelip pelan saat malam).
+    // Untaian lampu hias di tepi atap teras (menyala & berkelip pelan saat malam, tampil setelah dibeli di Toko).
     this.terraceStringLights = buildTerraceStringLights(this.roofGroup);
     // Lonceng angin kecil di tiang teras (tersembunyi sampai dibeli di Toko).
     this.terraceWindChime = buildTerraceWindChime(this.scene);
@@ -3167,13 +3167,17 @@ export class KosWorld {
     );
   }
 
-  private syncYardDecor3D(_state: GameState) {
+  private syncYardDecor3D(state: GameState) {
     if (this.motorCanopyGroup) {
       this.motorCanopyGroup.visible = false;
     }
     if (this.gazeboTamanGroup) {
       this.gazeboTamanGroup.visible = false;
     }
+    // Lampu hias atap & teras baru tampil setelah dibeli di Toko.
+    const hasLampuHias = Boolean(state.yardDecor?.lampu_hias);
+    if (this.roofEdgeLights) this.roofEdgeLights.group.visible = hasLampuHias;
+    if (this.terraceStringLights) this.terraceStringLights.group.visible = hasLampuHias;
   }
 
   private syncDramaBadge3D(state: GameState) {

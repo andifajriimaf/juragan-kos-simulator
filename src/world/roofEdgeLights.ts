@@ -25,6 +25,8 @@ const BULB_Z = -0.445;
 export function buildRoofEdgeLights(roofGroup: THREE.Group, isMobileGpu: boolean): RoofEdgeLightRefs {
   const group = new THREE.Group();
   group.name = 'kos-roof-edge-lights';
+  // Tersembunyi sampai dibeli di Toko (dekor lampu_hias).
+  group.visible = false;
 
   const housingMat = new THREE.MeshStandardMaterial({
     color: 0x1f2937,

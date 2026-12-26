@@ -90,6 +90,8 @@ export function terraceStringLightsYAt(x: number): number {
 export function buildTerraceStringLights(roofGroup: THREE.Group): TerraceStringLightsRefs {
   const group = new THREE.Group();
   group.name = 'kos-terrace-string-lights';
+  // Tersembunyi sampai dibeli di Toko (dekor lampu_hias).
+  group.visible = false;
 
   // Kawat tipis yang menggantung lembut di tepi atap teras.
   const wirePts = new Float32Array((WIRE_SEGMENTS + 1) * 3);
