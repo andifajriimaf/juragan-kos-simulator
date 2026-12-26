@@ -41,7 +41,12 @@ import { playActionJuice } from '../hud/actionJuice.ts';
 export interface LeftLotFishingModalHost {
   state: GameState;
   getWeather: () => string;
-  setFishingAnimState: (phase: FishingAnimPhase, rarityColorHex?: number, reelTension?: number) => void;
+  setFishingAnimState: (
+    phase: FishingAnimPhase,
+    rarityColorHex?: number,
+    reelTension?: number,
+    catchId?: string
+  ) => void;
   openBagModal: () => void;
   openShopModal: () => void;
   toast: (msg: string, tone?: 'ok' | 'warn' | 'danger') => void;
@@ -213,7 +218,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
     activeWeightKg = initFishing.pendingWeightKg ?? rollCatchWeightKg(activeCatch, 0.5);
     activeIsTrophy = isTrophyFishWeight(activeCatch, activeWeightKg);
     phase = 'result';
-    host.setFishingAnimState('caught', activeCatch.rarityColorHex, 1);
+    host.setFishingAnimState('caught', activeCatch.rarityColorHex, 1, activeCatch.id);
   }
 
   const render = () => {
@@ -486,20 +491,20 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
         activeIsNewRecord = false;
         sfx.playClick();
         phase = 'casting';
-        host.setFishingAnimState('casting', activeCatch.rarityColorHex, 0.2);
+        host.setFishingAnimState('casting', activeCatch.rarityColorHex, 0.2, activeCatch.id);
         render();
 
         timerId = window.setTimeout(() => {
           sfx.playSplash();
           phase = 'wait';
-          host.setFishingAnimState('waiting', activeCatch?.rarityColorHex, 0.2);
+          host.setFishingAnimState('waiting', activeCatch?.rarityColorHex, 0.2, activeCatch?.id);
           render();
 
           const waitMs = BITE_WAIT_MIN_MS + Math.floor(Math.random() * BITE_WAIT_SPREAD_MS);
           timerId = window.setTimeout(() => {
             sfx.playAlert();
             phase = 'bite';
-            host.setFishingAnimState('bite', activeCatch?.rarityColorHex, 0.5);
+            host.setFishingAnimState('bite', activeCatch?.rarityColorHex, 0.5, activeCatch?.id);
             render();
           }, waitMs);
         }, FISHING_CAST_DURATION_MS);
@@ -533,7 +538,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
         phase = 'reel';
         reelProgress = REEL_START_PROGRESS;
         lastSplashMilestone = 35;
-        host.setFishingAnimState('reeling', activeCatch?.rarityColorHex, 0.25);
+        host.setFishingAnimState('reeling', activeCatch?.rarityColorHex, 0.25, activeCatch?.id);
         render();
       };
       card.querySelector<HTMLButtonElement>('#fi-bite-btn')?.addEventListener('click', startReel);
@@ -603,7 +608,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
           playActionJuice({ text: `${activeCatch.emoji} +1 ${activeCatch.name}!`, tone: 'fish', hapticMs: 20 });
         }
         phase = 'result';
-        host.setFishingAnimState('caught', activeCatch.rarityColorHex, 1);
+        host.setFishingAnimState('caught', activeCatch.rarityColorHex, 1, activeCatch.id);
         host.syncAndSave();
         render();
       };
@@ -624,7 +629,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
           lastSplashMilestone += 25;
           sfx.playSplash();
         }
-        host.setFishingAnimState('reeling', activeCatch.rarityColorHex, reelProgress / 100);
+        host.setFishingAnimState('reeling', activeCatch.rarityColorHex, reelProgress / 100, activeCatch.id);
         syncBarUi();
         if (reelBtn) {
           reelBtn.style.transform = 'scale(0.97)';
@@ -650,7 +655,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
 
         // Decay pelan agar terasa hidup tapi tetap super mudah ditap-tap sampai penuh
         reelProgress = Math.max(REEL_MIN_PROGRESS, reelProgress - REEL_DECAY_PER_SEC * dt);
-        host.setFishingAnimState('reeling', activeCatch?.rarityColorHex, reelProgress / 100);
+        host.setFishingAnimState('reeling', activeCatch?.rarityColorHex, reelProgress / 100, activeCatch?.id);
         syncBarUi();
 
         rafId = requestAnimationFrame(tickReel);

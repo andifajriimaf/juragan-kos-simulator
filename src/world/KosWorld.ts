@@ -240,6 +240,7 @@ import { detailNormalScale, disposeDetailTextures, getDetailMetalnessTexture, ge
 import { addContactShadowDecal, addPropContactShadow, disposeContactShadowResources } from './buildingContactShadows';
 import { disposePropTextures } from './propTextures';
 import { disposeWaterTextures } from './waterTextures';
+import { disposeFishModels } from './fishModels';
 import { disposePatternTextures, getPatternNormalTexture, getPatternRoughnessTexture } from './textureNormals';
 import {
   disposeRoomSurfaceTextures,
@@ -5166,6 +5167,7 @@ export class KosWorld {
     disposePropTextures();
     disposeBedSheetTextures();
     disposeWaterTextures();
+    disposeFishModels();
     disposeContactShadowResources();
     disposeHandPropTextures();
     disposeOjolScooterTextures();

@@ -908,9 +908,10 @@ export class LeftLotZone {
   public setFishingAnimState(
     phase: FishingAnimPhase,
     rarityColorHex?: number,
-    reelTension?: number
+    reelTension?: number,
+    catchId?: string
   ): void {
-    this.fishingPond.setFishingAnimState(phase, rarityColorHex, reelTension);
+    this.fishingPond.setFishingAnimState(phase, rarityColorHex, reelTension, catchId);
   }
   /** Sinkronkan warna langit, kabut, matahari, partikel, musim pohon, & nuansa cuaca ('sunny' | 'rain' | 'snow'). */
   public syncLighting(timeOfDay: number, weather: string, day = 1): void {

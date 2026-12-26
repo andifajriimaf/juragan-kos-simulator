@@ -7,6 +7,15 @@
 import * as THREE from 'three';
 import { makeCanvasTexture } from '../kosUtils';
 import {
+  createCaughtFishMesh,
+  createFishSilhouetteMesh,
+  PECTORAL_DROOP_RAD,
+  PECTORAL_FLUTTER_RAD,
+  resolveGameFishKind,
+  type FishModelRefs,
+  type GameFishKind,
+} from '../fishModels';
+import {
   FISHING_CAST_DURATION_SEC,
   FISHING_CAST_LAND_P,
   FISHING_CAST_RELEASE_P,
@@ -83,11 +92,11 @@ export class FishingActionAnimator {
 
   private readonly splashDrops: THREE.Mesh[] = [];
   private readonly strikeFish = new THREE.Group();
-  private readonly strikeFishTail: THREE.Mesh;
+  private readonly strikeFishTail: THREE.Object3D;
 
   private readonly caughtFish = new THREE.Group();
-  private readonly caughtFishBodyMat: THREE.MeshStandardMaterial;
-  private readonly caughtFishTailPivot = new THREE.Group();
+  private readonly caughtFishModels = new Map<GameFishKind, FishModelRefs>();
+  private activeCaughtModel: FishModelRefs;
 
   private readonly sparkleGroup = new THREE.Group();
   private readonly sparkleMat: THREE.MeshBasicMaterial;
@@ -269,61 +278,25 @@ export class FishingActionAnimator {
       opacity: 0.72,
       depthWrite: false,
     });
-    const shadowBody = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), shadowFishMat);
-    shadowBody.scale.set(1.7, 0.34, 0.58);
-    shadowBody.renderOrder = -1;
-    this.strikeFishTail = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.18, 5), shadowFishMat);
-    this.strikeFishTail.rotation.z = -Math.PI / 2;
-    this.strikeFishTail.position.set(-0.21, 0, 0);
-    this.strikeFishTail.renderOrder = -1;
-    this.strikeFish.add(shadowBody, this.strikeFishTail);
+    const strikeSilhouette = createFishSilhouetteMesh(shadowFishMat, -1);
+    this.strikeFishTail = strikeSilhouette.tailPivot;
+    this.strikeFish.add(strikeSilhouette.group);
     this.strikeFish.scale.setScalar(1.15);
     this.strikeFish.visible = false;
     this.group.add(this.strikeFish);
 
-    // 8. Ikan 3D yang melompat keluar air (badan, sirip, ekor bercabang, mata).
-    this.caughtFishBodyMat = new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
-      roughness: 0.32,
-      metalness: 0.16,
-    });
-    const fishBody = new THREE.Mesh(new THREE.SphereGeometry(0.145, 10, 8), this.caughtFishBodyMat);
-    fishBody.scale.set(1.68, 0.92, 0.56);
-    this.caughtFish.add(fishBody);
-
-    const dorsalFin = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.13, 5), this.caughtFishBodyMat);
-    dorsalFin.position.set(0.01, 0.145, 0);
-    this.caughtFish.add(dorsalFin);
-
-    const sideFinGeo = new THREE.ConeGeometry(0.032, 0.1, 4);
-    const finL = new THREE.Mesh(sideFinGeo, this.caughtFishBodyMat);
-    finL.rotation.z = Math.PI / 2;
-    finL.rotation.x = 0.45;
-    finL.position.set(-0.02, -0.035, 0.09);
-    const finR = new THREE.Mesh(sideFinGeo, this.caughtFishBodyMat);
-    finR.rotation.z = Math.PI / 2;
-    finR.rotation.x = -0.45;
-    finR.position.set(-0.02, -0.035, -0.09);
-    this.caughtFish.add(finL, finR);
-
-    this.caughtFishTailPivot.position.set(-0.2, 0, 0);
-    const tailLobeGeo = new THREE.ConeGeometry(0.085, 0.2, 4);
-    const tailUpper = new THREE.Mesh(tailLobeGeo, this.caughtFishBodyMat);
-    tailUpper.rotation.z = -Math.PI / 2 + 0.42;
-    tailUpper.position.set(-0.06, 0.045, 0);
-    const tailLower = new THREE.Mesh(tailLobeGeo, this.caughtFishBodyMat);
-    tailLower.rotation.z = -Math.PI / 2 - 0.42;
-    tailLower.position.set(-0.06, -0.045, 0);
-    this.caughtFishTailPivot.add(tailUpper, tailLower);
-    this.caughtFish.add(this.caughtFishTailPivot);
-
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
-    const eyeGeo = new THREE.SphereGeometry(0.024, 6, 5);
-    const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
-    eyeL.position.set(0.165, 0.035, 0.068);
-    const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
-    eyeR.position.set(0.165, 0.035, -0.068);
-    this.caughtFish.add(eyeL, eyeR);
+    // 8. Ikan 3D realistis yang melompat keluar air — satu model per spesies,
+    //    hanya yang aktif yang ditampilkan (badan, sirip, mata, & kumis lele).
+    const genericModel = createCaughtFishMesh('generic');
+    this.caughtFish.add(genericModel.group);
+    this.caughtFishModels.set('generic', genericModel);
+    this.activeCaughtModel = genericModel;
+    for (const kind of ['lele', 'nila', 'patin', 'gurame'] as const) {
+      const model = createCaughtFishMesh(kind);
+      model.group.visible = false;
+      this.caughtFish.add(model.group);
+      this.caughtFishModels.set(kind, model);
+    }
     this.caughtFish.visible = false;
     this.group.add(this.caughtFish);
 
@@ -351,8 +324,22 @@ export class FishingActionAnimator {
     }
   }
 
+  /** Tampilkan model ikan sesuai spesies tangkapan (nol alokasi saat berganti). */
+  private selectCaughtFishKind(kind: GameFishKind): void {
+    const next = this.caughtFishModels.get(kind);
+    if (!next || next === this.activeCaughtModel) return;
+    this.activeCaughtModel.group.visible = false;
+    next.group.visible = true;
+    this.activeCaughtModel = next;
+  }
+
   /** Atur fase animasi memancing (nol alokasi). */
-  public setState(phase: FishingAnimPhase, rarityColorHex?: number, reelTension?: number): void {
+  public setState(
+    phase: FishingAnimPhase,
+    rarityColorHex?: number,
+    reelTension?: number,
+    catchId?: string
+  ): void {
     let phaseChanged = false;
     if (this.animPhase !== phase) {
       this.animPhase = phase;
@@ -371,8 +358,10 @@ export class FishingActionAnimator {
       }
     }
     if (typeof rarityColorHex === 'number') {
-      this.caughtFishBodyMat.color.setHex(rarityColorHex);
       this.sparkleMat.color.setHex(rarityColorHex);
+    }
+    if (catchId !== undefined || phase === 'caught') {
+      this.selectCaughtFishKind(resolveGameFishKind(catchId));
     }
     if (typeof reelTension === 'number' && Number.isFinite(reelTension)) {
       this.reelTension = clamp01(reelTension);
@@ -648,11 +637,17 @@ export class FishingActionAnimator {
       const fishYaw = dirYaw + Math.sin(t * (p < 1 ? 15 : 9)) * (0.16 + 0.14 * p);
       this.caughtFish.position.set(fishX, fishY, fishZ);
       this.caughtFish.rotation.set(0, fishYaw, tilt);
-      this.caughtFishTailPivot.rotation.y = Math.sin(t * 24) * (0.45 + 0.25 * p);
+      this.activeCaughtModel.tailPivot.rotation.y = Math.sin(t * 24) * (0.45 + 0.25 * p);
+      const pectorals = this.activeCaughtModel.pectorals;
+      for (let pi = 0; pi < pectorals.length; pi++) {
+        pectorals[pi].rotation.z =
+          PECTORAL_DROOP_RAD + Math.sin(t * 17 + pi * 1.7) * PECTORAL_FLUTTER_RAD;
+      }
       const cosTilt = Math.cos(tilt);
-      lineEndX = fishX + Math.cos(fishYaw) * cosTilt * 0.18;
-      lineEndY = fishY + Math.sin(tilt) * 0.18;
-      lineEndZ = fishZ - Math.sin(fishYaw) * cosTilt * 0.18;
+      const mouthX = this.activeCaughtModel.mouthX;
+      lineEndX = fishX + Math.cos(fishYaw) * cosTilt * mouthX;
+      lineEndY = fishY + Math.sin(tilt) * mouthX;
+      lineEndZ = fishZ - Math.sin(fishYaw) * cosTilt * mouthX;
       lineSagWanted = 0.05;
       bobberVisible = false;
       rippleStrength = 0;

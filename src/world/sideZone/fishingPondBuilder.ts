@@ -7,8 +7,19 @@ import * as THREE from 'three';
 import type { AABB } from '../KosWorld';
 import { makeCanvasTexture, tagInteractable } from '../kosUtils';
 import { disposeObject3D } from '../disposeObject';
+import { makeWoodTexture } from '../stylized';
 import { FishingActionAnimator } from './fishingActionAnimator';
 import type { FishingAnimPhase } from './fishingActionAnimator';
+import {
+  applyLakeDepthColors,
+  createLakeCloudReflectionTexture,
+  createLakeWaterMaterial,
+  createLakeWaterNormalTexture,
+  createLakeWaterRippleTexture,
+  lakeDaylightFactor,
+} from './lakeWaterSurface';
+import { LakeNatureDecor } from './lakeNatureBuilder';
+import { createFishSilhouetteMesh } from '../fishModels';
 
 export type { FishingAnimPhase };
 
@@ -21,6 +32,8 @@ const LAKE_MIN_X = 5.35;
 const LAKE_MAX_X = 32.0;
 const LAKE_MIN_Z = -32.0;
 const LAKE_MAX_Z = 3.75;
+const WATER_WIDTH = LAKE_MAX_X - LAKE_MIN_X - 0.12;
+const WATER_LENGTH = LAKE_MAX_Z - LAKE_MIN_Z - 0.12;
 
 import {
   DOCK_DECK_START_X,
@@ -37,21 +50,24 @@ export class FishingPondBuilder {
   public readonly interactables: THREE.Object3D[] = [];
 
   private readonly waterTex: THREE.CanvasTexture;
+  private readonly waterNormalTex: THREE.CanvasTexture;
+  private readonly cloudReflTex: THREE.CanvasTexture;
+  private readonly cloudReflMat: THREE.MeshBasicMaterial;
   private readonly iceTex: THREE.CanvasTexture;
+  private readonly waterGeo: THREE.PlaneGeometry;
   private readonly waterMat: THREE.MeshStandardMaterial;
   private readonly bankMat: THREE.MeshStandardMaterial;
-  private readonly reedMat: THREE.MeshStandardMaterial;
+  private readonly nature: LakeNatureDecor;
   private readonly dockPlankMat: THREE.MeshStandardMaterial;
   private readonly dockSnowGroup: THREE.Group;
   private readonly iceHoleGroup: THREE.Group;
-  private readonly bobber: THREE.Mesh;
-  private readonly rippleRing: THREE.Mesh;
   private readonly fishingAnim: FishingActionAnimator;
+  private cloudBaseOpacity = 0.22;
 
   // Siluet ikan kecil bawah air & capung tepi alang-alang (pre-allocated, 0 castShadow, nol alokasi di update())
   private readonly ambientFishGroup: THREE.Group;
   private readonly ambientFish: THREE.Group[] = [];
-  private readonly ambientFishTails: THREE.Mesh[] = [];
+  private readonly ambientFishTails: THREE.Object3D[] = [];
   private readonly dragonfliesGroup: THREE.Group;
   private readonly dragonflies: THREE.Group[] = [];
   private readonly dragonflyWingsL: THREE.Mesh[] = [];
@@ -79,34 +95,10 @@ export class FishingPondBuilder {
     bedMesh.receiveShadow = true;
     this.group.add(bedMesh);
 
-    // 2. Permukaan air danau seamless tileable yang mengalir lembut ke arah pojok (Y = +0.09)
-    this.waterTex = makeCanvasTexture(256, 256, (ctx, w, h) => {
-      // Base warna seragam (tanpa gradien tepi agar repeat 100% mulus tanpa garis kotak)
-      ctx.fillStyle = '#1ea7de';
-      ctx.fillRect(0, 0, w, h);
-
-      // Gelombang lembut seamless (wrap di kedua sisi kanvas)
-      const drawWrapRibbon = (x: number, y: number, len: number, thick: number, color: string) => {
-        ctx.fillStyle = color;
-        ctx.fillRect(x, y, len, thick);
-        if (x + len > w) ctx.fillRect(x - w, y, len, thick);
-      };
-      for (let row = 0; row < 16; row++) {
-        const y = (row * h) / 16;
-        const x1 = (row * 53) % w;
-        const x2 = (row * 97 + 40) % w;
-        drawWrapRibbon(x1, y + 3, 62, 3, 'rgba(224, 242, 254, 0.28)');
-        drawWrapRibbon(x2, y + 9, 44, 2, 'rgba(186, 230, 253, 0.22)');
-      }
-      for (let row = 0; row < 12; row++) {
-        const y = (row * h) / 12;
-        const x = (row * 71 + 18) % w;
-        drawWrapRibbon(x, y + 12, 74, 4, 'rgba(12, 74, 110, 0.16)');
-      }
-    });
-    this.waterTex.wrapS = THREE.RepeatWrapping;
-    this.waterTex.wrapT = THREE.RepeatWrapping;
-    this.waterTex.repeat.set(6, 7);
+    // 2. Permukaan air danau realistis: riak organik seamless + peta normal gelombang +
+    //    gradasi kedalaman dangkal→dalam lewat warna vertex (Y = +0.09)
+    this.waterTex = createLakeWaterRippleTexture();
+    this.waterNormalTex = createLakeWaterNormalTexture();
 
     // Tekstur es beku seamless untuk musim salju (Harvest Moon frozen lake)
     this.iceTex = makeCanvasTexture(256, 256, (ctx, w, h) => {
@@ -141,22 +133,32 @@ export class FishingPondBuilder {
     this.iceTex.wrapT = THREE.RepeatWrapping;
     this.iceTex.repeat.set(5, 6);
 
-    this.waterMat = new THREE.MeshStandardMaterial({
-      map: this.waterTex,
-      color: 0x7dd3fc,
-      roughness: 0.2,
-      metalness: 0.08,
-      transparent: true,
-      opacity: 0.9,
-    });
-    const waterMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(lakeWidth - 0.12, lakeLength - 0.12),
-      this.waterMat
-    );
+    this.waterGeo = new THREE.PlaneGeometry(WATER_WIDTH, WATER_LENGTH, 24, 32);
+    applyLakeDepthColors(this.waterGeo, WATER_WIDTH, WATER_LENGTH, 'thawed');
+    this.waterMat = createLakeWaterMaterial(this.waterTex, this.waterNormalTex);
+    const waterMesh = new THREE.Mesh(this.waterGeo, this.waterMat);
+    waterMesh.name = 'lake_water_surface';
     waterMesh.rotation.x = -Math.PI / 2;
     waterMesh.position.set(lakeCenterX, 0.09, lakeCenterZ);
     waterMesh.receiveShadow = true;
     this.group.add(waterMesh);
+
+    // Lapisan tipis pantulan awan/langit di atas permukaan air (digeser pelan, tanpa z-fighting)
+    this.cloudReflTex = createLakeCloudReflectionTexture();
+    this.cloudReflMat = new THREE.MeshBasicMaterial({
+      map: this.cloudReflTex,
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false,
+    });
+    const cloudReflMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(WATER_WIDTH - 0.08, WATER_LENGTH - 0.08),
+      this.cloudReflMat
+    );
+    cloudReflMesh.rotation.x = -Math.PI / 2;
+    cloudReflMesh.position.set(lakeCenterX, 0.093, lakeCenterZ);
+    cloudReflMesh.renderOrder = 1;
+    this.group.add(cloudReflMesh);
 
     // 3. Tepian alami / tanggul rendah sepanjang sisi barat (menghadap kebun) & selatan (utara gang)
     // Ditempatkan berundak lembut di luar tepi air agar garis pantai terasa organik, nol z-fighting.
@@ -180,6 +182,13 @@ export class FishingPondBuilder {
     ];
     const bankInst = new THREE.InstancedMesh(bankGeo, this.bankMat, bankSpots.length);
     bankInst.receiveShadow = true;
+    // Variasi warna tanah tepi agar tanggul tidak tampak seragam
+    const bankPalette = [
+      new THREE.Color(0xffffff),
+      new THREE.Color(0xf2e6d4),
+      new THREE.Color(0xe4d4bc),
+      new THREE.Color(0xf8efe0),
+    ];
     const scratch = new THREE.Object3D();
     for (let i = 0; i < bankSpots.length; i++) {
       const [bx, bz, sx, sz] = bankSpots[i];
@@ -188,8 +197,10 @@ export class FishingPondBuilder {
       scratch.scale.set(sx, 1, sz);
       scratch.updateMatrix();
       bankInst.setMatrixAt(i, scratch.matrix);
+      bankInst.setColorAt(i, bankPalette[i % bankPalette.length]);
     }
     bankInst.instanceMatrix.needsUpdate = true;
+    if (bankInst.instanceColor) bankInst.instanceColor.needsUpdate = true;
     this.group.add(bankInst);
 
     // 4. Cluster batu sungai alami di keliling danau (3 InstancedMesh ringan: batu utama organik,
@@ -289,49 +300,29 @@ export class FishingPondBuilder {
     mossInst.instanceMatrix.needsUpdate = true;
     this.group.add(rockInst, pebbleInst, mossInst);
 
-    // 5. Rumpun semak & alang-alang tepi danau (InstancedMesh tunggal, nol shadow caster)
-    this.reedMat = new THREE.MeshStandardMaterial({ color: 0x3f8f47, roughness: 0.86 });
-    const reedGeo = new THREE.ConeGeometry(0.085, 0.72, 5);
-    const reedClusters: readonly [number, number][] = [
-      [5.05, -8.6],
-      [4.95, -5.4],
-      [5.05, 0.55],
-      [5.2, 3.35],
-      [7.15, 3.85],
-      [9.95, 3.92],
-      [13.4, 3.95],
-      [16.0, 3.9],
-    ];
-    const bladesPerCluster = 4;
-    const reedInst = new THREE.InstancedMesh(
-      reedGeo,
-      this.reedMat,
-      reedClusters.length * bladesPerCluster
-    );
-    let reedIdx = 0;
-    for (let c = 0; c < reedClusters.length; c++) {
-      const [tx, tz] = reedClusters[c];
-      for (let b = 0; b < bladesPerCluster; b++) {
-        const angle = (b / bladesPerCluster) * Math.PI * 2 + c * 0.6;
-        const hScale = 0.82 + (b % 3) * 0.18;
-        scratch.position.set(
-          tx + Math.cos(angle) * 0.14,
-          0.34 * hScale,
-          tz + Math.sin(angle) * 0.14
-        );
-        scratch.rotation.set(Math.sin(angle) * 0.14, angle, Math.cos(angle) * 0.16);
-        scratch.scale.set(1, hScale, 1);
-        scratch.updateMatrix();
-        reedInst.setMatrixAt(reedIdx++, scratch.matrix);
-      }
-    }
-    reedInst.instanceMatrix.needsUpdate = true;
-    this.group.add(reedInst);
+    // 5. Tumbuhan & detail alam tepi danau: alang-alang, ekor kucing, teratai, kerikil dangkal,
+    //    buih pantai, lumpur basah, riak hujan/ikan, & perahu kayu yang mengapung lembut.
+    this.nature = new LakeNatureDecor({
+      minX: LAKE_MIN_X,
+      maxX: LAKE_MAX_X,
+      minZ: LAKE_MIN_Z,
+      maxZ: LAKE_MAX_Z,
+      waterY: 0.09,
+    });
+    this.group.add(this.nature.group);
 
     // 6. Dermaga kayu cozy menjorok ke danau di tepi barat (X = 4.75 .. 6.85, Z = -3.15 .. -1.25)
-    this.dockPlankMat = new THREE.MeshStandardMaterial({ color: 0x9a6337, roughness: 0.84 });
+    this.dockPlankMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.84,
+      map: makeWoodTexture('#9a6337', '#6f4723'),
+    });
     const plankMat = this.dockPlankMat;
-    const postMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.88 });
+    const postMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.88,
+      map: makeWoodTexture('#6b4423', '#452a14'),
+    });
     const dockGroup = new THREE.Group();
     dockGroup.position.set(5.8, 0, -2.2);
 
@@ -351,6 +342,19 @@ export class FishingPondBuilder {
       post.castShadow = true;
       dockGroup.add(post);
     }
+
+    // Garis basah berlumut di tiang dermaga tepat di permukaan air (1 InstancedMesh)
+    const stainGeo = new THREE.CylinderGeometry(0.088, 0.093, 0.13, 7);
+    const stainMat = new THREE.MeshStandardMaterial({ color: 0x3b4a35, roughness: 0.96 });
+    const stainInst = new THREE.InstancedMesh(stainGeo, stainMat, postOffsets.length);
+    const stainScratch = new THREE.Object3D();
+    for (let i = 0; i < postOffsets.length; i++) {
+      stainScratch.position.set(postOffsets[i][0], 0.125, postOffsets[i][1]);
+      stainScratch.updateMatrix();
+      stainInst.setMatrixAt(i, stainScratch.matrix);
+    }
+    stainInst.instanceMatrix.needsUpdate = true;
+    dockGroup.add(stainInst);
 
     // Papan dermaga kayu di Y = +0.28 (jauh di atas permukaan air Y = +0.09 -> nol z-fighting)
     const plankGeo = new THREE.BoxGeometry(0.32, 0.07, 1.88);
@@ -394,6 +398,13 @@ export class FishingPondBuilder {
     const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.16), lanternGlowMat);
     lantern.position.set(0.95, 1.09, -0.84);
     dockGroup.add(lantern);
+    const lanternFrame = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.025, 0.19), postMat);
+    lanternFrame.position.set(0.95, 1.19, -0.84);
+    dockGroup.add(lanternFrame);
+    const lanternRoof = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.09, 4), postMat);
+    lanternRoof.rotation.y = Math.PI / 4;
+    lanternRoof.position.set(0.95, 1.235, -0.84);
+    dockGroup.add(lanternRoof);
 
     // Ember kayu di ujung dermaga menghadap danau (joran dipegang pemain saat memancing)
     const bucketMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.8 });
@@ -401,6 +412,18 @@ export class FishingPondBuilder {
     bucket.position.set(0.62, 0.45, -0.52);
     bucket.castShadow = true;
     dockGroup.add(bucket);
+
+    // Gulungan tali tambang di atas papan dermaga
+    const ropeMat = new THREE.MeshStandardMaterial({ color: 0xc7a97a, roughness: 0.95 });
+    for (const [ry, rr] of [
+      [0.335, 0.11],
+      [0.365, 0.085],
+    ] as const) {
+      const rope = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.024, 6, 14), ropeMat);
+      rope.rotation.x = Math.PI / 2;
+      rope.position.set(0.18, ry, -0.52);
+      dockGroup.add(rope);
+    }
 
     // Lapisan salju halus di pagar dermaga saat musim salju (terpisah +0.055 di atas balok -> nol z-fighting)
     this.dockSnowGroup = new THREE.Group();
@@ -432,28 +455,12 @@ export class FishingPondBuilder {
     this.iceHoleGroup.add(holeRim);
     this.group.add(this.iceHoleGroup);
 
-    // 8. Pelampung pancing & cincin riak lembut mengapung di danau depan dermaga
-    const bobberMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.45 });
-    this.bobber = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), bobberMat);
-    this.bobber.position.set(7.75, 0.125, -1.62);
-    this.group.add(this.bobber);
-
-    const ringMat = new THREE.MeshBasicMaterial({
-      color: 0xe0f2fe,
-      transparent: true,
-      opacity: 0.55,
-      side: THREE.DoubleSide,
-    });
-    this.rippleRing = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.21, 16), ringMat);
-    this.rippleRing.rotation.x = -Math.PI / 2;
-    this.rippleRing.position.set(7.75, 0.105, -1.62);
-    this.group.add(this.rippleRing);
-
-    // 8b. Animator 3D aksi memancing (joran lentur, tali melengkung, pelampung, & ikan melompat)
+    // 8. Animator 3D aksi memancing (joran lentur, tali melengkung, pelampung, & ikan melompat)
+    //    Pelampung hanya muncul selama aksi memancing berjalan, tidak tertinggal di danau saat idle.
     this.fishingAnim = new FishingActionAnimator();
     this.group.add(this.fishingAnim.group);
 
-    // 8c. 3 siluet ikan kecil berputar pelan di bawah permukaan air danau (Y = +0.045, 0 castShadow)
+    // 8b. 3 siluet ikan kecil berputar pelan di bawah permukaan air danau (Y = +0.045, 0 castShadow)
     // renderOrder = -1 memastikan siluet digambar sebelum waterMesh (renderOrder = 0, depthWrite = true)
     // dari sudut kamera mana pun, sehingga tidak pernah tertolak oleh depth buffer permukaan air.
     this.ambientFishGroup = new THREE.Group();
@@ -464,28 +471,18 @@ export class FishingPondBuilder {
       opacity: 0.82,
       depthWrite: false,
     });
-    const shadowFishBodyGeo = new THREE.SphereGeometry(0.11, 8, 6);
-    const shadowFishTailGeo = new THREE.ConeGeometry(0.08, 0.17, 5);
     for (let i = 0; i < 3; i++) {
-      const fishGrp = new THREE.Group();
-      const body = new THREE.Mesh(shadowFishBodyGeo, shadowFishMat);
-      body.scale.set(1.65, 0.35, 0.6);
-      body.renderOrder = -1;
-      fishGrp.add(body);
-      const tail = new THREE.Mesh(shadowFishTailGeo, shadowFishMat);
-      tail.rotation.z = -Math.PI / 2;
-      tail.position.set(-0.2, 0, 0);
-      tail.renderOrder = -1;
-      fishGrp.add(tail);
-      const sc = 0.85 + i * 0.14;
-      fishGrp.scale.set(sc, sc, sc);
+      const silhouette = createFishSilhouetteMesh(shadowFishMat, -1);
+      const fishGrp = silhouette.group;
+      const sc = 0.72 + i * 0.12;
+      fishGrp.scale.setScalar(sc);
       this.ambientFishGroup.add(fishGrp);
       this.ambientFish.push(fishGrp);
-      this.ambientFishTails.push(tail);
+      this.ambientFishTails.push(silhouette.tailPivot);
     }
     this.group.add(this.ambientFishGroup);
 
-    // 8d. 2 capung ringan di sekitar alang-alang tepi danau saat siang cerah (0 castShadow)
+    // 8c. 2 capung ringan di sekitar alang-alang tepi danau saat siang cerah (0 castShadow)
     this.dragonfliesGroup = new THREE.Group();
     this.dragonfliesGroup.name = 'lake_ambient_dragonflies';
     const dfBodyGeo = new THREE.CylinderGeometry(0.012, 0.008, 0.19, 5);
@@ -553,19 +550,21 @@ export class FishingPondBuilder {
     );
   }
 
-  /** Sinkronkan warna air, danau beku ala Harvest Moon, tanggul, & alang-alang sesuai cuaca (nol alokasi). */
+  /** Sinkronkan warna air, danau beku ala Harvest Moon, tanggul, & detail alam sesuai cuaca. */
   public syncWeather(weather: LakeWeatherMode): void {
     if (weather === 'snow') {
       this.isFrozen = true;
       this.isRaining = false;
       this.waterMat.map = this.iceTex;
-      this.waterMat.color.setHex(0xe8f6ff);
+      this.waterMat.color.setHex(0xffffff);
       this.waterMat.roughness = 0.09;
       this.waterMat.metalness = 0.2;
       this.waterMat.opacity = 0.96;
+      this.waterMat.normalScale.set(0.12, 0.12);
+      applyLakeDepthColors(this.waterGeo, WATER_WIDTH, WATER_LENGTH, 'frozen');
       this.waterMat.needsUpdate = true;
+      this.cloudBaseOpacity = 0.08;
       this.bankMat.color.setHex(0xe5f0fa);
-      this.reedMat.color.setHex(0x88aba3);
       this.iceHoleGroup.visible = true;
       this.dockSnowGroup.visible = true;
       this.flowSpeed = 0;
@@ -573,13 +572,15 @@ export class FishingPondBuilder {
       this.isFrozen = false;
       this.isRaining = true;
       this.waterMat.map = this.waterTex;
-      this.waterMat.color.setHex(0x5b9bb5);
-      this.waterMat.roughness = 0.14;
-      this.waterMat.metalness = 0.15;
-      this.waterMat.opacity = 0.9;
+      this.waterMat.color.setHex(0x93a8b5);
+      this.waterMat.roughness = 0.15;
+      this.waterMat.metalness = 0.12;
+      this.waterMat.opacity = 0.93;
+      this.waterMat.normalScale.set(0.7, 0.7);
+      applyLakeDepthColors(this.waterGeo, WATER_WIDTH, WATER_LENGTH, 'thawed');
       this.waterMat.needsUpdate = true;
+      this.cloudBaseOpacity = 0.07;
       this.bankMat.color.setHex(0x6e5f4b);
-      this.reedMat.color.setHex(0x357a3c);
       this.iceHoleGroup.visible = false;
       this.dockSnowGroup.visible = false;
       this.flowSpeed = 0.2;
@@ -587,17 +588,21 @@ export class FishingPondBuilder {
       this.isFrozen = false;
       this.isRaining = false;
       this.waterMat.map = this.waterTex;
-      this.waterMat.color.setHex(0x7dd3fc);
-      this.waterMat.roughness = 0.2;
+      this.waterMat.color.setHex(0xffffff);
+      this.waterMat.roughness = 0.1;
       this.waterMat.metalness = 0.08;
       this.waterMat.opacity = 0.9;
+      this.waterMat.normalScale.set(0.42, 0.42);
+      applyLakeDepthColors(this.waterGeo, WATER_WIDTH, WATER_LENGTH, 'thawed');
       this.waterMat.needsUpdate = true;
+      this.cloudBaseOpacity = 0.22;
       this.bankMat.color.setHex(0x8c7a62);
-      this.reedMat.color.setHex(0x3f8f47);
       this.iceHoleGroup.visible = false;
       this.dockSnowGroup.visible = false;
       this.flowSpeed = 0.14;
     }
+    this.cloudReflMat.opacity = this.cloudBaseOpacity;
+    this.nature.syncWeather(weather);
     const clearWater = !this.isFrozen && !this.isRaining;
     this.ambientFishGroup.visible = clearWater;
     if (!clearWater) {
@@ -622,17 +627,11 @@ export class FishingPondBuilder {
   public setFishingAnimState(
     phase: FishingAnimPhase,
     rarityColorHex?: number,
-    reelTension?: number
+    reelTension?: number,
+    catchId?: string
   ): void {
     this.animPhase = phase;
-    const isActive = phase !== 'idle';
-    this.bobber.visible = !isActive;
-    this.rippleRing.visible = !isActive;
-    if (!isActive) {
-      this.bobber.position.set(7.75, 0.125, -1.62);
-      this.rippleRing.position.set(7.75, 0.105, -1.62);
-    }
-    this.fishingAnim.setState(phase, rarityColorHex, reelTension);
+    this.fishingAnim.setState(phase, rarityColorHex, reelTension, catchId);
   }
 
   /** Animasi aliran arus danau (berhenti saat beku di musim salju), kilau basah dermaga, satwa air/capung, & animasi mancing 3D (nol alokasi). */
@@ -646,10 +645,20 @@ export class FishingPondBuilder {
     } else {
       this.waterTex.offset.x = (this.waterTex.offset.x - safeDt * this.flowSpeed * 0.55) % 1;
       this.waterTex.offset.y = (this.waterTex.offset.y - safeDt * this.flowSpeed) % 1;
+      this.waterNormalTex.offset.x = (this.waterNormalTex.offset.x + safeDt * this.flowSpeed * 0.26) % 1;
+      this.waterNormalTex.offset.y = (this.waterNormalTex.offset.y - safeDt * this.flowSpeed * 0.34) % 1;
+      this.cloudReflTex.offset.x = (this.cloudReflTex.offset.x + safeDt * 0.0045) % 1;
+      this.cloudReflTex.offset.y = (this.cloudReflTex.offset.y + safeDt * 0.0026) % 1;
     }
 
     // Siluet 3 ikan kecil bawah air (berputar pelan saat air tidak beku & tidak hujan)
     const clearWater = !this.isFrozen && !this.isRaining;
+    const daylight = lakeDaylightFactor(safeHour);
+    const cloudOpacity = this.cloudBaseOpacity * daylight;
+    if (Math.abs(cloudOpacity - this.cloudReflMat.opacity) > 0.002) {
+      this.cloudReflMat.opacity = cloudOpacity;
+    }
+    this.nature.update(safeDt, clearWater, this.isRaining, this.isFrozen, daylight);
     this.ambientFishGroup.visible = clearWater;
     if (clearWater) {
       const t = this.bobberPhase * 0.4;
@@ -697,17 +706,9 @@ export class FishingPondBuilder {
     }
 
     // Target permukaan air / lubang es saat musim salju
-    const targetX = this.isFrozen ? 7.75 : 8.55;
-    const targetZ = this.isFrozen ? -1.62 : -1.72;
-
-    if (this.animPhase === 'idle') {
-      this.bobber.position.set(7.75, 0.125 + Math.sin(this.bobberPhase) * (this.isFrozen ? 0.014 : 0.022), -1.62);
-      this.rippleRing.position.set(7.75, 0.105, -1.62);
-      const rippleScale = this.isFrozen
-        ? 0.85 + 0.2 * (0.5 + 0.5 * Math.sin(this.bobberPhase))
-        : 1 + 0.35 * (0.5 + 0.5 * Math.sin(this.bobberPhase * 1.3));
-      this.rippleRing.scale.set(rippleScale, rippleScale, 1);
-    } else {
+    if (this.animPhase !== 'idle') {
+      const targetX = this.isFrozen ? 7.75 : 8.55;
+      const targetZ = this.isFrozen ? -1.62 : -1.72;
       this.updateActiveFishingAnim(safeDt, targetX, targetZ);
     }
 
@@ -720,7 +721,7 @@ export class FishingPondBuilder {
       this.dockPlankMat.roughness = 0.84 - w * 0.56;
       this.dockPlankMat.metalness = w * 0.16;
       const dark = 1 - w * 0.22;
-      this.dockPlankMat.color.setRGB(0.604 * dark, 0.388 * dark, 0.216 * dark);
+      this.dockPlankMat.color.setRGB(dark, dark, dark);
     }
   }
 
