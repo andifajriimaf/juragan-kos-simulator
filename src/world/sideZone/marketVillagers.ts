@@ -5,6 +5,7 @@
 // Karakter memakai loader yang sama dengan pejalan kaki depan kos, dan pembaruan
 // animasi memakai satu `update(dt)` tanpa alokasi per frame.
 
+import { marketPoseStep, type MarketPosition } from './marketAnimation';
 import * as THREE from 'three';
 import type { MarketShopId } from '../../types';
 import { type AnimatedFbxCharacter, quaterniusChars } from '../QuaterniusCharacterLoader';
@@ -54,7 +55,7 @@ export interface MarketVillagers {
   /** Menunggu karakter GLB selesai dimuat; aman dipanggil sekali saja. */
   load(): void;
   /** Animasi jalan/idle + pejalan yang sampai ujung masuk lagi dari ujung seberang (nol alokasi). */
-  update(dt: number): void;
+  update(dt: number, playerPos?: MarketPosition): void;
   /** Penjual datang saat tokonya buka & pulang (sembunyi) saat tokonya tutup. */
   syncOpenHours(timeOfDay: number): void;
   /** Payung muncul saat hujan, sama seperti pejalan kaki depan kos. */
@@ -281,6 +282,7 @@ const MARKET_VILLAGER_SPECS: readonly MarketVillagerSpec[] = [
 ];
 
 interface MarketVillagerEntity {
+  poseElapsed: number;
   rig: AnimatedFbxCharacter;
   release?: () => void;
   spec: MarketVillagerSpec;
@@ -293,6 +295,7 @@ interface MarketVillagerEntity {
 
 export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers {
   const villagers: MarketVillagerEntity[] = [];
+  let frame = 0;
   let raining = false;
   let disposed = false;
   let loadTimer = 0;
@@ -306,6 +309,7 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
 
   const setVillagerPresent = (v: MarketVillagerEntity, present: boolean): void => {
     if (v.present === present) return;
+    v.poseElapsed = 0;
     v.present = present;
     v.rig.group.visible = present;
     if (present) {
@@ -357,7 +361,7 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
     if (present) attachCollider(collider);
     // Hadapan +π/2 berarti menghadap +X (jalan ke +X), -π/2 menghadap -X.
     // Pejalan kaki berjalan searah hadapannya, tanpa berbalik arah di ujung.
-    villagers.push({ rig, release, spec, dir: spec.yaw > 0 ? 1 : -1, umbrellaColor, collider, present });
+    villagers.push({ poseElapsed: 0, rig, release, spec, dir: spec.yaw > 0 ? 1 : -1, umbrellaColor, collider, present });
   };
 
   const spawn = async (spec: MarketVillagerSpec, index: number): Promise<void> => {
@@ -406,12 +410,19 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
         void loadLane(1);
       }, 1200);
     },
-    update(dt: number) {
+    update(dt: number, playerPos?: MarketPosition) {
       if (dt <= 0) return;
+      frame++;
       for (let i = 0; i < villagers.length; i++) {
         const v = villagers[i];
         if (!v.rig.group.visible) continue;
-        v.rig.update(dt);
+        v.poseElapsed += Math.min(dt, 0.05);
+        const poseDt = marketPoseStep(v.rig.group.position, playerPos, frame + i, v.poseElapsed, dt);
+        if (poseDt > 0) {
+          v.rig.update(poseDt);
+          v.poseElapsed -= poseDt;
+        }
+        // Gerak dan tabrakan harus tetap sinkron setiap frame.
         if (v.spec.speed <= 0) continue;
         const step = v.spec.speed * dt * v.dir;
         const g = v.rig.group;

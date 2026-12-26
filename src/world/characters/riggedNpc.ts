@@ -137,18 +137,18 @@ function createAimBoneToward(root: THREE.Group) {
     weight = 1
   ) => {
     if (!bone || !child || !bone.parent || weight <= 0.005) return;
-    // Only update the local arm chain (avoid full 65-bone skeleton traversal per frame for cool mobile CPU!)
-    bone.parent.updateWorldMatrix(true, false);
-    bone.updateWorldMatrix(false, true);
-    bone.getWorldPosition(_vA);
-    child.getWorldPosition(_vB);
+    // Refresh the chain once, without walking fingers or other descendants.
+    child.updateWorldMatrix(true, false);
+    if (child.parent !== bone) bone.updateWorldMatrix(true, false);
+    _vA.setFromMatrixPosition(bone.matrixWorld);
+    _vB.setFromMatrixPosition(child.matrixWorld);
     _vCur.subVectors(_vB, _vA);
     if (_vCur.lengthSq() < 1e-6) return;
     _vCur.normalize();
-    root.getWorldQuaternion(_qRootInv);
+    root.matrixWorld.decompose(_vA, _qRootInv, _vB);
     _vDes.set(dx, dy, dz).normalize().applyQuaternion(_qRootInv);
     _qDelta.setFromUnitVectors(_vCur, _vDes);
-    bone.parent.getWorldQuaternion(_qParWorld);
+    bone.parent.matrixWorld.decompose(_vA, _qParWorld, _vB);
     _qLocalDelta.copy(_qParWorld).invert().multiply(_qDelta).multiply(_qParWorld);
     if (weight < 0.995) {
       _qLocalDelta.slerp(_qIdent, 1 - weight);
@@ -468,11 +468,9 @@ export function createRiggedGlbNpc(
       const handBone = side === 'left' ? bHandL : bHandR;
       const foreBone = side === 'left' ? bForeL : bForeR;
       if (!handBone) return false;
-      handBone.updateWorldMatrix(true, false);
       handBone.getWorldPosition(out);
       root.worldToLocal(out);
       if (foreBone) {
-        foreBone.updateWorldMatrix(true, false);
         foreBone.getWorldPosition(_vB);
         root.worldToLocal(_vB);
         _vB.subVectors(out, _vB).normalize();
@@ -943,7 +941,6 @@ export function createRiggedGlbNpc(
           fishingBlend < 0.25;
         handPhoneGroup.visible = showPhone;
         if (showPhone && bHandR) {
-          bHandR.updateWorldMatrix(true, false);
           bHandR.getWorldPosition(_vA);
           root.worldToLocal(_vA);
           handPhoneGroup.position.set(_vA.x - 0.015, _vA.y + 0.04, _vA.z + 0.045);
@@ -955,11 +952,9 @@ export function createRiggedGlbNpc(
           umbrella.group.visible = false;
         } else {
           umbrella.group.visible = true;
-          bHandR.updateWorldMatrix(true, false);
           bHandR.getWorldPosition(_vA);
           root.worldToLocal(_vA);
           if (bForeR) {
-            bForeR.updateWorldMatrix(true, false);
             bForeR.getWorldPosition(_vB);
             root.worldToLocal(_vB);
             // The hand joint is at the wrist. Scale the reach to the character's forearm.

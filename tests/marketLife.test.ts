@@ -17,7 +17,7 @@ test('pasar punya warga: pedagang berdiri & pejalan satu arah, animasi lewat upd
   assert.ok(specs.length >= 7, `harus ada >=7 warga pasar, dapat ${specs.length}`);
   assert.match(villagers, /kind: 'street_npc'/);
   assert.match(villagers, /setWalking\(spec\.speed > 0\)/);
-  assert.match(villagers, /rig\.update\(dt\)/);
+  assert.match(villagers, /rig\.update\(poseDt\)/);
   // Payung ikut cuaca & sumber daya dibersihkan saat scene dibuang.
   assert.match(villagers, /setUmbrella\(raining/);
   assert.match(villagers, /dispose\(\)/);
@@ -26,7 +26,7 @@ test('pasar punya warga: pedagang berdiri & pejalan satu arah, animasi lewat upd
 
   // Pasar membangun warga sekali, memperbaruinya di update(), & membersihkannya di dispose().
   assert.match(marketScene, /buildMarketVillagers\(\{[\s\S]*?scene: this\.scene,[\s\S]*?interactables: this\.interactables,[\s\S]*?colliders: this\.colliders,[\s\S]*?\}\)/);
-  assert.match(marketScene, /this\.villagers\.update\(safeDt\)/);
+  assert.match(marketScene, /this\.villagers\.update\(safeDt, playerPos\)/);
   assert.match(marketScene, /this\.villagers\.setRaining\(isRain\)/);
   assert.match(marketScene, /this\.villagers\.dispose\(\)/);
 });
