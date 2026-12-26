@@ -28,6 +28,8 @@ import { computeLeftLotStreetLampLevels } from './leftLotLighting';
 import { buildKampungGateFrame } from './kampungGate';
 import { makeGateSignTexture } from './gateSignBoard';
 import { LeftLotTrees } from './leftLotTrees';
+import { SeasonalPlantScatter } from '../seasonalPlantScatter';
+import { getSeasonForDay } from '../../game/core/seasons';
 
 export interface ZoneWalkBounds {
   readonly minX: number;
@@ -109,6 +111,8 @@ export class LeftLotZone {
   private roofSnowMat!: THREE.MeshStandardMaterial;
   private readonly roofSnowCaps = new THREE.Group();
   private readonly leftLotTrees: LeftLotTrees;
+  private readonly plantScatter: SeasonalPlantScatter;
+  private plantScatterSeason: string | null = null;
   private rainPoints!: THREE.Points;
   private snowPoints!: THREE.Points;
   private pollenPoints!: THREE.Points;
@@ -185,6 +189,7 @@ export class LeftLotZone {
     this.leftLotTrees = new LeftLotTrees();
     this.scene.add(this.leftLotTrees.group);
     this.colliders.push(...this.leftLotTrees.colliders);
+    this.plantScatter = new SeasonalPlantScatter(this.scene, 'danau');
     this.buildLotNatureDetails(plasterTex);
     this.buildGardenLanterns();
     this.buildWeatherParticles();
@@ -920,6 +925,11 @@ export class LeftLotZone {
     const w: LeftLotWeather = weather === 'rain' ? 'rain' : weather === 'snow' ? 'snow' : 'sunny';
     // Pohon biasa & cemara kebun/danau mengikuti musim, sama seperti pohon kos & pasar.
     this.leftLotTrees.applySeason(safeDay, w, this.weatherFxEnabled);
+    const seasonId = getSeasonForDay(safeDay).id;
+    if (seasonId !== this.plantScatterSeason) {
+      this.plantScatterSeason = seasonId;
+      void this.plantScatter.setSeason(seasonId);
+    }
     const isRain = w === 'rain';
     const isSnow = w === 'snow';
     const isNight = safeHour < 5.5 || safeHour >= 19.2;
@@ -1253,5 +1263,6 @@ export class LeftLotZone {
     // Geometri pohon, rumput dan lampu hanya dibagi dalam zona ini.
     // disposeObject3D mendeduplikasi per scene saat zona dibuang.
     disposeObject3D(this.scene);
+    this.plantScatter.dispose();
   }
 }

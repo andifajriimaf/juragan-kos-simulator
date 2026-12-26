@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createInitialState } from '../src/game/save/saveState.ts';
 import { renderRoomsTab } from '../src/ui/phone/roomsTab.ts';
 import { setActiveRoomFilter } from '../src/ui/modals/roomsModal.ts';
@@ -30,4 +32,17 @@ test('aplikasi Kamar Kos tampil di layar HP seperti aplikasi lain', () => {
   const due = renderRoomsTab(st);
   assert.match(due, /Belum ada kamar untuk filter ini/);
   setActiveRoomFilter('all');
+});
+
+test('tombol Tata Furnitur tampil untuk kamar berfurnitur & memanggil host.openRoomsLayoutModal', () => {
+  const st = createInitialState();
+  st.rooms[0].furniture.kasur = true;
+  const html = renderRoomsTab(st);
+  assert.match(html, /data-layout-room="0"/);
+  assert.match(html, /Tata Furnitur/);
+  assert.doesNotMatch(html, /data-layout-room="1"/);
+
+  const callbacksSrc = readFileSync(resolve('src/ui/phone/phoneCallbacks.ts'), 'utf8');
+  assert.match(callbacksSrc, /onRoomsLayout: \(roomIdx\) => host\.openRoomsLayoutModal\(roomIdx\)/);
+  assert.ok(!callbacksSrc.includes('as unknown as RoomsModalHost'));
 });

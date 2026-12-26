@@ -564,6 +564,15 @@ function handlePhoneRoomsSection(ctx: PhoneClickCtx): boolean {
     host.render();
     return true;
   }
+  const layoutBtn = pick('[data-layout-room]');
+  if (layoutBtn) {
+    const rIdx = Number(layoutBtn.dataset.layoutRoom);
+    if (Number.isFinite(rIdx)) {
+      click();
+      host.cb.onRoomsLayout?.(rIdx);
+    }
+    return true;
+  }
   return false;
 }
 

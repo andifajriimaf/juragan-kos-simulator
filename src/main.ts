@@ -431,7 +431,7 @@ import {
 } from './ui/playerAudioEnergy';
 import { SleepCutscene } from './ui/sleepCutscene';
 import type { LaundryCamView } from './controls/camera';
-import { openRoomsModal } from './ui/modals/roomsModal';
+import { openFurnitureLayoutModal, openRoomsModal } from './ui/modals/roomsModal';
 import { openTenantModal, type TenantModalHost } from './ui/modals/tenantModal';
 import { openSettingsModal, type SettingsModalHost } from './ui/modals/settingsModal';
 import { openProspectiveModal, type ProspectiveModalHost } from './ui/modals/prospectiveModal';
@@ -1393,6 +1393,7 @@ class JuraganKosGame {
       renderPhone: () => this.phone.render(),
       openPhone: (tab) => this.openPhone(tab),
       openRoomsModal: (roomId) => this.openRoomsModal(roomId),
+      openRoomsLayoutModal: (roomIdx) => this.openRoomsLayoutModal(roomIdx),
       fastTravelTo: (targetId) => this.fastTravelTo(targetId),
       enterOwnerRoom: () => this.fastTravelToOwnerRoom(),
       openTenantModal: (roomIdx) => this.openTenantModal(roomIdx),
@@ -3550,6 +3551,8 @@ class JuraganKosGame {
 
   private laundrySpawnTimer = 2.0;
   private raycastTimer = 0;
+  private roomDoorLabelTimer = 0;
+  private objectiveArrowTimer = 0;
   private lastToneExposure = 1.18;
   /** Jeda antar-refresh shadow map saat ada aktor bergerak (detik). */
   private shadowActorRefreshTimer = 0;
@@ -3613,6 +3616,14 @@ class JuraganKosGame {
 
   private openRoomsModal(focusRoomId?: number) {
     openRoomsModal(this, focusRoomId);
+  }
+
+  private openRoomsLayoutModal(roomIdx: number) {
+    openFurnitureLayoutModal(this, roomIdx);
+  }
+
+  applyFurnitureLayout(roomIndex: number, roomId: number, pos: RoomState['furniturePos']): void {
+    this.world.setRoomFurnitureLayout(roomIndex, roomId, pos);
   }
 
   /** Kilau 3D singkat di kamar saat furnitur baru terpasang. */
@@ -6252,7 +6263,14 @@ class JuraganKosGame {
         get state() { return self.state; },
         get started() { return self.started; },
         get hidden() {
-          return self.modalOpen || self.dialogue.visible || self.photoModeActive || self.pakRtIntroLocked || self.ownerRoomActive;
+          return (
+            self.activeZone !== 'kos' ||
+            self.modalOpen ||
+            self.dialogue.visible ||
+            self.photoModeActive ||
+            self.pakRtIntroLocked ||
+            self.ownerRoomActive
+          );
         },
         get isIsometric() { return self.controls.cameraMode === 'isometric'; },
         camera: this.camera,
@@ -6707,10 +6725,35 @@ class JuraganKosGame {
     }
     if (onTitleScreen) this.updateTitleCamera();
     else if (this.introCinActive) this.updateIntroCinematicCamera(dt);
-    if (this.activeZone === 'kos') {
+    this.roomDoorLabelTimer += dt;
+    const doorLabelStep = this.isAndroidDevice ? 0.18 : this.isMobileDevice ? 0.14 : 0.08;
+    const doorLabelHidden =
+      this.activeZone !== 'kos' ||
+      this.modalOpen ||
+      this.dialogue.visible ||
+      this.photoModeActive ||
+      this.pakRtIntroLocked ||
+      this.ownerRoomActive;
+    if (doorLabelHidden) {
+      this.roomDoorLabelTimer = 0;
+      this.updateRoomDoorLabel();
+    } else if (this.roomDoorLabelTimer >= doorLabelStep) {
+      this.roomDoorLabelTimer = 0;
       this.updateRoomDoorLabel();
     }
-    this.updateOffscreenObjectiveArrow(onTitleScreen || photoModeNow || this.modalOpen || this.phone.visible || this.ownerRoomActive);
+    const hideObjArrow =
+      onTitleScreen || photoModeNow || this.modalOpen || this.phone.visible || this.ownerRoomActive;
+    if (hideObjArrow) {
+      this.objectiveArrowTimer = 0;
+      this.updateOffscreenObjectiveArrow(true);
+    } else {
+      this.objectiveArrowTimer += dt;
+      const arrowStep = this.isMobileDevice ? 0.12 : 0.05;
+      if (this.objectiveArrowTimer >= arrowStep) {
+        this.objectiveArrowTimer = 0;
+        this.updateOffscreenObjectiveArrow(false);
+      }
+    }
     this.updateHudFocusDim(onTitleScreen || photoModeNow || this.modalOpen || this.phone.visible);
     this.updateActivityBar(now, onTitleScreen || photoModeNow || this.modalOpen || this.phone.visible);
     this.tickNotifications(now);
