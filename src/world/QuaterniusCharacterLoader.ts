@@ -11,7 +11,7 @@ export { computeSkinnedBox3 } from './characters/modelUtils';
 export { quaterniusOptsFromPlayer } from './characters/playerOptions';
 
 function applyCozyOwnerLook(root: THREE.Object3D) {
-  // Harvest-Moon-like cozy warmth: softer, warmer, slightly brighter materials.
+  // Harvest-Moon-like cozy warmth: subtle, no cheek glow/orange overshoot.
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
     if (!mesh.isMesh) return;
@@ -21,12 +21,12 @@ function applyCozyOwnerLook(root: THREE.Object3D) {
       const src = mat as THREE.MeshStandardMaterial;
       // Clone to avoid mutating shared cached material.
       const m = src.clone();
-      // Warm tint + gentle lift (texture stays main detail).
-      m.color.multiply(new THREE.Color(1.04, 1.01, 0.94));
-      m.emissive = new THREE.Color(0xffd7a8);
-      m.emissiveIntensity = Math.max(m.emissiveIntensity ?? 0, 0.08);
-      m.roughness = Math.min(1, Math.max(0.72, (m.roughness ?? 0.8) * 0.95));
-      m.metalness = Math.min(0.08, m.metalness ?? 0);
+      // No color multiply: keep face/cheek texture as-authored.
+      // (warmth comes from the texture grade inside the GLB)
+      m.emissive = new THREE.Color(0x000000);
+      m.emissiveIntensity = 0;
+      m.roughness = Math.min(1, Math.max(0.78, (m.roughness ?? 0.84)));
+      m.metalness = Math.min(0.06, m.metalness ?? 0);
       m.needsUpdate = true;
       return m;
     });
