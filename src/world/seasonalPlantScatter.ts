@@ -71,8 +71,6 @@ const DANAU_SLOTS: readonly ScatterSlot[] = [
   S(11.5, 10.5, 0.70, 107, { spring: 'Fern_1', summer: 'Grass_Wispy_Short', autumn: 'Mushroom_Common', winter: 'Pebble_Square_6' }),
   S(-11.8, -3.5, 0.60, 110, { spring: 'Grass_Common_Tall', summer: 'Grass_Wispy_Tall', autumn: 'Rock_Medium_2', winter: 'Rock_Medium_2' }),
   S(-10.5, -6.5, 0.50, 111, { spring: 'Flower_4_Single', summer: 'Plant_7', autumn: 'Petal_4', winter: 'Pebble_Round_2' }),
-  S(10.8, -6.5, 0.60, 112, { spring: 'Grass_Wispy_Short', summer: 'Grass_Common_Short', autumn: 'Mushroom_Common', winter: 'Rock_Medium_1' }),
-  S(11.2, -2.5, 0.75, 113, { spring: 'Bush_Common', summer: 'Bush_Common', autumn: 'DeadTree_5', winter: 'DeadTree_5' }),
   S(-1.5, -7.5, 0.45, 120, { spring: 'Clover_2', summer: 'Plant_1', autumn: 'Petal_1', winter: 'Pebble_Square_1' }),
   S(6.0, -8.0, 0.45, 121, { spring: 'Flower_3_Single', summer: 'Clover_1', autumn: 'Petal_3', winter: 'Pebble_Round_5' }),
 ];
