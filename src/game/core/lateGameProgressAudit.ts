@@ -1,3 +1,4 @@
+import { formatWeeklyChallengeTitle, getCurrentWeeklyChallenge } from './weeklyChallengeRules.ts';
 // Audit progresi akhir permainan (B-17, B-19, B-20):
 // - B-17: kecepatan perkembangan level & pembukaan fitur (laju bab per hari,
 //   fitur yang siap/terkunci, perkiraan hari menuju level maksimal).
@@ -250,7 +251,7 @@ export function evaluateLateGameActivities(state: GameState): LateGameActivities
     (state.money ?? 0) >= 1_000_000 ||
     lateInvestmentDone > 0 ||
     Boolean(state.lateGameInvestment?.activeGoalId);
-  const wc = state.weeklyChallenge;
+  const wc = getCurrentWeeklyChallenge(state);
   const dailyLevel = getDailyTaskLevel(state);
   const accreditationTier = Math.max(0, Math.floor(state.accreditation?.tier ?? 0));
   const branchCount = Math.max(1, Math.floor(state.branchCount ?? 1));
@@ -291,7 +292,7 @@ export function evaluateLateGameActivities(state: GameState): LateGameActivities
       label: 'Tantangan Mingguan',
       unlocked: Boolean(wc),
       note: wc
-        ? `${wc.title} (${wc.progress}/${wc.target})${wc.dynamicReason ? ` · ⚡ ${wc.dynamicReason}` : ''}`
+        ? `${formatWeeklyChallengeTitle(wc)} (${wc.progress}/${wc.target})${wc.dynamicReason ? ` · ⚡ ${wc.dynamicReason}` : ''}`
         : 'Muncul otomatis saat ganti hari pertama.',
     },
     {

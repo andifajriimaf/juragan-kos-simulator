@@ -182,6 +182,16 @@ export function pickDynamicWeeklyChallengeDef(
   };
 }
 
+/** Pakai target tersimpan, termasuk save lama yang masih memakai judul dasar. */
+export function formatWeeklyChallengeTitle(challenge: Pick<WeeklyChallengeState, 'title' | 'target'>): string {
+  return challenge.title.replace(/\b\d+(?=×|\s+Drama\b)/, String(challenge.target));
+}
+
+export function getCurrentWeeklyChallenge(state: Pick<GameState, 'day' | 'weeklyChallenge'>): WeeklyChallengeState | null {
+  const wc = state.weeklyChallenge;
+  return wc?.week === getWeeklyChallengeWeek(state.day) ? wc : null;
+}
+
 /** Bangun state tantangan mingguan baru yang sudah diskalakan sesuai level pemain. */
 export function buildWeeklyChallengeState(
   state: WeeklyDynamicState,
@@ -201,7 +211,7 @@ export function buildWeeklyChallengeState(
   const base: WeeklyChallengeState = {
     week,
     kind: chosen.kind,
-    title: picked.dynamic ? `⚡ ${chosen.title}` : chosen.title,
+    title: formatWeeklyChallengeTitle({ title: picked.dynamic ? `⚡ ${chosen.title}` : chosen.title, target }),
     target,
     progress: 0,
     rewardMoney,
@@ -254,8 +264,8 @@ export function evaluateWeeklyChallengeLateGame(
   wc?: WeeklyChallengeState | null
 ): WeeklyChallengeLateEval {
   const scaling = getWeeklyChallengeScaling(state);
-  const expected = buildWeeklyChallengeState(state);
   const current = wc === undefined ? state.weeklyChallenge ?? null : wc;
+  const expected = buildWeeklyChallengeState(state, current?.week === getWeeklyChallengeWeek(state.day) ? getPoolDef(current.kind) : undefined);
   let verdict: WeeklyChallengeLateVerdict = 'belum_ada';
   if (current) {
     if (current.week !== expected.week) verdict = 'perlu_diperbarui';
@@ -313,7 +323,7 @@ export interface WeeklyChallengeDynamismReport {
 export function evaluateWeeklyChallengeDynamism(state: GameState): WeeklyChallengeDynamismReport {
   const week = getWeeklyChallengeWeek(state.day);
   const suggestion = pickDynamicWeeklyChallengeDef(state);
-  const current = state.weeklyChallenge ?? null;
+  const current = getCurrentWeeklyChallenge(state);
   const currentKind = current ? current.kind : null;
   const currentDynamic = Boolean(current?.dynamic);
   const sameWeek = Boolean(current && current.week === week);
@@ -327,7 +337,7 @@ export function evaluateWeeklyChallengeDynamism(state: GameState): WeeklyChallen
     verdict = 'perlu_pembaruan';
   }
   const currentText = current
-    ? `aktif: ${current.title} (${current.progress}/${current.target})${currentDynamic ? ' ⚡ dinamis' : ''}`
+    ? `aktif: ${formatWeeklyChallengeTitle(current)} (${current.progress}/${current.target})${currentDynamic ? ' ⚡ dinamis' : ''}`
     : 'belum ada tantangan aktif';
   const summary = `Minggu #${week} · ${currentText} · saran: ${suggestion.def.title} (${suggestion.reason})`;
   const advice =
