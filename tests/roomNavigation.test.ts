@@ -5,6 +5,7 @@ import {
   buildExitRoomWaypointsInRoom,
   isUnderRoofInBounds,
 } from '../src/world/roomNavigation.ts';
+import { OWNER_ROOM_ENTRY, OWNER_ROOM_EXTERIOR_SPAWN } from '../src/game/core/ownerRoom.ts';
 
 const noB = { blockBActive: false };
 const withB = { blockBActive: true, sideBusiness: 'laundry' };
@@ -34,6 +35,11 @@ test('side business area needs both Block B and an active business', () => {
   assert.equal(isUnderRoofInBounds(28.4, 0, 0.0, { blockBActive: true, sideBusiness: 'none' }), false);
   assert.equal(isUnderRoofInBounds(28.4, 0, 0.0, noB), false);
   assert.equal(isUnderRoofInBounds(19.5, 0, 2.5, { blockBActive: true, sideBusiness: 'warung' }), true);
+});
+
+test('Rumah Juragan interior is roofed, its exterior gate is not', () => {
+  assert.equal(isUnderRoofInBounds(OWNER_ROOM_ENTRY.x, OWNER_ROOM_ENTRY.y, OWNER_ROOM_ENTRY.z, noB), true);
+  assert.equal(isUnderRoofInBounds(OWNER_ROOM_EXTERIOR_SPAWN.x, OWNER_ROOM_EXTERIOR_SPAWN.y, OWNER_ROOM_EXTERIOR_SPAWN.z, noB), false);
 });
 
 test('pond waypoints are only appended when the pond is visible', () => {
