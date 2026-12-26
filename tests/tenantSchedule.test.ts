@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getRoomCenterX, ROOM_CENTER_XS, updateTenantActivities } from '../src/game/tenant/tenantSchedule.ts';
 import type { GameState } from '../src/types.ts';
+import { getTenantRoutineProfile } from "../src/game/tenant/tenantPersonality.ts";
 
 function mockScheduleState(timeOfDay: number, names: string[]): Pick<GameState, 'timeOfDay' | 'day' | 'rooms' | 'upgrades' | 'sideBusiness'> {
   return {
@@ -101,4 +102,39 @@ test('F6-14: hujan dan salju menahan kegiatan halaman tanpa membatalkan jadwal k
       }
     }
   }
+});
+
+test('professions with late return hours stay out past 16:00 on work days', () => {
+  const st = mockScheduleState(15.9, ['Budi']);
+  const tenant = st.rooms[0].tenant;
+  assert.ok(tenant);
+  tenant.archetype = 'karyawan';
+  tenant.trait = 'rapi';
+  const profile = getTenantRoutineProfile(tenant);
+  assert.ok(profile.returnHour > 16);
+  let workDays = 0;
+  for (let day = 1; day <= 30; day++) {
+    st.day = day;
+    st.timeOfDay = 15.9;
+    updateTenantActivities(st);
+    if (tenant.activity !== 'out') continue;
+    workDays++;
+    st.timeOfDay = (16 + profile.returnHour) / 2;
+    updateTenantActivities(st);
+    assert.equal(tenant.activity, 'out');
+    st.timeOfDay = profile.returnHour;
+    updateTenantActivities(st);
+    assert.notEqual(tenant.activity, 'out');
+  }
+  assert.ok(workDays > 0);
+});
+
+test('restored sleeping tenants close an already open door without an activity transition', () => {
+  const st = mockScheduleState(22, ['Sari']);
+  const tenant = st.rooms[0].tenant;
+  assert.ok(tenant);
+  tenant.activity = 'sleeping';
+  assert.equal(updateTenantActivities(st), true);
+  assert.equal(st.rooms[0].doorOpen, false);
+  assert.equal(updateTenantActivities(st), false);
 });
