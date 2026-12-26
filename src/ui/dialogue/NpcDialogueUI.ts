@@ -370,8 +370,14 @@ export class NpcDialogueUI {
     this.clearPortraitRig();
     quaterniusChars
       .createAsync(opts)
+      .catch(() => {
+        // Model khusus (mis. NPC Pasar V4) gagal dimuat → pakai karakter bawaan sesuai gender,
+        // sama seperti NPC cadangan di dunia, supaya potret dialog tidak kosong.
+        if (!opts.customGlbUrl) return null;
+        return quaterniusChars.createAsync({ ...opts, customGlbUrl: undefined, customGlbHeight: undefined });
+      })
       .then((rig) => {
-        if (seq !== this.loadSeq) return;
+        if (!rig || seq !== this.loadSeq) return;
         this.clearPortraitRig();
         rig.group.position.set(0, 0, 0);
         // Angle slightly toward the dialogue box (3/4 bust portrait like RPG/VN games!)

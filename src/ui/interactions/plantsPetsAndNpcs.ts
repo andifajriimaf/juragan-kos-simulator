@@ -26,6 +26,7 @@ import {
 } from '../../game/core/accreditation.ts';
 import { playActionJuice } from '../hud/actionJuice.ts';
 import type { DialogueOpenConfig } from '../dialogue/NpcDialogueUI.ts';
+import { applyNpcModelToPortrait } from '../dialogue/rpgDialogueLauncher.ts';
 import { sfx } from '../../audio/index.ts';
 
 /** Kategori mutasi m-Banking (sama dengan `logBankTx` di main). */
@@ -375,7 +376,7 @@ export function performStreetNpcInteraction(host: PlantsPetsAndNpcsHost, target:
     speakerName: npcName,
     speakerRole: npcRole,
     text: `"${greeting}"`,
-    portrait: host.portraitForStreetNpc(npcName),
+    portrait: applyNpcModelToPortrait(host.portraitForStreetNpc(npcName), target.npcModel),
     choices: [
       ...(sellerShop
         ? [

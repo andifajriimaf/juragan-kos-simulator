@@ -8,6 +8,8 @@ import {
   getMarketSellerGreeting,
 } from '../src/game/sideZone/marketSellerTalk.ts';
 import { MARKET_DAILY_PROMO_POOL, getDailyMarketPromo } from '../src/game/sideZone/marketRules.ts';
+import { applyNpcModelToPortrait } from '../src/ui/dialogue/rpgDialogueLauncher.ts';
+import type { QuaterniusCharOptions } from '../src/world/QuaterniusCharacterLoader.ts';
 import type { MarketShopId } from '../src/types.ts';
 
 const villagers = readFileSync(resolve('src/world/sideZone/marketVillagers.ts'), 'utf8');
@@ -55,4 +57,38 @@ test('jual beli lewat obrolan penjual: dialog punya tombol beli yang membuka dag
   for (const shop of ALL_SHOPS) {
     assert.doesNotMatch(marketScene, new RegExp(`kind: 'market_${shop}_shop'`));
   }
+});
+
+test('potret dialog penjual Pasar RT 04 mengikuti model 3D NPC yang berdiri di depannya', () => {
+  // NPC pasar membawa model V4-nya sendiri di data interaksi...
+  assert.match(villagers, /npcModel: \{ glb: marketV4NpcUrl\(spec\.asset\), height: spec\.height, gender: spec\.gender \}/);
+  // ...dan dialog penjual memakai model itu, bukan model acak hasil tebakan nama.
+  assert.match(interactions, /applyNpcModelToPortrait\(host\.portraitForStreetNpc\(npcName\), target\.npcModel\)/);
+
+  const base: QuaterniusCharOptions = {
+    gender: 'male',
+    outfitStyle: 'shirt',
+    skinColor: 0xe6b89c,
+    hairColor: 0x1c1917,
+    shirtColor: 0x0ea5e9,
+    pantsColor: 0x334155,
+    customGlbUrl: './models/smooth/gamer.glb',
+    customGlbHeight: 1.68,
+  };
+  const seller = applyNpcModelToPortrait(base, {
+    glb: './models/market-v4/tarmi.glb',
+    height: 1.57,
+    gender: 'female',
+  });
+  assert.equal(seller?.gender, 'female');
+  assert.equal(seller?.outfitStyle, 'polo');
+  assert.equal(seller?.customGlbUrl, './models/market-v4/tarmi.glb');
+  assert.equal(seller?.customGlbHeight, 1.57);
+
+  // Warga lain tanpa model NPC tetap memakai potret lamanya.
+  assert.equal(applyNpcModelToPortrait(base, undefined), base);
+
+  // Bila GLB NPC gagal dimuat, dialog jatuh ke karakter bawaan gender (sama seperti fallback dunia).
+  const dialogueUi = readFileSync(resolve('src/ui/dialogue/NpcDialogueUI.ts'), 'utf8');
+  assert.match(dialogueUi, /createAsync\(\{ \.\.\.opts, customGlbUrl: undefined, customGlbHeight: undefined \}\)/);
 });

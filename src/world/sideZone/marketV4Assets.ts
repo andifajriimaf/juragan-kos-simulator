@@ -9,6 +9,12 @@ import { attachContactShadow } from '../characters/contactShadow';
 import type { AnimatedFbxCharacter } from '../characters/types';
 
 const ASSET_ROOT = './models/market-v4/';
+
+/** URL GLB satu NPC Pasar V4 (dipakai model dunia & potret dialognya). */
+export function marketV4NpcUrl(asset: string): string {
+  return `${ASSET_ROOT}${asset}.glb`;
+}
+
 const SHOP_IDS: readonly MarketShopId[] = [
   'seed', 'fishing', 'furniture', 'electronics', 'sanitation', 'decor_material', 'pet',
 ];
@@ -49,7 +55,7 @@ function disposeNpcTemplate(scene: THREE.Object3D): void {
 }
 
 export async function loadMarketV4Npc(asset: string, height: number): Promise<MarketV4Npc> {
-  const gltf = await createGltfLoader().loadAsync(ASSET_ROOT + asset + '.glb');
+  const gltf = await createGltfLoader().loadAsync(marketV4NpcUrl(asset));
   try {
     if (!gltf.animations.some((clip) => clip.name.toLowerCase() === 'idle') ||
         !gltf.animations.some((clip) => clip.name.toLowerCase() === 'walk')) throw new Error('Market NPC missing animation');

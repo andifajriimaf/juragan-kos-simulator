@@ -982,6 +982,13 @@ export type MarketShopId =
   | 'decor_material'
   | 'pet';
 
+/** Model 3D NPC yang berdiri di dunia; dipakai juga oleh potret dialog agar sama persis dengan NPC-nya. */
+export interface NpcModelLook {
+  glb: string;
+  height: number;
+  gender: 'male' | 'female';
+}
+
 export interface InteractableInfo {
   id: string;
   kind:
@@ -1046,6 +1053,8 @@ export interface InteractableInfo {
   expansionPlotId?: LeftLotExpansionPlotId;
   npcName?: string;
   npcRole?: string;
+  /** Model NPC ini di dunia (mis. penjual Pasar V4) supaya potret dialog mengikutinya. */
+  npcModel?: NpcModelLook;
   /** Toko Pasar RT 04 yang dijaga NPC penjual ini (pembelian lewat dialognya). */
   marketShop?: MarketShopId;
 }
