@@ -13,13 +13,13 @@ import { applyGltfTextureBudget } from './gltfTextureBudget';
 
 /** Pohon biasa kosan (dipilih bergiliran 1→2→3 seperti mount pohon kos). */
 export const COMMON_TREE_MODEL_URLS = [
-  './models/props/nature-pack/CommonTree_1.glb',
-  './models/props/nature-pack/CommonTree_2.glb',
-  './models/props/nature-pack/CommonTree_3.glb',
+  './models/props/nature-pack/CommonTree_1.gltf',
+  './models/props/nature-pack/CommonTree_2.gltf',
+  './models/props/nature-pack/CommonTree_3.gltf',
 ] as const;
 
 /** Cemara kosan. */
-export const PINE_TREE_MODEL_URL = './models/props/nature-pack/Pine_2.glb';
+export const PINE_TREE_MODEL_URL = './models/props/nature-pack/Pine_2.gltf';
 
 const CONTACT_SHADOW_RADIUS = 0.95;
 
