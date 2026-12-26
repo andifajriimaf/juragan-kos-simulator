@@ -22,6 +22,9 @@ import {
   waveSway,
 } from './waveGestureAnim';
 
+const PALM_REACH_FOREARM_RATIO = 0.34;
+const RIGHT_PALM_INSET = 0.022;
+
 // Invisible low-poly click/aim hitbox shared by every rigged NPC
 let sharedNpcHitboxGeo: THREE.CylinderGeometry | null = null;
 let sharedNpcHitboxMat: THREE.MeshBasicMaterial | null = null;
@@ -307,14 +310,19 @@ export function createRiggedGlbNpc(
   let lastPosZ = root.position.z;
   let hasLastPos = false;
   let walkTimeScale = 1;
-  let umbrellaGroup: THREE.Group | null = null;
-  let umbrellaCanopyMat: THREE.MeshStandardMaterial | null = null;
+  let umbrella: ReturnType<typeof createPalmUmbrellaMesh> | null = null;
   let umbrellaHex = -1;
   let handPhoneGroup: THREE.Group | null = null;
   if (actIdle && explicitIdle && explicitIdle.duration > 0.1) {
     // Randomize idle clip starting phase so nearby NPCs never bob in robotic unison
     actIdle.time = Math.random() * explicitIdle.duration;
   }
+
+  // Keep the pole beside the face in standing, walking and seated poses.
+  const poseUmbrellaArm = () => {
+    aimBoneToward(bArmR, bForeR, -0.24, -0.82, 0.56, umbrellaBlend);
+    aimBoneToward(bForeR, bHandR, -0.08, 0.76, 0.68, umbrellaBlend);
+  };
 
   const applyWalkState = (w: boolean) => {
     if (actIdle) {
@@ -432,22 +440,19 @@ export function createRiggedGlbNpc(
     setUmbrella(visible: boolean, canopyHex = 0x2563eb) {
       hasUmbrella = visible;
       if (!visible) {
-        if (umbrellaGroup) umbrellaGroup.visible = false;
+        if (umbrella) umbrella.group.visible = false;
         return;
       }
-      if (!umbrellaGroup) {
-        // Realistic 8-panel scalloped umbrella with pivot (0, 0, 0) dead-center in the palm
-        const built = createPalmUmbrellaMesh(canopyHex);
-        umbrellaGroup = built.group;
-        umbrellaCanopyMat = built.canopyMat;
-        umbrellaGroup.position.set(-0.18, 0.98, 0.16);
-        umbrellaGroup.rotation.set(-0.14, 0, 0.16);
-        root.add(umbrellaGroup);
+      if (!umbrella) {
+        umbrella = createPalmUmbrellaMesh(canopyHex);
+        umbrella.group.position.set(-0.18, 0.98, 0.16);
+        umbrella.setLift(bHandR ? umbrellaBlend : 1);
+        root.add(umbrella.group);
         umbrellaHex = canopyHex;
       }
-      umbrellaGroup.visible = true;
-      if (umbrellaCanopyMat && umbrellaHex !== canopyHex) {
-        umbrellaCanopyMat.color.setHex(canopyHex);
+      umbrella.group.visible = true;
+      if (umbrellaHex !== canopyHex) {
+        umbrella.canopyMat.color.setHex(canopyHex);
         umbrellaHex = canopyHex;
       }
     },
@@ -565,8 +570,7 @@ export function createRiggedGlbNpc(
             aimBoneToward(bArmR, bForeR, -0.06, -0.94, 0.34, poseSitWeight);
             aimBoneToward(bForeR, bHandR, 0.12, -0.52, 0.85, poseSitWeight);
           } else {
-            aimBoneToward(bArmR, bForeR, -0.1, -0.82, 0.56, umbrellaBlend);
-            aimBoneToward(bForeR, bHandR, 0.14, 0.72, 0.68, umbrellaBlend);
+            poseUmbrellaArm();
           }
         } else {
           aimBoneToward(bArmL, bForeL, 0.12, -0.82, 0.55, poseSitWeight);
@@ -575,9 +579,7 @@ export function createRiggedGlbNpc(
             aimBoneToward(bArmR, bForeR, -0.12, -0.82, 0.55, poseSitWeight);
             aimBoneToward(bForeR, bHandR, 0.22, -0.35, 0.91, poseSitWeight);
           } else {
-            // Keep right hand holding umbrella handle close to shoulder so canopy centers over head!
-            aimBoneToward(bArmR, bForeR, -0.1, -0.82, 0.56, umbrellaBlend);
-            aimBoneToward(bForeR, bHandR, 0.14, 0.72, 0.68, umbrellaBlend);
+            poseUmbrellaArm();
           }
         }
         if (rideBlend > 0.01) {
@@ -828,8 +830,7 @@ export function createRiggedGlbNpc(
             aimBoneToward(bArmL, bForeL, 0.1, -0.52, 0.85, carryBlend);
             aimBoneToward(bForeL, bHandL, -0.16, 0.1, 0.98, carryBlend);
           }
-          aimBoneToward(bArmR, bForeR, -0.1, -0.82, 0.56, umbrellaBlend);
-          aimBoneToward(bForeR, bHandR, 0.14, 0.72, 0.68, umbrellaBlend);
+          poseUmbrellaArm();
         } else if (carryBlend > 0.01) {
           if (carryStyle === 'one_hand') {
             // Natural relaxed one-hand grocery bag carry on right side
@@ -842,8 +843,7 @@ export function createRiggedGlbNpc(
             aimBoneToward(bForeR, bHandR, 0.28, 0.1, 0.95, carryBlend);
           }
         } else if (umbrellaBlend > 0.01) {
-          aimBoneToward(bArmR, bForeR, -0.1, -0.82, 0.56, umbrellaBlend);
-          aimBoneToward(bForeR, bHandR, 0.14, 0.72, 0.68, umbrellaBlend);
+          poseUmbrellaArm();
         }
       } else if (!sitting && !sleepEngaged && gestureTimer > 0 && (gestureKind === 'wave' || !hasSpecialClip)) {
         wasCarrying = true;
@@ -950,11 +950,11 @@ export function createRiggedGlbNpc(
           handPhoneGroup.rotation.set(-0.42, -0.18, 0.08);
         }
       }
-      if (hasUmbrella && umbrellaGroup && bHandR) {
+      if (hasUmbrella && umbrella && bHandR) {
         if (fishingBlend > 0.5) {
-          umbrellaGroup.visible = false;
+          umbrella.group.visible = false;
         } else {
-          umbrellaGroup.visible = true;
+          umbrella.group.visible = true;
           bHandR.updateWorldMatrix(true, false);
           bHandR.getWorldPosition(_vA);
           root.worldToLocal(_vA);
@@ -962,12 +962,12 @@ export function createRiggedGlbNpc(
             bForeR.updateWorldMatrix(true, false);
             bForeR.getWorldPosition(_vB);
             root.worldToLocal(_vB);
-            // Step 2.4cm past the wrist joint along forearm->hand so the shaft sits dead-center inside the palm
-            // (just behind the curled fingers) identically on both legacy (#1-#4) and rebuilt (#5-#17) rigs.
-            _vB.subVectors(_vA, _vB).normalize();
-            _vA.addScaledVector(_vB, 0.024);
+            // The hand joint is at the wrist. Scale the reach to the character's forearm.
+            _vB.subVectors(_vA, _vB);
+            _vA.addScaledVector(_vB, PALM_REACH_FOREARM_RATIO);
           }
-          umbrellaGroup.position.set(_vA.x + 0.018, _vA.y - 0.03, _vA.z - 0.012);
+          umbrella.setLift(umbrellaBlend);
+          umbrella.group.position.set(_vA.x + RIGHT_PALM_INSET, _vA.y, _vA.z);
         }
       }
     },
