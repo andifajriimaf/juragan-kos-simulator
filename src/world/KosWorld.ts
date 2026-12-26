@@ -5237,6 +5237,8 @@ export class KosWorld {
 
   /** Disposes scene GPU resources and clears runtime collections when tearing down the world. */
   public dispose(): void {
+    this._gameStarted = false;
+    for (const room of this.rooms) room.tenantRig?.dispose?.();
     this.feedback.dispose(this.scene);
     this.clouds.dispose();
     this.atmosphereFx.dispose();

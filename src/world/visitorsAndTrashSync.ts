@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import type { GameState } from '../types';
 import { quaterniusChars, type AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
 import { pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './tenantModels';
-import { makeBadgeSprite, tagInteractable } from './kosUtils';
+import { clearTenantVisualSlot } from './tenantVisualState';
+import { disposeSprite, makeBadgeSprite, tagInteractable } from './kosUtils';
 import { buildTrashPileMesh } from './trashPileMesh';
 import { removeAndDispose } from './disposeObject';
 
@@ -67,13 +68,7 @@ function cleanupLeftoverTenantRigs(host: VisitorsAndTrashSyncHost, state: GameSt
   for (let idx = state.rooms.length; idx < host.rooms.length; idx++) {
     const rv = host.rooms[idx];
     if (!rv) continue;
-    if (rv.tenantRig) {
-      host.removeInteractable(rv.tenantRig.group);
-      rv.tenantRig.group.parent?.remove(rv.tenantRig.group);
-      rv.tenantRig = null;
-      rv.tenantBadge = null;
-      rv.tenantRoam = undefined;
-    }
+    clearTenantVisualSlot(rv, obj => host.removeInteractable(obj), disposeSprite);
     host.tenantIds[idx] = null;
     rv.leakPuddle.visible = false;
     rv.brokenAlertSprite.visible = false;
