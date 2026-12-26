@@ -1,6 +1,6 @@
 // Intro 2 tahap langsung sejak game dibuka:
 // 1) Splash Studio "BABY ZE PRESENTS" (muncul instan sambil dunia 3D dimuat di belakang layar;
-//    WebM VP9 + alpha untuk Chrome/Android/Firefox, fallback WebP animasi ringan untuk iOS/Safari).
+//    WebM VP9 + alpha untuk Chrome/Android/Firefox, fallback WebP animasi transparan untuk iOS/Safari).
 // 2) Animasi masuk logo "KOSKITA SIMULATOR" (pantulan elastis, sunburst, kilau, bintang),
 //    lalu memudar mulus ke layar judul.
 // Berjalan penuh sampai selesai, dan menghormati pilihan "Kurangi Animasi" / OS.
@@ -14,7 +14,7 @@ const GAME_LOGO_DURATION_MS = 2000;
 const FADE_OUT_MS = 420;
 
 const BABYZE_WEBM_SRC = './intro/babyze_wave.webm';
-const BABYZE_IOS_WEBP_SRC = './intro/babyze_wave_ios.webp';
+const BABYZE_WEBP_SRC = './intro/babyze_wave.webp';
 
 interface IntroBootWindow extends Window {
   __introStartedAt?: number;
@@ -22,7 +22,7 @@ interface IntroBootWindow extends Window {
 
 /**
  * Menentukan apakah browser mendukung <video> WebM VP9 dengan kanal alpha transparan.
- * Safari & semua browser di iOS/iPadOS (WebKit) tidak mendukung alpha WebM sehingga memakai WebP animasi ringan.
+ * Safari & semua browser di iOS/iPadOS (WebKit) tidak mendukung alpha WebM sehingga memakai WebP animasi.
  */
 export function shouldUseAlphaWebm(
   userAgent: string,
@@ -43,10 +43,10 @@ export function shouldUseAlphaWebm(
   return canPlayVp9 === 'probably' || canPlayVp9 === 'maybe';
 }
 
-function mountIosWebp(container: HTMLElement): void {
+function mountWebpFallback(container: HTMLElement): void {
   container.replaceChildren();
   const img = document.createElement('img');
-  img.src = BABYZE_IOS_WEBP_SRC;
+  img.src = BABYZE_WEBP_SRC;
   img.alt = 'Baby Ze';
   img.className = 'intro-babyze-asset';
   img.decoding = 'async';
@@ -79,7 +79,7 @@ function ensureBabyZeMedia(container: HTMLElement): () => void {
   const touchPoints = typeof navigator !== 'undefined' ? navigator.maxTouchPoints ?? 0 : 0;
 
   if (!shouldUseAlphaWebm(ua, touchPoints, canPlayVp9)) {
-    mountIosWebp(container);
+    mountWebpFallback(container);
     return () => {
       disposeExistingMedia(container);
     };
@@ -98,27 +98,27 @@ function ensureBabyZeMedia(container: HTMLElement): () => void {
   video.setAttribute('webkit-playsinline', '');
   video.preload = 'auto';
 
-  const fallbackToIosWebp = (): void => {
+  const fallbackToWebp = (): void => {
     if (disposed) return;
     video.pause();
     video.removeAttribute('src');
     video.load();
-    mountIosWebp(container);
+    mountWebpFallback(container);
   };
 
-  video.addEventListener('error', fallbackToIosWebp, { once: true });
+  video.addEventListener('error', fallbackToWebp, { once: true });
   container.replaceChildren(video);
 
   const playPromise = video.play();
   if (playPromise && typeof playPromise.catch === 'function') {
     playPromise.catch(() => {
-      fallbackToIosWebp();
+      fallbackToWebp();
     });
   }
 
   return () => {
     disposed = true;
-    video.removeEventListener('error', fallbackToIosWebp);
+    video.removeEventListener('error', fallbackToWebp);
     disposeExistingMedia(container);
   };
 }

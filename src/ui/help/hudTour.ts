@@ -32,6 +32,20 @@ export const HUD_TOUR_STEPS: HudTourStep[] = [
   },
 ];
 
+const HUD_TOUR_HIGHLIGHT_CLASS = 'hud-tour-highlight';
+const HUD_TOUR_HIGHLIGHT_HOST_CLASS = 'hud-tour-highlight-host';
+
+/** Wadah ber-stacking context yang harus naik di atas backdrop tur saat ikut disorot. */
+const HIGHLIGHT_STACK_HOST_SELECTOR = '#hud-left-stack, #touch-controls';
+
+/** Pasang/lepas sorotan panduan pada elemen HUD beserta wadah stacking context-nya. */
+export function setHudTourHighlight(target: HTMLElement | null, on: boolean): void {
+  if (!target) return;
+  target.classList.toggle(HUD_TOUR_HIGHLIGHT_CLASS, on);
+  const hostEl = target.closest<HTMLElement>(HIGHLIGHT_STACK_HOST_SELECTOR);
+  hostEl?.classList.toggle(HUD_TOUR_HIGHLIGHT_HOST_CLASS, on);
+}
+
 /** Card shown on top of the highlighted HUD element during the onboarding tour. */
 export function renderHudTourCard(step: HudTourStep, index: number, total: number): string {
   const isLast = index === total - 1;

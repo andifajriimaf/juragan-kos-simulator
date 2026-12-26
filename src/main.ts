@@ -264,7 +264,7 @@ import {
   buildPakRtPrologueText,
 } from './story/introDialogues';
 import type { StarterTraitId } from './types';
-import { HUD_TOUR_STEPS, renderHudTourCard } from './ui/help/hudTour';
+import { HUD_TOUR_STEPS, renderHudTourCard, setHudTourHighlight } from './ui/help/hudTour';
 import {
   defaultGuideStorage,
   getFirstTenantTutorialStage,
@@ -586,6 +586,8 @@ class JuraganKosGame {
   private firstProspectScheduled = false;
   /** Kelas body hud-focus-dim terakhir (UX-28: pudarkan panel sekunder saat dekat objek). */
   private lastHudFocusDim = false;
+  /** Panduan Awal (tur HUD) sedang tampil: cegah panel HUD ikut dipudarkan. */
+  private hudTourOpen = false;
   /** Cooldown feedback stamina tidak cukup (ms). */
   private lastStaminaWarnAt = 0;
   /** Langkah kartu tutorial penghuni pertama yang sedang tampil (null = tidak tampil). */
@@ -5806,7 +5808,7 @@ class JuraganKosGame {
     let highlighted: HTMLElement | null = null;
     const clearHighlight = () => {
       if (highlighted) {
-        highlighted.classList.remove('hud-tour-highlight');
+        setHudTourHighlight(highlighted, false);
         highlighted = null;
       }
     };
@@ -5815,12 +5817,14 @@ class JuraganKosGame {
     backdrop.id = 'hud-tour-backdrop';
     document.body.appendChild(backdrop);
     document.body.classList.add('hud-tour-active');
+    this.hudTourOpen = true;
     this.controls.setEnabled(false);
 
     const finish = (completed: boolean) => {
       clearHighlight();
       backdrop.remove();
       document.body.classList.remove('hud-tour-active');
+      this.hudTourOpen = false;
       this.controls.setEnabled(true);
       try {
         localStorage.setItem('juragan_kos_hud_tour_v2', '1');
@@ -5842,7 +5846,7 @@ class JuraganKosGame {
       const target = document.querySelector<HTMLElement>(s.selector);
       if (target) {
         highlighted = target;
-        target.classList.add('hud-tour-highlight');
+        setHudTourHighlight(target, true);
       }
       const isLast = idx === steps.length - 1;
       backdrop.innerHTML = renderHudTourCard(s, idx, steps.length);
@@ -5957,7 +5961,7 @@ class JuraganKosGame {
     backdrop.id = 'onboarding-guide-backdrop';
     backdrop.innerHTML = renderFirstTenantGuideCard(stage, readyRoomIds(this.state));
     document.body.appendChild(backdrop);
-    this.elHudObjective?.classList.add('hud-tour-highlight');
+    setHudTourHighlight(this.elHudObjective, true);
     document.getElementById('btn-onboarding-guide-skip')?.addEventListener('click', () => {
       sfx.playClick();
       const storage = defaultGuideStorage();
@@ -5979,7 +5983,7 @@ class JuraganKosGame {
   /** Hapus kartu tutorial penghuni pertama & lepas sorotan HUD. */
   private removeOnboardingGuideCard(): void {
     document.getElementById('onboarding-guide-backdrop')?.remove();
-    this.elHudObjective?.classList.remove('hud-tour-highlight');
+    setHudTourHighlight(this.elHudObjective, false);
     this.onboardingGuideCardStage = null;
   }
 
@@ -6835,7 +6839,14 @@ class JuraganKosGame {
         this.updateOffscreenObjectiveArrow(false);
       }
     }
-    this.updateHudFocusDim(onTitleScreen || photoModeNow || this.modalOpen || this.phone.visible);
+    this.updateHudFocusDim(
+      onTitleScreen ||
+        photoModeNow ||
+        this.modalOpen ||
+        this.phone.visible ||
+        this.hudTourOpen ||
+        this.onboardingGuideCardStage !== null
+    );
     this.updateActivityBar(now, onTitleScreen || photoModeNow || this.modalOpen || this.phone.visible);
     this.tickNotifications(now);
     let actorsMoving = true;

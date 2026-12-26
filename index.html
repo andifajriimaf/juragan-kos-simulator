@@ -79,10 +79,10 @@
         var probe = document.createElement('video');
         var canVp9 = typeof probe.canPlayType === 'function' ? probe.canPlayType('video/webm; codecs="vp9"') : '';
         var useWebm = !isIos && !isSafari && (canVp9 === 'probably' || canVp9 === 'maybe');
-        var mountIosWebp = function() {
+        var mountWebp = function() {
           mediaBox.innerHTML = '';
           var img = document.createElement('img');
-          img.src = './intro/babyze_wave_ios.webp';
+          img.src = './intro/babyze_wave.webp';
           img.alt = 'Baby Ze';
           img.className = 'intro-babyze-asset';
           mediaBox.appendChild(img);
@@ -99,12 +99,12 @@
           v.setAttribute('playsinline', '');
           v.setAttribute('webkit-playsinline', '');
           v.preload = 'auto';
-          v.addEventListener('error', mountIosWebp, { once: true });
+          v.addEventListener('error', mountWebp, { once: true });
           mediaBox.appendChild(v);
           var p = v.play();
-          if (p && typeof p.catch === 'function') p.catch(mountIosWebp);
+          if (p && typeof p.catch === 'function') p.catch(mountWebp);
         } else {
-          mountIosWebp();
+          mountWebp();
         }
       }
       // Pengaman jika skrip utama gagal memanggil playIntroReveal()

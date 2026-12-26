@@ -2,7 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { HUD_TOUR_STEPS, renderHudTourCard } from '../src/ui/help/hudTour.ts';
+import {
+  HUD_TOUR_STEPS,
+  renderHudTourCard,
+  setHudTourHighlight,
+} from '../src/ui/help/hudTour.ts';
 
 test('the tour has five steps, each pointing at a HUD element', () => {
   assert.equal(HUD_TOUR_STEPS.length, 5);
@@ -39,4 +43,47 @@ test('highlighted HUD stays visible but cannot be clicked until the tour finishe
 
   const inputSrc = readFileSync(resolve('src/ui/worldInputBindings.ts'), 'utf8');
   assert.ok(inputSrc.includes('if (host.hudTourActive) return;'));
+});
+
+test('setHudTourHighlight: menandai target & wadah stacking context-nya lalu melepas keduanya', () => {
+  const targetClasses = new Set<string>();
+  const hostClasses = new Set<string>();
+  const toggleIn = (set: Set<string>) => (name: string, on: boolean) => {
+    if (on) set.add(name);
+    else set.delete(name);
+  };
+  const host = { classList: { toggle: toggleIn(hostClasses) } };
+  const target = {
+    classList: { toggle: toggleIn(targetClasses) },
+    closest: (selector: string) => (selector.includes('#hud-left-stack') ? host : null),
+  };
+  const el = target as unknown as HTMLElement;
+
+  setHudTourHighlight(el, true);
+  assert.equal(targetClasses.has('hud-tour-highlight'), true);
+  assert.equal(hostClasses.has('hud-tour-highlight-host'), true);
+
+  setHudTourHighlight(el, false);
+  assert.equal(targetClasses.has('hud-tour-highlight'), false);
+  assert.equal(hostClasses.has('hud-tour-highlight-host'), false);
+
+  // Target null (elemen HUD belum ada) tidak boleh melempar error.
+  setHudTourHighlight(null, true);
+});
+
+test('kotak misi disorot kuning transparan di atas backdrop tur & tidak ikut pudar UX-28', () => {
+  const css = readFileSync(resolve('src/style.css'), 'utf8');
+  assert.match(css, /\.hud-tour-highlight\s*\{[\s\S]*?background-image:\s*linear-gradient\(rgba\(250,\s*204,\s*21,\s*0\.28\)/);
+  assert.match(css, /\.hud-tour-highlight\s*\{[\s\S]*?inset 0 0 0 3px #facc15/);
+  assert.match(
+    css,
+    /#hud-left-stack:has\(\.hud-tour-highlight\)[\s\S]*?overflow:\s*visible\s*!important/
+  );
+  assert.match(css, /body\.hud-tour-active #hud-left-stack[\s\S]*?opacity:\s*1;/);
+
+  const mainSrc = readFileSync(resolve('src/main.ts'), 'utf8');
+  assert.ok(mainSrc.includes('setHudTourHighlight(target, true)'));
+  assert.ok(mainSrc.includes('setHudTourHighlight(this.elHudObjective, true)'));
+  assert.ok(mainSrc.includes('this.hudTourOpen ||'));
+  assert.ok(mainSrc.includes('this.onboardingGuideCardStage !== null'));
 });
