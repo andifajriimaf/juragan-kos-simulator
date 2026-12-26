@@ -1217,13 +1217,15 @@ class JuraganKosGame {
       if (!ev.persisted) {
         this.dispose();
         sfx.dispose();
+      } else {
+        sfx.pauseForBackground('document');
       }
     }, { signal: this.uiAbort.signal });
     window.addEventListener('pageshow', () => {
       // Kembali dari bfcache/background: pastikan AudioContext & BGM hidup lagi.
       this.isBackgrounded = false;
       this.controls.resetInputState();
-      sfx.resumeFromBackground();
+      sfx.resumeFromBackground('document');
       if (this.started && ensureStoryProgress(this.state).prologueSeen) {
         this.maybeShowRetentionWelcomeModal();
       }
@@ -1245,11 +1247,11 @@ class JuraganKosGame {
         this.controls.resetInputState();
         this.flushSaveNow();
         this.isBackgrounded = true;
-        sfx.pauseForBackground();
+        sfx.pauseForBackground('document');
       } else {
         this.isBackgrounded = false;
         this.controls.resetInputState();
-        sfx.resumeFromBackground();
+        sfx.resumeFromBackground('document');
         if (this.started && ensureStoryProgress(this.state).prologueSeen) {
           this.maybeShowRetentionWelcomeModal();
         }
