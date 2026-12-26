@@ -26,7 +26,7 @@ export interface InteractionProbe {
  */
 export function isInteractionSkipped(
   info: InteractableInfo,
-  state: Pick<GameState, 'rooms' | 'upgrades' | 'tenantsServed' | 'bannerInstalled'>,
+  state: Pick<GameState, 'rooms' | 'upgrades' | 'tenantsServed' | 'bannerInstalled' | 'ownerHouse'>,
   probe: InteractionProbe
 ): boolean {
   const p = probe.player;
@@ -59,7 +59,7 @@ export function isInteractionSkipped(
 
   // Rumah Juragan: pintu masuk hanya di luar rumah; pintu keluar, kasur, meja, & saklar hanya di dalam.
   if (info.kind === 'owner_room_entry') {
-    if (isInsideOwnerRoomBounds(p.x, p.z)) return true;
+    if (isInsideOwnerRoomBounds(p.x, p.z, state.ownerHouse?.house)) return true;
     // Dari dalam kamar kos (di balik dinding teras) pintu rumah tidak bisa dijangkau.
     return p.z < WALK_AREA.frontWallZ;
   }
@@ -69,7 +69,7 @@ export function isInteractionSkipped(
     info.kind === 'owner_room_desk' ||
     info.kind === 'owner_room_switch'
   ) {
-    return !isInsideOwnerRoomBounds(p.x, p.z);
+    return !isInsideOwnerRoomBounds(p.x, p.z, state.ownerHouse?.house);
   }
 
   // Saat Juragan di dalam kamar (di balik dinding depan), objek luar (sapu halaman,

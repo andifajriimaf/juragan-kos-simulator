@@ -9,6 +9,7 @@ import { normalizeTenantImmersionMemory } from '../tenant/tenantImmersionMemory.
 import { applyVersionedSaveMigrations, CURRENT_SAVE_VERSION, detectSaveVersion } from './saveMigration.ts';
 import { isPlausibleGameState, unwrapStateJson } from './saveManager.ts';
 import { normalizeIntroNarrative } from '../../story/introNarrative.ts';
+import { normalizeOwnerHouse } from '../core/ownerHouseProgress.ts';
 import { ONBOARDING_GUIDE_KEYS } from '../core/onboardingGuide.ts';
 
 const DEFAULT_PLAYER_APPEARANCE: PlayerAppearance = {
@@ -161,6 +162,7 @@ export function createInitialState(difficulty: DifficultyId = 'normal'): GameSta
   return {
     saveVersion: CURRENT_SAVE_VERSION,
     kosName: 'Kos Berkah',
+    ownerHouse: normalizeOwnerHouse(undefined),
     player: { ...DEFAULT_PLAYER_APPEARANCE },
     money: preset.startingMoney,
     galonStock: 3,
@@ -412,6 +414,7 @@ export function migrateSave(raw: string): GameState | null {
     }
     normalizeTenantImmersionMemory(parsed);
     normalizeIntroNarrative(parsed);
+    parsed.ownerHouse = normalizeOwnerHouse(parsed.ownerHouse);
     return applyVersionedSaveMigrations(parsed, fromVersion);
   } catch {
     return null;

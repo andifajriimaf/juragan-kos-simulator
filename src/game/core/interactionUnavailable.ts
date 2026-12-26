@@ -11,7 +11,7 @@ import { isInsideOwnerRoomBounds } from './ownerRoom.ts';
 
 export function interactionUnavailableReason(
   info: InteractableInfo,
-  state: Pick<GameState, 'rooms' | 'upgrades' | 'tenantsServed' | 'bannerInstalled'>,
+  state: Pick<GameState, 'rooms' | 'upgrades' | 'tenantsServed' | 'bannerInstalled' | 'ownerHouse'>,
   probe: InteractionProbe
 ): string | null {
   const p = probe.player;
@@ -55,7 +55,7 @@ export function interactionUnavailableReason(
   }
 
   if (info.kind === 'owner_room_entry') {
-    return isInsideOwnerRoomBounds(p.x, p.z) ? 'Sudah di dalam Rumah Juragan' : null;
+    return isInsideOwnerRoomBounds(p.x, p.z, state.ownerHouse?.house) ? 'Sudah di dalam Rumah Juragan' : null;
   }
   if (
     info.kind === 'owner_room_exit' ||
@@ -63,7 +63,7 @@ export function interactionUnavailableReason(
     info.kind === 'owner_room_desk' ||
     info.kind === 'owner_room_switch'
   ) {
-    return isInsideOwnerRoomBounds(p.x, p.z) ? null : 'Masuk ke Rumah Juragan dulu';
+    return isInsideOwnerRoomBounds(p.x, p.z, state.ownerHouse?.house) ? null : 'Masuk ke Rumah Juragan dulu';
   }
 
   // Pemain di dalam kamar: objek luar tidak boleh mencuri fokus lewat dinding.

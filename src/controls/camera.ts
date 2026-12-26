@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import type { GameState } from '../types';
 import type { MutablePoint } from './collision';
+import { isOwnerRoomWalkBounds } from '../game/core/ownerRoom.ts';
 import { isPointInsideLaundryInterior } from '../world/laundryBounds.ts';
 
 export type CameraMode = 'isometric' | 'third_person';
@@ -18,6 +19,7 @@ export interface CameraView {
   readonly yaw: number;
   readonly pitch: number;
   readonly laundryCamView: LaundryCamView;
+  readonly customWalkBounds?: { readonly maxX: number } | null;
 }
 
 export interface CameraPose {
@@ -60,8 +62,13 @@ export function computeDesiredCamera(view: CameraView, insideLaundry: boolean, o
   const cosY = Math.cos(view.yaw);
   const cosP = Math.cos(view.pitch);
   const sinP = Math.sin(view.pitch);
+  // Ekspansi Rumah Juragan memerlukan ruang orbit ekstra di tepi kanan;
+  // batas kamera luar rumah & zona lain tetap seperti sebelumnya.
+  const maxCameraX = view.customWalkBounds && isOwnerRoomWalkBounds(view.customWalkBounds)
+    ? Math.max(36, view.customWalkBounds.maxX + 3.5)
+    : 36;
   pos.set(
-    Math.max(-11.5, Math.min(36.0, view.playerPos.x + sinY * cosP * dist + cosY * 0.25)),
+    Math.max(-11.5, Math.min(maxCameraX, view.playerPos.x + sinY * cosP * dist + cosY * 0.25)),
     Math.max(
       view.playerPos.y + 0.9,
       Math.min(view.playerPos.y + (inRoom ? 2.85 : 6.2), view.playerPos.y + 1.55 - sinP * dist)

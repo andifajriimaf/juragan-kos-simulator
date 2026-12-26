@@ -14,6 +14,7 @@ export interface OwnerRoomDeskHost {
   currentState(): GameState;
   openModal(title: string, html: string): void;
   closeModal(): void;
+  openHomeUpgrades(): void;
   /** Dudukkan Juragan di kursi meja dengan animasi duduk (pose duduk rig menyusul). */
   sitOnDeskChair(): void;
   /** True kalau Juragan sudah duduk di kursi meja catatan. */
@@ -69,6 +70,7 @@ function openOwnerNotebook(host: OwnerRoomDeskHost): void {
           <span>💰 Saldo Juragan: ${formatRp(st.money)}</span>
         </div>
       </div>
+      <button class="btn-primary" id="owner-notebook-renovate">Renovasi Rumah</button>
       ${renderIntroJournal(st)}
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
         <button class="btn-secondary" id="owner-notebook-close">Tutup Buku</button>
@@ -76,6 +78,10 @@ function openOwnerNotebook(host: OwnerRoomDeskHost): void {
     `
   );
   if (typeof document === 'undefined') return;
+  document.getElementById('owner-notebook-renovate')?.addEventListener('click', () => {
+    sfx.playClick();
+    host.openHomeUpgrades();
+  }, { once: true });
   document.getElementById('owner-notebook-close')?.addEventListener('click', () => {
     sfx.playClick();
     host.closeModal();

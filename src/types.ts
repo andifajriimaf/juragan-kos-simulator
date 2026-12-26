@@ -772,6 +772,8 @@ export interface PendingOnlineOrder {
 
 export interface GameState {
   kosName: string;
+  /** Progres rumah pribadi (opsional untuk save lama). */
+  ownerHouse?: import("./game/core/ownerHouseProgress.ts").OwnerHouseProgress;
   player: PlayerAppearance;
   money: number;
   day: number;

@@ -378,9 +378,10 @@ import {
   OWNER_ROOM_EXTERIOR_SPAWN,
   OWNER_ROOM_GROUND_Y,
   OWNER_ROOM_WAKE_SPOT,
-  OWNER_ROOM_WALK_BOUNDS,
+  getOwnerRoomWalkBounds,
   isAtOwnerDeskChair,
 } from './game/core/ownerRoom';
+import { openOwnerHouseModal } from './ui/modals/ownerHouseModal';
 import {
   cancelOwnerRoomDeskRead,
   type OwnerRoomDeskHost,
@@ -3385,6 +3386,20 @@ class JuraganKosGame {
       currentState: () => this.state,
       openModal: (title, html) => this.openModal(title, html),
       closeModal: () => this.closeModal(),
+      openHomeUpgrades: () => openOwnerHouseModal({
+        currentState: () => this.state,
+        openModal: (title, html) => this.openModal(title, html),
+        closeModal: () => this.closeModal(),
+        toast: (msg, variant) => this.toast(msg, variant),
+        onPurchased: (label, amount) => {
+          this.logBankTx(`Renovasi Rumah: ${label}`, -amount, 'belanja');
+          this.currentTarget = null;
+          this.syncAndSave();
+          this.controls.customWalkBounds = getOwnerRoomWalkBounds(this.state.ownerHouse?.house);
+          this.renderer.shadowMap.needsUpdate = true;
+          this.aaResetPending = true;
+        },
+      }),
       sitOnDeskChair: () =>
         this.controls.sitDownAt(
           OWNER_ROOM_DESK_CHAIR.x,
@@ -4478,7 +4493,9 @@ class JuraganKosGame {
       this.controls.standUp();
       this.world.setPlayerSitting(false);
       // Animasi naik ke kasur & tidur berbaring beberapa detik dulu sebelum ganti hari.
-      if (this.ownerRoomActive && !isReducedMotionActive()) {
+      // Dari sayap baru gunakan fade tidur; cutscene jarak dekat tidak menembus
+      // furnitur baru saat pemain berada jauh dari ruang utama.
+      if (this.ownerRoomActive && this.controls.playerPos.x <= getOwnerRoomWalkBounds().maxX && !isReducedMotionActive()) {
         this.sleepCutscene.start(() => runWake());
         return;
       }
@@ -7572,7 +7589,7 @@ class JuraganKosGame {
       if (!this.ownerRoomTransitioning) return;
       this.ownerRoomActive = true;
       this.world.enterOwnerRoom();
-      this.controls.customWalkBounds = OWNER_ROOM_WALK_BOUNDS;
+      this.controls.customWalkBounds = getOwnerRoomWalkBounds(this.state.ownerHouse?.house);
       this.controls.customGroundY = () => OWNER_ROOM_GROUND_Y;
       this.controls.teleportTo(
         OWNER_ROOM_ENTRY.x,
@@ -7635,7 +7652,7 @@ class JuraganKosGame {
     this.ownerRoomActive = true;
     this.ownerRoomTransitioning = false;
     this.world.enterOwnerRoom();
-    this.controls.customWalkBounds = OWNER_ROOM_WALK_BOUNDS;
+    this.controls.customWalkBounds = getOwnerRoomWalkBounds(this.state.ownerHouse?.house);
     this.controls.customGroundY = () => OWNER_ROOM_GROUND_Y;
     this.controls.resetStandingAt(
       OWNER_ROOM_WAKE_SPOT.x,
