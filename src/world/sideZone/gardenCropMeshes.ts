@@ -51,12 +51,14 @@ function buildStageGeometry(
   templates: CropTemplates,
   salt: number,
   stage: GardenCropVisualStage,
-  draw: GardenCropPlantDrawer
+  draw: GardenCropPlantDrawer,
+  offsets: readonly (readonly [number, number])[],
+  soilY: number
 ): THREE.BufferGeometry {
   const merger = new CropPartMerger();
-  for (let i = 0; i < GARDEN_PLANT_OFFSETS.length; i++) {
-    const offset = GARDEN_PLANT_OFFSETS[i];
-    draw(stage, merger, templates, offset[0], GARDEN_SOIL_TOP_Y, offset[1], i, hash01(i, salt));
+  for (let i = 0; i < offsets.length; i++) {
+    const offset = offsets[i];
+    draw(stage, merger, templates, offset[0], soilY, offset[1], i, hash01(i, salt));
   }
   return merger.build();
 }
@@ -64,25 +66,30 @@ function buildStageGeometry(
 function buildCropGeometrySet(
   templates: CropTemplates,
   salt: number,
-  draw: GardenCropPlantDrawer
+  draw: GardenCropPlantDrawer,
+  offsets: readonly (readonly [number, number])[],
+  soilY: number
 ): GardenCropGeometrySet {
   return {
-    seedling: buildStageGeometry(templates, salt, 'seedling', draw),
-    growing: buildStageGeometry(templates, salt, 'growing', draw),
-    ready: buildStageGeometry(templates, salt, 'ready', draw),
+    seedling: buildStageGeometry(templates, salt, 'seedling', draw, offsets, soilY),
+    growing: buildStageGeometry(templates, salt, 'growing', draw, offsets, soilY),
+    ready: buildStageGeometry(templates, salt, 'ready', draw, offsets, soilY),
   };
 }
 
-export function buildGardenCropGeometries(): GardenCropGeometryTable {
+export function buildGardenCropGeometries(
+  offsets = GARDEN_PLANT_OFFSETS,
+  soilY = GARDEN_SOIL_TOP_Y
+): GardenCropGeometryTable {
   const templates = createCropTemplates();
   try {
     return {
-      kangkung: buildCropGeometrySet(templates, 3, drawKangkung),
-      cabai: buildCropGeometrySet(templates, 7, drawCabai),
-      tomat: buildCropGeometrySet(templates, 13, drawTomat),
-      jagung: buildCropGeometrySet(templates, 17, drawJagung),
-      sawi: buildCropGeometrySet(templates, 23, drawSawi),
-      wortel: buildCropGeometrySet(templates, 29, drawWortel),
+      kangkung: buildCropGeometrySet(templates, 3, drawKangkung, offsets, soilY),
+      cabai: buildCropGeometrySet(templates, 7, drawCabai, offsets, soilY),
+      tomat: buildCropGeometrySet(templates, 13, drawTomat, offsets, soilY),
+      jagung: buildCropGeometrySet(templates, 17, drawJagung, offsets, soilY),
+      sawi: buildCropGeometrySet(templates, 23, drawSawi, offsets, soilY),
+      wortel: buildCropGeometrySet(templates, 29, drawWortel, offsets, soilY),
     };
   } finally {
     disposeCropTemplates(templates);

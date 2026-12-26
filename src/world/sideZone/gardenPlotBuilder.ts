@@ -1,328 +1,137 @@
-// Visual 3D ringan untuk 4 bedeng Kebun KosKita di dalam Lahan Kiri.
-// Tiap jenis bibit (kangkung, cabai, tomat, jagung, sawi, wortel) punya bentuk
-// tanaman prosedural sendiri per tahap tumbuh (lihat gardenCropMeshes.ts).
-// Semua geometry & material di-share di level class agar hemat draw/memori HP,
-// `syncState()` nol alokasi, dan `dispose()` membersihkan resource GPU dengan rapi.
-
+// Kebun alami: satu instanced mesh tanah + satu batch per jenis/tahap tanaman.
 import * as THREE from 'three';
 import type { AABB } from '../KosWorld';
 import type { GardenCropId, LeftLotGardenState } from '../../types';
-import {
-  GARDEN_PLOT_COUNT,
-  computeGoldHarvestChance,
-  createInitialLeftLotGarden,
-  getGardenPlotInteractLabel,
-  getPlotVisualStage,
-} from '../../game/sideZone/gardenRules.ts';
-import {
-  buildGardenCropGeometries,
-  disposeGardenCropGeometries,
-  type GardenCropGeometryTable,
-  type GardenCropVisualStage,
-} from './gardenCropMeshes.ts';
+import { GARDEN_CROP_LIST, computeGoldHarvestChance, getGardenPlotInteractLabel, getPlotVisualStage } from '../../game/sideZone/gardenRules.ts';
+import { GARDEN_FIELD_CELLS, GARDEN_FIELD_MAX, gardenFieldSpec, emptyFieldPlot } from '../../game/sideZone/gardenField.ts';
+import { buildGardenCropGeometries, type GardenCropVisualStage } from './gardenCropMeshes.ts';
 import { tagInteractable } from '../kosUtils.ts';
 import { disposeObject3D } from '../disposeObject.ts';
 
-interface PlotVisualRefs {
-  readonly soilMesh: THREE.Mesh;
-  readonly soilMat: THREE.MeshStandardMaterial;
-  readonly lockOverlay: THREE.Group;
-  readonly stageGroups: Readonly<Record<GardenCropVisualStage, THREE.Group>>;
-  readonly stageMeshes: Readonly<Record<GardenCropVisualStage, THREE.Mesh>>;
-  readonly goldSparkleGroup: THREE.Group;
-  readonly goldSparkles: readonly THREE.Mesh[];
-  readonly trigger: THREE.Mesh;
-  currentCrop: GardenCropId | null;
-  sparkleBaseY: number;
-}
-
-const SOIL_DRY_COLOR = new THREE.Color(0x7c5334);
-const SOIL_WET_COLOR = new THREE.Color(0x422a18);
-const SOIL_LOCKED_COLOR = new THREE.Color(0x9ca3af);
-
-const PLOT_COORDS: readonly [number, number][] = [
-  [-5.2, -0.4],
-  [1.6, -0.4],
-  [-5.2, -4.8],
-  [1.6, -4.8],
-];
-
-const BED_WIDTH = 3.4;
-const BED_DEPTH = 2.1;
-
-const DEFAULT_CROP_ID: GardenCropId = 'kangkung';
-
-/** Ketinggian kilau emas mengikuti tinggi tanaman siap panen tiap bibit. */
-const CROP_SPARKLE_HEIGHT: Readonly<Record<GardenCropId, number>> = {
-  kangkung: 0.62,
-  cabai: 0.72,
-  tomat: 0.94,
-  jagung: 1.16,
-  sawi: 0.52,
-  wortel: 0.46,
-};
-
-const SPARKLE_BASE_Y = 0.72;
+const DRY = new THREE.Color(0x9c7048);
+const WET = new THREE.Color(0x583d28);
+const GRASS = new THREE.Color(0x648047);
+const STAGES = ['seedling', 'growing', 'ready'] as const;
+const CELL_OFFSETS: readonly (readonly [number, number])[] = [[-.31,.24],[.30,.24],[0,-.30]];
+interface CropRef { mesh: THREE.InstancedMesh; index: number; seedling: boolean }
 
 export class GardenPlotBuilder {
   public readonly group = new THREE.Group();
-  public readonly colliders: AABB[] = [];
-  public readonly interactables: THREE.Object3D[] = [];
-
-  private readonly plotRefs: PlotVisualRefs[] = [];
-  private readonly cropGeometries: GardenCropGeometryTable;
-  private readonly cropMat: THREE.MeshStandardMaterial;
-
+  public readonly colliders: AABB[] = []; // petak rata tanah bisa dilalui
+  public readonly interactables: THREE.Mesh[] = [];
+  private readonly soil: THREE.InstancedMesh;
+  private readonly gold: THREE.InstancedMesh;
+  private readonly batches: Record<GardenCropId, Record<GardenCropVisualStage, THREE.InstancedMesh>>;
+  private readonly byPlot: (CropRef | null)[] = Array.from({length:GARDEN_FIELD_MAX}, () => null);
+  private readonly matrix = new THREE.Matrix4();
+  private readonly scratch = new THREE.Object3D();
+  private readonly tint = new THREE.Color();
+  private readonly soilIndex = new Int16Array(GARDEN_FIELD_MAX);
+  private renderedKey = '';
   constructor() {
     this.group.name = 'left_lot_garden_plots';
-
-    const woodMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.88 });
-    const lockWoodMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 });
-    const triggerMat = new THREE.MeshBasicMaterial({ visible: false });
-    this.cropMat = new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.82,
-      metalness: 0,
-      side: THREE.DoubleSide,
+    const shape = new THREE.Shape([
+      new THREE.Vector2(-.65,-.69),new THREE.Vector2(-.52,-.76),new THREE.Vector2(.52,-.74),
+      new THREE.Vector2(.68,-.58),new THREE.Vector2(.64,.64),new THREE.Vector2(.45,.76),
+      new THREE.Vector2(-.53,.72),new THREE.Vector2(-.68,.48),
+    ]);
+    const geo = new THREE.ShapeGeometry(shape);
+    geo.rotateX(-Math.PI/2);
+    this.soil = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({roughness:.95}), GARDEN_FIELD_MAX);
+    this.soil.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.soil.receiveShadow = true;
+    this.soil.frustumCulled = false;
+    this.group.add(this.soil);
+    this.gold = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.064,0),new THREE.MeshBasicMaterial({color:0xfacc15}),GARDEN_FIELD_MAX);
+    this.gold.frustumCulled=false;this.gold.count=0;this.gold.visible=false;this.group.add(this.gold);
+    const cropGeos = buildGardenCropGeometries(CELL_OFFSETS, .035);
+    const cropMat = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.86, side:THREE.DoubleSide});
+    const batch = (id: GardenCropId, stage: GardenCropVisualStage) => {
+      const m = new THREE.InstancedMesh(cropGeos[id][stage], cropMat, GARDEN_FIELD_MAX);
+      m.count=0; m.visible=false; m.frustumCulled=false;
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      // Tanaman kecil tidak membuat shadow caster tambahan.
+      this.group.add(m);
+      return m;
+    };
+    this.batches = {
+      kangkung:{seedling:batch('kangkung','seedling'),growing:batch('kangkung','growing'),ready:batch('kangkung','ready')},
+      cabai:{seedling:batch('cabai','seedling'),growing:batch('cabai','growing'),ready:batch('cabai','ready')},
+      tomat:{seedling:batch('tomat','seedling'),growing:batch('tomat','growing'),ready:batch('tomat','ready')},
+      jagung:{seedling:batch('jagung','seedling'),growing:batch('jagung','growing'),ready:batch('jagung','ready')},
+      sawi:{seedling:batch('sawi','seedling'),growing:batch('sawi','growing'),ready:batch('sawi','ready')},
+      wortel:{seedling:batch('wortel','seedling'),growing:batch('wortel','growing'),ready:batch('wortel','ready')},
+    };
+    const triggerGeo = new THREE.BoxGeometry(1.36,.65,1.52);
+    const triggerMat = new THREE.MeshBasicMaterial({visible:false});
+    GARDEN_FIELD_CELLS.forEach((cell,i) => {
+      const trigger = new THREE.Mesh(triggerGeo,triggerMat);
+      trigger.position.set(cell.x,.33,cell.z);
+      tagInteractable(trigger,{id:`left_lot_garden_plot_${i}`,kind:'left_lot_garden_plot',label:`Petak #${i+1}`,gardenPlotIndex:i});
+      this.interactables.push(trigger); this.group.add(trigger);
     });
-
-    // Geometri tanaman per bibit & tahap tumbuh (digabung 6 rumpun per bedeng)
-    this.cropGeometries = buildGardenCropGeometries();
-
-    // Shared geometries across all 4 plots
-    const borderLongGeo = new THREE.BoxGeometry(BED_WIDTH, 0.28, 0.14);
-    const borderShortGeo = new THREE.BoxGeometry(0.14, 0.28, BED_DEPTH);
-    const soilGeo = new THREE.BoxGeometry(BED_WIDTH - 0.24, 0.2, BED_DEPTH - 0.24);
-    const lockPlankGeo = new THREE.BoxGeometry(BED_WIDTH - 0.35, 0.08, 0.22);
-    const triggerGeo = new THREE.BoxGeometry(BED_WIDTH + 0.8, 1.9, BED_DEPTH + 0.8);
-
-    for (let i = 0; i < GARDEN_PLOT_COUNT; i++) {
-      const [px, pz] = PLOT_COORDS[i];
-      const plotGroup = new THREE.Group();
-      plotGroup.position.set(px, 0, pz);
-
-      // Wooden raised bed frame
-      const north = new THREE.Mesh(borderLongGeo, woodMat);
-      north.position.set(0, 0.14, -BED_DEPTH / 2 + 0.07);
-      north.castShadow = true;
-      north.receiveShadow = true;
-      plotGroup.add(north);
-
-      const south = new THREE.Mesh(borderLongGeo, woodMat);
-      south.position.set(0, 0.14, BED_DEPTH / 2 - 0.07);
-      south.castShadow = true;
-      south.receiveShadow = true;
-      plotGroup.add(south);
-
-      const west = new THREE.Mesh(borderShortGeo, woodMat);
-      west.position.set(-BED_WIDTH / 2 + 0.07, 0.14, 0);
-      west.castShadow = true;
-      west.receiveShadow = true;
-      plotGroup.add(west);
-
-      const east = new THREE.Mesh(borderShortGeo, woodMat);
-      east.position.set(BED_WIDTH / 2 - 0.07, 0.14, 0);
-      east.castShadow = true;
-      east.receiveShadow = true;
-      plotGroup.add(east);
-
-      // Soil slab (material dinamis per bedeng agar bisa membasah bertahap saat disiram)
-      const soilMat = new THREE.MeshStandardMaterial({ color: 0x7c5334, roughness: 0.96 });
-      const soilMesh = new THREE.Mesh(soilGeo, soilMat);
-      soilMesh.position.set(0, 0.12, 0);
-      soilMesh.receiveShadow = true;
-      plotGroup.add(soilMesh);
-
-      // Locked cross planks
-      const lockOverlay = new THREE.Group();
-      const plankA = new THREE.Mesh(lockPlankGeo, lockWoodMat);
-      plankA.position.set(0, 0.28, 0);
-      plankA.rotation.y = 0.38;
-      lockOverlay.add(plankA);
-      const plankB = new THREE.Mesh(lockPlankGeo, lockWoodMat);
-      plankB.position.set(0, 0.288, 0);
-      plankB.rotation.y = -0.38;
-      lockOverlay.add(plankB);
-      plotGroup.add(lockOverlay);
-
-      // Stage groups (toggled via .visible): masing-masing 1 mesh hasil merge
-      const defaultSet = this.cropGeometries[DEFAULT_CROP_ID];
-      const seedlingMesh = new THREE.Mesh(defaultSet.seedling, this.cropMat);
-      const growingMesh = new THREE.Mesh(defaultSet.growing, this.cropMat);
-      growingMesh.castShadow = true;
-      const readyMesh = new THREE.Mesh(defaultSet.ready, this.cropMat);
-      readyMesh.castShadow = true;
-
-      const seedlingGroup = new THREE.Group();
-      seedlingGroup.add(seedlingMesh);
-      seedlingGroup.visible = false;
-      const growingGroup = new THREE.Group();
-      growingGroup.add(growingMesh);
-      growingGroup.visible = false;
-      const readyGroup = new THREE.Group();
-      readyGroup.add(readyMesh);
-      readyGroup.visible = false;
-
-      plotGroup.add(seedlingGroup);
-      plotGroup.add(growingGroup);
-      plotGroup.add(readyGroup);
-
-      // Invisible interactable trigger box
-      const trigger = new THREE.Mesh(triggerGeo, triggerMat);
-      trigger.position.set(0, 0.95, 0);
-      tagInteractable(trigger, {
-        id: `left_lot_garden_plot_${i}`,
-        kind: 'left_lot_garden_plot',
-        label: `Bedeng #${i + 1}`,
-        gardenPlotIndex: i,
-      });
-      plotGroup.add(trigger);
-      this.interactables.push(trigger);
-
-      // Collider around raised bed so player walks beside it cleanly
-      this.colliders.push({
-        minX: px - BED_WIDTH / 2 - 0.12,
-        maxX: px + BED_WIDTH / 2 + 0.12,
-        minZ: pz - BED_DEPTH / 2 - 0.12,
-        maxZ: pz + BED_DEPTH / 2 + 0.12,
-        floor: 1,
-      });
-
-      // Kilau emas ringan pre-allocated untuk bedeng siap panen Kualitas Emas ★ (nol alokasi di update)
-      const goldSparkleGroup = new THREE.Group();
-      goldSparkleGroup.visible = false;
-      const goldSparkles: THREE.Mesh[] = [];
-      const sparkleGeo = new THREE.OctahedronGeometry(0.065, 0);
-      const sparkleMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-      const sparkleOffsets: readonly [number, number, number][] = [
-        [-0.95, 0.72, -0.35],
-        [0.05, 0.88, 0.15],
-        [0.95, 0.76, -0.2],
-      ];
-      for (let s = 0; s < sparkleOffsets.length; s++) {
-        const sp = new THREE.Mesh(sparkleGeo, sparkleMat);
-        sp.position.set(sparkleOffsets[s][0], sparkleOffsets[s][1], sparkleOffsets[s][2]);
-        goldSparkleGroup.add(sp);
-        goldSparkles.push(sp);
-      }
-      plotGroup.add(goldSparkleGroup);
-
-      this.group.add(plotGroup);
-      this.plotRefs.push({
-        soilMesh,
-        soilMat,
-        lockOverlay,
-        stageGroups: {
-          seedling: seedlingGroup,
-          growing: growingGroup,
-          ready: readyGroup,
-        },
-        stageMeshes: {
-          seedling: seedlingMesh,
-          growing: growingMesh,
-          ready: readyMesh,
-        },
-        goldSparkleGroup,
-        goldSparkles,
-        trigger,
-        currentCrop: null,
-        sparkleBaseY: SPARKLE_BASE_Y,
-      });
-    }
-
-    this.syncState(createInitialLeftLotGarden());
+    this.syncState();
   }
-
-  /** Sinkronkan visual 4 bedeng dengan state kebun (nol alokasi). */
+  /** Rebuild instance tables only on a changed garden state (not each frame). */
   public syncState(garden?: LeftLotGardenState): void {
-    const plots = garden?.plots;
-    for (let i = 0; i < this.plotRefs.length; i++) {
-      const ref = this.plotRefs[i];
-      const plot = plots?.[i];
-      if (!plot) continue;
-
-      const stage = getPlotVisualStage(plot);
-      ref.lockOverlay.visible = stage === 'locked';
-      ref.stageGroups.seedling.visible = stage === 'seedling';
-      ref.stageGroups.growing.visible = stage === 'growing';
-      ref.stageGroups.ready.visible = stage === 'ready';
-      ref.goldSparkleGroup.visible = stage === 'ready' && computeGoldHarvestChance(plot) >= 0.3;
-
-      const cropId: GardenCropId = plot.crop ?? DEFAULT_CROP_ID;
-      if (cropId !== ref.currentCrop) {
-        ref.currentCrop = cropId;
-        const set = this.cropGeometries[cropId];
-        ref.stageMeshes.seedling.geometry = set.seedling;
-        ref.stageMeshes.growing.geometry = set.growing;
-        ref.stageMeshes.ready.geometry = set.ready;
-        ref.sparkleBaseY = CROP_SPARKLE_HEIGHT[cropId];
-      }
-
-      if (stage === 'locked') {
-        ref.soilMat.color.copy(SOIL_LOCKED_COLOR);
-        ref.soilMat.roughness = 0.95;
-      } else if (plot.wateredToday) {
-        ref.soilMat.color.copy(SOIL_WET_COLOR);
-        ref.soilMat.roughness = 0.8;
-      } else {
-        ref.soilMat.color.copy(SOIL_DRY_COLOR);
-        ref.soilMat.roughness = 0.96;
-      }
-
-      const meta = ref.trigger.userData.interactable as { label?: string } | undefined;
-      if (meta) {
-        meta.label = getGardenPlotInteractLabel(plot, i);
+    const tier = gardenFieldSpec(garden?.fieldLevel);
+    const key = tier.level + ':' + (garden?.plots.slice(0,tier.count).map(p=>`${p.crop??''},${p.growthDays},${+p.wateredToday},${+!!p.tilled},${p.careCount??0},${p.fertilizedCount??0}`).join(';') ?? '');
+    if(key===this.renderedKey)return;
+    this.renderedKey=key;
+    this.soil.count=0; this.gold.count=0; this.soilIndex.fill(-1);
+    for (const {id} of GARDEN_CROP_LIST) for (const stage of STAGES) this.batches[id][stage].count=0;
+    for (let i=0;i<GARDEN_FIELD_MAX;i++) {
+      const cell=GARDEN_FIELD_CELLS[i];const open=i<tier.count;
+      const trigger=this.interactables[i];
+      // Only the next upgrade marker is targetable; future plots remain untouched grass.
+      trigger.visible=open||i===tier.count;
+      this.byPlot[i]=null;
+      const plot=garden?.plots[i]??emptyFieldPlot(open);
+      const meta=trigger.userData.interactable as {label:string};
+      meta.label=open?getGardenPlotInteractLabel(plot,i):'Perluas kebun';
+      if(!open)continue;
+      this.matrix.makeTranslation(cell.x,.035,cell.z);
+      const soilIndex=this.soil.count++;
+      this.soilIndex[i]=soilIndex;
+      this.soil.setMatrixAt(soilIndex,this.matrix);
+      this.soil.setColorAt(soilIndex,plot.tilled||plot.crop?(plot.wateredToday?WET:DRY):GRASS);
+      const stage=getPlotVisualStage(plot);
+      if(!plot.crop||stage==='locked'||stage==='empty')continue;
+      const mesh=this.batches[plot.crop][stage];
+      const index=mesh.count++;
+      this.matrix.makeTranslation(cell.x,0,cell.z);
+      mesh.setMatrixAt(index,this.matrix);
+      this.byPlot[i]={mesh,index,seedling:stage==='seedling'};
+      if(stage==='ready'&&computeGoldHarvestChance(plot)>=.3){
+        this.matrix.makeTranslation(cell.x,.93,cell.z);this.gold.setMatrixAt(this.gold.count++,this.matrix);
       }
     }
-  }
-
-  /** Animasi kilau emas ringan pada bedeng siap panen Kualitas Emas ★ (zero allocation). */
-  public updateSparkles(elapsedSec: number): void {
-    for (let i = 0; i < this.plotRefs.length; i++) {
-      const ref = this.plotRefs[i];
-      if (!ref.goldSparkleGroup.visible) continue;
-      for (let s = 0; s < ref.goldSparkles.length; s++) {
-        const mesh = ref.goldSparkles[s];
-        const phase = elapsedSec * 3.1 + i * 1.3 + s * 2.1;
-        mesh.position.y = ref.sparkleBaseY + Math.sin(phase) * 0.14;
-        mesh.rotation.y = phase;
-        const sc = 0.8 + 0.35 * Math.sin(phase * 1.6);
-        mesh.scale.set(sc, sc, sc);
-      }
+    this.soil.instanceMatrix.needsUpdate=true;
+    this.gold.visible=this.gold.count>0;this.gold.instanceMatrix.needsUpdate=true;
+    if(this.soil.instanceColor)this.soil.instanceColor.needsUpdate=true;
+    for(const {id} of GARDEN_CROP_LIST)for(const stage of STAGES){
+      const m=this.batches[id][stage];m.visible=m.count>0;m.instanceMatrix.needsUpdate=true;
     }
   }
-
-  public getPlotWorldCenter(plotIndex: number): readonly [number, number] | null {
-    return PLOT_COORDS[plotIndex] ?? null;
+  public getPlotWorldCenter(index:number):readonly[number,number]|null {
+    const c=GARDEN_FIELD_CELLS[index];return c?[c.x,c.z]:null;
   }
-
-  /** Gelapkan tanah bedeng secara bertahap (0..1) saat animasi siram berlangsung (nol alokasi). */
-  public setWateringWetness(plotIndex: number, wetness: number): void {
-    const ref = this.plotRefs[plotIndex];
-    if (!ref) return;
-    const w = Math.max(0, Math.min(1, wetness));
-    ref.soilMat.color.lerpColors(SOIL_DRY_COLOR, SOIL_WET_COLOR, w);
-    ref.soilMat.roughness = 0.96 - w * 0.18;
+  public setWateringWetness(index:number,wetness:number):void{
+    const i=this.soilIndex[index];if(i===undefined||i<0)return;
+    this.soil.setColorAt(i,this.tint.lerpColors(DRY,WET,Math.max(0,Math.min(1,wetness))));
+    if(this.soil.instanceColor)this.soil.instanceColor.needsUpdate=true;
   }
-
-  /** Skala pop-in tunas bibit yang baru ditanam (nol alokasi). */
-  public setSproutPopScale(plotIndex: number, scale: number): void {
-    const ref = this.plotRefs[plotIndex];
-    if (!ref) return;
-    const s = Math.max(0.05, scale);
-    ref.stageGroups.seedling.scale.set(s, s, s);
+  public setSproutPopScale(index:number,scale:number):void{
+    const ref=this.byPlot[index],cell=GARDEN_FIELD_CELLS[index];
+    if(!ref?.seedling||!cell)return;
+    this.scratch.position.set(cell.x,0,cell.z);this.scratch.scale.setScalar(Math.max(.05,scale));this.scratch.updateMatrix();
+    ref.mesh.setMatrixAt(ref.index,this.scratch.matrix);ref.mesh.instanceMatrix.needsUpdate=true;
   }
-
-  /** Kembalikan skala tunas normal saat animasi selesai. */
-  public resetPlotAnimOverrides(plotIndex: number): void {
-    const ref = this.plotRefs[plotIndex];
-    if (!ref) return;
-    ref.stageGroups.seedling.scale.set(1, 1, 1);
-  }
-
-  public dispose(): void {
-    disposeObject3D(this.group);
-    disposeGardenCropGeometries(this.cropGeometries);
-    this.cropMat.dispose();
+  public resetPlotAnimOverrides(index:number):void{this.setSproutPopScale(index,1)}
+  // Satu batch kilau emas, tanpa alokasi atau update per-instance saat frame.
+  public updateSparkles(elapsedSec:number):void{if(this.gold.visible)this.gold.position.y=.06*Math.sin(elapsedSec*3.1)}
+  public dispose():void{
+    this.group.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.dispose()});
+    disposeObject3D(this.group);this.group.removeFromParent();
   }
 }

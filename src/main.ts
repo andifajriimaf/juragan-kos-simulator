@@ -48,7 +48,8 @@ import {
   ZonePortalWalkthroughTracker,
   type PortalFloorMarker,
 } from './world/zonePortalWalkthrough';
-import { advanceLeftLotGardenDay, ensureLeftLotGarden, syncRainAutoWater } from './game/sideZone/gardenRules';
+import { performGardenFieldAction } from './ui/interactions/gardenFieldAction';
+import { advanceLeftLotGardenDay, enableGardenField, syncRainAutoWater } from './game/sideZone/gardenRules';
 import { isPlayerOnFishingPier } from './game/sideZone/gardenAnimState';
 import {
   canSleepNow,
@@ -3573,7 +3574,7 @@ class JuraganKosGame {
         transitionToZone: (zone) => this.transitionToZone(zone),
         openLeftLotGarden: (plotIndex) => {
           this.rememberIntroVisit('kebun');
-          openLeftLotGardenModal(this.leftLotGardenHost(), plotIndex);
+          performGardenFieldAction(this.leftLotGardenHost(), plotIndex);
         },
         openLeftLotFishing: () => {
           this.rememberIntroVisit('danau');
@@ -4953,7 +4954,7 @@ class JuraganKosGame {
     this.ensureRoomsAligned();
     this.world.syncState(this.state);
     if (this.leftLotZone) {
-      this.leftLotZone.syncGarden(ensureLeftLotGarden(this.state));
+      this.leftLotZone.syncGarden(enableGardenField(this.state));
       this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
       this.leftLotZone.syncHotItem(this.state.day, this.state);
       this.leftLotZone.syncExpansion(this.state.leftLotExpansion);
@@ -5257,7 +5258,7 @@ class JuraganKosGame {
     this.ensureRoomsAligned();
     this.world.syncState(this.state);
     if (this.leftLotZone) {
-      this.leftLotZone.syncGarden(ensureLeftLotGarden(this.state));
+      this.leftLotZone.syncGarden(enableGardenField(this.state));
       this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
       this.leftLotZone.syncHotItem(this.state.day, this.state);
       this.leftLotZone.syncExpansion(this.state.leftLotExpansion);
@@ -8005,7 +8006,7 @@ class JuraganKosGame {
       this.activeZone = 'left_lot';
       this.leftLotZone.scene.add(this.world.playerRoot);
       syncRainAutoWater(this.state);
-      this.leftLotZone.syncGarden(ensureLeftLotGarden(this.state));
+      this.leftLotZone.syncGarden(enableGardenField(this.state));
       this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
       this.leftLotZone.syncHotItem(this.state.day, this.state);
       this.leftLotZone.syncExpansion(ensureLeftLotExpansion(this.state));

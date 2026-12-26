@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import * as THREE from 'three';
 import { GardenPlotBuilder } from '../src/world/sideZone/gardenPlotBuilder.ts';
 
 test('main PerspectiveCamera keeps near >= 0.35 for mobile depth-buffer precision', () => {
@@ -14,23 +15,21 @@ test('main PerspectiveCamera keeps near >= 0.35 for mobile depth-buffer precisio
   assert.ok(far / near <= 700, `camera far/near ratio (${far / near}) should stay <= 700`);
 });
 
-test('GardenPlotBuilder locked cross planks are vertically separated to avoid z-fighting', () => {
+test('GardenPlotBuilder natural soil sits above the ground and locked plots are not rendered', () => {
   const builder = new GardenPlotBuilder();
   try {
-    let checkedOverlays = 0;
-    for (const child of builder.group.children) {
-      for (const sub of child.children) {
-        if (sub.children.length === 2 && sub.children[0].position.y > 0.2 && sub.children[1].position.y > 0.2) {
-          const dy = Math.abs(sub.children[0].position.y - sub.children[1].position.y);
-          assert.ok(dy >= 0.005, `locked cross planks should differ in Y by >= 0.005m, got ${dy}`);
-          checkedOverlays++;
-        }
-      }
+    const soil = builder.group.children.find(o => o instanceof THREE.InstancedMesh && o.count === 6);
+    assert.ok(soil instanceof THREE.InstancedMesh, 'one compact batch contains the six starting plots');
+    const matrix = new THREE.Matrix4();
+    const position = new THREE.Vector3();
+    for (let i = 0; i < soil.count; i++) {
+      soil.getMatrixAt(i, matrix);
+      position.setFromMatrixPosition(matrix);
+      assert.ok(position.y >= 0.025, 'tilled soil should sit above the grass plane, not coplanar');
     }
-    assert.ok(checkedOverlays >= 2, 'expected at least 2 locked garden plot plank overlays');
-  } finally {
-    builder.dispose();
-  }
+    assert.equal(builder.interactables.filter(o => o.visible).length, 7, 'six plots plus next upgrade');
+    assert.equal(builder.colliders.length, 0, 'natural ground remains walkable');
+  } finally { builder.dispose(); }
 });
 
 test('zebra cross & road center markings stay above asphalt road and win polygonOffset', () => {
