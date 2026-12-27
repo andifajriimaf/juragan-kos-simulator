@@ -1,3 +1,4 @@
+import { marketMarkings, patioTiles, curbStone, snowSprite } from './marketPolish.ts';
 import { addRipples, plantTreeBeds, rainStreak } from './marketFinish.ts';
 import { dressMarketGate } from './marketGateDecor.ts';
 import { marketPaving, dressMarketWalk } from './marketWalk.ts';
@@ -9,13 +10,11 @@ import { buildMapHorizon, horizonGround } from '../mapHorizon.ts';
 // Lazy-initialized & terpisah dari scene utama agar hemat RAM/VRAM HP dan nol alokasi di update().
 
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { AABB } from '../KosWorld';
 import type { LeftLotWeather, ZoneWalkBounds } from './leftLotScene';
 import { tagInteractable } from '../kosUtils';
 import {
   makeCozyAsphalt,
-  makeCozyPaving,
   makeCozyRoadGeometry,
   makeGrassTexture,
   makePuddleTexture,
@@ -410,28 +409,7 @@ export class MarketZone {
     road.receiveShadow = true;
     this.scene.add(road);
 
-    // Marka jalan: garis putus-putus tengah + zebra cross (bahan & ketinggian sama dengan depan kos).
-    const stripeMat = new THREE.MeshStandardMaterial({ color: 0xf5efe6, roughness: 0.85 });
-    stripeMat.polygonOffset = true;
-    stripeMat.polygonOffsetFactor = -2;
-    stripeMat.polygonOffsetUnits = -2;
-    const centerStripeGeo = new THREE.PlaneGeometry(2.2, 0.2);
-    for (let x = -24.75; x <= 24.75; x += 4.5) {
-      if (Math.abs(x) < 3.5) continue; // kosongkan area zebra cross
-      const stripe = new THREE.Mesh(centerStripeGeo, stripeMat);
-      stripe.rotation.x = -Math.PI / 2;
-      stripe.position.set(x, 0.032, 11.25);
-      stripe.receiveShadow = true;
-      this.scene.add(stripe);
-    }
-    const zebraBarGeo = new THREE.PlaneGeometry(2.8, 0.46);
-    for (let i = 0; i < 6; i++) {
-      const zbar = new THREE.Mesh(zebraBarGeo, stripeMat);
-      zbar.rotation.x = -Math.PI / 2;
-      zbar.position.set(0, 0.034, 8.75 + i * 1.0);
-      zbar.receiveShadow = true;
-      this.scene.add(zbar);
-    }
+    marketMarkings(this.scene);
 
     const paving = marketPaving();
     this.sidewalkMat = new THREE.MeshStandardMaterial({
@@ -475,11 +453,8 @@ export class MarketZone {
     // Kanstin hitam-putih di kedua tepi jalan (sama seperti jalan depan KosKita)
     this.buildKanstinCurbs();
 
-    // Area lapak semen hangat di bawah deretan 4 kios utara
-    const patio = makeCozyPaving().clone();
-    patio.userData.shared = false;
-    patio.repeat.set(MARKET_PATIO_WIDTH / 2.4, MARKET_PATIO_DEPTH / 2.4);
-    const patioMat = new THREE.MeshStandardMaterial({ map: patio, color: 0xe2c6ae, roughness: 0.9 });
+    // Area lapak ubin hangat di bawah deretan 4 kios utara
+    const patioMat = new THREE.MeshStandardMaterial({ map: patioTiles(), roughness: 0.9 });
     this.addBox(
       MARKET_PATIO_WIDTH,
       MARKET_PATIO_THICKNESS,
@@ -500,9 +475,9 @@ export class MarketZone {
    * jalan raya depan KosKita — diinstansiasi jadi 2 draw call.
    */
   private buildKanstinCurbs(): void {
-    const curbBlack = new THREE.MeshStandardMaterial({ color: 0x484440, roughness: 0.8 });
-    const curbWhite = new THREE.MeshStandardMaterial({ color: 0xffeccb, roughness: 0.8 });
-    const curbGeo = new RoundedBoxGeometry(0.95, 0.18, 0.24, 1, 0.026);
+    const curbBlack = new THREE.MeshStandardMaterial({ color: 0x39484a, roughness: 0.8 });
+    const curbWhite = new THREE.MeshStandardMaterial({ color: 0xf7e5bf, roughness: 0.8 });
+    const curbGeo = curbStone();
     const curbZs = [8.0, 14.5] as const;
     let blackCount = 0;
     let whiteCount = 0;
@@ -1312,7 +1287,8 @@ export class MarketZone {
     snowGeo.setAttribute('position', new THREE.BufferAttribute(this.snowPosArr, 3));
     const snowMat = new THREE.PointsMaterial({
       color: 0xf8fafc,
-      size: 0.22,
+      map: snowSprite(),
+      size: 0.46,
       transparent: true,
       opacity: 0.85,
       depthWrite: false,
@@ -1489,13 +1465,13 @@ export class MarketZone {
       }
       (this.rainPoints.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
     } else if (this.activeWeather === 'snow' && this.snowPoints.visible) {
-      const fall = safeDt * 2.1;
+      const fall = safeDt * 1.65;
       for (let i = 0; i < SNOW_PARTICLE_COUNT; i++) {
         const idx = i * 3;
         let x = this.snowPosArr[idx] + Math.sin(this.animPhase * 1.4 + i * 0.7) * 0.42 * safeDt;
         if (x < -22) x += 44;
         else if (x > 22) x -= 44;
-        let y = this.snowPosArr[idx + 1] - fall;
+        let y = this.snowPosArr[idx + 1] - fall * (0.8 + (i%5)*0.1);
         if (y < 0.1) y = 14.5;
         this.snowPosArr[idx] = x;
         this.snowPosArr[idx + 1] = y;
