@@ -1,3 +1,4 @@
+import { marketPaving, dressMarketWalk } from './marketWalk.ts';
 import { streetDecor, eastFence, streetXs, sidewalks } from './marketStreetDecor.ts';
 import { buildMapHorizon, horizonGround } from '../mapHorizon.ts';
 // Mini-Scene 3D "Pasar Kampung RT 04" (transisi dari portal ujung kanan jalan raya KosKita).
@@ -16,7 +17,6 @@ import {
   makePuddleTexture,
   makeRoofTexture,
   makeWallTexture,
-  makeWarmFloorTexture,
   makeWoodTexture,
 } from '../stylized';
 import type { VehicleFactoryHost } from '../vehicleFactory';
@@ -422,18 +422,17 @@ export class MarketZone {
       this.scene.add(zbar);
     }
 
-    // Trotoar utara (depan Kios Bibit & Toko Pancing) dan trotoar selatan (depan ruko seberang)
-    // memakai ubin beton hangat yang sama dengan trotoar depan & seberang KosKita
+    const paving = marketPaving();
     this.sidewalkMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       roughness: 0.86,
-      map: makeWarmFloorTexture('#e3c7ae', '#d9bb9f', '#bfa287', 44, 1),
+      map: paving,
     });
     this.sidewalkMat.userData.mutable = true;
     this.sidewalkSouthMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       roughness: 0.86,
-      map: makeWarmFloorTexture('#e3c7ae', '#d9bb9f', '#bfa287', 44, 2),
+      map: paving,
     });
     this.sidewalkSouthMat.userData.mutable = true;
     const sidewalkCenterY = MARKET_SIDEWALK_TOP_Y - MARKET_SIDEWALK_THICKNESS / 2;
@@ -1130,11 +1129,10 @@ export class MarketZone {
       roughness: 0.85,
       map: makeWoodTexture('#6b4423', '#452a15'),
     });
-    const lampCapMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 });
+    dressMarketWalk(g, MARKET_ALLEY_DRESSING);
     for (const lz of [2.6, -2.6]) {
       this.addBox(0.11, 2.25, 0.11, -1.32, 1.12, lz, lampPostMat, g, false, false);
       this.addBox(0.24, 0.28, 0.24, -1.32, 2.35, lz, this.lampBulbMat, g, false, false);
-      this.addBox(0.34, 0.08, 0.34, -1.32, 2.52, lz, lampCapMat, g, false, false);
       // Tiang lentera solid supaya tidak bisa ditembus saat menyusuri gang.
       this.colliders.push({
         minX: cx - 1.44,
