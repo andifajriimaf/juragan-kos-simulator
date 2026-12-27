@@ -68,17 +68,21 @@ export function filterOwnedLayout(layout: Layout, inventory: OwnerFurnitureInven
 type Wallet = Pick<GameState, 'money' | 'ownerDecor' | 'ownerFurniture'>;
 type Trade = { ok: true; name: string; amount: number } | { ok: false; reason: string };
 export const resalePrice = (sku: FurnitureSku) => Math.floor(OWNER_FURNITURE_CATALOG[sku].price / 2);
-export function buyOwnerFurniture(state: Wallet, sku: FurnitureSku): Trade {
+export function buyOwnerFurniture(state: Wallet, sku: FurnitureSku, marketPrice?: number): Trade {
   if (!isSku(sku)) return { ok: false, reason: 'Barang tidak tersedia.' };
   const inventory = readOwnerFurniture(state.ownerFurniture);
   const item = OWNER_FURNITURE_CATALOG[sku];
+  const price = marketPrice ?? item.price;
+  // Harga promo tidak boleh melebihi katalog atau lebih rendah dari nilai jual kembali.
+  if (!Number.isSafeInteger(price) || price < resalePrice(sku) || price > item.price)
+    return { ok: false, reason: 'Harga barang tidak valid.' };
   if (inventory.items.length >= OWNER_FURNITURE_LIMIT || inventory.nextId > 999999999)
     return { ok: false, reason: 'Kapasitas furnitur penuh.' };
-  if (!Number.isFinite(state.money) || state.money < item.price) return { ok: false, reason: 'Saldo tidak cukup.' };
+  if (!Number.isFinite(state.money) || state.money < price) return { ok: false, reason: 'Saldo tidak cukup.' };
   const id: OwnedId = `owned-${inventory.nextId}`;
   state.ownerFurniture = { nextId: inventory.nextId + 1, items: [...inventory.items, { id, sku }] };
-  state.money -= item.price;
-  return { ok: true, name: item.name, amount: item.price };
+  state.money -= price;
+  return { ok: true, name: item.name, amount: price };
 }
 
 export function sellOwnerFurniture(state: Wallet, id: OwnedId): Trade {
