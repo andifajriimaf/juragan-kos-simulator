@@ -1,3 +1,4 @@
+import { CozyTenantKit } from './cozyTenantKit';
 import { DEWI_SPAWN_Z, southZ } from '../game/core/streetLayout.ts';
 import * as THREE from 'three';
 import { GRAPHICS_PRESETS, type GraphicsPresetId } from '../game/core/graphicsPreset';
@@ -533,10 +534,7 @@ export class KosWorld {
   private petCatTail: THREE.Object3D | null = null;
   private petCatLegs: THREE.Object3D[] = [];
   private petDogGroup: THREE.Group | null = null;
-  private acModelGroups: THREE.Group[] = [];
-  private basinModelGroups: THREE.Group[] = [];
-  private chairModelGroups: THREE.Group[] = [];
-  private bedModelGroups: { group: THREE.Group; isLuxury: boolean }[] = [];
+  private readonly tenantKit = new CozyTenantKit();
   private bonsaiMounts: THREE.Group[] = [];
   private mapleMounts: THREE.Group[] = [];
   private customPlantsGroup = new THREE.Group();
@@ -547,8 +545,6 @@ export class KosWorld {
   private kumuhDecalGroup = new THREE.Group();
   private bonsaiTemplate: THREE.Group | null = null;
   private mapleTemplate: THREE.Group | null = null;
-  private lightSwitchMounts: THREE.Group[] = [];
-  private fanModelGroups: THREE.Group[] = [];
   private snowGroup = new THREE.Group();
   private snowCoverGroup = new THREE.Group();
   private roofSnowCaps: SnowRoofRefs | null = null;
@@ -1941,12 +1937,6 @@ export class KosWorld {
       get porchLights() { return self.porchLights; },
       get nightLampHalos() { return self.nightLampHalos; },
       get floor1BasePillars() { return self.floor1BasePillars; },
-      get acModelGroups() { return self.acModelGroups; },
-      set acModelGroups(v) { self.acModelGroups = v; },
-      get basinModelGroups() { return self.basinModelGroups; },
-      set basinModelGroups(v) { self.basinModelGroups = v; },
-      get chairModelGroups() { return self.chairModelGroups; },
-      set chairModelGroups(v) { self.chairModelGroups = v; },
       get starterWallMat() { return self.starterWallMat; },
       set starterWallMat(v) { self.starterWallMat = v; },
       get starterVerandaMat() { return self.starterVerandaMat; },
@@ -2117,12 +2107,7 @@ export class KosWorld {
       colliders: this.colliders,
       interactables: this.interactables,
       cozyWindowMats: this.cozyWindowMats,
-      acModelGroups: this.acModelGroups,
-      basinModelGroups: this.basinModelGroups,
-      chairModelGroups: this.chairModelGroups,
-      bedModelGroups: this.bedModelGroups,
-      lightSwitchMounts: this.lightSwitchMounts,
-      fanModelGroups: this.fanModelGroups,
+      tenantKit: this.tenantKit,
       sunShaftMats: this.sunShaftMats,
       mat: (color, roughness, map, mutable?: boolean) => this.mat(color, roughness, map, mutable),
       sheetMat: (roomIndex, role, roughness) => this.bedSheetMaterial(roomIndex, role, roughness),
@@ -3406,12 +3391,6 @@ export class KosWorld {
     loadRealisticPropsWorld({
       scene: this.scene,
       isMobileGpu: this.isMobileGpu,
-      acModelGroups: this.acModelGroups,
-      basinModelGroups: this.basinModelGroups,
-      bedModelGroups: this.bedModelGroups,
-      chairModelGroups: this.chairModelGroups,
-      fanModelGroups: this.fanModelGroups,
-      lightSwitchMounts: this.lightSwitchMounts,
       treeModelMounts: this.treeModelMounts,
       snowGroup: this.snowGroup,
       snowCoverGroup: this.snowCoverGroup,

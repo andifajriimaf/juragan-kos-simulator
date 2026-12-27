@@ -24,7 +24,13 @@ function isStaticRoomPart(mesh: THREE.Mesh, root: THREE.Group): boolean {
   );
 }
 
-function batchStaticParts(root: THREE.Group, mode: 'room' | 'annex'): void {
+// Static, non-interactive children only. Source boxes may be shared with other rooms.
+export function batchStaticFurniture(root: THREE.Group): void {
+  root.traverse(obj => { if (obj instanceof THREE.Mesh) obj.castShadow = false; });
+  batchStaticParts(root, 'annex', false);
+}
+
+function batchStaticParts(root: THREE.Group, mode: 'room' | 'annex', disposeSources = true): void {
   root.updateMatrixWorld(true);
   const inverse = root.matrixWorld.clone().invert();
   const transform = new THREE.Matrix4();
@@ -58,7 +64,7 @@ function batchStaticParts(root: THREE.Group, mode: 'room' | 'annex'): void {
     batch.receiveShadow = first.receiveShadow;
     for (const mesh of meshes) {
       mesh.removeFromParent();
-      mesh.geometry.dispose();
+      if (disposeSources) mesh.geometry.dispose();
     }
     root.add(batch);
   }

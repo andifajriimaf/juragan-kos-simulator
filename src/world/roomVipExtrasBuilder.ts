@@ -1,3 +1,4 @@
+import { batchStaticFurniture } from './ownerHouseBatch';
 import * as THREE from 'three';
 import type { AABB } from './KosWorld';
 import { makeCanvasTexture } from './kosUtils';
@@ -38,10 +39,10 @@ export function buildRoomVipExtrasGroup(
 
   const brushedMap = getPropTexture('brushedSteel');
   const marbleMap = getPropTexture('marble');
-  const vipSlate = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.25, metalness: 0.45, map: brushedMap });
-  const vipGold = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.22, metalness: 0.88, map: brushedMap });
-  const vipMarble = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.18, metalness: 0.08, map: marbleMap });
-  const vipWalnut = host.mat(0xffffff, 0.52, makeWoodTexture('#6b3b18', '#42220d'));
+  const vipSlate = new THREE.MeshStandardMaterial({ color: 0x394a46, roughness: 0.25, metalness: 0.45, map: brushedMap });
+  const vipGold = new THREE.MeshStandardMaterial({ color: 0xd89c56, roughness: 0.22, metalness: 0.88, map: brushedMap });
+  const vipMarble = new THREE.MeshStandardMaterial({ color: 0xffefd9, roughness: 0.18, metalness: 0.08, map: marbleMap });
+  const vipWalnut = host.mat(0xffffff, 0.52, makeWoodTexture('#bc7849', '#955633'));
   const vipLedWarm = new THREE.MeshStandardMaterial({
     color: 0xfef3c7,
     emissive: 0xfbbf24,
@@ -87,6 +88,7 @@ export function buildRoomVipExtrasGroup(
   host.addBox(1.9, 0.38, 0.38, 0, 0.44, 0.18, vipMarble, tvGroup);
   host.addBox(1.92, 0.035, 0.4, 0, 0.64, 0.18, vipGold, tvGroup, false, false);
   host.addBox(1.82, 0.025, 0.025, 0, 0.44, 0.38, vipGold, tvGroup, false, false);
+  batchStaticFurniture(tvGroup);
   parent.add(tvGroup);
   if (addColliders) {
     host.colliders.push({
@@ -114,7 +116,7 @@ export function buildRoomVipExtrasGroup(
   tubShell.castShadow = true;
   tubShell.receiveShadow = true;
   tubGroup.add(tubShell);
-  const tubRim = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.045, 10, 24), vipMarble);
+  const tubRim = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.045, 5, 16), vipMarble);
   tubRim.rotation.x = Math.PI / 2;
   tubRim.scale.set(2.02, 0.96, 1);
   tubRim.position.set(0, 0.56, 0);
@@ -149,6 +151,7 @@ export function buildRoomVipExtrasGroup(
   const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.09, 10), vipLedWarm);
   candle.position.set(-0.22, 0.645, -0.16);
   tubGroup.add(candle);
+  batchStaticFurniture(tubGroup);
   parent.add(tubGroup);
   if (addColliders) {
     host.colliders.push({

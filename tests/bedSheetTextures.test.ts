@@ -20,14 +20,14 @@ test('motif sprei bergilir per kamar dan tidak kembar pada 3 kamar berurutan', (
   assert.equal(sheetPatternForRoom(-1), sheetPatternForRoom(2));
 });
 
-test('palet sprei mengikuti tema kos: biru standar, hijau jawa, pink mewah', () => {
+test('palet sprei mengikuti tema kos: sage standar, hijau jawa, pink mewah', () => {
   const klasik = sheetPaletteForTheme('klasik');
   const japandi = sheetPaletteForTheme('japandi');
   const sultan = sheetPaletteForTheme('sultan');
-  assert.equal(klasik.main, 0x0284c7);
+  assert.equal(klasik.main, 0xa8bc82);
   assert.equal(japandi.main, 0x2f855a);
   assert.equal(sultan.main, 0xf472b6);
-  // Tema tak dikenal jatuh ke biru standar, bukan kosong
+  // Tema tak dikenal jatuh ke sage standar, bukan kosong
   assert.equal(sheetPaletteForTheme('entah').main, klasik.main);
   // Tiap peran punya warna berbeda supaya lipatan & runner tetap kontras
   assert.notEqual(sheetRoleColor(klasik, 'main'), sheetRoleColor(klasik, 'accent'));
