@@ -7,6 +7,8 @@
 // Zero allocation di syncState() / syncWeather(), 0 shadow caster prop kecil, .dispose() lengkap.
 
 import * as THREE from 'three';
+import { Kit } from './gardenKit.ts';
+import { expansionRows, expansionFence, saleSignTrim } from './expansionGarden.ts';
 import type { AABB } from '../KosWorld';
 import type { LeftLotExpansionPlotId, LeftLotExpansionState } from '../../types';
 import { makeCanvasTexture, tagInteractable } from '../kosUtils.ts';
@@ -35,10 +37,6 @@ export const EXPANSION_PLOT_PLACEMENTS: readonly ExpansionLotPlacement[] = [
   { id: MAIN_EXPANSION_PLOT_ID, x: 0, z: 13.0, halfWidth: 11.2, halfDepth: 1.7 },
 ];
 
-const FENCE_STAKES_PER_ROW = 11;
-const CROPS_PER_ROW = 28;
-const CROP_START_X = -9.72;
-const CROP_SPACING_X = 0.72;
 const BED_ROW_MARGIN = 0.68;
 const BED_ROW_FALLBACK_SPACING = 1.02;
 const TRIGGER_FRONT_OVERHANG = 0.3;
@@ -62,20 +60,14 @@ export class LeftLotExpansionBuilder {
   public readonly interactables: THREE.Object3D[] = [];
 
   private readonly handles: PlotVisualHandle[] = [];
-  private readonly signTextures: THREE.CanvasTexture[] = [];
   private readonly foliageMats: THREE.MeshStandardMaterial[] = [];
 
   constructor() {
     this.group.name = 'left_lot_expansion_single_wide';
 
-    const woodMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.88 });
-    const soilMat = new THREE.MeshStandardMaterial({ color: 0x5c3d24, roughness: 0.95 });
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x2f8541, roughness: 0.85 });
+    const {beds,leaves,mat} = expansionRows();
+    const leafMat = new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.9});
     this.foliageMats.push(leafMat);
-
-    // Geometri bersama (ringan di HP Play Store / App Store)
-    const stakeGeo = new THREE.CylinderGeometry(0.05, 0.06, 0.72, 6);
-    const cropGeo = new THREE.ConeGeometry(0.2, 0.36, 6);
     const beaconGeo = new THREE.OctahedronGeometry(0.18, 0);
     const beaconMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
 
@@ -91,53 +83,14 @@ export class LeftLotExpansionBuilder {
 
       // --- A. Tampilan terkunci: pagar patok ringan + 1 papan "TANAH DIJUAL" lebar di tengah ---
       const lockedGroup = new THREE.Group();
-      const stakeInst = new THREE.InstancedMesh(
-        stakeGeo,
-        woodMat,
-        FENCE_STAKES_PER_ROW * 2 + 2
-      );
-      let stakeIdx = 0;
-      for (let i = 0; i < FENCE_STAKES_PER_ROW; i++) {
-        const sx = -hw + 0.1 + (i * (hw * 2 - 0.2)) / (FENCE_STAKES_PER_ROW - 1);
-        for (const sz of [-hd + 0.05, hd - 0.05]) {
-          scratch.position.set(sx, 0.36, sz);
-          scratch.rotation.set(0, 0, 0);
-          scratch.scale.set(1, 1, 1);
-          scratch.updateMatrix();
-          stakeInst.setMatrixAt(stakeIdx++, scratch.matrix);
-        }
-      }
-      // Patok tengah sisi barat & timur
-      for (const sx of [-hw + 0.05, hw - 0.05]) {
-        scratch.position.set(sx, 0.36, 0);
-        scratch.rotation.set(0, 0, 0);
-        scratch.scale.set(1, 1, 1);
-        scratch.updateMatrix();
-        stakeInst.setMatrixAt(stakeIdx++, scratch.matrix);
-      }
-      stakeInst.instanceMatrix.needsUpdate = true;
-      lockedGroup.add(stakeInst);
-
-      // Tali/palang tipis antar patok keliling lahan lebar
-      const railLen = hw * 2 - 0.2;
-      const railN = new THREE.Mesh(new THREE.BoxGeometry(railLen, 0.05, 0.05), woodMat);
-      railN.position.set(0, 0.56, -hd + 0.05);
-      const railS = new THREE.Mesh(new THREE.BoxGeometry(railLen, 0.05, 0.05), woodMat);
-      railS.position.set(0, 0.56, hd - 0.05);
-      const railW = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, hd * 2 - 0.1), woodMat);
-      railW.position.set(-hw + 0.05, 0.56, 0);
-      const railE = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, hd * 2 - 0.1), woodMat);
-      railE.position.set(hw - 0.05, 0.56, 0);
-      lockedGroup.add(railN, railS, railW, railE);
-
       // Papan kayu "TANAH DIJUAL" besar & kontras tinggi tepat di tepi jalan (langsung terlihat jelas)
       const signZ = -hd + 0.48;
       const signTex = makeCanvasTexture(384, 192, (ctx, w, h) => {
-        ctx.fillStyle = '#fffbeb';
+        ctx.fillStyle = '#fff1cc';
         ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = '#dc2626';
+        ctx.fillStyle = '#a4452b';
         ctx.fillRect(10, 10, w - 20, 62);
-        ctx.strokeStyle = '#92400e';
+        ctx.strokeStyle = '#a66a37';
         ctx.lineWidth = 10;
         ctx.strokeRect(5, 5, w - 10, h - 10);
         ctx.fillStyle = '#ffffff';
@@ -160,24 +113,20 @@ export class LeftLotExpansionBuilder {
           ctx.fillText('Segera Hadir', w / 2, 158);
         }
       });
-      this.signTextures.push(signTex);
-      const signPostL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.85, 0.12), woodMat);
-      signPostL.position.set(-0.75, 0.92, signZ + 0.06);
-      const signPostR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.85, 0.12), woodMat);
-      signPostR.position.set(0.75, 0.92, signZ + 0.06);
+      const sale = new Kit(lockedGroup,mat);
+      expansionFence(sale,hw,-hd+.1,hd-.1,true);
+      saleSignTrim(sale,signZ);
+      sale.finish();
       const signBoard = new THREE.Mesh(
         new THREE.BoxGeometry(2.2, 1.1, 0.09),
-        new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.72 })
+        new THREE.MeshStandardMaterial({ map: signTex, emissiveMap: signTex, emissive: 0x777777, roughness: 0.72 })
       );
       signBoard.position.set(0, 1.65, signZ);
-      lockedGroup.add(signPostL, signPostR, signBoard);
+      lockedGroup.add(signBoard);
       plotRoot.add(lockedGroup);
 
       // --- B. Tampilan sesudah dibeli: Full Lahan Tanah berjenjang (makin luas ke belakang) ---
       const frontZ = -hd;
-      const bedLen = hw * 2 - 0.7;
-      const bedFrameGeo = new THREE.BoxGeometry(bedLen, 0.16, 0.84);
-      const bedSoilGeo = new THREE.BoxGeometry(bedLen - 0.2, 0.08, 0.72);
       const unlockedLevelGroups: THREE.Group[] = [];
       for (let lv = 1; lv <= EXPANSION_LAND_MAX_LEVEL; lv++) {
         const levelSpec = getExpansionLandLevelSpec(lv);
@@ -186,47 +135,23 @@ export class LeftLotExpansionBuilder {
         const levelGroup = new THREE.Group();
         levelGroup.visible = false;
 
-        const soilPad = new THREE.Mesh(
-          new THREE.BoxGeometry(hw * 2 - 0.2, 0.08, depth - 0.1),
-          soilMat
-        );
-        soilPad.position.set(0, 0.04, frontZ + depth / 2);
-        levelGroup.add(soilPad);
-
-        const rowSpacing =
-          rows > 1 ? (depth - BED_ROW_MARGIN * 2) / (rows - 1) : BED_ROW_FALLBACK_SPACING;
-        const frames = new THREE.InstancedMesh(bedFrameGeo, woodMat, rows);
-        const soils = new THREE.InstancedMesh(bedSoilGeo, soilMat, rows);
-        for (let r = 0; r < rows; r++) {
-          const bz = frontZ + BED_ROW_MARGIN + r * rowSpacing;
-          scratch.position.set(0, 0.12, bz);
-          scratch.rotation.set(0, 0, 0);
-          scratch.scale.set(1, 1, 1);
+        const field = new Kit(levelGroup,mat);
+        field.box(0xba8959,0,.04,frontZ+depth/2,hw*2-.2,.08,depth-.1);
+        expansionFence(field,hw,frontZ+.1,frontZ+depth-.1,false);
+        field.finish();
+        const rowSpacing = rows > 1 ? (depth - BED_ROW_MARGIN * 2) / (rows - 1) : BED_ROW_FALLBACK_SPACING;
+        const frames = new THREE.InstancedMesh(beds,mat,rows);
+        const crops = new THREE.InstancedMesh(leaves,leafMat,rows);
+        for (let r=0;r<rows;r++) {
+          scratch.position.set(0,0,frontZ+BED_ROW_MARGIN+r*rowSpacing);
+          scratch.rotation.y = r%2 ? Math.PI : 0;
           scratch.updateMatrix();
-          frames.setMatrixAt(r, scratch.matrix);
-          scratch.position.set(0, 0.21, bz);
-          scratch.updateMatrix();
-          soils.setMatrixAt(r, scratch.matrix);
+          frames.setMatrixAt(r,scratch.matrix);
+          crops.setMatrixAt(r,scratch.matrix);
+          crops.setColorAt(r,new THREE.Color([0xf4ffdf,0xe4fbed,0xffefc5][r%3]));
         }
-        frames.instanceMatrix.needsUpdate = true;
-        soils.instanceMatrix.needsUpdate = true;
-        levelGroup.add(frames, soils);
-
-        const crops = new THREE.InstancedMesh(cropGeo, leafMat, CROPS_PER_ROW * rows);
-        let idx = 0;
-        for (let row = 0; row < rows; row++) {
-          const bz = frontZ + BED_ROW_MARGIN + row * rowSpacing;
-          for (let c = 0; c < CROPS_PER_ROW; c++) {
-            scratch.position.set(CROP_START_X + c * CROP_SPACING_X, 0.41, bz);
-            scratch.rotation.set(0, c * 0.55, 0);
-            scratch.scale.set(1.05, 1.1, 1.05);
-            scratch.updateMatrix();
-            crops.setMatrixAt(idx++, scratch.matrix);
-          }
-        }
-        crops.instanceMatrix.needsUpdate = true;
-        levelGroup.add(crops);
-
+        frames.receiveShadow=true;
+        levelGroup.add(frames,crops);
         plotRoot.add(levelGroup);
         unlockedLevelGroups.push(levelGroup);
       }
@@ -318,14 +243,12 @@ export class LeftLotExpansionBuilder {
     const isSnow = weather === 'snow';
     const isRain = weather === 'rain';
     for (let i = 0; i < this.foliageMats.length; i++) {
-      this.foliageMats[i].color.setHex(isSnow ? 0x8bb0a6 : isRain ? 0x267336 : 0x358c44);
+      this.foliageMats[i].color.setHex(isSnow ? 0xb6d5e6 : isRain ? 0xabc6b9 : 0xffffff);
     }
   }
 
   public dispose(): void {
+    this.group.traverse(o => { if (o instanceof THREE.InstancedMesh) o.dispose(); });
     disposeObject3D(this.group);
-    for (let i = 0; i < this.signTextures.length; i++) {
-      this.signTextures[i].dispose();
-    }
   }
 }
