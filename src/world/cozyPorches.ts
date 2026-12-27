@@ -1,3 +1,4 @@
+import { buildDistantCozyTrees } from './distantCozyTrees.ts';
 import * as THREE from 'three';
 
 export type HomeStyle = 'peach' | 'juragan' | 'sage';
@@ -214,31 +215,11 @@ export function buildNeighborPorch(g: THREE.Group, w: number, f: number, style: 
 }
 // Latar dekoratif di belakang rumah, tanpa collider atau update per frame.
 export function buildNeighborGrove(scene: THREE.Scene, houseZ: number) {
-  const t = new TrimBatch();
+  const spots: [number, number, number][] = [];
   for (let i = 0; i < 21; i++) {
-    // Mundurkan pepohonan di tepi agar tidak memasuki dua kavling ekspansi.
-    const x = -26 + i * 2.62,
-      z = houseZ + 9.65 + Math.sin(i * 2.7) * 2.6 + (Math.abs(x) > 14 ? 5 : 0),
-      s = 1.04 + 0.39 * (1 + Math.sin(i * 5.2));
-    t.add(0x795539, x, 1.42 * s, z, 0.36 * s, 2.84 * s, 0.36 * s);
-    for (let k = 0; k < 9; k++) {
-      const a = k * 2.4,
-        r = k > 5 ? 0.55 : 1;
-      t.add(
-        [0x285d4b, 0x35765a, 0x528c52, 0x77a850][Math.floor(k / 2.5)],
-        x + s * r * Math.cos(a),
-        (2.12 + 0.197 * k) * s,
-        z + s * r * Math.sin(a),
-        1.24 * s,
-        1.08 * s,
-        1.22 * s,
-        Math.sin(i + k),
-        1,
-        a,
-      );
-    }
-    for (let k = 0; k < 3; k++)
-      t.add(k === 2 ? 0x679b54 : 0x347454, x + k * 0.9, 0.85 + k * 0.16, z - 2, 1.6, 1.25, 1.8, 0.3 * k, 1);
+    const x = -26 + i * 2.62;
+    const z = houseZ + 9.65 + Math.sin(i * 2.7) * 2.6 + (Math.abs(x) > 14 ? 5 : 0);
+    spots.push([x, z, 1.04 + 0.39 * (1 + Math.sin(i * 5.2))]);
   }
-  t.finish(scene);
+  buildDistantCozyTrees(scene, spots, true);
 }

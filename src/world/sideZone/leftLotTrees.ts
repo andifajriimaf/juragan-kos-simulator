@@ -1,7 +1,5 @@
-// Pohon Lahan Kiri (Kebun & Danau): pohon biasa & cemara di tepi danau memakai model
-// nature-pack yang sama persis dengan pohon kosan (CommonTree_1/2/3 & Pine_2) sehingga
-// bentuk, warna musim, & teksturnya identik. Warna daun & cemara hijau abadi diterapkan
-// lewat applySeason() tanpa alokasi saat hari, cuaca, atau opsi efek cuaca tidak berubah.
+// Satu kit Cozy V3 untuk lahan kiri dan kos. Tint mengikuti musim tanpa mengubah zona lain.
+import { selectCozyLeaves } from '../cozyTrees';
 
 import * as THREE from 'three';
 import type { AABB } from '../KosWorld';
@@ -150,6 +148,7 @@ export class LeftLotTrees {
   private applyLook(look: LeftLotTreeSeasonLook, showSnow: boolean): void {
     for (let i = 0; i < this.leafMats.length; i++) {
       const mat = this.leafMats[i];
+      if (selectCozyLeaves(mat, look.seasonId, this.lastWeather === 'rain')) continue;
       mat.color.setHex(look.leafColorHex);
       mat.emissive.setHex(look.leafEmissiveHex);
       mat.emissiveIntensity = look.leafEmissiveIntensity;

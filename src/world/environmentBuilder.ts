@@ -1,3 +1,4 @@
+import { buildDistantCozyTrees } from './distantCozyTrees.ts';
 import { SIDEWALK_WIDTH, NEAR_CURB_Z, ROAD_CENTER_Z, FAR_CURB_Z, NEAR_WALK_Z, FAR_WALK_Z, southZ } from '../game/core/streetLayout.ts';
 import * as THREE from 'three';
 import { buildNeighborGrove, buildNeighborPorch, buildNeighborRoof, type HomeStyle } from './cozyPorches';
@@ -117,8 +118,6 @@ function buildGrassAndDistant(host: EnvironmentBuilderHost, neighborSnowCaps: TH
   host.groundPlane = grass;
 
   // Distant silhouette trees & neighbor rooftops behind & beside the kos so the horizon feels lush & expansive!
-  const distTrunkMat = host.mat(0x5c3a21, 0.92);
-  const distLeafMats = [host.mat(0x2d6a4f, 0.88), host.mat(0x1b4332, 0.9), host.mat(0x40916c, 0.86)];
   const distWallMats = [
     host.mat(0xefe2d2, 0.9),
     host.mat(0xe2ede6, 0.9),
@@ -133,53 +132,7 @@ function buildGrassAndDistant(host: EnvironmentBuilderHost, neighborSnowCaps: TH
     [16, -30, 1.15], [26, -28, 1.05], [36, -25, 1.1], [44, -22, 1.05],
     [-40, -10, 1.1], [-38, 2, 1.0], [44, -8, 1.1], [46, 4, 1.0],
   ];
-  const crownOffsets: readonly [number, number, number, number, number, number][] = [
-    [0, 2.75, 0, 1.35, 1.0, 1.3],
-    [-0.75, 2.45, 0.35, 0.92, 0.78, 0.9],
-    [0.72, 2.52, -0.3, 0.95, 0.8, 0.92],
-    [0.12, 3.35, 0.1, 0.85, 0.72, 0.85],
-  ];
-  const instDummy = new THREE.Object3D();
-  const distTrunkInst = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.16, 0.24, 2.4, 7),
-    distTrunkMat,
-    distantTrees.length
-  );
-  distTrunkInst.name = 'distant-tree-trunks-instanced';
-  distTrunkInst.userData.noOcclusion = true;
-  const distCrownGeo = new THREE.SphereGeometry(1, 10, 8);
-  const crownCounts = [0, 0, 0];
-  for (let ti = 0; ti < distantTrees.length; ti++) {
-    crownCounts[ti % distLeafMats.length] += crownOffsets.length;
-  }
-  const distCrownInsts = distLeafMats.map((leafMat, mi) => {
-    const inst = new THREE.InstancedMesh(distCrownGeo, leafMat, crownCounts[mi]);
-    inst.name = `distant-tree-crowns-instanced-${mi}`;
-    inst.userData.noOcclusion = true;
-    return inst;
-  });
-  const crownWriteIdx = [0, 0, 0];
-  distantTrees.forEach(([tx, tz, sc], ti) => {
-    instDummy.position.set(tx, 1.2 * sc, tz);
-    instDummy.rotation.set(0, 0, 0);
-    instDummy.scale.set(sc, sc, sc);
-    instDummy.updateMatrix();
-    distTrunkInst.setMatrixAt(ti, instDummy.matrix);
-    const matIdx = ti % distLeafMats.length;
-    const crownInst = distCrownInsts[matIdx];
-    for (const [ox, oy, oz, rx, ry, rz] of crownOffsets) {
-      instDummy.position.set(tx + ox * sc, oy * sc, tz + oz * sc);
-      instDummy.scale.set(rx * sc, ry * sc, rz * sc);
-      instDummy.updateMatrix();
-      crownInst.setMatrixAt(crownWriteIdx[matIdx]++, instDummy.matrix);
-    }
-  });
-  distTrunkInst.instanceMatrix.needsUpdate = true;
-  host.scene.add(distTrunkInst);
-  for (const crownInst of distCrownInsts) {
-    crownInst.instanceMatrix.needsUpdate = true;
-    host.scene.add(crownInst);
-  }
+  buildDistantCozyTrees(host.scene, distantTrees);
   const distantHouses: [number, number, number, number][] = [
     [-28, -22, 6.2, 4.4], [-14, -24, 7.0, 4.8], [6, -25, 6.8, 4.6], [26, -23, 6.4, 4.5],
     [-34, -14, 5.8, 4.2], [43.5, -14, 6.2, 4.4],

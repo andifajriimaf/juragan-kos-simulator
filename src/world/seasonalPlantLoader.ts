@@ -1,4 +1,5 @@
 ﻿import * as THREE from 'three';
+import { loadKosTreeTemplates } from './naturePackTrees';
 import { createGltfLoader } from './gltfLoader';
 import { applyGltfTextureBudget, externalGltfTextureSources } from './gltfTextureBudget';
 import { addPropContactShadow } from './buildingContactShadows';
@@ -15,6 +16,7 @@ export interface NaturePlantMount {
 
 export interface SpawnNaturePlantOptions {
   readonly scale?: number;
+  readonly winter?: boolean;
   readonly position?: { x: number; y: number; z: number };
   readonly rotationY?: number;
   readonly castShadow?: boolean;
@@ -70,6 +72,26 @@ function markTemplateResourcesShared(root: THREE.Object3D): void {
 async function loadTemplate(id: string, loader: ReturnType<typeof createGltfLoader>): Promise<THREE.Group> {
   const cached = templateCache.get(id);
   if (cached) return cached;
+  // Pohon dekorasi kecil memakai kit yang sama. Pohon kering hanya butuh batang dan salju.
+  if (id.startsWith('Pine_') || id.startsWith('DeadTree_')) {
+    const kit = await loadKosTreeTemplates(loader);
+    const dry = id.startsWith('DeadTree_');
+    const source = dry ? kit.common[0] : kit.pine;
+    const tree = new THREE.Group();
+    source?.traverse((part) => {
+      if (!(part instanceof THREE.Mesh) || !(part.material instanceof THREE.MeshStandardMaterial)) return;
+      const name = part.material.name;
+      if (dry ? name !== 'cozy_bark' && name !== 'cozy_snow_cap' : !name.startsWith('fir_')) return;
+      const mesh = part.clone();
+      mesh.material = part.material.clone();
+      tree.add(mesh);
+    });
+    if (tree.children.length > 0) {
+      markTemplateResourcesShared(tree);
+      templateCache.set(id, Promise.resolve(tree));
+      return tree;
+    }
+  }
   const p = loader.loadAsync(naturePackUrl(id)).then((gltf) => {
     applyGltfTextureBudget(gltf.scene, undefined, externalGltfTextureSources(gltf, naturePackUrl(id)));
     markTemplateResourcesShared(gltf.scene);
@@ -109,6 +131,11 @@ export async function spawnNaturePlant(
   if (typeof opts.rotationY === 'number') clone.rotation.y = opts.rotationY;
   prepareClone(clone, entry, opts.castShadow ?? true, opts.receiveShadow ?? true);
 
+  if (opts.winter && entry.category === 'tree') {
+    clone.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && obj.material.name?.includes('snow_cap')) obj.visible = true;
+    });
+  }
   if (opts.contactShadow) {
     const r = typeof opts.contactShadow === 'number' ? opts.contactShadow : 0.55 * scale;
     addPropContactShadow(clone, 0, 0, r);

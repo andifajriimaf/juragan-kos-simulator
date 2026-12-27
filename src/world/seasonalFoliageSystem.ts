@@ -1,3 +1,5 @@
+import { DistantCrowns } from './distantCozyTrees.ts';
+import { selectCozyLeaves } from './cozyTrees.ts';
 import * as THREE from 'three';
 import {
   getSeasonForDay,
@@ -14,6 +16,7 @@ export interface TreeMountRef {
 
 interface CachedFoliageEntry {
   readonly mesh: THREE.Mesh;
+  readonly material: THREE.MeshStandardMaterial;
   readonly baseX: number;
   readonly baseZ: number;
   readonly phase: number;
@@ -33,8 +36,13 @@ export class SeasonalFoliageSystem {
   private cachedBaseSeason: ReturnType<typeof getSeasonForDay> | null = null;
   private cachedWinterSeason: ReturnType<typeof getSeasonMeta> | null = null;
 
-  public init(_scene: THREE.Scene): void {
-    // Seasonal falling petals/leaves disabled; only rain and snow fall.
+  private readonly distant: DistantCrowns[] = [];
+
+  public init(scene: THREE.Scene): void {
+    this.distant.length = 0;
+    for (const child of scene.children) {
+      if (child instanceof DistantCrowns) this.distant.push(child);
+    }
   }
 
   private rebuildFoliageCache(treeMounts: readonly TreeMountRef[]): void {
@@ -49,6 +57,7 @@ export class SeasonalFoliageSystem {
         if (name.includes('bark') || name.includes('trunk') || name.includes('pot') || name.includes('soil') || name.includes('rock') || name.includes('stone') || name.includes('path') || name.includes('mushroom') || name.includes('pebble')) return;
         this.foliageEntries.push({
           mesh: obj,
+          material: mat,
           baseX: obj.position.x,
           baseZ: obj.position.z,
           phase: i * 1.37 + meshIdx * 0.85,
@@ -84,6 +93,9 @@ export class SeasonalFoliageSystem {
 
     // 1. Rebuild foliage mesh cache & apply tint only when season/weather or loaded trees change
     const tintChanged = meta.id !== this.lastTintSeason || isRain !== this.lastTintRain;
+    if (tintChanged) {
+      for (let i = 0; i < this.distant.length; i++) this.distant[i].setSeason(meta.id, isRain);
+    }
     this.treeCountCheckCooldown -= _dt;
     let loadedChildren = this.lastTreeChildCount;
     if (tintChanged || this.treeCountCheckCooldown <= 0 || this.lastTreeChildCount < 0) {
@@ -105,6 +117,7 @@ export class SeasonalFoliageSystem {
         const mesh = this.foliageEntries[i].mesh;
         const mat = mesh.material;
         if (mat instanceof THREE.MeshStandardMaterial) {
+          if (selectCozyLeaves(mat, meta.id, isRain)) continue;
           const matName = (mat.name || '').toLowerCase();
           if (matName.includes('snow_cap')) {
             // Year-round pine trees: show snow cap layer ONLY in winter/snow
@@ -144,6 +157,7 @@ export class SeasonalFoliageSystem {
     const gustShift = isRain ? 0.025 : 0;
     for (let i = 0; i < this.foliageEntries.length; i++) {
       const entry = this.foliageEntries[i];
+      if (!entry.mesh.visible || !entry.material.visible) continue;
       const wave = Math.sin(elapsed * freq + entry.phase);
       const wave2 = Math.cos(elapsed * (freq * 0.77) + entry.phase * 0.8);
       // Satu sinkronisasi quaternion untuk kedua sumbu angin.
@@ -155,6 +169,7 @@ export class SeasonalFoliageSystem {
   }
 
   public dispose(): void {
+    this.distant.length = 0;
     this.foliageEntries.length = 0;
   }
 }

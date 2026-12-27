@@ -72,12 +72,11 @@ export function loadRealisticPropsWorld(host: RealisticPropsHost): void {
   host.snowCoverGroup.visible = false;
   host.scene.add(host.snowCoverGroup);
 
-  const firstDelay = host.isMobileGpu ? 80 : 20;
+  // Muat langsung agar layar judul tidak menggambar puluhan mesh sementara per pohon.
+  void loadOakTreeProp(host, loader).catch((err) => console.warn('Pohon kos gagal dimuat', err));
   const furnitureDelay = host.isMobileGpu ? 140 : 60;
   const secondaryDelay = host.isMobileGpu ? 320 : 120;
   const tasks: { run: () => Promise<void>; delayMs?: number }[] = [
-    // Prioritas 1: eksterior yang langsung terlihat saat pemain mulai
-    { run: () => loadOakTreeProp(host, loader), delayMs: firstDelay },
     // Prioritas 2: furnitur kamar (diantrekan 1 per jeda frame; di HP jaraknya lebih renggang
     // supaya clone + upload tekstur GLB tidak menumpuk di frame berurutan)
     { run: () => loadBedProp(host, loader), delayMs: furnitureDelay },
@@ -170,9 +169,8 @@ async function loadEamesChairProp(host: RealisticPropsHost, loader: ReturnType<t
 }
 
 async function loadOakTreeProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): Promise<void> {
-  // 4. Pohon biasa (Quaternius nature-pack CommonTree) dipasang di mount pohon kos & jalan.
-  // Template dimuat sekali (dibagi dengan Pasar & Kebun/Danau) supaya tekstur 2048px tidak
-  // di-upload ulang per varian.
+  // Hanya mount permanen. Tanaman musiman dapat masuk saat model masih diunduh.
+  const mounts = host.treeModelMounts.slice();
   const templates = await loadKosTreeTemplates(loader);
   const variantTemplates = new Map<string, THREE.Group>();
   for (let i = 0; i < COMMON_TREE_MODEL_URLS.length; i++) {
@@ -181,7 +179,7 @@ async function loadOakTreeProp(host: RealisticPropsHost, loader: ReturnType<type
   }
   if (variantTemplates.size === 0) return;
 
-  host.treeModelMounts.forEach((mount, mountIdx) => {
+  mounts.forEach((mount, mountIdx) => {
     const url = COMMON_TREE_MODEL_URLS[mountIdx % COMMON_TREE_MODEL_URLS.length];
     const normalizedTpl = variantTemplates.get(url);
     if (!normalizedTpl) return;
@@ -194,6 +192,7 @@ async function loadOakTreeProp(host: RealisticPropsHost, loader: ReturnType<type
       if (c instanceof THREE.Mesh) {
         c.castShadow = true;
         c.receiveShadow = true;
+        if (c.material instanceof THREE.MeshStandardMaterial) c.material = c.material.clone();
       }
     });
     cacheVegetationTransforms(clone, true);
