@@ -9,10 +9,12 @@ import { attachContactShadow } from '../characters/contactShadow';
 import type { AnimatedFbxCharacter } from '../characters/types';
 
 const ASSET_ROOT = './models/market-v4/';
+const COZY_VISITORS_BATCH_7 = new Set(['rina', 'dedi', 'yati', 'ahong']);
 
 /** URL GLB satu NPC Pasar V4 (dipakai model dunia & potret dialognya). */
 export function marketV4NpcUrl(asset: string): string {
-  return `${ASSET_ROOT}${asset}.glb`;
+  const url = `${ASSET_ROOT}${asset}.glb`;
+  return COZY_VISITORS_BATCH_7.has(asset) ? `${url}?v=cozy-pengunjung-7` : url;
 }
 
 const SHOP_IDS: readonly MarketShopId[] = [

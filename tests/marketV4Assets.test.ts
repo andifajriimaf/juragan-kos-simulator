@@ -6,7 +6,8 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import * as THREE from 'three';
 
 const root = 'public/models/market-v4/';
-const npcs = ['tarmi', 'ujang', 'harun', 'darma', 'lilis', 'wati', 'sinta', 'rina', 'dedi', 'yati', 'ahong'];
+const sellers = ['tarmi', 'ujang', 'harun', 'darma', 'lilis', 'wati', 'sinta'];
+const visitors = ['rina', 'dedi', 'yati', 'ahong'];
 const shops = [
   ['seed', -15.6, 0.8], ['fishing', -5.2, 0.8],
   ['furniture', 5.2, 0.8], ['electronics', 15.6, 0.8],
@@ -57,10 +58,11 @@ test('V4 shop GLB decodes in actual Three.js loader and aligns with existing map
 test('11 V4 NPCs have one material each, V4 rig, Idle/Walk and compressed buffers decode', async () => {
   await MeshoptDecoder.ready;
   let totalBytes = 0, totalTriangles = 0;
-  for (const name of npcs) {
+  for (const name of [...sellers, ...visitors]) {
     const { json, binary, bytes } = readGlb(name);
     totalBytes += bytes.length;
-    assert.deepEqual(json.animations?.map(a => a.name).sort(), ['Idle', 'Walk']);
+    const expectedClips = visitors.includes(name) ? ['Idle', 'Walk', 'Wave'] : ['Idle', 'Walk'];
+    assert.deepEqual(json.animations?.map(a => a.name).sort(), expectedClips, name);
     assert.equal(json.meshes.length, 1);
     assert.equal(json.meshes[0].primitives.length, 1);
     assert.equal(json.materials.length, 1);
@@ -80,6 +82,6 @@ test('11 V4 NPCs have one material each, V4 rig, Idle/Walk and compressed buffer
     }
     assert.ok(bytes.length < 400_000);
   }
-  assert.equal(totalTriangles, 171_520);
+  assert.equal(totalTriangles, 200_144);
   assert.ok(totalBytes < 3_300_000, 'NPC download budget');
 });
