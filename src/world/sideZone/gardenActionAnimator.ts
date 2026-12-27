@@ -1,3 +1,7 @@
+import { ownerPose, type GardenPose } from '../characters/gardenPose.ts';
+import { gardenTools, produceGeometry } from './gardenTools.ts';
+import { GardenParticles } from './gardenParticles.ts';
+import type { GardenCropId } from '../../types.ts';
 // Animator 3D Kebun Lahan Kiri (Tanam Bibit, Siram Gembor Air, & Panen Melompat):
 // - Semua mesh, partikel tanah/benih, gembor air, tetesan air, hasil panen & sparkle
 //   di-preallocate di constructor (ZERO allocation di update(dt)).
@@ -36,12 +40,27 @@ export class GardenActionAnimator {
   private readonly pouchGroup = new THREE.Group();
   private readonly hoeGroup = new THREE.Group();
   private readonly canGroup = new THREE.Group();
-  private readonly dirtMeshes: THREE.Mesh[] = [];
-  private readonly waterDrops: THREE.Mesh[] = [];
-  private readonly waterRipples: THREE.Mesh[] = [];
-  private readonly harvestItems: THREE.Mesh[] = [];
-  private readonly harvestItemMat: THREE.MeshStandardMaterial;
-  private readonly sparkles: THREE.Mesh[] = [];
+  private readonly dirtMeshes: THREE.Object3D[];
+  private readonly waterDrops: THREE.Object3D[];
+  private readonly waterRipples: THREE.Object3D[];
+  private readonly harvestItems: THREE.Object3D[];
+  private readonly sparkles: THREE.Object3D[];
+  private readonly soil: GardenParticles;
+  private readonly produce: GardenParticles;
+  private readonly effects: GardenParticles[];
+  private readonly shapes = new Map<GardenCropId, THREE.BufferGeometry>();
+  private readonly harvestItemMat = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.63});
+
+  private grip: GardenPose | null = null;
+  private readonly offset = new THREE.Vector3();
+  private readonly axis = new THREE.Vector3();
+  private readonly yAxis = new THREE.Vector3(0,1,0);
+  private readonly align = new THREE.Quaternion();
+
+  private hold(tool: THREE.Group, y: number, z: number) {
+    if (!this.grip) return;
+    tool.position.copy(this.grip.right).sub(this.offset.set(0,y,z).applyQuaternion(tool.quaternion));
+  }
 
   private hadActiveLastFrame = false;
   private lastPlotIndex = -1;
@@ -49,97 +68,34 @@ export class GardenActionAnimator {
 
   constructor() {
     this.group.name = 'left_lot_garden_action_animator';
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(.032,.04,1.05,7),new THREE.MeshStandardMaterial({color:0xb78852,roughness:.92}));
-    handle.position.y=.18;
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(.26,.075,.23),new THREE.MeshStandardMaterial({color:0x657368,roughness:.7}));
-    blade.position.set(0,-.36,.095);
-    this.hoeGroup.add(handle,blade);this.hoeGroup.visible=false;this.group.add(this.hoeGroup);
+    gardenTools(this.hoeGroup,this.pouchGroup,this.canGroup);
+    this.group.add(this.hoeGroup,this.pouchGroup,this.canGroup);
+    this.soil = new GardenParticles(this.group,DIRT_PARTICLE_COUNT,new THREE.IcosahedronGeometry(.038),
+      new THREE.MeshStandardMaterial({roughness:.93}));
+    const drops = new GardenParticles(this.group,WATER_DROP_COUNT,new THREE.SphereGeometry(.023,6,4),
+      new THREE.MeshBasicMaterial({color:0x97e2ff,transparent:true,opacity:.85,depthWrite:false}));
+    const rings = new GardenParticles(this.group,WATER_RIPPLE_COUNT,new THREE.RingGeometry(.085,.105,12),
+      new THREE.MeshBasicMaterial({color:0xbae6fd,transparent:true,opacity:.65,depthWrite:false}));
+    const stars = new GardenParticles(this.group,SPARKLE_COUNT,new THREE.OctahedronGeometry(.066),
+      new THREE.MeshBasicMaterial({color:0xffe27a}));
+    this.produce = new GardenParticles(this.group,HARVEST_ITEM_COUNT,this.shape('sawi'),this.harvestItemMat);
+    this.effects=[this.soil,drops,rings,this.produce,stars];
+    this.dirtMeshes=this.soil.parts;
+    this.waterDrops=drops.parts;
+    this.waterRipples=rings.parts;
+    this.harvestItems=this.produce.parts;
+    this.sparkles=stars.parts;
+    for(const ring of this.waterRipples) ring.rotation.x=-Math.PI/2;
+    this.hideAllProps();
+  }
 
-    // 1. Kantong bibit 3D (muncul saat animasi Tanam)
-    const pouchMat = new THREE.MeshStandardMaterial({ color: 0xc29563, roughness: 0.9 });
-    const pouchTagMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.75 });
-    const pouchBody = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 0.12), pouchMat);
-    const pouchTop = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.13), pouchTagMat);
-    pouchTop.position.y = 0.14;
-    this.pouchGroup.add(pouchBody, pouchTop);
-    this.pouchGroup.visible = false;
-    this.group.add(this.pouchGroup);
-
-    // 2. Gembor air (watering can) 3D (muncul saat animasi Siram)
-    const canMat = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.42, metalness: 0.15 });
-    const nozzleMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.45, metalness: 0.25 });
-    const canBody = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.3, 10), canMat);
-    const canSpout = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.055, 0.36, 7), canMat);
-    canSpout.position.set(0, 0.05, 0.26);
-    canSpout.rotation.x = Math.PI * 0.34;
-    const canRose = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.04, 0.06, 8), nozzleMat);
-    canRose.position.set(0, 0.15, 0.43);
-    canRose.rotation.x = Math.PI * 0.34;
-    const canHandle = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.022, 6, 12, Math.PI), canMat);
-    canHandle.position.set(0, 0.12, -0.04);
-    canHandle.rotation.y = Math.PI / 2;
-    this.canGroup.add(canBody, canSpout, canRose, canHandle);
-    this.canGroup.visible = false;
-    this.group.add(this.canGroup);
-
-    // 3. Pool partikel serpihan tanah & benih (Tanam)
-    const dirtGeo = new THREE.DodecahedronGeometry(0.048, 0);
-    const dirtMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.95 });
-    const seedMat = new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.65 });
-    for (let i = 0; i < DIRT_PARTICLE_COUNT; i++) {
-      const m = new THREE.Mesh(dirtGeo, i % 3 === 0 ? seedMat : dirtMat);
-      m.visible = false;
-      this.group.add(m);
-      this.dirtMeshes.push(m);
+  private shape(crop: GardenCropId): THREE.BufferGeometry {
+    let geo=this.shapes.get(crop);
+    if(!geo) {
+      geo=produceGeometry(crop,this.harvestItemMat);
+      this.shapes.set(crop,geo);
     }
-
-    // 4. Pool pancuran tetesan air & percikan permukaan tanah (Siram)
-    const dropGeo = new THREE.SphereGeometry(0.036, 6, 6);
-    const dropMat = new THREE.MeshBasicMaterial({
-      color: 0x7dd3fc,
-      transparent: true,
-      opacity: 0.85,
-    });
-    for (let i = 0; i < WATER_DROP_COUNT; i++) {
-      const d = new THREE.Mesh(dropGeo, dropMat);
-      d.visible = false;
-      this.group.add(d);
-      this.waterDrops.push(d);
-    }
-
-    const rippleGeo = new THREE.RingGeometry(0.06, 0.12, 12);
-    const rippleMat = new THREE.MeshBasicMaterial({
-      color: 0xbae6fd,
-      transparent: true,
-      opacity: 0.65,
-      side: THREE.DoubleSide,
-    });
-    for (let i = 0; i < WATER_RIPPLE_COUNT; i++) {
-      const r = new THREE.Mesh(rippleGeo, rippleMat);
-      r.rotation.x = -Math.PI / 2;
-      r.visible = false;
-      this.group.add(r);
-      this.waterRipples.push(r);
-    }
-
-    // 5. Pool hasil panen melompat & kilau sparkle (Panen)
-    const produceGeo = new THREE.SphereGeometry(0.11, 8, 6);
-    this.harvestItemMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.45 });
-    for (let i = 0; i < HARVEST_ITEM_COUNT; i++) {
-      const item = new THREE.Mesh(produceGeo, this.harvestItemMat);
-      item.visible = false;
-      this.group.add(item);
-      this.harvestItems.push(item);
-    }
-
-    const sparkleGeo = new THREE.OctahedronGeometry(0.055, 0);
-    const sparkleMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-    for (let i = 0; i < SPARKLE_COUNT; i++) {
-      const sp = new THREE.Mesh(sparkleGeo, sparkleMat);
-      sp.visible = false;
-      this.group.add(sp);
-      this.sparkles.push(sp);
-    }
+    return geo;
   }
 
   public trigger(
@@ -148,12 +104,20 @@ export class GardenActionAnimator {
     targetZ: number,
     plotIndex: number,
     colorHex = 0x4ade80,
-    playerRoot?: THREE.Object3D | null
+    playerRoot?: THREE.Object3D | null,
+    crop?: GardenCropId
   ): void {
     const px = playerRoot ? playerRoot.position.x : targetX;
     const pz = playerRoot ? playerRoot.position.z : targetZ + 1.4;
     startGardenAnim(this.state, kind, targetX, targetZ, plotIndex, colorHex, px, pz);
-    this.harvestItemMat.color.setHex(colorHex);
+    if(kind==='harvest') this.produce.batch.geometry=this.shape(crop ?? 'sawi');
+    if(kind==='plant' || kind==='hoe'){
+      const tint=new THREE.Color();
+      for(let i=0;i<DIRT_PARTICLE_COUNT;i++){
+        this.soil.batch.setColorAt(i,tint.setHex(kind==='plant' && i%3===0 ? 0xfdd273 : i%2 ? 0x965733 : 0x734325));
+      }
+      if(this.soil.batch.instanceColor) this.soil.batch.instanceColor.needsUpdate=true;
+    }
     this.lastPlotIndex = plotIndex;
     this.lastKind = kind;
     this.hadActiveLastFrame = true;
@@ -186,6 +150,16 @@ export class GardenActionAnimator {
     callbacks?: GardenAnimTargetCallbacks,
     baseGroundY = 0
   ): void {
+    if(!this.state.active && !this.hadActiveLastFrame) return;
+    this.animate(dt,playerRoot,callbacks,baseGroundY);
+    if (!this.state.active) {
+      this.grip?.restore();
+      this.grip=null;
+    }
+    for(const effect of this.effects) effect.sync();
+  }
+
+  private animate(dt:number, playerRoot?:THREE.Object3D|null, callbacks?:GardenAnimTargetCallbacks,baseGroundY=0):void {
     if (!this.state.active) {
       if (this.hadActiveLastFrame) {
         this.hideAllProps();
@@ -228,6 +202,8 @@ export class GardenActionAnimator {
 
     const px = playerRoot ? playerRoot.position.x : tx;
     const pz = playerRoot ? playerRoot.position.z : tz + 1.4;
+    this.grip = ownerPose(playerRoot);
+    this.grip?.apply(kind,t);
     const yaw = Math.atan2(tx - px, tz - pz);
     const dirX = Math.sin(yaw);
     const dirZ = Math.cos(yaw);
@@ -236,12 +212,23 @@ export class GardenActionAnimator {
 
     if (kind === 'hoe') {
       this.hoeGroup.visible=true;
-      const swing=Math.sin(t*Math.PI*2);
-      this.hoeGroup.position.set(px+dirX*.64,.75+.14*swing,pz+dirZ*.64);
-      this.hoeGroup.rotation.set(.65+swing*.8,yaw,0);
+      const impact=Math.sin(Math.min(1,t/.9)*Math.PI);
+      const reach=Math.min(1.05,Math.hypot(tx-px,tz-pz)*.76);
+      this.hoeGroup.position.set(px+dirX*reach,1.04-.52*impact,pz+dirZ*reach);
+      this.hoeGroup.rotation.set(-1.42+impact*1.19,yaw,0,'YXZ');
+      if(this.grip) {
+        const axis=this.axis.subVectors(this.grip.right,this.grip.left).normalize();
+        this.align.setFromUnitVectors(this.offset.copy(this.yAxis).applyQuaternion(this.hoeGroup.quaternion),axis);
+        this.hoeGroup.quaternion.premultiply(this.align);
+        // Slide the shaft through the top grip so the cutting edge meets the soil.
+        const edge=this.offset.set(0,-.446,.265).applyQuaternion(this.hoeGroup.quaternion);
+        const grip=(this.grip.right.y+edge.y-baseGroundY-.055)/Math.max(.1,axis.y);
+        this.hold(this.hoeGroup,Math.max(.19,Math.min(.52,grip)),0);
+      }
+      const strike=this.offset.set(0,-.446,.265).applyQuaternion(this.hoeGroup.quaternion).add(this.hoeGroup.position);
       for(let i=0;i<this.dirtMeshes.length;i++){
-        const m=this.dirtMeshes[i],u=Math.max(0,Math.min(1,(t-.25)*1.5)),a=i*2.4;
-        m.visible=t>.25&&t<.9;m.position.set(tx+Math.cos(a)*u*.5,.05+Math.sin(u*Math.PI)*.3,tz+Math.sin(a)*u*.55);m.scale.setScalar(1-u*.6);
+        const m=this.dirtMeshes[i],u=Math.max(0,Math.min(1,(t-.4)*1.8)),a=i*2.4;
+        m.visible=t>.4&&t<.95;m.position.set(tx+(strike.x-tx)*(1-u)+Math.cos(a)*u*.5,.05+Math.sin(u*Math.PI)*.3,tz+(strike.z-tz)*(1-u)+Math.sin(a)*u*.55);m.scale.setScalar(1-u*.6);
       }
       return;
     }
@@ -254,20 +241,29 @@ export class GardenActionAnimator {
         0.72 - Math.sin(t * Math.PI) * 0.28 + swing * 0.35,
         pz + dirZ * 0.58 - Math.sin(yaw) * 0.18
       );
-      this.pouchGroup.rotation.set(0.45 + swing, yaw, 0.2);
+      this.pouchGroup.rotation.set(0.45 + swing, yaw, 0.2,'YXZ');
 
+      this.hold(this.pouchGroup,.094,0);
       // Partikel tanah & benih menyembur di atas bedeng
       for (let i = 0; i < this.dirtMeshes.length; i++) {
         const phase = (t * 1.6 + (i / this.dirtMeshes.length) * 0.45) % 1;
         const m = this.dirtMeshes[i];
         m.visible = t < 0.85;
         const ang = i * 1.37;
-        const spread = 0.25 + (i % 4) * 0.28;
+        const spread = 0.16 + (i % 4) * 0.13;
         m.position.set(
           tx + Math.cos(ang) * spread * phase,
           0.26 + Math.sin(phase * Math.PI) * (0.35 + (i % 3) * 0.12),
           tz + Math.sin(ang) * (spread * 0.65) * phase
         );
+        if (i % 3 === 0) {
+          const origin = this.pouchGroup.position;
+          m.position.set(
+            origin.x + (tx - origin.x + Math.cos(ang)*.32)*phase,
+            (origin.y+.13)*(1-phase)+.065*phase+Math.sin(phase*Math.PI)*.23,
+            origin.z + (tz - origin.z + Math.sin(ang)*.32)*phase
+          );
+        }
         m.rotation.x += dt * 4;
         m.rotation.y += dt * 5;
         const sc = Math.max(0.1, 1 - phase * 0.75);
@@ -282,17 +278,17 @@ export class GardenActionAnimator {
 
     if (kind === 'water') {
       const { sweepX, tiltRad } = computeWateringSweep(t);
-      const canX = tx + sweepX;
-      const canY = 1.05;
-      const canZ = tz + (pz >= tz ? 0.55 : -0.55);
-
-      this.canGroup.visible = true;
-      this.canGroup.position.set(canX, canY, canZ);
-      this.canGroup.rotation.set(tiltRad, pz >= tz ? Math.PI : 0, 0);
-
-      // Moncong gembor mengarah ke tengah bedeng
-      const spoutZ = canZ + (pz >= tz ? -0.42 : 0.42);
-      const spoutY = canY - 0.12;
+      const sideX=Math.cos(yaw), sideZ=-Math.sin(yaw);
+      const baseX=tx-dirX*.55+sideX*sweepX*.46;
+      const baseY=.91;
+      const baseZ=tz-dirZ*.55+sideZ*sweepX*.46;
+      this.canGroup.visible=true;
+      this.canGroup.position.set(baseX,baseY,baseZ);
+      this.canGroup.rotation.set(tiltRad,yaw,0,'YXZ');
+      this.hold(this.canGroup,.279,-.023);
+      const {x:canX,y:canY,z:canZ}=this.canGroup.position;
+      const reach=.509*Math.cos(tiltRad)+.17*Math.sin(tiltRad);
+      const spoutY=canY+.17*Math.cos(tiltRad)-.509*Math.sin(tiltRad);
 
       for (let i = 0; i < this.waterDrops.length; i++) {
         const u = (t * 3.4 + i / this.waterDrops.length) % 1;
@@ -300,9 +296,9 @@ export class GardenActionAnimator {
         drop.visible = t > 0.08 && t < 0.92;
         const lateral = ((i % 5) - 2) * 0.07;
         drop.position.set(
-          canX + lateral * (0.6 + u * 0.9),
-          spoutY - u * u * (spoutY - 0.24),
-          spoutZ + (pz >= tz ? -1 : 1) * (u * 0.52)
+          canX + dirX*(reach+u*.21)+sideX*lateral*u,
+          spoutY - u * u * (spoutY - 0.06),
+          canZ + dirZ*(reach+u*.21)+sideZ*lateral*u
         );
         drop.scale.set(0.85, 1.35, 0.85);
       }
@@ -312,11 +308,11 @@ export class GardenActionAnimator {
         const rip = this.waterRipples[i];
         rip.visible = t > 0.14 && t < 0.95;
         rip.position.set(
-          tx + ((i - 2.5) * 0.46),
-          0.235,
-          tz + (i % 2 === 0 ? -0.28 : 0.28)
+          canX + dirX*.66 + sideX*(i-2.5)*.065,
+          0.085,
+          canZ + dirZ*.66 + sideZ*(i-2.5)*.065
         );
-        const s = 0.4 + u * 1.4;
+        const s = 0.22 + u * .64;
         rip.scale.set(s, s, 1);
       }
 
@@ -331,7 +327,7 @@ export class GardenActionAnimator {
       const u = Math.max(0, Math.min(1, t * 1.25 - i * 0.06));
       const item = this.harvestItems[i];
       item.visible = u > 0 && u < 0.98;
-      const startX = tx + ((i % 3) - 1) * 0.78;
+      const startX = tx + ((i % 3) - 1) * 0.46;
       const startZ = tz + (i < 3 ? -0.35 : 0.35);
       item.position.set(
         startX + (px - startX) * u,
@@ -354,11 +350,16 @@ export class GardenActionAnimator {
         tz + Math.sin(ang) * rad * 0.65
       );
       sp.rotation.y += dt * 8;
-      sp.scale.setScalar(Math.max(0.1, 1 - t * 0.85));
+      const pulse=.55+.45*Math.sin(i+t*14);
+      sp.scale.set(pulse,pulse*1.9,pulse);
     }
   }
 
   public dispose(): void {
+    this.grip?.restore();
+    for(const effect of this.effects) effect.batch.dispose();
+    for(const geo of this.shapes.values()) if(geo!==this.produce.batch.geometry) geo.dispose();
+    this.shapes.clear();
     disposeObject3D(this.group);
   }
 }

@@ -1,3 +1,4 @@
+import { GardenPose } from './gardenPose.ts';
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { AnimatedFbxCharacter, CarryStyle, CharacterGesture, FishingPose, RiggedGlbBundle } from './types';
@@ -252,6 +253,7 @@ export function createRiggedGlbNpc(
     sitDropY = Math.max(sitDropY, _vA.y - targetHeight * 0.293);
   }
   const { mixer, actIdle, actWalk, hasSpecialClip, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX } = setupRigAnimations(cloned, bundle, bones, root, baseClonedY);
+  const farming = new GardenPose(root,bones,aimBoneToward);
   let walking = false;
   let sprinting = false;
   let holdingPhone = false;
@@ -462,6 +464,7 @@ export function createRiggedGlbNpc(
       lookTarget = worldPos;
     },
     update(dt: number) {
+      farming.restore();
       const safeDt = Math.min(dt, 0.05);
       idleClock += safeDt;
       fishingClock += safeDt;

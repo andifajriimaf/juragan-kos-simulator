@@ -52,7 +52,7 @@ export interface LeftLotGardenModalHost {
   syncGardenVisuals(): void;
   syncShippingBinVisuals(): void;
   syncExpansionVisuals(): void;
-  playGardenAnim?(kind: 'hoe' | 'plant' | 'water' | 'harvest', plotIndex: number, colorHex?: number): void;
+  playGardenAnim?(kind: 'hoe' | 'plant' | 'water' | 'harvest', plotIndex: number, colorHex?: number, crop?: GardenCropId): void;
   playExpansionAnim?(
     kind: 'plant' | 'water' | 'harvest',
     plotId: LeftLotExpansionPlotId,
@@ -402,6 +402,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, tab: Garden
   });
 
   document.getElementById('btn-garden-harvest-all')?.addEventListener('click', () => {
+    const crops = garden.plots.map(p => p.crop);
     const res = harvestAllGardenPlotsToBag(st);
     if (res.harvestedIndices.length === 0) {
       sfx.playAlert();
@@ -417,7 +418,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, tab: Garden
     playActionJuice({ text: `🎒 +${res.harvestedIndices.length} Panen Kebun`, tone: 'harvest' });
     host.syncGardenVisuals();
     for (const idx of res.harvestedIndices) {
-      host.playGardenAnim?.('harvest', idx, 0x4ade80);
+      host.playGardenAnim?.('harvest', idx, 0x4ade80, crops[idx] ?? undefined);
     }
     host.syncAndSave();
     host.refreshPhone();
@@ -515,7 +516,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, tab: Garden
     sfx.playHarvestPop();
     playActionJuice({ text: `🎒 +Panen ${res.crop?.name ?? 'Sayur'}`, tone: 'harvest' });
     host.syncGardenVisuals();
-    host.playGardenAnim?.('harvest', plotIndex, cropAnimColorHex(res.crop?.id));
+    host.playGardenAnim?.('harvest', plotIndex, cropAnimColorHex(res.crop?.id), res.crop?.id);
     host.syncAndSave();
     host.refreshPhone();
     const afterBag = getBagStatus(st);

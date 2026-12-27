@@ -1,3 +1,4 @@
+import type { GardenCropId } from '../../types';
 import { addLakeBatch, lakeStone, type Placement } from './lakeStaticDetails';
 // Mini-Scene 3D "Lahan Kiri" (transisi pindah layar ala Harvest Moon dari portal ujung kiri trotoar).
 // Dibangun sebagai THREE.Scene terpisah yang ringan & lazy-initialized agar saat pemain masuk ke sini,
@@ -1138,7 +1139,8 @@ export class LeftLotZone {
     kind: GardenActionKind,
     plotIndex: number,
     colorHex = 0x4ade80,
-    playerRoot?: THREE.Object3D | null
+    playerRoot?: THREE.Object3D | null,
+    crop?: GardenCropId
   ): number | null {
     const center = this.gardenPlots.getPlotWorldCenter(plotIndex);
     if (!center) return null;
@@ -1148,7 +1150,7 @@ export class LeftLotZone {
     } else if (kind === 'plant') {
       this.gardenPlots.setSproutPopScale(plotIndex, 0.05);
     }
-    this.gardenAnimator.trigger(kind, center[0], center[1], plotIndex, colorHex, playerRoot);
+    this.gardenAnimator.trigger(kind, center[0], center[1], plotIndex, colorHex, playerRoot, crop);
     if (!playerRoot) return null;
     const dx = center[0] - playerRoot.position.x;
     const dz = center[1] - playerRoot.position.z;
