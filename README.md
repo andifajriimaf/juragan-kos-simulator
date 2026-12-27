@@ -65,6 +65,7 @@ Butuh Node 22.18+ (Vite 8, TypeScript 5.9, dan `node --experimental-strip-types`
 
 ## PWA & update
 
+- `vercel.json` menonaktifkan deploy otomatis dari integrasi Git Vercel. Dengan begitu, push branch fitur dan pembaruan PR tidak membuat deployment preview. Pastikan branch fitur memuat konfigurasi dari `dev` terbaru. CI tetap berjalan untuk PR ke `dev`.
 - Publikasi ke Vercel lewat `.github/workflows/deploy-pages.yml`: push ke `dev` men-deploy otomatis ke `kos-kita-delta-dev.vercel.app`; `test` dan `main` di-deploy manual lewat Actions → **Run workflow** pada branch itu (`test` → `kos-kita-delta-test.vercel.app`, `main` → produksi `kos-kita-delta.vercel.app`); pull request hanya menjalankan build check. Badge di kanan atas layar menampilkan branch build-nya (`MAIN` / `DEV` / `TEST` + short sha), diambil dari `GITHUB_REF_NAME`/`VERCEL_GIT_COMMIT_REF` karena checkout CI selalu detached.
 - Di HP: buka situs → Bagikan (iOS) / menu (Android) → "Tambahkan ke Layar Utama".
 - Service worker menyimpan aset untuk offline. Saat ada versi baru, muncul tombol **"Versi baru tersedia"** — tap untuk memuat ulang.
