@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import {
   addBox,
+  addCushion,
   addCylinder,
   addPlane,
   addSphere,
@@ -15,85 +16,51 @@ import {
 /** Karpet tenun bercorak dengan rumbai tipis di kedua ujung. */
 export function buildOwnerRug(m: OwnerRoomMaterials, rugTopMat: THREE.Material): THREE.Group {
   const g = new THREE.Group();
-  const geo = new THREE.BoxGeometry(2.3, 0.028, 1.55);
-  const mesh = new THREE.Mesh(geo, [
-    m.fabricRed,
-    m.fabricRed,
-    rugTopMat,
-    m.fabricRed,
-    m.fabricRed,
-    m.fabricRed,
-  ]);
-  mesh.position.set(0, 0.014, 0);
-  mesh.receiveShadow = true;
-  g.add(mesh);
+  addBox(g, 2.3, 0.028, 1.55, 0, 0.014, 0, m.fabricRed, false);
+  addPlane(g, 2.3, 1.55, 0, 0.029, 0, rugTopMat, false, true).rotation.x = -Math.PI / 2;
   for (const fx of [-1.185, 1.185]) {
     addBox(g, 0.055, 0.012, 1.55, fx, 0.008, 0, m.linenBeige, false, true);
   }
   return g;
 }
 
-/** Kipas angin berdiri: alas tombol, tiang, motor, sangkar kawat, & tiga bilah. */
+/** Kipas retro dengan tiga bilah dan satu lingkar pelindung. */
 export function buildOwnerFan(m: OwnerRoomMaterials): THREE.Group {
   const g = new THREE.Group();
-  addCylinder(g, 0.22, 0.26, 0.05, 0, 0.025, 0, m.dark, 20);
-  addCylinder(g, 0.19, 0.2, 0.014, 0, 0.057, 0, m.metalDark, 20, false, false);
-  // Tombol kecepatan & lampu kecil di alas.
+  addCylinder(g, 0.2, 0.24, 0.06, 0, 0.03, 0, m.fabricGreen, 12);
+  addCylinder(g, 0.028, 0.036, 1.04, 0, 0.58, 0, m.woodMid, 8);
+  addCylinder(g, 0.095, 0.095, 0.2, 0, 1.1, 0, m.fabricGreen, 10).rotation.x = Math.PI / 2;
+  addTorus(g, 0.32, 0.021, 0, 1.1, 0.14, m.fabricGreen, 4, 16);
   for (let i = 0; i < 3; i++) {
-    addBox(g, 0.035, 0.016, 0.028, -0.03 + i * 0.05, 0.072, 0.16, i === 0 ? m.brass : m.white, false, false);
+    const angle = i * Math.PI * 2 / 3;
+    addBox(g, 0.105, 0.24, 0.03, -Math.sin(angle) * 0.15, 1.1 + Math.cos(angle) * 0.15,
+      0.11, m.fabricCream, false).rotation.z = angle;
+    addBox(g, 0.013, 0.63, 0.012, 0, 1.1, 0.15, m.fabricGreen, false).rotation.z = angle;
   }
-  addCylinder(g, 0.028, 0.032, 0.9, 0, 0.51, 0, m.dark, 12);
-  // Rumah motor.
-  const motor = addCylinder(g, 0.1, 0.1, 0.22, 0, 1.1, -0.02, m.metalDark, 16);
-  motor.rotation.x = Math.PI / 2;
-  addCylinder(g, 0.05, 0.06, 0.12, 0, 1.1, -0.16, m.dark, 12, false, false).rotation.x = Math.PI / 2;
-  // Sangkar kipas: dua cincin & jeruji radial.
-  addTorus(g, 0.32, 0.018, 0, 1.1, 0.16, m.metalDark, 8, 24);
-  addTorus(g, 0.32, 0.014, 0, 1.1, 0.05, m.metalDark, 8, 24);
-  addTorus(g, 0.2, 0.008, 0, 1.1, 0.162, m.metalSteel, 6, 20);
-  for (let i = 0; i < 4; i++) {
-    const spoke = addBox(g, 0.016, 0.62, 0.012, 0, 1.1, 0.166, m.metalDark, false, false);
-    spoke.rotation.z = (i / 4) * Math.PI;
-  }
-  // Tiga bilah kipas dengan sudut putar berbeda.
-  for (let i = 0; i < 3; i++) {
-    const a = (i * Math.PI * 2) / 3;
-    const blade = addBox(g, 0.11, 0.4, 0.018, -Math.sin(a) * 0.14, 1.1 + Math.cos(a) * 0.14, 0.13, m.ceramicBlue, false, false);
-    blade.rotation.z = a;
-    blade.rotation.x = 0.16;
-  }
-  addCylinder(g, 0.055, 0.055, 0.04, 0, 1.1, 0.165, m.metalDark, 16, false, false).rotation.x = Math.PI / 2;
-  // Kabel listrik menjuntai di lantai.
-  const cord1 = addBox(g, 0.026, 0.012, 0.34, -0.14, 0.008, -0.32, m.dark, false, false);
-  cord1.rotation.y = 0.55;
-  const cord2 = addBox(g, 0.026, 0.012, 0.3, -0.33, 0.008, -0.52, m.dark, false, false);
-  cord2.rotation.y = 1.05;
+  addCylinder(g, 0.06, 0.06, 0.06, 0, 1.1, 0.15, m.brass, 8, false).rotation.x = Math.PI / 2;
   return g;
 }
 
 /** Tanaman hias pot terakota dengan daun lebar bergaya monstera sederhana. */
 export function buildOwnerPlant(m: OwnerRoomMaterials): THREE.Group {
   const g = new THREE.Group();
-  addCylinder(g, 0.21, 0.16, 0.36, 0, 0.18, 0, m.terracotta, 16);
-  addCylinder(g, 0.225, 0.225, 0.045, 0, 0.36, 0, m.terracotta, 16, false, false);
-  addCylinder(g, 0.185, 0.185, 0.02, 0, 0.365, 0, m.soil, 14, false, false);
-  for (let i = 0; i < 8; i++) {
-    const ang = (i / 8) * Math.PI * 2 + 0.3;
+  addCylinder(g, 0.21, 0.16, 0.36, 0, 0.18, 0, m.terracotta, 10);
+  addCylinder(g, 0.225, 0.225, 0.045, 0, 0.36, 0, m.terracotta, 10, false, false);
+  addCylinder(g, 0.185, 0.185, 0.02, 0, 0.365, 0, m.soil, 8, false, false);
+  for (let i = 0; i < 6; i++) {
+    const ang = (i / 6) * Math.PI * 2 + 0.3;
     const height = 0.5 + (i % 3) * 0.14;
-    const leaf = addBox(
+    const leaf = addCushion(
       g,
-      0.11,
+      0.19,
       height,
       0.035,
       Math.sin(ang) * 0.12,
       0.38 + height / 2,
       Math.cos(ang) * 0.12,
-      i % 2 === 0 ? m.leaf : m.leafDark,
-      false,
-      false
+      i % 2 === 0 ? m.leaf : m.leafDark
     );
-    leaf.rotation.z = -Math.sin(ang) * 0.42;
-    leaf.rotation.x = Math.cos(ang) * 0.42;
+    leaf.rotation.set(0.52, ang, 0, 'YXZ');
   }
   return g;
 }
@@ -111,8 +78,8 @@ export function buildOwnerSlippers(m: OwnerRoomMaterials): THREE.Group {
 /** Keranjang cucian anyaman berisi tumpukan pakaian. */
 export function buildOwnerHamper(m: OwnerRoomMaterials): THREE.Group {
   const g = new THREE.Group();
-  addCylinder(g, 0.24, 0.2, 0.52, 0, 0.26, 0, m.linenBeige, 16);
-  addTorus(g, 0.235, 0.025, 0, 0.52, 0, m.woodDark, 8, 20);
+  addCylinder(g, 0.24, 0.2, 0.52, 0, 0.26, 0, m.linenBeige, 10);
+  addCylinder(g, 0.25, 0.25, 0.04, 0, 0.52, 0, m.woodMid, 10);
   addBox(g, 0.3, 0.09, 0.24, 0.03, 0.555, 0.02, m.fabricBlue, false, false).rotation.y = 0.2;
   addBox(g, 0.24, 0.07, 0.19, -0.05, 0.605, -0.03, m.fabricCream, false, false).rotation.y = -0.3;
   return g;
@@ -121,8 +88,8 @@ export function buildOwnerHamper(m: OwnerRoomMaterials): THREE.Group {
 /** Tempat sampah kecil berpedal di kolong meja. */
 export function buildOwnerWasteBin(m: OwnerRoomMaterials): THREE.Group {
   const g = new THREE.Group();
-  addCylinder(g, 0.12, 0.1, 0.26, 0, 0.13, 0, m.metalDark, 14);
-  addTorus(g, 0.12, 0.014, 0, 0.26, 0, m.white, 6, 16);
+  addCylinder(g, 0.12, 0.1, 0.26, 0, 0.13, 0, m.fabricGreen, 8);
+  addCylinder(g, 0.124, 0.124, 0.024, 0, 0.26, 0, m.fabricCream, 8);
   addBox(g, 0.08, 0.02, 0.02, 0, 0.02, 0.11, m.brass, false, false);
   return g;
 }
@@ -134,7 +101,7 @@ export function buildOwnerSatchel(m: OwnerRoomMaterials): THREE.Group {
   addBox(g, 0.35, 0.16, 0.035, 0, 0.29, 0.075, m.fabricBlue, false, false);
   addBox(g, 0.04, 0.36, 0.02, 0, 0.28, 0.082, m.leather, false, false);
   addBox(g, 0.05, 0.05, 0.02, 0, 0.22, 0.095, m.brass, false, false);
-  addTorus(g, 0.11, 0.014, 0, 0.36, 0, m.leather, 6, 16, Math.PI);
+  addTorus(g, 0.11, 0.014, 0, 0.36, 0, m.leather, 4, 8, Math.PI);
   return g;
 }
 
@@ -153,9 +120,9 @@ export function buildOwnerPowerStrip(m: OwnerRoomMaterials): THREE.Group {
 /** Jam dinding bundar berbingkai kayu (menghadap +z). */
 export function buildOwnerWallClock(m: OwnerRoomMaterials, clockFaceMat: THREE.Material): THREE.Group {
   const g = new THREE.Group();
-  const rim = addCylinder(g, 0.195, 0.195, 0.035, 0, 0, 0, m.woodDark, 28, false, false);
+  const rim = addCylinder(g, 0.195, 0.195, 0.035, 0, 0, 0, m.woodDark, 16, false, false);
   rim.rotation.x = Math.PI / 2;
-  const face = new THREE.Mesh(new THREE.CircleGeometry(0.168, 32), clockFaceMat);
+  const face = new THREE.Mesh(new THREE.CircleGeometry(0.168, 16), clockFaceMat);
   face.position.z = 0.019;
   g.add(face);
   return g;
@@ -175,7 +142,7 @@ export function buildOwnerCoatHooks(m: OwnerRoomMaterials): THREE.Group {
   const g = new THREE.Group();
   addBox(g, 0.55, 0.11, 0.03, 0, 0, 0.015, m.woodMid);
   for (const px of [-0.18, 0, 0.18]) {
-    const peg = addCylinder(g, 0.017, 0.017, 0.075, px, 0, 0.06, m.woodDark, 10, false, false);
+    const peg = addCylinder(g, 0.017, 0.017, 0.075, px, 0, 0.06, m.woodDark, 6, false, false);
     peg.rotation.x = Math.PI / 2;
   }
   // Jaket kain di peg kanan.
@@ -185,7 +152,7 @@ export function buildOwnerCoatHooks(m: OwnerRoomMaterials): THREE.Group {
   // Handuk lipat di peg kiri.
   addBox(g, 0.15, 0.28, 0.04, -0.16, -0.19, 0.06, m.linenBeige, false, false);
   // Topi di peg tengah.
-  addSphere(g, 0.075, 0, -0.03, 0.08, m.fabricCream, 12, 8, false, false).scale.set(1, 0.62, 1);
+  addSphere(g, 0.075, 0, -0.03, 0.08, m.fabricCream, 8, 5, false, false).scale.set(1, 0.62, 1);
   addBox(g, 0.15, 0.018, 0.11, 0, -0.08, 0.095, m.fabricCream, false, false);
   return g;
 }

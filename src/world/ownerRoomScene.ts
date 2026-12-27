@@ -19,8 +19,8 @@ import {
 } from '../game/core/ownerRoom.ts';
 import { normalizeOwnerHouse, type OwnerHouseProgress } from '../game/core/ownerHouseProgress';
 import { batchOwnerHouseParts } from './ownerHouseBatch';
-import { buildOwnerHouseAnnex, upgradeOwnerBed, upgradeOwnerDesk, upgradeOwnerStorage } from './ownerHouseFurnishings';
-import { addBox, addSphere, createOwnerRoomMaterials, type OwnerRoomMaterials } from './ownerRoomKit';
+import { buildOwnerHouseAnnex } from './ownerHouseFurnishings';
+import { addBox, addPlane, addSphere, createOwnerRoomMaterials, type OwnerRoomMaterials } from './ownerRoomKit';
 import {
   makeCalendarTexture,
   makeClockFaceTexture,
@@ -107,7 +107,7 @@ export class OwnerRoomScene {
     const doorMatTopMat = new THREE.MeshStandardMaterial({ map: makeDoorMatTexture(), roughness: 0.96 });
 
     this.buildShell(photoMat, clockFaceMat, calendarMat, doorMatTopMat);
-    this.buildFurniture(photoMat, clockFaceMat, ledgerMat, calendarMat, rugTopMat);
+    this.buildFurniture(photoMat, ledgerMat, rugTopMat);
     if (progress.house > 1) {
       const annex = new THREE.Group();
       annex.name = 'ownerHouseAnnex';
@@ -200,6 +200,7 @@ export class OwnerRoomScene {
     hooks.position.set(ROOM_HALF_W - 0.145, 1.78, 2.1);
     hooks.rotation.y = -Math.PI / 2;
     this.rightWallGroup.add(hooks);
+    batchOwnerHouseParts(this.rightWallGroup);
     this.rightWallGroup.position.x = this.annexWidth;
     this.group.add(this.leftWallGroup, this.rightWallGroup);
 
@@ -224,7 +225,7 @@ export class OwnerRoomScene {
     for (const hy of [0.45, 1.1, 1.75]) {
       addBox(doorGroup, 0.035, 0.11, 0.028, -0.465, hy, 0.05, m.brass, false, false);
     }
-    addSphere(doorGroup, 0.05, 0.34, 1.02, -0.09, m.brass, 10, 8, false, false);
+    addSphere(doorGroup, 0.05, 0.34, 1.02, -0.09, m.brass, 8, 5, false, false);
     batchOwnerHouseParts(doorGroup);
     tagInteractable(doorGroup, {
       id: 'owner_room_exit_door',
@@ -257,7 +258,7 @@ export class OwnerRoomScene {
       emissiveIntensity: BULB_ON_EMISSIVE,
     });
     this.bulbMat = bulbMat;
-    addSphere(g, 0.11, 0, 2.58, 0.1, bulbMat, 12, 10, false, false);
+    addSphere(g, 0.11, 0, 2.58, 0.1, bulbMat, 8, 6, false, false);
     const ceilingPlateMat = new THREE.MeshStandardMaterial({
       color: 0xfff3d6,
       roughness: 0.5,
@@ -265,7 +266,7 @@ export class OwnerRoomScene {
       emissiveIntensity: 0.85,
     });
     const ceilingPlate = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.22, 0.26, 0.05, 16),
+      new THREE.CylinderGeometry(0.14, 0.26, 0.12, 12),
       ceilingPlateMat
     );
     ceilingPlate.position.set(0, 2.92, 0.1);
@@ -273,24 +274,13 @@ export class OwnerRoomScene {
     addBox(g, 0.03, 0.3, 0.03, 0, 2.74, 0.1, m.woodDark, false, false);
 
     // Keset pintu anyaman "Selamat Datang".
-    const doorMatMesh = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.02, 0.44), [
-      m.woodDark,
-      m.woodDark,
-      doorMatTopMat,
-      m.woodDark,
-      m.woodDark,
-      m.woodDark,
-    ]);
-    doorMatMesh.position.set(0, 0.02, 2.15);
-    doorMatMesh.receiveShadow = true;
-    g.add(doorMatMesh);
+    addBox(g, 1, 0.02, 0.44, 0, 0.02, 2.15, m.woodDark, false);
+    addPlane(g, 1, 0.44, 0, 0.031, 2.15, doorMatTopMat, false, true).rotation.x = -Math.PI / 2;
   }
 
   private buildFurniture(
     photoMat: THREE.Material,
-    clockFaceMat: THREE.Material,
     ledgerMat: THREE.Material,
-    calendarMat: THREE.Material,
     rugTopMat: THREE.Material
   ): void {
     const m = this.materials;
@@ -319,8 +309,7 @@ export class OwnerRoomScene {
       }
     };
 
-    const bed = buildOwnerBed(m, this.progress.bed === 1);
-    upgradeOwnerBed(bed, m, this.progress.bed);
+    const bed = buildOwnerBed(m, this.progress.bed);
     addPiece('bed', bed, OWNER_ROOM_BED_LOCAL.x, OWNER_ROOM_BED_LOCAL.z, 0, [1.28, 2.16]);
     tagInteractable(bed, {
       id: 'owner_room_bed',
@@ -331,11 +320,10 @@ export class OwnerRoomScene {
 
     if (this.progress.bed > 1) {
       addPiece('slippers', buildOwnerSlippers(m), -1.28, -0.66, 0.32);
-      addPiece('nightstand', buildOwnerBedsideTable(m, clockFaceMat), -1.05, -2.25, 0, [0.46, 0.4]);
+      addPiece('nightstand', buildOwnerBedsideTable(m, this.progress.bed), -1.05, -2.25, 0, [0.46, 0.4]);
     }
 
-    const desk = buildOwnerDesk(m, photoMat, ledgerMat, calendarMat, this.progress.desk === 1);
-    upgradeOwnerDesk(desk, m, this.progress.desk);
+    const desk = buildOwnerDesk(m, ledgerMat, this.progress.desk);
     addPiece('desk', desk, 1.85, -2.2, 0, [1.12, 0.58]);
     tagInteractable(desk, {
       id: 'owner_room_desk',
@@ -345,13 +333,12 @@ export class OwnerRoomScene {
     this.interactables.push(desk);
 
     addPiece(
-      'chair', buildOwnerChair(m),
+      'chair', buildOwnerChair(m, this.progress.desk),
       OWNER_ROOM_DESK_CHAIR_LOCAL.x,
       OWNER_ROOM_DESK_CHAIR_LOCAL.z,
       OWNER_ROOM_DESK_CHAIR_LOCAL.facingYaw
     );
-    const wardrobe = buildOwnerWardrobe(m, this.progress.storage === 1);
-    upgradeOwnerStorage(wardrobe, m, this.progress.storage);
+    const wardrobe = buildOwnerWardrobe(m, this.progress.storage);
     addPiece('wardrobe', wardrobe, 3.12 + this.annexWidth, 0.6, 0, [0.58, 1.16]);
     addPiece('rug', buildOwnerRug(m, rugTopMat), 0, 0.35, 0);
     addPiece('plant', buildOwnerPlant(m), -2.95, 2.1, 0, [0.44, 0.4]);
@@ -362,8 +349,8 @@ export class OwnerRoomScene {
       addPiece('powerStrip', buildOwnerPowerStrip(m), 0.96, -2.43, 0);
     }
     if (this.progress.storage > 1) {
-      addPiece('cabinet', buildOwnerLowCabinet(m), 0, -2.34, 0, [1.32, 0.4]);
-      addPiece('bookshelf', buildOwnerBookshelf(m, photoMat), -3.3, 0.85, Math.PI / 2, [0.4, 1]);
+      addPiece('cabinet', buildOwnerLowCabinet(m, this.progress.storage), 0, -2.34, 0, [1.32, 0.4]);
+      addPiece('bookshelf', buildOwnerBookshelf(m, photoMat, this.progress.storage), -3.3, 0.85, Math.PI / 2, [0.4, 1]);
       addPiece('hamper', buildOwnerHamper(m), 3.18, 2.0, 0, [0.5, 0.5]);
     }
     if (this.progress.house > 1) {

@@ -268,7 +268,7 @@ export function makeRugTexture(): THREE.CanvasTexture {
     ctx.strokeStyle = '#f3e3c8';
     ctx.lineWidth = 4;
     ctx.strokeRect(28, 28, w - 56, h - 56);
-    ctx.strokeStyle = '#3b6b7a';
+    ctx.strokeStyle = '#b56442';
     ctx.lineWidth = 2;
     ctx.strokeRect(36, 36, w - 72, h - 72);
     // Motif belah ketupat di tengah.
@@ -290,7 +290,7 @@ export function makeRugTexture(): THREE.CanvasTexture {
     ctx.lineTo(cx - 40, cy);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = '#3b6b7a';
+    ctx.fillStyle = '#b56442';
     ctx.beginPath();
     ctx.moveTo(cx, cy - 20);
     ctx.lineTo(cx + 20, cy);
