@@ -1,0 +1,310 @@
+[
+  {
+    "id": "bed",
+    "label": "Kasur kayu",
+    "category": "Furnitur",
+    "placement": "floor",
+    "file": "bed.glb",
+    "dimensions_m": [
+      1.29,
+      0.985,
+      2.095
+    ],
+    "triangles": 2592,
+    "bytes": 193848
+  },
+  {
+    "id": "desk",
+    "label": "Meja catatan",
+    "category": "Furnitur",
+    "placement": "floor",
+    "file": "desk.glb",
+    "dimensions_m": [
+      1.16,
+      0.768,
+      0.609
+    ],
+    "triangles": 1336,
+    "bytes": 97896
+  },
+  {
+    "id": "chair",
+    "label": "Kursi kerja",
+    "category": "Furnitur",
+    "placement": "floor",
+    "file": "chair.glb",
+    "dimensions_m": [
+      0.46,
+      0.962,
+      0.493
+    ],
+    "triangles": 2104,
+    "bytes": 93044
+  },
+  {
+    "id": "wardrobe",
+    "label": "Lemari kayu",
+    "category": "Furnitur",
+    "placement": "floor",
+    "file": "wardrobe.glb",
+    "dimensions_m": [
+      1.22,
+      2.045,
+      0.753
+    ],
+    "triangles": 2052,
+    "bytes": 124996
+  },
+  {
+    "id": "rug",
+    "label": "Karpet tenun",
+    "category": "Furnitur",
+    "placement": "floor",
+    "file": "rug.glb",
+    "dimensions_m": [
+      1.7,
+      0.042,
+      1.425
+    ],
+    "triangles": 2588,
+    "bytes": 199556
+  },
+  {
+    "id": "plant",
+    "label": "Tanaman pot",
+    "category": "Furnitur",
+    "placement": "floor",
+    "file": "plant.glb",
+    "dimensions_m": [
+      0.809,
+      1.044,
+      0.718
+    ],
+    "triangles": 3572,
+    "bytes": 106628
+  },
+  {
+    "id": "succulent",
+    "label": "Tanaman mini",
+    "category": "Dekorasi",
+    "placement": "surface",
+    "file": "succulent.glb",
+    "dimensions_m": [
+      0.372,
+      0.48,
+      0.33
+    ],
+    "triangles": 3604,
+    "bytes": 108120
+  },
+  {
+    "id": "ledger",
+    "label": "Buku catatan kas",
+    "category": "Dekorasi",
+    "placement": "surface",
+    "file": "ledger.glb",
+    "dimensions_m": [
+      0.43,
+      0.056,
+      0.3
+    ],
+    "triangles": 608,
+    "bytes": 43828
+  },
+  {
+    "id": "desk_lamp",
+    "label": "Lampu meja",
+    "category": "Dekorasi",
+    "placement": "surface",
+    "file": "desk_lamp.glb",
+    "dimensions_m": [
+      0.256,
+      0.321,
+      0.256
+    ],
+    "triangles": 916,
+    "bytes": 32696
+  },
+  {
+    "id": "wall_clock",
+    "label": "Jam dinding",
+    "category": "Dekorasi",
+    "placement": "wall",
+    "file": "wall_clock.glb",
+    "dimensions_m": [
+      0.386,
+      0.386,
+      0.107
+    ],
+    "triangles": 2616,
+    "bytes": 96032
+  },
+  {
+    "id": "calendar",
+    "label": "Kalender dinding",
+    "category": "Dekorasi",
+    "placement": "wall",
+    "file": "calendar.glb",
+    "dimensions_m": [
+      0.31,
+      0.411,
+      0.058
+    ],
+    "triangles": 1576,
+    "bytes": 69704
+  },
+  {
+    "id": "family_photo",
+    "label": "Bingkai foto keluarga",
+    "category": "Dekorasi",
+    "placement": "wall",
+    "file": "family_photo.glb",
+    "dimensions_m": [
+      0.42,
+      0.34,
+      0.109
+    ],
+    "triangles": 1217,
+    "bytes": 56340
+  },
+  {
+    "id": "coat_hooks",
+    "label": "Gantungan, jaket, handuk & topi",
+    "category": "Dekorasi",
+    "placement": "wall",
+    "file": "coat_hooks.glb",
+    "dimensions_m": [
+      0.6,
+      0.485,
+      0.203
+    ],
+    "triangles": 1436,
+    "bytes": 72688
+  },
+  {
+    "id": "window",
+    "label": "Jendela kayu",
+    "category": "Bangunan",
+    "placement": "wall",
+    "file": "window.glb",
+    "dimensions_m": [
+      1.98,
+      1.385,
+      0.24
+    ],
+    "triangles": 864,
+    "bytes": 63612
+  },
+  {
+    "id": "curtains",
+    "label": "Gorden krem",
+    "category": "Dekorasi",
+    "placement": "wall",
+    "file": "curtains.glb",
+    "dimensions_m": [
+      2.25,
+      1.447,
+      0.199
+    ],
+    "triangles": 7884,
+    "bytes": 298120
+  },
+  {
+    "id": "books",
+    "label": "Tumpukan buku",
+    "category": "Dekorasi",
+    "placement": "surface",
+    "file": "books.glb",
+    "dimensions_m": [
+      0.21,
+      0.102,
+      0.154
+    ],
+    "triangles": 176,
+    "bytes": 16460
+  },
+  {
+    "id": "doormat",
+    "label": "Keset anyaman",
+    "category": "Dekorasi",
+    "placement": "floor",
+    "file": "doormat.glb",
+    "dimensions_m": [
+      1.0,
+      0.057,
+      0.44
+    ],
+    "triangles": 944,
+    "bytes": 73100
+  },
+  {
+    "id": "pendant_light",
+    "label": "Lampu gantung",
+    "category": "Dekorasi",
+    "placement": "ceiling",
+    "file": "pendant_light.glb",
+    "dimensions_m": [
+      0.432,
+      0.55,
+      0.432
+    ],
+    "triangles": 820,
+    "bytes": 30340
+  },
+  {
+    "id": "wall_switch",
+    "label": "Saklar lampu",
+    "category": "Dekorasi",
+    "placement": "wall",
+    "file": "wall_switch.glb",
+    "dimensions_m": [
+      0.105,
+      0.18,
+      0.055
+    ],
+    "triangles": 152,
+    "bytes": 13068
+  },
+  {
+    "id": "door",
+    "label": "Pintu rumah",
+    "category": "Bangunan",
+    "placement": "wall",
+    "file": "door.glb",
+    "dimensions_m": [
+      1.14,
+      2.27,
+      0.247
+    ],
+    "triangles": 1020,
+    "bytes": 65448
+  },
+  {
+    "id": "floor_wood",
+    "label": "Modul lantai kayu",
+    "category": "Bangunan",
+    "placement": "floor",
+    "file": "floor_wood.glb",
+    "dimensions_m": [
+      0.997,
+      0.07,
+      1.0
+    ],
+    "triangles": 220,
+    "bytes": 18992
+  },
+  {
+    "id": "wall_panel",
+    "label": "Modul dinding krem",
+    "category": "Bangunan",
+    "placement": "wall",
+    "file": "wall_panel.glb",
+    "dimensions_m": [
+      1.0,
+      3.0,
+      0.172
+    ],
+    "triangles": 152,
+    "bytes": 12952
+  }
+]

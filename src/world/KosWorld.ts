@@ -61,6 +61,7 @@ import { FeedbackSystem } from './feedback';
 import { normalizeOwnerHouse, sameOwnerHouse, type OwnerHouseProgress } from '../game/core/ownerHouseProgress';
 import { syncOwnerHouseFacade } from './ownerHouseFacade';
 import { OwnerRoomScene } from './ownerRoomScene';
+import { OwnerRoomAssets } from './ownerRoomAssets';
 import { buildOwnerHomeEntrance } from './ownerRoomDoor';
 import { InteractionRing } from './interactionRing';
 import { NightLampHalos } from './nightLampHalos';
@@ -708,6 +709,7 @@ export class KosWorld {
     coll: { ref: AABB; minX: number; maxX: number; minZ: number; maxZ: number }[];
   }>();
   /** Interior Rumah Juragan (kamar pribadi pemilik kos) — tersembunyi sampai pemain masuk. */
+  private readonly ownerRoomAssets = new OwnerRoomAssets();
   private ownerRoomScene = new OwnerRoomScene();
   private readonly ownerRoomEffects = new THREE.Group();
   private ownerRoomActive = false;
@@ -1003,6 +1005,9 @@ export class KosWorld {
     this.ownerRoomScene.group.add(this.ownerRoomEffects);
     this.scene.add(this.ownerRoomScene.group);
     for (const obj of this.ownerRoomScene.getInteractables()) this.interactables.push(obj);
+    // Load without blocking the title screen. Swap only while the owner room is hidden,
+    // so edit-mode pointer maps, sleep and desk interaction retain stable object identities.
+    void this.ownerRoomAssets.load();
     buildOwnerHomeEntrance(this.scene, this.interactables);
     // Papan pengumuman kecil di dinding teras (dibuat sekali, teks diperbarui saat pengingat berubah).
     this.noticeBoard = buildTerraceNoticeBoard(this.scene, this.interactables);
@@ -3721,7 +3726,8 @@ export class KosWorld {
 
   private syncOwnerRoomProgress(raw: OwnerHouseProgress | undefined, decor: GameState['ownerDecor']): void {
     const progress = normalizeOwnerHouse(raw);
-    if (sameOwnerHouse(progress, this.ownerRoomScene.progress)) {
+    const useNewAssets = this.ownerRoomAssets.ready && !this.ownerRoomScene.assets && !this.ownerRoomActive;
+    if (sameOwnerHouse(progress, this.ownerRoomScene.progress) && !useNewAssets) {
       const layout = this.ownerRoomScene.layout;
       if (layout.saved !== decor) {
         layout.load(decor);
@@ -3731,7 +3737,8 @@ export class KosWorld {
     }
     const previous = this.ownerRoomScene;
     if (progress.house !== previous.progress.house) syncOwnerHouseFacade(this.scene, progress.house);
-    const next = new OwnerRoomScene(progress);
+    const assets = previous.assets ?? (this.ownerRoomAssets.ready && !this.ownerRoomActive ? this.ownerRoomAssets : undefined);
+    const next = new OwnerRoomScene(progress, assets);
     next.layout.load(decor);
     next.group.visible = this.ownerRoomActive;
     if (!previous.lampEnabled) next.toggleLamp();
@@ -3762,6 +3769,10 @@ export class KosWorld {
   /** Tampilkan interior Rumah Juragan & sembunyikan dunia luar sampai pemain keluar. */
   public enterOwnerRoom(): void {
     if (!this.ownerRoomActive) {
+      // If loading finished since the last world sync, install before the room becomes visible.
+      if (this.ownerRoomAssets.ready && !this.ownerRoomScene.assets) {
+        this.syncOwnerRoomProgress(this.ownerRoomScene.progress, this.ownerRoomScene.layout.saved);
+      }
       this.ownerRoomActive = true;
       this.ownerRoomHiddenVisible.clear();
     }
@@ -5173,6 +5184,7 @@ export class KosWorld {
 
   /** Disposes scene GPU resources and clears runtime collections when tearing down the world. */
   public dispose(): void {
+    this.ownerRoomAssets.dispose();
     this._gameStarted = false;
     for (const room of this.rooms) room.tenantRig?.dispose?.();
     this.feedback.dispose(this.scene);
