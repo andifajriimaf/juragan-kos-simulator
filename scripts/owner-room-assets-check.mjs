@@ -1,0 +1,114 @@
+// Run: node scripts/owner-room-assets-check.mjs
+// Actual GLB parsing, scene geometry and interaction checks; no WebGL context needed.
+import { createServer } from 'vite';
+import { Box3, Vector3, Mesh, MeshStandardMaterial, InstancedMesh } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+const nop = () => {};
+globalThis.document = {
+  createElement(type) {
+    if (type !== 'canvas') throw new Error(type);
+    const canvas = { width: 0, height: 0 };
+    const ctx = new Proxy({
+      canvas,
+      createLinearGradient: () => ({ addColorStop: nop }),
+      createRadialGradient: () => ({ addColorStop: nop }),
+      measureText: () => ({ width: 10 }),
+    }, { get: (t, p) => p in t ? t[p] : nop });
+    canvas.getContext = () => ctx;
+    return canvas;
+  },
+};
+const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom' });
+try {
+  const { OwnerRoomScene } = await vite.ssrLoadModule('/src/world/ownerRoomScene.ts');
+  const { OwnerRoomAssets, OWNER_ASSET_IDS } = await vite.ssrLoadModule('/src/world/ownerRoomAssets.ts');
+  const { disposeObject3D } = await vite.ssrLoadModule('/src/world/disposeObject.ts');
+  const { placementError, accessError } = await vite.ssrLoadModule('/src/game/core/ownerDecor.ts');
+  const loader = new GLTFLoader();
+  const load = async id => {
+    const bytes = await fs.readFile(new URL('../public/models/props/owner-room-level1/' + id + '.glb', import.meta.url));
+    return (await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '')).scene;
+  };
+  const assets = new OwnerRoomAssets();
+  await assets.load(load);
+  assert.ok(assets.ready);
+  assert.equal(OWNER_ASSET_IDS.length, 22);
+  const room = new OwnerRoomScene(undefined, assets);
+  room.group.updateMatrixWorld(true);
+  for (const id of OWNER_ASSET_IDS) {
+    assert.ok(assets.has(id), id + ' loaded');
+    const name = ['floor_wood', 'wall_panel'].includes(id) ? 'cozy_' + id + '_tiles' : 'cozy_' + id;
+    const model = room.group.getObjectByName(name);
+    assert.ok(model, id + ' placed');
+    assert.ok(new Box3().setFromObject(model).getSize(new Vector3()).length() > 0, id + ' has geometry');
+  }
+  assert.equal(room.layout.items.length, 6);
+  assert.equal(room.getInteractables().length, 4);
+  assert.deepEqual(room.getInteractables().map(o => o.userData.interactable.id), [
+    'owner_room_exit_door', 'owner_room_light_switch', 'owner_room_bed', 'owner_room_desk'
+  ]);
+  for (const root of room.getInteractables()) root.traverse(obj => {
+    assert.equal(obj.userData.interactable.id, root.userData.interactable.id, 'interaction tag propagated');
+  });
+  for (const item of room.layout.items) {
+    assert.equal(placementError(item, room.layout.items, 1), '', item.id + ' default placement');
+  }
+  assert.equal(accessError(room.layout.items, 1), '', 'walk paths');
+  const floor = room.group.getObjectByName('cozy_floor_wood_tiles');
+  const tileMeshes = floor.children.filter(o => o instanceof InstancedMesh);
+  assert.ok(tileMeshes.length > 0 && tileMeshes.every(m => m.count === 48));
+  let bulb;
+  room.group.getObjectByName('cozy_pendant_light').traverse(o => {
+    if (o instanceof Mesh && o.material instanceof MeshStandardMaterial && o.material.name === 'Pillow linen') bulb = o.material;
+  });
+  assert.ok(bulb);
+  assert.equal(room.toggleLamp(), false); assert.ok(bulb.emissiveIntensity < 0.1);
+  assert.equal(room.toggleLamp(), true); assert.ok(bulb.emissiveIntensity > 1);
+  const old = room.layout.snapshot();
+  const bed = room.layout.get('bed');
+  const oldCollider = { ...bed.collider };
+  room.setEditing(true);
+  room.layout.move(bed, { x: -1.7, z: -.8, turn: 1 });
+  assert.notDeepEqual(bed.collider, oldCollider);
+  assert.ok(bed.root.getObjectByName('cozy_bed'));
+  room.layout.restore(old);
+  room.setEditing(false);
+  assert.deepEqual(room.layout.snapshot(), old);
+  assert.deepEqual(bed.collider, oldCollider);
+  const wardrobe = room.layout.get('wardrobe');
+  // The original decor footprint is narrow X and long Z; rotate the GLB inside the root.
+  const size = new Box3().setFromObject(wardrobe.root).getSize(new Vector3());
+  assert.ok(size.x <= .65 && size.z <= 1.23, 'wardrobe collider dimensions');
+  disposeObject3D(room.group);
+  for (let tier = 1; tier <= 4; tier++) {
+    const progress = { house: tier, bed: tier, desk: tier, storage: tier, lounge: tier };
+    const rebuilt = new OwnerRoomScene(progress, assets);
+    assert.equal(rebuilt.getInteractables().length, 4);
+    assert.equal(Boolean(rebuilt.layout.get('bed').root.getObjectByName('cozy_bed')), tier === 1);
+    assert.equal(Boolean(rebuilt.layout.get('desk').root.getObjectByName('cozy_desk')), tier === 1);
+    assert.ok(rebuilt.group.getObjectByName('cozy_floor_wood_tiles'));
+    assert.ok(rebuilt.group.getObjectByName('cozy_window'));
+    disposeObject3D(rebuilt.group);
+  }
+  // Missing asset must retain old mesh and identical gameplay ID; other loaded resources work.
+  const partial = new OwnerRoomAssets();
+  const savedWarn = console.warn;
+  try {
+    console.warn = nop;
+    await partial.load(async id => id === 'bed' ? Promise.reject(new Error('missing')) : load(id));
+  } finally { console.warn = savedWarn; }
+  const fallback = new OwnerRoomScene(undefined, partial);
+  assert.equal(fallback.layout.get('bed').root.getObjectByName('cozy_bed'), undefined);
+  assert.ok(fallback.layout.get('desk').root.getObjectByName('cozy_desk'));
+  assert.equal(fallback.getInteractables()[2].userData.interactable.id, 'owner_room_bed');
+  disposeObject3D(fallback.group);
+  partial.dispose();
+  assets.dispose();
+  assert.ok(!assets.ready && !assets.has('bed'));
+  console.log('PASS: all 22 GLBs, 6 movable pieces, 4 interaction roots, collision, rotation, lamp, instancing, all tiers, partial load fallback and disposal');
+} finally {
+  await vite.close();
+  delete globalThis.document;
+}

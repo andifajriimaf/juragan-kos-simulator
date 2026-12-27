@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 import { OwnerLayout } from './ownerLayout';
+import { OwnerRoomAssets, ownerFloorTiles, ownerWallTiles } from './ownerRoomAssets';
 import { segmentIntersectsBox2D, tagInteractable } from './kosUtils';
 import {
   OWNER_ROOM_BED_LOCAL,
@@ -91,7 +92,7 @@ export class OwnerRoomScene {
   private readonly annexLamp: THREE.PointLight | null;
   public readonly progress: OwnerHouseProgress;
 
-  constructor(progress = normalizeOwnerHouse(undefined)) {
+  constructor(progress = normalizeOwnerHouse(undefined), public readonly assets?: OwnerRoomAssets) {
     this.progress = progress;
     this.layout = new OwnerLayout(this.group, progress.house);
     this.annexWidth = (progress.house - 1) * OWNER_ROOM_ANNEX_WIDTH;
@@ -123,6 +124,23 @@ export class OwnerRoomScene {
       this.annexLamp.position.set(ROOM_HALF_W + this.annexWidth / 2, 2.5, 0.1);
       this.group.add(this.annexLamp);
     }
+    // Dispose local fallback materials not attached to the final room. Shared
+    // procedural maps are owned by the world, not by the room.
+    const usedMaterials = new Set<THREE.Material>();
+    this.group.traverse(obj => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const mat of mats) usedMaterials.add(mat);
+    });
+    const fallbackMaterials = [
+      photoMat, clockFaceMat, calendarMat, ledgerMat, rugTopMat, doorMatTopMat,
+      ...Object.values(this.materials).flat(),
+    ];
+    for (const mat of fallbackMaterials) {
+      if (usedMaterials.has(mat)) continue;
+      if (mat.map && !mat.map.userData.shared) mat.map.dispose();
+      mat.dispose();
+    }
   }
 
   private buildShell(
@@ -133,39 +151,70 @@ export class OwnerRoomScene {
   ): void {
     const g = this.group;
     const m = this.materials;
-    const doorMat = new THREE.MeshStandardMaterial({ color: 0x2f6f5e, roughness: 0.72 });
-    const doorPanelMat = new THREE.MeshStandardMaterial({ color: 0x275c4f, roughness: 0.74 });
 
     // Lantai papan kayu & plint.
-    addBox(g, ROOM_HALF_W * 2, 0.1, ROOM_HALF_D * 2, 0, -0.05, 0, m.floor, false, true);
-    addBox(g, 7.0, 0.12, 0.06, 0, 0.06, BACK_WALL_Z + 0.09, m.floorTrim, false, true);
-    addBox(g, 0.06, 0.12, 5.2, -3.47, 0.06, 0, m.floorTrim, false, true);
-    addBox(g, 0.06, 0.12, 5.2, 3.47 + this.annexWidth, 0.06, 0, m.floorTrim, false, true);
+    const floor = ownerFloorTiles(this.assets, ROOM_HALF_W * 2 + this.annexWidth, ROOM_HALF_D * 2, this.annexWidth / 2);
+    if (floor) {
+      // Solid backing under the tiny plank seams, at the original room footprint.
+      addBox(g, ROOM_HALF_W * 2 + this.annexWidth, 0.03, ROOM_HALF_D * 2,
+        this.annexWidth / 2, -0.085, 0, m.floorTrim, false, true);
+      g.add(floor);
+    } else addBox(g, ROOM_HALF_W * 2, 0.1, ROOM_HALF_D * 2, 0, -0.05, 0, m.floor, false, true);
+    if (!this.assets?.has('wall_panel')) {
+      addBox(g, 7.0, 0.12, 0.06, 0, 0.06, BACK_WALL_Z + 0.09, m.floorTrim, false, true);
+      addBox(g, 0.06, 0.12, 5.2, -3.47, 0.06, 0, m.floorTrim, false, true);
+      addBox(g, 0.06, 0.12, 5.2, 3.47 + this.annexWidth, 0.06, 0, m.floorTrim, false, true);
+    }
 
     // Ekspansi hanya dibangun bila terbeli, dengan lantai bertekstur berulang per ruang.
     for (let i = 0; i < this.progress.house - 1; i++) {
       const x = ROOM_HALF_W + (i + 0.5) * OWNER_ROOM_ANNEX_WIDTH;
-      addBox(g, OWNER_ROOM_ANNEX_WIDTH, 0.1, ROOM_HALF_D * 2, x, -0.05, 0, m.floor, false, true);
-      addBox(this.backWallGroup, OWNER_ROOM_ANNEX_WIDTH, WALL_H, WALL_T, x, WALL_H / 2, BACK_WALL_Z, m.wall);
+      if (!floor) addBox(g, OWNER_ROOM_ANNEX_WIDTH, 0.1, ROOM_HALF_D * 2, x, -0.05, 0, m.floor, false, true);
+      if (!this.assets?.has('wall_panel')) addBox(this.backWallGroup, OWNER_ROOM_ANNEX_WIDTH, WALL_H, WALL_T, x, WALL_H / 2, BACK_WALL_Z, m.wall);
       addBox(this.backWallGroup, OWNER_ROOM_ANNEX_WIDTH, 0.08, 0.06, x, 2.95, BACK_WALL_Z + 0.07, m.wallTrim, false, true);
-      addBox(g, OWNER_ROOM_ANNEX_WIDTH, 0.12, 0.06, x, 0.06, BACK_WALL_Z + 0.09, m.floorTrim, false, true);
+      if (!this.assets?.has('wall_panel')) addBox(g, OWNER_ROOM_ANNEX_WIDTH, 0.12, 0.06, x, 0.06, BACK_WALL_Z + 0.09, m.floorTrim, false, true);
     }
 
     // Dinding belakang (ikut jendela, gorden, jam, & bingkai foto agar cutaway-nya rapi).
-    addBox(this.backWallGroup, ROOM_HALF_W * 2, WALL_H, WALL_T, 0, WALL_H / 2, BACK_WALL_Z, m.wall);
-    addBox(this.backWallGroup, 1.7, 1.25, 0.04, 0, 1.75, BACK_WALL_Z + 0.07, m.glass, false, false);
-    for (const fy of [1.08, 2.42]) addBox(this.backWallGroup, 1.9, 0.09, 0.14, 0, fy, BACK_WALL_Z + 0.1, m.woodDark);
-    for (const fx of [-0.9, 0.9]) addBox(this.backWallGroup, 0.09, 1.42, 0.14, fx, 1.75, BACK_WALL_Z + 0.1, m.woodDark);
-    addBox(this.backWallGroup, 0.05, 1.25, 0.06, 0, 1.75, BACK_WALL_Z + 0.11, m.woodDark, false, false);
-    addBox(this.backWallGroup, 1.7, 0.05, 0.06, 0, 1.75, BACK_WALL_Z + 0.11, m.woodDark, false, false);
-    addBox(this.backWallGroup, 2.1, 0.09, 0.28, 0, 1.02, BACK_WALL_Z + 0.16, m.wallTrim);
+    const backWall = ownerWallTiles(this.assets, ROOM_HALF_W * 2 + this.annexWidth, this.annexWidth / 2, BACK_WALL_Z + 0.05, 0);
+    if (backWall) this.backWallGroup.add(backWall);
+    else addBox(this.backWallGroup, ROOM_HALF_W * 2, WALL_H, WALL_T, 0, WALL_H / 2, BACK_WALL_Z, m.wall);
+    const window = this.assets?.create('window');
+    if (window) {
+      window.position.set(0, 1.04, BACK_WALL_Z + 0.07);
+      this.backWallGroup.add(window);
+    } else {
+      addBox(this.backWallGroup, 1.7, 1.25, 0.04, 0, 1.75, BACK_WALL_Z + 0.07, m.glass, false, false);
+      for (const fy of [1.08, 2.42]) addBox(this.backWallGroup, 1.9, 0.09, 0.14, 0, fy, BACK_WALL_Z + 0.1, m.woodDark);
+      for (const fx of [-0.9, 0.9]) addBox(this.backWallGroup, 0.09, 1.42, 0.14, fx, 1.75, BACK_WALL_Z + 0.1, m.woodDark);
+      addBox(this.backWallGroup, 0.05, 1.25, 0.06, 0, 1.75, BACK_WALL_Z + 0.11, m.woodDark, false, false);
+      addBox(this.backWallGroup, 1.7, 0.05, 0.06, 0, 1.75, BACK_WALL_Z + 0.11, m.woodDark, false, false);
+      addBox(this.backWallGroup, 2.1, 0.09, 0.28, 0, 1.02, BACK_WALL_Z + 0.16, m.wallTrim);
+    }
     // Gorden berlipat & tongkatnya.
-    addBox(this.backWallGroup, 2.3, 0.05, 0.05, 0, 2.5, BACK_WALL_Z + 0.15, m.woodDark, false, false);
-    addOwnerWindowCurtains(this.backWallGroup, m, BACK_WALL_Z);
+    const curtains = this.assets?.create('curtains');
+    if (curtains) {
+      curtains.position.set(0, 1.04, BACK_WALL_Z + 0.14);
+      this.backWallGroup.add(curtains);
+    } else {
+      addBox(this.backWallGroup, 2.3, 0.05, 0.05, 0, 2.5, BACK_WALL_Z + 0.15, m.woodDark, false, false);
+      addOwnerWindowCurtains(this.backWallGroup, m, BACK_WALL_Z);
+    }
     // Barang kecil di ambang jendela.
-    const sillDecor = buildOwnerWindowSillDecor(m);
-    sillDecor.position.set(0, 1.065, BACK_WALL_Z + 0.16);
-    this.backWallGroup.add(sillDecor);
+    if (this.assets?.has('succulent') && this.assets.has('books')) {
+      const succulent = this.assets.create('succulent');
+      const books = this.assets.create('books');
+      if (succulent && books) {
+        succulent.scale.setScalar(0.55);
+        succulent.position.set(-0.59, 1.073, BACK_WALL_Z + 0.18);
+        books.position.set(0.62, 1.073, BACK_WALL_Z + 0.18);
+        this.backWallGroup.add(succulent, books);
+      }
+    } else {
+      const sillDecor = buildOwnerWindowSillDecor(m);
+      sillDecor.position.set(0, 1.065, BACK_WALL_Z + 0.16);
+      this.backWallGroup.add(sillDecor);
+    }
     // Dua bingkai foto keluarga di dinding belakang (di atas meja).
     for (const [px, py, rot, scale] of [
       [1.55, 2.05, 0, 1],
@@ -175,15 +224,22 @@ export class OwnerRoomScene {
       frame.position.set(px, py, BACK_WALL_Z + 0.08);
       frame.rotation.z = rot;
       frame.scale.setScalar(scale);
-      addBox(frame, 0.42, 0.34, 0.03, 0, 0, 0, m.woodDark);
-      const face = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.26), photoMat);
-      face.position.z = 0.018;
-      frame.add(face);
+      const picture = this.assets?.create('family_photo');
+      if (picture) {
+        picture.position.y = -0.17;
+        frame.add(picture);
+      } else {
+        addBox(frame, 0.42, 0.34, 0.03, 0, 0, 0, m.woodDark);
+        const face = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.26), photoMat);
+        face.position.z = 0.018;
+        frame.add(face);
+      }
       this.backWallGroup.add(frame);
     }
     // Jam dinding di atas kasur.
-    const clock = buildOwnerWallClock(m, clockFaceMat);
-    clock.position.set(-2.15, 2.05, BACK_WALL_Z + 0.08);
+    const newClock = this.assets?.create('wall_clock');
+    const clock = newClock ?? buildOwnerWallClock(m, clockFaceMat);
+    clock.position.set(-2.15, newClock ? 1.86 : 2.05, BACK_WALL_Z + 0.08);
     this.backWallGroup.add(clock);
     // Lis plafon kayu.
     addBox(this.backWallGroup, ROOM_HALF_W * 2, 0.08, 0.06, 0, 2.95, BACK_WALL_Z + 0.07, m.wallTrim, false, true);
@@ -191,17 +247,23 @@ export class OwnerRoomScene {
     this.group.add(this.backWallGroup);
 
     // Dinding kiri & kanan + lis plafon + kalender & gantungan baju.
-    addBox(this.leftWallGroup, WALL_T, WALL_H, ROOM_HALF_D * 2, -ROOM_HALF_W + 0.06, WALL_H / 2, 0, m.wall);
+    const leftWall = ownerWallTiles(this.assets, ROOM_HALF_D * 2, -ROOM_HALF_W + 0.12, 0, Math.PI / 2);
+    if (leftWall) this.leftWallGroup.add(leftWall);
+    else addBox(this.leftWallGroup, WALL_T, WALL_H, ROOM_HALF_D * 2, -ROOM_HALF_W + 0.06, WALL_H / 2, 0, m.wall);
     addBox(this.leftWallGroup, 0.08, 0.08, ROOM_HALF_D * 2, -ROOM_HALF_W + 0.12, 2.95, 0, m.wallTrim, false, true);
 
-    addBox(this.rightWallGroup, WALL_T, WALL_H, ROOM_HALF_D * 2, ROOM_HALF_W - 0.06, WALL_H / 2, 0, m.wall);
+    const rightWall = ownerWallTiles(this.assets, ROOM_HALF_D * 2, ROOM_HALF_W - 0.12, 0, -Math.PI / 2);
+    if (rightWall) this.rightWallGroup.add(rightWall);
+    else addBox(this.rightWallGroup, WALL_T, WALL_H, ROOM_HALF_D * 2, ROOM_HALF_W - 0.06, WALL_H / 2, 0, m.wall);
     addBox(this.rightWallGroup, 0.08, 0.08, ROOM_HALF_D * 2, ROOM_HALF_W - 0.12, 2.95, 0, m.wallTrim, false, true);
-    const calendar = buildOwnerWallCalendar(m, calendarMat);
-    calendar.position.set(ROOM_HALF_W - 0.145, 1.85, -1.5);
+    const newCalendar = this.assets?.create('calendar');
+    const calendar = newCalendar ?? buildOwnerWallCalendar(m, calendarMat);
+    calendar.position.set(ROOM_HALF_W - 0.145, newCalendar ? 1.65 : 1.85, -1.5);
     calendar.rotation.y = -Math.PI / 2;
     this.rightWallGroup.add(calendar);
-    const hooks = buildOwnerCoatHooks(m);
-    hooks.position.set(ROOM_HALF_W - 0.145, 1.78, 2.1);
+    const newHooks = this.assets?.create('coat_hooks');
+    const hooks = newHooks ?? buildOwnerCoatHooks(m);
+    hooks.position.set(ROOM_HALF_W - 0.145, newHooks ? 1.29 : 1.78, 2.1);
     hooks.rotation.y = -Math.PI / 2;
     this.rightWallGroup.add(hooks);
     batchOwnerHouseParts(this.rightWallGroup);
@@ -216,20 +278,28 @@ export class OwnerRoomScene {
     // Pintu keluar di sisi depan dengan kusen, engsel, & pelat tendang.
     const doorGroup = new THREE.Group();
     doorGroup.position.set(0, 0, FRONT_DOOR_Z);
-    addBox(doorGroup, 0.1, 2.24, 0.16, -0.52, 1.12, 0, m.woodDark);
-    addBox(doorGroup, 0.1, 2.24, 0.16, 0.52, 1.12, 0, m.woodDark);
-    addBox(doorGroup, 1.14, 0.1, 0.16, 0, 2.2, 0, m.woodDark);
-    addBox(doorGroup, 0.07, 2.32, 0.07, -0.6, 1.16, 0.02, m.woodDark);
-    addBox(doorGroup, 0.07, 2.32, 0.07, 0.6, 1.16, 0.02, m.woodDark);
-    addBox(doorGroup, 1.27, 0.07, 0.07, 0, 2.3, 0.02, m.woodDark);
-    addBox(doorGroup, 0.9, 2.08, 0.08, 0, 1.04, 0, doorMat);
-    addBox(doorGroup, 0.68, 0.8, 0.03, 0, 1.38, -0.055, doorPanelMat, false, false);
-    addBox(doorGroup, 0.68, 0.72, 0.03, 0, 0.52, -0.055, doorPanelMat, false, false);
-    addBox(doorGroup, 0.86, 0.16, 0.02, 0, 0.18, 0.055, m.metalSteel, false, false);
-    for (const hy of [0.45, 1.1, 1.75]) {
-      addBox(doorGroup, 0.035, 0.11, 0.028, -0.465, hy, 0.05, m.brass, false, false);
+    const door = this.assets?.create('door');
+    if (door) {
+      door.rotation.y = Math.PI;
+      doorGroup.add(door);
+    } else {
+      const doorMat = new THREE.MeshStandardMaterial({ color: 0x2f6f5e, roughness: 0.72 });
+      const doorPanelMat = new THREE.MeshStandardMaterial({ color: 0x275c4f, roughness: 0.74 });
+      addBox(doorGroup, 0.1, 2.24, 0.16, -0.52, 1.12, 0, m.woodDark);
+      addBox(doorGroup, 0.1, 2.24, 0.16, 0.52, 1.12, 0, m.woodDark);
+      addBox(doorGroup, 1.14, 0.1, 0.16, 0, 2.2, 0, m.woodDark);
+      addBox(doorGroup, 0.07, 2.32, 0.07, -0.6, 1.16, 0.02, m.woodDark);
+      addBox(doorGroup, 0.07, 2.32, 0.07, 0.6, 1.16, 0.02, m.woodDark);
+      addBox(doorGroup, 1.27, 0.07, 0.07, 0, 2.3, 0.02, m.woodDark);
+      addBox(doorGroup, 0.9, 2.08, 0.08, 0, 1.04, 0, doorMat);
+      addBox(doorGroup, 0.68, 0.8, 0.03, 0, 1.38, -0.055, doorPanelMat, false, false);
+      addBox(doorGroup, 0.68, 0.72, 0.03, 0, 0.52, -0.055, doorPanelMat, false, false);
+      addBox(doorGroup, 0.86, 0.16, 0.02, 0, 0.18, 0.055, m.metalSteel, false, false);
+      for (const hy of [0.45, 1.1, 1.75]) {
+        addBox(doorGroup, 0.035, 0.11, 0.028, -0.465, hy, 0.05, m.brass, false, false);
+      }
+      addSphere(doorGroup, 0.05, 0.34, 1.02, -0.09, m.brass, 8, 5, false, false);
     }
-    addSphere(doorGroup, 0.05, 0.34, 1.02, -0.09, m.brass, 8, 5, false, false);
     batchOwnerHouseParts(doorGroup);
     tagInteractable(doorGroup, {
       id: 'owner_room_exit_door',
@@ -242,8 +312,15 @@ export class OwnerRoomScene {
     // Saklar lampu di dinding kiri dekat pintu (seperti saklar kamar kos).
     const switchGroup = new THREE.Group();
     switchGroup.position.set(-ROOM_HALF_W + 0.13, 1.32, 2.0);
-    addBox(switchGroup, 0.03, 0.2, 0.13, 0, 0, 0, m.white, false);
-    addBox(switchGroup, 0.05, 0.085, 0.055, 0.03, 0.02, 0, m.dark, false, false);
+    const wallSwitch = this.assets?.create('wall_switch');
+    if (wallSwitch) {
+      wallSwitch.rotation.y = Math.PI / 2;
+      wallSwitch.position.y = -0.09;
+      switchGroup.add(wallSwitch);
+    } else {
+      addBox(switchGroup, 0.03, 0.2, 0.13, 0, 0, 0, m.white, false);
+      addBox(switchGroup, 0.05, 0.085, 0.055, 0.03, 0.02, 0, m.dark, false, false);
+    }
     tagInteractable(switchGroup, {
       id: 'owner_room_light_switch',
       kind: 'owner_room_switch',
@@ -255,32 +332,56 @@ export class OwnerRoomScene {
     // Lampu gantung hangat di tengah ruangan (terang saat malam, lembut saat siang).
     this.lamp.position.set(0, 2.5, 0.1);
     g.add(this.lamp);
-    const bulbMat = new THREE.MeshStandardMaterial({
-      color: 0xfff6dc,
-      roughness: 0.4,
-      emissive: new THREE.Color(0xffd9a1),
-      emissiveIntensity: BULB_ON_EMISSIVE,
-    });
-    this.bulbMat = bulbMat;
-    addSphere(this.overhead, 0.11, 0, 2.58, 0.1, bulbMat, 8, 6, false, false);
-    const ceilingPlateMat = new THREE.MeshStandardMaterial({
-      color: 0xfff3d6,
-      roughness: 0.5,
-      emissive: new THREE.Color(0xffe0a3),
-      emissiveIntensity: 0.85,
-    });
-    const ceilingPlate = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.14, 0.26, 0.12, 12),
-      ceilingPlateMat
-    );
-    ceilingPlate.position.set(0, 2.92, 0.1);
-    this.overhead.add(ceilingPlate);
-    g.add(this.overhead);
-    addBox(this.overhead, 0.03, 0.3, 0.03, 0, 2.74, 0.1, m.woodDark, false, false);
+    const pendant = this.assets?.create('pendant_light');
+    if (pendant) {
+      pendant.position.set(0, 3.04, 0.1);
+      pendant.traverse(obj => {
+        if (!(obj instanceof THREE.Mesh)) return;
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const mat of mats) {
+          if (mat instanceof THREE.MeshStandardMaterial && mat.name === 'Pillow linen') {
+            mat.emissive.setHex(0xffd9a1);
+            mat.emissiveIntensity = BULB_ON_EMISSIVE;
+            this.bulbMat = mat;
+          }
+        }
+      });
+      this.overhead.add(pendant);
+      g.add(this.overhead);
+    } else {
+      const bulbMat = new THREE.MeshStandardMaterial({
+        color: 0xfff6dc,
+        roughness: 0.4,
+        emissive: new THREE.Color(0xffd9a1),
+        emissiveIntensity: BULB_ON_EMISSIVE,
+      });
+      this.bulbMat = bulbMat;
+      addSphere(this.overhead, 0.11, 0, 2.58, 0.1, bulbMat, 8, 6, false, false);
+      const ceilingPlateMat = new THREE.MeshStandardMaterial({
+        color: 0xfff3d6,
+        roughness: 0.5,
+        emissive: new THREE.Color(0xffe0a3),
+        emissiveIntensity: 0.85,
+      });
+      const ceilingPlate = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.14, 0.26, 0.12, 12),
+        ceilingPlateMat
+      );
+      ceilingPlate.position.set(0, 2.92, 0.1);
+      this.overhead.add(ceilingPlate);
+      g.add(this.overhead);
+      addBox(this.overhead, 0.03, 0.3, 0.03, 0, 2.74, 0.1, m.woodDark, false, false);
+    }
 
     // Keset pintu anyaman "Selamat Datang".
-    addBox(g, 1, 0.02, 0.44, 0, 0.02, 2.15, m.woodDark, false);
-    addPlane(g, 1, 0.44, 0, 0.031, 2.15, doorMatTopMat, false, true).rotation.x = -Math.PI / 2;
+    const mat = this.assets?.create('doormat');
+    if (mat) {
+      mat.position.set(0, 0.002, 2.15);
+      g.add(mat);
+    } else {
+      addBox(g, 1, 0.02, 0.44, 0, 0.02, 2.15, m.woodDark, false);
+      addPlane(g, 1, 0.44, 0, 0.031, 2.15, doorMatTopMat, false, true).rotation.x = -Math.PI / 2;
+    }
   }
 
   private buildFurniture(
@@ -291,7 +392,10 @@ export class OwnerRoomScene {
     const m = this.materials;
     const addPiece = this.layout.add;
 
-    const bed = buildOwnerBed(m, this.progress.bed);
+    const newBed = this.progress.bed === 1 ? this.assets?.create('bed') : undefined;
+    if (newBed) newBed.scale.set(0.99, 0.94, 1);
+    // Root tetap tanpa scale agar sistem dekor & titik animasi menggunakan koordinat lama.
+    const bed = newBed ? new THREE.Group().add(newBed) : buildOwnerBed(m, this.progress.bed);
     addPiece('bed', bed, OWNER_ROOM_BED_LOCAL.x, OWNER_ROOM_BED_LOCAL.z, 0, [1.28, 2.16]);
     tagInteractable(bed, {
       id: 'owner_room_bed',
@@ -305,7 +409,7 @@ export class OwnerRoomScene {
       addPiece('nightstand', buildOwnerBedsideTable(m, this.progress.bed), -1.05, -2.25, 0, [0.46, 0.4]);
     }
 
-    const desk = buildOwnerDesk(m, ledgerMat, this.progress.desk);
+    const desk = this.buildDesk(ledgerMat);
     addPiece('desk', desk, 1.85, -2.2, 0, [1.16, 0.6]);
     tagInteractable(desk, {
       id: 'owner_room_desk',
@@ -315,15 +419,24 @@ export class OwnerRoomScene {
     this.interactables.push(desk);
 
     addPiece(
-      'chair', buildOwnerChair(m, this.progress.desk),
+      'chair', this.buildChair(),
       OWNER_ROOM_DESK_CHAIR_LOCAL.x,
       OWNER_ROOM_DESK_CHAIR_LOCAL.z,
       OWNER_ROOM_DESK_CHAIR_LOCAL.facingYaw
     );
-    const wardrobe = buildOwnerWardrobe(m, this.progress.storage);
+    const newWardrobe = this.progress.storage === 1 ? this.assets?.create('wardrobe') : undefined;
+    if (newWardrobe) {
+      newWardrobe.rotation.y = -Math.PI / 2;
+      newWardrobe.scale.set(1, 1, 0.84);
+    }
+    const wardrobe = newWardrobe ? new THREE.Group().add(newWardrobe) : buildOwnerWardrobe(m, this.progress.storage);
     addPiece('wardrobe', wardrobe, 3.12 + this.annexWidth, 0.6, 0, [0.64, 1.22]);
-    addPiece('rug', buildOwnerRug(m, rugTopMat), 0, 0.35, 0);
-    addPiece('plant', buildOwnerPlant(m), -2.95, 2.1, 0, [0.44, 0.4]);
+    const rug = this.assets?.create('rug');
+    if (rug) rug.scale.set(1.4, 0.72, 1.08);
+    addPiece('rug', rug ? new THREE.Group().add(rug) : buildOwnerRug(m, rugTopMat), 0, 0.35, 0);
+    const plant = this.assets?.create('plant');
+    if (plant) plant.scale.set(0.72, 0.91, 0.72);
+    addPiece('plant', plant ? new THREE.Group().add(plant) : buildOwnerPlant(m), -2.95, 2.1, 0, [0.44, 0.4]);
 
     if (this.progress.desk > 1) {
       addPiece('bin', buildOwnerWasteBin(m), 1.46, -2.3, 0);
@@ -338,6 +451,29 @@ export class OwnerRoomScene {
     if (this.progress.house > 1) {
       addPiece('fan', buildOwnerFan(m), 2.55, 1.65, -0.4, [0.5, 0.5]);
     }
+  }
+
+  private buildDesk(ledgerMat: THREE.Material): THREE.Group {
+    const assets = this.assets;
+    if (this.progress.desk === 1 && assets?.has('desk') && assets.has('ledger') && assets.has('desk_lamp')) {
+      const desk = assets.create('desk');
+      const ledger = assets.create('ledger');
+      const lamp = assets.create('desk_lamp');
+      if (desk && ledger && lamp) {
+        desk.scale.set(1, 0.987, 0.985);
+        ledger.position.set(-0.09, 0.758, 0.075);
+        lamp.position.set(0.39, 0.758, -0.14);
+        return new THREE.Group().add(desk, ledger, lamp);
+      }
+    }
+    return buildOwnerDesk(this.materials, ledgerMat, this.progress.desk);
+  }
+
+  private buildChair(): THREE.Group {
+    const chair = this.progress.desk === 1 ? this.assets?.create('chair') : undefined;
+    if (!chair) return buildOwnerChair(this.materials, this.progress.desk);
+    chair.scale.set(1, 0.93, 0.93);
+    return new THREE.Group().add(chair);
   }
 
   setDecorView(x: number, z: number) {

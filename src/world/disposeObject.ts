@@ -36,6 +36,7 @@ export function disposeObject3D(root: THREE.Object3D | null | undefined, options
   const seenTex = new Set<THREE.Texture>();
 
   root.traverse((obj) => {
+    if (obj instanceof THREE.InstancedMesh) obj.dispose();
     const isSkinned = (obj as THREE.SkinnedMesh).isSkinnedMesh === true;
 
     const meshLike = obj as THREE.Mesh;

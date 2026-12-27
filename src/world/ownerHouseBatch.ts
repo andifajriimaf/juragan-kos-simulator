@@ -51,7 +51,7 @@ function batchStaticParts(root: THREE.Group, mode: 'room' | 'annex', disposeSour
   const transform = new THREE.Matrix4();
   const batches = new Map<string, THREE.Mesh[]>();
   root.traverse((obj) => {
-    if (!(obj instanceof THREE.Mesh) || Array.isArray(obj.material) || obj.material.transparent) return;
+    if (!(obj instanceof THREE.Mesh) || obj instanceof THREE.InstancedMesh || Array.isArray(obj.material) || obj.material.transparent) return;
     if (mode === 'room' && !isStaticRoomPart(obj, root)) return;
     if (obj.geometry.morphAttributes.position?.length || obj.geometry.morphAttributes.normal?.length) return;
     const key = [
