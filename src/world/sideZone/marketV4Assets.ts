@@ -1,3 +1,4 @@
+import { installMarketVisibility } from './marketVisibility.ts';
 import { setMarketRigBounds } from './marketRigBounds.ts';
 // Approved cozy V4 assets are scoped to the market. Keep the original scene's
 // gameplay, collisions, hours, traffic and weather; only replace shop visuals.
@@ -9,6 +10,11 @@ import { disposeObject3D } from '../disposeObject';
 import { createRiggedGlbNpc } from '../characters/riggedNpc';
 import { attachContactShadow } from '../characters/contactShadow';
 import type { AnimatedFbxCharacter } from '../characters/types';
+
+// Raycaster still intersects this proxy. Suppress its colourless GPU draw
+// without changing the shared hitbox material used in other zones.
+const pickOnly = new THREE.MeshBasicMaterial({ visible: false, colorWrite: false, depthWrite: false });
+pickOnly.userData.shared = true;
 
 const ASSET_ROOT = './models/market-v4/';
 const COZY_VISITORS_BATCH_7 = new Set(['rina', 'dedi', 'yati', 'ahong']);
@@ -67,6 +73,12 @@ export async function loadMarketV4Npc(asset: string, height: number): Promise<Ma
         !gltf.animations.some((clip) => clip.name.toLowerCase() === 'walk')) throw new Error('Market NPC missing animation');
     const rig = createRiggedGlbNpc({ scene: gltf.scene, clips: gltf.animations }, height, undefined, true);
     setMarketRigBounds(rig.group, height);
+    rig.group.traverse(part => {
+      if (part instanceof THREE.SkinnedMesh) installMarketVisibility(part);
+      else if (part instanceof THREE.Mesh && part.parent === rig.group &&
+        part.material instanceof THREE.MeshBasicMaterial && !part.material.colorWrite &&
+        !part.material.depthWrite && part.material.opacity === 0) part.material = pickOnly;
+    });
     attachContactShadow(rig.group, 0.42, 0.42, 0.022);
     let released = false;
     return { rig, release() {
