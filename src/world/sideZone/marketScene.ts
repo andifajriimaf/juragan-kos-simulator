@@ -60,6 +60,7 @@ import { SeasonalPlantScatter } from '../seasonalPlantScatter';
 import { getSeasonForDay } from '../../game/core/seasons';
 import {
   getMarketGroundY,
+  getMarketShopPromoAnchorZ,
   MARKET_GANG_CENTER_X,
   MARKET_GANG_CENTER_Z,
   MARKET_GANG_DEPTH,
@@ -78,8 +79,7 @@ import {
   MARKET_SIDEWALK_TOP_Y,
   MARKET_SIDEWALK_WIDTH,
   MARKET_SOUTH_SHOP_CENTER_Z,
-  MARKET_SOUTH_SHOP_COLLIDER_FRONT_Z,
-  MARKET_SOUTH_SHOP_COLLIDER_BACK_Z,
+  MARKET_SOUTH_SHOP_FACADE_Z,
   MARKET_SOUTH_SHOP_FALLBACK_DEPTH_SCALE,
   MARKET_SOUTH_SIDEWALK_CENTER_Z,
   MARKET_SOUTH_SIDEWALK_DEPTH,
@@ -736,7 +736,7 @@ export class MarketZone {
   }
 
   private buildAcrossStreetRukos(): void {
-    // 3 ruko kategori interaktif di seberang jalan, rapat ke trotoar: Sanitasi, Cat/Dekor/Material, & Pet Shop RT 04
+    // 3 ruko kategori interaktif di seberang jalan, sejajar tepi trotoar: Sanitasi, Cat/Dekor/Material, & Pet Shop RT 04
     const rukoSpecs = [
       {
         x: -11.5,
@@ -796,7 +796,8 @@ export class MarketZone {
 
     for (const spec of rukoSpecs) {
       const g = new THREE.Group();
-      g.position.set(spec.x, 0, MARKET_SOUTH_SHOP_CENTER_Z);
+      const cz = MARKET_SOUTH_SHOP_CENTER_Z;
+      g.position.set(spec.x, 0, cz);
       g.scale.z = MARKET_SOUTH_SHOP_FALLBACK_DEPTH_SCALE;
       const wallMat = new THREE.MeshStandardMaterial({
         map: rukoWallTex,
@@ -824,7 +825,7 @@ export class MarketZone {
       this.addBox(8.8, 0.36, 5.8, 0, 6.58, 0, roofMat, g, false, true);
 
       const cap = new THREE.Mesh(new THREE.BoxGeometry(8.86, 0.1, 5.86), snowCapMat);
-      cap.position.set(spec.x, 6.8, MARKET_SOUTH_SHOP_CENTER_Z);
+      cap.position.set(spec.x, 6.8, cz);
       cap.scale.z = MARKET_SOUTH_SHOP_FALLBACK_DEPTH_SCALE;
       this.roofSnowCaps.add(cap);
 
@@ -838,8 +839,8 @@ export class MarketZone {
       this.colliders.push({
         minX: spec.x - 4.2,
         maxX: spec.x + 4.2,
-        minZ: MARKET_SOUTH_SHOP_COLLIDER_FRONT_Z,
-        maxZ: MARKET_SOUTH_SHOP_COLLIDER_BACK_Z,
+        minZ: MARKET_SOUTH_SHOP_FACADE_Z,
+        maxZ: MARKET_SOUTH_SHOP_CENTER_Z + 2.6,
         floor: 1,
       });
     }
@@ -1522,7 +1523,7 @@ export class MarketZone {
     const armOffset = 0.04 + PROMO_BANNER_WIDTH / 2;
     const hangerOffsetZ = PROMO_BANNER_WIDTH / 2 - 0.3;
 
-    // Utara tetap di posisi lama. Selatan mengikuti pergeseran ruko (menghadap -Z).
+    // Anchor mengikuti dinding lantai atas tiap ruko V4 setelah disejajarkan dengan trotoar.
     const placements: readonly {
       category: MarketPromoCategoryId;
       x: number;
@@ -1530,13 +1531,13 @@ export class MarketZone {
       anchorZ: number;
       dirZ: 1 | -1;
     }[] = [
-      { category: 'seed', x: -12.65, y: 4.3, anchorZ: 2.65, dirZ: 1 },
-      { category: 'fishing', x: -2.25, y: 4.3, anchorZ: 2.65, dirZ: 1 },
-      { category: 'furniture', x: 8.15, y: 4.3, anchorZ: 2.65, dirZ: 1 },
-      { category: 'electronics', x: 18.55, y: 4.3, anchorZ: 2.65, dirZ: 1 },
-      { category: 'sanitation', x: -8.15, y: 4.9, anchorZ: MARKET_SOUTH_SHOP_CENTER_Z - 2.35, dirZ: -1 },
-      { category: 'decor_material', x: 3.35, y: 4.9, anchorZ: MARKET_SOUTH_SHOP_CENTER_Z - 2.35, dirZ: -1 },
-      { category: 'pet', x: 14.85, y: 4.9, anchorZ: MARKET_SOUTH_SHOP_CENTER_Z - 2.35, dirZ: -1 },
+      { category: 'seed', x: -12.65, y: 4.3, anchorZ: getMarketShopPromoAnchorZ('seed'), dirZ: 1 },
+      { category: 'fishing', x: -2.25, y: 4.3, anchorZ: getMarketShopPromoAnchorZ('fishing'), dirZ: 1 },
+      { category: 'furniture', x: 8.15, y: 4.3, anchorZ: getMarketShopPromoAnchorZ('furniture'), dirZ: 1 },
+      { category: 'electronics', x: 18.55, y: 4.3, anchorZ: getMarketShopPromoAnchorZ('electronics'), dirZ: 1 },
+      { category: 'sanitation', x: -8.15, y: 4.9, anchorZ: getMarketShopPromoAnchorZ('sanitation'), dirZ: -1 },
+      { category: 'decor_material', x: 3.35, y: 4.9, anchorZ: getMarketShopPromoAnchorZ('decor_material'), dirZ: -1 },
+      { category: 'pet', x: 14.85, y: 4.9, anchorZ: getMarketShopPromoAnchorZ('pet'), dirZ: -1 },
     ];
     for (let i = 0; i < placements.length; i++) {
       const p = placements[i];

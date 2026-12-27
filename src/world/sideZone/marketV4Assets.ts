@@ -4,7 +4,7 @@ import { setMarketRigBounds } from './marketRigBounds.ts';
 // gameplay, collisions, hours, traffic and weather; only replace shop visuals.
 import * as THREE from 'three';
 import type { MarketShopId } from '../../types';
-import { getMarketShopAssetOffsetZ } from './marketGround';
+import { getMarketShopAssetOffsetZ, getMarketShopCenterZ, getMarketShopFacing } from './marketGround';
 import { createGltfLoader } from '../gltfLoader';
 import { disposeObject3D } from '../disposeObject';
 import { createRiggedGlbNpc } from '../characters/riggedNpc';
@@ -19,6 +19,7 @@ pickOnly.userData.shared = true;
 const ASSET_ROOT = './models/market-v4/';
 const COZY_VISITORS_BATCH_7 = new Set(['rina', 'dedi', 'yati', 'ahong']);
 const COZY_SELLERS_BATCH_8 = new Set(['tarmi', 'ujang', 'harun', 'darma', 'lilis', 'wati', 'sinta']);
+const MARKET_SHOP_NOTICE_OFFSET_Z = 2.7;
 
 /** URL GLB satu NPC Pasar V4 (dipakai model dunia & potret dialognya). */
 export function marketV4NpcUrl(asset: string): string {
@@ -138,10 +139,14 @@ export async function installMarketV4Shops(host: ShopSwapHost): Promise<boolean>
     }
     // The compressed fallback depth is only for the procedural shell.
     entry.group.scale.z = 1;
-    const facing = entry.group.position.z < 10 ? 1 : -1;
-    entry.notice.position.z = facing * 2.7;
+    const facing = getMarketShopFacing(entry.shop);
+    const centerZ = getMarketShopCenterZ(entry.shop);
     // Asset vertices have the original world coordinates baked in; offset both primitives.
-    const offsetZ = getMarketShopAssetOffsetZ(entry.group.position.z, facing);
+    const offsetZ = getMarketShopAssetOffsetZ(entry.shop);
+    entry.notice.position.z =
+      centerZ + facing * MARKET_SHOP_NOTICE_OFFSET_Z - entry.group.position.z;
+    const shadow = entry.group.getObjectByName('__buildingContactShadow');
+    if (shadow) shadow.position.z = centerZ - entry.group.position.z;
     for (const id of [entry.shop, entry.shop + '_glow']) {
       const mesh = meshes.get(id);
       if (!mesh) continue;
@@ -159,10 +164,11 @@ export async function installMarketV4Shops(host: ShopSwapHost): Promise<boolean>
   for (const cap of [...host.roofSnowCaps.children]) old.add(cap);
   const snowGeo = new THREE.BoxGeometry(7.12, 0.06, 2.04);
   const snowMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.7 });
-  for (const { group } of host.shops) {
+  for (const { shop, group } of host.shops) {
+    const centerZ = getMarketShopCenterZ(shop);
     for (const side of [-1, 1]) {
       const cap = new THREE.Mesh(snowGeo, snowMat);
-      cap.position.set(group.position.x, 4.72, group.position.z + side * 0.91);
+      cap.position.set(group.position.x, 4.72, centerZ + side * 0.91);
       cap.rotation.x = side * 0.28;
       host.roofSnowCaps.add(cap);
     }

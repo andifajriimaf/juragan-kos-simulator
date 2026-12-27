@@ -5,20 +5,22 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as THREE from 'three';
 import {
-  getMarketGroundY, getMarketShopAssetOffsetZ,
-  MARKET_NORTH_SHOP_CENTER_Z, MARKET_SOUTH_SHOP_CENTER_Z,
-  MARKET_SOUTH_SHOP_COLLIDER_FRONT_Z, MARKET_SOUTH_SHOP_COLLIDER_BACK_Z,
-  MARKET_SOUTH_SIDEWALK_BACK_Z, MARKET_SOUTH_SELLER_Z, MARKET_SIDEWALK_TOP_Y,
+  getMarketGroundY, getMarketShopAssetOffsetZ, getMarketShopBoundsZ, getMarketShopCenterZ,
+  getMarketShopFacing, getMarketShopPromoAnchorZ,
+  MARKET_NORTH_SELLER_Z, MARKET_NORTH_SHOP_CENTER_Z, MARKET_NORTH_SHOP_COLLIDER_FRONT_OFFSET,
+  MARKET_NORTH_SHOP_FACADE_Z, MARKET_NORTH_SIDEWALK_CENTER_Z, MARKET_NORTH_SIDEWALK_DEPTH,
+  MARKET_SOUTH_SELLER_Z, MARKET_SOUTH_SHOP_CENTER_Z, MARKET_SOUTH_SHOP_COLLIDER_FRONT_OFFSET,
+  MARKET_SOUTH_SHOP_FACADE_Z, MARKET_SOUTH_SIDEWALK_CENTER_Z, MARKET_SOUTH_SIDEWALK_DEPTH,
+  MARKET_SIDEWALK_TOP_Y,
 } from '../src/world/sideZone/marketGround.ts';
 
 const root = 'public/models/market-v4/';
 const sellers = ['tarmi', 'ujang', 'harun', 'darma', 'lilis', 'wati', 'sinta'];
 const visitors = ['rina', 'dedi', 'yati', 'ahong'];
 const shops = [
-  ['seed', -15.6, MARKET_NORTH_SHOP_CENTER_Z], ['fishing', -5.2, MARKET_NORTH_SHOP_CENTER_Z],
-  ['furniture', 5.2, MARKET_NORTH_SHOP_CENTER_Z], ['electronics', 15.6, MARKET_NORTH_SHOP_CENTER_Z],
-  ['sanitation', -11.5, MARKET_SOUTH_SHOP_CENTER_Z], ['decor_material', 0, MARKET_SOUTH_SHOP_CENTER_Z],
-  ['pet', 11.5, MARKET_SOUTH_SHOP_CENTER_Z],
+  ['seed', -15.6], ['fishing', -5.2],
+  ['furniture', 5.2], ['electronics', 15.6],
+  ['sanitation', -11.5], ['decor_material', 0], ['pet', 11.5],
 ] as const;
 interface GlbView { buffer: number; byteOffset?: number; byteLength: number; extensions?: {
   EXT_meshopt_compression?: { buffer: number; byteOffset: number; byteLength: number; byteStride: number; count: number; mode: string; filter: string };
@@ -50,33 +52,42 @@ test('V4 shop GLB decodes in actual Three.js loader and aligns with existing map
   assert.equal(json.materials.length, 2);
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const { scene } = await loader.parseAsync(Uint8Array.from(bytes).buffer, '');
-  for (const [id, x, z] of shops) {
+  for (const [id, x] of shops) {
     const mesh = scene.getObjectByName(id);
     assert.ok(mesh instanceof THREE.Mesh, id);
     const glow = scene.getObjectByName(id + '_glow');
     assert.ok(glow instanceof THREE.Mesh);
-    const facing = z < 10 ? 1 : -1;
-    const offset = getMarketShopAssetOffsetZ(z, facing);
+    const offset = getMarketShopAssetOffsetZ(id);
     mesh.position.z += offset;
     glow.position.z += offset;
     const bounds = new THREE.Box3().setFromObject(mesh);
     assert.ok(Math.abs((bounds.min.x + bounds.max.x) / 2 - x) < 0.05, id + ' center X');
-    assert.ok(bounds.min.z >= z - 2.7 && bounds.max.z <= z + 2.7, id + ' collision footprint');
     assert.ok(bounds.max.y > 4.5 && bounds.max.y < 5.2, id + ' roof height');
+    const facing = getMarketShopFacing(id);
     if (facing === 1) {
-      assert.equal(offset, 0, id + ' north row unchanged');
+      assert.ok(Math.abs(bounds.max.z - MARKET_NORTH_SHOP_FACADE_Z) < 0.01, id + ' aligns with north sidewalk');
+      assert.ok(bounds.max.z <= MARKET_NORTH_SHOP_FACADE_Z + 0.01, id + ' stays off north sidewalk');
     } else {
-      assert.ok(offset < 0, id + ' moves toward the sidewalk');
-      assert.ok(bounds.min.z >= MARKET_SOUTH_SIDEWALK_BACK_Z - 0.001, id + ' leaves sidewalk clear');
-      assert.ok(bounds.min.z < MARKET_SOUTH_SIDEWALK_BACK_Z + 0.15, id + ' reaches sidewalk');
-      assert.ok(bounds.min.z >= MARKET_SOUTH_SHOP_COLLIDER_FRONT_Z, id + ' front solid');
-      assert.ok(bounds.max.z <= MARKET_SOUTH_SHOP_COLLIDER_BACK_Z, id + ' back solid');
-      assert.ok(MARKET_SOUTH_SELLER_Z + 0.28 < MARKET_SOUTH_SHOP_COLLIDER_FRONT_Z);
-      assert.equal(getMarketGroundY(x, MARKET_SOUTH_SELLER_Z), MARKET_SIDEWALK_TOP_Y);
-      assert.ok(MARKET_SOUTH_SELLER_Z - 0.28 > 15.25 + 0.28, id + ' keeps walking lane clear');
+      assert.ok(Math.abs(bounds.min.z - MARKET_SOUTH_SHOP_FACADE_Z) < 0.01, id + ' aligns with south sidewalk');
+      assert.ok(bounds.min.z >= MARKET_SOUTH_SHOP_FACADE_Z - 0.01, id + ' stays off south sidewalk');
     }
+    const footprint = getMarketShopBoundsZ(id);
+    assert.ok(bounds.min.z >= footprint.minZ - 0.01 && bounds.max.z <= footprint.maxZ + 0.01, id + ' solid footprint');
+    const center = getMarketShopCenterZ(id);
+    assert.ok(center > bounds.min.z && center < bounds.max.z, id + ' roof center inside mesh');
+    const promo = getMarketShopPromoAnchorZ(id);
+    assert.ok(promo > bounds.min.z && promo < bounds.max.z, id + ' promo anchor inside mesh');
   }
-  assert.equal(MARKET_SOUTH_SELLER_Z, 17.35, 'seller stays at original position');
+  assert.equal(MARKET_NORTH_SHOP_FACADE_Z, MARKET_NORTH_SIDEWALK_CENTER_Z - MARKET_NORTH_SIDEWALK_DEPTH / 2);
+  assert.equal(MARKET_SOUTH_SHOP_FACADE_Z, MARKET_SOUTH_SIDEWALK_CENTER_Z + MARKET_SOUTH_SIDEWALK_DEPTH / 2);
+  assert.ok(Math.abs(MARKET_NORTH_SHOP_CENTER_Z + MARKET_NORTH_SHOP_COLLIDER_FRONT_OFFSET - MARKET_NORTH_SHOP_FACADE_Z) < 1e-9);
+  assert.ok(Math.abs(MARKET_SOUTH_SHOP_CENTER_Z - MARKET_SOUTH_SHOP_COLLIDER_FRONT_OFFSET - MARKET_SOUTH_SHOP_FACADE_Z) < 1e-9);
+  assert.equal(getMarketGroundY(-13.4, MARKET_NORTH_SELLER_Z), MARKET_SIDEWALK_TOP_Y);
+  assert.equal(getMarketGroundY(-12.7, MARKET_SOUTH_SELLER_Z), MARKET_SIDEWALK_TOP_Y);
+  assert.ok(MARKET_NORTH_SELLER_Z - 0.28 > MARKET_NORTH_SHOP_FACADE_Z, 'north sellers in front of shops');
+  assert.ok(MARKET_NORTH_SELLER_Z + 0.28 < 6.9 - 0.28, 'north walking lane stays clear');
+  assert.ok(MARKET_SOUTH_SELLER_Z + 0.28 < MARKET_SOUTH_SHOP_FACADE_Z, 'south sellers in front of shops');
+  assert.ok(MARKET_SOUTH_SELLER_Z - 0.28 > 15.25 + 0.28, 'south walking lane stays clear');
   assert.ok(bytes.length < 1_200_000);
 });
 
