@@ -1,3 +1,4 @@
+import { OCCLUDER_MIN_DIM } from './occlusion.ts';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -24,6 +25,12 @@ function isStaticRoomPart(mesh: THREE.Mesh, root: THREE.Group): boolean {
   );
 }
 
+// Only pass dedicated static groups. Keep shared box buffers and the original
+// cast/receive flags, including those on theme-controlled exterior materials.
+export function batchBuildingParts(root: THREE.Group): void {
+  batchStaticParts(root, 'building', false);
+}
+
 // Static, non-interactive children only. Source boxes may be shared with other rooms.
 export function batchStaticFurniture(root: THREE.Group): void {
   root.traverse(obj => { if (obj instanceof THREE.Mesh) obj.castShadow = false; });
@@ -44,14 +51,19 @@ export function batchDecor(root: THREE.Group): () => void {
   };
 }
 
-function batchStaticParts(root: THREE.Group, mode: 'room' | 'annex', disposeSources = true,
+function batchStaticParts(root: THREE.Group, mode: 'room' | 'annex' | 'building', disposeSources = true,
   editable?: { sources: THREE.Mesh[]; merged: THREE.Mesh[] }): void {
   root.updateMatrixWorld(true);
   const inverse = root.matrixWorld.clone().invert();
   const transform = new THREE.Matrix4();
   const batches = new Map<string, THREE.Mesh[]>();
   root.traverse((obj) => {
-    if (!(obj instanceof THREE.Mesh) || obj instanceof THREE.InstancedMesh || Array.isArray(obj.material) || obj.material.transparent) return;
+    if (!(obj instanceof THREE.Mesh) || Array.isArray(obj.material) || obj.material.transparent) return;
+    if (obj instanceof THREE.InstancedMesh || obj instanceof THREE.SkinnedMesh) return;
+    if (mode === 'building' && obj.geometry instanceof THREE.BoxGeometry) {
+      const { width, height, depth } = obj.geometry.parameters;
+      if (Math.max(width, height, depth) >= OCCLUDER_MIN_DIM) return;
+    }
     if (mode === 'room' && !isStaticRoomPart(obj, root)) return;
     if (obj.geometry.morphAttributes.position?.length || obj.geometry.morphAttributes.normal?.length) return;
     const key = [
@@ -70,7 +82,7 @@ function batchStaticParts(root: THREE.Group, mode: 'room' | 'annex', disposeSour
       return mesh.geometry.clone().applyMatrix4(transform);
     });
     const merged = mergeGeometries(pieces);
-    if (mode === 'annex') {
+    if (mode !== 'room') {
       for (const piece of pieces) piece.dispose();
     }
     if (!merged) continue;

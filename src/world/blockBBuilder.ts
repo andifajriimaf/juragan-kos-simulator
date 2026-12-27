@@ -1,3 +1,4 @@
+import { batchBuildingParts } from './ownerHouseBatch.ts';
 import { balconyGarden, porchPosts, walnutCanopy } from './cozyVeranda.ts';
 import * as THREE from 'three';
 import type { AABB } from './KosWorld';
@@ -69,6 +70,15 @@ export interface BlockBExpansionHost {
     block?: 'A' | 'B'
   ): void;
   buildLuxuryElevator(floor2Y: number): void;
+}
+
+// BoxGeometry uses six indices per face. The four edges use the same
+// material, while slots 4/5 remain available to the dynamic sign updater.
+function combineSignEdges(geometry: THREE.BoxGeometry): void {
+  geometry.clearGroups();
+  geometry.addGroup(0, 24, 0);
+  geometry.addGroup(24, 6, 4);
+  geometry.addGroup(30, 6, 5);
 }
 
 /** Membangun area ekspansi Lahan Sebelah / Blok B (Lantai 1, Lantai 2, Fasad Mewah, & Papan Lahan). */
@@ -224,8 +234,9 @@ export function buildBlockBExpansionGroup(
   });
   blockBLuxBulbMat.userData.mutable = true;
   host.porchBulbMats?.push(blockBLuxBulbMat);
+  const vipPorch = new THREE.Group();
   buildBlockBLuxPolish({
-    parent: host.blockBGroup,
+    parent: vipPorch,
     scene: host.scene,
     colliders: host.colliders,
     marbleMat,
@@ -236,6 +247,8 @@ export function buildBlockBExpansionGroup(
       host.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
   });
 
+  batchBuildingParts(vipPorch);
+  host.blockBGroup.add(vipPorch);
   host.blockBGroup.add(host.blockBFloor1BasePillars);
   // Timber-toned fascia & warm LED cove strip along Blok B Lt.1 front canopy
   host.blockBRoofFasciaMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.36, metalness: 0.38 });
@@ -258,6 +271,7 @@ export function buildBlockBExpansionGroup(
       new THREE.MeshBasicMaterial({ map: blokBTex }),
     ]
   );
+  combineSignEdges(blokBSign.geometry);
   blokBSign.position.set(bx, 3.52, -0.82);
   // Bingkai kayu tipis mengelilingi papan (anak dari papan agar ikut tersembunyi saat plang disembunyikan).
   for (const by of [0.46, -0.46]) {
@@ -344,6 +358,7 @@ export function buildBlockBExpansionGroup(
     host.blockBFloor2LuxPillars.add(bLedBot);
   }
   host.addBox(12.6, 0.07, 0.07, bx, floor2Y + 2.96, -1.08, ledStripMat, host.blockBFloor2LuxPillars);
+  batchBuildingParts(host.blockBFloor2LuxPillars);
   host.blockBSecondFloorGroup.add(host.blockBFloor2LuxPillars);
   // LUXURY PANORAMIC GLASS ELEVATOR (Lift Kaca Mewah) in the center corridor between Blok A & Blok B!
   host.buildLuxuryElevator(floor2Y);
@@ -427,32 +442,35 @@ export function buildBlockBExpansionGroup(
     roughness: 0.25,
   });
   // Front fence left section (x: 8.0 -> 12.8, z: 5.9) — polos sampai tanah seperti pagar Blok A
-  host.addBox(4.8, 1.15, 0.3, 10.4, 0.58, 5.9, fenceMatB, host.blockBGroup);
-  host.addBox(4.88, 0.09, 0.4, 10.4, 1.19, 5.9, fenceCapMatB, host.blockBGroup, true, true);
+  const gateDetails = new THREE.Group();
+  host.addBox(4.8, 1.15, 0.3, 10.4, 0.58, 5.9, fenceMatB, gateDetails);
+  host.addBox(4.88, 0.09, 0.4, 10.4, 1.19, 5.9, fenceCapMatB, gateDetails, true, true);
   for (const rx of [9.5, 11.3]) {
-    host.addBox(0.68, 0.34, 0.33, rx, 0.84, 5.9, rosterFrameB, host.blockBGroup, false, true);
-    host.addBox(0.54, 0.22, 0.34, rx, 0.84, 5.9, rosterVoidB, host.blockBGroup, false, false);
-    host.addBox(0.56, 0.04, 0.35, rx, 0.84, 5.9, rosterFrameB, host.blockBGroup, false, false);
+    host.addBox(0.68, 0.34, 0.33, rx, 0.84, 5.9, rosterFrameB, gateDetails, false, true);
+    host.addBox(0.54, 0.22, 0.34, rx, 0.84, 5.9, rosterVoidB, gateDetails, false, false);
+    host.addBox(0.56, 0.04, 0.35, rx, 0.84, 5.9, rosterFrameB, gateDetails, false, false);
   }
   host.colliders.push({ minX: 8.0, maxX: 12.8, minZ: 5.65, maxZ: 6.15, floor: 1, requireBlockB: true });
   // Front fence right section (x: 16.2 -> 21.5, z: 5.9)
-  host.addBox(5.3, 1.15, 0.3, 18.85, 0.58, 5.9, fenceMatB, host.blockBGroup);
-  host.addBox(5.38, 0.09, 0.4, 18.85, 1.19, 5.9, fenceCapMatB, host.blockBGroup, true, true);
+  host.addBox(5.3, 1.15, 0.3, 18.85, 0.58, 5.9, fenceMatB, gateDetails);
+  host.addBox(5.38, 0.09, 0.4, 18.85, 1.19, 5.9, fenceCapMatB, gateDetails, true, true);
   for (const rx of [17.7, 19.9]) {
-    host.addBox(0.68, 0.34, 0.33, rx, 0.84, 5.9, rosterFrameB, host.blockBGroup, false, true);
-    host.addBox(0.54, 0.22, 0.34, rx, 0.84, 5.9, rosterVoidB, host.blockBGroup, false, false);
-    host.addBox(0.56, 0.04, 0.35, rx, 0.84, 5.9, rosterFrameB, host.blockBGroup, false, false);
+    host.addBox(0.68, 0.34, 0.33, rx, 0.84, 5.9, rosterFrameB, gateDetails, false, true);
+    host.addBox(0.54, 0.22, 0.34, rx, 0.84, 5.9, rosterVoidB, gateDetails, false, false);
+    host.addBox(0.56, 0.04, 0.35, rx, 0.84, 5.9, rosterFrameB, gateDetails, false, false);
   }
   host.colliders.push({ minX: 16.2, maxX: 21.6, minZ: 5.65, maxZ: 6.15, floor: 1, requireBlockB: true });
   // Textured red-brick gate pillars with stepped coping & warm sconce lanterns (matching Blok A!)
   for (const gx of [12.85, 16.15]) {
-    host.addBox(0.46, 2.02, 0.46, gx, 1.01, 5.9, brickMatB, host.blockBGroup);
-    host.addBox(0.58, 0.1, 0.58, gx, 2.02, 5.9, fenceCapMatB, host.blockBGroup, true, true);
-    host.addBox(0.48, 0.06, 0.48, gx, 2.1, 5.9, fencePlinthMatB, host.blockBGroup, false, true);
-    host.addBox(0.2, 0.05, 0.16, gx, 1.62, 6.19, sconceIronB, host.blockBGroup, false, false);
-    host.addBox(0.15, 0.22, 0.14, gx, 1.75, 6.19, sconceGlowB, host.blockBGroup, false, false);
-    host.addBox(0.22, 0.05, 0.18, gx, 1.88, 6.19, sconceIronB, host.blockBGroup, false, false);
+    host.addBox(0.46, 2.02, 0.46, gx, 1.01, 5.9, brickMatB, gateDetails);
+    host.addBox(0.58, 0.1, 0.58, gx, 2.02, 5.9, fenceCapMatB, gateDetails, true, true);
+    host.addBox(0.48, 0.06, 0.48, gx, 2.1, 5.9, fencePlinthMatB, gateDetails, false, true);
+    host.addBox(0.2, 0.05, 0.16, gx, 1.62, 6.19, sconceIronB, gateDetails, false, false);
+    host.addBox(0.15, 0.22, 0.14, gx, 1.75, 6.19, sconceGlowB, gateDetails, false, false);
+    host.addBox(0.22, 0.05, 0.18, gx, 1.88, 6.19, sconceIronB, gateDetails, false, false);
   }
+  batchBuildingParts(gateDetails);
+  host.blockBGroup.add(gateDetails);
   // Gapura gerbang Blok B: papan nama di antara dua tiang gerbang — dibuat sama persis
   // dengan gapura Blok A (papan enamel tema + bingkai kayu), lihat syncBlockBSignAppearance.
   const gateSignTexB = host.makeBlockBSignTexture(host.currentKosName, true, host.kosThemeId);
@@ -468,6 +486,7 @@ export function buildBlockBExpansionGroup(
       new THREE.MeshBasicMaterial({ map: gateSignTexB }),
     ]
   );
+  combineSignEdges(gateSignBoardB.geometry);
   gateSignBoardB.position.set(14.5, 2.64, 5.9);
   gateSignBoardB.castShadow = true;
   host.blockBGroup.add(gateSignBoardB);
@@ -527,6 +546,7 @@ export function buildBlockBExpansionGroup(
     bGateLamp.position.set(gx, 2.52, 5.9);
     host.blockBLuxGroup.add(bGateLamp);
   }
+  batchBuildingParts(host.blockBLuxGroup);
   host.blockBGroup.add(host.blockBLuxGroup);
 
   host.scene.add(host.blockBGroup);

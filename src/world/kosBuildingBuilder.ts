@@ -1,3 +1,5 @@
+import { batchBuildingParts } from './ownerHouseBatch.ts';
+import { ColoredParts } from './coloredParts.ts';
 import { porchPosts } from './cozyVeranda.ts';
 import * as THREE from 'three';
 import type { NightLampHalos } from './nightLampHalos';
@@ -145,7 +147,7 @@ function buildKosRoof(host: KosBuildingHost, wallCream: THREE.Material, woodMat:
   // Sculpted 3D clay rib columns on front roof slope — InstancedMesh cuts 25 draw calls to 1!
   const ribMat = host.mat(0xd45a2c, 0.72, undefined, true);
   host.starterRibMat = ribMat;
-  const ribGeo = new THREE.CylinderGeometry(0.08, 0.095, 4.65, 8);
+  const ribGeo = new THREE.CylinderGeometry(0.08, 0.095, 4.65, 6);
   const ribXs: number[] = [];
   for (let rx = -6.6; rx <= 6.6; rx += 0.55) ribXs.push(rx);
   const ribInst = new THREE.InstancedMesh(ribGeo, ribMat, ribXs.length);
@@ -167,6 +169,7 @@ function buildKosRoof(host: KosBuildingHost, wallCream: THREE.Material, woodMat:
   host.starterRidgeMat = ridgeMat;
 
   // Solid triangular gable end walls (dinding gunungan segitiga) on left & right
+  const roofTrim = new THREE.Group();
   const gableShape = new THREE.Shape();
   gableShape.moveTo(-10.68, 3.16);
   gableShape.lineTo(-4.45, 4.68);
@@ -179,16 +182,16 @@ function buildKosRoof(host: KosBuildingHost, wallCream: THREE.Material, woodMat:
     gableMesh.position.set(gx, 0, 0);
     gableMesh.castShadow = true;
     gableMesh.receiveShadow = true;
-    host.roofGroup.add(gableMesh);
+    roofTrim.add(gableMesh);
     // Kisi ventilasi segitiga di dinding gunungan samping khas kos Indonesia
     const louverX = gx < 0 ? gx - 0.14 : gx + 0.04;
     for (let vy = 0; vy < 4; vy++) {
-      host.addBox(0.05, 0.075, 1.1 - vy * 0.22, louverX, 3.48 + vy * 0.15, -4.45, darkWoodMat, host.roofGroup, false, false);
+      host.addBox(0.05, 0.075, 1.1 - vy * 0.22, louverX, 3.48 + vy * 0.15, -4.45, darkWoodMat, roofTrim, false, false);
     }
   }
   // Front & rear top fascia beams bridging ceiling to roof eaves seamlessly
-  host.addBox(12.24, 0.22, 0.2, 0, 3.22, -1.25, wallCream, host.roofGroup);
-  host.addBox(12.24, 0.22, 0.2, 0, 3.22, -10.65, wallCream, host.roofGroup);
+  host.addBox(12.24, 0.22, 0.2, 0, 3.22, -1.25, wallCream, roofTrim);
+  host.addBox(12.24, 0.22, 0.2, 0, 3.22, -10.65, wallCream, roofTrim);
 
   // Realistic Indonesian roof eaves: dark wood fascia board (lisplang) + metal rainwater gutter (talang) + corner downspouts!
   const lisplangMat = host.mat(0x451a03, 0.78, undefined, true);
@@ -196,10 +199,10 @@ function buildKosRoof(host: KosBuildingHost, wallCream: THREE.Material, woodMat:
   host.roofAccentTiles = addRoofAccentTiles(host.roofGroup, ridgeMat, lisplangMat);
   const gutterMat = new THREE.MeshStandardMaterial({ color: 0x85472b, roughness: 0.68, metalness: 0.45 });
   host.starterGutterMat = gutterMat;
-  host.addBox(13.9, 0.2, 0.08, 0, 3.16, -0.34, lisplangMat, host.roofGroup);
-  host.addBox(13.9, 0.05, 0.14, 0, 3.07, -0.34, lisplangMat, host.roofGroup);
-  host.addBox(13.9, 0.2, 0.08, 0, 3.22, -11.03, lisplangMat, host.roofGroup);
-  host.addBox(13.9, 0.05, 0.14, 0, 3.13, -11.03, lisplangMat, host.roofGroup);
+  host.addBox(13.9, 0.2, 0.08, 0, 3.16, -0.34, lisplangMat, roofTrim);
+  host.addBox(13.9, 0.05, 0.14, 0, 3.07, -0.34, lisplangMat, roofTrim);
+  host.addBox(13.9, 0.2, 0.08, 0, 3.22, -11.03, lisplangMat, roofTrim);
+  host.addBox(13.9, 0.05, 0.14, 0, 3.13, -11.03, lisplangMat, roofTrim);
   const gutterPipe = new THREE.Mesh(
     new THREE.CylinderGeometry(0.065, 0.065, 13.95, 7, 1, false, 0, Math.PI),
     gutterMat
@@ -207,19 +210,21 @@ function buildKosRoof(host: KosBuildingHost, wallCream: THREE.Material, woodMat:
   gutterPipe.rotation.z = Math.PI / 2;
   gutterPipe.rotation.x = Math.PI;
   gutterPipe.position.set(0, 3.11, -0.26);
-  host.roofGroup.add(gutterPipe);
+  roofTrim.add(gutterPipe);
   const downspoutGeo = new THREE.CylinderGeometry(0.048, 0.048, 3.1, 7);
   const elbowGeo = new THREE.CylinderGeometry(0.052, 0.052, 0.92, 8);
   for (const dx of [-6.08, 6.08]) {
     const downspout = new THREE.Mesh(downspoutGeo, gutterMat);
     downspout.position.set(dx, 1.55, -1.16);
     downspout.castShadow = true;
-    host.roofGroup.add(downspout);
+    roofTrim.add(downspout);
     const elbow = new THREE.Mesh(elbowGeo, gutterMat);
     elbow.rotation.x = Math.PI / 2;
     elbow.position.set(dx, 3.06, -0.72);
-    host.roofGroup.add(elbow);
+    roofTrim.add(elbow);
   }
+  batchBuildingParts(roofTrim);
+  host.roofGroup.add(roofTrim);
   // Cucuran air hujan dari tepi atap ke talang tegak (hanya tampil saat hujan).
   host.roofRunoffStreams = buildRoofRunoffStreams(host.roofGroup);
   // Fixture lampu hangat di tepi atap (menyala saat senja/malam & hujan, redup saat siang cerah).
@@ -262,25 +267,26 @@ function buildKosVeranda(host: KosBuildingHost, darkWoodMat: THREE.Material): vo
   });
   const rodGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.32, 8);
   const shadeGeo = new THREE.ConeGeometry(0.22, 0.14, 8, 1, true);
+  const pendants = new THREE.Group();
+  const lanternMat = new THREE.MeshStandardMaterial({
+    color: 0xfef08a,
+    emissive: 0xffb347,
+    emissiveIntensity: 0.65,
+    roughness: 0.2,
+  });
+  host.porchBulbMats.push(lanternMat);
   const lanternGeo = new THREE.SphereGeometry(0.105, 8, 5);
   for (const lx of [-4.0, 0.0, 4.0]) {
     const rod = new THREE.Mesh(rodGeo, lampMetalMat);
     rod.position.set(lx, 3.12, -1.6);
-    host.scene.add(rod);
+    pendants.add(rod);
     const shade = new THREE.Mesh(shadeGeo, lampMetalMat);
     shade.position.set(lx, 2.94, -1.6);
     shade.castShadow = true;
-    host.scene.add(shade);
-    const lanternMat = new THREE.MeshStandardMaterial({
-      color: 0xfef08a,
-      emissive: 0xffb347,
-      emissiveIntensity: 0.65,
-      roughness: 0.2,
-    });
-    host.porchBulbMats.push(lanternMat);
+    pendants.add(shade);
     const lantern = new THREE.Mesh(lanternGeo, lanternMat);
     lantern.position.set(lx, 2.86, -1.6);
-    host.scene.add(lantern);
+    pendants.add(lantern);
     host.nightLampHalos.add(host.scene, lx, 2.84, -1.6, 1.55);
 
     if (!host.isMobileGpu || lx === 0) {
@@ -290,6 +296,8 @@ function buildKosVeranda(host: KosBuildingHost, darkWoodMat: THREE.Material): vo
       host.porchLights.push(pLight);
     }
   }
+  batchBuildingParts(pendants);
+  host.scene.add(pendants);
 }
 
 /** Detail fasad kos Indonesia: plinth batu bawah dinding, siku kayu tiang teras, lis tepi teras, & kotak sekring PLN utama. */
@@ -327,43 +335,23 @@ function buildStarterRoomsAndWifi(host: KosBuildingHost, wallCream: THREE.Materi
   // WiFi Router on veranda wall (ukuran tetap persis 0.42 × 0.14 × 0.22 m, desain dua-warna hitam-putih modern)
   const wifiGroup = new THREE.Group();
   wifiGroup.position.set(-2.0, 2.05, -3.32);
-  const routerWhiteMat = host.mat(0xf1f5f9, 0.36);
-  const routerDarkMat = host.mat(0x1e293b, 0.34);
-  const routerVentMat = host.mat(0x0f172a, 0.72);
-  const routerAntMat = host.mat(0x111827, 0.38);
-
-  // Wall bracket + two-tone layered chassis (white base + matte charcoal top deck, total 0.42 × 0.12 × 0.22 m)
-  host.addBox(0.32, 0.11, 0.02, 0, -0.005, -0.105, routerVentMat, wifiGroup, false, false);
-  host.addBox(0.42, 0.068, 0.22, 0, -0.024, 0, routerWhiteMat, wifiGroup, true, true);
-  host.addBox(0.412, 0.048, 0.212, 0, 0.032, 0, routerDarkMat, wifiGroup, true, true);
-  host.addBox(0.39, 0.012, 0.19, 0, 0.059, 0, routerVentMat, wifiGroup, false, false);
-
-  // Twin recessed top cooling grilles & front ventilation louvers
-  host.addBox(0.11, 0.006, 0.095, -0.095, 0.066, -0.01, routerDarkMat, wifiGroup, false, false);
-  host.addBox(0.11, 0.006, 0.095, 0.095, 0.066, -0.01, routerDarkMat, wifiGroup, false, false);
-  for (const side of [-1, 1] as const) {
-    for (let s = 0; s < 4; s++) {
-      host.addBox(0.009, 0.03, 0.008, side * (0.115 + s * 0.02), -0.024, 0.11, routerVentMat, wifiGroup, false, false);
+  const body = new ColoredParts();
+  const charcoal = 0x1e293b;
+  const vent = 0x0f172a;
+  body.box(vent, 0.32, 0.11, 0.02, 0, -0.005, -0.105);
+  body.box(0xf1f5f9, 0.42, 0.068, 0.22, 0, -0.024, 0);
+  body.box(charcoal, 0.412, 0.048, 0.212, 0, 0.032, 0);
+  body.box(vent, 0.39, 0.012, 0.19, 0, 0.059, 0);
+  for (const side of [-1, 1]) {
+    body.add(new THREE.PlaneGeometry(0.11, 0.095).rotateX(-Math.PI / 2), charcoal, side * 0.095, 0.066, -0.01);
+    for (let i = 0; i < 4; i++) {
+      body.add(new THREE.PlaneGeometry(0.009, 0.03), vent, side * (0.115 + i * 0.02), -0.024, 0.114);
     }
+    body.add(new THREE.CylinderGeometry(0.022, 0.024, 0.045, 6), charcoal, side * 0.155, 0.07, -0.045);
+    body.add(new THREE.CylinderGeometry(0.01, 0.017, 0.26, 6).rotateZ(-side * 0.07),
+      0x111827, side * 0.166, 0.21, -0.045);
   }
-
-  // Two realistic hinged & tapered dual-band antennas (same height as before)
-  const antHingeGeo = new THREE.CylinderGeometry(0.022, 0.024, 0.045, 10);
-  const antMastGeo = new THREE.CylinderGeometry(0.01, 0.017, 0.26, 10);
-  const antTipGeo = new THREE.SphereGeometry(0.01, 8, 6);
-  for (const side of [-1, 1] as const) {
-    const antPivot = new THREE.Group();
-    antPivot.position.set(side * 0.155, 0.055, -0.045);
-    antPivot.rotation.z = -side * 0.07;
-    const hinge = new THREE.Mesh(antHingeGeo, routerDarkMat);
-    hinge.position.y = 0.015;
-    const mast = new THREE.Mesh(antMastGeo, routerAntMat);
-    mast.position.y = 0.155;
-    const tip = new THREE.Mesh(antTipGeo, routerAntMat);
-    tip.position.y = 0.285;
-    antPivot.add(hinge, mast, tip);
-    wifiGroup.add(antPivot);
-  }
+  wifiGroup.add(new THREE.Mesh(body.finish(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.39 })));
 
   // Front LED status bar (3 micro indicator dots sharing wifiLedMat so all glow green when OK & blink red when broken)
   host.wifiLedMat = new THREE.MeshStandardMaterial({
@@ -371,12 +359,11 @@ function buildStarterRoomsAndWifi(host: KosBuildingHost, wallCream: THREE.Materi
     emissive: 0x22c55e,
     emissiveIntensity: 0.9,
   });
-  const ledDotGeo = new THREE.BoxGeometry(0.022, 0.012, 0.012);
-  for (const lx of [-0.048, -0.016, 0.016, 0.048]) {
-    const led = new THREE.Mesh(ledDotGeo, host.wifiLedMat);
-    led.position.set(lx, 0.03, 0.106);
-    wifiGroup.add(led);
+  const indicators = new ColoredParts();
+  for (const x of [-0.048, -0.016, 0.016, 0.048]) {
+    indicators.box(0xffffff, 0.022, 0.012, 0.012, x, 0.03, 0.106);
   }
+  wifiGroup.add(new THREE.Mesh(indicators.finish(), host.wifiLedMat));
 
   host.wifiAlertSprite = makeBadgeSprite('WiFi!', '#dc2626');
   host.wifiAlertSprite.position.set(0, 0.65, 0.15);
