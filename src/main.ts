@@ -372,15 +372,14 @@ import { isPointInsideLaundryInterior, LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from './
 import { updateAutoCloseDoorsState, type AutoCloseDoorsHost } from './ui/autoCloseDoors';
 import { buildFastTravelSpots, type FastTravelTargetId } from './game/core/kosMap';
 import {
-  OWNER_ROOM_DESK_CHAIR,
-  OWNER_ROOM_DESK_STAND,
   OWNER_ROOM_ENTRY,
   OWNER_ROOM_EXTERIOR_SPAWN,
   OWNER_ROOM_GROUND_Y,
   OWNER_ROOM_WAKE_SPOT,
   getOwnerRoomWalkBounds,
-  isAtOwnerDeskChair,
 } from './game/core/ownerRoom';
+import { openDecorEditor } from './ui/ownerDecorEditor';
+import { worldPoint } from './game/core/ownerDecor';
 import { openOwnerHouseModal } from './ui/modals/ownerHouseModal';
 import {
   cancelOwnerRoomDeskRead,
@@ -518,6 +517,8 @@ class JuraganKosGame {
   private marketZone: MarketZone | null = null;
   private zoneTransitioning = false;
   private zoneLoading = false;
+  private decorEditor: ReturnType<typeof openDecorEditor> | null = null;
+  private readonly decorButton = document.getElementById('btn-owner-decor');
   /** True saat Juragan berada di dalam Rumah Juragan (interior terpisah dari halaman kos). */
   private ownerRoomActive = false;
   private ownerRoomTransitioning = false;
@@ -3235,16 +3236,16 @@ class JuraganKosGame {
   }
 
   closeModal() {
+    if (this.decorEditor) {
+      this.decorEditor.cancel();
+      return;
+    }
     this.dialogue.close(true);
     this.modalOpen = false;
     // Selesai membaca Buku Catatan di Rumah Juragan: bangkit dari kursi meja.
-    if (this.controls.isSitting && isAtOwnerDeskChair(this.controls.playerPos.x, this.controls.playerPos.z)) {
-      this.controls.standUpAt(
-        OWNER_ROOM_DESK_STAND.x,
-        OWNER_ROOM_DESK_STAND.y,
-        OWNER_ROOM_DESK_STAND.z,
-        OWNER_ROOM_DESK_STAND.facingYaw
-      );
+    if (this.controls.isSitting && this.world.ownerInterior.layout.isSeated(this.controls.playerPos.x, this.controls.playerPos.z)) {
+      const spot = this.world.ownerInterior.layout.stand;
+      this.controls.standUpAt(spot.x, spot.y, spot.z, spot.facingYaw);
       this.world.setPlayerSitting(false);
     }
     this.retentionWelcomePending = false;
@@ -3400,15 +3401,12 @@ class JuraganKosGame {
           this.aaResetPending = true;
         },
       }),
-      sitOnDeskChair: () =>
-        this.controls.sitDownAt(
-          OWNER_ROOM_DESK_CHAIR.x,
-          OWNER_ROOM_DESK_CHAIR.y,
-          OWNER_ROOM_DESK_CHAIR.z,
-          OWNER_ROOM_DESK_CHAIR.facingYaw
-        ),
+      sitOnDeskChair: () => {
+        const seat = this.world.ownerInterior.layout.seat;
+        this.controls.sitDownAt(seat.x, seat.y, seat.z, seat.facingYaw);
+      },
       isSittingOnDeskChair: () =>
-        this.controls.isSitting && isAtOwnerDeskChair(this.controls.playerPos.x, this.controls.playerPos.z),
+        this.controls.isSitting && this.world.ownerInterior.layout.isSeated(this.controls.playerPos.x, this.controls.playerPos.z),
       schedule: (callback, delayMs) => {
         const timer = window.setTimeout(callback, delayMs);
         return () => window.clearTimeout(timer);
@@ -4493,10 +4491,12 @@ class JuraganKosGame {
       this.controls.standUp();
       this.world.setPlayerSitting(false);
       // Animasi naik ke kasur & tidur berbaring beberapa detik dulu sebelum ganti hari.
-      // Dari sayap baru gunakan fade tidur; cutscene jarak dekat tidak menembus
-      // furnitur baru saat pemain berada jauh dari ruang utama.
-      if (this.ownerRoomActive && this.controls.playerPos.x <= getOwnerRoomWalkBounds().maxX && !isReducedMotionActive()) {
-        this.sleepCutscene.start(() => runWake());
+      // Pakai fade untuk perjalanan jauh, termasuk setelah kasur dipindahkan.
+      const bed = this.world.ownerInterior.layout.get('bed');
+      const foot = worldPoint(bed, 0, 1.49);
+      const pos = this.controls.playerPos;
+      if (this.ownerRoomActive && Math.hypot(pos.x - foot.x, pos.z - foot.z) <= 4 && !isReducedMotionActive()) {
+        this.sleepCutscene.start(() => runWake(), bed);
         return;
       }
       runWake();
@@ -6569,6 +6569,8 @@ class JuraganKosGame {
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.decorEditor?.cancel();
+    if (this.decorButton) this.decorButton.onclick = null;
     if (this.renderFrameToken) cancelAnimationFrame(this.renderFrameToken);
     this.renderFrameToken = 0;
     if (this.orientationSyncTimer) window.clearTimeout(this.orientationSyncTimer);
@@ -6617,6 +6619,11 @@ class JuraganKosGame {
     // Jeda render saat tab/app tersembunyi (battery-saver) & pembatas FPS mobile di bawah.
     if (document.hidden || this.isBackgrounded || this.contextLost || this.zoneLoading) {
       this.timer.update(now);
+      return;
+    }
+    if (this.decorEditor) {
+      this.timer.update(now);
+      this.decorEditor.render();
       return;
     }
     const isPaused = this.started && !this.elPauseOverlay.classList.contains('hidden');
@@ -7558,6 +7565,39 @@ class JuraganKosGame {
     this.toast(`Tiba di ${spot.label}!`, 'ok');
   }
 
+  private enableDecorButton() {
+    if (!this.decorButton) return;
+    this.decorButton.classList.remove('hidden');
+    this.decorButton.onclick = () => {
+      if (!this.ownerRoomActive || this.ownerRoomTransitioning || this.decorEditor || this.modalOpen ||
+        this.phone.visible || this.photoModeActive || this.isSleepingWalk || this.controls.isSitting ||
+        this._sleepCutscene?.isActive()) return;
+      cancelOwnerRoomDeskRead();
+      this.setCameraPanelOpen(false);
+      this.controls.releasePointerLock();
+      this.controls.setEnabled(false);
+      this.modalOpen = true;
+      this.decorEditor = openDecorEditor(this.world.ownerInterior, this.world.playerRoot,
+        this.world.scene, this.renderer, layout => {
+          this.decorEditor = null;
+          this.modalOpen = false;
+          if (this.disposed) return;
+          this.controls.setEnabled(true);
+          if (layout) {
+            this.state.ownerDecor = layout;
+            this.world.ownerInterior.layout.saved = layout;
+            const p = OWNER_ROOM_ENTRY;
+            this.controls.resetStandingAt(p.x, p.y, p.z, p.facingYaw);
+            this.world.setPlayerSitting(false);
+            this.save();
+            this.toast('Dekor kamar diterapkan.', 'ok');
+          }
+          this.currentTarget = null;
+          this.aaResetPending = true;
+        });
+    };
+  }
+
   /** Lompat cepat ke Rumah Juragan dari pin Peta Kos: langsung masuk lewat pintu rumah. */
   private fastTravelToOwnerRoom(): void {
     if (this.ownerRoomActive || this.ownerRoomTransitioning) {
@@ -7583,6 +7623,7 @@ class JuraganKosGame {
       if (!this.ownerRoomTransitioning) return;
       this.ownerRoomActive = true;
       this.world.enterOwnerRoom();
+      this.enableDecorButton();
       this.controls.customWalkBounds = getOwnerRoomWalkBounds(this.state.ownerHouse?.house);
       this.controls.customGroundY = () => OWNER_ROOM_GROUND_Y;
       this.controls.teleportTo(
@@ -7618,6 +7659,8 @@ class JuraganKosGame {
   }
 
   private finishExitOwnerRoom(): void {
+    this.decorEditor?.cancel();
+    this.decorButton?.classList.add('hidden');
     cancelOwnerRoomDeskRead();
     // Keluar rumah di tengah animasi tidur (mis. lompat cepat dari HP atau muat save):
     // lepas pose berbaring supaya tidak menarik pemain kembali ke kasur.
@@ -7648,12 +7691,10 @@ class JuraganKosGame {
     this.world.enterOwnerRoom();
     this.controls.customWalkBounds = getOwnerRoomWalkBounds(this.state.ownerHouse?.house);
     this.controls.customGroundY = () => OWNER_ROOM_GROUND_Y;
-    this.controls.resetStandingAt(
-      OWNER_ROOM_WAKE_SPOT.x,
-      OWNER_ROOM_WAKE_SPOT.y,
-      OWNER_ROOM_WAKE_SPOT.z,
-      OWNER_ROOM_WAKE_SPOT.facingYaw
-    );
+    this.enableDecorButton();
+    const bed = this.world.ownerInterior.layout.get('bed');
+    const wake = this.state.ownerDecor?.bed ? worldPoint(bed, 0, 1.49) : OWNER_ROOM_WAKE_SPOT;
+    this.controls.resetStandingAt(wake.x, wake.y, wake.z, wake.facingYaw);
     this.world.setPlayerSitting(false);
     this.currentTarget = null;
     this.renderer.shadowMap.needsUpdate = true;
