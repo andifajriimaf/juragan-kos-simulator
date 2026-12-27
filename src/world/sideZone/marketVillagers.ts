@@ -11,7 +11,7 @@ import type { MarketShopId } from '../../types';
 import { type AnimatedFbxCharacter, quaterniusChars } from '../QuaterniusCharacterLoader';
 import { tagInteractable } from '../kosUtils';
 import type { AABB } from '../KosWorld';
-import { getMarketGroundY, MARKET_NORTH_SELLER_Z } from './marketGround';
+import { getMarketGroundY, MARKET_NORTH_SELLER_Z, MARKET_SOUTH_SELLER_Z } from './marketGround';
 import { isMarketShopOpen } from '../../game/sideZone/marketHours';
 import { loadMarketV4Npc, marketV4NpcUrl } from './marketV4Assets';
 
@@ -70,8 +70,8 @@ const UMBRELLA_COLORS = [0xef4444, 0x3b82f6, 0xf59e0b, 0x10b981] as const;
  * Warga pasar: 7 penjual berdiri menjaga tiap kios/ruko + 4 pejalan di kedua trotoar.
  * Satu penjual per toko: Bibit & Tani, Pancing & Tas, Furnitur & Mebel, Elektronik,
  * Sanitasi, Cat/Dekor/Material, & Pet Shop.
- * Posisi mengikuti tata letak pasar (pedagang utara di tepi ruko pada trotoar, trotoar utara z≈6.9,
- * ruko seberang di z≈17.6, trotoar selatan z≈15.2).
+ * Posisi mengikuti tata letak pasar (pedagang berdiri di depan ruko pada trotoar masing-masing,
+ * pejalan di trotoar utara z≈6.9 & selatan z≈15.2).
  */
 const MARKET_VILLAGER_SPECS: readonly MarketVillagerSpec[] = [
   {
@@ -162,7 +162,7 @@ const MARKET_VILLAGER_SPECS: readonly MarketVillagerSpec[] = [
     skin: 0xe0b184,
     hair: 0x1f2937,
     x: -12.7,
-    z: 17.35,
+    z: MARKET_SOUTH_SELLER_Z,
     yaw: Math.PI,
     speed: 0,
     minX: -12.7,
@@ -181,7 +181,7 @@ const MARKET_VILLAGER_SPECS: readonly MarketVillagerSpec[] = [
     skin: 0xd9a066,
     hair: 0x111827,
     x: 0.9,
-    z: 17.35,
+    z: MARKET_SOUTH_SELLER_Z,
     yaw: Math.PI,
     speed: 0,
     minX: 0.9,
@@ -200,7 +200,7 @@ const MARKET_VILLAGER_SPECS: readonly MarketVillagerSpec[] = [
     skin: 0xe8bd93,
     hair: 0x3f2a1d,
     x: 10.3,
-    z: 17.35,
+    z: MARKET_SOUTH_SELLER_Z,
     yaw: Math.PI,
     speed: 0,
     minX: 10.3,

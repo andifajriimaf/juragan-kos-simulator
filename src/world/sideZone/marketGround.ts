@@ -3,6 +3,8 @@
 // dan PlayerControls.customGroundY (saat mengangkat kaki Juragan) supaya kaki tidak tenggelam di trotoar.
 // Murni (tanpa THREE/DOM) agar mudah dites & nol alokasi saat dipanggil tiap frame.
 
+import type { MarketShopId } from '../../types';
+
 export const MARKET_GROUND_Y = 0;
 
 /** Trotoar ubin beton: permukaan atas 12 cm di atas tanah (sama dengan trotoar KosKita). */
@@ -14,17 +16,77 @@ export const MARKET_NORTH_SIDEWALK_DEPTH = 4.1;
 export const MARKET_SOUTH_SIDEWALK_CENTER_Z = 16.3;
 export const MARKET_SOUTH_SIDEWALK_DEPTH = 3.6;
 
-/** Fasad ruko utara menempel tepi belakang trotoar; posisi X dan gang tetap. */
+/** Tepi belakang trotoar (garis fasad sejajar trotoar) di kedua sisi jalan pasar. */
 export const MARKET_NORTH_SHOP_FACADE_Z =
   MARKET_NORTH_SIDEWALK_CENTER_Z - MARKET_NORTH_SIDEWALK_DEPTH / 2;
-export const MARKET_NORTH_SHOP_CENTER_Z = MARKET_NORTH_SHOP_FACADE_Z - 1.85;
-export const MARKET_NORTH_SHOP_COLLIDER_FRONT_OFFSET = 2.95;
-export const MARKET_NORTH_SELLER_Z =
-  MARKET_NORTH_SHOP_CENTER_Z + MARKET_NORTH_SHOP_COLLIDER_FRONT_OFFSET + 0.55;
+export const MARKET_SOUTH_SHOP_FACADE_Z =
+  MARKET_SOUTH_SIDEWALK_CENTER_Z + MARKET_SOUTH_SIDEWALK_DEPTH / 2;
 
-/** Vertices GLB V4 memakai koordinat dunia lama, bukan koordinat lokal ruko. */
-export function getMarketShopAssetOffsetZ(centerZ: number, facing: 1 | -1): number {
-  return centerZ - (facing === 1 ? 0.8 : 21.4);
+/** Jarak tepi depan fasad/etalase fallback dari pusat grup ruko. */
+export const MARKET_NORTH_SHOP_COLLIDER_FRONT_OFFSET = 2.95;
+export const MARKET_SOUTH_SHOP_COLLIDER_FRONT_OFFSET = 3.5;
+
+/** Pusat grup fallback: tepi depan rukonya jatuh tepat di tepi trotoar. */
+export const MARKET_NORTH_SHOP_CENTER_Z =
+  MARKET_NORTH_SHOP_FACADE_Z - MARKET_NORTH_SHOP_COLLIDER_FRONT_OFFSET;
+export const MARKET_SOUTH_SHOP_CENTER_Z =
+  MARKET_SOUTH_SHOP_FACADE_Z + MARKET_SOUTH_SHOP_COLLIDER_FRONT_OFFSET;
+
+/** Pedagang berdiri 0,55 m di depan tepi trotoar toko yang dijaganya. */
+const MARKET_SELLER_FRONT_OFFSET = 0.55;
+export const MARKET_NORTH_SELLER_Z = MARKET_NORTH_SHOP_FACADE_Z + MARKET_SELLER_FRONT_OFFSET;
+export const MARKET_SOUTH_SELLER_Z = MARKET_SOUTH_SHOP_FACADE_Z - MARKET_SELLER_FRONT_OFFSET;
+
+/** Titik pusat GLB V4 pada koordinat aslinya (sebelum digeser). */
+const MARKET_V4_SHOP_CENTER_Z = { north: 0.8, south: 21.4 } as const;
+
+/** Batas z mesh GLB V4 tiap ruko pada koordinat aslinya (min, max). */
+const MARKET_V4_SHOP_Z_BOUNDS: Readonly<Record<MarketShopId, readonly [number, number]>> = {
+  seed: [-1.15, 3.3],
+  fishing: [-1.15, 3.3675],
+  furniture: [-1.15, 3.3493],
+  electronics: [-1.15, 3.45],
+  sanitation: [18.89, 23.35],
+  decor_material: [18.78, 23.35],
+  pet: [18.86, 23.35],
+};
+
+const MARKET_SOUTH_SHOPS: ReadonlySet<MarketShopId> = new Set<MarketShopId>([
+  'sanitation',
+  'decor_material',
+  'pet',
+]);
+
+/** 1 = deretan ruko utara menghadap +Z, -1 = ruko seberang menghadap -Z. */
+export function getMarketShopFacing(shop: MarketShopId): 1 | -1 {
+  return MARKET_SOUTH_SHOPS.has(shop) ? -1 : 1;
+}
+
+/** Geseran z GLB V4 agar tepi depan tiap ruko sejajar dengan tepi trotoarnya. */
+export function getMarketShopAssetOffsetZ(shop: MarketShopId): number {
+  const [minZ, maxZ] = MARKET_V4_SHOP_Z_BOUNDS[shop];
+  return getMarketShopFacing(shop) === 1
+    ? MARKET_NORTH_SHOP_FACADE_Z - maxZ
+    : MARKET_SOUTH_SHOP_FACADE_Z - minZ;
+}
+
+/** Pusat atap GLB V4 setelah digeser (dipakai papan TUTUP, bayangan kontak, & salju). */
+export function getMarketShopCenterZ(shop: MarketShopId): number {
+  return MARKET_V4_SHOP_CENTER_Z[getMarketShopFacing(shop) === 1 ? 'north' : 'south'] +
+    getMarketShopAssetOffsetZ(shop);
+}
+
+/** Batas z mesh V4 setelah digeser; sisi depan tiap ruko tepat di tepi trotoar. */
+export function getMarketShopBoundsZ(shop: MarketShopId): { minZ: number; maxZ: number } {
+  const [minZ, maxZ] = MARKET_V4_SHOP_Z_BOUNDS[shop];
+  const offset = getMarketShopAssetOffsetZ(shop);
+  return { minZ: minZ + offset, maxZ: maxZ + offset };
+}
+
+/** Anchor papan promo bawaan V4 (2,65 utara / 19,05 selatan) ikut bergeser bersama ruko. */
+export function getMarketShopPromoAnchorZ(shop: MarketShopId): number {
+  const center = getMarketShopCenterZ(shop);
+  return getMarketShopFacing(shop) === 1 ? center + 1.85 : center - 2.35;
 }
 
 /** Patio semen hangat di bawah deretan ruko utara (permukaan atas 4 cm). */

@@ -58,6 +58,7 @@ import { SeasonalPlantScatter } from '../seasonalPlantScatter';
 import { getSeasonForDay } from '../../game/core/seasons';
 import {
   getMarketGroundY,
+  getMarketShopPromoAnchorZ,
   MARKET_GANG_CENTER_X,
   MARKET_GANG_CENTER_Z,
   MARKET_GANG_DEPTH,
@@ -66,7 +67,6 @@ import {
   MARKET_GANG_WIDTH,
   MARKET_NORTH_SHOP_CENTER_Z,
   MARKET_NORTH_SHOP_COLLIDER_FRONT_OFFSET,
-  MARKET_NORTH_SHOP_FACADE_Z,
   MARKET_NORTH_SIDEWALK_CENTER_Z,
   MARKET_NORTH_SIDEWALK_DEPTH,
   MARKET_PATIO_CENTER_Z,
@@ -77,6 +77,8 @@ import {
   MARKET_SIDEWALK_THICKNESS,
   MARKET_SIDEWALK_TOP_Y,
   MARKET_SIDEWALK_WIDTH,
+  MARKET_SOUTH_SHOP_CENTER_Z,
+  MARKET_SOUTH_SHOP_FACADE_Z,
   MARKET_SOUTH_SIDEWALK_CENTER_Z,
   MARKET_SOUTH_SIDEWALK_DEPTH,
 } from './marketGround';
@@ -753,7 +755,7 @@ export class MarketZone {
   }
 
   private buildAcrossStreetRukos(): void {
-    // 3 ruko kategori interaktif di seberang jalan (Z = 21.4): Sanitasi, Cat/Dekor/Material, & Pet Shop RT 04
+    // 3 ruko kategori interaktif di seberang jalan: Sanitasi, Cat/Dekor/Material, & Pet Shop RT 04
     const rukoSpecs = [
       {
         x: -11.5,
@@ -813,7 +815,8 @@ export class MarketZone {
 
     for (const spec of rukoSpecs) {
       const g = new THREE.Group();
-      g.position.set(spec.x, 0, 21.4);
+      const cz = MARKET_SOUTH_SHOP_CENTER_Z;
+      g.position.set(spec.x, 0, cz);
       const wallMat = new THREE.MeshStandardMaterial({
         map: rukoWallTex,
         color: spec.wall,
@@ -840,7 +843,7 @@ export class MarketZone {
       this.addBox(8.8, 0.36, 5.8, 0, 6.58, 0, roofMat, g, false, true);
 
       const cap = new THREE.Mesh(new THREE.BoxGeometry(8.86, 0.1, 5.86), snowCapMat);
-      cap.position.set(spec.x, 6.8, 21.4);
+      cap.position.set(spec.x, 6.8, cz);
       this.roofSnowCaps.add(cap);
 
       // Fasad & etalase khas ruko seberang (sanitasi, cat/material, atau pet shop) + papan "TUTUP".
@@ -853,8 +856,8 @@ export class MarketZone {
       this.colliders.push({
         minX: spec.x - 4.2,
         maxX: spec.x + 4.2,
-        minZ: 18.2,
-        maxZ: 24.2,
+        minZ: MARKET_SOUTH_SHOP_FACADE_Z,
+        maxZ: MARKET_SOUTH_SHOP_CENTER_Z + 2.6,
         floor: 1,
       });
     }
@@ -1524,7 +1527,7 @@ export class MarketZone {
     const armOffset = 0.04 + PROMO_BANNER_WIDTH / 2;
     const hangerOffsetZ = PROMO_BANNER_WIDTH / 2 - 0.3;
 
-    // Utara: fasad lantai atas di tepi trotoar (menghadap +Z). Selatan: z = 19.05 (menghadap -Z).
+    // Anchor mengikuti dinding lantai atas tiap ruko V4 setelah disejajarkan dengan trotoar.
     const placements: readonly {
       category: MarketPromoCategoryId;
       x: number;
@@ -1532,13 +1535,13 @@ export class MarketZone {
       anchorZ: number;
       dirZ: 1 | -1;
     }[] = [
-      { category: 'seed', x: -12.65, y: 4.3, anchorZ: MARKET_NORTH_SHOP_FACADE_Z, dirZ: 1 },
-      { category: 'fishing', x: -2.25, y: 4.3, anchorZ: MARKET_NORTH_SHOP_FACADE_Z, dirZ: 1 },
-      { category: 'furniture', x: 8.15, y: 4.3, anchorZ: MARKET_NORTH_SHOP_FACADE_Z, dirZ: 1 },
-      { category: 'electronics', x: 18.55, y: 4.3, anchorZ: MARKET_NORTH_SHOP_FACADE_Z, dirZ: 1 },
-      { category: 'sanitation', x: -8.15, y: 4.9, anchorZ: 19.05, dirZ: -1 },
-      { category: 'decor_material', x: 3.35, y: 4.9, anchorZ: 19.05, dirZ: -1 },
-      { category: 'pet', x: 14.85, y: 4.9, anchorZ: 19.05, dirZ: -1 },
+      { category: 'seed', x: -12.65, y: 4.3, anchorZ: getMarketShopPromoAnchorZ('seed'), dirZ: 1 },
+      { category: 'fishing', x: -2.25, y: 4.3, anchorZ: getMarketShopPromoAnchorZ('fishing'), dirZ: 1 },
+      { category: 'furniture', x: 8.15, y: 4.3, anchorZ: getMarketShopPromoAnchorZ('furniture'), dirZ: 1 },
+      { category: 'electronics', x: 18.55, y: 4.3, anchorZ: getMarketShopPromoAnchorZ('electronics'), dirZ: 1 },
+      { category: 'sanitation', x: -8.15, y: 4.9, anchorZ: getMarketShopPromoAnchorZ('sanitation'), dirZ: -1 },
+      { category: 'decor_material', x: 3.35, y: 4.9, anchorZ: getMarketShopPromoAnchorZ('decor_material'), dirZ: -1 },
+      { category: 'pet', x: 14.85, y: 4.9, anchorZ: getMarketShopPromoAnchorZ('pet'), dirZ: -1 },
     ];
     for (let i = 0; i < placements.length; i++) {
       const p = placements[i];
