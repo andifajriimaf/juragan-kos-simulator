@@ -332,15 +332,15 @@ export function addMarketSignboard(
 export function makeMarketPromoTexture(): THREE.CanvasTexture {
   return makeCanvasTexture(448, 144, (ctx, w, h) => {
     const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, '#ef4444');
-    bg.addColorStop(1, '#991b1b');
+    bg.addColorStop(0, '#318479');
+    bg.addColorStop(1, '#184d48');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
     // Pita diagonal tipis di kedua ujung.
     ctx.save();
-    ctx.globalAlpha = 0.16;
-    ctx.fillStyle = '#ffffff';
+    ctx.globalAlpha = 0.08;
+    ctx.fillStyle = '#fff6da';
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.lineTo(54, 0);
@@ -355,7 +355,7 @@ export function makeMarketPromoTexture(): THREE.CanvasTexture {
     ctx.fill();
     ctx.restore();
 
-    ctx.strokeStyle = '#fde047';
+    ctx.strokeStyle = '#f5bd6d';
     ctx.lineWidth = 7;
     ctx.beginPath();
     ctx.roundRect(5, 5, w - 10, h - 10, 12);
@@ -367,15 +367,14 @@ export function makeMarketPromoTexture(): THREE.CanvasTexture {
     ctx.save();
     ctx.translate(ix, iy);
     ctx.rotate(-0.42);
-    ctx.fillStyle = '#fde047';
+    ctx.fillStyle = '#f5bd6d';
     ctx.beginPath();
     ctx.roundRect(-22, -14, 44, 28, 6);
     ctx.fill();
-    ctx.fillStyle = '#b91c1c';
+    ctx.fillStyle = '#784236';
     ctx.beginPath();
     ctx.arc(-12, 0, 3.6, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#fef08a';
     ctx.font = fontFor(800, 17);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -386,9 +385,9 @@ export function makeMarketPromoTexture(): THREE.CanvasTexture {
     const maxTextW = w - textX - 20;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = '#fef08a';
+    ctx.fillStyle = '#ffe3a3';
     drawFittedLine(ctx, 'PROMO HARI INI', textX, 48, maxTextW, 26, 700);
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#fff6da';
     drawFittedLine(ctx, 'DISKON 15%', textX, 110, maxTextW, 58, 800);
   });
 }
