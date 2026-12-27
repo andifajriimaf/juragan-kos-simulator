@@ -5,6 +5,7 @@ import {
   normalizeOwnerHouse, quoteOwnerHouseUpgrade, buyOwnerHouseUpgrade,
   type OwnerHouseKey, type OwnerHouseTier,
 } from '../../game/core/ownerHouseProgress.ts';
+import { openOwnerFurnitureShop } from './ownerFurnitureShop.ts';
 import { sfx } from '../../audio/index.ts';
 
 export interface OwnerHouseModalHost {
@@ -12,6 +13,7 @@ export interface OwnerHouseModalHost {
   openModal(title: string, html: string): void;
   closeModal(): void;
   onPurchased(label: string, amount: number): void;
+  onFurnitureTrade?: (label: string, amount: number) => void;
   toast(message: string, variant?: 'ok' | 'warn' | 'danger'): void;
 }
 
@@ -41,6 +43,7 @@ export function renderOwnerHouseModal(state: GameState): string {
         </div>`;
       }).join('')}
     </div>
+    <button class="btn-primary" id="owner-house-shop" style="width:100%;margin-bottom:8px">Toko Furnitur &amp; Gudang</button>
     <button class="btn-secondary" id="owner-house-close">Selesai</button>
   `;
 }
@@ -90,5 +93,10 @@ export function openOwnerHouseModal(host: OwnerHouseModalHost): void {
       confirmUpgrade(host, key, quote.target);
     }, { once: true });
   }
+  const shop = document.getElementById('owner-house-shop');
+  if (shop && host.onFurnitureTrade) shop.addEventListener('click', () => openOwnerFurnitureShop({
+    ...host, onTrade: host.onFurnitureTrade!, back: () => openOwnerHouseModal(host),
+  }), { once: true });
+  else shop?.remove();
   document.getElementById('owner-house-close')?.addEventListener('click', () => host.closeModal(), { once: true });
 }

@@ -380,7 +380,9 @@ import {
 } from './game/core/ownerRoom';
 import { openDecorEditor } from './ui/ownerDecorEditor';
 import { worldPoint } from './game/core/ownerDecor';
-import { openOwnerHouseModal } from './ui/modals/ownerHouseModal';
+import './ui/modals/ownerFurnitureShop.css';
+import { openOwnerFurnitureShop } from './ui/modals/ownerFurnitureShop';
+import { openOwnerHouseModal, type OwnerHouseModalHost } from './ui/modals/ownerHouseModal';
 import {
   cancelOwnerRoomDeskRead,
   type OwnerRoomDeskHost,
@@ -519,6 +521,7 @@ class JuraganKosGame {
   private zoneLoading = false;
   private decorEditor: ReturnType<typeof openDecorEditor> | null = null;
   private readonly decorButton = document.getElementById('btn-owner-decor');
+  private readonly furnitureShopButton = document.getElementById('btn-owner-shop');
   /** True saat Juragan berada di dalam Rumah Juragan (interior terpisah dari halaman kos). */
   private ownerRoomActive = false;
   private ownerRoomTransitioning = false;
@@ -3381,26 +3384,37 @@ class JuraganKosGame {
     };
   }
 
+  private ownerHouseHost(): OwnerHouseModalHost {
+    return {
+      currentState: () => this.state,
+      openModal: (title, html) => this.openModal(title, html),
+      closeModal: () => this.closeModal(),
+      toast: (msg, variant) => this.toast(msg, variant),
+      onFurnitureTrade: (label, amount) => {
+        this.logBankTx(`${amount < 0 ? 'Beli' : 'Jual'} Furnitur: ${label}`, amount, amount < 0 ? 'belanja' : 'lainnya');
+        this.syncAndSave();
+        this.currentTarget = null;
+        this.renderer.shadowMap.needsUpdate = true;
+        this.aaResetPending = true;
+      },
+      onPurchased: (label, amount) => {
+        this.logBankTx(`Renovasi Rumah: ${label}`, -amount, 'belanja');
+        this.currentTarget = null;
+        this.syncAndSave();
+        this.controls.customWalkBounds = getOwnerRoomWalkBounds(this.state.ownerHouse?.house);
+        this.renderer.shadowMap.needsUpdate = true;
+        this.aaResetPending = true;
+      },
+  };
+  }
+
   /** Bagian kelas yang dipakai buku catatan di meja Rumah Juragan. */
   private ownerRoomDeskHost(): OwnerRoomDeskHost {
     return {
       currentState: () => this.state,
       openModal: (title, html) => this.openModal(title, html),
       closeModal: () => this.closeModal(),
-      openHomeUpgrades: () => openOwnerHouseModal({
-        currentState: () => this.state,
-        openModal: (title, html) => this.openModal(title, html),
-        closeModal: () => this.closeModal(),
-        toast: (msg, variant) => this.toast(msg, variant),
-        onPurchased: (label, amount) => {
-          this.logBankTx(`Renovasi Rumah: ${label}`, -amount, 'belanja');
-          this.currentTarget = null;
-          this.syncAndSave();
-          this.controls.customWalkBounds = getOwnerRoomWalkBounds(this.state.ownerHouse?.house);
-          this.renderer.shadowMap.needsUpdate = true;
-          this.aaResetPending = true;
-        },
-      }),
+      openHomeUpgrades: () => openOwnerHouseModal(this.ownerHouseHost()),
       sitOnDeskChair: () => {
         const seat = this.world.ownerInterior.layout.seat;
         this.controls.sitDownAt(seat.x, seat.y, seat.z, seat.facingYaw);
@@ -6571,6 +6585,7 @@ class JuraganKosGame {
     this.disposed = true;
     this.decorEditor?.cancel();
     if (this.decorButton) this.decorButton.onclick = null;
+    if (this.furnitureShopButton) this.furnitureShopButton.onclick = null;
     if (this.renderFrameToken) cancelAnimationFrame(this.renderFrameToken);
     this.renderFrameToken = 0;
     if (this.orientationSyncTimer) window.clearTimeout(this.orientationSyncTimer);
@@ -7568,6 +7583,17 @@ class JuraganKosGame {
   private enableDecorButton() {
     if (!this.decorButton) return;
     this.decorButton.classList.remove('hidden');
+    if (this.furnitureShopButton) {
+      this.furnitureShopButton.classList.remove('hidden');
+      this.furnitureShopButton.onclick = () => {
+        if (!this.ownerRoomActive || this.ownerRoomTransitioning || this.decorEditor || this.modalOpen ||
+            this.phone.visible || this.photoModeActive || this.isSleepingWalk || this._sleepCutscene?.isActive()) return;
+        cancelOwnerRoomDeskRead();
+        this.controls.releasePointerLock();
+        const host = this.ownerHouseHost();
+        openOwnerFurnitureShop({ ...host, onTrade: host.onFurnitureTrade!, back: () => openOwnerHouseModal(host) });
+      };
+    }
     this.decorButton.onclick = () => {
       if (!this.ownerRoomActive || this.ownerRoomTransitioning || this.decorEditor || this.modalOpen ||
         this.phone.visible || this.photoModeActive || this.isSleepingWalk || this.controls.isSitting ||
@@ -7661,6 +7687,7 @@ class JuraganKosGame {
   private finishExitOwnerRoom(): void {
     this.decorEditor?.cancel();
     this.decorButton?.classList.add('hidden');
+    this.furnitureShopButton?.classList.add('hidden');
     cancelOwnerRoomDeskRead();
     // Keluar rumah di tengah animasi tidur (mis. lompat cepat dari HP atau muat save):
     // lepas pose berbaring supaya tidak menarik pemain kembali ke kasur.

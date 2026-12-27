@@ -1,0 +1,17 @@
+.owner-shop { display:grid; gap:10px; }
+.owner-shop-header { display:flex; justify-content:space-between; gap:10px; padding:12px; background:#e6efdb; border:1px solid #c9d7ad; border-radius:13px; color:#314b31; }
+.owner-shop-header div { display:grid; gap:2px; }
+.owner-shop-header small,.owner-shop-card small,.owner-shop-row small { display:block; font-size:11px; opacity:.85; }
+.owner-shop-tabs { display:flex; gap:8px; }
+.owner-shop-tabs button { flex:1; min-height:44px; }
+.owner-shop-tabs [aria-pressed=true] { background:#477444; color:#fff; }
+.owner-shop-note { font-size:12px; margin:0; }
+.owner-shop h4 { margin:4px 0 0; font-size:13px; }
+.owner-shop-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; }
+.owner-shop-card { background:#fff9eb; color:#3a4a30; border:1px solid #ddcba5; border-radius:13px; padding:10px; display:flex; flex-direction:column; gap:5px; }
+.owner-shop-icon { font-size:30px; display:grid; place-items:center; min-height:52px; background:#efe5ce; border-radius:8px; }
+.owner-shop-card button { margin-top:auto; min-height:42px; font-size:12px; }
+.owner-shop-row { display:flex; align-items:center; gap:8px; border-bottom:1px solid #d7c6a8; padding:8px 0; }
+.owner-shop-row > div { flex:1; min-width:0; }
+.owner-shop-row > span { font-size:24px; }
+.owner-shop-row button { min-height:42px; font-size:11px; }
