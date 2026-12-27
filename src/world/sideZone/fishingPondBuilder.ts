@@ -1,5 +1,5 @@
 import { LakeBoardwalk } from './lakeBoardwalk';
-import { PIER_WEST, PIER_EAST, fishingWaterX, PIER_NORTH, PIER_SOUTH } from '../../game/sideZone/pierLayout.ts';
+import { PIER_WEST, PIER_EAST, fishingWaterX, onLongDeck, PIER_NORTH, PIER_SOUTH } from '../../game/sideZone/pierLayout.ts';
 import { addLakeBatch, riverStone } from './lakeStaticDetails';
 // Visual 3D Danau & Aliran Sungai Penuh sampai pojok timur-utara Lahan Kiri (seberang bedeng kebun).
 // Seluruh lapisan horizontal dipisahkan ketinggiannya secara tegas (rumput -0.04, dasar danau +0.01,
@@ -22,8 +22,9 @@ import {
   lakeDaylightFactor,
 } from './lakeWaterSurface';
 import { LakeNatureDecor } from './lakeNatureBuilder';
+import { LakeEveningDecor } from './lakeEveningDecor';
 import { LakeCozyTerrain } from './lakeCozyTerrain';
-import { buildLakeLantern, buildLakeFishingSign } from './lakeCozyDock';
+import { buildLakeLantern, buildLakeFishingSign, lakeDeckBoard } from './lakeCozyDock';
 import { LAKE_MIN_X, LAKE_MAX_X, LAKE_MIN_Z, LAKE_MAX_Z } from './lakeShoreLayout';
 import { createFishSilhouetteMesh } from '../fishModels';
 
@@ -61,6 +62,7 @@ export class FishingPondBuilder {
   private readonly waterMat: THREE.MeshStandardMaterial;
   private readonly terrain: LakeCozyTerrain;
   private readonly nature: LakeNatureDecor;
+  private readonly evening = new LakeEveningDecor();
   private readonly boardwalk: LakeBoardwalk;
   private readonly fishingTrigger: THREE.Mesh;
   private castZ = -2.2;
@@ -320,7 +322,7 @@ export class FishingPondBuilder {
     dockGroup.add(stainInst);
 
     // Papan dermaga kayu di Y = +0.28 (jauh di atas permukaan air Y = +0.09 -> nol z-fighting)
-    const plankGeo = new THREE.BoxGeometry(0.32, 0.07, 1.88);
+    const plankGeo = lakeDeckBoard(0.32, 0.07, 1.88);
     const planks = new THREE.InstancedMesh(plankGeo, plankMat, 6);
     const colors = [new THREE.Color(0xfff6e7), new THREE.Color(0xe7d3b6), new THREE.Color(0xf3e4ca)];
     for (let p = 0; p < 6; p++) {
@@ -342,7 +344,7 @@ export class FishingPondBuilder {
     const rampAngle = Math.atan2(DOCK_DECK_Y, rampLen);
     const rampCenterX = (DOCK_RAMP_START_X + DOCK_DECK_START_X) * 0.5 - 5.8;
     const rampCenterY = DOCK_DECK_Y * 0.46;
-    const ramp = new THREE.InstancedMesh(new THREE.BoxGeometry(rampWidth / 6 - 0.009, 0.07, 1.88), plankMat, 6);
+    const ramp = new THREE.InstancedMesh(lakeDeckBoard(rampWidth / 6 - 0.009, 0.07, 1.88), plankMat, 6);
     for (let i = 0; i < 6; i++) {
       const u = -rampWidth / 2 + rampWidth * (i + 0.5) / 6;
       scratch.position.set(rampCenterX + u * Math.cos(rampAngle), rampCenterY + u * Math.sin(rampAngle), 0);
@@ -359,17 +361,13 @@ export class FishingPondBuilder {
     // Pagar sandaran kayu rendah di sisi utara dermaga + tiang lentera hangat
     addLakeBatch(dockGroup, new THREE.CylinderGeometry(0.055, 0.065, 0.72, 8), postMat,
       [-0.95, 0, 0.95].map(x => [x, 0.64, -0.84]));
-    const railBar = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.08, 0.08), plankMat);
+    const railBar = new THREE.Mesh(lakeDeckBoard(2.04, 0.08, 0.08), plankMat);
     railBar.position.set(0, 0.92, -0.84);
     railBar.castShadow = true;
     dockGroup.add(railBar);
 
-    const lanternGlowMat = new THREE.MeshStandardMaterial({
-      color: 0xfef3c7,
-      emissive: 0xf59e0b,
-      emissiveIntensity: 0.75,
-      roughness: 0.3,
-    });
+    const lanternGlowMat = this.evening.lanternMaterial;
+    this.group.add(this.evening.points);
     const endLamp = buildLakeLantern(lanternGlowMat);
     endLamp.scale.setScalar(0.78);
     endLamp.position.set(0.95, 0.29, -0.84);
@@ -388,17 +386,15 @@ export class FishingPondBuilder {
     bucket.castShadow = true;
     dockGroup.add(bucket);
 
-    // Gulungan tali tambang di atas papan dermaga
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(.148,.013,5,14,Math.PI),postMat);
+    handle.position.set(0,.13,0);
+    bucket.add(handle);
+
+    // Three coils share one geometry/material and one draw call.
     const ropeMat = new THREE.MeshStandardMaterial({ color: 0xc7a97a, roughness: 0.95 });
-    for (const [ry, rr] of [
-      [0.335, 0.11],
-      [0.365, 0.085],
-    ] as const) {
-      const rope = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.024, 6, 14), ropeMat);
-      rope.rotation.x = Math.PI / 2;
-      rope.position.set(0.18, ry, -0.52);
-      dockGroup.add(rope);
-    }
+    addLakeBatch(dockGroup,new THREE.TorusGeometry(.11,.018,6,16).rotateX(Math.PI/2),ropeMat,[
+      [.18,.335,-.52], [.18,.36,-.52,.82,1,.82], [.18,.38,-.52,.64,1,.64],
+    ],false);
 
     // Lapisan salju halus di pagar dermaga saat musim salju (terpisah +0.055 di atas balok -> nol z-fighting)
     this.dockSnowGroup = new THREE.Group();
@@ -414,6 +410,7 @@ export class FishingPondBuilder {
     dockGroup.add(cozyLamp);
     this.boardwalk = new LakeBoardwalk(plankMat, lanternGlowMat);
     this.group.add(dockGroup, buildLakeFishingSign(), this.boardwalk.group);
+    this.interactables.push(...this.boardwalk.interactables);
 
     // 7. Lubang Ice Fishing (hanya tampil saat danau membeku di musim salju, Y = +0.102 di atas es +0.09)
     this.iceHoleGroup = new THREE.Group();
@@ -572,6 +569,7 @@ export class FishingPondBuilder {
     }
     this.cloudReflMat.opacity = this.cloudBaseOpacity;
     this.nature.syncWeather(weather);
+    this.evening.syncWeather(weather);
     this.terrain.syncWeather(weather);
     const clearWater = !this.isFrozen && !this.isRaining;
     this.ambientFishGroup.visible = clearWater;
@@ -592,7 +590,9 @@ export class FishingPondBuilder {
   public setAnglerPose(x: number, y: number, z: number, yaw: number): void {
     if (!isPlayerOnFishingPier(x, z)) return;
     this.castZ = Math.max(PIER_NORTH, Math.min(PIER_SOUTH, z));
-    this.fishingTrigger.position.set(Math.max(5.81, Math.min(PIER_EAST, x)), 1.15, this.castZ);
+    const longDeck = onLongDeck(x, z);
+    this.fishingTrigger.scale.x = longDeck ? .35 : 1;
+    this.fishingTrigger.position.set(longDeck ? PIER_EAST - .30 : Math.max(5.81, Math.min(PIER_EAST, x)), 1.15, this.castZ);
     this.iceHoleGroup.position.z = this.castZ;
     this.fishingAnim.setAnglerPose(x, y, z, yaw);
   }
@@ -628,6 +628,7 @@ export class FishingPondBuilder {
     // Siluet 3 ikan kecil bawah air (berputar pelan saat air tidak beku & tidak hujan)
     const clearWater = !this.isFrozen && !this.isRaining;
     const daylight = lakeDaylightFactor(safeHour);
+    this.evening.update(safeDt, safeHour);
     const cloudOpacity = this.cloudBaseOpacity * daylight;
     if (Math.abs(cloudOpacity - this.cloudReflMat.opacity) > 0.002) {
       this.cloudReflMat.opacity = cloudOpacity;
