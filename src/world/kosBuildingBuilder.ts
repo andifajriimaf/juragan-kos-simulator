@@ -1,3 +1,4 @@
+import { porchPosts } from './cozyVeranda.ts';
 import * as THREE from 'three';
 import type { NightLampHalos } from './nightLampHalos';
 import { makeBadgeSprite, tagInteractable } from './kosUtils';
@@ -69,7 +70,7 @@ export interface KosBuildingHost {
 export function buildKosBuildingMesh(host: KosBuildingHost): void {
   const wallCream = host.mat(0xffffff, 0.84, getKosWallTexture('klasik'), true);
   host.starterWallMat = wallCream;
-  const woodMat = host.mat(0xffffff, 0.74, makeWoodTexture('#8f5428', '#6b3b18'));
+  const woodMat = host.mat(0xffffff, 0.74, makeWoodTexture('#bb773d', '#96542b'));
   const darkWoodMat = host.mat(0xffffff, 0.76, makeWoodTexture('#5e3418', '#42220d'));
   const innerFloorMat = host.mat(
     0xffffff,
@@ -88,8 +89,8 @@ export function buildKosBuildingMesh(host: KosBuildingHost): void {
 
   buildKosBaseStructure(host, wallCream, innerFloorMat, verandaTileMat);
   buildKosRoof(host, wallCream, woodMat, darkWoodMat, roofTileMat);
-  buildKosVeranda(host, wallCream, woodMat, darkWoodMat, roofTileMat);
-  buildKosFacadeDetails(host, darkWoodMat);
+  buildKosVeranda(host, darkWoodMat);
+  buildKosFacadeDetails(host);
   buildStarterRoomsAndWifi(host, wallCream, woodMat, darkWoodMat, roofTileMat);
   // Build luxury & expansion groups (hidden until purchased so kos starts humble!)
   host.buildLuxuryAndExpansionUpgrades(wallCream, woodMat, darkWoodMat, roofTileMat);
@@ -193,21 +194,21 @@ function buildKosRoof(host: KosBuildingHost, wallCream: THREE.Material, woodMat:
   const lisplangMat = host.mat(0x451a03, 0.78, undefined, true);
   host.starterFasciaMat = lisplangMat;
   host.roofAccentTiles = addRoofAccentTiles(host.roofGroup, ridgeMat, lisplangMat);
-  const gutterMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.42, metalness: 0.45 });
+  const gutterMat = new THREE.MeshStandardMaterial({ color: 0x85472b, roughness: 0.68, metalness: 0.45 });
   host.starterGutterMat = gutterMat;
   host.addBox(13.9, 0.2, 0.08, 0, 3.16, -0.34, lisplangMat, host.roofGroup);
   host.addBox(13.9, 0.05, 0.14, 0, 3.07, -0.34, lisplangMat, host.roofGroup);
   host.addBox(13.9, 0.2, 0.08, 0, 3.22, -11.03, lisplangMat, host.roofGroup);
   host.addBox(13.9, 0.05, 0.14, 0, 3.13, -11.03, lisplangMat, host.roofGroup);
   const gutterPipe = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.065, 0.065, 13.95, 10, 1, false, 0, Math.PI),
+    new THREE.CylinderGeometry(0.065, 0.065, 13.95, 7, 1, false, 0, Math.PI),
     gutterMat
   );
   gutterPipe.rotation.z = Math.PI / 2;
   gutterPipe.rotation.x = Math.PI;
   gutterPipe.position.set(0, 3.11, -0.26);
   host.roofGroup.add(gutterPipe);
-  const downspoutGeo = new THREE.CylinderGeometry(0.048, 0.048, 3.1, 10);
+  const downspoutGeo = new THREE.CylinderGeometry(0.048, 0.048, 3.1, 7);
   const elbowGeo = new THREE.CylinderGeometry(0.052, 0.052, 0.92, 8);
   for (const dx of [-6.08, 6.08]) {
     const downspout = new THREE.Mesh(downspoutGeo, gutterMat);
@@ -228,27 +229,16 @@ function buildKosRoof(host: KosBuildingHost, wallCream: THREE.Material, woodMat:
   host.buildStarterKumuhDetails();
 }
 
-function buildKosVeranda(host: KosBuildingHost, wallCream: THREE.Material, woodMat: THREE.Material, darkWoodMat: THREE.Material, roofTileMat: THREE.Material): void {
-  // Realistic Indonesian veranda pillars: stone plinth base (umpak) + wooden column + capital + overhead beam!
-  const umpakMat = host.mat(0x6b7280, 0.88);
-  const umpakTrimMat = host.mat(0x4b5563, 0.82);
+function buildKosVeranda(host: KosBuildingHost, darkWoodMat: THREE.Material): void {
   host.addBox(12.24, 0.18, 0.22, 0, 3.1, -1.25, darkWoodMat);
-  const pillarGeo = new THREE.CylinderGeometry(0.125, 0.14, 2.66, 16);
+  host.floor1BasePillars.add(porchPosts(false));
   for (const px of [-6.0, -2.0, 2.0, 6.0]) {
-    host.addBox(0.38, 0.34, 0.38, px, 0.27, -1.25, umpakMat, host.floor1BasePillars);
-    host.addBox(0.42, 0.06, 0.42, px, 0.45, -1.25, umpakTrimMat, host.floor1BasePillars);
-    const pillar = new THREE.Mesh(pillarGeo, woodMat);
-    pillar.position.set(px, 1.78, -1.25);
-    pillar.castShadow = true;
-    pillar.receiveShadow = true;
-    host.floor1BasePillars.add(pillar);
-    host.addBox(0.34, 0.1, 0.34, px, 3.02, -1.25, darkWoodMat, host.floor1BasePillars);
     host.colliders.push({ minX: px - 0.22, maxX: px + 0.22, minZ: -1.45, maxZ: -1.05 });
   }
   host.scene.add(host.floor1BasePillars);
 
   // Plafon teras & balok kaso kayu di bawah atap teras Blok A Lt.1 (instanced: 10 meshes -> 1 draw call)
-  host.addBox(12.6, 0.08, 2.5, 0, 3.16, -2.35, host.mat(0xede0cc, 0.88), host.scene, false, true);
+  host.addBox(12.6, 0.08, 2.5, 0, 3.16, -2.35, host.mat(0xffebcd, 0.88), host.scene, false, true);
   const kasoXs: number[] = [];
   for (let kx = -5.4; kx <= 5.4; kx += 1.2) kasoXs.push(kx);
   const kasoInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.09, 2.35), darkWoodMat, kasoXs.length);
@@ -265,14 +255,14 @@ function buildKosVeranda(host: KosBuildingHost, wallCream: THREE.Material, woodM
 
   // Realistic hanging veranda lantern lamps (metal shade + warm bulb!)
   const lampMetalMat = new THREE.MeshStandardMaterial({
-    color: 0x1f2937,
+    color: 0x663820,
     roughness: 0.38,
     metalness: 0.65,
     side: THREE.DoubleSide,
   });
   const rodGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.32, 8);
-  const shadeGeo = new THREE.ConeGeometry(0.22, 0.14, 14, 1, true);
-  const lanternGeo = new THREE.SphereGeometry(0.105, 14, 10);
+  const shadeGeo = new THREE.ConeGeometry(0.22, 0.14, 8, 1, true);
+  const lanternGeo = new THREE.SphereGeometry(0.105, 8, 5);
   for (const lx of [-4.0, 0.0, 4.0]) {
     const rod = new THREE.Mesh(rodGeo, lampMetalMat);
     rod.position.set(lx, 3.12, -1.6);
@@ -303,9 +293,9 @@ function buildKosVeranda(host: KosBuildingHost, wallCream: THREE.Material, woodM
 }
 
 /** Detail fasad kos Indonesia: plinth batu bawah dinding, siku kayu tiang teras, lis tepi teras, & kotak sekring PLN utama. */
-function buildKosFacadeDetails(host: KosBuildingHost, darkWoodMat: THREE.Material): void {
-  const stonePlinthMat = host.mat(0x64748b, 0.88);
-  const stepLipMat = host.mat(0x9a8672, 0.78);
+function buildKosFacadeDetails(host: KosBuildingHost): void {
+  const stonePlinthMat = host.mat(0x9b9d70, 0.88);
+  const stepLipMat = host.mat(0xd5ad7f, 0.78);
   const mcbBoxMat = host.mat(0xcbd5e1, 0.52);
   const mcbPipeMat = host.mat(0x64748b, 0.65);
   const mcbScreenMat = new THREE.MeshStandardMaterial({
@@ -321,15 +311,6 @@ function buildKosFacadeDetails(host: KosBuildingHost, darkWoodMat: THREE.Materia
 
   // 2. Veranda front bullnose step trim (visual edge between teras & paving halaman)
   host.addBox(13.06, 0.05, 0.14, 0, 0.13, -1.11, stepLipMat, host.scene, false, true);
-
-  // 3. Diagonal wooden knee-braces (siku penyangga balok) on the 4 veranda pillars
-  for (const px of [-6.0, -2.0, 2.0, 6.0]) {
-    for (const dir of [-1, 1] as const) {
-      if ((px === -6.0 && dir === -1) || (px === 6.0 && dir === 1)) continue;
-      const brace = host.addBox(0.38, 0.075, 0.08, px + dir * 0.2, 2.86, -1.25, darkWoodMat, host.floor1BasePillars, false, false);
-      brace.rotation.z = dir * 0.72;
-    }
-  }
 
   // 4. Main PLN distribution / MCB panel box + vertical PVC conduit pipe on left veranda wall
   host.addBox(0.32, 0.42, 0.12, -5.58, 2.05, -3.36, mcbBoxMat, host.scene, false, true);
