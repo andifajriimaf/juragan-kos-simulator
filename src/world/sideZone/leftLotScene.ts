@@ -1,3 +1,4 @@
+import { addLakeBatch, lakeStone, type Placement } from './lakeStaticDetails';
 // Mini-Scene 3D "Lahan Kiri" (transisi pindah layar ala Harvest Moon dari portal ujung kiri trotoar).
 // Dibangun sebagai THREE.Scene terpisah yang ringan & lazy-initialized agar saat pemain masuk ke sini,
 // seluruh dunia 3D KosKita tidak perlu dirender — HP tetap adem dan nol risiko bug ke sistem Kos/WA.
@@ -326,15 +327,16 @@ export class LeftLotZone {
 
     // Border batu tepi jalan masuk (rapi, senada gang kampung)
     const borderMat = new THREE.MeshStandardMaterial({ color: 0xb8aa96, roughness: 0.92, map: plasterTex });
+    const border: Placement[] = [];
     for (const side of [-1, 1]) {
       const edgeX = side * 2.95;
       for (let z = 1.8; z <= 10.3; z += 0.62) {
         const wobble = ((Math.abs(z * 13 + side * 7) % 5) - 2) * 0.025;
         const w = 0.24 + (Math.abs((z * 9) | 0) % 3) * 0.03;
-        this.addBox(w, 0.11, 0.24, edgeX + wobble, 0.035, z, borderMat, this.scene, false, true);
+        border.push([edgeX + wobble, 0.035, z, w, 0.11, 0.32, z * side]);
       }
     }
-
+    addLakeBatch(this.scene, lakeStone(), borderMat, border, false);
     // Batu pijakan santai dari gerbang masuk melingkari depan kebun menuju dermaga danau pancing (Y = +0.03)
     const stepMat = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.88, map: plasterTex });
     const steppingStones: readonly [number, number][] = [
@@ -345,9 +347,10 @@ export class LeftLotZone {
       [4.3, -1.15],
       [4.4, -2.15],
     ];
-    for (const [bx, bz] of steppingStones) {
-      this.addBox(0.72, 0.04, 0.52, bx, 0.01, bz, stepMat, this.scene, false, true);
-    }
+    const steps: Placement[] = steppingStones.map(([x, z], i) => [
+      x, 0.01, z, 0.84 + 0.04 * (i % 3), 0.04, 0.66, Math.sin(i * 2) * 0.45,
+    ]);
+    addLakeBatch(this.scene, lakeStone(), stepMat, steps, false);
   }
 
   private buildEmptyLotFenceAndSign(): void {
@@ -365,6 +368,9 @@ export class LeftLotZone {
     this.addBox(5.6, 0.04, 3.4, 0, 0.0, 3.3, this.pavingMat, this.scene, false, true);
 
     // Pagar kayu keliling lahan (x = -12.4..9.4, z = -8.8..4.65) dengan pintu terbuka x = -2.8..2.8
+    const rails: Placement[] = [];
+    const posts: Placement[] = [];
+    const caps: Placement[] = [];
     const addFenceSpan = (x1: number, z1: number, x2: number, z2: number) => {
       const dx = x2 - x1;
       const dz = z2 - z1;
@@ -374,16 +380,15 @@ export class LeftLotZone {
       const horiz = Math.abs(dx) >= Math.abs(dz);
       const w = horiz ? len : 0.09;
       const d = horiz ? 0.09 : len;
-      this.addBox(w, 0.11, d, cx, 0.72, cz, woodMat, this.scene, true, true);
-      this.addBox(w, 0.11, d, cx, 0.36, cz, woodMat, this.scene, true, true);
+      rails.push([cx, 0.72, cz, w, 0.11, d], [cx, 0.36, cz, w, 0.11, d]);
       const steps = Math.max(1, Math.round(len / 2.6));
       for (let i = 0; i <= steps; i++) {
         const t = i / steps;
         const px = x1 + dx * t;
         const pz = z1 + dz * t;
-        this.addBox(0.14, 1.02, 0.14, px, 0.51, pz, postMat, this.scene, true, true);
-        // Tutup puncak tiang kayu supaya pagar terlihat rapi, bukan balok terpotong
-        this.addBox(0.18, 0.05, 0.18, px, 1.045, pz, woodMat, this.scene, true, true);
+        if (posts.some(([x, , z]) => Math.hypot(x - px, z - pz) < 0.001)) continue;
+        posts.push([px, 0.51, pz]);
+        caps.push([px, 1.055, pz]);
       }
       this.colliders.push({
         minX: Math.min(x1, x2) - 0.14,
@@ -399,6 +404,10 @@ export class LeftLotZone {
     addFenceSpan(-12.4, 4.65, -2.8, 4.65);
     addFenceSpan(2.8, 4.65, 5.1, 4.65);
     addFenceSpan(-12.4, -8.8, -12.4, 4.65);
+
+    addLakeBatch(this.scene, new THREE.BoxGeometry(), woodMat, rails);
+    addLakeBatch(this.scene, new THREE.CylinderGeometry(0.085, 0.1, 1.02, 8), postMat, posts);
+    addLakeBatch(this.scene, new THREE.CylinderGeometry(0.07, 0.125, 0.09, 8), woodMat, caps);
 
     // Papan nama kayu cozy di samping pintu masuk
     const signTex = makeCanvasTexture(380, 190, (ctx, w, h) => {
