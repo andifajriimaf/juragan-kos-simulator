@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { LakeCozyTerrain } from '../src/world/sideZone/lakeCozyTerrain.ts';
 import { westShoreX, southShoreZ, shoreDistance, lakePlantBaseY, inDockShoreGap } from '../src/world/sideZone/lakeShoreLayout.ts';
 import { applyLakeDepthColors } from '../src/world/sideZone/lakeWaterSurface.ts';
+import { riverStone } from '../src/world/sideZone/lakeStaticDetails.ts';
 
 test('cozy lake leaves the ramp open and shoreline stays on its original side', () => {
   for(let z=-3.35;z<-1.0;z+=0.1) {
@@ -79,4 +80,31 @@ test('water is turquoise on all shores and still changes to ice and back', () =>
   assert.equal(geo.getAttribute('color'),color);
   assert.deepEqual(Array.from(color.array),base);
   geo.dispose();
+});
+
+test('shore gradients meet seamlessly and river stones stay lightweight', () => {
+  const lake = new LakeCozyTerrain();
+  const shore = lake.group.getObjectByName('lake_cozy_shore');
+  assert.ok(shore instanceof THREE.Mesh);
+  const pos = shore.geometry.getAttribute('position');
+  const colors = shore.geometry.getAttribute('color');
+  const seen = new Map<string, string>();
+  for (let i = 0; i < pos.count; i++) {
+    const key = [pos.getX(i), pos.getY(i), pos.getZ(i)].join(',');
+    const color = [colors.getX(i), colors.getY(i), colors.getZ(i)].join(',');
+    if (seen.has(key)) assert.equal(color, seen.get(key), 'shared vertex tint');
+    seen.set(key, color);
+  }
+  assert.ok(new Set(seen.values()).size > 100, 'natural shore colour variation');
+  for (const radius of [0.38, 0.22, 0.2]) {
+    const geo = riverStone(radius);
+    const points = geo.getAttribute('position');
+    const normals = geo.getAttribute('normal');
+    assert.equal(points.count / 3, 80);
+    for (let i = 0; i < points.count; i++) {
+      assert.ok(Math.abs(Math.hypot(normals.getX(i), normals.getY(i), normals.getZ(i)) - 1) < 0.001);
+      assert.ok(Math.hypot(points.getX(i), points.getY(i), points.getZ(i)) < radius * 1.16);
+    }
+    geo.dispose();
+  }
 });

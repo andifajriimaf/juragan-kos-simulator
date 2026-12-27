@@ -25,13 +25,16 @@ class PaletteBatch {
     g.deleteAttribute('uv');
     g.scale(sx, sy, sz).rotateY(yaw).translate(x, y, z);
     const base = new THREE.Color(color);
-    const frozen = base.clone().lerp(new THREE.Color(0xeaf2f4), snow);
+    const frozen = new THREE.Color();
+    const snowTint = new THREE.Color(0xeaf2f4);
+    const existingColors = g.getAttribute('color');
     const count = g.getAttribute('position').count;
     const colors = new Float32Array(count * 3);
     const winter = new Float32Array(count * 3);
     for (let i=0; i<count; i++) {
+      if (existingColors) base.setRGB(existingColors.getX(i), existingColors.getY(i), existingColors.getZ(i));
       base.toArray(colors, i * 3);
-      frozen.toArray(winter, i * 3);
+      frozen.copy(base).lerp(snowTint, snow).toArray(winter, i * 3);
     }
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     this.pieces.push(g);
@@ -47,19 +50,36 @@ class PaletteBatch {
     this.add(new THREE.IcosahedronGeometry(1,detail), c,x,y,z,w,h,d,yaw,snow);
   }
 
-  ribbon(outer: readonly Point[], inner: readonly Point[], yo: number, yi: number, color: number): void {
+  ribbon(outer: readonly Point[], inner: readonly Point[], yo: number, yi: number,
+    outerColor: number, innerColor: number): void {
     const vertices: number[] = [];
+    const colors: number[] = [];
+    const edgeColors = [new THREE.Color(outerColor), new THREE.Color(innerColor)];
+    const tint = new THREE.Color();
+    const vertex = ([x,z]: Point, y: number, edge: number): void => {
+      vertices.push(x,y,z);
+      // Shared world-space tint keeps the ribbon joins invisible.
+      const variation = 1 + 0.055 * Math.sin(x*1.8+z*0.9) + 0.035 * Math.cos(z*2.1-x);
+      tint.copy(edgeColors[edge]).multiplyScalar(variation);
+      colors.push(tint.r,tint.g,tint.b);
+    };
     for (let i=0; i<outer.length-1; i++) {
       const p=outer[i], q=outer[i+1], r=inner[i], s=inner[i+1];
-      // Choose winding with the upper face normal pointing towards sky.
       const up = (r[1]-p[1])*(q[0]-p[0]) - (r[0]-p[0])*(q[1]-p[1]);
-      if (up >= 0) vertices.push(p[0],yo,p[1],r[0],yi,r[1],q[0],yo,q[1],q[0],yo,q[1],r[0],yi,r[1],s[0],yi,s[1]);
-      else vertices.push(p[0],yo,p[1],q[0],yo,q[1],r[0],yi,r[1],q[0],yo,q[1],s[0],yi,s[1],r[0],yi,r[1]);
+      vertex(p,yo,0);
+      if (up >= 0) {
+        vertex(r,yi,1); vertex(q,yo,0);
+        vertex(q,yo,0); vertex(r,yi,1); vertex(s,yi,1);
+      } else {
+        vertex(q,yo,0); vertex(r,yi,1);
+        vertex(q,yo,0); vertex(s,yi,1); vertex(r,yi,1);
+      }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+    g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
     g.computeVertexNormals();
-    this.add(g,color);
+    this.add(g,outerColor);
   }
 
   finish(name: string, shadows: boolean): Batch {
@@ -85,18 +105,55 @@ function sample(from: number,to: number,step: number,fn: (v:number)=>Point): Poi
 
 function bank(batch: PaletteBatch,points: readonly Point[],dx: number,dz: number,far=false): void {
   const shift=(offset:number): Point[] => points.map(([x,z])=>[x+dx*offset,z+dz*offset]);
-  batch.ribbon(shift(far?-3.5:-1),shift(-0.38),0.13,far?0.52:0.22,far?0x74995d:0x83a75c);
-  batch.ribbon(shift(-0.38),points,far?0.52:0.22,0.15,0xc4a777);
-  batch.ribbon(points,shift(0.23),0.15,0.105,0xd8c69c);
+  const crest = far ? 0.52 : 0.22;
+  batch.ribbon(shift(far?-3.5:-1),shift(-0.38),0.13,crest,0x82a461,0x9baa71);
+  batch.ribbon(shift(-0.38),points,crest,0.15,0x9baa71,0xc4aa80);
+  batch.ribbon(points,shift(0.23),0.15,0.105,0xc4aa80,0xb2a087);
+}
+
+function crown(detail: number): THREE.BufferGeometry {
+  const geometry = new THREE.IcosahedronGeometry(1,detail);
+  const pos = geometry.getAttribute('position');
+  const normal = geometry.getAttribute('normal');
+  for (let i=0;i<pos.count;i++) {
+    const x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
+    const bulge=1+0.12*Math.sin(4*x+2*z)*Math.cos(3*y-z);
+    pos.setXYZ(i,x*bulge+0.10*y,y*bulge,z*bulge-0.06*y);
+    // Smooth silhouette lighting even on the low-detail satellite crowns.
+    normal.setXYZ(i,x,y,z);
+  }
+  return geometry;
 }
 
 function tree(batch: PaletteBatch,x: number,z: number,size: number,index: number): void {
-  const palette=[0x759f57,0x89b768,0x548a58,0xa2b96c];
+  const palette=[0x709b58,0x88ad63,0x56845a,0x9caf68];
   const y=0.13;
-  batch.add(new THREE.CylinderGeometry(0.12*size,0.2*size,1.5*size,5),0x826044,x,y+size*0.66,z,1,1,1,0,0.12);
-  // Distant trees use 20-triangle crowns instead of the detailed near trees.
-  batch.round(palette[index%4],x,y+size*1.7,z,size*0.82,size*0.9,size*0.79,0,index*0.9,0.42);
-  batch.round(palette[(index+1)%4],x-size*0.34,y+size*1.85,z+0.1,size*0.59,size*0.69,size*0.57,0,index*0.5,0.42);
+  const wide=0.88+rand(index+51)*0.28;
+  batch.add(new THREE.CylinderGeometry(0.09*size,0.18*size,1.5*size,5),0x826044,x,y+size*0.66,z,1,1,1,0,0.12);
+  batch.add(crown(1),palette[index%4],x,y+size*1.68,z,size*wide,size*0.68,size*0.79,index*0.9,0.42);
+  batch.add(crown(0),palette[(index+1)%4],x-size*0.47,y+size*1.52,z+size*0.12,
+    size*0.58,size*0.52,size*0.55,index*0.5,0.42);
+  batch.add(crown(0),palette[(index+2)%4],x+size*0.50,y+size*1.90,z-size*0.22,
+    size*0.48,size*0.49,size*0.53,index*0.7,0.42);
+}
+
+/** Continuous low-poly undulating ridges, rather than separately rounded mounds. */
+function ridge(batch: PaletteBatch,x: number,z: number,alongX: boolean,seed: number): void {
+  const geometry=new THREE.PlaneGeometry(42,10,24,8).rotateX(-Math.PI/2);
+  const pos=geometry.getAttribute('position');
+  const colors=new Float32Array(pos.count*3);
+  const low=new THREE.Color(0x88a66d), high=new THREE.Color(0x6e986d);
+  const tint=new THREE.Color();
+  for(let i=0;i<pos.count;i++) {
+    const u=pos.getX(i), v=pos.getZ(i);
+    const taper=Math.max(0,1-Math.pow(v/5,2))*Math.max(0,1-Math.pow(u/21,4));
+    const height=taper*(2.3+0.85*Math.sin(u*0.31+seed)+0.48*Math.cos(u*0.69+seed*2));
+    pos.setXYZ(i,alongX?x+u:x+v,0.06+height,alongX?z+v:z-u);
+    tint.copy(low).lerp(high,Math.min(1,height/3.2)).toArray(colors,i*3);
+  }
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  geometry.computeVertexNormals();
+  batch.add(geometry,0x88a66d);
 }
 
 /** Continuous shoreline and far scenery (outside the walkable area), plus
@@ -121,10 +178,8 @@ export class LakeCozyTerrain {
     far.box(0x87a96b,22,-0.14,-36.9,45,0.39,10.1);
     far.box(0x729652,-6.1,-0.23,-28.6,22.6,0.35,24.2);
     far.box(0x87a96b,37,-0.14,-14.3,10,0.39,45);
-    for(let i=0;i<8;i++) {
-      far.round(i%2?0x84ad77:0x759f70,5+i*4.8,-0.65,-38.7,6.1,2+rand(i)*1.5,5.2,1);
-      far.round(i%2?0x7da573:0x91b188,38.8,-0.7,1-i*4.8,5.3,1.9+rand(i+34)*1.4,5.6,1);
-    }
+    ridge(far,22,-38.7,true,1);
+    ridge(far,38.8,-15,false,4);
     for(let i=0;i<19;i++) {
       tree(far,6+i*1.49+(rand(i+93)-0.5)*0.7,-31.1-rand(i+44)*2.8,0.68+rand(i+21)*0.62,i);
       tree(far,31+rand(i+65)*2.6,-29.1+i*1.68+(rand(i+73)-0.5)*0.65,0.65+rand(i+13)*0.68,i+7);
