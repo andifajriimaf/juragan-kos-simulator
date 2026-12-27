@@ -1,3 +1,4 @@
+import { addLakeBatch } from './lakeStaticDetails';
 // Visual 3D Danau & Aliran Sungai Penuh sampai pojok timur-utara Lahan Kiri (seberang bedeng kebun).
 // Seluruh lapisan horizontal dipisahkan ketinggiannya secara tegas (rumput -0.04, dasar danau +0.01,
 // tebing tepi +0.06..+0.18, permukaan air +0.09, dermaga kayu +0.28) agar nol z-fighting.
@@ -297,12 +298,7 @@ export class FishingPondBuilder {
       [0.0, 0.84],
       [0.95, 0.84],
     ];
-    for (const [ox, oz] of postOffsets) {
-      const post = new THREE.Mesh(postGeo, postMat);
-      post.position.set(ox, 0.25, oz);
-      post.castShadow = true;
-      dockGroup.add(post);
-    }
+    addLakeBatch(dockGroup, postGeo, postMat, postOffsets.map(([x, z]) => [x, 0.25, z]));
 
     // Garis basah berlumut di tiang dermaga tepat di permukaan air (1 InstancedMesh)
     const stainGeo = new THREE.CylinderGeometry(0.088, 0.093, 0.13, 7);
@@ -355,13 +351,8 @@ export class FishingPondBuilder {
     dockGroup.add(ramp);
 
     // Pagar sandaran kayu rendah di sisi utara dermaga + tiang lentera hangat
-    const railPostGeo = new THREE.BoxGeometry(0.09, 0.72, 0.09);
-    for (const rx of [-0.95, 0.0, 0.95]) {
-      const rp = new THREE.Mesh(railPostGeo, postMat);
-      rp.position.set(rx, 0.64, -0.84);
-      rp.castShadow = true;
-      dockGroup.add(rp);
-    }
+    addLakeBatch(dockGroup, new THREE.CylinderGeometry(0.055, 0.065, 0.72, 8), postMat,
+      [-0.95, 0, 0.95].map(x => [x, 0.64, -0.84]));
     const railBar = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.08, 0.08), plankMat);
     railBar.position.set(0, 0.92, -0.84);
     railBar.castShadow = true;
@@ -373,20 +364,20 @@ export class FishingPondBuilder {
       emissiveIntensity: 0.75,
       roughness: 0.3,
     });
-    const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.16), lanternGlowMat);
-    lantern.position.set(0.95, 1.09, -0.84);
-    dockGroup.add(lantern);
-    const lanternFrame = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.025, 0.19), postMat);
-    lanternFrame.position.set(0.95, 1.19, -0.84);
-    dockGroup.add(lanternFrame);
-    const lanternRoof = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.09, 4), postMat);
-    lanternRoof.rotation.y = Math.PI / 4;
-    lanternRoof.position.set(0.95, 1.235, -0.84);
-    dockGroup.add(lanternRoof);
+    const endLamp = buildLakeLantern(lanternGlowMat);
+    endLamp.scale.setScalar(0.78);
+    endLamp.position.set(0.95, 0.29, -0.84);
+    dockGroup.add(endLamp);
 
     // Ember kayu di ujung dermaga menghadap danau (joran dipegang pemain saat memancing)
-    const bucketMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.8 });
-    const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.28, 8), bucketMat);
+    const bucketMat = new THREE.MeshStandardMaterial({ color: 0xb87342, roughness: 0.8, side: THREE.DoubleSide });
+    const bucket = new THREE.Mesh(new THREE.LatheGeometry([
+      new THREE.Vector2(0, -0.14), new THREE.Vector2(0.13, -0.14),
+      new THREE.Vector2(0.16, 0.14), new THREE.Vector2(0.14, 0.14),
+      new THREE.Vector2(0.11, -0.12), new THREE.Vector2(0, -0.12),
+    ], 12), bucketMat);
+    addLakeBatch(bucket, new THREE.CylinderGeometry(0.162, 0.16, 0.026, 12, 1, true), postMat,
+      [[0, 0.103, 0], [0, -0.09, 0, 0.88, 1, 0.88]]);
     bucket.position.set(0.62, 0.45, -0.52);
     bucket.castShadow = true;
     dockGroup.add(bucket);
