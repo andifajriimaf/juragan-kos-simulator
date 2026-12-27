@@ -1,3 +1,4 @@
+import { trimScenery } from './sideZone/marketScenery.ts';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ROAD_CENTER_Z } from '../game/core/streetLayout.ts';
@@ -173,7 +174,13 @@ export function buildMapHorizon(scene: THREE.Scene, zone: keyof typeof HORIZONS)
       hill(side * (mouth + 19), offset, 14, 10 + 4 * Math.sin(i + side), 13, 0x547f68);
     }
   }
-  batch(scene, 'village-hills', land);
+  // Keep the two tunnel approaches at opposite ends of the same buffer.
+  if (market) {
+    for (const part of land) part.computeBoundingBox();
+    land.sort((a,b) => a.boundingBox!.min.x + a.boundingBox!.max.x - b.boundingBox!.min.x - b.boundingBox!.max.x);
+  }
+  const hills = batch(scene, 'village-hills', land);
+  if (market) trimScenery(hills, land.map(g => g.index!.count));
   const lanterns = new THREE.Mesh(mergeGeometries(lamps), new THREE.MeshBasicMaterial({ color: 0xffdf93 }));
   for (const lamp of lamps) lamp.dispose();
   lanterns.name = 'village-portal-lights';
@@ -185,6 +192,7 @@ export function buildMapHorizon(scene: THREE.Scene, zone: keyof typeof HORIZONS)
     shrubs.matrix.elements[4] = Math.sin(performance.now() * 0.0016) * 0.055;
     shrubs.matrixWorldNeedsUpdate = true;
   };
+  if (market) trimScenery(shrubs, leaves.map(g => g.index!.count), 0.14);
   const shadow = new THREE.Mesh(mergeGeometries(shade), new THREE.MeshBasicMaterial({
     color: 0x101920, transparent: true, opacity: 0.31, depthWrite: false,
   }));
