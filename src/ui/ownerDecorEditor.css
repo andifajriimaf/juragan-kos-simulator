@@ -28,3 +28,12 @@ body.decor-open > :not(#game-container):not(.decor-ui) { visibility: hidden !imp
   .decor-ui strong { font-size: 11px; padding: 5px; }
   .decor-ui select { max-width: 33vw; }
 }
+.decor-ui button { min-width: 42px; }
+.decor-ui button:disabled { opacity: .55; }
+.decor-ui > div:first-child { pointer-events: none; }
+.decor-ui > div:first-child button { pointer-events: auto; }
+.decor-ui [role=status]:not(.decor-error) { bottom: auto; top: 52px; }
+@media (max-width: 680px) {
+  .decor-ui select { max-width: 26vw; }
+  .decor-ui button { padding-inline: 6px; }
+}

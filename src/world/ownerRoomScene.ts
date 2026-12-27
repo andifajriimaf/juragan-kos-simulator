@@ -75,6 +75,7 @@ export class OwnerRoomScene {
   public readonly layout: OwnerLayout;
   get colliders() { return this.layout.colliders; }
   private readonly interactables: THREE.Object3D[] = [];
+  private readonly overhead = new THREE.Group();
   private readonly backWallGroup = new THREE.Group();
   private readonly leftWallGroup = new THREE.Group();
   private readonly rightWallGroup = new THREE.Group();
@@ -209,7 +210,7 @@ export class OwnerRoomScene {
 
     // Tiang sudut depan (sisi depan sengaja terbuka supaya kamera leluasa melihat masuk).
     for (const px of [-ROOM_HALF_W + 0.12, ROOM_HALF_W - 0.12 + this.annexWidth]) {
-      addBox(g, 0.2, WALL_H, 0.2, px, WALL_H / 2, FRONT_DOOR_Z, m.wallTrim);
+      addBox(this.overhead, 0.2, WALL_H, 0.2, px, WALL_H / 2, FRONT_DOOR_Z, m.wallTrim);
     }
 
     // Pintu keluar di sisi depan dengan kusen, engsel, & pelat tendang.
@@ -261,7 +262,7 @@ export class OwnerRoomScene {
       emissiveIntensity: BULB_ON_EMISSIVE,
     });
     this.bulbMat = bulbMat;
-    addSphere(g, 0.11, 0, 2.58, 0.1, bulbMat, 8, 6, false, false);
+    addSphere(this.overhead, 0.11, 0, 2.58, 0.1, bulbMat, 8, 6, false, false);
     const ceilingPlateMat = new THREE.MeshStandardMaterial({
       color: 0xfff3d6,
       roughness: 0.5,
@@ -273,8 +274,9 @@ export class OwnerRoomScene {
       ceilingPlateMat
     );
     ceilingPlate.position.set(0, 2.92, 0.1);
-    g.add(ceilingPlate);
-    addBox(g, 0.03, 0.3, 0.03, 0, 2.74, 0.1, m.woodDark, false, false);
+    this.overhead.add(ceilingPlate);
+    g.add(this.overhead);
+    addBox(this.overhead, 0.03, 0.3, 0.03, 0, 2.74, 0.1, m.woodDark, false, false);
 
     // Keset pintu anyaman "Selamat Datang".
     addBox(g, 1, 0.02, 0.44, 0, 0.02, 2.15, m.woodDark, false);
@@ -338,8 +340,15 @@ export class OwnerRoomScene {
     }
   }
 
+  setDecorView(x: number, z: number) {
+    this.backWallGroup.visible = z >= 0;
+    this.leftWallGroup.visible = x >= 0;
+    this.rightWallGroup.visible = x <= 0;
+  }
+
   setEditing(active: boolean) {
     this.layout.setEditing(active);
+    this.overhead.visible = !active;
     this.backWallGroup.visible = true;
     this.leftWallGroup.visible = true;
     this.rightWallGroup.visible = true;

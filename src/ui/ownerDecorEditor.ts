@@ -1,3 +1,4 @@
+import { decorCamera } from './decorCamera';
 import * as THREE from 'three';
 import { accessError, furnitureNames, halfDepth, halfWidth, placementError, type Layout } from '../game/core/ownerDecor.ts';
 import { OWNER_ROOM_ANNEX_WIDTH, OWNER_ROOM_HALF_DEPTH, OWNER_ROOM_HALF_WIDTH } from '../game/core/ownerRoom.ts';
@@ -33,23 +34,24 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
   const rotate = button('↻ Putar 90°'), move = button('✥ Geser');
   save.className = 'decor-save';
   move.className = 'decor-move';
-  top.append(title, reset, cancel, save);
-  toolbar.append(select, move, rotate);
+  const undo = button('↶'), redo = button('↷');
+  const leftView = button('◀'), rightView = button('▶');
+  undo.ariaLabel = 'Urungkan';
+  redo.ariaLabel = 'Ulangi';
+  leftView.ariaLabel = 'Kamera kiri';
+  rightView.ariaLabel = 'Kamera kanan';
+  top.append(title, undo, redo, reset, cancel, save);
+  toolbar.append(leftView, rightView, select, move, rotate);
   ui.append(top, status, toolbar);
   document.body.append(ui);
   document.body.classList.add('decor-open');
 
-  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 80);
+
   const extra = (layout.house - 1) * OWNER_ROOM_ANNEX_WIDTH;
   const width = OWNER_ROOM_HALF_WIDTH * 2 + extra;
   const center = room.group.position.clone();
   center.x += extra / 2;
-  center.y = 0.65;
-  camera.position.copy(center);
-  camera.position.y += 19;
-  camera.position.z += 10;
-  camera.lookAt(center);
-  camera.updateMatrixWorld();
+  center.y += 1.5;
   const oldFog = scene.fog;
   const wasVisible = player.visible;
   scene.fog = null;
@@ -89,7 +91,41 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
   let pointerId = -1, dx = 0, dz = 0;
   let placeNext = false;
 
+  type Step = { pose: Layout; item: Furniture };
+  const past: Step[] = [], future: Step[] = [];
+  function record(pose: Layout) {
+    past.push({ pose, item: selected });
+    if (past.length > 40) past.shift();
+    future.length = 0;
+  }
+  function replay(from: Step[], to: Step[]) {
+    stopDrag();
+    const step = from.pop();
+    if (!step) return;
+    to.push({ pose: layout.snapshot(), item: step.item });
+    selected = step.item;
+    layout.restore(step.pose);
+    placeNext = false;
+    refresh();
+  }
+  undo.onclick = () => replay(past, future);
+  redo.onclick = () => replay(future, past);
+  let dragStart: Layout | undefined;
+  function stopDrag() {
+    if (pointerId === -1) return;
+    pointerId = -1;
+    if (dragStart) {
+      const start = dragStart[selected.id]!;
+      if (start.x !== selected.x || start.z !== selected.z) record(dragStart);
+      dragStart = undefined;
+    }
+    refresh();
+  }
   function refresh() {
+    undo.disabled = !past.length;
+    redo.disabled = !future.length;
+    grid.visible = !!dragStart || placeNext;
+    selected.root.position.y = dragStart ? 0.14 : 0;
     const error = placementError(selected, layout.items, layout.house);
     const color = error ? 0xff584b : 0x93ff98;
     marker.material.color.setHex(color);
@@ -106,6 +142,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     dirty = true;
   }
   function choose(p: Furniture) {
+    stopDrag();
     if (p !== selected && placementError(selected, layout.items, layout.house)) {
       select.value = selected.id;
       status.textContent = 'Geser dulu ke posisi hijau';
@@ -128,18 +165,23 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     const x = snap(Math.max(left, Math.min(right, point.x + dx)));
     const z = snap(Math.max(-depth, Math.min(depth, point.z + dz)));
     if (selected.x === x && selected.z === z) return;
+    dragStart ??= layout.snapshot();
     layout.move(selected, { x, z, turn: selected.turn });
     refresh();
   }
   const listeners = new AbortController();
   const { signal } = listeners;
+  const { camera, turn, resize, startPan } = decorCamera(room, width, center, renderer.domElement,
+    ui, signal, () => { dirty = true; }, stopDrag);
+  leftView.onclick = () => turn(-1);
+  rightView.onclick = () => turn(1);
   ui.addEventListener('pointerdown', e => {
     if (e.target !== ui || pointerId !== -1 || e.button !== 0) return;
     project(e);
     if (!placeNext) {
       const hit = ray.intersectObjects(roots, true)[0];
       const p = hit && owners.get(hit.object);
-      if (!p) return;
+      if (!p) return startPan();
       choose(p);
       if (selected !== p) return;
     }
@@ -159,22 +201,27 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     drag();
   }, { signal });
   ui.addEventListener('lostpointercapture', e => {
-    if (e.pointerId === pointerId) pointerId = -1;
+    if (e.pointerId === pointerId) stopDrag();
   }, { signal });
   select.onchange = () => choose(layout.items[select.selectedIndex]);
   rotate.onclick = () => {
+    stopDrag();
+    record(layout.snapshot());
     layout.move(selected, { x: selected.x, z: selected.z, turn: (selected.turn + 1) % 4 });
     refresh();
   };
-  move.onclick = () => { placeNext = !placeNext; refresh(); };
+  move.onclick = () => { stopDrag(); placeNext = !placeNext; refresh(); };
   reset.onclick = () => {
     placeNext = false;
+    stopDrag();
+    record(layout.snapshot());
     layout.restore({});
     refresh();
     status.textContent = 'Posisi awal dipulihkan. Simpan untuk menerapkan.';
   };
   function close(commit: boolean) {
     if (closed) return;
+    stopDrag();
     if (commit) {
       const error = placementError(selected, layout.items, layout.house) || accessError(layout.items, layout.house);
       if (error) {
@@ -206,17 +253,6 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     e.stopImmediatePropagation();
     if (e.key === 'Escape') close(false);
   }, { capture: true, signal });
-  function resize() {
-    const { clientWidth: w, clientHeight: h } = renderer.domElement;
-    const aspect = w / Math.max(1, h);
-    const half = Math.max(3.45 / Math.max(0.42, 1 - 124 / h), (width + 0.7) / (2 * aspect));
-    camera.left = -half * aspect;
-    camera.right = half * aspect;
-    camera.top = half;
-    camera.bottom = -half;
-    camera.updateProjectionMatrix();
-    dirty = true;
-  }
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(renderer.domElement);
   window.addEventListener('resize', resize, { signal });
