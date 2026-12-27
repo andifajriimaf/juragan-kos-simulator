@@ -17,7 +17,7 @@ function shop(premium: boolean) {
     laundryMachines: [], laundryRealismRefs: createEmptyLaundryRealismRefs(),
     laundryBackWall: null, laundryRightWall: null, laundryLeftWallGroup: null,
     laundryDoorPivot: null, laundryRoofGroup: null,
-    mat: (color, roughness = 0.8, map = null) => new THREE.MeshStandardMaterial({ color, roughness, map }),
+    mat: (color, roughness = 0.8, map) => new THREE.MeshStandardMaterial({ color, roughness, map: map ?? null }),
     addBox(w, h, d, x, y, z, material, parent = root, cast = true, receive = true) {
       const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
       box.position.set(x, y, z);
