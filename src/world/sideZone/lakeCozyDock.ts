@@ -38,6 +38,35 @@ export function buildLakeLantern(bulb: THREE.MeshStandardMaterial): THREE.Group 
   return group;
 }
 
+export type LakeLanternPlacement = readonly [x: number, y: number, z: number, scale?: number];
+
+/** All waterfront lamps share one geometry/material batch for wood and glass.
+ * The bulb material remains shared with the evening controller. */
+export function buildLakeLanternBatch(
+  bulb: THREE.MeshStandardMaterial, placements: readonly LakeLanternPlacement[],
+): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'lake_lantern_batch';
+  if (placements.length === 0) return group;
+  const template = buildLakeLantern(bulb);
+  for (const child of template.children) {
+    if (!(child instanceof THREE.Mesh)) continue;
+    const batch = new THREE.InstancedMesh(child.geometry, child.material, placements.length);
+    batch.name = child.material === bulb ? 'lake_lantern_glass' : 'lake_lantern_frames';
+    const matrix = new THREE.Matrix4();
+    for (let i = 0; i < placements.length; i++) {
+      const [x, y, z, scale = 1] = placements[i];
+      matrix.makeScale(scale, scale, scale).setPosition(
+        x + child.position.x * scale, y + child.position.y * scale, z + child.position.z * scale,
+      );
+      batch.setMatrixAt(i, matrix);
+    }
+    batch.computeBoundingSphere();
+    group.add(batch);
+  }
+  return group;
+}
+
 export function buildLakeFishingSign(): THREE.Group {
   const group=new THREE.Group();
   group.name='lake_fishing_sign';

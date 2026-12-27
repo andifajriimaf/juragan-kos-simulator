@@ -5,7 +5,7 @@ import { LAKE_MAX_Z, LAKE_MIN_Z } from './lakeShoreLayout.ts';
 import { LAKE_BENCHES, LAKE_BENCH_SEAT_TOP, LAKE_BOARDWALK_SPANS } from '../../game/sideZone/lakeBenchLayout.ts';
 import { tagInteractable } from '../kosUtils.ts';
 import { Kit } from './gardenKit.ts';
-import { buildLakeLantern, lakeDeckBoard } from './lakeCozyDock.ts';
+import { buildLakeLanternBatch, lakeDeckBoard, type LakeLanternPlacement } from './lakeCozyDock.ts';
 
 // One shared plank batch, plus one merged trim mesh for the entire deck.
 export class LakeBoardwalk {
@@ -14,12 +14,11 @@ export class LakeBoardwalk {
   readonly south: AABB = {minX: PIER_WEST, maxX: PIER_EAST, minZ: PIER_SOUTH, maxZ: LAKE_MAX_Z + .15, floor: 1};
   readonly furniture: AABB[] = [];
   readonly interactables: THREE.Object3D[] = [];
-  private readonly deck: THREE.InstancedMesh;
 
-  constructor(wood: THREE.Material, bulb: THREE.MeshStandardMaterial) {
+  constructor(wood: THREE.Material, bulb: THREE.MeshStandardMaterial, extraLamps: readonly LakeLanternPlacement[] = []) {
     this.group.name = 'lake_boardwalk';
     const trim = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.9});
-    const lamp = buildLakeLantern(bulb);
+    const lamps: LakeLanternPlacement[] = [...extraLamps];
     const boards: THREE.Matrix4[] = [];
     const hitGeo = new THREE.BoxGeometry(.46,.77,1.27);
     const hitMat = new THREE.MeshBasicMaterial({visible:false});
@@ -59,9 +58,7 @@ export class LakeBoardwalk {
         {minX:PIER_WEST,maxX:x+.42,minZ:mid-.64,maxZ:mid+.64,floor:1},
         {minX:PIER_WEST,maxX:x+.14,minZ:from+.3,maxZ:from+.58,floor:1},
       );
-      const light = lamp.clone();
-      light.position.set(x,.315,from+.44);
-      this.group.add(light);
+      lamps.push([x, .315, from + .44]);
       const bench = LAKE_BENCHES.find(b => b.z === mid);
       if (!bench) return;
       const seatY = LAKE_BENCH_SEAT_TOP - .035;
@@ -85,15 +82,14 @@ export class LakeBoardwalk {
     // Leave the landing clear, then repeat seats and lamps along the shore.
     for (const [from,to,entrance] of LAKE_BOARDWALK_SPANS) span(from,to,entrance);
     kit.finish();
-    this.deck = new THREE.InstancedMesh(lakeDeckBoard(width,.07,.33),wood,boards.length);
+    const deck = new THREE.InstancedMesh(lakeDeckBoard(width,.07,.33),wood,boards.length);
     boards.forEach((matrix,i) => {
-      this.deck.setMatrixAt(i,matrix);
-      this.deck.setColorAt(i,new THREE.Color([0xfff6e7,0xe7d3b6,0xf3e4ca,0xe9cba7,0xffe5c9][(i*7+Math.floor(i/3))%5]));
+      deck.setMatrixAt(i,matrix);
+      deck.setColorAt(i,new THREE.Color([0xfff6e7,0xe7d3b6,0xf3e4ca,0xe9cba7,0xffe5c9][(i*7+Math.floor(i/3))%5]));
     });
-    this.deck.receiveShadow=true;
-    this.deck.computeBoundingSphere();
-    this.group.add(this.deck);
+    deck.receiveShadow=true;
+    deck.computeBoundingSphere();
+    this.group.add(deck, buildLakeLanternBatch(bulb, lamps));
   }
 
-  dispose(): void { this.deck.dispose(); }
 }
