@@ -67,7 +67,16 @@ const COZY_TENANT_BATCH_4 = new Set([
   './models/smooth/pekerja.glb',
 ]);
 
+const COZY_WARGA_BATCH_5 = new Set([
+  './models/warga/warga-bu-sari.glb',
+  './models/warga/warga-pak-budi.glb',
+  './models/warga/warga-nadia.glb',
+  './models/warga/warga-mas-raka.glb',
+  './models/warga/warga-bang-fajar.glb',
+]);
+
 function characterAssetUrl(url: string): string {
+  if (COZY_WARGA_BATCH_5.has(url)) return `${url}?v=cozy-warga-5`;
   if (COZY_TENANT_BATCH_4.has(url)) return `${url}?v=cozy-tenants-4`;
   if (COZY_STAFF_MODELS.has(url)) return `${url}?v=cozy-staff-3`;
   if (COZY_TENANT_MODELS.has(url)) return `${url}?v=cozy-tenants-2`;
