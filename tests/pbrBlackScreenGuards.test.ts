@@ -96,7 +96,6 @@ test('RainWetness aman terhadap MeshLambertMaterial (Android graphicsLite) tanpa
 
   const surfaces = {
     road: lambertRoad,
-    roadTile: null,
     yard: null,
     yardB: null,
     exterior: [lambertExterior, stdExterior],

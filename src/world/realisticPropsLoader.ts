@@ -1,4 +1,3 @@
-import { ROAD_CENTER_Z } from '../game/core/streetLayout.ts';
 import * as THREE from 'three';
 import { createGltfLoader } from './gltfLoader';
 import { addPropContactShadow } from './buildingContactShadows';
@@ -24,7 +23,6 @@ export interface RealisticPropsHost {
   readonly snowCoverGroup: THREE.Group;
   snowGeo: THREE.BufferGeometry | null;
   snowSpeeds: Float32Array | null;
-  readonly roadTileMat: THREE.MeshStandardMaterial | null;
   bonsaiTemplate: THREE.Group | null;
   mapleTemplate: THREE.Group | null;
   refreshCustomPlantModels(): void;
@@ -76,7 +74,6 @@ export function loadRealisticPropsWorld(host: RealisticPropsHost): void {
   const secondaryDelay = host.isMobileGpu ? 320 : 120;
   const tasks: { run: () => Promise<void>; delayMs?: number }[] = [
     // Prioritas 1: eksterior yang langsung terlihat saat pemain mulai
-    { run: () => loadHighwayRoadProp(host, loader), delayMs: firstDelay },
     { run: () => loadOakTreeProp(host, loader), delayMs: firstDelay },
     // Prioritas 2: furnitur kamar (diantrekan 1 per jeda frame; di HP jaraknya lebih renggang
     // supaya clone + upload tekstur GLB tidak menumpuk di frame berurutan)
@@ -377,29 +374,3 @@ async function loadSnowPineProp(host: RealisticPropsHost, loader: ReturnType<typ
     host.treeModelMounts.push({ group: mount, scale: sc });
   }
 }
-
-async function loadHighwayRoadProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): Promise<void> {
-  // 4i. Highway Road 3D (.glb) tiled seamlessly along main street at FULL 7m asphalt width
-  const gltf = await loader.loadAsync('./models/props/highway_road.glb');
-  const tpl = gltf.scene;
-  const segLen = 14.75;
-  for (let i = -3; i <= 3; i++) {
-    const seg = tpl.clone(true);
-    seg.position.set(i * segLen, -0.015, ROAD_CENTER_Z);
-    seg.traverse((c) => {
-      if (c instanceof THREE.Mesh) {
-        c.castShadow = false;
-        c.receiveShadow = true;
-        if (c.name === 'road' && host.roadTileMat) {
-          c.material = host.roadTileMat;
-        } else if (c.name === 'Cube' || c.name === 'Cube001') {
-          // Built-in 12.8m grey slab in highway_road.glb protrudes 1.1m past the front fence into the yard;
-          // hide it since environmentBuilder already provides warm sidewalks & black-white curbs.
-          c.visible = false;
-        }
-      }
-    });
-    host.scene.add(seg);
-  }
-}
-

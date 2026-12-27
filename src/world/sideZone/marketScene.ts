@@ -8,9 +8,8 @@ import type { AABB } from '../KosWorld';
 import type { LeftLotWeather, ZoneWalkBounds } from './leftLotScene';
 import { tagInteractable } from '../kosUtils';
 import {
-  makeAsphaltBumpTexture,
-  makeAsphaltRoughnessTexture,
-  makeAsphaltTexture,
+  makeCozyAsphalt,
+  makeCozyRoadGeometry,
   makeGrassTexture,
   makePuddleTexture,
   makeRoofTexture,
@@ -85,10 +84,6 @@ const SNOW_PARTICLE_COUNT = 150;
 /** Jalan aspal Pasar RT 04 (x = -28..28, celah antar kanstin z = 8,0..14,5). */
 const MARKET_ROAD_LENGTH = 56;
 const MARKET_ROAD_DEPTH = 8.6;
-/** Repeat tekstur aspal tile jalan depan kos (highway_road.glb 14,75 m × 7 m → 4×2). */
-const KOS_ROAD_REPEAT_X = 4;
-const KOS_ROAD_REPEAT_Y = 2;
-
 /**
  * Titik pohon Pasar RT 04: [x, z, skala]. Selain ujung barat/timur jalan, pohon juga
  * ditanam di celah ruko kedua sisi supaya celah antar toko tidak gersang:
@@ -387,28 +382,14 @@ export class MarketZone {
     ground.receiveShadow = true;
     this.scene.add(ground);
 
-    // Jalan aspal Pasar RT 04 — material, tekstur, & parameter disamakan dengan tile aspal
-    // jalan raya depan KosKita (highway_road.glb): tekstur & map yang sama (repeat 4×2,
-    // tanpa garis tepi bawaan), bump 0,24.
-    // Mesh "road" highway_road.glb tidak punya atribut UV, jadi roadTileMat di depan kos
-    // mengambil tekstur aspal dari satu titik (0, 0) → aspal tampak rata gelap. Jalan pasar
-    // memakai UV (0, 0) yang sama supaya warna & kilapnya identik dengan aspal depan kos.
-    // Tanpa polygonOffset negatif pada aspal agar marka & zebra cross tidak tertutup saat kamera menunduk.
+    // Share the kos road swatch, but keep a separate material for local weather.
     this.asphaltMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: makeAsphaltTexture(KOS_ROAD_REPEAT_X, KOS_ROAD_REPEAT_Y, false),
-      bumpMap: makeAsphaltBumpTexture(KOS_ROAD_REPEAT_X, KOS_ROAD_REPEAT_Y),
-      bumpScale: 0.24,
-      roughnessMap: makeAsphaltRoughnessTexture(KOS_ROAD_REPEAT_X, KOS_ROAD_REPEAT_Y),
+      map: makeCozyAsphalt(),
       roughness: 0.92,
       metalness: 0.03,
     });
     this.asphaltMat.userData.mutable = true;
-    const roadGeo = new THREE.PlaneGeometry(MARKET_ROAD_LENGTH, MARKET_ROAD_DEPTH);
-    const roadUv = roadGeo.getAttribute('uv');
-    if (roadUv) {
-      for (let i = 0; i < roadUv.count; i++) roadUv.setXY(i, 0, 0);
-    }
+    const roadGeo = makeCozyRoadGeometry(MARKET_ROAD_LENGTH, MARKET_ROAD_DEPTH);
     const road = new THREE.Mesh(roadGeo, this.asphaltMat);
     road.rotation.x = -Math.PI / 2;
     road.position.set(0, 0.014, 11.25);

@@ -5,9 +5,9 @@ import type { AABB } from './KosWorld';
 import { makeCanvasTexture, tagInteractable } from './kosUtils';
 import type { RainWetness } from './rainWetness';
 import {
-  makeAsphaltBumpTexture,
-  makeAsphaltRoughnessTexture,
-  makeAsphaltTexture,
+  makeCozyAsphalt,
+  makeCozyRoadGeometry,
+  makeCozyPaving,
   makeGrassTexture,
   makeRoofTexture,
   makeWallTexture,
@@ -50,7 +50,6 @@ export interface EnvironmentBuilderHost {
   readonly rainWetness: RainWetness;
   groundPlane: THREE.Mesh;
   roadMat: THREE.MeshStandardMaterial | null;
-  roadTileMat: THREE.MeshStandardMaterial | null;
   yardFloorMat: THREE.MeshStandardMaterial | null;
   laundryExpansionLotGroup?: THREE.Group | null;
   neighborRoofSnowCaps?: NeighborRoofSnowRefs | null;
@@ -125,7 +124,7 @@ function buildGrassAndDistant(host: EnvironmentBuilderHost, neighborSnowCaps: TH
     host.mat(0xe2ede6, 0.9),
     host.mat(0xf2e4d8, 0.9),
   ];
-  const distTrimMat = host.mat(0xf8fafc, 0.85);
+  const distTrimMat = host.mat(0xffebd2, 0.85);
   const distWinMat = host.mat(0x64748b, 0.45);
   const distRoofMat = host.mat(0x9a3f22, 0.84, makeRoofTexture(), true);
   host.addRainWetExt?.(distRoofMat);
@@ -214,32 +213,12 @@ function buildRoadAndSidewalks(host: EnvironmentBuilderHost): void {
   yardFloor.receiveShadow = true;
   host.scene.add(yardFloor);
 
-  // Realistic 1024px HD Indonesian pebbled asphalt road with dedicated 512px crushed-stone bump & roughness map.
-  // Do NOT set negative polygonOffset on roadMat: pulling the asphalt plane toward the camera causes road
-  // markings & zebra cross above it to fail the depth test and vanish when pitching the camera down.
   host.roadMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    map: makeAsphaltTexture(20, 2, true),
-    bumpMap: makeAsphaltBumpTexture(20, 2),
-    bumpScale: 0.22,
-    roughnessMap: makeAsphaltRoughnessTexture(20, 2),
+    map: makeCozyAsphalt(),
     roughness: 0.92,
     metalness: 0.03,
   });
-  // Crisp square-aspect gravel asphalt material specifically scaled for 14.75m x 7m highway_road.glb tiles
-  host.roadTileMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    map: makeAsphaltTexture(4, 2, false),
-    bumpMap: makeAsphaltBumpTexture(4, 2),
-    bumpScale: 0.24,
-    roughnessMap: makeAsphaltRoughnessTexture(4, 2),
-    roughness: 0.92,
-    metalness: 0.03,
-  });
-  const road = new THREE.Mesh(
-    new THREE.PlaneGeometry(160, 8.6),
-    host.roadMat
-  );
+  const road = new THREE.Mesh(makeCozyRoadGeometry(160, 8.6), host.roadMat);
   road.rotation.x = -Math.PI / 2;
   road.position.set(0, 0.014, ROAD_CENTER_Z);
   road.receiveShadow = true;
@@ -247,39 +226,46 @@ function buildRoadAndSidewalks(host: EnvironmentBuilderHost): void {
 
   host.rainWetness.build(host.scene);
 
-  // Road center line + Zebra Cross right in front of the kos gate!
-  // Raised cleanly above both the base road plane (y = 0.014) and highway_road.glb top (y ≈ 0.018),
-  // with negative polygonOffset so markings stay visible at all camera pitch angles without z-fighting.
-  const stripeMat = host.mat(0xf5efe6, 0.85, undefined, true);
+  // One quad shared by all ivory markings, raised above the asphalt.
+  const stripeMat = host.mat(0xffebcb, 0.85, undefined, true);
   stripeMat.polygonOffset = true;
   stripeMat.polygonOffsetFactor = -2;
   stripeMat.polygonOffsetUnits = -2;
-  const centerStripeGeo = new THREE.PlaneGeometry(2.2, 0.2);
+  const markings: THREE.Matrix4[] = [];
+  const stripe = new THREE.Object3D();
+  stripe.rotation.x = -Math.PI / 2;
+  stripe.scale.set(2.2, 0.2, 1);
   for (let x = -60; x <= 60; x += 4.5) {
     if (Math.abs(x) < 3.5) continue;
-    const stripe = new THREE.Mesh(centerStripeGeo, stripeMat);
-    stripe.rotation.x = -Math.PI / 2;
     stripe.position.set(x, 0.032, ROAD_CENTER_Z);
-    stripe.receiveShadow = true;
-    host.scene.add(stripe);
+    stripe.updateMatrix();
+    markings.push(stripe.matrix.clone());
   }
-  // Zebra cross bars
-  const zebraBarGeo = new THREE.PlaneGeometry(2.8, 0.46);
+  const zbar = new THREE.Object3D();
+  zbar.rotation.x = -Math.PI / 2;
+  zbar.scale.set(2.8, 0.46, 1);
   for (let z = NEAR_CURB_Z + 0.5; z < FAR_CURB_Z; z += 1.0) {
-    const zbar = new THREE.Mesh(zebraBarGeo, stripeMat);
-    zbar.rotation.x = -Math.PI / 2;
     zbar.position.set(0, 0.034, z);
-    zbar.receiveShadow = true;
-    host.scene.add(zbar);
+    zbar.updateMatrix();
+    markings.push(zbar.matrix.clone());
   }
+  const paint = new THREE.InstancedMesh(new THREE.PlaneGeometry(), stripeMat, markings.length);
+  paint.name = 'road-markings';
+  paint.receiveShadow = true;
+  markings.forEach((matrix, index) => paint.setMatrixAt(index, matrix));
+  host.scene.add(paint);
 
-  // Both sidewalks share the same tile scale, texture and material.
-  const sidewalkMat = host.mat(0xffffff, 0.86, makeWarmFloorTexture('#e3c7ae', '#d9bb9f', '#bfa287', 44, 2));
-  for (const z of [NEAR_WALK_Z, FAR_WALK_Z]) {
-    host.addBox(160, 0.12, SIDEWALK_WIDTH, 0, 0.06, z, sidewalkMat, host.scene, false, true);
-  }
+  const walks = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(160, 0.12, SIDEWALK_WIDTH),
+    host.mat(0xffffff, 0.86, makeCozyPaving()), 2
+  );
+  walks.name = 'road-sidewalks';
+  walks.receiveShadow = true;
+  walks.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, 0.06, NEAR_WALK_Z));
+  walks.setMatrixAt(1, new THREE.Matrix4().makeTranslation(0, 0.06, FAR_WALK_Z));
+  host.scene.add(walks);
 
-  // Stormwater iron drainage grates (besi selokan) flush along both curbs — instanced (32 meshes -> 2 draw calls)
+  // Flush iron grates with flat inset slots.
   const grateFrameMat = host.mat(0x334155, 0.6);
   const grateSlotMat = host.mat(0x0f172a, 0.9);
   const grateXs = [-15, -9.8, -6.5, -2.6, 2.6, 6.5, 11.5, 16];
@@ -294,7 +280,7 @@ function buildRoadAndSidewalks(host: EnvironmentBuilderHost): void {
   grateFrameInst.receiveShadow = true;
   grateFrameInst.userData.noOcclusion = true;
   const grateSlotInst = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(0.62, 0.024, 0.05),
+    new THREE.PlaneGeometry(0.62, 0.05).rotateX(-Math.PI / 2),
     grateSlotMat,
     grateXs.length * grateZs.length * 3
   );
@@ -308,7 +294,7 @@ function buildRoadAndSidewalks(host: EnvironmentBuilderHost): void {
       roadDummy.updateMatrix();
       grateFrameInst.setMatrixAt(gfIdx++, roadDummy.matrix);
       for (const dz of [-0.08, 0, 0.08]) {
-        roadDummy.position.set(gx, 0.016, gz + dz);
+        roadDummy.position.set(gx, 0.028, gz + dz);
         roadDummy.updateMatrix();
         grateSlotInst.setMatrixAt(gsIdx++, roadDummy.matrix);
       }
@@ -320,9 +306,16 @@ function buildRoadAndSidewalks(host: EnvironmentBuilderHost): void {
 
   // Iconic Indonesian Black-and-White painted curbs on BOTH sides of the road (Kanstin Hitam-Putih!)
   // InstancedMesh cuts 186 individual curb draw calls down to 2.
-  const curbBlack = host.mat(0x27272a, 0.8);
-  const curbWhite = host.mat(0xf8fafc, 0.8);
+  const curbBlack = host.mat(0x514d50, 0.8);
+  const curbWhite = host.mat(0xffebd2, 0.8);
   const curbGeo = new THREE.BoxGeometry(0.95, 0.18, 0.24);
+  // The underside is buried. Drop its two triangles from every curb instance.
+  const indices = curbGeo.getIndex();
+  if (indices) {
+    const normals = curbGeo.getAttribute('normal');
+    curbGeo.setIndex(Array.from(indices.array).filter(i => normals.getY(i) >= 0));
+    curbGeo.clearGroups();
+  }
   let blackCount = 0;
   let whiteCount = 0;
   for (let i = -46; i <= 46; i++) {
