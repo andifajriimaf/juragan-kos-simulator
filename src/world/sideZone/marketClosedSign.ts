@@ -18,8 +18,8 @@ export function makeMarketClosedSignTexture(shop: MarketShopId): THREE.CanvasTex
   const hoursLabel = formatMarketShopHours(shop);
   return makeCanvasTexture(CLOSED_SIGN_TEX_W, CLOSED_SIGN_TEX_H, (ctx, w, h) => {
     const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, '#7f1d1d');
-    bg.addColorStop(1, '#450a0a');
+    bg.addColorStop(0, '#944f3b');
+    bg.addColorStop(1, '#562934');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
@@ -30,30 +30,30 @@ export function makeMarketClosedSignTexture(shop: MarketShopId): THREE.CanvasTex
     ctx.fillStyle = sheen;
     ctx.fillRect(0, 0, w, h);
 
-    ctx.strokeStyle = '#fbbf24';
+    ctx.strokeStyle = '#ebb674';
     ctx.lineWidth = 6;
     ctx.beginPath();
     ctx.roundRect(8, 8, w - 16, h - 16, 14);
     ctx.stroke();
 
     // Lubang tali gantungan pintu di bagian atas papan.
-    ctx.fillStyle = '#fbbf24';
+    ctx.fillStyle = '#ebb674';
     ctx.beginPath();
     ctx.arc(w / 2, 19, 6, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#fef2f2';
+    ctx.fillStyle = '#fff3d8';
     ctx.font = closedSignFont(800, 62);
     ctx.fillText('TUTUP', w / 2, h * 0.44, w - 48);
 
-    ctx.fillStyle = '#fde68a';
+    ctx.fillStyle = '#ffdb98';
     ctx.font = closedSignFont(700, 21);
     ctx.fillText(`BUKA ${hoursLabel}`, w / 2, h * 0.77, w - 48);
 
     // Ikon jam kecil di kiri atas sebagai penanda jam buka.
-    ctx.strokeStyle = '#fde68a';
+    ctx.strokeStyle = '#ffdb98';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(38, 42, 13, 0, Math.PI * 2);
