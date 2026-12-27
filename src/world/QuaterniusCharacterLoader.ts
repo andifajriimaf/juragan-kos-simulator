@@ -44,7 +44,7 @@ function applyCozyOwnerLook(root: THREE.Object3D) {
   });
 }
 
-// Versi khusus empat penghuni agar service worker tidak memakai GLB lama dari cache.
+// Pisahkan versi per batch agar perangkat hanya mengunduh ulang model yang berubah.
 const COZY_TENANT_MODELS = new Set([
   './models/smooth/mahasiswa.glb',
   './models/smooth/karyawati.glb',
@@ -59,7 +59,16 @@ const COZY_STAFF_MODELS = new Set([
   './models/smooth/ojol-smooth.glb',
 ]);
 
+const COZY_TENANT_BATCH_4 = new Set([
+  './models/smooth/gamer.glb',
+  './models/smooth/atlet.glb',
+  './models/smooth/gitaris.glb',
+  './models/smooth/kreator.glb',
+  './models/smooth/pekerja.glb',
+]);
+
 function characterAssetUrl(url: string): string {
+  if (COZY_TENANT_BATCH_4.has(url)) return `${url}?v=cozy-tenants-4`;
   if (COZY_STAFF_MODELS.has(url)) return `${url}?v=cozy-staff-3`;
   if (COZY_TENANT_MODELS.has(url)) return `${url}?v=cozy-tenants-2`;
   if (COZY_FACE_V3_MODELS.has(url)) return `${url}?v=face-v3`;
