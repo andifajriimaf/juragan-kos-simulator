@@ -30,6 +30,22 @@
     </div>
     <div id="intro-stage-studio" class="intro-stage intro-stage-studio active">
       <div class="intro-studio-glow"></div>
+      <!-- Keep the opaque interior sharp and feather only the silhouette. -->
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <defs>
+          <filter id="babyze-edge" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
+            <feGaussianBlur in="SourceGraphic" stdDeviation="1.05" result="soft" />
+            <feComponentTransfer in="soft" result="core">
+              <feFuncA type="linear" slope="8" intercept="-7" />
+            </feComponentTransfer>
+            <feComposite in="SourceGraphic" in2="core" operator="in" result="detail" />
+            <feComponentTransfer in="soft" result="edge">
+              <feFuncA type="linear" slope="1.55" intercept="-0.55" />
+            </feComponentTransfer>
+            <feComposite in="detail" in2="edge" operator="atop" />
+          </filter>
+        </defs>
+      </svg>
       <div id="intro-babyze-media" class="intro-babyze-media"></div>
       <div class="intro-studio-brand">
         <span class="intro-studio-title">BABY ZE</span>
@@ -72,6 +88,9 @@
         ov.classList.remove('show');
         ov.style.display = 'none';
       } else if (mediaBox) {
+        // Bound the 114% waist-up crop to the 560px source, with a minimum for readability.
+        var limit = Math.max(192, Math.floor(560 / (1.14 * (window.devicePixelRatio || 1))));
+        mediaBox.parentElement.style.setProperty('--babyze-limit', limit + 'px');
         var ua = navigator.userAgent || '';
         var tp = navigator.maxTouchPoints || 0;
         var isIos = /iPad|iPhone|iPod/i.test(ua) || (/Macintosh/i.test(ua) && tp > 1) || /CriOS|FxiOS|EdgiOS/i.test(ua);
