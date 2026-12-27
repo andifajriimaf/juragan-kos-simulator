@@ -1,3 +1,5 @@
+import { batchRoomFurniture } from './ownerHouseBatch';
+import { ROAD_CENTER_Z } from '../game/core/streetLayout.ts';
 import * as THREE from 'three';
 import { cacheVegetationTransforms } from './vegetationTransforms';
 import { createGltfLoader } from './gltfLoader';
@@ -101,6 +103,7 @@ async function loadAcProp(host: RealisticPropsHost, loader: ReturnType<typeof cr
   // 1. Realistic Air Conditioner (.glb) centered & scaled cleanly inside every room's AC slot
   const gltf = await loader.loadAsync('./models/props/ac.glb?v=3');
   const tpl = gltf.scene;
+  if (!gltf.animations.length) batchRoomFurniture(tpl);
   const b = new THREE.Box3().setFromObject(tpl);
   const sz = b.getSize(new THREE.Vector3());
   const ctr = b.getCenter(new THREE.Vector3());
@@ -129,6 +132,7 @@ async function loadBasinProp(host: RealisticPropsHost, loader: ReturnType<typeof
   if (host.isMobileGpu) return;
   const gltf = await loader.loadAsync('./models/props/basin.glb?v=4');
   const tpl = gltf.scene;
+  if (!gltf.animations.length) batchRoomFurniture(tpl);
   const b = new THREE.Box3().setFromObject(tpl);
   const sz = b.getSize(new THREE.Vector3());
   const ctr = b.getCenter(new THREE.Vector3());
@@ -203,6 +207,7 @@ async function loadBedProp(host: RealisticPropsHost, loader: ReturnType<typeof c
   // 4b. Realistic 3D Bed (.glb) mounted on every room's bed & luxury bed slots
   const gltf = await loader.loadAsync('./models/props/bed.glb?v=4');
   const tpl = gltf.scene;
+  if (!gltf.animations.length) batchRoomFurniture(tpl);
   for (const entry of host.bedModelGroups) {
     entry.group.clear();
     const clone = tpl.clone(true);
