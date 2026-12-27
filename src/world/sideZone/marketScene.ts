@@ -1,3 +1,4 @@
+import { addRipples, plantTreeBeds, rainStreak } from './marketFinish.ts';
 import { dressMarketGate } from './marketGateDecor.ts';
 import { marketPaving, dressMarketWalk } from './marketWalk.ts';
 import { streetDecor, eastFence, streetXs, sidewalks } from './marketStreetDecor.ts';
@@ -166,6 +167,7 @@ export class MarketZone {
   private lastPromoDay = -1;
   private lastMarketOpenMinute = -1;
   private stringBulbMat!: THREE.MeshStandardMaterial;
+  private ripples!: ReturnType<typeof addRipples>;
   private puddleMat!: THREE.MeshStandardMaterial;
   private readonly puddleGroup = new THREE.Group();
   private animPhase = 0;
@@ -233,6 +235,7 @@ export class MarketZone {
     this.buildStreetLamps();
     this.buildFestiveStringLightsAndPennants();
     this.buildRoadsideTrees();
+    plantTreeBeds(this.scene, MARKET_TREE_SPOTS);
     this.plantScatter = new SeasonalPlantScatter(this.scene, 'pasar');
     this.buildPortalsAndBarriers();
     this.buildGangAlley();
@@ -1201,7 +1204,7 @@ export class MarketZone {
     const puddleTex = makePuddleTexture();
     this.puddleMat = new THREE.MeshStandardMaterial({
       map: puddleTex,
-      color: 0x93c5fd,
+      color: 0xb1d8e5, emissive: 0x486b82, emissiveIntensity: 0.48,
       roughness: 0.08,
       metalness: 0.35,
       transparent: true,
@@ -1227,6 +1230,7 @@ export class MarketZone {
       m.position.set(px, pz < 8.0 ? 0.125 : 0.036, pz);
       this.puddleGroup.add(m);
     }
+    this.ripples = addRipples(this.puddleGroup);
     this.puddleGroup.visible = false;
     this.scene.add(this.puddleGroup);
   }
@@ -1273,8 +1277,9 @@ export class MarketZone {
     const rainGeo = new THREE.BufferGeometry();
     rainGeo.setAttribute('position', new THREE.BufferAttribute(this.rainPosArr, 3));
     const rainMat = new THREE.PointsMaterial({
+      map: rainStreak(),
       color: 0xcbe8ff,
-      size: 0.14,
+      size: 0.32,
       transparent: true,
       opacity: 0.65,
       depthWrite: false,
@@ -1400,7 +1405,7 @@ export class MarketZone {
     this.sidewalkSouthMat.roughness = isRain ? 0.32 : 0.86;
     this.sidewalkSouthMat.color.setHex(isSnow ? 0xeef3f9 : isRain ? 0xd9dee6 : 0xffffff);
     this.grassMat.color.setHex(isSnow ? 0xdde8f0 : isRain ? 0x6ea854 : 0x86c465);
-    this.puddleGroup.visible = isRain;
+    this.puddleGroup.visible = isRain && this.weatherFxEnabled;
     this.puddleMat.opacity = isRain ? 0.55 : 0;
 
     this.roofSnowCaps.visible = isSnow && this.weatherFxEnabled;
@@ -1412,6 +1417,7 @@ export class MarketZone {
       void this.plantScatter.setSeason(seasonId);
     }
     this.rainPoints.visible = isRain && this.weatherFxEnabled;
+    this.ripples.mesh.visible = this.rainPoints.visible;
     this.snowPoints.visible = isSnow && this.weatherFxEnabled;
     this.villagers.setRaining(isRain);
   }
@@ -1455,6 +1461,7 @@ export class MarketZone {
     this.traffic.update(safeDt, playerPos);
 
     if (this.activeWeather === 'rain' && this.rainPoints.visible) {
+      this.ripples.update(this.animPhase);
       const fall = safeDt * 15.5;
       const windX = safeDt * 1.45;
       for (let i = 0; i < RAIN_PARTICLE_COUNT; i++) {
@@ -1506,7 +1513,7 @@ export class MarketZone {
   private buildPromoBanners(): void {
     const tex = makeMarketPromoTexture();
     const bannerMat = new THREE.MeshBasicMaterial({ map: tex });
-    const bracketMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55, metalness: 0.35 });
+    const bracketMat = new THREE.MeshStandardMaterial({ color: 0x935837, roughness: 0.55, metalness: 0.08 });
     const bannerGeo = new THREE.BoxGeometry(0.06, PROMO_BANNER_HEIGHT, PROMO_BANNER_WIDTH);
     const armGeo = new THREE.BoxGeometry(0.07, 0.07, PROMO_BANNER_WIDTH - 0.12);
     const hangerGeo = new THREE.BoxGeometry(0.035, 0.16, 0.035);
