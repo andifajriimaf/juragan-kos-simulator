@@ -12,7 +12,6 @@ interface PuddleRipple {
 
 export interface WetSurfaces {
   road: THREE.MeshStandardMaterial | null;
-  roadTile: THREE.MeshStandardMaterial | null;
   yard: THREE.MeshStandardMaterial | null;
   yardB: THREE.MeshStandardMaterial | null;
   /** Material atap genteng, teras, & pagar yang ikut basah saat hujan. */
@@ -128,11 +127,6 @@ export class RainWetness {
       if (typeof surfaces.road.roughness === 'number') surfaces.road.roughness = 0.92 - w * 0.72;
       if (typeof surfaces.road.metalness === 'number') surfaces.road.metalness = 0.03 + w * 0.24;
       surfaces.road.color.setRGB(1 - w * 0.3, 1 - w * 0.27, 1 - w * 0.21);
-    }
-    if (surfaces.roadTile) {
-      if (typeof surfaces.roadTile.roughness === 'number') surfaces.roadTile.roughness = 0.92 - w * 0.72;
-      if (typeof surfaces.roadTile.metalness === 'number') surfaces.roadTile.metalness = 0.03 + w * 0.24;
-      surfaces.roadTile.color.setRGB(1 - w * 0.3, 1 - w * 0.27, 1 - w * 0.21);
     }
     for (let i = 0; i < 2; i++) {
       const ym = i === 0 ? surfaces.yard : surfaces.yardB;

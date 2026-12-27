@@ -237,8 +237,6 @@ function logAssetError(context: string, err: unknown): void {
 
 import {
   disposeStylizedTextures,
-  makeAsphaltBumpTexture,
-  makeAsphaltTexture,
   makeGrassTexture,
   makeWarmFloorTexture,
 } from './stylized';
@@ -665,7 +663,6 @@ export class KosWorld {
   /** Material atap genteng, teras, & pagar yang ikut basah saat hujan. */
   private readonly rainWetExtMats: THREE.MeshStandardMaterial[] = [];
   private roadMat: THREE.MeshStandardMaterial | null = null;
-  private roadTileMat: THREE.MeshStandardMaterial | null = null;
   private yardFloorMat: THREE.MeshStandardMaterial | null = null;
   private yardBMat: THREE.MeshStandardMaterial | null = null;
   private get isRaining(): boolean {
@@ -1858,8 +1855,6 @@ export class KosWorld {
       set groundPlane(v) { self.groundPlane = v; },
       get roadMat() { return self.roadMat; },
       set roadMat(v) { self.roadMat = v; },
-      get roadTileMat() { return self.roadTileMat; },
-      set roadTileMat(v) { self.roadTileMat = v; },
       get yardFloorMat() { return self.yardFloorMat; },
       set yardFloorMat(v) { self.yardFloorMat = v; },
       get laundryExpansionLotGroup() { return self.laundryExpansionLotGroup; },
@@ -3424,7 +3419,6 @@ export class KosWorld {
       set snowGeo(v) { self.snowGeo = v; },
       get snowSpeeds() { return self.snowSpeeds; },
       set snowSpeeds(v) { self.snowSpeeds = v; },
-      roadTileMat: this.roadTileMat,
       get bonsaiTemplate() { return self.bonsaiTemplate; },
       set bonsaiTemplate(v) { self.bonsaiTemplate = v; },
       get mapleTemplate() { return self.mapleTemplate; },
@@ -4083,7 +4077,6 @@ export class KosWorld {
       get rain() { return self.rain; },
       get rainWetness() { return self.rainWetness; },
       get roadMat() { return self.roadMat; },
-      get roadTileMat() { return self.roadTileMat; },
       get yardFloorMat() { return self.yardFloorMat; },
       get yardBMat() { return self.yardBMat; },
       get rainWetExtMats() { return self.rainWetExtMats; },

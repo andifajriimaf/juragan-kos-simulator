@@ -1,3 +1,4 @@
+import { DistantCrowns } from './distantCozyTrees.ts';
 import { selectCozyLeaves } from './cozyTrees.ts';
 import * as THREE from 'three';
 import {
@@ -35,8 +36,13 @@ export class SeasonalFoliageSystem {
   private cachedBaseSeason: ReturnType<typeof getSeasonForDay> | null = null;
   private cachedWinterSeason: ReturnType<typeof getSeasonMeta> | null = null;
 
-  public init(_scene: THREE.Scene): void {
-    // Seasonal falling petals/leaves disabled; only rain and snow fall.
+  private readonly distant: DistantCrowns[] = [];
+
+  public init(scene: THREE.Scene): void {
+    this.distant.length = 0;
+    for (const child of scene.children) {
+      if (child instanceof DistantCrowns) this.distant.push(child);
+    }
   }
 
   private rebuildFoliageCache(treeMounts: readonly TreeMountRef[]): void {
@@ -87,6 +93,9 @@ export class SeasonalFoliageSystem {
 
     // 1. Rebuild foliage mesh cache & apply tint only when season/weather or loaded trees change
     const tintChanged = meta.id !== this.lastTintSeason || isRain !== this.lastTintRain;
+    if (tintChanged) {
+      for (let i = 0; i < this.distant.length; i++) this.distant[i].setSeason(meta.id, isRain);
+    }
     this.treeCountCheckCooldown -= _dt;
     let loadedChildren = this.lastTreeChildCount;
     if (tintChanged || this.treeCountCheckCooldown <= 0 || this.lastTreeChildCount < 0) {
@@ -151,14 +160,16 @@ export class SeasonalFoliageSystem {
       if (!entry.mesh.visible || !entry.material.visible) continue;
       const wave = Math.sin(elapsed * freq + entry.phase);
       const wave2 = Math.cos(elapsed * (freq * 0.77) + entry.phase * 0.8);
-      entry.mesh.rotation.z = wave * amp;
-      entry.mesh.rotation.x = wave2 * (amp * 0.55);
+      // Satu sinkronisasi quaternion untuk kedua sumbu angin.
+      const rotation = entry.mesh.rotation;
+      rotation.set(wave2 * (amp * 0.55), rotation.y, wave * amp, rotation.order);
       entry.mesh.position.x = entry.baseX + gustShift + wave * (amp * 1.4);
       entry.mesh.position.z = entry.baseZ + wave2 * (amp * 0.9);
     }
   }
 
   public dispose(): void {
+    this.distant.length = 0;
     this.foliageEntries.length = 0;
   }
 }

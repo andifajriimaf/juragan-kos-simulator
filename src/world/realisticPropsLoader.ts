@@ -1,5 +1,7 @@
+import { batchRoomFurniture } from './ownerHouseBatch';
 import { ROAD_CENTER_Z } from '../game/core/streetLayout.ts';
 import * as THREE from 'three';
+import { cacheVegetationTransforms } from './vegetationTransforms';
 import { createGltfLoader } from './gltfLoader';
 import { addPropContactShadow } from './buildingContactShadows';
 import { buildSnowMounds } from './snowDeco';
@@ -24,7 +26,6 @@ export interface RealisticPropsHost {
   readonly snowCoverGroup: THREE.Group;
   snowGeo: THREE.BufferGeometry | null;
   snowSpeeds: Float32Array | null;
-  readonly roadTileMat: THREE.MeshStandardMaterial | null;
   bonsaiTemplate: THREE.Group | null;
   mapleTemplate: THREE.Group | null;
   refreshCustomPlantModels(): void;
@@ -73,12 +74,9 @@ export function loadRealisticPropsWorld(host: RealisticPropsHost): void {
 
   // Muat langsung agar layar judul tidak menggambar puluhan mesh sementara per pohon.
   void loadOakTreeProp(host, loader).catch((err) => console.warn('Pohon kos gagal dimuat', err));
-  const firstDelay = host.isMobileGpu ? 80 : 20;
   const furnitureDelay = host.isMobileGpu ? 140 : 60;
   const secondaryDelay = host.isMobileGpu ? 320 : 120;
   const tasks: { run: () => Promise<void>; delayMs?: number }[] = [
-    // Prioritas 1: eksterior yang langsung terlihat saat pemain mulai
-    { run: () => loadHighwayRoadProp(host, loader), delayMs: firstDelay },
     // Prioritas 2: furnitur kamar (diantrekan 1 per jeda frame; di HP jaraknya lebih renggang
     // supaya clone + upload tekstur GLB tidak menumpuk di frame berurutan)
     { run: () => loadBedProp(host, loader), delayMs: furnitureDelay },
@@ -104,6 +102,7 @@ async function loadAcProp(host: RealisticPropsHost, loader: ReturnType<typeof cr
   // 1. Realistic Air Conditioner (.glb) centered & scaled cleanly inside every room's AC slot
   const gltf = await loader.loadAsync('./models/props/ac.glb?v=3');
   const tpl = gltf.scene;
+  if (!gltf.animations.length) batchRoomFurniture(tpl);
   const b = new THREE.Box3().setFromObject(tpl);
   const sz = b.getSize(new THREE.Vector3());
   const ctr = b.getCenter(new THREE.Vector3());
@@ -132,6 +131,7 @@ async function loadBasinProp(host: RealisticPropsHost, loader: ReturnType<typeof
   if (host.isMobileGpu) return;
   const gltf = await loader.loadAsync('./models/props/basin.glb?v=4');
   const tpl = gltf.scene;
+  if (!gltf.animations.length) batchRoomFurniture(tpl);
   const b = new THREE.Box3().setFromObject(tpl);
   const sz = b.getSize(new THREE.Vector3());
   const ctr = b.getCenter(new THREE.Vector3());
@@ -195,6 +195,7 @@ async function loadOakTreeProp(host: RealisticPropsHost, loader: ReturnType<type
         if (c.material instanceof THREE.MeshStandardMaterial) c.material = c.material.clone();
       }
     });
+    cacheVegetationTransforms(clone, true);
     mount.group.add(clone);
     // Pangkal pohon GLB juga diberi bayangan kontak lembut (group.clear di atas menghapus decal awal).
     addPropContactShadow(mount.group, 0, 0, 0.95 * mount.scale);
@@ -205,6 +206,7 @@ async function loadBedProp(host: RealisticPropsHost, loader: ReturnType<typeof c
   // 4b. Realistic 3D Bed (.glb) mounted on every room's bed & luxury bed slots
   const gltf = await loader.loadAsync('./models/props/bed.glb?v=4');
   const tpl = gltf.scene;
+  if (!gltf.animations.length) batchRoomFurniture(tpl);
   for (const entry of host.bedModelGroups) {
     entry.group.clear();
     const clone = tpl.clone(true);
@@ -374,33 +376,8 @@ async function loadSnowPineProp(host: RealisticPropsHost, loader: ReturnType<typ
       }
     });
     mount.add(clone);
+    cacheVegetationTransforms(mount, true);
     host.scene.add(mount);
     host.treeModelMounts.push({ group: mount, scale: sc });
   }
 }
-
-async function loadHighwayRoadProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): Promise<void> {
-  // 4i. Highway Road 3D (.glb) tiled seamlessly along main street at FULL 7m asphalt width
-  const gltf = await loader.loadAsync('./models/props/highway_road.glb');
-  const tpl = gltf.scene;
-  const segLen = 14.75;
-  for (let i = -3; i <= 3; i++) {
-    const seg = tpl.clone(true);
-    seg.position.set(i * segLen, -0.015, ROAD_CENTER_Z);
-    seg.traverse((c) => {
-      if (c instanceof THREE.Mesh) {
-        c.castShadow = false;
-        c.receiveShadow = true;
-        if (c.name === 'road' && host.roadTileMat) {
-          c.material = host.roadTileMat;
-        } else if (c.name === 'Cube' || c.name === 'Cube001') {
-          // Built-in 12.8m grey slab in highway_road.glb protrudes 1.1m past the front fence into the yard;
-          // hide it since environmentBuilder already provides warm sidewalks & black-white curbs.
-          c.visible = false;
-        }
-      }
-    });
-    host.scene.add(seg);
-  }
-}
-

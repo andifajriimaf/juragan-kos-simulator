@@ -20,7 +20,6 @@ export interface WeatherSkyHost {
   readonly rain: RainParticles;
   readonly rainWetness: RainWetness;
   readonly roadMat: THREE.MeshStandardMaterial | null;
-  readonly roadTileMat: THREE.MeshStandardMaterial | null;
   readonly yardFloorMat: THREE.MeshStandardMaterial | null;
   readonly yardBMat: THREE.MeshStandardMaterial | null;
   /** Material atap genteng, teras, & pagar untuk efek basah saat hujan. */
@@ -115,13 +114,11 @@ export class WeatherSkySystem {
   private readonly moonDirScratch = new THREE.Vector3(-0.415, 0.545, -0.728);
   private readonly wetSurfaces: {
     road: THREE.MeshStandardMaterial | null;
-    roadTile: THREE.MeshStandardMaterial | null;
     yard: THREE.MeshStandardMaterial | null;
     yardB: THREE.MeshStandardMaterial | null;
     exterior: readonly THREE.MeshStandardMaterial[];
   } = {
     road: null,
-    roadTile: null,
     yard: null,
     yardB: null,
     exterior: [],
@@ -133,7 +130,6 @@ export class WeatherSkySystem {
   public updateWeather(host: WeatherSkyHost, dt: number, state: GameState, playerPos: THREE.Vector3): boolean {
     const raining = state.weather === 'rain';
     this.wetSurfaces.road = host.roadMat;
-    this.wetSurfaces.roadTile = host.roadTileMat;
     this.wetSurfaces.yard = host.yardFloorMat;
     this.wetSurfaces.yardB = host.yardBMat;
     this.wetSurfaces.exterior = host.rainWetExtMats;

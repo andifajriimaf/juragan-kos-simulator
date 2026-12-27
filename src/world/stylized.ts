@@ -106,6 +106,66 @@ function makeProceduralRand(seed: number): () => number {
   };
 }
 
+/** Shared 4 m swatch. Scale UVs on each road instead of cloning the texture. */
+export function makeCozyRoadGeometry(length: number, depth: number): THREE.PlaneGeometry {
+  const geometry = new THREE.PlaneGeometry(length, depth);
+  const uv = geometry.getAttribute('uv');
+  const swatch = 4;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, uv.getX(i) * length / swatch, uv.getY(i) * depth / swatch);
+  }
+  return geometry;
+}
+
+export function makeCozyAsphalt(): THREE.CanvasTexture {
+  return getOrCreateCachedTex('cozy-asphalt', () => {
+    const tex = createCanvasTex(256, 256, (ctx, w, h) => {
+      const rand = makeProceduralRand(3209);
+      ctx.fillStyle = '#71696a';
+      ctx.fillRect(0, 0, w, h);
+      // Fine aggregate with a few larger chips, all baked into the color map.
+      for (let i = 0; i < 3600; i++) {
+        const size = i < 48 ? 1.5 + rand() * 2 : 0.5 + rand();
+        ctx.fillStyle = rand() < 0.5 ? 'rgba(255,224,188,0.13)' : 'rgba(38,34,45,0.15)';
+        ctx.fillRect(rand() * w, rand() * h, size, size * 0.72);
+      }
+    });
+    tex.userData.relief = false;
+    return tex;
+  });
+}
+
+export function makeCozyPaving(): THREE.CanvasTexture {
+  return getOrCreateCachedTex('cozy-paving', () => {
+    const tex = createCanvasTex(256, 256, (ctx, w, h) => {
+      const rand = makeProceduralRand(901);
+      const colors = ['#e8c5a5', '#dfb69a', '#efd1ad', '#dca78b', '#e9bf9d'];
+      const width = w / 4;
+      const height = h / 8;
+      ctx.fillStyle = '#ac836e';
+      ctx.fillRect(0, 0, w, h);
+      for (let row = 0; row < 8; row++) {
+        const offset = (row % 2) * 0.5;
+        const y = row * height;
+        const tiles = Array.from({ length: 4 }, () => colors[Math.floor(rand() * colors.length)]);
+        // Wrap the split paver at both edges of every staggered row.
+        for (let col = 0; col < 4 + offset; col++) {
+          const x = (col - offset) * width;
+          ctx.fillStyle = tiles[col % 4];
+          ctx.fillRect(x + 1, y + 1, width - 1, height - 1);
+          ctx.fillStyle = 'rgba(255,247,212,0.38)';
+          ctx.fillRect(x + 1, y + 1, width - 1, 1);
+          ctx.fillRect(x + 1, y + 2, 1, height - 2);
+          ctx.fillStyle = 'rgba(116,72,52,0.13)';
+          ctx.fillRect(x + 1, y + height - 1, width - 1, 1);
+        }
+      }
+    }, 46, 1);
+    tex.userData.relief = false;
+    return tex;
+  });
+}
+
 export function makeGrassTexture(repX = 18, repY = 18): THREE.CanvasTexture {
   return getOrCreateCachedTex(`grass|${repX}|${repY}`, () =>
     createCanvasTex(
