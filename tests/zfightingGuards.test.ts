@@ -74,11 +74,11 @@ test('zebra cross & road center markings stay above asphalt road and win polygon
   const zbarY = Number(zbarYMatch[1]);
   assert.ok(
     stripeY >= roadY + 0.014 && stripeY >= 0.03,
-    `center stripe Y (${stripeY}) must clear both road (${roadY}) and highway_road.glb (~0.018)`
+    `center stripe Y (${stripeY}) must clear road (${roadY})`
   );
   assert.ok(
     zbarY >= roadY + 0.016 && zbarY >= 0.032,
-    `zebra cross Y (${zbarY}) must clear both road (${roadY}) and highway_road.glb (~0.018)`
+    `zebra cross Y (${zbarY}) must clear road (${roadY})`
   );
 
   assert.match(
