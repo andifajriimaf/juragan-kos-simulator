@@ -47,7 +47,7 @@ export function syncWarungTendaVisuals(host: WarungTendaSyncHost): void {
 
   const gltfLoader = createGltfLoader();
   gltfLoader.load(
-    './models/smooth/warung-pecel-lele.glb',
+    './models/smooth/warung-pecel-lele.glb?v=2',
     (gltf) => {
       const model = gltf.scene;
       const box = new THREE.Box3().setFromObject(model);
