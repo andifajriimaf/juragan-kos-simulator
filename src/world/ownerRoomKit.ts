@@ -12,7 +12,6 @@ export interface OwnerRoomMaterials {
   readonly floor: THREE.MeshStandardMaterial;
   readonly floorTrim: THREE.MeshStandardMaterial;
   readonly glass: THREE.MeshStandardMaterial;
-  readonly glassClear: THREE.MeshStandardMaterial;
   readonly curtain: THREE.MeshStandardMaterial;
   readonly mirror: THREE.MeshStandardMaterial;
   readonly woodDark: THREE.MeshStandardMaterial;
@@ -21,7 +20,7 @@ export interface OwnerRoomMaterials {
   readonly woodWarm: THREE.MeshStandardMaterial;
   readonly sheet: THREE.MeshStandardMaterial;
   readonly blanket: THREE.MeshStandardMaterial;
-  readonly blanketDark: THREE.MeshStandardMaterial;
+  readonly mustard: THREE.MeshStandardMaterial;
   readonly pillow: THREE.MeshStandardMaterial;
   readonly linenBeige: THREE.MeshStandardMaterial;
   readonly fabricGreen: THREE.MeshStandardMaterial;
@@ -34,8 +33,6 @@ export interface OwnerRoomMaterials {
   readonly brass: THREE.MeshStandardMaterial;
   readonly ceramic: THREE.MeshStandardMaterial;
   readonly ceramicBlue: THREE.MeshStandardMaterial;
-  readonly paper: THREE.MeshStandardMaterial;
-  readonly paperWhite: THREE.MeshStandardMaterial;
   readonly terracotta: THREE.MeshStandardMaterial;
   readonly soil: THREE.MeshStandardMaterial;
   readonly leaf: THREE.MeshStandardMaterial;
@@ -44,7 +41,6 @@ export interface OwnerRoomMaterials {
   readonly dark: THREE.MeshStandardMaterial;
   readonly white: THREE.MeshStandardMaterial;
   readonly lampShade: THREE.MeshStandardMaterial;
-  readonly lampGlow: THREE.MeshStandardMaterial;
   readonly bookCovers: readonly THREE.MeshStandardMaterial[];
 }
 
@@ -79,7 +75,7 @@ export function createOwnerRoomMaterials(): OwnerRoomMaterials {
   floorTex.needsUpdate = true;
 
   // Warna buku memoar/koleksi juragan: palet hangat & kalem, bukan pelangi menyala.
-  const bookColors = [0x8c3b2e, 0x2f5d50, 0x3f4f7a, 0xb0793a, 0x6b3f5e, 0x5b6b3a, 0x7a4a2b, 0x46576b];
+  const bookColors = [0x8c3b2e, 0x2f5d50, 0x3f4f7a, 0xb0793a];
   const bookCovers = bookColors.map((color) => std(color, 0.88));
 
   return {
@@ -88,36 +84,27 @@ export function createOwnerRoomMaterials(): OwnerRoomMaterials {
     floor: std(0xd8a36c, 0.86, 0, floorTex),
     floorTrim: std(0x8f5a2f, 0.84),
     glass: std(0xa5d8f3, 0.14, 0.15, undefined, 0x93c5fd, 0.55),
-    glassClear: new THREE.MeshStandardMaterial({
-      color: 0xd7edf7,
-      roughness: 0.08,
-      metalness: 0.05,
-      transparent: true,
-      opacity: 0.42,
-    }),
     curtain: std(0xe8b98a, 0.94, 0, linenTex),
-    mirror: std(0xbfe3f2, 0.16, 0.55),
-    woodDark: std(0x5c371b, 0.78, 0, woodTex),
-    woodMid: std(0x9a6435, 0.78, 0, woodTex),
-    woodLight: std(0xb98252, 0.74, 0, woodTex),
+    mirror: std(0xe2d4bb, 0.35, 0.18),
+    woodDark: std(0x75462e, 0.78, 0, woodTex),
+    woodMid: std(0xb47643, 0.78, 0, woodTex),
+    woodLight: std(0xe4a765, 0.74, 0, woodTex),
     woodWarm: std(0x8b5a2b, 0.78, 0, woodTex),
     sheet: std(0xf1e3c8, 0.92, 0, linenTex),
-    blanket: std(0x4c8aa3, 0.92, 0, linenTex),
-    blanketDark: std(0x35708a, 0.92, 0, linenTex),
+    blanket: std(0x517d73, 0.92, 0, linenTex),
+    mustard: std(0xe3ad50, 0.92, 0, linenTex),
     pillow: std(0xfffaf0, 0.95, 0, linenTex),
     linenBeige: std(0xd9c2a0, 0.94, 0, linenTex),
-    fabricGreen: std(0x7f9c86, 0.92, 0, linenTex),
-    fabricRed: std(0x9a4f3d, 0.92, 0, linenTex),
-    fabricCream: std(0xe7d6b8, 0.94, 0, linenTex),
-    fabricBlue: std(0x5b7086, 0.92, 0, linenTex),
+    fabricGreen: std(0x94a36e, 0.92, 0, linenTex),
+    fabricRed: std(0xc26a47, 0.92, 0, linenTex),
+    fabricCream: std(0xf4dfbf, 0.94, 0, linenTex),
+    fabricBlue: std(0x81959c, 0.92, 0, linenTex),
     leather: std(0x6b3f2a, 0.7, 0.05),
     metalDark: std(0x475569, 0.42, 0.45, steelTex),
     metalSteel: std(0xaeb8c4, 0.32, 0.65, steelTex),
-    brass: std(0xd4a36a, 0.34, 0.7),
+    brass: std(0xeab662, 0.38, 0.4),
     ceramic: std(0xffffff, 0.22, 0.05, porcelainTex),
     ceramicBlue: std(0x7fb0c4, 0.26, 0.05, porcelainTex),
-    paper: std(0xf3ead7, 0.95),
-    paperWhite: std(0xfbf8f0, 0.95),
     terracotta: std(0xb45309, 0.88),
     soil: std(0x3f2d1b, 0.96),
     leaf: std(0x2f7d32, 0.86),
@@ -126,7 +113,6 @@ export function createOwnerRoomMaterials(): OwnerRoomMaterials {
     dark: std(0x1f2937, 0.72),
     white: std(0xf1f5f9, 0.68),
     lampShade: std(0xfff1cc, 0.5, 0, undefined, 0xffb347, 0.85),
-    lampGlow: std(0xfff3d6, 0.4, 0, undefined, 0xffc46b, 0.95),
     bookCovers,
   };
 }
@@ -236,6 +222,37 @@ export function addPlane(
   mesh.position.set(x, y, z);
   mesh.castShadow = cast;
   mesh.receiveShadow = receive;
+  parent.add(mesh);
+  return mesh;
+}
+
+/** Warna mengikuti level masing-masing perabot, termasuk saat upgrade campuran. */
+export function ownerWood(m: OwnerRoomMaterials, tier: number): THREE.Material {
+  return tier === 4 ? m.woodDark : tier === 3 ? m.woodMid : m.woodLight;
+}
+
+/** Profil oktagon pipih untuk sudut kain empuk. Hanya 28 segitiga per bantalan. */
+export function addCushion(
+  parent: THREE.Object3D, w: number, h: number, d: number,
+  x: number, y: number, z: number, mat: THREE.Material
+): THREE.Mesh {
+  const a = w / 2, b = h / 2;
+  const r = Math.min(a * 0.32, b * 0.32, 0.055);
+  const shape = new THREE.Shape();
+  shape.moveTo(-a + r, -b);
+  shape.lineTo(a - r, -b);
+  shape.lineTo(a, -b + r);
+  shape.lineTo(a, b - r);
+  shape.lineTo(a - r, b);
+  shape.lineTo(-a + r, b);
+  shape.lineTo(-a, b - r);
+  shape.lineTo(-a, -b + r);
+  shape.closePath();
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false });
+  geometry.translate(0, 0, -d / 2);
+  const mesh = new THREE.Mesh(geometry, mat);
+  mesh.position.set(x, y, z);
+  mesh.receiveShadow = true;
   parent.add(mesh);
   return mesh;
 }

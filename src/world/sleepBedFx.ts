@@ -15,7 +15,7 @@ const DUVET_DEPTH = 1.05;
 const DUVET_BASE_Y = 0.62;
 /** Tengah selimut digeser ke arah kaki kasur supaya dada & kepala tetap terlihat. */
 const DUVET_CENTER_Z = 0.28;
-const DUVET_COLOR = 0x4c8aa3; // senada dengan selimut kasur Rumah Juragan
+const DUVET_COLOR = 0x94a36e; // senada dengan selimut kasur Rumah Juragan
 const DUVET_ROUGHNESS = 0.92;
 /** Seberapa banyak selimut mengembang saat Juragan menarik napas (rasio tinggi). */
 const DUVET_BREATH_SCALE = 0.09;
