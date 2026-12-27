@@ -9,6 +9,9 @@ import {
   makeAsphaltBumpTexture,
   makeAsphaltRoughnessTexture,
   makeAsphaltTexture,
+  makeCozyAsphalt,
+  makeCozyPaving,
+  makeCozyRoadGeometry,
   makeBrickTexture,
   makeGrassTexture,
   makeGroundGlowTexture,
@@ -141,6 +144,21 @@ test('stylized procedural textures are deduplicated in cache, respect mobile cap
     const floor1 = makeWarmFloorTexture('#cbb8a2', '#bfa991', '#9a8672', 7, 3);
     const floor2 = makeWarmFloorTexture('#cbb8a2', '#bfa991', '#9a8672', 7, 3);
     assert.strictEqual(floor1, floor2);
+
+    for (const makeTexture of [makeCozyAsphalt, makeCozyPaving]) {
+      const tex = makeTexture();
+      assert.strictEqual(tex, makeTexture());
+      assert.equal(tex.image.width, 256);
+      assert.equal(tex.image.height, 256);
+      assert.equal(tex.userData.relief, false);
+    }
+    for (const length of [160, 56]) {
+      const geo = makeCozyRoadGeometry(length, 8.6);
+      const uv = geo.getAttribute('uv');
+      assert.equal(uv.getX(1) - uv.getX(0), length / 4);
+      assert.ok(Math.abs(uv.getY(0) - uv.getY(2) - 8.6 / 4) < 1e-5);
+      geo.dispose();
+    }
 
     const asphalt = makeAsphaltTexture(20, 2, true);
     assert.strictEqual(asphalt, makeAsphaltTexture(20, 2, true));
