@@ -21,7 +21,7 @@ type SheetThemeId = 'klasik' | 'minimalis' | 'industrial' | 'japandi' | 'sultan'
 
 const PALETTES: Record<SheetThemeId, SheetPalette> = {
   // Biru standar (bawaan)
-  klasik: { main: 0x0284c7, accent: 0xbae6fd, deep: 0x075985 },
+  klasik: { main: 0xa8bc82, accent: 0xffebc9, deep: 0xc3754d },
   // Putih-abu minimalis
   minimalis: { main: 0x94a3b8, accent: 0xe2e8f0, deep: 0x64748b },
   // Arang beton industrial

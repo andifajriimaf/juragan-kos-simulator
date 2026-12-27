@@ -21,9 +21,6 @@ export interface KosBuildingHost {
   readonly porchLights: THREE.PointLight[];
   readonly nightLampHalos: NightLampHalos;
   readonly floor1BasePillars: THREE.Group;
-  acModelGroups: THREE.Group[];
-  basinModelGroups: THREE.Group[];
-  chairModelGroups: THREE.Group[];
   starterWallMat: THREE.Material | null;
   starterVerandaMat: THREE.Material | null;
   starterRoofMat: THREE.Material | null;
@@ -70,9 +67,6 @@ export interface KosBuildingHost {
 
 /** Membangun struktur bangunan utama Blok A (lantai, dinding, atap genteng, teras, lampu, WiFi, 3 kamar awal). */
 export function buildKosBuildingMesh(host: KosBuildingHost): void {
-  host.acModelGroups = [];
-  host.basinModelGroups = [];
-  host.chairModelGroups = [];
   const wallCream = host.mat(0xffffff, 0.84, getKosWallTexture('klasik'), true);
   host.starterWallMat = wallCream;
   const woodMat = host.mat(0xffffff, 0.74, makeWoodTexture('#8f5428', '#6b3b18'));

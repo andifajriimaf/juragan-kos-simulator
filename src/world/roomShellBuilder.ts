@@ -92,12 +92,12 @@ export function buildRoomShellAndBathroom(
   // Expanded spacious bedroom depth (Blok A: z = -3.5 .. -8.15; Blok B VIP: z = -3.5 .. -9.35!)
   const leftWallMesh = host.addBox(0.04, 3.05, bedDepth, cx - 1.88, baseY + 1.64, bedCenterZ, wallMat, parent, false, true);
   const rightWallMesh = host.addBox(0.04, 3.05, bedDepth, cx + 1.88, baseY + 1.64, bedCenterZ, wallMat, parent, false, true);
-  if (isVipB && !host.vipBedFloorTex) {
+  if (!host.vipBedFloorTex) {
     host.vipBedFloorTex = makeWarmFloorTexture('#f8f4ee', '#efe7dc', '#dfd3c3', 6, 4);
   }
   const bedFloorMat = isVipB
     ? host.mat(0xffffff, 0.28, host.vipBedFloorTex ?? undefined)
-    : host.mat(0xf5e6cc, 0.85, getRoomSurfaceTexture('woodPlank'));
+    : host.mat(0xf6dfc1, 0.85, host.vipBedFloorTex ?? undefined);
   const bedFloorExtDepth = 0.6 + bedExt;
   const bedFloorSlab = host.addBox(3.96, 0.16, bedFloorExtDepth, cx, baseY + 0.08, -7.6 - bedFloorExtDepth / 2, bedFloorMat, parent, false, true);
   bedFloorSlab.userData.noOcclusion = true;
@@ -113,12 +113,12 @@ export function buildRoomShellAndBathroom(
   host.addBox(1.12, 3.08, 0.16, cx + 1.44, baseY + 1.64, divZ, wallMat, parent);
   host.addBox(1.06, 0.88, 0.16, cx + 0.36, baseY + 2.74, divZ, wallMat, parent);
   // Frosted PVC bathroom doorway frame + REAL INTERACTIVE HINGED BATHROOM DOOR!
-  host.addBox(0.06, 2.25, 0.18, cx - 0.16, baseY + 1.24, divZ, host.mat(0xe2e8f0, 0.4), parent);
-  host.addBox(0.06, 2.25, 0.18, cx + 0.88, baseY + 1.24, divZ, host.mat(0xe2e8f0, 0.4), parent);
+  host.addBox(0.06, 2.25, 0.18, cx - 0.16, baseY + 1.24, divZ, host.mat(0xe7c69a, 0.65), parent);
+  host.addBox(0.06, 2.25, 0.18, cx + 0.88, baseY + 1.24, divZ, host.mat(0xe7c69a, 0.65), parent);
   const bathDoorPivot = new THREE.Group();
   bathDoorPivot.position.set(cx - 0.14, baseY + 0.16, divZ);
-  const bathDoorPanel = host.addBox(1.0, 2.12, 0.08, 0.5, 1.06, 0, host.mat(isVipB ? 0x1e293b : 0xbae6fd, 0.3), bathDoorPivot);
-  const bathKnob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), host.mat(isVipB ? 0xf59e0b : 0xe2e8f0, 0.25));
+  const bathDoorPanel = host.addBox(1.0, 2.12, 0.08, 0.5, 1.06, 0, host.mat(isVipB ? 0x946041 : 0xc89469, 0.75), bathDoorPivot);
+  const bathKnob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 7, 5), host.mat(isVipB ? 0xf59e0b : 0xe2e8f0, 0.25));
   bathKnob.position.set(0.86, 1.0, 0.06);
   bathDoorPivot.add(bathKnob);
   const bathKnobBack = bathKnob.clone();

@@ -1,4 +1,3 @@
-import { batchRoomFurniture } from './ownerHouseBatch';
 import { ROAD_CENTER_Z } from '../game/core/streetLayout.ts';
 import * as THREE from 'three';
 import { cacheVegetationTransforms } from './vegetationTransforms';
@@ -15,12 +14,6 @@ import {
 export interface RealisticPropsHost {
   readonly scene: THREE.Scene;
   readonly isMobileGpu: boolean;
-  readonly acModelGroups: THREE.Group[];
-  readonly basinModelGroups: THREE.Group[];
-  readonly bedModelGroups: { group: THREE.Group; isLuxury: boolean }[];
-  readonly chairModelGroups: THREE.Group[];
-  readonly fanModelGroups: THREE.Group[];
-  readonly lightSwitchMounts: THREE.Group[];
   readonly treeModelMounts: { group: THREE.Group; scale: number }[];
   readonly snowGroup: THREE.Group;
   readonly snowCoverGroup: THREE.Group;
@@ -74,17 +67,8 @@ export function loadRealisticPropsWorld(host: RealisticPropsHost): void {
 
   // Muat langsung agar layar judul tidak menggambar puluhan mesh sementara per pohon.
   void loadOakTreeProp(host, loader).catch((err) => console.warn('Pohon kos gagal dimuat', err));
-  const furnitureDelay = host.isMobileGpu ? 140 : 60;
   const secondaryDelay = host.isMobileGpu ? 320 : 120;
   const tasks: { run: () => Promise<void>; delayMs?: number }[] = [
-    // Prioritas 2: furnitur kamar (diantrekan 1 per jeda frame; di HP jaraknya lebih renggang
-    // supaya clone + upload tekstur GLB tidak menumpuk di frame berurutan)
-    { run: () => loadBedProp(host, loader), delayMs: furnitureDelay },
-    { run: () => loadEamesChairProp(host, loader), delayMs: furnitureDelay },
-    { run: () => loadAcProp(host, loader), delayMs: furnitureDelay },
-    { run: () => loadStandingFanProp(host, loader), delayMs: furnitureDelay },
-    { run: () => loadLightSwitchProp(host, loader), delayMs: furnitureDelay },
-    ...(!host.isMobileGpu ? [{ run: () => loadBasinProp(host, loader), delayMs: furnitureDelay }] : []),
     // Prioritas 3: prop pinggiran/opsional & musiman dimuat paling akhir
     { run: () => loadSnowPineProp(host, loader), delayMs: secondaryDelay },
     { run: () => loadBonsaiProp(host, loader), delayMs: secondaryDelay },
@@ -96,76 +80,6 @@ export function loadRealisticPropsWorld(host: RealisticPropsHost): void {
   const ric = (globalThis as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
   if (typeof ric === 'function') ric(start, { timeout: host.isMobileGpu ? 2800 : 1500 });
   else setTimeout(start, host.isMobileGpu ? 1800 : 900);
-}
-
-async function loadAcProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): Promise<void> {
-  // 1. Realistic Air Conditioner (.glb) centered & scaled cleanly inside every room's AC slot
-  const gltf = await loader.loadAsync('./models/props/ac.glb?v=3');
-  const tpl = gltf.scene;
-  if (!gltf.animations.length) batchRoomFurniture(tpl);
-  const b = new THREE.Box3().setFromObject(tpl);
-  const sz = b.getSize(new THREE.Vector3());
-  const ctr = b.getCenter(new THREE.Vector3());
-  const maxDim = Math.max(sz.x, sz.z, 0.01);
-  const sc = 1.1 / maxDim;
-  const needsRotY = sz.z > sz.x;
-  for (const mount of host.acModelGroups) {
-    const holder = new THREE.Group();
-    const clone = tpl.clone(true);
-    clone.position.set(-ctr.x, -ctr.y, -ctr.z);
-    clone.traverse((c) => {
-      if (c instanceof THREE.Mesh) {
-        c.castShadow = true;
-        c.receiveShadow = true;
-      }
-    });
-    holder.add(clone);
-    holder.scale.setScalar(sc);
-    if (needsRotY) holder.rotation.y = Math.PI / 2;
-    mount.add(holder);
-  }
-}
-
-async function loadBasinProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): Promise<void> {
-  // 2. Realistic Porcelain Basin (.glb) mounted on every room's bathroom vanity (desktop only; mobile keeps lightweight built-in basin to save 2.4MB x 12 rooms VRAM)
-  if (host.isMobileGpu) return;
-  const gltf = await loader.loadAsync('./models/props/basin.glb?v=4');
-  const tpl = gltf.scene;
-  if (!gltf.animations.length) batchRoomFurniture(tpl);
-  const b = new THREE.Box3().setFromObject(tpl);
-  const sz = b.getSize(new THREE.Vector3());
-  const ctr = b.getCenter(new THREE.Vector3());
-  const sc = 0.64 / Math.max(sz.x, sz.z, 0.01);
-  for (const mount of host.basinModelGroups) {
-    const holder = new THREE.Group();
-    const clone = tpl.clone(true);
-    clone.position.set(-ctr.x, -b.min.y, -ctr.z);
-    clone.traverse((c) => {
-      if (c instanceof THREE.Mesh) {
-        c.castShadow = true;
-        c.receiveShadow = true;
-      }
-    });
-    holder.add(clone);
-    holder.scale.setScalar(sc);
-    mount.add(holder);
-  }
-}
-
-async function loadEamesChairProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): Promise<void> {
-  // 3. Realistic Eames Chair (.glb) mounted on every room's study desk
-  const gltf = await loader.loadAsync('./models/props/chair_eames.glb?v=4');
-  const tpl = gltf.scene;
-  for (const mount of host.chairModelGroups) {
-    const clone = tpl.clone(true);
-    clone.traverse((c) => {
-      if (c instanceof THREE.Mesh) {
-        c.castShadow = false;
-        c.receiveShadow = true;
-      }
-    });
-    mount.add(clone);
-  }
 }
 
 async function loadOakTreeProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): Promise<void> {
@@ -202,33 +116,6 @@ async function loadOakTreeProp(host: RealisticPropsHost, loader: ReturnType<type
   });
 }
 
-async function loadBedProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): Promise<void> {
-  // 4b. Realistic 3D Bed (.glb) mounted on every room's bed & luxury bed slots
-  const gltf = await loader.loadAsync('./models/props/bed.glb?v=4');
-  const tpl = gltf.scene;
-  if (!gltf.animations.length) batchRoomFurniture(tpl);
-  for (const entry of host.bedModelGroups) {
-    entry.group.clear();
-    const clone = tpl.clone(true);
-    // Scale neatly to room bed footprint (luxury springbed slightly wider & plusher)
-    clone.scale.set(entry.isLuxury ? 1.12 : 1.0, entry.isLuxury ? 1.12 : 1.0, entry.isLuxury ? 1.04 : 1.0);
-    clone.traverse((c) => {
-      if (c instanceof THREE.Mesh) {
-        c.castShadow = false;
-        c.receiveShadow = true;
-        if (entry.isLuxury && c.name === 'Plane001' && c.material instanceof THREE.MeshStandardMaterial) {
-          const luxMat = c.material.clone();
-          luxMat.map = null;
-          luxMat.color.setHex(0xe11d48);
-          luxMat.needsUpdate = true;
-          c.material = luxMat;
-        }
-      }
-    });
-    entry.group.add(clone);
-  }
-}
-
 async function loadBonsaiProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): Promise<void> {
   // 4c. Ornamental Bonsai (.glb) template for free player placement from Toko Online
   const gltf = await loader.loadAsync('./models/props/bonsai.glb?v=3');
@@ -241,58 +128,6 @@ async function loadMapleProp(host: RealisticPropsHost, loader: ReturnType<typeof
   const gltf = await loader.loadAsync('./models/props/japanese_maple.glb?v=3');
   host.mapleTemplate = gltf.scene;
   host.refreshCustomPlantModels();
-}
-
-async function loadLightSwitchProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): Promise<void> {
-  // 4e. Wall Light Switch (.glb) mounted beside every room's door (normalized to original 0.13m height)
-  const gltf = await loader.loadAsync('./models/props/light_switch.glb?v=3');
-  const tpl = gltf.scene;
-  const b = new THREE.Box3().setFromObject(tpl);
-  const sz = b.getSize(new THREE.Vector3());
-  const ctr = b.getCenter(new THREE.Vector3());
-  const sc = 0.13 / Math.max(sz.x, sz.y, 0.01);
-  for (const mount of host.lightSwitchMounts) {
-    // Keep the invisible raycast hitbox mesh intact while replacing any old visual children
-    for (let i = mount.children.length - 1; i >= 0; i--) {
-      const ch = mount.children[i];
-      if (ch instanceof THREE.Mesh && ch.material instanceof THREE.MeshBasicMaterial && !ch.material.visible) {
-        continue;
-      }
-      mount.remove(ch);
-    }
-    const holder = new THREE.Group();
-    const clone = tpl.clone(true);
-    clone.position.set(-ctr.x, -ctr.y, -ctr.z);
-    clone.traverse((c) => {
-      if (c instanceof THREE.Mesh) {
-        c.castShadow = false;
-        c.receiveShadow = true;
-      }
-    });
-    holder.add(clone);
-    holder.scale.setScalar(sc);
-    mount.add(holder);
-  }
-}
-
-async function loadStandingFanProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): Promise<void> {
-  // 4f. Realistic 3D Standing Fan (.glb) mounted on every room's fan slot (facing bed/center)
-  const gltf = await loader.loadAsync('./models/props/fan_room.glb?v=4');
-  const tpl = gltf.scene;
-  for (const fg of host.fanModelGroups) {
-    fg.clear();
-    const clone = tpl.clone(true);
-    clone.scale.setScalar(1.0);
-    clone.traverse((c) => {
-      if (c instanceof THREE.Mesh) {
-        c.castShadow = false;
-        c.receiveShadow = true;
-      }
-    });
-    fg.add(clone);
-  }
-
-  // (Removed broken roof_tile.glb instanced overlay whose raw un-transformed grey mesh clipped over the terracotta roof)
 }
 
 function buildSnowfall(host: RealisticPropsHost): void {
