@@ -4,7 +4,7 @@
 // garis pantai asli, memakai geometri hemat draw call (InstancedMesh), & update() nol alokasi.
 
 import * as THREE from 'three';
-import { makeWoodTexture } from '../stylized';
+import { buildRowboat } from './lakeRowboat';
 import { westShoreX, southShoreZ, shoreDistance, lakePlantBaseY } from './lakeShoreLayout';
 
 export type LakeNatureWeather = 'sunny' | 'rain' | 'snow';
@@ -41,6 +41,8 @@ const REED_CLUSTERS: readonly (readonly [number, number, number])[] = [
 // Kandidat pad teratai; yang jatuh di dalam kaki tanggul disaring otomatis.
 const LILY_PAD_SPOTS: readonly (readonly [number, number, number])[] = [
   [7.2, 1.6, 0.2],
+  [8.8, -6, 0.23], [9.4, -6.4, 0.2], [8.7, 1.2, 0.22],
+  [11.6, -8.5, 0.21], [11, -10.3, 0.23],
   [7.55, 1.9, 0.17],
   [7.9, 1.4, 0.15],
   [7.05, 2.25, 0.14],
@@ -145,9 +147,9 @@ export class LakeNatureDecor {
   private buildReeds(bladeGeo: THREE.BufferGeometry): void {
     const rand = seededRand(9021);
     const bladePalette = [
-      new THREE.Color(0x3f8f47),
+      new THREE.Color(0x81ac51),
       new THREE.Color(0x4b9b4f),
-      new THREE.Color(0x2f7a3c),
+      new THREE.Color(0x50865a),
       new THREE.Color(0x6fa64c),
       new THREE.Color(0x84a94e),
     ];
@@ -304,15 +306,22 @@ export class LakeNatureDecor {
     if (validPads.length === 0) return;
 
     const padGeo = new THREE.CylinderGeometry(1, 1, 0.012, 14, 1, false, 0.35, Math.PI * 1.82);
+    const pos = padGeo.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i);
+      const radius = Math.hypot(x, z);
+      pos.setY(i, pos.getY(i) + radius * (0.009 + 0.005 * Math.sin(5 * Math.atan2(x,z))));
+    }
+    padGeo.computeVertexNormals();
     const padMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62 });
     const padInst = new THREE.InstancedMesh(padGeo, padMat, validPads.length);
     padInst.name = 'lake_lily_pads';
     padInst.receiveShadow = true;
     const padPalette = [
-      new THREE.Color(0x2f8a4a),
+      new THREE.Color(0x73ae55),
       new THREE.Color(0x3c9a52),
       new THREE.Color(0x4f8f3a),
-      new THREE.Color(0x2a7a44),
+      new THREE.Color(0x539965),
     ];
     const scratch = new THREE.Object3D();
     const y = this.waterY + 0.012;
@@ -329,11 +338,11 @@ export class LakeNatureDecor {
     if (padInst.instanceColor) padInst.instanceColor.needsUpdate = true;
     this.lilyGroup.add(padInst);
 
-    // Bunga teratai: kelopak pink & putih di atas dua pad terpilih, satu InstancedMesh kelopak.
-    const lotusPads =
-      validPads.length >= 2 ? [validPads[0], validPads[validPads.length - 1]] : [validPads[0]];
+    // Keep flowers anchored to their pads after shoreline filtering.
+    const lotusPads = validPads.filter(([, , radius]) => radius >= 0.19);
+    if (!lotusPads.length) return;
     const petalsPerFlower = 10;
-    const petalGeo = new THREE.SphereGeometry(0.052, 6, 6);
+    const petalGeo = new THREE.SphereGeometry(0.052, 6, 4);
     const petalMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.46 });
     const petalInst = new THREE.InstancedMesh(
       petalGeo,
@@ -348,8 +357,8 @@ export class LakeNatureDecor {
     let petalIdx = 0;
     for (let f = 0; f < lotusPads.length; f++) {
       const [cx, cz] = lotusPads[f];
-      const outer = new THREE.Color(f === 0 ? 0xf472b6 : 0xfdf2f8);
-      const inner = new THREE.Color(f === 0 ? 0xfbcfe8 : 0xffffff);
+      const outer = new THREE.Color(f % 2 === 0 ? 0xf472b6 : 0xfdf2f8);
+      const inner = new THREE.Color(f % 2 === 0 ? 0xfbcfe8 : 0xffffff);
       for (let p = 0; p < 6; p++) {
         const ang = (p / 6) * TAU + f * 0.4;
         pScratch.position.set(
@@ -357,7 +366,7 @@ export class LakeNatureDecor {
           this.waterY + 0.036,
           cz + Math.sin(ang) * 0.055
         );
-        pScratch.rotation.set(0.78, -ang + Math.PI / 2, 0);
+        pScratch.rotation.set(0.97, -ang + Math.PI / 2, 0, 'YXZ');
         pScratch.scale.set(0.72, 1.5, 0.34);
         pScratch.updateMatrix();
         petalInst.setMatrixAt(petalIdx, pScratch.matrix);
@@ -371,7 +380,7 @@ export class LakeNatureDecor {
           this.waterY + 0.052,
           cz + Math.sin(ang) * 0.028
         );
-        pScratch.rotation.set(0.4, -ang + Math.PI / 2, 0);
+        pScratch.rotation.set(0.54, -ang + Math.PI / 2, 0, 'YXZ');
         pScratch.scale.set(0.68, 1.45, 0.34);
         pScratch.updateMatrix();
         petalInst.setMatrixAt(petalIdx, pScratch.matrix);
@@ -393,42 +402,7 @@ export class LakeNatureDecor {
   private buildBoat(bounds: LakeNatureBounds): THREE.Group {
     const boat = new THREE.Group();
     boat.name = 'lake_moored_boat';
-    const hullMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.84,
-      map: makeWoodTexture('#8a5a30', '#5e3b1c'),
-    });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0x4b2f18, roughness: 0.9 });
-    const innerMat = new THREE.MeshStandardMaterial({ color: 0x241b13, roughness: 0.95 });
-
-    const hull = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 1.3, 6, 12), hullMat);
-    hull.rotation.z = Math.PI / 2;
-    hull.scale.set(0.36, 1, 0.7);
-    hull.castShadow = true;
-    hull.receiveShadow = true;
-    boat.add(hull);
-
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.028, 5, 20), trimMat);
-    rim.rotation.x = -Math.PI / 2;
-    rim.scale.set(2.9, 0.72, 1);
-    rim.position.y = 0.136;
-    boat.add(rim);
-
-    const well = new THREE.Mesh(new THREE.CircleGeometry(0.27, 16), innerMat);
-    well.rotation.x = -Math.PI / 2;
-    well.scale.set(2.75, 0.62, 1);
-    well.position.y = 0.146;
-    boat.add(well);
-
-    const bench = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.03, 0.32), trimMat);
-    bench.position.set(0.2, 0.155, 0);
-    boat.add(bench);
-
-    const paddle = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.025, 0.05), trimMat);
-    paddle.position.set(-0.02, 0.168, 0.16);
-    paddle.rotation.y = 0.2;
-    paddle.rotation.z = 0.03;
-    boat.add(paddle);
+    boat.add(buildRowboat());
 
     // Pastikan perahu berada di air terbuka, tidak menabrak tanggul
     let boatX = 7.35;
