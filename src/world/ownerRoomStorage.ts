@@ -63,11 +63,19 @@ function addBookStack(
 }
 
 /** Lemari pakaian dua pintu (satu bercermin) + laci bawah & barang simpanan di atasnya. */
-export function buildOwnerWardrobe(m: OwnerRoomMaterials): THREE.Group {
+export function buildOwnerWardrobe(m: OwnerRoomMaterials, simple: boolean): THREE.Group {
   const g = new THREE.Group();
   addBox(g, 0.6, 0.08, 1.2, 0, 0.04, 0, m.woodDark);
   addBox(g, 0.58, 1.86, 1.16, 0, 1.01, 0, m.woodMid);
   addBox(g, 0.64, 0.07, 1.22, 0, 1.975, 0, m.woodDark);
+
+  if (simple) {
+    for (const side of [-1, 1]) {
+      addBox(g, 0.035, 1.76, 0.55, -0.3, 1.01, side * 0.287, m.woodLight);
+      addBox(g, 0.032, 0.16, 0.03, -0.333, 1.01, side * 0.07, m.brass, false, false);
+    }
+    return g;
+  }
 
   // Dua laci bawah dengan tarikan kuningan.
   for (const dz of [-0.285, 0.285]) {
