@@ -1,3 +1,4 @@
+import { PIER_EAST } from '../../game/sideZone/pierLayout.ts';
 // Animator aksi memancing 3D Lahan Kiri:
 // - Joran lentur 6 segmen (bukan 2 tongkat kaku), putaran reel, tali pancing melengkung (14 segmen),
 //   pelampung dua warna + antena, riak berlapis, cipratan air berlintasan parabola, siluet ikan
@@ -584,7 +585,7 @@ export class FishingActionAnimator {
       const dirZ = dzToHand / safeDist;
       let along = isFrozen ? 0 : fullDist * (0.06 + 0.66 * tension);
       if (!isFrozen && dirX < -0.001) {
-        const maxAlongEdge = (targetX - 7.05) / -dirX;
+        const maxAlongEdge = (targetX - PIER_EAST - .24) / -dirX;
         if (maxAlongEdge > 0 && along > maxAlongEdge) along = maxAlongEdge;
       }
       if (!isFrozen) {

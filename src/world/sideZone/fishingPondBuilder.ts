@@ -1,3 +1,5 @@
+import { LakeBoardwalk } from './lakeBoardwalk';
+import { PIER_WEST, PIER_EAST, fishingWaterX, PIER_NORTH, PIER_SOUTH } from '../../game/sideZone/pierLayout.ts';
 import { addLakeBatch } from './lakeStaticDetails';
 // Visual 3D Danau & Aliran Sungai Penuh sampai pojok timur-utara Lahan Kiri (seberang bedeng kebun).
 // Seluruh lapisan horizontal dipisahkan ketinggiannya secara tegas (rumput -0.04, dasar danau +0.01,
@@ -40,6 +42,7 @@ import {
   DOCK_DECK_Y,
   DOCK_RAMP_START_X,
   getDockWalkableY,
+  isPlayerOnFishingPier,
 } from '../../game/sideZone/gardenAnimState';
 
 export { DOCK_DECK_Y, getDockWalkableY };
@@ -58,6 +61,9 @@ export class FishingPondBuilder {
   private readonly waterMat: THREE.MeshStandardMaterial;
   private readonly terrain: LakeCozyTerrain;
   private readonly nature: LakeNatureDecor;
+  private readonly boardwalk: LakeBoardwalk;
+  private readonly fishingTrigger: THREE.Mesh;
+  private castZ = -2.2;
   private readonly dockPlankMat: THREE.MeshStandardMaterial;
   private readonly dockSnowGroup: THREE.Group;
   private readonly iceHoleGroup: THREE.Group;
@@ -191,8 +197,8 @@ export class FishingPondBuilder {
       [14.85, 3.9, 1.2],
       [17.0, 3.82, 1.25],
       // Beberapa batu sungai menyembul alami di dangkal tepi danau
-      [7.4, -7.2, 0.9],
-      [10.2, 1.9, 1.0],
+      [12.8, -7.2, 0.9],
+      [12.9, 1.9, 1.0],
     ];
     const rockInst = new THREE.InstancedMesh(rockGeo, rockMat, rockSpots.length);
     const pebbleInst = new THREE.InstancedMesh(pebbleGeo, rockMat, rockSpots.length * 2);
@@ -406,11 +412,12 @@ export class FishingPondBuilder {
     const cozyLamp = buildLakeLantern(lanternGlowMat);
     cozyLamp.position.set(-0.45, 0.29, -0.84);
     dockGroup.add(cozyLamp);
-    this.group.add(dockGroup, buildLakeFishingSign());
+    this.boardwalk = new LakeBoardwalk(plankMat, lanternGlowMat);
+    this.group.add(dockGroup, buildLakeFishingSign(), this.boardwalk.group);
 
     // 7. Lubang Ice Fishing (hanya tampil saat danau membeku di musim salju, Y = +0.102 di atas es +0.09)
     this.iceHoleGroup = new THREE.Group();
-    this.iceHoleGroup.position.set(7.75, 0, -1.62);
+    this.iceHoleGroup.position.set(fishingWaterX(true), 0, this.castZ);
     this.iceHoleGroup.visible = false;
     const holeWaterMat = new THREE.MeshStandardMaterial({
       color: 0x0c4a6e,
@@ -496,6 +503,7 @@ export class FishingPondBuilder {
     //    agar tombol Mancing hanya muncul saat pemain sudah naik ke dermaga dan langsung hilang begitu menjauh.
     const triggerMat = new THREE.MeshBasicMaterial({ visible: false });
     const trigger = new THREE.Mesh(new THREE.BoxGeometry(2.05, 1.8, 1.72), triggerMat);
+    this.fishingTrigger = trigger;
     trigger.position.set(5.81, 1.15, -2.2);
     tagInteractable(trigger, {
       id: 'left_lot_fishing_spot',
@@ -505,20 +513,12 @@ export class FishingPondBuilder {
     this.group.add(trigger);
     this.interactables.push(trigger);
 
-    // 9. Collider solid tepi dermaga & badan air danau:
-    //    Mulut ramp (X = 3.95..5.05) terbuka lapang & dek dermaga (X = 4.78..6.84, Z = -3.06..-1.34)
-    //    BISA DINAIKI mulus lewat getDockWalkableY(); sisi pagar utara, tepi selatan air, & ujung timur solid.
+    // Water on both sides keeps the entrance bridge the only access to the deck.
     this.colliders.push(
-      // Pagar & tepi utara dermaga (solid di luar koridor papan, mulai setelah mulut ramp)
-      { minX: 5.05, maxX: 6.92, minZ: -3.38, maxZ: -3.06, floor: 1 },
-      // Tepi selatan dermaga (solid di luar koridor papan agar tidak jatuh ke air)
-      { minX: 5.05, maxX: 6.92, minZ: -1.34, maxZ: -1.02, floor: 1 },
-      // Bagian utara dermaga sampai pojok
-      { minX: 5.35, maxX: LAKE_MAX_X, minZ: LAKE_MIN_Z, maxZ: -3.18, floor: 1 },
-      // Air di depan ujung timur dermaga (solid tepat di ujung papan)
-      { minX: 6.84, maxX: LAKE_MAX_X, minZ: -3.18, maxZ: -1.22, floor: 1 },
-      // Bagian selatan dermaga sampai tepi jalan kampung
-      { minX: 5.35, maxX: LAKE_MAX_X, minZ: -1.22, maxZ: LAKE_MAX_Z + 0.15, floor: 1 }
+      { minX: 5.05, maxX: PIER_WEST, minZ: LAKE_MIN_Z, maxZ: -3.06, floor: 1 },
+      { minX: 5.05, maxX: PIER_WEST, minZ: -1.34, maxZ: LAKE_MAX_Z + .15, floor: 1 },
+      { minX: PIER_EAST, maxX: LAKE_MAX_X, minZ: LAKE_MIN_Z, maxZ: LAKE_MAX_Z + .15, floor: 1 },
+      this.boardwalk.north, this.boardwalk.south, ...this.boardwalk.furniture
     );
   }
 
@@ -590,6 +590,10 @@ export class FishingPondBuilder {
 
   /** Posisikan joran mengikuti tangan pemancing di dermaga (nol alokasi). */
   public setAnglerPose(x: number, y: number, z: number, yaw: number): void {
+    if (!isPlayerOnFishingPier(x, z)) return;
+    this.castZ = Math.max(PIER_NORTH, Math.min(PIER_SOUTH, z));
+    this.fishingTrigger.position.set(Math.max(5.81, Math.min(PIER_EAST, x)), 1.15, this.castZ);
+    this.iceHoleGroup.position.z = this.castZ;
     this.fishingAnim.setAnglerPose(x, y, z, yaw);
   }
 
@@ -677,8 +681,8 @@ export class FishingPondBuilder {
 
     // Target permukaan air / lubang es saat musim salju
     if (this.animPhase !== 'idle') {
-      const targetX = this.isFrozen ? 7.75 : 8.55;
-      const targetZ = this.isFrozen ? -1.62 : -1.72;
+      const targetX = fishingWaterX(this.isFrozen);
+      const targetZ = this.castZ;
       this.updateActiveFishingAnim(safeDt, targetX, targetZ);
     }
 
@@ -700,6 +704,7 @@ export class FishingPondBuilder {
   }
 
   public dispose(): void {
+    this.boardwalk.dispose();
     disposeObject3D(this.group);
     this.waterTex.dispose();
     this.iceTex.dispose();

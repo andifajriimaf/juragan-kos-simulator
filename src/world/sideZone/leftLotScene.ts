@@ -337,18 +337,14 @@ export class LeftLotZone {
       }
     }
     addLakeBatch(this.scene, lakeStone(), borderMat, border, false);
-    // Batu pijakan santai dari gerbang masuk melingkari depan kebun menuju dermaga danau pancing (Y = +0.03)
-    const stepMat = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.88, map: plasterTex });
+    // Jalur batu dari sisi kanan gerbang, terpisah dari tanah kebun.
+    const stepMat = new THREE.MeshStandardMaterial({ color: 0xe8cfaa, roughness: 0.88, map: plasterTex });
     const steppingStones: readonly [number, number][] = [
-      [0.5, 1.35],
-      [1.85, 1.35],
-      [3.15, 1.05],
-      [4.0, -0.05],
-      [4.3, -1.15],
-      [4.4, -2.15],
+      [1.92,4.5], [1.96,3.86], [2.08,3.22], [2.44,2.63], [3.02,2.13],
+      [3.63,1.73], [4.12,1.17], [4.29,.53], [4.3,-.11], [4.29,-.76], [4.25,-1.36],
     ];
     const steps: Placement[] = steppingStones.map(([x, z], i) => [
-      x, 0.01, z, 0.84 + 0.04 * (i % 3), 0.04, 0.66, Math.sin(i * 2) * 0.45,
+      x, 0.038, z, 1.02 + 0.04 * (i % 3), 0.044, 0.68, Math.sin(i * 2) * 0.45,
     ]);
     addLakeBatch(this.scene, lakeStone(), stepMat, steps, false);
   }
@@ -713,13 +709,13 @@ export class LeftLotZone {
       [-4.6, 4.75, 0, 1],
       [-11.2, 4.75, 0, 1],
       [-1.8, 0.9, 0, -1],
-      [4.2, -0.8, 1, 0],
+      [4.88, -0.86, 1, 0],
     ];
     const glowGeo = new THREE.CircleGeometry(2.6, 16);
     for (const [lx, lz, dx, dz] of streetLampSpots) {
-      if ((lx === 4.2 && lz === -0.8) || lx === -1.8 || lx === -11.2 || lx === -4.6) {
+      if ((lx === 4.88 && lz === -0.86) || lx === -1.8 || lx === -11.2 || lx === -4.6) {
         const lamp = buildLakeLantern(this.lampBulbMat);
-        lamp.name = lx === 4.2 ? 'lake_approach_lantern' : 'garden_path_lantern';
+        lamp.name = lx === 4.88 ? 'lake_approach_lantern' : 'garden_path_lantern';
         lamp.position.set(lx, 0, lz);
         this.scene.add(lamp);
         const glow = new THREE.Mesh(glowGeo, this.lampGlowDiscMat);

@@ -1,9 +1,10 @@
+import { gardenSoil } from './gardenSoil.ts';
 // Kebun alami: satu instanced mesh tanah + satu batch per jenis/tahap tanaman.
 import * as THREE from 'three';
 import type { AABB } from '../KosWorld';
 import type { GardenCropId, LeftLotGardenState } from '../../types';
 import { computeGoldHarvestChance, getGardenPlotInteractLabel, getPlotVisualStage } from '../../game/sideZone/gardenRules.ts';
-import { GARDEN_FIELD_CELLS, GARDEN_FIELD_MAX, gardenFieldSpec, emptyFieldPlot } from '../../game/sideZone/gardenField.ts';
+import { GARDEN_FIELD_CELLS, GARDEN_FIELD_MAX, gardenUpgradePosition, gardenFieldSpec, emptyFieldPlot } from '../../game/sideZone/gardenField.ts';
 import { buildGardenCropGeometry, type GardenCropVisualStage } from './gardenCropMeshes.ts';
 import { tagInteractable } from '../kosUtils.ts';
 import { disposeObject3D } from '../disposeObject.ts';
@@ -42,14 +43,8 @@ export class GardenPlotBuilder {
   private renderedKey = '';
   constructor() {
     this.group.name = 'left_lot_garden_plots';
-    const shape = new THREE.Shape([
-      new THREE.Vector2(-.65,-.69),new THREE.Vector2(-.52,-.76),new THREE.Vector2(.52,-.74),
-      new THREE.Vector2(.68,-.58),new THREE.Vector2(.64,.64),new THREE.Vector2(.45,.76),
-      new THREE.Vector2(-.53,.72),new THREE.Vector2(-.68,.48),
-    ]);
-    const geo = new THREE.ShapeGeometry(shape);
-    geo.rotateX(-Math.PI/2);
-    this.soil = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({roughness:.95}), GARDEN_FIELD_MAX);
+    const geo = gardenSoil();
+    this.soil = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({roughness:.95,vertexColors:true}), GARDEN_FIELD_MAX);
     this.soil.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.soil.receiveShadow = true;
     this.soil.frustumCulled = false;
@@ -72,6 +67,7 @@ export class GardenPlotBuilder {
     const key = tier.level + ':' + (garden?.plots.slice(0,tier.count).map(p=>`${p.crop??''},${p.growthDays},${+p.wateredToday},${+!!p.tilled},${p.careCount??0},${p.fertilizedCount??0}`).join(';') ?? '');
     if(key===this.renderedKey)return;
     this.renderedKey=key;
+    const marker = gardenUpgradePosition(tier.level);
     this.soil.count=0; this.gold.count=0; this.soilIndex.fill(-1);
     for (const mesh of this.batches.values()) mesh.count=0;
     for (let i=0;i<GARDEN_FIELD_MAX;i++) {
@@ -79,6 +75,8 @@ export class GardenPlotBuilder {
       const trigger=this.interactables[i];
       // Only the next upgrade marker is targetable; future plots remain untouched grass.
       trigger.visible=open||i===tier.count;
+      if (open) trigger.position.set(cell.x,.33,cell.z);
+      else if (trigger.visible) trigger.position.set(marker.x,.33,marker.z);
       this.byPlot[i]=null;
       const plot=garden?.plots[i]??emptyFieldPlot(open);
       const meta=trigger.userData.interactable as {label:string};

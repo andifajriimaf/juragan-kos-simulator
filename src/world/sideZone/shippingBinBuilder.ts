@@ -1,3 +1,4 @@
+import { Kit } from './gardenKit.ts';
 // Visual 3D ringan untuk Kotak Kirim (Shipping Bin ala Harvest Moon) di Lahan Kiri.
 // Berdiri di samping pintu masuk kebun, lengkap dengan tutup kotak yang membuka sedikit
 // + bungkusan panen/ikan saat terisi, papan tanda kayu "KOTAK KIRIM", nol z-fighting,
@@ -36,51 +37,31 @@ export class ShippingBinBuilder {
   constructor() {
     this.group.position.set(BIN_X, 0, BIN_Z);
 
-    const crateWoodMat = new THREE.MeshStandardMaterial({ color: 0xa46634, roughness: 0.86 });
-    const darkTrimMat = new THREE.MeshStandardMaterial({ color: 0x693d1d, roughness: 0.88 });
-    const ironBandMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.55, metalness: 0.45 });
-    const crateInsideMat = new THREE.MeshStandardMaterial({ color: 0x452813, roughness: 0.94 });
-
-    // Kaki kotak kayu di 4 sudut (Y = 0.00..0.10, jelas di atas rumput -0.04)
-    const footGeo = new THREE.BoxGeometry(0.14, 0.1, 0.14);
-    for (const fx of [-0.52, 0.52]) {
-      for (const fz of [-0.32, 0.32]) {
-        const foot = new THREE.Mesh(footGeo, darkTrimMat);
-        foot.position.set(fx, 0.05, fz);
-        foot.castShadow = true;
-        foot.receiveShadow = true;
-        this.group.add(foot);
+    const timber = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.86});
+    const darkTrimMat = new THREE.MeshStandardMaterial({color:0x744327, roughness:.88});
+    const crate = new Kit(this.group,timber);
+    const rim = 0x73442a, brass = 0xeab962, strap = 0x355953;
+    crate.box(0x502f22,0,.48,0,1.21,.76,.81);
+    for (const x of [-.59,.59]) {
+      for (const z of [-.4,.4]) {
+        crate.box(rim,x,.44,z,.104,.87,.104);
+        for (const y of [.22,.73]) crate.ball(brass,x,y,z*1.158,.025,.025,.015);
       }
     }
-
-    // Badan kotak pengiriman utama (Y = 0.10..0.86)
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.76, 0.84), crateWoodMat);
-    body.position.set(0, 0.48, 0);
-    body.castShadow = true;
-    body.receiveShadow = true;
-    this.group.add(body);
-
-    // Bagian dalam kotak gelap tipis di atas badan (Y = 0.87, terpisah dari body 0.86 -> nol z-fighting)
-    const innerTop = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.02, 0.72), crateInsideMat);
-    innerTop.position.set(0, 0.87, 0);
-    this.group.add(innerTop);
-
-    // Bingkai sudut vertikal & sabuk besi horizontal (menonjol 0.025m -> nol z-fighting)
-    const cornerGeo = new THREE.BoxGeometry(0.08, 0.78, 0.08);
-    for (const cx of [-0.6, 0.6]) {
-      for (const cz of [-0.4, 0.4]) {
-        const post = new THREE.Mesh(cornerGeo, darkTrimMat);
-        post.position.set(cx, 0.48, cz);
-        post.castShadow = true;
-        this.group.add(post);
-      }
+    for (let i=0;i<5;i++) {
+      crate.box([0xb7703a,0xcf8749,0xc47c40][i%3],0,.18+.15*i,0,1.245,.141,.846);
     }
-    const bandGeo = new THREE.BoxGeometry(1.29, 0.06, 0.89);
-    for (const by of [0.28, 0.68]) {
-      const band = new THREE.Mesh(bandGeo, ironBandMat);
-      band.position.set(0, by, 0);
-      this.group.add(band);
+    for (const y of [.22,.73]) crate.box(strap,0,y,0,1.29,.058,.912);
+    crate.box(0x48291c,0,.864,0,1.18,.018,.8);
+    // Brass inset and a sprout emblem on the front.
+    crate.box(rim,0,.48,.432,.43,.33,.03);
+    crate.box(0xffdf99,0,.48,.455,.38,.28,.02);
+    crate.box(0x376541,0,.447,.47,.021,.13,.018);
+    for (const side of [-1,1]) {
+      const leaf = new THREE.IcosahedronGeometry(1,0).scale(.088,.043,.021);
+      crate.add(leaf,side>0?0x588442:0x387049,side*.066,.523,.474,0,0,side*.53);
     }
+    crate.finish(true);
 
     // Bungkusan sayur & keranjang ikan yang mengintip saat kotak ada isinya
     const vegBundleMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.85 });
@@ -106,15 +87,15 @@ export class ShippingBinBuilder {
 
     // Tutup kotak berengsel di sisi belakang (z = -0.42, y = 0.88)
     this.lidPivot.position.set(0, 0.88, -0.42);
-    const lidBoard = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.09, 0.9), darkTrimMat);
-    lidBoard.position.set(0, 0.045, 0.42);
-    lidBoard.castShadow = true;
-    lidBoard.receiveShadow = true;
-    this.lidPivot.add(lidBoard);
-
-    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.05, 0.07), ironBandMat);
-    handle.position.set(0, 0.095, 0.81);
-    this.lidPivot.add(handle);
+    const lid = new Kit(this.lidPivot,timber);
+    lid.box(rim,0,.038,.42,1.32,.074,.9);
+    for (let i=0;i<6;i++) {
+      lid.box(i%2?0xd89553:0xbf743e,0,.09,.052+i*.147,1.29,.034,.139);
+    }
+    for (const x of [-.49,.49]) lid.box(strap,x,.113,.42,.064,.023,.885);
+    for (const x of [-.113,.113]) lid.box(brass,x,.13,.76,.035,.058,.045);
+    lid.box(brass,0,.166,.76,.26,.033,.052);
+    lid.finish(true);
     this.group.add(this.lidPivot);
 
     // Papan tanda kayu "KOTAK KIRIM" berdiri terpisah rapi di samping kotak (clearance +0.45 m dari tutup kotak)

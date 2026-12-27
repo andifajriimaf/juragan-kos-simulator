@@ -35,7 +35,7 @@ const REED_CLUSTERS: readonly (readonly [number, number, number])[] = [
   [13.4, 3.82, 1.02],
   [16.0, 3.78, 0.95],
   // Rumpun di air dangkal di luar tepi tanggul
-  [7.5, -8.3, 0.82],
+  [6.41, -8.3, 0.82],
 ];
 
 // Kandidat pad teratai; yang jatuh di dalam kaki tanggul disaring otomatis.
@@ -299,7 +299,8 @@ export class LakeNatureDecor {
   private buildLilyPads(): void {
     const validPads: (readonly [number, number, number])[] = [];
     for (let i = 0; i < LILY_PAD_SPOTS.length; i++) {
-      const spot = LILY_PAD_SPOTS[i];
+      const [px, pz, r] = LILY_PAD_SPOTS[i];
+      const spot = [px < 10 ? px + 5.25 : px + 3, pz, r] as const;
       if (shoreDistance(spot[0], spot[1]) < 0.45) continue;
       validPads.push(spot);
     }
@@ -405,8 +406,8 @@ export class LakeNatureDecor {
     boat.add(buildRowboat());
 
     // Pastikan perahu berada di air terbuka, tidak menabrak tanggul
-    let boatX = 7.35;
-    while (boatX < 9.6 && shoreDistance(boatX, -5.3) < 0.8) {
+    let boatX = 13.4;
+    while (boatX < 15.6 && shoreDistance(boatX, -5.3) < 0.8) {
       boatX += 0.3;
     }
     boat.position.set(boatX, bounds.waterY + 0.055, -5.3);

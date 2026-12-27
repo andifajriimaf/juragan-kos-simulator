@@ -27,7 +27,7 @@ import {
   unlockGardenPlot,
   waterGardenPlot,
 } from '../../game/sideZone/gardenRules.ts';
-import { GARDEN_FIELD_LEVELS, gardenFieldSpec } from '../../game/sideZone/gardenField.ts';
+import { GARDEN_FIELD_MAX, GARDEN_FIELD_LEVELS, gardenFieldSpec } from '../../game/sideZone/gardenField.ts';
 import { ensureLeftLotExpansion, MAIN_EXPANSION_PLOT_ID } from '../../game/sideZone/leftLotExpansionRules.ts';
 import { getBagStatus } from '../../game/sideZone/bagRules.ts';
 import { getEstimatedShippingUnitPrice } from '../../game/sideZone/shippingBinRules.ts';
@@ -307,7 +307,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, tab: Garden
       ${field.level<5?`<button class="garden-plot-tab" data-garden-tab="${field.count}">Perluas</button>`:''}
       <button class="garden-plot-tab garden-plot-tab-expansion" data-garden-tab="${GARDEN_EXPANSION_TAB}">${expansionTabIcon} Lahan seberang</button>
     </div>
-    <div style="font-size:12px;color:#496342;font-weight:700;">${field.name} · ${field.count}/48 petak</div>` : `
+    <div style="font-size:12px;color:#496342;font-weight:700;">${field.name} · ${field.count}/${GARDEN_FIELD_MAX} petak</div>` : `
     <div class="garden-plot-tabs" role="tablist" aria-label="Pilih bedeng kebun & lahan ekspansi">
       ${plotTabs
         .map(

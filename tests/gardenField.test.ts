@@ -5,16 +5,16 @@ import { enableGardenField, ensureLeftLotGarden, hoeGardenPlot, plantGardenCrop,
 import { GARDEN_FIELD_CELLS, GARDEN_FIELD_LEVELS, isGardenAreaCleared } from '../src/game/sideZone/gardenField.ts';
 import { canUnlockExpansionPlot } from '../src/game/sideZone/leftLotExpansionRules.ts';
 
-test('new garden grows 6 to 48 unique cells; all remain west of lake and inside stage cleanup',()=>{
+test('new garden grows 6 to 72 unique cells; all remain west of lake and inside stage cleanup',()=>{
   const st=createInitialState();
   const garden=enableGardenField(st);
   assert.equal(garden.plots.filter(p=>p.unlocked).length,6);
-  assert.equal(garden.plots.length,48);
-  assert.equal(new Set(GARDEN_FIELD_CELLS.map(c=>`${c.x},${c.z}`)).size,48);
+  assert.equal(garden.plots.length,72);
+  assert.equal(new Set(GARDEN_FIELD_CELLS.map(c=>`${c.x},${c.z}`)).size,72);
   for(const spec of GARDEN_FIELD_LEVELS){
     const cells=GARDEN_FIELD_CELLS.filter(c=>c.tier<=spec.level);
     assert.equal(cells.length,spec.count);
-    for(const c of cells) {assert.ok(c.x<.45);assert.ok(isGardenAreaCleared(c.x,c.z,spec.level));}
+    for(const c of cells) {assert.ok(c.x+.68<3.95);assert.ok(isGardenAreaCleared(c.x,c.z,spec.level));}
   }
   assert.equal(isGardenAreaCleared(4,-2,5),false);
   assert.equal(isGardenAreaCleared(-8,-14,1),false);
@@ -49,7 +49,7 @@ test('upgrades sequential, level or harvest milestone and cash required, no doub
  const st=createInitialState();st.money=5_000_000;const g=enableGardenField(st);
  assert.equal(upgradeGardenField(st,6).ok,false);
  g.totalHarvested=160;
- assert.equal(upgradeGardenField(st,12).ok,false);
+ assert.equal(upgradeGardenField(st,18).ok,false);
  let expected=st.money;
  for(const spec of GARDEN_FIELD_LEVELS.slice(1)){
    const oldCount=g.plots.filter(p=>p.unlocked).length;
@@ -57,5 +57,26 @@ test('upgrades sequential, level or harvest milestone and cash required, no doub
    assert.equal(st.money,expected);assert.equal(g.plots.filter(p=>p.unlocked).length,spec.count);
    assert.equal(upgradeGardenField(st,oldCount).ok,false);
  }
- assert.equal(upgradeGardenField(st,48).ok,false);
+ assert.equal(upgradeGardenField(st,72).ok,false);
+});
+
+test('48-slot saves keep crops in their old world positions after widening', () => {
+  const state = createInitialState();
+  const garden = enableGardenField(state);
+  garden.fieldLevel = 5;
+  garden.plots = Array.from({ length: 48 }, (_, i) => ({
+    unlocked: true, crop: 'tomat' as const, growthDays: i, wateredToday: true,
+  }));
+  const original = garden.plots.slice();
+  enableGardenField(state);
+  enableGardenField(state);
+  assert.equal(garden.plots.length, 72);
+  assert.equal(garden.plots.filter(p => p.crop).length, 48);
+  original.forEach((plot, i) => {
+    const row = i < 12 ? Math.floor(i / 3) % 2 : Math.floor(i / 6);
+    const col = i < 12 ? i % 3 + (i >= 6 ? 3 : 0) : i % 6;
+    const cell = GARDEN_FIELD_CELLS[garden.plots.indexOf(plot)];
+    assert.equal(cell.x, -9.65 + col * 1.48 + (col >= 3 ? .88 : 0));
+    assert.equal(cell.z, -.6 - row * 2.48);
+  });
 });

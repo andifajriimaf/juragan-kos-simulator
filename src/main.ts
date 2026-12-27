@@ -5088,13 +5088,7 @@ class JuraganKosGame {
       getWeather: () => this.state.weather ?? 'sunny',
       setFishingAnimState: (phase, rarityColorHex, reelTension, catchId) => {
         if (phase !== 'idle') {
-          const isSnow = (this.state.weather ?? 'sunny') === 'snow';
-          const targetX = isSnow ? 7.75 : 8.55;
-          const targetZ = isSnow ? -1.62 : -1.72;
-          this.controls.charFacingYaw = Math.atan2(
-            targetX - this.controls.playerPos.x,
-            targetZ - this.controls.playerPos.z
-          );
+          this.controls.charFacingYaw = Math.PI / 2;
         }
         this.world.setPlayerFishingPose(phase === 'idle' ? null : phase, reelTension ?? 0);
         this.leftLotZone?.setFishingAnimState(phase, rarityColorHex, reelTension, catchId);
