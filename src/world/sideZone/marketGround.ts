@@ -14,13 +14,18 @@ export const MARKET_NORTH_SIDEWALK_DEPTH = 4.1;
 export const MARKET_SOUTH_SIDEWALK_CENTER_Z = 16.3;
 export const MARKET_SOUTH_SIDEWALK_DEPTH = 3.6;
 
-/** Fasad ruko utara menempel tepi belakang trotoar; posisi X dan gang tetap. */
-export const MARKET_NORTH_SHOP_FACADE_Z =
-  MARKET_NORTH_SIDEWALK_CENTER_Z - MARKET_NORTH_SIDEWALK_DEPTH / 2;
-export const MARKET_NORTH_SHOP_CENTER_Z = MARKET_NORTH_SHOP_FACADE_Z - 1.85;
-export const MARKET_NORTH_SHOP_COLLIDER_FRONT_OFFSET = 2.95;
-export const MARKET_NORTH_SELLER_Z =
-  MARKET_NORTH_SHOP_CENTER_Z + MARKET_NORTH_SHOP_COLLIDER_FRONT_OFFSET + 0.55;
+/** Empat toko utara tetap pada posisi awal; hanya tiga toko seberang maju. */
+export const MARKET_NORTH_SHOP_CENTER_Z = 0.8;
+export const MARKET_SOUTH_SIDEWALK_BACK_Z =
+  MARKET_SOUTH_SIDEWALK_CENTER_Z + MARKET_SOUTH_SIDEWALK_DEPTH / 2;
+// Model V4 punya pajangan sampai 2,62 m di depan pusatnya. Sisakan 0,03 m
+// agar semua pajangan berhenti di belakang trotoar, bukan di jalur pejalan kaki.
+export const MARKET_SOUTH_SHOP_CENTER_Z = MARKET_SOUTH_SIDEWALK_BACK_Z + 2.65;
+export const MARKET_SOUTH_SHOP_COLLIDER_FRONT_Z = MARKET_SOUTH_SIDEWALK_BACK_Z - 0.1;
+export const MARKET_SOUTH_SHOP_COLLIDER_BACK_Z = MARKET_SOUTH_SHOP_CENTER_Z + 2.8;
+// Fallback procedural lebih dalam dari model V4; rapatkan ke footprint yang sama.
+export const MARKET_SOUTH_SHOP_FALLBACK_DEPTH_SCALE = 0.66;
+export const MARKET_SOUTH_SELLER_Z = 17.35;
 
 /** Vertices GLB V4 memakai koordinat dunia lama, bukan koordinat lokal ruko. */
 export function getMarketShopAssetOffsetZ(centerZ: number, facing: 1 | -1): number {

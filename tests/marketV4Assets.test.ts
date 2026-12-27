@@ -6,9 +6,9 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import * as THREE from 'three';
 import {
   getMarketGroundY, getMarketShopAssetOffsetZ,
-  MARKET_NORTH_SELLER_Z, MARKET_NORTH_SHOP_CENTER_Z, MARKET_NORTH_SHOP_COLLIDER_FRONT_OFFSET,
-  MARKET_NORTH_SHOP_FACADE_Z, MARKET_NORTH_SIDEWALK_CENTER_Z, MARKET_NORTH_SIDEWALK_DEPTH,
-  MARKET_SIDEWALK_TOP_Y,
+  MARKET_NORTH_SHOP_CENTER_Z, MARKET_SOUTH_SHOP_CENTER_Z,
+  MARKET_SOUTH_SHOP_COLLIDER_FRONT_Z, MARKET_SOUTH_SHOP_COLLIDER_BACK_Z,
+  MARKET_SOUTH_SIDEWALK_BACK_Z, MARKET_SOUTH_SELLER_Z, MARKET_SIDEWALK_TOP_Y,
 } from '../src/world/sideZone/marketGround.ts';
 
 const root = 'public/models/market-v4/';
@@ -17,7 +17,8 @@ const visitors = ['rina', 'dedi', 'yati', 'ahong'];
 const shops = [
   ['seed', -15.6, MARKET_NORTH_SHOP_CENTER_Z], ['fishing', -5.2, MARKET_NORTH_SHOP_CENTER_Z],
   ['furniture', 5.2, MARKET_NORTH_SHOP_CENTER_Z], ['electronics', 15.6, MARKET_NORTH_SHOP_CENTER_Z],
-  ['sanitation', -11.5, 21.4], ['decor_material', 0, 21.4], ['pet', 11.5, 21.4],
+  ['sanitation', -11.5, MARKET_SOUTH_SHOP_CENTER_Z], ['decor_material', 0, MARKET_SOUTH_SHOP_CENTER_Z],
+  ['pet', 11.5, MARKET_SOUTH_SHOP_CENTER_Z],
 ] as const;
 interface GlbView { buffer: number; byteOffset?: number; byteLength: number; extensions?: {
   EXT_meshopt_compression?: { buffer: number; byteOffset: number; byteLength: number; byteStride: number; count: number; mode: string; filter: string };
@@ -63,16 +64,19 @@ test('V4 shop GLB decodes in actual Three.js loader and aligns with existing map
     assert.ok(bounds.min.z >= z - 2.7 && bounds.max.z <= z + 2.7, id + ' collision footprint');
     assert.ok(bounds.max.y > 4.5 && bounds.max.y < 5.2, id + ' roof height');
     if (facing === 1) {
-      assert.ok(bounds.max.z >= MARKET_NORTH_SHOP_FACADE_Z, id + ' meets sidewalk');
-      assert.ok(bounds.max.z <= z + MARKET_NORTH_SHOP_COLLIDER_FRONT_OFFSET, id + ' solid shop');
-      assert.ok(MARKET_NORTH_SELLER_Z - 0.28 > z + MARKET_NORTH_SHOP_COLLIDER_FRONT_OFFSET);
-      assert.equal(getMarketGroundY(x, MARKET_NORTH_SELLER_Z), MARKET_SIDEWALK_TOP_Y);
-      assert.ok(MARKET_NORTH_SELLER_Z + 0.28 < 6.9 - 0.28, id + ' keeps walking lane clear');
+      assert.equal(offset, 0, id + ' north row unchanged');
     } else {
-      assert.equal(offset, 0, id + ' south row unchanged');
+      assert.ok(offset < 0, id + ' moves toward the sidewalk');
+      assert.ok(bounds.min.z >= MARKET_SOUTH_SIDEWALK_BACK_Z - 0.001, id + ' leaves sidewalk clear');
+      assert.ok(bounds.min.z < MARKET_SOUTH_SIDEWALK_BACK_Z + 0.15, id + ' reaches sidewalk');
+      assert.ok(bounds.min.z >= MARKET_SOUTH_SHOP_COLLIDER_FRONT_Z, id + ' front solid');
+      assert.ok(bounds.max.z <= MARKET_SOUTH_SHOP_COLLIDER_BACK_Z, id + ' back solid');
+      assert.ok(MARKET_SOUTH_SELLER_Z + 0.28 < MARKET_SOUTH_SHOP_COLLIDER_FRONT_Z);
+      assert.equal(getMarketGroundY(x, MARKET_SOUTH_SELLER_Z), MARKET_SIDEWALK_TOP_Y);
+      assert.ok(MARKET_SOUTH_SELLER_Z - 0.28 > 15.25 + 0.28, id + ' keeps walking lane clear');
     }
   }
-  assert.equal(MARKET_NORTH_SHOP_FACADE_Z, MARKET_NORTH_SIDEWALK_CENTER_Z - MARKET_NORTH_SIDEWALK_DEPTH / 2);
+  assert.equal(MARKET_SOUTH_SELLER_Z, 17.35, 'seller stays at original position');
   assert.ok(bytes.length < 1_200_000);
 });
 
