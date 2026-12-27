@@ -66,7 +66,11 @@ Butuh Node 22.18+ (Vite 8, TypeScript 5.9, dan `node --experimental-strip-types`
 ## PWA & update
 
 - `vercel.json` menonaktifkan deploy otomatis dari integrasi Git Vercel. Dengan begitu, push branch fitur dan pembaruan PR tidak membuat deployment preview. Pastikan branch fitur memuat konfigurasi dari `dev` terbaru. CI tetap berjalan untuk PR ke `dev`.
-- Publikasi ke Vercel lewat `.github/workflows/deploy-pages.yml`: push ke `dev` men-deploy otomatis ke `kos-kita-delta-dev.vercel.app`; `test` dan `main` di-deploy manual lewat Actions → **Run workflow** pada branch itu (`test` → `kos-kita-delta-test.vercel.app`, `main` → produksi `kos-kita-delta.vercel.app`); pull request hanya menjalankan build check. Badge di kanan atas layar menampilkan branch build-nya (`MAIN` / `DEV` / `TEST` + short sha), diambil dari `GITHUB_REF_NAME`/`VERCEL_GIT_COMMIT_REF` karena checkout CI selalu detached.
+- **Deploy Vercel manual.** Hanya jalankan saat pemilik meminta deploy secara eksplisit. Push dan merge ke `dev` menjalankan CI tanpa publikasi. Untuk menerbitkan, buka [GitHub Actions](https://github.com/andifajriimaf/juragan-kos-simulator/actions/workflows/deploy-pages.yml) → **Run workflow** → pilih branch tujuan → **Run workflow**. Periksa langkah **Deploy dist to Vercel (manual)**.
+  - `dev` → https://kos-kita-delta-dev.vercel.app
+  - `test` → https://kos-kita-delta-test.vercel.app
+  - `main` → https://kos-kita-delta.vercel.app (produksi)
+- Badge kanan atas menampilkan branch dan SHA pendek berdasarkan `GITHUB_REF_NAME` atau `VERCEL_GIT_COMMIT_REF`.
 - Di HP: buka situs → Bagikan (iOS) / menu (Android) → "Tambahkan ke Layar Utama".
 - Service worker menyimpan aset untuk offline. Saat ada versi baru, muncul tombol **"Versi baru tersedia"** — tap untuk memuat ulang.
 - Cache di `public/sw.js` dipisah otomatis saat build menjadi `APP_CACHE` (bundle JS/CSS per versi), `MODELS_CACHE` (model 3D `.glb` persisten) dan `STATIC_CACHE` (tekstur & potret) supaya update kode tidak mengunduh ulang aset 3D.
@@ -87,7 +91,7 @@ Dua lapis, tanpa dependency test pihak ketiga:
 - **Self-test di browser** — buka `https://<alamat-game>/?selftest=1` untuk cek cerita, misi, ending, alumni, tier rating, dan angka ekonomi pada build yang sedang jalan. Hasil muncul di toast, modal, dan `console.table`.
 - **Reproduksi bug** — tambahkan `?seed=123` (mis. `?seed=123&selftest=1`) untuk mengulang urutan acak yang sama persis; tanpa `seed`, permainan tetap acak seperti biasa.
 
-CI (`.github/workflows/deploy-pages.yml`) menjalankan `npm ci` → `npm test` → `npm run build` → smoke E2E; hanya `dev` yang men-deploy otomatis (preview beralias), `test`/`main` menunggu deploy manual.
+CI (`.github/workflows/ci.yml`) menjalankan build, tes, dan smoke E2E untuk PR ke `dev` serta push ke `dev`, `test`, dan `main`. Workflow `deploy-pages.yml` juga memeriksa PR ke `main` tanpa deploy.
 
 ## Struktur
 
