@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import type { AABB } from '../KosWorld';
 import { PIER_WEST, PIER_EAST, PIER_NORTH, PIER_SOUTH } from '../../game/sideZone/pierLayout.ts';
-import { LAKE_MAX_X, LAKE_MAX_Z, LAKE_MIN_Z } from './lakeShoreLayout.ts';
+import { LAKE_MAX_Z, LAKE_MIN_Z } from './lakeShoreLayout.ts';
+import { LAKE_BENCHES, LAKE_BENCH_SEAT_TOP, LAKE_BOARDWALK_SPANS } from '../../game/sideZone/lakeBenchLayout.ts';
+import { tagInteractable } from '../kosUtils.ts';
 import { Kit } from './gardenKit.ts';
-import { buildLakeLantern } from './lakeCozyDock.ts';
+import { buildLakeLantern, lakeDeckBoard } from './lakeCozyDock.ts';
 
 // One shared plank batch, plus one merged trim mesh for the entire deck.
 export class LakeBoardwalk {
@@ -11,6 +13,7 @@ export class LakeBoardwalk {
   readonly north: AABB = {minX: PIER_WEST, maxX: PIER_EAST, minZ: LAKE_MIN_Z, maxZ: PIER_NORTH, floor: 1};
   readonly south: AABB = {minX: PIER_WEST, maxX: PIER_EAST, minZ: PIER_SOUTH, maxZ: LAKE_MAX_Z + .15, floor: 1};
   readonly furniture: AABB[] = [];
+  readonly interactables: THREE.Object3D[] = [];
   private readonly deck: THREE.InstancedMesh;
 
   constructor(wood: THREE.Material, bulb: THREE.MeshStandardMaterial) {
@@ -18,6 +21,8 @@ export class LakeBoardwalk {
     const trim = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.9});
     const lamp = buildLakeLantern(bulb);
     const boards: THREE.Matrix4[] = [];
+    const hitGeo = new THREE.BoxGeometry(.46,.77,1.27);
+    const hitMat = new THREE.MeshBasicMaterial({visible:false});
     const width = PIER_EAST - PIER_WEST;
     const center = (PIER_WEST + PIER_EAST) / 2;
     const kit = new Kit(this.group, trim);
@@ -25,7 +30,7 @@ export class LakeBoardwalk {
       const length = to - from, mid = (to+from)/2;
       const count = Math.ceil(length/.33), step = length/count;
       for (let i=0;i<count;i++) {
-        boards.push(new THREE.Matrix4().makeScale(1,1,step-.014)
+        boards.push(new THREE.Matrix4().makeScale(1,1,(step-.014)/.33)
           .setPosition(center,.28,from+(i+.5)*step));
       }
       for (const x of [PIER_WEST+.1, PIER_EAST-.1]) {
@@ -41,8 +46,14 @@ export class LakeBoardwalk {
       if (entrance) return;
       // Shore side only. Keep the entire lake-facing edge open for casting.
       const x=PIER_WEST+.12;
-      for (const z of [from+.09,to-.09]) kit.box(0x845033,x,.59,z,.12,.59,.12);
-      kit.box(0xd59c58,x,.85,mid,.10,.09,length);
+      const railingPosts = Math.ceil(length / 1.6);
+      for (let i=0;i<=railingPosts;i++) {
+        const z=from+.09+(length-.18)*i/railingPosts;
+        kit.box(0x845033,x,.59,z,.12,.59,.12);
+        kit.box(0xc39661,x,.90,z,.15,.06,.15);
+      }
+      kit.add(lakeDeckBoard(.10,.09,length),0xb9824d,x,.85,mid);
+      kit.box(0x91613e,x,.53,mid,.065,.065,length);
       if (length<2) return;
       this.furniture.push(
         {minX:PIER_WEST,maxX:x+.42,minZ:mid-.64,maxZ:mid+.64,floor:1},
@@ -51,24 +62,33 @@ export class LakeBoardwalk {
       const light = lamp.clone();
       light.position.set(x,.315,from+.44);
       this.group.add(light);
+      const bench = LAKE_BENCHES.find(b => b.z === mid);
+      if (!bench) return;
+      const seatY = LAKE_BENCH_SEAT_TOP - .035;
       for (const dz of [-.45,.45]) {
-        kit.box(0x65432c,x+.22,.49,mid+dz,.34,.35,.09);
+        kit.box(0x795333,x+.30,.54,mid+dz,.34,.43,.10);
+        kit.box(0x795333,x+.02,.78,mid+dz,.08,.89,.09,0,0,-.10);
       }
-      for (const dx of [.11,.32]) kit.box(0xd29453,x+dx,.68,mid,.19,.06,1.27);
-      kit.box(0xb47640,x,.99,mid,.08,.18,1.27);
+      for (const dx of [.075,.22,.365]) {
+        kit.add(lakeDeckBoard(.135,.07,1.27),0xc5925f,x+dx,seatY,mid);
+      }
+      for (const y of [.94,1.105]) {
+        kit.add(lakeDeckBoard(.075,.125,1.27),0xbb8451,x-.015,y,mid,0,0,-.10);
+      }
+      // A short invisible raycast proxy; rendered furniture stays in the single trim batch.
+      const hit = new THREE.Mesh(hitGeo, hitMat);
+      hit.position.set(bench.x,.72,bench.z);
+      tagInteractable(hit,{id:bench.id,kind:'lake_bench',label:'Duduk di dermaga'});
+      this.group.add(hit);
+      this.interactables.push(hit);
     };
     // Leave the landing clear, then repeat seats and lamps along the shore.
-    span(-3.14,-1.26,true);
-    span(-1.26,PIER_SOUTH);
-    span(-4.4,-3.14);
-    span(-9.4,-4.4);
-    span(-14.4,-9.4);
-    span(PIER_NORTH,-14.4);
+    for (const [from,to,entrance] of LAKE_BOARDWALK_SPANS) span(from,to,entrance);
     kit.finish();
-    this.deck = new THREE.InstancedMesh(new THREE.BoxGeometry(width,.07,1),wood,boards.length);
+    this.deck = new THREE.InstancedMesh(lakeDeckBoard(width,.07,.33),wood,boards.length);
     boards.forEach((matrix,i) => {
       this.deck.setMatrixAt(i,matrix);
-      this.deck.setColorAt(i,new THREE.Color([0xfff6e7,0xe7d3b6,0xf3e4ca][i%3]));
+      this.deck.setColorAt(i,new THREE.Color([0xfff6e7,0xe7d3b6,0xf3e4ca,0xe9cba7,0xffe5c9][(i*7+Math.floor(i/3))%5]));
     });
     this.deck.receiveShadow=true;
     this.deck.computeBoundingSphere();

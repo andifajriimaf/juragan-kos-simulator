@@ -3482,6 +3482,7 @@ class JuraganKosGame {
       isSitting: () => this.controls.isSitting,
       standUp: () => this.controls.standUp(),
       sitAt: (x, y, z, rot) => this.controls.sitAt(x, y, z, rot),
+      sitDownAt: (x, y, z, rot) => this.controls.sitDownAt(x, y, z, rot),
       teleportTo: (x, y, z, rot) => this.controls.teleportTo(x, y, z, rot),
       setPlayerSitting: (sitting) => this.world.setPlayerSitting(sitting),
       getOccupiedBenchSeats: () => this.world.getOccupiedBenchSeats(),
@@ -3584,6 +3585,7 @@ class JuraganKosGame {
   }
 
   private performInteraction(target: InteractableInfo) {
+    if (target.kind === 'lake_bench' && this.activeZone !== 'left_lot') return;
     dispatchWorldInteraction(
       {
         roomDoorHost: () => this.roomDoorHost(),
@@ -6412,6 +6414,7 @@ class JuraganKosGame {
         get started() { return self.started; },
         get modalOpen() { return self.modalOpen || (self._sleepCutscene?.isActive() ?? false); },
         get pakRtIntroLocked() { return self.pakRtIntroLocked; },
+        get isSitting() { return self.controls.isSitting; },
         camera: this.camera,
         raycaster: this.raycaster,
         get cameraMode() { return self.controls.cameraMode; },

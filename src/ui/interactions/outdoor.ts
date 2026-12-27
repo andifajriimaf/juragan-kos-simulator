@@ -18,6 +18,8 @@ export interface OutdoorHost {
   standUp(): void;
   /** Dudukkan pemain di kursi (x, y, z, rotasi). */
   sitAt(x: number, y: number, z: number, rot: number): void;
+  /** Smooth transition for lake seating. */
+  sitDownAt(x: number, y: number, z: number, rot: number): void;
   teleportTo(x: number, y: number, z: number, rot: number): void;
   setPlayerSitting(sitting: boolean): void;
   /** Kursi yang sedang dipakai / dipesan anak kos. */
