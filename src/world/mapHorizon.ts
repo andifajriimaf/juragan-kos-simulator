@@ -67,7 +67,29 @@ export function buildMapHorizon(scene: THREE.Scene, zone: keyof typeof HORIZONS)
     land.push(tint(new THREE.BoxGeometry(w, h, d).rotateX(tilt).translate(x, y, z + dz), color));
   }
   function hill(x: number, cz: number, w: number, h: number, d: number, color: number) {
-    land.push(tint(new THREE.SphereGeometry(1, market && w <= 10 ? 20 : 12, market && w <= 10 ? 8 : 5).scale(w, h, d).translate(x, -0.7, cz), color));
+    if (market) {
+      // Only the upper hemisphere can be seen. Shade the ridge without another material.
+      const near = w <= 10;
+      const dome = tint(new THREE.SphereGeometry(1, near ? 24 : 16, near ? 6 : 4,
+        0, Math.PI*2, 0, Math.PI/2), color);
+      const { position, color: rgb } = dome.attributes;
+      for (let i = 0; i < position.count; i++) {
+        const t = position.getY(i);
+        rgb.setXYZ(i, rgb.getX(i)*(0.58+0.8*t), rgb.getY(i)*(0.76+0.55*t), rgb.getZ(i)*(1.1-0.18*t));
+      }
+      land.push(dome.scale(w, h, d).translate(x, -0.7, cz));
+      if (w === 10) {
+        for (let i = 0; i < 13; i++) {
+          const angle = -1.12+i*0.18;
+          const radius = 0.68+0.08*Math.sin(2*i);
+          const y = h*Math.sqrt(1-radius*radius)-0.96;
+          foliage(land, x-Math.sign(x)*w*radius*Math.cos(angle), y, cz+d*radius*Math.sin(angle),
+            1.38, 0.92+0.28*Math.cos(i*2.3), 1.26, [0x6da35d, 0x54875b, 0x85af60][i%3]);
+        }
+      }
+      return;
+    }
+    land.push(tint(new THREE.SphereGeometry(1, 12, 5).scale(w, h, d).translate(x, -0.7, cz), color));
   }
 
   for (const side of [-1, 1]) {
