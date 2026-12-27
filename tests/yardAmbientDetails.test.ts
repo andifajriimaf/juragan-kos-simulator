@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { buildGateTrim, buildMailbox, buildTeakBench, buildTropicalPot, YardPalette } from "../src/world/tropicalYard.ts";
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
@@ -41,21 +42,10 @@ function withMockCanvas<T>(fn: () => T): T {
 test('6.1.7: kotak surat & pot hias ditambahkan di halaman, pot punya collider solid', () => {
   withMockCanvas(() => {
     const scene = new THREE.Scene();
-    const boxes: { x: number; y: number; z: number; castShadow: boolean }[] = [];
     const colliders: YardAmbientCollider[] = [];
     const host: YardAmbientHost = {
       scene,
       colliders,
-      mat: (color, roughness) => new THREE.MeshStandardMaterial({ color, roughness }),
-      addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) => {
-        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
-        mesh.position.set(x, y, z);
-        mesh.castShadow = Boolean(castShadow);
-        mesh.receiveShadow = Boolean(receiveShadow);
-        (parent ?? scene).add(mesh);
-        boxes.push({ x, y, z, castShadow: Boolean(castShadow) });
-        return mesh;
-      },
     };
 
     buildYardAmbientDetails(host);
@@ -65,9 +55,8 @@ test('6.1.7: kotak surat & pot hias ditambahkan di halaman, pot punya collider s
     assert.equal(mailbox.position.x, YARD_MAILBOX_POS.x);
     assert.equal(mailbox.position.y, YARD_MAILBOX_POS.y);
     assert.equal(mailbox.position.z, YARD_MAILBOX_POS.z);
-    assert.equal(mailbox.children.length, 5, 'badan + slot + label + tiang & bendera');
-    assert.equal(boxes.length, 3, 'hanya bagian kotak surat yang memakai addBox');
-    for (const b of boxes) assert.equal(b.castShadow, false, 'dekorasi kecil tidak membebani shadow pass');
+    assert.equal(mailbox.children.length, 1);
+    assert.equal(mailbox.children[0].castShadow, false);
 
     const pots = scene.children.filter((c) => c.name === 'yard_plant_pot');
     assert.equal(pots.length, YARD_PLANT_SPOTS.length);
@@ -79,8 +68,10 @@ test('6.1.7: kotak surat & pot hias ditambahkan di halaman, pot punya collider s
       assert.equal(potGroup.position.z, spot.z);
       assert.equal(potGroup.position.y, 0.02);
       assert.equal(potGroup.scale.x, spot.scale);
-      // pot + bibir + tanah + 3 daun + 1 decal bayangan kontak
-      assert.equal(potGroup.children.length, 7);
+      assert.equal(potGroup.children.length, 2);
+      const plant = potGroup.children[0] as THREE.Mesh;
+      assert.equal(plant.geometry, (pots[0].children[0] as THREE.Mesh).geometry);
+      assert.ok(plant.geometry.index!.count / 3 <= 128);
       const shadow = potGroup.getObjectByName('__propContactShadow');
       assert.ok(shadow, 'pot punya bayangan kontak lembut');
     }
@@ -114,5 +105,30 @@ test('6.1.7: kotak surat & pot hias ditambahkan di halaman, pot punya collider s
 test('6.1.7: detail dekorasi lingkungan dipanggil dari yardPropsBuilder', () => {
   const src = readFileSync(resolve('src/world/yardPropsBuilder.ts'), 'utf8');
   assert.ok(src.includes("import { buildYardAmbientDetails } from './yardAmbientDetails'"));
-  assert.ok(src.includes('buildYardAmbientDetails(host)'));
+  assert.ok(src.includes('buildYardAmbientDetails(host, palette)'));
+});
+
+
+test('cat halaman bisa berganti dua arah tanpa mengganti geometri atau menambah lampu', () => {
+  const palette = new YardPalette();
+  const scene = new THREE.Scene();
+  buildGateTrim(scene, palette);
+  const meshes = [buildTeakBench(palette), buildTropicalPot(palette), buildMailbox(palette), scene.children[0] as THREE.Mesh];
+  assert.equal(scene.children.length, 2);
+  assert.ok(scene.children[1] instanceof THREE.InstancedMesh);
+  palette.sync(false);
+  const dim = palette.glow.emissiveIntensity;
+  const colors = meshes.map(mesh => mesh.geometry.getAttribute('color') as THREE.BufferAttribute);
+  const old = colors.map(c => c.array.slice());
+  palette.sync(true);
+  assert.ok(palette.glow.emissiveIntensity > dim);
+  const versions = colors.map(c => c.version);
+  palette.sync(true);
+  for (const [i, c] of colors.entries()) {
+    assert.equal(meshes[i].geometry.getAttribute('color'), c);
+    assert.equal(c.version, versions[i]);
+    assert.notDeepEqual(c.array, old[i]);
+  }
+  palette.sync(false);
+  colors.forEach((c, i) => assert.deepEqual(c.array, old[i]));
 });
