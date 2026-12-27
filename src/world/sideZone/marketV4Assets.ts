@@ -1,3 +1,4 @@
+import { setMarketRigBounds } from './marketRigBounds.ts';
 // Approved cozy V4 assets are scoped to the market. Keep the original scene's
 // gameplay, collisions, hours, traffic and weather; only replace shop visuals.
 import * as THREE from 'three';
@@ -64,7 +65,8 @@ export async function loadMarketV4Npc(asset: string, height: number): Promise<Ma
   try {
     if (!gltf.animations.some((clip) => clip.name.toLowerCase() === 'idle') ||
         !gltf.animations.some((clip) => clip.name.toLowerCase() === 'walk')) throw new Error('Market NPC missing animation');
-    const rig = createRiggedGlbNpc({ scene: gltf.scene, clips: gltf.animations }, height);
+    const rig = createRiggedGlbNpc({ scene: gltf.scene, clips: gltf.animations }, height, undefined, true);
+    setMarketRigBounds(rig.group, height);
     attachContactShadow(rig.group, 0.42, 0.42, 0.022);
     let released = false;
     return { rig, release() {

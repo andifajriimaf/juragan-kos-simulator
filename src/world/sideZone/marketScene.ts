@@ -1,3 +1,4 @@
+import { batchRigidChildren } from '../rigidBatches.ts';
 import { marketMarkings, patioTiles, curbStone, snowSprite } from './marketPolish.ts';
 import { addRipples, plantTreeBeds, rainStreak } from './marketFinish.ts';
 import { dressMarketGate } from './marketGateDecor.ts';
@@ -1045,6 +1046,7 @@ export class MarketZone {
       );
     }
     dressMarketGate(westGate, westPostZs, this.lampBulbMat);
+    batchRigidChildren(westGate);
     this.scene.add(westGate);
 
     // Empat tiang gapura barat solid supaya pemain tidak bisa menembusnya.
@@ -1111,11 +1113,17 @@ export class MarketZone {
     );
 
     // Tepian batu, semak, pagar bambu, & semak belakang: builder yang sama dengan gang samping kos.
+    const alley = new THREE.Group();
     const decorHost: GangAlleyDressingHost = {
-      scene: this.scene,
+      scene: alley,
       mat: (color, roughness = 0.78, map) => new THREE.MeshStandardMaterial({ color, roughness, map: map ?? null }),
     };
     buildGangAlleyDressing(decorHost, MARKET_ALLEY_DRESSING);
+    for (const child of alley.children) {
+      if (child instanceof THREE.Group) batchRigidChildren(child);
+    }
+    batchRigidChildren(alley);
+    this.scene.add(alley);
 
     // Dua tiang lentera kampung di sisi kiri gang (posisi & bahan sama dengan gang samping kos).
     const lampPostMat = new THREE.MeshStandardMaterial({
@@ -1158,6 +1166,7 @@ export class MarketZone {
       signGlow: 0.52,
     });
     dressMarketGate(gardenGate, [-1.32, 1.32]);
+    batchRigidChildren(gardenGate);
     // Dua tiang gapura gang solid.
     this.colliders.push({ minX: cx - 1.46, maxX: cx - 1.18, minZ: -5.64, maxZ: -5.36, floor: 1 });
     this.colliders.push({ minX: cx + 1.18, maxX: cx + 1.46, minZ: -5.64, maxZ: -5.36, floor: 1 });
