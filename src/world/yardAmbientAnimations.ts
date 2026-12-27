@@ -56,6 +56,10 @@ export function stepFountainAnimation(
     return;
   }
 
+  // The three small koi share one orbit and the fountain's visibility/distance gate.
+  const school = host.tamanMewahGroup.getObjectByName('garden-koi-orbit');
+  if (school) school.rotation.y = -elapsed * 0.36;
+
   const half = Math.floor(host.fountainDrops.length / 2);
   for (let i = 0; i < host.fountainDrops.length; i++) {
     const drop = host.fountainDrops[i];
