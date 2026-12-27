@@ -17,7 +17,7 @@ export function performGardenFieldAction(host:LeftLotGardenModalHost,index:numbe
   }else if(stage==='ready'){
     const result=harvestGardenPlot(state,index,'bag');
     if(!result.ok){host.toast(result.reason??'Gagal panen.','warn');openLeftLotGardenModal(host,index);return}
-    sfx.playHarvestPop();host.syncGardenVisuals();host.playGardenAnim?.('harvest',index,0x4ade80);
+    sfx.playHarvestPop();host.syncGardenVisuals();host.playGardenAnim?.('harvest',index,0x4ade80,result.crop?.id);
     host.toast(`🧺 ${result.crop?.name??'Sayur'} masuk tas${result.isGold?' · ★ Emas':''}!`);
   }else{
     const result=waterGardenPlot(state,index);

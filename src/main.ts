@@ -5020,12 +5020,12 @@ class JuraganKosGame {
       syncGardenVisuals: () => this.leftLotZone?.syncGarden(this.state.leftLotGarden),
       syncShippingBinVisuals: () => this.leftLotZone?.syncShippingBin(this.state.leftLotShippingBin),
       syncExpansionVisuals: () => this.leftLotZone?.syncExpansion(this.state.leftLotExpansion),
-      playGardenAnim: (kind, plotIndex, colorHex) => {
+      playGardenAnim: (kind, plotIndex, colorHex, crop) => {
         const yaw = this.leftLotZone?.playGardenActionAnim(
           kind,
           plotIndex,
           colorHex,
-          this.world.playerRoot
+          this.world.playerRoot, crop
         );
         if (yaw !== null && yaw !== undefined) {
           this.controls.charFacingYaw = yaw;
