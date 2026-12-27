@@ -1,36 +1,11 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { ColoredParts as Parts } from './coloredParts.ts';
 
 const honey = 0xd99552;
 const oak = 0xb66d39;
 const ivory = 0xfff1d4;
 const mint = 0xa8cba3;
 const sage = 0x719c82;
-
-// Bake the palette into the vertices once. All rooms share the same buffers.
-class Parts {
-  private pieces: THREE.BufferGeometry[] = [];
-
-  add(shape: THREE.BufferGeometry, color: number, x: number, y: number, z: number) {
-    const tint = new THREE.Color(color);
-    const colors = new THREE.BufferAttribute(new Float32Array(shape.getAttribute('position').count * 3), 3);
-    for (let i = 0; i < colors.count; i++) colors.setXYZ(i, tint.r, tint.g, tint.b);
-    shape.setAttribute('color', colors);
-    shape.translate(x, y, z);
-    this.pieces.push(shape);
-  }
-
-  box(color: number, w: number, h: number, d: number, x: number, y: number, z: number) {
-    this.add(new THREE.BoxGeometry(w, h, d), color, x, y, z);
-  }
-
-  finish() {
-    const result = mergeGeometries(this.pieces);
-    for (const piece of this.pieces) piece.dispose();
-    if (!result) throw new Error('Incompatible tenant geometry');
-    return result;
-  }
-}
 
 function frame(premium: boolean) {
   const p = new Parts();

@@ -1,3 +1,4 @@
+import { CozyRoomFront } from './cozyRoomFront';
 import { CozyTenantKit } from './cozyTenantKit';
 import { DEWI_SPAWN_Z, southZ } from '../game/core/streetLayout.ts';
 import * as THREE from 'three';
@@ -664,7 +665,8 @@ export class KosWorld {
   private get isRaining(): boolean {
     return this.weatherSky.isRaining;
   }
-  private cozyWindowMats: THREE.MeshPhysicalMaterial[] = [];
+  private readonly roomFrontKit = new CozyRoomFront();
+  private cozyWindowMats: THREE.MeshStandardMaterial[] = [];
   private porchBulbMats: THREE.MeshStandardMaterial[] = [];
   private rightFenceMesh!: THREE.Mesh;
   private gateSignMesh!: THREE.Mesh;
@@ -2041,10 +2043,10 @@ export class KosWorld {
 
     this.buildRoomVipExtras(cx, baseY, divZ, backZ, isVipB, parent, floor, addColliders);
 
-    const { frontWallGroup, doorPivot, doorSandals, ceilingLight, bulbMesh, bulbMat, bathLight, bathBulbMat, darknessBox, leakPuddle, leakDropsGroup, leakDrops, brokenAlertSprite, statusIndicator } = this.buildRoomFront(cx, idx, roomNum, wallCream, darkWoodMat, woodMat, parent, baseY, isVipB, bathCenterZ, addColliders, floor, block);
+    const { frontWallGroup, doorPivot, doorSandals, ceilingLight, bulbMesh, bulbMat, bathLight, bathBulbMat, darknessBox, leakPuddle, leakDropsGroup, leakDrops, brokenAlertSprite, statusIndicator } = this.buildRoomFront(cx, idx, roomNum, wallCream, parent, baseY, isVipB, bathCenterZ, addColliders, floor, block);
 
     const { furnitureMeshes, slotMeshes, fanBlades } = this.buildRoomFurniture(cx, idx, baseY, divZ, bedExt, isVipB, parent, darkWoodMat, woodMat, backZ, addColliders, floor, block);
-    this.buildRoomDecor(cx, idx, baseY, divZ, parent, darkWoodMat, furnitureMeshes, slotMeshes, frontWallGroup);
+    this.buildRoomDecor(cx, idx, baseY, divZ, parent, darkWoodMat, furnitureMeshes, slotMeshes);
 
     const rv: RoomVisuals = {
       roomId: roomNum,
@@ -2108,6 +2110,7 @@ export class KosWorld {
       interactables: this.interactables,
       cozyWindowMats: this.cozyWindowMats,
       tenantKit: this.tenantKit,
+      roomFrontKit: this.roomFrontKit,
       sunShaftMats: this.sunShaftMats,
       mat: (color, roughness, map, mutable?: boolean) => this.mat(color, roughness, map, mutable),
       sheetMat: (roomIndex, role, roughness) => this.bedSheetMaterial(roomIndex, role, roughness),
@@ -2118,16 +2121,16 @@ export class KosWorld {
     };
   }
 
-  private buildRoomFront(cx: number, idx: number, roomNum: number, wallCream: THREE.Material, darkWoodMat: THREE.Material, woodMat: THREE.Material, parent: THREE.Object3D, baseY: number, isVipB: boolean, bathCenterZ: number, addColliders: boolean, floor: 1 | 2, block: 'A' | 'B') {
-    return buildRoomFrontGroup(this.getRoomInteriorHost(), cx, idx, roomNum, wallCream, darkWoodMat, woodMat, parent, baseY, isVipB, bathCenterZ, addColliders, floor, block);
+  private buildRoomFront(cx: number, idx: number, roomNum: number, wallCream: THREE.Material, parent: THREE.Object3D, baseY: number, isVipB: boolean, bathCenterZ: number, addColliders: boolean, floor: 1 | 2, block: 'A' | 'B') {
+    return buildRoomFrontGroup(this.getRoomInteriorHost(), cx, idx, roomNum, wallCream, parent, baseY, isVipB, bathCenterZ, addColliders, floor, block);
   }
 
   private buildRoomFurniture(cx: number, idx: number, baseY: number, divZ: number, bedExt: number, isVipB: boolean, parent: THREE.Object3D, darkWoodMat: THREE.Material, woodMat: THREE.Material, backZ: number, addColliders: boolean, floor: 1 | 2, block: 'A' | 'B') {
     return buildRoomFurnitureGroup(this.getRoomInteriorHost(), cx, idx, baseY, divZ, bedExt, isVipB, parent, darkWoodMat, woodMat, backZ, addColliders, floor, block);
   }
 
-  private buildRoomDecor(cx: number, idx: number, baseY: number, divZ: number, parent: THREE.Object3D, darkWoodMat: THREE.Material, furnitureMeshes: Record<FurnitureType, THREE.Group>, slotMeshes: Record<FurnitureType, THREE.Mesh>, frontWallGroup: THREE.Group) {
-    buildRoomDecorGroup(this.getRoomInteriorHost(), cx, idx, baseY, divZ, parent, darkWoodMat, furnitureMeshes, slotMeshes, frontWallGroup);
+  private buildRoomDecor(cx: number, idx: number, baseY: number, divZ: number, parent: THREE.Object3D, darkWoodMat: THREE.Material, furnitureMeshes: Record<FurnitureType, THREE.Group>, slotMeshes: Record<FurnitureType, THREE.Mesh>) {
+    buildRoomDecorGroup(this.getRoomInteriorHost(), cx, idx, baseY, divZ, parent, darkWoodMat, furnitureMeshes, slotMeshes);
   }
 
   /** Upgrade murah awal (rak sepatu, keset, dispenser, jemuran) — isinya di `./cheapUpgradesBuilder.ts`. */

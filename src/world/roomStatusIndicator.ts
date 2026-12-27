@@ -148,8 +148,8 @@ export function buildRoomStatusIndicator(
   const x = cx + ROOM_STATUS_LAMP_X_OFFSET;
   const y = baseY + ROOM_STATUS_LAMP_Y_OFFSET;
   // Rumah lampu kotak gelap supaya lampu tidak terlihat mengambang di dinding.
-  host.addBox(0.24, 0.24, 0.05, x, y, ROOM_STATUS_LAMP_Z, host.mat(0x1e293b, 0.46), parent, false, false);
-  host.addBox(0.15, 0.15, 0.03, x, y, ROOM_STATUS_LAMP_Z + 0.03, host.mat(0x0f172a, 0.38), parent, false, false);
+  host.addBox(0.24, 0.24, 0.05, x, y, ROOM_STATUS_LAMP_Z, host.mat(0x8c5230, 0.76), parent, false, false);
+  host.addBox(0.15, 0.15, 0.03, x, y, ROOM_STATUS_LAMP_Z + 0.03, host.mat(0x54311e, 0.66), parent, false, false);
 
   const lampMat = new THREE.MeshStandardMaterial({
     color: ROOM_STATUS_KOSONG.colorHex,
@@ -158,7 +158,7 @@ export function buildRoomStatusIndicator(
     roughness: 0.3,
     metalness: 0.25,
   });
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.072, 12, 10), lampMat);
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.072, 7, 5), lampMat);
   lamp.position.set(x, y, ROOM_STATUS_LAMP_Z + 0.055);
   lamp.castShadow = false;
   lamp.receiveShadow = false;

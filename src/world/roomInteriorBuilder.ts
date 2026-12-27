@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { FurnitureType } from '../types';
 import type { AABB } from './KosWorld';
 import { makeBadgeSprite, makeCanvasTexture, tagInteractable } from './kosUtils';
-import { makeWoodTexture } from './stylized';
+import type { CozyRoomFront } from './cozyRoomFront';
 import { getPropTexture } from './propTextures';
 import type { SheetRole } from './bedSheetTextures';
 import { createRoomLeakDrops } from './roomDamageFx';
@@ -20,7 +20,8 @@ export interface RoomInteriorHost {
   readonly colliders: AABB[];
   readonly interactables: THREE.Object3D[];
   readonly tenantKit: CozyTenantKit;
-  readonly cozyWindowMats: THREE.MeshPhysicalMaterial[];
+  readonly roomFrontKit: CozyRoomFront;
+  readonly cozyWindowMats: THREE.MeshStandardMaterial[];
   readonly sunShaftMats?: THREE.MeshBasicMaterial[];
   mat(color: number, roughness?: number, map?: THREE.Texture): THREE.MeshStandardMaterial;
   /** Material sprei bermotif: warna dari tema kos aktif, motif dari nomor kamar. */
@@ -51,151 +52,20 @@ export interface RoomInteriorHost {
   ): THREE.Mesh;
 }
 
-export function buildRoomFront(host: RoomInteriorHost, cx: number, idx: number, roomNum: number, wallCream: THREE.Material, darkWoodMat: THREE.Material, woodMat: THREE.Material, parent: THREE.Object3D, baseY: number, isVipB: boolean, bathCenterZ: number, addColliders: boolean, floor: 1 | 2, block: 'A' | 'B'): { frontWallGroup: THREE.Group; doorPivot: THREE.Group; doorSandals: THREE.Group; ceilingLight: THREE.PointLight; bulbMesh: THREE.Mesh; bulbMat: THREE.MeshStandardMaterial; bathLight: THREE.PointLight; bathBulbMat: THREE.MeshStandardMaterial; darknessBox: THREE.Mesh; leakPuddle: THREE.Mesh; leakDropsGroup: THREE.Group; leakDrops: THREE.Mesh[]; brokenAlertSprite: THREE.Sprite; statusIndicator: RoomStatusIndicatorRefs } {
-  const frontWallGroup = new THREE.Group();
+export function buildRoomFront(host: RoomInteriorHost, cx: number, idx: number, roomNum: number, wallCream: THREE.Material, parent: THREE.Object3D, baseY: number, isVipB: boolean, bathCenterZ: number, addColliders: boolean, floor: 1 | 2, block: 'A' | 'B'): { frontWallGroup: THREE.Group; doorPivot: THREE.Group; doorSandals: THREE.Group; ceilingLight: THREE.PointLight; bulbMesh: THREE.Mesh; bulbMat: THREE.MeshStandardMaterial; bathLight: THREE.PointLight; bathBulbMat: THREE.MeshStandardMaterial; darknessBox: THREE.Mesh; leakPuddle: THREE.Mesh; leakDropsGroup: THREE.Group; leakDrops: THREE.Mesh[]; brokenAlertSprite: THREE.Sprite; statusIndicator: RoomStatusIndicatorRefs } {
+  const { front: frontWallGroup, panel: doorPanel, slippers } =
+    host.roomFrontKit.build(isVipB, roomNum, wallCream, host.cozyWindowMats);
+  frontWallGroup.position.set(cx, baseY, -3.5);
   parent.add(frontWallGroup);
-
   const requireBlockB = block === 'B' ? true : undefined;
-
-  host.addBox(1.45, 3.2, 0.22, cx - 1.275, baseY + 1.68, -3.5, wallCream, frontWallGroup);
   if (addColliders) {
     host.colliders.push({ minX: cx - 2.0, maxX: cx - 0.55, minZ: -3.65, maxZ: -3.35, floor, requireBlockB });
-  }
-
-  host.addBox(1.45, 1.05, 0.22, cx + 1.275, baseY + 0.6, -3.5, wallCream, frontWallGroup);
-  host.addBox(1.45, 1.0, 0.22, cx + 1.275, baseY + 2.78, -3.5, wallCream, frontWallGroup);
-  host.addBox(0.32, 1.25, 0.22, cx + 0.71, baseY + 1.72, -3.5, wallCream, frontWallGroup);
-  host.addBox(0.32, 1.25, 0.22, cx + 1.84, baseY + 1.72, -3.5, wallCream, frontWallGroup);
-
-  const glassMat = new THREE.MeshPhysicalMaterial({
-    color: 0xbfe6ff,
-    emissive: 0xf59e0b,
-    emissiveIntensity: 0,
-    transparent: true,
-    opacity: 0.48,
-    roughness: 0.08,
-    metalness: 0.1,
-    reflectivity: 0.9,
-    envMapIntensity: 1.45,
-  });
-  host.cozyWindowMats.push(glassMat);
-  const ironBarMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.35, metalness: 0.72 });
-  const stonePlinthMat = host.mat(0x57534e, 0.9);
-  const stoneTrimMat = host.mat(0x44403c, 0.84);
-
-  // Lower exterior natural stone skirting (Blok B: sleek dark charcoal marble plinth + architectural vertical wood louvers & marble accents!)
-  if (isVipB) {
-    const bPlinth = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.26, metalness: 0.35 });
-    const bGold = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.22, metalness: 0.86 });
-    const bLouverWood = host.mat(0xffffff, 0.52, makeWoodTexture('#7c4620', '#542c11'));
-    host.addBox(1.47, 0.46, 0.06, cx - 1.275, baseY + 0.34, -3.37, bPlinth, frontWallGroup);
-    host.addBox(1.48, 0.035, 0.075, cx - 1.275, baseY + 0.58, -3.36, bGold, frontWallGroup, false, false);
-    host.addBox(1.47, 0.46, 0.06, cx + 1.275, baseY + 0.34, -3.37, bPlinth, frontWallGroup);
-    host.addBox(1.48, 0.035, 0.075, cx + 1.275, baseY + 0.58, -3.36, bGold, frontWallGroup, false, false);
-    // Vertical architectural wood louver slats on the left front wall panel of every Blok B VIP room!
-    for (let lx = -1.82; lx <= -0.72; lx += 0.16) {
-      host.addBox(0.065, 2.42, 0.07, cx + lx, baseY + 1.82, -3.36, bLouverWood, frontWallGroup, false, false);
-    }
-    // Sleek modern matte-black framed panoramic window (NO traditional iron bars!) + warm LED header
-    host.addBox(0.92, 1.22, 0.05, cx + 1.275, baseY + 1.72, -3.49, glassMat, frontWallGroup, false, false);
-    host.addBox(1.02, 0.07, 0.28, cx + 1.275, baseY + 1.098, -3.48, bPlinth, frontWallGroup);
-    host.addBox(1.02, 0.07, 0.28, cx + 1.275, baseY + 2.34, -3.48, bPlinth, frontWallGroup);
-    host.addBox(0.065, 1.32, 0.28, cx + 0.8, baseY + 1.71, -3.48, bPlinth, frontWallGroup);
-    host.addBox(0.065, 1.32, 0.28, cx + 1.75, baseY + 1.71, -3.48, bPlinth, frontWallGroup);
-    host.addBox(1.08, 0.05, 0.3, cx + 1.275, baseY + 2.41, -3.38, bGold, frontWallGroup, false, false);
-  } else {
-    host.addBox(1.47, 0.42, 0.05, cx - 1.275, baseY + 0.32, -3.37, stonePlinthMat, frontWallGroup);
-    host.addBox(1.48, 0.05, 0.07, cx - 1.275, baseY + 0.54, -3.36, stoneTrimMat, frontWallGroup);
-    host.addBox(1.47, 0.42, 0.05, cx + 1.275, baseY + 0.32, -3.37, stonePlinthMat, frontWallGroup);
-    host.addBox(1.48, 0.05, 0.07, cx + 1.275, baseY + 0.54, -3.36, stoneTrimMat, frontWallGroup);
-
-    // Detailed Indonesian window: 4-sided timber frame + vertical/horizontal mullions + security iron bars (teralis) + concrete rain ledge (topi-topi)!
-    host.addBox(0.82, 1.12, 0.05, cx + 1.275, baseY + 1.72, -3.5, glassMat, frontWallGroup, false, false);
-    host.addBox(0.92, 0.08, 0.27, cx + 1.275, baseY + 1.14, -3.49, darkWoodMat, frontWallGroup);
-    host.addBox(0.92, 0.08, 0.27, cx + 1.275, baseY + 2.28, -3.49, darkWoodMat, frontWallGroup);
-    host.addBox(0.07, 1.22, 0.26, cx + 0.85, baseY + 1.71, -3.49, darkWoodMat, frontWallGroup);
-    host.addBox(0.07, 1.22, 0.26, cx + 1.7, baseY + 1.71, -3.49, darkWoodMat, frontWallGroup);
-    // Window cross mullions
-    host.addBox(0.82, 0.04, 0.08, cx + 1.275, baseY + 1.72, -3.49, darkWoodMat, frontWallGroup);
-    host.addBox(0.04, 1.12, 0.08, cx + 1.275, baseY + 1.72, -3.49, darkWoodMat, frontWallGroup);
-    // Security iron bars (teralis jendela)
-    for (const bx of [-0.22, 0, 0.22]) {
-      host.addBox(0.02, 1.08, 0.02, cx + 1.275 + bx, baseY + 1.71, -3.43, ironBarMat, frontWallGroup, false, false);
-    }
-    // Concrete rain canopy ledge (topi-topi jendela)
-    host.addBox(1.08, 0.09, 0.34, cx + 1.275, baseY + 2.38, -3.32, wallCream, frontWallGroup);
-  }
-
-  // Authentic Indonesian PLN prepaid electricity meter (Meteran Token Listrik) on wall beside each room door!
-  const plnBox = new THREE.Group();
-  plnBox.position.set(cx - 0.88, baseY + 1.88, -3.36);
-  host.addBox(0.19, 0.27, 0.09, 0, 0, 0, host.mat(0xe2e8f0, 0.42), plnBox);
-  host.addBox(0.13, 0.06, 0.02, 0, 0.05, 0.045, host.mat(0x94a3b8, 0.25), plnBox, false, false);
-  host.addBox(0.11, 0.07, 0.02, 0, -0.04, 0.045, host.mat(0x1e3a8a, 0.5), plnBox, false, false);
-  const ledDot = new THREE.Mesh(
-    new THREE.SphereGeometry(0.012, 8, 6),
-    new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x22c55e, emissiveIntensity: 0.9 })
-  );
-  ledDot.position.set(0.055, 0.095, 0.048);
-  plnBox.add(ledDot);
-  // Conduit pipe going up to ceiling
-  host.addBox(0.024, 1.15, 0.024, 0, 0.7, -0.02, host.mat(0xcbd5e1, 0.6), plnBox, false, false);
-  frontWallGroup.add(plnBox);
-
-  if (addColliders) {
     host.colliders.push({ minX: cx + 0.55, maxX: cx + 2.0, minZ: -3.65, maxZ: -3.35, floor, requireBlockB });
   }
 
-  host.addBox(1.12, 0.96, 0.22, cx, baseY + 2.8, -3.5, wallCream, frontWallGroup);
-
-  // 3-sided wooden door frame (kusen pintu) + louvered air vent (bovenlicht) above door!
-  host.addBox(0.07, 2.26, 0.26, cx - 0.54, baseY + 1.24, -3.5, darkWoodMat, frontWallGroup);
-  host.addBox(0.07, 2.26, 0.26, cx + 0.54, baseY + 1.24, -3.5, darkWoodMat, frontWallGroup);
-  host.addBox(1.16, 0.08, 0.27, cx, baseY + 2.33, -3.5, darkWoodMat, frontWallGroup);
-  // Air vent (ventilasi boven) above door — proud of front wall header (z = -3.39) to prevent coplanar z-fighting
-  host.addBox(0.96, 0.16, 0.18, cx, baseY + 2.88, -3.465, darkWoodMat, frontWallGroup);
-  for (let vx = -0.36; vx <= 0.36; vx += 0.18) {
-    host.addBox(0.03, 0.12, 0.14, cx + vx, baseY + 2.88, -3.44, host.mat(0x1c1917, 0.8), frontWallGroup, false, false);
-  }
-
-  const plaqueTex = makeCanvasTexture(160, 80, (ctx, w, h) => {
-    ctx.fillStyle = '#7c2d12';
-    ctx.beginPath();
-    ctx.roundRect(0, 0, w, h, 14);
-    ctx.fill();
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.roundRect(6, 6, w - 12, h - 12, 10);
-    ctx.stroke();
-    ctx.fillStyle = '#fef3c7';
-    ctx.font = 'bold 40px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(`K.${roomNum}`, w / 2, h / 2 + 2);
-  });
-  const plaque = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.56, 0.28),
-    new THREE.MeshBasicMaterial({ map: plaqueTex, transparent: true })
-  );
-  plaque.position.set(cx, baseY + 2.58, -3.37);
-  frontWallGroup.add(plaque);
-
   const doorPivot = new THREE.Group();
   doorPivot.position.set(cx - 0.52, baseY + 0.16, -3.5);
-  const doorPanel = host.addBox(1.04, 2.12, 0.09, 0.52, 1.06, 0, woodMat, doorPivot);
-  // Raised 3D wood molding panels on front & back of door
-  host.addBox(0.72, 0.72, 0.025, 0.52, 1.54, 0.048, darkWoodMat, doorPivot, false, false);
-  host.addBox(0.72, 0.76, 0.025, 0.52, 0.62, 0.048, darkWoodMat, doorPivot, false, false);
-  host.addBox(0.72, 0.72, 0.025, 0.52, 1.54, -0.048, darkWoodMat, doorPivot, false, false);
-  host.addBox(0.72, 0.76, 0.025, 0.52, 0.62, -0.048, darkWoodMat, doorPivot, false, false);
-  // Realistic brass lever door handle + backplate (front & back)
-  const brassMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.25, metalness: 0.8 });
-  host.addBox(0.05, 0.2, 0.02, 0.9, 1.0, 0.052, brassMat, doorPivot, false, false);
-  host.addBox(0.12, 0.026, 0.04, 0.86, 1.03, 0.075, brassMat, doorPivot, false, false);
-  host.addBox(0.05, 0.2, 0.02, 0.9, 1.0, -0.052, brassMat, doorPivot, false, false);
-  host.addBox(0.12, 0.026, 0.04, 0.86, 1.03, -0.075, brassMat, doorPivot, false, false);
-
+  doorPivot.add(doorPanel);
   tagInteractable(doorPivot, {
     id: `door_${idx}`,
     kind: 'door',
@@ -303,22 +173,9 @@ export function buildRoomFront(host: RoomInteriorHost, cx: number, idx: number, 
   // Sepasang sandal jepit mini di depan pintu kamar (aktif saat penghuni berstatus in_room/sleeping)
   const doorSandals = new THREE.Group();
   doorSandals.name = `room_sandals_${roomNum}`;
-  doorSandals.position.set(cx + 0.54, baseY + 0.165, -3.14);
-  const sandalColors = [0x0ea5e9, 0x10b981, 0xf97316, 0xec4899, 0x8b5cf6, 0x14b8a6] as const;
-  const soleMat = host.mat(sandalColors[idx % sandalColors.length], 0.78);
-  const strapMat = host.mat(0xf8fafc, 0.7);
-  for (const [sx, rotY] of [
-    [-0.07, 0.08],
-    [0.07, -0.06],
-  ] as const) {
-    const sGroup = new THREE.Group();
-    sGroup.position.set(sx, 0, 0);
-    sGroup.rotation.y = rotY;
-    host.addBox(0.095, 0.02, 0.22, 0, 0.01, 0, soleMat, sGroup, false, false);
-    host.addBox(0.08, 0.016, 0.022, 0, 0.028, 0.02, strapMat, sGroup, false, false);
-    host.addBox(0.022, 0.016, 0.055, 0, 0.028, 0.048, strapMat, sGroup, false, false);
-    doorSandals.add(sGroup);
-  }
+  doorSandals.position.set(cx + 0.72, baseY + 0.165, -3.14);
+  doorSandals.rotation.y = -0.19;
+  doorSandals.add(slippers);
   doorSandals.visible = false;
   parent.add(doorSandals);
 
@@ -748,10 +605,10 @@ function buildRoomWardrobeAndColliders(host: RoomInteriorHost, cx: number, idx: 
   }
 }
 
-export function buildRoomDecor(host: RoomInteriorHost, cx: number, idx: number, baseY: number, divZ: number, parent: THREE.Object3D, darkWoodMat: THREE.Material, furnitureMeshes: Record<FurnitureType, THREE.Group>, slotMeshes: Record<FurnitureType, THREE.Mesh>, frontWallGroup: THREE.Group) {
+export function buildRoomDecor(host: RoomInteriorHost, cx: number, idx: number, baseY: number, divZ: number, parent: THREE.Object3D, darkWoodMat: THREE.Material, furnitureMeshes: Record<FurnitureType, THREE.Group>, slotMeshes: Record<FurnitureType, THREE.Mesh>) {
   buildRoomAcUnit(host, cx, idx, baseY, divZ, parent, furnitureMeshes, slotMeshes);
   buildRoomRug(host, cx, idx, baseY, parent, furnitureMeshes, slotMeshes);
-  buildRoomAmbientDetails(host, cx, idx, baseY, divZ, parent, frontWallGroup);
+  buildRoomAmbientDetails(host, cx, idx, baseY, divZ, parent);
   buildRoomPlantAndPoster(host, cx, idx, baseY, divZ, parent, darkWoodMat, furnitureMeshes, slotMeshes);
 }
 
@@ -792,7 +649,7 @@ function buildRoomRug(host: RoomInteriorHost, cx: number, idx: number, baseY: nu
   slotMeshes.karpet = host.createSlotBox(cx + 0.15, baseY + 0.22, -5.15, 1.8, 0.12, 1.5, idx, 'karpet', 'Pasang Karpet Estetik', parent);
 }
 
-function buildRoomAmbientDetails(host: RoomInteriorHost, cx: number, idx: number, baseY: number, divZ: number, parent: THREE.Object3D, frontWallGroup: THREE.Group): void {
+function buildRoomAmbientDetails(host: RoomInteriorHost, cx: number, idx: number, baseY: number, divZ: number, parent: THREE.Object3D): void {
   // Cozy Indonesian Room Ambient Details (tikar pandan, jam dinding, kalender, gorden biru, & sinar matahari!)
   const tikarTex = makeCanvasTexture(128, 128, (ctx, w, h) => {
     ctx.fillStyle = '#e5b96f';
@@ -879,10 +736,7 @@ function buildRoomAmbientDetails(host: RoomInteriorHost, cx: number, idx: number
   wallCal.position.set(cx + 1.44, baseY + 1.62, divZ + 0.13);
   parent.add(wallCal);
 
-  // Blue curtains framing the front window + warm golden sunlight shafts on the room floor!
-  const curtainMat = host.mat(0x38bdf8, 0.85);
-  host.addBox(0.18, 1.02, 0.08, cx - 1.52, baseY + 1.62, -3.65, curtainMat, frontWallGroup, false, false);
-  host.addBox(0.18, 1.02, 0.08, cx - 0.58, baseY + 1.62, -3.65, curtainMat, frontWallGroup, false, false);
+  // Sunlight falls beneath the glazed opening on the right.
   const sunShaftMat = new THREE.MeshBasicMaterial({
     color: 0xfef08a,
     transparent: true,
@@ -898,7 +752,7 @@ function buildRoomAmbientDetails(host: RoomInteriorHost, cx: number, idx: number
     const shaft = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 1.25), sunShaftMat);
     shaft.rotation.x = -Math.PI / 2;
     shaft.rotation.z = -0.35;
-    shaft.position.set(cx - 0.85 + si * 0.42, baseY + 0.174 + si * 0.001, -4.65);
+    shaft.position.set(cx + 0.48 + si * 0.32, baseY + 0.174 + si * 0.001, -4.65);
     parent.add(shaft);
   }
 }
