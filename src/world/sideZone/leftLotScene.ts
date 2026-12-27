@@ -1,3 +1,4 @@
+import { buildMapHorizon, horizonGround } from '../mapHorizon.ts';
 // Mini-Scene 3D "Lahan Kiri" (transisi pindah layar ala Harvest Moon dari portal ujung kiri trotoar).
 // Dibangun sebagai THREE.Scene terpisah yang ringan & lazy-initialized agar saat pemain masuk ke sini,
 // seluruh dunia 3D KosKita tidak perlu dirender — HP tetap adem dan nol risiko bug ke sistem Kos/WA.
@@ -264,11 +265,12 @@ export class LeftLotZone {
   private buildGroundAndVillagePath(plasterTex: THREE.Texture): void {
     const grassTex = makeGrassTexture(14, 12);
     this.grassMat = new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.95 });
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(76, 62), this.grassMat);
+    const ground = new THREE.Mesh(horizonGround(76, 62), this.grassMat);
     ground.rotation.x = -Math.PI / 2;
     ground.position.set(0, -0.04, 4);
     ground.receiveShadow = true;
     this.scene.add(ground);
+    buildMapHorizon(this.scene, 'garden');
 
     // Badan jalan utama: tekstur jalan batu kerikil perkebunan yang padat & jelas butirannya (seamless)
     const gravelTex = makeCanvasTexture(512, 512, (ctx, w, h) => {

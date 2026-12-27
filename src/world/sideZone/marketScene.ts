@@ -1,3 +1,4 @@
+import { buildMapHorizon, horizonGround } from '../mapHorizon.ts';
 // Mini-Scene 3D "Pasar Kampung RT 04" (transisi dari portal ujung kanan jalan raya KosKita).
 // Dirancang menyerupai suasana jalan raya depan KosKita: jalan aspal dua lajur, zebra cross,
 // trotoar kiri-kanan, lampu PJU malam hangat, Kios Bibit & Tani, Toko Pancing & Tas, serta ruko seberang.
@@ -81,8 +82,8 @@ import { installMarketV4Shops, type LegacyMarketShop } from './marketV4Assets';
 const RAIN_PARTICLE_COUNT = 220;
 const SNOW_PARTICLE_COUNT = 150;
 
-/** Jalan aspal Pasar RT 04 (x = -28..28, celah antar kanstin z = 8,0..14,5). */
-const MARKET_ROAD_LENGTH = 56;
+/** Jalan aspal Pasar RT 04 (x = -36..36, celah antar kanstin z = 8,0..14,5). */
+const MARKET_ROAD_LENGTH = 72;
 const MARKET_ROAD_DEPTH = 8.6;
 /**
  * Titik pohon Pasar RT 04: [x, z, skala]. Selain ujung barat/timur jalan, pohon juga
@@ -376,11 +377,12 @@ export class MarketZone {
     });
     this.grassMat.userData.mutable = true;
 
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(76, 60), this.grassMat);
+    const ground = new THREE.Mesh(horizonGround(76, 60), this.grassMat);
     ground.rotation.x = -Math.PI / 2;
     ground.position.set(0, -0.01, 10);
     ground.receiveShadow = true;
     this.scene.add(ground);
+    buildMapHorizon(this.scene, 'market');
 
     // Share the kos road swatch, but keep a separate material for local weather.
     this.asphaltMat = new THREE.MeshStandardMaterial({
