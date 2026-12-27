@@ -9,11 +9,13 @@ import { buildMapHorizon, horizonGround } from '../mapHorizon.ts';
 // Lazy-initialized & terpisah dari scene utama agar hemat RAM/VRAM HP dan nol alokasi di update().
 
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { AABB } from '../KosWorld';
 import type { LeftLotWeather, ZoneWalkBounds } from './leftLotScene';
 import { tagInteractable } from '../kosUtils';
 import {
   makeCozyAsphalt,
+  makeCozyPaving,
   makeCozyRoadGeometry,
   makeGrassTexture,
   makePuddleTexture,
@@ -377,10 +379,10 @@ export class MarketZone {
   }
 
   private buildRoadAndGround(): void {
-    const grassTex = makeGrassTexture(14, 12);
+    const grassTex = makeGrassTexture(19, 15);
     this.grassMat = new THREE.MeshStandardMaterial({
       map: grassTex,
-      color: 0x86c465,
+      color: 0xacc977,
       roughness: 0.94,
     });
     this.grassMat.userData.mutable = true;
@@ -472,7 +474,10 @@ export class MarketZone {
     this.buildKanstinCurbs();
 
     // Area lapak semen hangat di bawah deretan 4 kios utara
-    const patioMat = new THREE.MeshStandardMaterial({ color: 0xc8beb0, roughness: 0.9 });
+    const patio = makeCozyPaving().clone();
+    patio.userData.shared = false;
+    patio.repeat.set(MARKET_PATIO_WIDTH / 2.4, MARKET_PATIO_DEPTH / 2.4);
+    const patioMat = new THREE.MeshStandardMaterial({ map: patio, color: 0xe2c6ae, roughness: 0.9 });
     this.addBox(
       MARKET_PATIO_WIDTH,
       MARKET_PATIO_THICKNESS,
@@ -489,13 +494,13 @@ export class MarketZone {
 
   /**
    * Kanstin hitam-putih di tepi trotoar utara (z = 8,0) & selatan (z = 14,5).
-   * Ukuran kotak (0,95 × 0,18 × 0,24 m), tinggi, jarak 0,96 m, & warna sama dengan kanstin
+   * Ukuran kotak (0,95 × 0,18 × 0,24 m), tinggi, jarak 0,96 m sama dengan kanstin
    * jalan raya depan KosKita — diinstansiasi jadi 2 draw call.
    */
   private buildKanstinCurbs(): void {
-    const curbBlack = new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.8 });
-    const curbWhite = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8 });
-    const curbGeo = new THREE.BoxGeometry(0.95, 0.18, 0.24);
+    const curbBlack = new THREE.MeshStandardMaterial({ color: 0x484440, roughness: 0.8 });
+    const curbWhite = new THREE.MeshStandardMaterial({ color: 0xffeccb, roughness: 0.8 });
+    const curbGeo = new RoundedBoxGeometry(0.95, 0.18, 0.24, 1, 0.026);
     const curbZs = [8.0, 14.5] as const;
     let blackCount = 0;
     let whiteCount = 0;
@@ -1111,6 +1116,8 @@ export class MarketZone {
     // Jalan kerikil gang (tekstur, lebar, & tinggi permukaan sama dengan gang samping kos).
     // Diteruskan sampai belakang gapura supaya ujung gang tidak berhenti di hamparan rumput.
     const gravelMat = makeGangGravelMaterial();
+    gravelMat.color.setHex(0xffe4c4);
+    gravelMat.map?.repeat.set(1, 3.8);
     this.addBox(
       MARKET_GANG_WIDTH,
       MARKET_GANG_THICKNESS,
@@ -1407,7 +1414,7 @@ export class MarketZone {
     this.sidewalkMat.color.setHex(isSnow ? 0xeef3f9 : isRain ? 0xd9dee6 : 0xffffff);
     this.sidewalkSouthMat.roughness = isRain ? 0.32 : 0.86;
     this.sidewalkSouthMat.color.setHex(isSnow ? 0xeef3f9 : isRain ? 0xd9dee6 : 0xffffff);
-    this.grassMat.color.setHex(isSnow ? 0xdde8f0 : isRain ? 0x6ea854 : 0x86c465);
+    this.grassMat.color.setHex(isSnow ? 0xdde8f0 : isRain ? 0x81ab6a : 0xacc977);
     this.puddleGroup.visible = isRain && this.weatherFxEnabled;
     this.puddleMat.opacity = isRain ? 0.55 : 0;
 

@@ -78,15 +78,16 @@ export const MARKET_ALLEY_DRESSING: GangAlleyDressingOptions = {
 export function buildGangAlleyDressing(host: GangAlleyDressingHost, opts: GangAlleyDressingOptions): void {
   const scene = host.scene;
   const cx = opts.centerX;
+  const market = opts === MARKET_ALLEY_DRESSING;
 
   // 1. Tepian batu kali di kiri-kanan gang agar tidak tampak seperti kotak kaku.
   const stoneMats = [
-    host.mat(0x78716c, 0.92),
-    host.mat(0x8c857b, 0.9),
-    host.mat(0x645e57, 0.93),
+    host.mat(market ? 0xad9277 : 0x78716c, 0.92),
+    host.mat(market ? 0xd5b896 : 0x8c857b, 0.9),
+    host.mat(market ? 0x87735e : 0x645e57, 0.93),
   ];
-  const stoneGeo = new THREE.BoxGeometry(0.24, 0.11, 0.44);
-  stoneGeo.userData.shared = true;
+  const stoneGeo = market ? new THREE.DodecahedronGeometry(1).scale(0.15, 0.085, 0.26) : new THREE.BoxGeometry(0.24, 0.11, 0.44);
+  stoneGeo.userData.shared = !market;
   for (let i = 0; i < opts.stoneCount; i++) {
     const sz = opts.stoneStartZ - i * STONE_STEP_Z;
     const sL = new THREE.Mesh(stoneGeo, stoneMats[i % stoneMats.length]);
@@ -103,7 +104,7 @@ export function buildGangAlleyDressing(host: GangAlleyDressingHost, opts: GangAl
   }
 
   // 2. Semak rendah di kaki dinding/pagar kiri-kanan gang.
-  const shrubMats = [host.mat(0x3f7d38, 0.88), host.mat(0x4f9442, 0.86)];
+  const shrubMats = [host.mat(market ? 0x568051 : 0x3f7d38, 0.88), host.mat(market ? 0x87aa53 : 0x4f9442, 0.86)];
   const shrubGeo = new THREE.SphereGeometry(0.32, 7, 6);
   shrubGeo.userData.shared = true;
   const addSideShrub = (shrub: GangAlleySideShrub, x: number, index: number): void => {
@@ -123,12 +124,12 @@ export function buildGangAlleyDressing(host: GangAlleyDressingHost, opts: GangAl
   }
 
   // 3. Pagar bambu di ujung belakang gang.
-  const bambooMat = host.mat(0x9a8453, 0.84, getPropTexture('wood'));
+  const bambooMat = host.mat(market ? 0xd0b15f : 0x9a8453, 0.84, getPropTexture('wood'));
   const bambooTieMat = host.mat(0x5c4628, 0.88);
   const bambooFence = new THREE.Group();
   bambooFence.position.set(cx, 0, BACK_FENCE_Z);
-  const slatGeo = new THREE.CylinderGeometry(0.055, 0.062, 1.65, 6);
-  slatGeo.userData.shared = true;
+  const slatGeo = market ? new THREE.CylinderGeometry(0.078, 0.09, 1.65, 8) : new THREE.CylinderGeometry(0.055, 0.062, 1.65, 6);
+  slatGeo.userData.shared = !market;
   for (let i = -11; i <= 11; i++) {
     const slat = new THREE.Mesh(slatGeo, bambooMat);
     const jitterH = ((Math.abs(i) * 3) % 4) * 0.05;
