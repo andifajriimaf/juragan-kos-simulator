@@ -22,6 +22,7 @@ import {
   performOjolCourierInteraction,
   type OutdoorHost,
 } from './outdoor.ts';
+import { performLakeBenchInteraction } from './lakeBench.ts';
 import {
   performLaundryCustomerInteraction,
   performLaundryDoorInteraction,
@@ -160,7 +161,7 @@ export function dispatchWorldInteraction(
       break;
     }
     case 'left_lot_fishing_spot': {
-      host.openLeftLotFishing();
+      if (!host.outdoorHost().isSitting()) host.openLeftLotFishing();
       break;
     }
     case 'left_lot_shipping_bin': {
@@ -232,6 +233,10 @@ export function dispatchWorldInteraction(
     }
     case 'owner_room_switch': {
       performOwnerRoomSwitchInteraction(host.ownerRoomSwitchHost());
+      break;
+    }
+    case 'lake_bench': {
+      performLakeBenchInteraction(host.outdoorHost(), target);
       break;
     }
     case 'garden_bench': {

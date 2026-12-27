@@ -3,6 +3,7 @@
 
 import type { GameState, InteractableInfo } from '../../types';
 import { WALK_AREA } from '../../world/walkArea.ts';
+import { canUseLakeBench, getLakeBench } from '../sideZone/lakeBenchLayout.ts';
 import { isPlayerOnFishingPier } from '../sideZone/gardenAnimState.ts';
 import { roomAcNeedsRepair } from './roomAcState.ts';
 import { isInsideOwnerRoomBounds } from './ownerRoom.ts';
@@ -30,6 +31,10 @@ export function isInteractionSkipped(
   probe: InteractionProbe
 ): boolean {
   const p = probe.player;
+  if (info.kind === 'lake_bench') {
+    const bench = getLakeBench(info.id);
+    return !bench || !canUseLakeBench(bench, p.x, p.z, probe.isSitting);
+  }
   // Pasang furnitur lewat HP Toko Online saja (berlaku semua blok)
   if (info.kind === 'furniture_slot') return true;
 
@@ -145,7 +150,7 @@ export function isInteractionSkipped(
   if (info.kind === 'ojol_courier' && !probe.ojolReadyForPickup) return true;
 
   // Tombol Mancing hanya aktif saat pemain benar-benar sudah naik/berdiri di atas dek jembatan dermaga.
-  if (info.kind === 'left_lot_fishing_spot' && !isPlayerOnFishingPier(p.x, p.z)) return true;
+  if (info.kind === 'left_lot_fishing_spot' && (probe.isSitting || !isPlayerOnFishingPier(p.x, p.z))) return true;
 
   return false;
 }

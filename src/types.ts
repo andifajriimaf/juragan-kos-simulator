@@ -1045,6 +1045,7 @@ export interface InteractableInfo {
     | 'street_end_locked'
     | 'left_lot_garden_plot'
     | 'left_lot_fishing_spot'
+    | 'lake_bench'
     | 'left_lot_shipping_bin'
     | 'left_lot_expansion_plot'
     | 'owner_room_entry'
