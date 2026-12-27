@@ -17,12 +17,12 @@ const CLOUD_SIZE = 128;
 const TAU = Math.PI * 2;
 
 // Warna permukaan per jenis cuaca (sRGB). Kedalaman dangkal di tepi memudar ke biru tua.
-const SHALLOW_THAWED = 0xa2d8bf;
-const DEEP_THAWED = 0x4a91a0;
+const SHALLOW_THAWED = 0x89e1bf;
+const DEEP_THAWED = 0x348eaa;
 const SHALLOW_FROZEN = 0xf4fbff;
 const DEEP_FROZEN = 0xb9d7e6;
 /** Jarak (meter) dari tepi barat/selatan sampai air mencapai warna paling dalam. */
-const DEPTH_FALLOFF_DISTANCE = 12;
+const DEPTH_FALLOFF_DISTANCE = 8;
 
 function clampChannel(v: number): number {
   return v < 0 ? 0 : v > 255 ? 255 : Math.round(v);
@@ -134,10 +134,19 @@ export function createLakeCloudReflectionTexture(): THREE.CanvasTexture {
         d[o] = clampChannel(208 + cloud * 47);
         d[o + 1] = clampChannel(230 + cloud * 25);
         d[o + 2] = clampChannel(247 + cloud * 8);
-        d[o + 3] = 255;
+        d[o + 3] = clampChannel(50 + cloud * 145);
       }
     }
     ctx.putImageData(img, 0, 0);
+    // Broken glints move with the cloud UVs, without another transparent layer.
+    ctx.fillStyle = '#f6fff5';
+    for (let i = 0; i < 24; i++) {
+      const x = 10 + (i * 47) % 108, y = 6 + (i * 31) % 116;
+      ctx.beginPath();
+      ctx.ellipse(x, y, 2 + i % 5, 0.85, 0, 0, TAU);
+      ctx.fill();
+      if (i % 3 === 0) ctx.fillRect(x - 4, y + 3, 3, 1);
+    }
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;

@@ -137,11 +137,6 @@ export class LakeCozyTerrain {
     };
     for(let i=0;i<19;i++){const z=-4.6-i*1.1; flower(westShoreX(z)-0.16,z,i);}
     for(let i=0;i<16;i++){const x=6.5+i*1.36;flower(x,southShoreZ(x)+0.18,i);}
-    for(const [x,z] of [[8.8,-6],[9.4,-6.4],[7.4,1.35],[8.7,1.2],[11.6,-8.5],[11,-10.3]] as const) {
-      flowers.add(new THREE.CylinderGeometry(0.24,0.23,0.033,8),0x548f57,x,0.119,z);
-      for(let p=0;p<5;p++){const a=p*Math.PI*2/5;flowers.round(0xf4b9b2,x+0.064*Math.cos(a),0.19,z+0.064*Math.sin(a),0.066,0.055,0.066);}
-      flowers.round(0xffdda1,x,0.225,z,0.048,0.04,0.048);
-    }
     this.flowers=flowers.finish('lake_cozy_flowers',false);
     this.batches=[near.finish('lake_cozy_shore',true),far.finish('lake_cozy_horizon',false)];
     for(const b of this.batches) this.group.add(b.mesh);
