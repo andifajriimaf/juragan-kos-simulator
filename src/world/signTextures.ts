@@ -12,7 +12,7 @@ export interface GateSignPalette {
 
 const GATE_SIGN_PALETTES: Record<string, GateSignPalette> = {
   vip: { boardLight: '#214e3d', boardDark: '#102e25', ink: '#ffdf91', trim: '#d8a94b' },
-  klasik: { boardLight: '#7b3428', boardDark: '#4a1f18', ink: '#fdf4e0', trim: '#d8a94b' },
+  klasik: { boardLight: '#23634a', boardDark: '#103b32', ink: '#fdf4e0', trim: '#d8a94b' },
   minimalis: { boardLight: '#3d4a52', boardDark: '#22303a', ink: '#f4f8fb', trim: '#c2ced6' },
   industrial: { boardLight: '#33312e', boardDark: '#1c1b1a', ink: '#f3efe9', trim: '#a49a90' },
   japandi: { boardLight: '#523d2c', boardDark: '#32261b', ink: '#f7edda', trim: '#bd8d60' },
@@ -244,6 +244,8 @@ function drawPaintedGateSign(
   ctx.roundRect(17, 17, w - 34, h - 34, 8);
   ctx.stroke();
 
+  const tropical = pal === resolveGateSignPalette('klasik');
+  if (tropical) drawLeafPair(ctx, w, 57, 52, 1, '#aad34f', '#79ac38');
   const upper = text.title;
   ctx.save();
   ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
@@ -253,7 +255,7 @@ function drawPaintedGateSign(
   ctx.font = gateSignFont(54, upper.length);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText(upper, w / 2, 74);
+  ctx.fillText(upper, w / 2, 74, w - (tropical ? 160 : 54));
   ctx.restore();
 
   ctx.fillStyle = pal.trim;
@@ -354,39 +356,29 @@ export function makeBlockBSignTexture(
   });
 }
 
-/** Ikon rumah kecil di kiri-kanan judul spanduk: atap, badan, & pintu. */
-function drawBannerHouseEmblem(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  s: number,
-  roof: string,
-  body: string,
-  door: string
-): void {
-  ctx.fillStyle = roof;
-  ctx.beginPath();
-  ctx.moveTo(cx - s, cy - s * 0.1);
-  ctx.lineTo(cx, cy - s);
-  ctx.lineTo(cx + s, cy - s * 0.1);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.fillStyle = body;
-  ctx.beginPath();
-  ctx.roundRect(cx - s * 0.68, cy - s * 0.1, s * 1.36, s * 0.98, s * 0.12);
-  ctx.fill();
-
-  ctx.fillStyle = door;
-  ctx.beginPath();
-  ctx.roundRect(cx - s * 0.18, cy + s * 0.3, s * 0.36, s * 0.58, s * 0.08);
-  ctx.fill();
+function drawLeafPair(
+  ctx: CanvasRenderingContext2D, w: number, inset: number, y: number, scale: number,
+  light: string, dark: string
+) {
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.translate(side < 0 ? inset : w - inset, y);
+    ctx.scale(-side * scale, scale);
+    ctx.rotate(-0.6);
+    for (const half of [-1, 1]) {
+      ctx.fillStyle = half < 0 ? light : dark;
+      ctx.beginPath();
+      ctx.moveTo(0, 23);
+      ctx.quadraticCurveTo(half * 21, 15, half * 16, 2);
+      ctx.lineTo(half * 6, -4);
+      ctx.lineTo(half * 15, -2);
+      ctx.quadraticCurveTo(half * 13, -14, 0, -23);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
 }
 
-/**
- * Spanduk "TERIMA KOS": kain krem hangat senada dinding kos, pita samping &
- * pil terakota seperti genteng, lis emas, ikon rumah, & paku keling di sudut.
- */
 function drawKosBanner(ctx: CanvasRenderingContext2D, w: number, h: number, pal: BannerPalette): void {
   const bandW = 56;
   const cloth = ctx.createLinearGradient(0, 0, 0, h);
@@ -450,9 +442,7 @@ function drawKosBanner(ctx: CanvasRenderingContext2D, w: number, h: number, pal:
   ctx.fillStyle = glow;
   ctx.fillRect(bandW, 0, w - bandW * 2, h);
 
-  // Ikon rumah kiri-kanan judul (atap lis, badan pita).
-  drawBannerHouseEmblem(ctx, 134, 146, 34, pal.trim, pal.ribbon, pal.clothLight);
-  drawBannerHouseEmblem(ctx, w - 134, 146, 34, pal.trim, pal.ribbon, pal.clothLight);
+  drawLeafPair(ctx, w, 134, 146, 1.8, '#88ad48', '#42764b');
 
   // Judul besar.
   ctx.save();

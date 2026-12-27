@@ -674,6 +674,7 @@ export class KosWorld {
   private rightFenceMesh!: THREE.Mesh;
   private gateSignMesh!: THREE.Mesh;
   /** Plang kosan sudah dicat rapi? (false = papan kayu lapuk warisan kos lama). */
+  private syncYardPaint?: (painted: boolean) => void;
   private gateSignPainted = false;
   private gateSignThemeId: string | null = null;
   private gateSignStyleKey = '';
@@ -2331,7 +2332,7 @@ export class KosWorld {
 
   private buildYardAndProps() {
     const self = this;
-    buildYardPropsAndEarlyPolish({
+    this.syncYardPaint = buildYardPropsAndEarlyPolish({
       scene: this.scene,
       colliders: this.colliders,
       interactables: this.interactables,
@@ -2938,6 +2939,7 @@ export class KosWorld {
     const key = `${painted ? 1 : 0}|${theme}`;
     if (key === this.gateSignStyleKey) return;
     this.gateSignStyleKey = key;
+    this.syncYardPaint?.(painted);
     this.gateSignPainted = painted;
     this.gateSignThemeId = theme;
     const mats = this.gateSignMesh.material as THREE.Material[];
