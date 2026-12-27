@@ -52,11 +52,12 @@ export interface RoomInteriorHost {
   ): THREE.Mesh;
 }
 
-export function buildRoomFront(host: RoomInteriorHost, cx: number, idx: number, roomNum: number, wallCream: THREE.Material, parent: THREE.Object3D, baseY: number, isVipB: boolean, bathCenterZ: number, addColliders: boolean, floor: 1 | 2, block: 'A' | 'B'): { frontWallGroup: THREE.Group; doorPivot: THREE.Group; doorSandals: THREE.Group; ceilingLight: THREE.PointLight; bulbMesh: THREE.Mesh; bulbMat: THREE.MeshStandardMaterial; bathLight: THREE.PointLight; bathBulbMat: THREE.MeshStandardMaterial; darknessBox: THREE.Mesh; leakPuddle: THREE.Mesh; leakDropsGroup: THREE.Group; leakDrops: THREE.Mesh[]; brokenAlertSprite: THREE.Sprite; statusIndicator: RoomStatusIndicatorRefs } {
-  const { front: frontWallGroup, panel: doorPanel, slippers } =
+export function buildRoomFront(host: RoomInteriorHost, cx: number, idx: number, roomNum: number, wallCream: THREE.Material, parent: THREE.Object3D, baseY: number, isVipB: boolean, bathCenterZ: number, addColliders: boolean, floor: 1 | 2, block: 'A' | 'B'): { indoorDetails: THREE.Group; frontWallGroup: THREE.Group; doorPivot: THREE.Group; doorSandals: THREE.Group; ceilingLight: THREE.PointLight; bulbMesh: THREE.Mesh; bulbMat: THREE.MeshStandardMaterial; bathLight: THREE.PointLight; bathBulbMat: THREE.MeshStandardMaterial; darknessBox: THREE.Mesh; leakPuddle: THREE.Mesh; leakDropsGroup: THREE.Group; leakDrops: THREE.Mesh[]; brokenAlertSprite: THREE.Sprite; statusIndicator: RoomStatusIndicatorRefs } {
+  const { front: frontWallGroup, fixed, panel: doorPanel, slippers } =
     host.roomFrontKit.build(isVipB, roomNum, wallCream, host.cozyWindowMats);
   frontWallGroup.position.set(cx, baseY, -3.5);
   parent.add(frontWallGroup);
+  host.roomFrontKit.rows.mount(parent, frontWallGroup, fixed);
   const requireBlockB = block === 'B' ? true : undefined;
   if (addColliders) {
     host.colliders.push({ minX: cx - 2.0, maxX: cx - 0.55, minZ: -3.65, maxZ: -3.35, floor, requireBlockB });
@@ -87,6 +88,9 @@ export function buildRoomFront(host: RoomInteriorHost, cx: number, idx: number, 
     });
   }
 
+  const indoorDetails = new THREE.Group();
+  indoorDetails.name = 'room-indoor-details';
+  parent.add(indoorDetails);
   const bulbMat = new THREE.MeshStandardMaterial({
     color: 0xfef9c3,
     emissive: 0xfde047,
@@ -102,9 +106,9 @@ export function buildRoomFront(host: RoomInteriorHost, cx: number, idx: number, 
     // Label dasar; "Perbaiki" hanya saat lampu rusak (lihat `resolveInteractionLabel`).
     label: `Sakelar Lampu Kamar ${roomNum}`,
   });
-  parent.add(bulbMesh);
+  indoorDetails.add(bulbMesh);
   host.interactables.push(bulbMesh);
-  buildRoomCeilingLampFixture(host, cx, baseY, parent);
+  buildRoomCeilingLampFixture(host, cx, baseY, indoorDetails);
 
   // Twin wall light switch plate (Saklar Lampu Kamar & Saklar Lampu Kamar Mandi sebelahan!) right inside the door at hand height (y = 1.22m)
   const bathBulbMat = new THREE.MeshStandardMaterial({
@@ -115,7 +119,7 @@ export function buildRoomFront(host: RoomInteriorHost, cx: number, idx: number, 
   });
   const bathBulbMesh = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), bathBulbMat);
   bathBulbMesh.position.set(cx, baseY + 3.04, bathCenterZ);
-  parent.add(bathBulbMesh);
+  indoorDetails.add(bathBulbMesh);
   const bathLight = new THREE.PointLight(0xfffbeb, 0.55, 5.2);
   bathLight.position.set(cx, baseY + 2.86, bathCenterZ);
   // Pooled via mobileRoomLight/mobileBathLight so 16 rooms don't add 32 PointLights to the GPU shader!
@@ -133,7 +137,7 @@ export function buildRoomFront(host: RoomInteriorHost, cx: number, idx: number, 
     roomIndex: idx,
     label: `Saklar Lampu & Kipas Kamar ${roomNum}`,
   });
-  parent.add(switchGroup);
+  indoorDetails.add(switchGroup);
   host.interactables.push(switchGroup);
 
   const ceilingLight = new THREE.PointLight(0xffe9bd, 0.75, 7.5);
@@ -185,8 +189,8 @@ export function buildRoomFront(host: RoomInteriorHost, cx: number, idx: number, 
   brokenAlertSprite.scale.set(0.58, 0.58, 1);
   brokenAlertSprite.visible = false;
   parent.add(brokenAlertSprite);
-  const statusIndicator = buildRoomStatusIndicator(host, cx, baseY, parent);
-  return { frontWallGroup, doorPivot, doorSandals, ceilingLight, bulbMesh, bulbMat, bathLight, bathBulbMat, darknessBox, leakPuddle, leakDropsGroup, leakDrops, brokenAlertSprite, statusIndicator };
+  const statusIndicator = buildRoomStatusIndicator(cx, baseY, parent);
+  return { indoorDetails, frontWallGroup, doorPivot, doorSandals, ceilingLight, bulbMesh, bulbMat, bathLight, bathBulbMat, darknessBox, leakPuddle, leakDropsGroup, leakDrops, brokenAlertSprite, statusIndicator };
 }
 
 export function buildRoomFurniture(host: RoomInteriorHost, cx: number, idx: number, baseY: number, divZ: number, bedExt: number, isVipB: boolean, parent: THREE.Object3D, darkWoodMat: THREE.Material, woodMat: THREE.Material, backZ: number, addColliders: boolean, floor: 1 | 2, block: 'A' | 'B'): { furnitureMeshes: Record<FurnitureType, THREE.Group>; slotMeshes: Record<FurnitureType, THREE.Mesh>; fanBlades: THREE.Group } {
@@ -209,7 +213,10 @@ export function buildRoomFurniture(host: RoomInteriorHost, cx: number, idx: numb
   const { deskZ } = buildRoomStudyDesks(host, cx, idx, baseY, divZ, isVipB, parent, oak, honey, darkMetalMat, porcelainMat, brassKnobMat, furnitureMeshes, slotMeshes);
   buildRoomWardrobeAndColliders(host, cx, idx, baseY, parent, oak, honey, brassKnobMat, isVipB, addColliders, floor, block, bedZ, deskZ, klosetX, klosetZ, wastafelZ, furnitureMeshes, slotMeshes);
   host.tenantKit.trim(parent, cx, baseY, divZ);
-  buildRoomWallTrim(host, cx, baseY, divZ, darkWoodMat, parent);
+  const trim = new THREE.Group();
+  buildRoomWallTrim(host, cx, baseY, divZ, darkWoodMat, trim);
+  batchStaticFurniture(trim);
+  parent.add(trim);
   return { furnitureMeshes, slotMeshes, fanBlades };
 }
 

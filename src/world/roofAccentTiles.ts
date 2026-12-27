@@ -36,7 +36,7 @@ export function addRoofAccentTiles(
   ridgeMaterial: THREE.Material,
   fasciaMaterial: THREE.Material
 ): RoofAccentTiles {
-  const ridgeGeometry = new THREE.CylinderGeometry(0.2, 0.2, 0.62, 12, 1, true, 0, Math.PI);
+  const ridgeGeometry = new THREE.CylinderGeometry(0.2, 0.2, 0.62, 8, 1, true, 0, Math.PI);
   ridgeGeometry.rotateZ(Math.PI / 2);
   const ridge = new THREE.InstancedMesh(ridgeGeometry, ridgeMaterial, ROOF_TILE_COUNT);
   ridge.name = 'kos-roof-ridge-cap-tiles';
@@ -45,7 +45,7 @@ export function addRoofAccentTiles(
   ridge.castShadow = true;
   ridge.receiveShadow = true;
 
-  const eaveGeometry = new THREE.CylinderGeometry(0.11, 0.11, 0.54, 10, 1, true, 0, Math.PI);
+  const eaveGeometry = new THREE.CylinderGeometry(0.11, 0.11, 0.54, 6, 1, true, 0, Math.PI);
   eaveGeometry.rotateZ(Math.PI / 2);
   const eaves = new THREE.InstancedMesh(eaveGeometry, fasciaMaterial, ROOF_TILE_COUNT * 2);
   eaves.name = 'kos-roof-eave-cap-tiles';

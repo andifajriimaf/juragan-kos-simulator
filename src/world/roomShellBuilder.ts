@@ -142,14 +142,7 @@ export function buildRoomShellAndBathroom(
   const backWallMesh = host.addBox(3.96, 3.08, 0.18, cx, baseY + 1.64, backZ, wallMat, parent);
   host.addBox(0.18, 3.08, bathDepth, cx - 1.92, baseY + 1.64, bathCenterZ, wallMat, parent);
   host.addBox(0.18, 3.08, bathDepth, cx + 1.92, baseY + 1.64, bathCenterZ, wallMat, parent);
-  // Subtle bathroom ceiling light
-  const bathBulb = new THREE.Mesh(
-    new THREE.SphereGeometry(0.11, 12, 10),
-    new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0xbae6fd, emissiveIntensity: 0.6 })
-  );
-  bathBulb.position.set(cx, baseY + 2.95, bathCenterZ);
-  parent.add(bathBulb);
-
+  // The switch-controlled bathroom bulb is built with the bedroom fixtures.
   if (addColliders) {
     const reqB = block === 'B' ? true : undefined;
     // Full-depth bedroom & bathroom side-wall colliders (Blok B needs up to -3.4 since only Blok A had global partition colliders!)

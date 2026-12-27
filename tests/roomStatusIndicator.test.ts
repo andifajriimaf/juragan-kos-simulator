@@ -12,7 +12,6 @@ import {
   isRoomDamaged,
   isRoomTrashDirty,
   resolveRoomStatusVisual,
-  type RoomStatusIndicatorHost,
   type RoomStatusIndicatorRefs,
 } from '../src/world/roomStatusIndicator.ts';
 
@@ -167,28 +166,15 @@ function withMockCanvas<T>(fn: () => T): T {
 test('6.1.3: builder memasang rumah lampu + ikon di panel kiri depan pintu & menyiapkan ikon status', () => {
   withMockCanvas(() => {
     const parent = new THREE.Group();
-    const boxes: { x: number; y: number; z: number }[] = [];
-    const host: RoomStatusIndicatorHost = {
-      mat: (color, roughness) => new THREE.MeshStandardMaterial({ color, roughness }),
-      addBox: (w, h, d, x, y, z, material, p, castShadow, receiveShadow) => {
-        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
-        mesh.position.set(x, y, z);
-        mesh.castShadow = Boolean(castShadow);
-        mesh.receiveShadow = Boolean(receiveShadow);
-        (p ?? parent).add(mesh);
-        boxes.push({ x, y, z });
-        return mesh;
-      },
-    };
     const cx = 4;
     const baseY = 3.18;
-    const refs = buildRoomStatusIndicator(host, cx, baseY, parent);
-
-    assert.equal(boxes.length, 2, 'rumah lampu + bezel gelap');
-    for (const b of boxes) {
-      assert.equal(b.x, cx + ROOM_STATUS_LAMP_X_OFFSET);
-      assert.equal(b.y, baseY + ROOM_STATUS_LAMP_Y_OFFSET);
-    }
+    const refs = buildRoomStatusIndicator(cx, baseY, parent);
+    assert.equal(parent.children.length, 2, 'hanya bohlam dinamis dan ikon, bezel sudah menyatu dengan fasad');
+    const lamp = parent.children[0];
+    assert.ok(lamp instanceof THREE.Mesh);
+    assert.equal(lamp.material, refs.lampMat);
+    assert.equal(lamp.position.x, cx + ROOM_STATUS_LAMP_X_OFFSET);
+    assert.equal(lamp.position.y, baseY + ROOM_STATUS_LAMP_Y_OFFSET);
     assert.equal(refs.lastStatus, undefined);
     assert.equal(refs.iconSprite.visible, false);
     assert.ok(Math.abs(refs.iconSprite.position.x - (cx + ROOM_STATUS_LAMP_X_OFFSET)) < 1e-6);
