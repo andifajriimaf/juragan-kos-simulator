@@ -14,6 +14,19 @@ export const MARKET_NORTH_SIDEWALK_DEPTH = 4.1;
 export const MARKET_SOUTH_SIDEWALK_CENTER_Z = 16.3;
 export const MARKET_SOUTH_SIDEWALK_DEPTH = 3.6;
 
+/** Fasad ruko utara menempel tepi belakang trotoar; posisi X dan gang tetap. */
+export const MARKET_NORTH_SHOP_FACADE_Z =
+  MARKET_NORTH_SIDEWALK_CENTER_Z - MARKET_NORTH_SIDEWALK_DEPTH / 2;
+export const MARKET_NORTH_SHOP_CENTER_Z = MARKET_NORTH_SHOP_FACADE_Z - 1.85;
+export const MARKET_NORTH_SHOP_COLLIDER_FRONT_OFFSET = 2.95;
+export const MARKET_NORTH_SELLER_Z =
+  MARKET_NORTH_SHOP_CENTER_Z + MARKET_NORTH_SHOP_COLLIDER_FRONT_OFFSET + 0.55;
+
+/** Vertices GLB V4 memakai koordinat dunia lama, bukan koordinat lokal ruko. */
+export function getMarketShopAssetOffsetZ(centerZ: number, facing: 1 | -1): number {
+  return centerZ - (facing === 1 ? 0.8 : 21.4);
+}
+
 /** Patio semen hangat di bawah deretan ruko utara (permukaan atas 4 cm). */
 export const MARKET_PATIO_TOP_Y = 0.04;
 export const MARKET_PATIO_THICKNESS = 0.06;

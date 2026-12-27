@@ -64,6 +64,9 @@ import {
   MARKET_GANG_THICKNESS,
   MARKET_GANG_TOP_Y,
   MARKET_GANG_WIDTH,
+  MARKET_NORTH_SHOP_CENTER_Z,
+  MARKET_NORTH_SHOP_COLLIDER_FRONT_OFFSET,
+  MARKET_NORTH_SHOP_FACADE_Z,
   MARKET_NORTH_SIDEWALK_CENTER_Z,
   MARKET_NORTH_SIDEWALK_DEPTH,
   MARKET_PATIO_CENTER_Z,
@@ -530,7 +533,7 @@ export class MarketZone {
   private buildSeedShop(): void {
     const g = new THREE.Group();
     const cx = -15.6;
-    const cz = 0.8;
+    const cz = MARKET_NORTH_SHOP_CENTER_Z;
     g.position.set(cx, 0, cz);
 
     const wallTex = makeWallTexture();
@@ -564,7 +567,7 @@ export class MarketZone {
     this.roofSnowCaps.add(snowCap);
 
     // Fasad & etalase khas Kios Bibit & Tani: rak bibit, karung pupuk, pot, kanopi hijau.
-    this.addShopfront(g, 'seed', 7.2, 1, 2.0, 0.04);
+    this.addShopfront(g, 'seed', 7.2, 1, 2.0, MARKET_SIDEWALK_TOP_Y);
     this.addShopClosedNotice(g, 'seed', -1.65, 1.5, 2.16);
 
     // Plang Kios Bibit & Tani
@@ -588,7 +591,7 @@ export class MarketZone {
       minX: cx - 3.7,
       maxX: cx + 3.7,
       minZ: cz - 2.1,
-      maxZ: cz + 2.95,
+      maxZ: cz + MARKET_NORTH_SHOP_COLLIDER_FRONT_OFFSET,
       floor: 1,
     });
   }
@@ -596,7 +599,7 @@ export class MarketZone {
   private buildFishingShop(): void {
     const g = new THREE.Group();
     const cx = -5.2;
-    const cz = 0.8;
+    const cz = MARKET_NORTH_SHOP_CENTER_Z;
     g.position.set(cx, 0, cz);
 
     const wallTex = makeWallTexture();
@@ -628,7 +631,7 @@ export class MarketZone {
     this.roofSnowCaps.add(snowCap);
 
     // Fasad & etalase khas Toko Pancing: joran, akuarium, pelampung, & kanopi biru-putih.
-    this.addShopfront(g, 'fishing', 7.2, 1, 2.0, 0.04);
+    this.addShopfront(g, 'fishing', 7.2, 1, 2.0, MARKET_SIDEWALK_TOP_Y);
     this.addShopClosedNotice(g, 'fishing', 1.65, 1.5, 2.16);
 
     // Plang Toko Pancing & Tas
@@ -652,7 +655,7 @@ export class MarketZone {
       minX: cx - 3.7,
       maxX: cx + 3.7,
       minZ: cz - 2.1,
-      maxZ: cz + 2.95,
+      maxZ: cz + MARKET_NORTH_SHOP_COLLIDER_FRONT_OFFSET,
       floor: 1,
     });
   }
@@ -703,7 +706,7 @@ export class MarketZone {
 
     for (const spec of specs) {
       const g = new THREE.Group();
-      const cz = 0.8;
+      const cz = MARKET_NORTH_SHOP_CENTER_Z;
       g.position.set(spec.cx, 0, cz);
 
       const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, color: spec.wall, roughness: 0.82 });
@@ -732,7 +735,7 @@ export class MarketZone {
       this.roofSnowCaps.add(cap);
 
       // Fasad & etalase khas tiap ruko (mebel kayu atau elektronik modern) + papan "TUTUP".
-      this.addShopfront(g, spec.shop, 7.2, 1, 2.0, 0.04);
+      this.addShopfront(g, spec.shop, 7.2, 1, 2.0, MARKET_SIDEWALK_TOP_Y);
       this.addShopClosedNotice(g, spec.shop, -2.0, 1.5, 2.16);
 
       // Plang nama ruko
@@ -743,7 +746,7 @@ export class MarketZone {
         minX: spec.cx - 3.85,
         maxX: spec.cx + 3.85,
         minZ: cz - 2.2,
-        maxZ: cz + 2.95,
+        maxZ: cz + MARKET_NORTH_SHOP_COLLIDER_FRONT_OFFSET,
         floor: 1,
       });
     }
@@ -1521,7 +1524,7 @@ export class MarketZone {
     const armOffset = 0.04 + PROMO_BANNER_WIDTH / 2;
     const hangerOffsetZ = PROMO_BANNER_WIDTH / 2 - 0.3;
 
-    // Utara: fasad lantai atas di z = 2.65 (0.8 + 1.85, menghadap +Z). Selatan: z = 19.05 (menghadap -Z).
+    // Utara: fasad lantai atas di tepi trotoar (menghadap +Z). Selatan: z = 19.05 (menghadap -Z).
     const placements: readonly {
       category: MarketPromoCategoryId;
       x: number;
@@ -1529,10 +1532,10 @@ export class MarketZone {
       anchorZ: number;
       dirZ: 1 | -1;
     }[] = [
-      { category: 'seed', x: -12.65, y: 4.3, anchorZ: 2.65, dirZ: 1 },
-      { category: 'fishing', x: -2.25, y: 4.3, anchorZ: 2.65, dirZ: 1 },
-      { category: 'furniture', x: 8.15, y: 4.3, anchorZ: 2.65, dirZ: 1 },
-      { category: 'electronics', x: 18.55, y: 4.3, anchorZ: 2.65, dirZ: 1 },
+      { category: 'seed', x: -12.65, y: 4.3, anchorZ: MARKET_NORTH_SHOP_FACADE_Z, dirZ: 1 },
+      { category: 'fishing', x: -2.25, y: 4.3, anchorZ: MARKET_NORTH_SHOP_FACADE_Z, dirZ: 1 },
+      { category: 'furniture', x: 8.15, y: 4.3, anchorZ: MARKET_NORTH_SHOP_FACADE_Z, dirZ: 1 },
+      { category: 'electronics', x: 18.55, y: 4.3, anchorZ: MARKET_NORTH_SHOP_FACADE_Z, dirZ: 1 },
       { category: 'sanitation', x: -8.15, y: 4.9, anchorZ: 19.05, dirZ: -1 },
       { category: 'decor_material', x: 3.35, y: 4.9, anchorZ: 19.05, dirZ: -1 },
       { category: 'pet', x: 14.85, y: 4.9, anchorZ: 19.05, dirZ: -1 },

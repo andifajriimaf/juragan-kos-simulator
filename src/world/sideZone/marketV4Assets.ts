@@ -2,6 +2,7 @@
 // gameplay, collisions, hours, traffic and weather; only replace shop visuals.
 import * as THREE from 'three';
 import type { MarketShopId } from '../../types';
+import { getMarketShopAssetOffsetZ } from './marketGround';
 import { createGltfLoader } from '../gltfLoader';
 import { disposeObject3D } from '../disposeObject';
 import { createRiggedGlbNpc } from '../characters/riggedNpc';
@@ -121,10 +122,12 @@ export async function installMarketV4Shops(host: ShopSwapHost): Promise<boolean>
     }
     const facing = entry.group.position.z < 10 ? 1 : -1;
     entry.notice.position.z = facing * 2.7;
-    // Asset vertices already have the game world coordinates baked in.
+    // Asset vertices have the original world coordinates baked in; offset both primitives.
+    const offsetZ = getMarketShopAssetOffsetZ(entry.group.position.z, facing);
     for (const id of [entry.shop, entry.shop + '_glow']) {
       const mesh = meshes.get(id);
       if (!mesh) continue;
+      mesh.position.z += offsetZ;
       mesh.castShadow = false;
       mesh.receiveShadow = true;
       if (id.endsWith('_glow') && mesh.material instanceof THREE.MeshStandardMaterial) {
