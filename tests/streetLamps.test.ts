@@ -43,10 +43,17 @@ function makeHost(isMobileGpu: boolean): LampHost {
   };
 }
 
-function globesOf(host: LampHost): THREE.Mesh[] {
-  const globes: THREE.Mesh[] = [];
+function globesOf(host: LampHost) {
+  const globes: { position: THREE.Vector3; material: THREE.Material }[] = [];
+  const matrix = new THREE.Matrix4();
+  host.scene.updateMatrixWorld();
   host.scene.traverse((obj) => {
-    if (obj instanceof THREE.Mesh && obj.material === host.bulbMat) globes.push(obj);
+    if (!(obj instanceof THREE.InstancedMesh) || obj.material !== host.bulbMat) return;
+    for (let i = 0; i < obj.count; i++) {
+      obj.getMatrixAt(i, matrix);
+      const position = new THREE.Vector3().setFromMatrixPosition(matrix.premultiply(obj.matrixWorld));
+      globes.push({ position, material: obj.material });
+    }
   });
   return globes;
 }
@@ -179,4 +186,31 @@ test('intensitas & pendar lampu jalan mati saat siang cerah, penuh saat malam', 
   const rainDay = streetLampPointIntensity(4.2);
   assert.ok(rainDay > 0, 'hujan siang: lampu jalan tetap menyala');
   assert.equal(streetLampPointIntensity(Number.NaN), 0);
+});
+
+test('lampu HP memakai empat pasang batch, satu kabel dan pendar tersembunyi saat siang', () => {
+  const host = makeHost(true);
+  const { group } = buildStreetLamps(host);
+  const poles = group.children.filter(o => o instanceof THREE.InstancedMesh && o.material === host.poleMat);
+  assert.equal(poles.length, 4);
+  const xs = globesOf(host).map(g => g.position.x);
+  const expected = [...KOS_SIDE_LAMP_XS, ...ACROSS_LAMP_XS];
+  assert.equal(xs.length, expected.length);
+  for (let i = 0; i < xs.length; i++) {
+    assert.ok(Math.abs(xs[i] - expected[i]) < 1e-5);
+    const box = host.colliders[i];
+    assert.ok(Math.abs((box.minX + box.maxX) / 2 - xs[i]) < 1e-5);
+    assert.equal((box.minZ + box.maxZ) / 2, i < KOS_SIDE_LAMP_XS.length ? KOS_SIDE_LAMP_Z : ACROSS_LAMP_Z);
+  }
+  const cables = group.children.filter(o => o instanceof THREE.LineSegments);
+  assert.equal(cables.length, 1);
+  assert.equal(cables[0].geometry.getAttribute('position').count, 120);
+  assert.equal(host.glowMats[0].visible, false);
+  let triangles = 0;
+  for (const o of group.children) {
+    if (!(o instanceof THREE.Mesh)) continue;
+    const geo = o.geometry;
+    triangles += (geo.index?.count ?? geo.getAttribute('position').count) / 3 * (o instanceof THREE.InstancedMesh ? o.count : 1);
+  }
+  assert.ok(triangles <= 2300, String(triangles));
 });

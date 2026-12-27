@@ -44,17 +44,9 @@ const palette = [
 ];
 const variant = { peach: 0, juragan: 1, sage: 2 } as const;
 // Setiap bidang memakai UV sendiri agar baris genteng sejajar tepi atap.
-export function buildNeighborRoof(w: number, d: number, style: HomeStyle, roofMat: THREE.Material) {
-  const i = variant[style];
-  const a = w / 2 + 0.43,
-    b = d / 2 + 0.4,
-    r = [0.42, 1.47, 2.55][i],
-    h = [2.1, 2.35, 1.69][i],
-    clay = palette[i][3];
+export function hipRoofGeometry(a: number, b: number, r: number, h: number) {
   const pos: number[] = [],
     uv: number[] = [];
-  const trim = new TrimBatch();
-  trim.add(clay, 0, h + 0.05, 0, r * 2 + 0.37, 0.17, 0.24);
   for (const s of [-1, 1]) {
     function v(x: number, y: number, z: number, u: number, v: number) {
       pos.push(s * x, y, s * z);
@@ -69,6 +61,24 @@ export function buildNeighborRoof(w: number, d: number, style: HomeStyle, roofMa
     v(a, 0, b, -b, 0);
     v(a, 0, -b, b, 0);
     v(r, h, 0, 0, a - r);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+export function buildNeighborRoof(w: number, d: number, style: HomeStyle, roofMat: THREE.Material) {
+  const i = variant[style];
+  const a = w / 2 + 0.43,
+    b = d / 2 + 0.4,
+    r = [0.42, 1.47, 2.55][i],
+    h = [2.1, 2.35, 1.69][i],
+    clay = palette[i][3];
+  const trim = new TrimBatch();
+  trim.add(clay, 0, h + 0.05, 0, r * 2 + 0.37, 0.17, 0.24);
+  for (const s of [-1, 1]) {
     trim.add(wood, 0, -0.09, s * (b - 0.085), a * 2, 0.18, 0.17);
     trim.add(honey, 0, -0.045, s * b, a * 2, 0.075, 0.05);
     trim.add(wood, s * (a - 0.06), -0.09, 0, 0.12, 0.18, b * 2);
@@ -82,10 +92,7 @@ export function buildNeighborRoof(w: number, d: number, style: HomeStyle, roofMa
       trim.tint[0].push(new THREE.Color(clay));
     }
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  geo.computeVertexNormals();
+  const geo = hipRoofGeometry(a, b, r, h);
   const roof = new THREE.Mesh(geo, roofMat);
   roof.name = 'simsRoof';
   roof.castShadow = true;

@@ -211,7 +211,7 @@ export function updateSnowRoofCaps(refs: SnowRoofRefs | null, snowing: boolean):
  * terangkat +0.08m agar nol z-fighting dan otomatis ikut tersembunyi saat occlusion.
  */
 export function attachNeighborRoofSnowCap(roof: THREE.Mesh, shape: number | THREE.BufferGeometry, height = 2.25): THREE.Mesh {
-  // Siluet jauh tetap limas. Rumah depan berbagi geometri genteng agar salju mengikuti bubungan.
+  // Atap kampung berbagi geometri genteng agar salju mengikuti bubungan.
   const geometry = typeof shape === 'number' ? new THREE.ConeGeometry(shape * 0.99, height, 4) : shape;
   const cap = new THREE.Mesh(geometry, getSnowMaterial());
   cap.name = 'neighbor-roof-snow-cap';
