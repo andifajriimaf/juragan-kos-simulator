@@ -86,7 +86,7 @@ test('Rumah Juragan: selesai tidur tetap di dalam kamar (bukan dilempar ke halam
   const wakeBody = mainSrc.slice(wakeIdx, mainSrc.indexOf('private exitOwnerRoomImmediate', wakeIdx));
   assert.ok(wakeBody.includes('this.world.enterOwnerRoom()'));
   assert.ok(wakeBody.includes('OWNER_ROOM_WAKE_SPOT'));
-  assert.ok(wakeBody.includes('OWNER_ROOM_WALK_BOUNDS'));
+  assert.ok(wakeBody.includes('getOwnerRoomWalkBounds(this.state.ownerHouse?.house)'));
   assert.ok(wakeBody.includes('this.controls.resetStandingAt('));
 
   const finishWakeIdx = mainSrc.indexOf('const finishWake = () => {');
@@ -165,6 +165,7 @@ function createDeskHostFixture() {
       modals.push({ title, html });
     },
     closeModal: () => {},
+    openHomeUpgrades: () => {},
     sitOnDeskChair: () => {
       sitCalls += 1;
       sitting = true;

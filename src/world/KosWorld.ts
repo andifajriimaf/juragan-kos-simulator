@@ -56,6 +56,8 @@ import { RainParticles } from './rainParticles';
 import { RainWetness } from './rainWetness';
 import { appendKolamSafeWaypoints, buildExitRoomWaypointsInRoom, isUnderRoofInBounds, type RoofBoundsContext } from './roomNavigation';
 import { FeedbackSystem } from './feedback';
+import { normalizeOwnerHouse, sameOwnerHouse, type OwnerHouseProgress } from '../game/core/ownerHouseProgress';
+import { syncOwnerHouseFacade } from './ownerHouseFacade';
 import { OwnerRoomScene } from './ownerRoomScene';
 import { buildOwnerHomeEntrance } from './ownerRoomDoor';
 import { InteractionRing } from './interactionRing';
@@ -712,7 +714,8 @@ export class KosWorld {
     coll: { ref: AABB; minX: number; maxX: number; minZ: number; maxZ: number }[];
   }>();
   /** Interior Rumah Juragan (kamar pribadi pemilik kos) — tersembunyi sampai pemain masuk. */
-  private readonly ownerRoomScene = new OwnerRoomScene();
+  private ownerRoomScene = new OwnerRoomScene();
+  private readonly ownerRoomEffects = new THREE.Group();
   private ownerRoomActive = false;
   private readonly ownerRoomHiddenVisible = new Map<THREE.Object3D, boolean>();
   private skyDomeMesh: THREE.Mesh | null = null;
@@ -1003,6 +1006,7 @@ export class KosWorld {
     this.buildYardAndProps();
     // Rumah Juragan: interior hangat (ditampilkan saat masuk) + gerbang rumah seberang
     // jalan di samping Warung Bu Dewi.
+    this.ownerRoomScene.group.add(this.ownerRoomEffects);
     this.scene.add(this.ownerRoomScene.group);
     for (const obj of this.ownerRoomScene.getInteractables()) this.interactables.push(obj);
     buildOwnerHomeEntrance(this.scene, this.interactables);
@@ -2507,6 +2511,7 @@ export class KosWorld {
   }
 
   public syncState(state: GameState) {
+    this.syncOwnerRoomProgress(state.ownerHouse);
     this.syncLayoutFacade(state);
     this.syncPets(state);
     this.syncStaffActors(state);
@@ -2913,6 +2918,7 @@ export class KosWorld {
     ctx.blockBActive = Boolean(state.upgrades.lahan_baru);
     ctx.sideBusiness = state.sideBusiness;
     ctx.laundryLuxury = Boolean(state.upgrades.laundry_mewah);
+    ctx.ownerHouseTier = state.ownerHouse?.house;
     return isUnderRoofInBounds(x, y, z, ctx);
   }
 
@@ -3800,6 +3806,24 @@ export class KosWorld {
     return steerAroundActorsImpl(selfObj, pos, goalDx, goalDz, opts, this._steerOut);
   }
 
+  /** Rebuild hanya ketika progres berubah; root efek tidur tetap stabil. */
+  private syncOwnerRoomProgress(raw: OwnerHouseProgress | undefined): void {
+    const progress = normalizeOwnerHouse(raw);
+    if (sameOwnerHouse(progress, this.ownerRoomScene.progress)) return;
+    const previous = this.ownerRoomScene;
+    if (progress.house !== previous.progress.house) syncOwnerHouseFacade(this.scene, progress.house);
+    const next = new OwnerRoomScene(progress);
+    next.group.visible = this.ownerRoomActive;
+    if (!previous.lampEnabled) next.toggleLamp();
+    for (const obj of previous.getInteractables()) this.removeInteractable(obj);
+    next.group.add(this.ownerRoomEffects);
+    removeAndDispose(this.scene, previous.group);
+    this.ownerRoomScene = next;
+    this.scene.add(next.group);
+    for (const obj of next.getInteractables()) this.interactables.push(obj);
+    this.shadowDirty = true;
+  }
+
   /** Collider perabot Rumah Juragan (dipakai saat pemain berada di dalam rumah). */
   public get ownerRoomColliders(): AABB[] {
     return this.ownerRoomScene.colliders;
@@ -3807,7 +3831,7 @@ export class KosWorld {
 
   /** Wadah visual interior Rumah Juragan (tempat efek tidur di kasur ditempel agar tidak ikut tersembunyi). */
   public get ownerRoomEffectRoot(): THREE.Object3D {
-    return this.ownerRoomScene.group;
+    return this.ownerRoomEffects;
   }
 
   /** Tekan saklar lampu Rumah Juragan; true = lampu menyala. */

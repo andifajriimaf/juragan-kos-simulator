@@ -13,7 +13,13 @@ import {
   OWNER_ROOM_DESK_CHAIR_LOCAL,
   OWNER_ROOM_ORIGIN_X,
   OWNER_ROOM_ORIGIN_Z,
+  OWNER_ROOM_HALF_WIDTH,
+  OWNER_ROOM_HALF_DEPTH,
+  OWNER_ROOM_ANNEX_WIDTH,
 } from '../game/core/ownerRoom.ts';
+import { normalizeOwnerHouse, type OwnerHouseProgress } from '../game/core/ownerHouseProgress';
+import { batchOwnerHouseAnnex } from './ownerHouseBatch';
+import { buildOwnerHouseAnnex, upgradeOwnerBed, upgradeOwnerDesk, upgradeOwnerStorage } from './ownerHouseFurnishings';
 import { addBox, addSphere, createOwnerRoomMaterials, type OwnerRoomMaterials } from './ownerRoomKit';
 import {
   makeCalendarTexture,
@@ -50,8 +56,8 @@ import {
   buildOwnerWindowSillDecor,
 } from './ownerRoomDecor';
 
-const ROOM_HALF_W = 3.6;
-const ROOM_HALF_D = 2.7;
+const ROOM_HALF_W = OWNER_ROOM_HALF_WIDTH;
+const ROOM_HALF_D = OWNER_ROOM_HALF_DEPTH;
 const WALL_H = 3.0;
 const WALL_T = 0.12;
 const FRONT_DOOR_Z = 2.62;
@@ -79,7 +85,14 @@ export class OwnerRoomScene {
   private lampOn = true;
   private bulbMat: THREE.MeshStandardMaterial | null = null;
 
-  constructor() {
+  private readonly annexWidth: number;
+  private readonly annexLamp: THREE.PointLight | null;
+  public readonly progress: OwnerHouseProgress;
+
+  constructor(progress = normalizeOwnerHouse(undefined)) {
+    this.progress = progress;
+    this.annexWidth = (progress.house - 1) * OWNER_ROOM_ANNEX_WIDTH;
+    this.annexLamp = this.annexWidth > 0 ? new THREE.PointLight(0xffe2b0, LAMP_DAY_INTENSITY, 12, 1.1) : null;
     this.group.name = 'ownerRoomGroup';
     this.group.position.set(OWNER_ROOM_ORIGIN_X, 0, OWNER_ROOM_ORIGIN_Z);
     this.group.visible = false;
@@ -95,6 +108,17 @@ export class OwnerRoomScene {
 
     this.buildShell(photoMat, clockFaceMat, calendarMat, doorMatTopMat);
     this.buildFurniture(photoMat, clockFaceMat, ledgerMat, calendarMat, rugTopMat);
+    if (progress.house > 1) {
+      const annex = new THREE.Group();
+      annex.name = 'ownerHouseAnnex';
+      buildOwnerHouseAnnex(annex, this.materials, this.colliders, progress.house, progress.lounge);
+      batchOwnerHouseAnnex(annex);
+      this.group.add(annex);
+    }
+    if (this.annexLamp) {
+      this.annexLamp.position.set(ROOM_HALF_W + this.annexWidth / 2, 2.5, 0.1);
+      this.group.add(this.annexLamp);
+    }
   }
 
   private buildShell(
@@ -112,7 +136,16 @@ export class OwnerRoomScene {
     addBox(g, ROOM_HALF_W * 2, 0.1, ROOM_HALF_D * 2, 0, -0.05, 0, m.floor, false, true);
     addBox(g, 7.0, 0.12, 0.06, 0, 0.06, BACK_WALL_Z + 0.09, m.floorTrim, false, true);
     addBox(g, 0.06, 0.12, 5.2, -3.47, 0.06, 0, m.floorTrim, false, true);
-    addBox(g, 0.06, 0.12, 5.2, 3.47, 0.06, 0, m.floorTrim, false, true);
+    addBox(g, 0.06, 0.12, 5.2, 3.47 + this.annexWidth, 0.06, 0, m.floorTrim, false, true);
+
+    // Ekspansi hanya dibangun bila terbeli, dengan lantai bertekstur berulang per ruang.
+    for (let i = 0; i < this.progress.house - 1; i++) {
+      const x = ROOM_HALF_W + (i + 0.5) * OWNER_ROOM_ANNEX_WIDTH;
+      addBox(g, OWNER_ROOM_ANNEX_WIDTH, 0.1, ROOM_HALF_D * 2, x, -0.05, 0, m.floor, false, true);
+      addBox(this.backWallGroup, OWNER_ROOM_ANNEX_WIDTH, WALL_H, WALL_T, x, WALL_H / 2, BACK_WALL_Z, m.wall);
+      addBox(this.backWallGroup, OWNER_ROOM_ANNEX_WIDTH, 0.08, 0.06, x, 2.95, BACK_WALL_Z + 0.07, m.wallTrim, false, true);
+      addBox(g, OWNER_ROOM_ANNEX_WIDTH, 0.12, 0.06, x, 0.06, BACK_WALL_Z + 0.09, m.floorTrim, false, true);
+    }
 
     // Dinding belakang (ikut jendela, gorden, jam, & bingkai foto agar cutaway-nya rapi).
     addBox(this.backWallGroup, ROOM_HALF_W * 2, WALL_H, WALL_T, 0, WALL_H / 2, BACK_WALL_Z, m.wall);
@@ -166,10 +199,11 @@ export class OwnerRoomScene {
     hooks.position.set(ROOM_HALF_W - 0.145, 1.78, 2.1);
     hooks.rotation.y = -Math.PI / 2;
     this.rightWallGroup.add(hooks);
+    this.rightWallGroup.position.x = this.annexWidth;
     this.group.add(this.leftWallGroup, this.rightWallGroup);
 
     // Tiang sudut depan (sisi depan sengaja terbuka supaya kamera leluasa melihat masuk).
-    for (const px of [-ROOM_HALF_W + 0.12, ROOM_HALF_W - 0.12]) {
+    for (const px of [-ROOM_HALF_W + 0.12, ROOM_HALF_W - 0.12 + this.annexWidth]) {
       addBox(g, 0.2, WALL_H, 0.2, px, WALL_H / 2, FRONT_DOOR_Z, m.wallTrim);
     }
 
@@ -279,6 +313,7 @@ export class OwnerRoomScene {
     };
 
     const bed = buildOwnerBed(m);
+    upgradeOwnerBed(bed, m, this.progress.bed);
     addPiece(bed, OWNER_ROOM_BED_LOCAL.x, OWNER_ROOM_BED_LOCAL.z, 0, [-2.79, -1.51, -2.43, -0.27]);
     tagInteractable(bed, {
       id: 'owner_room_bed',
@@ -291,6 +326,7 @@ export class OwnerRoomScene {
     addPiece(buildOwnerBedsideTable(m, clockFaceMat), -1.05, -2.25, 0, [-1.28, -0.82, -2.45, -2.05]);
 
     const desk = buildOwnerDesk(m, photoMat, ledgerMat, calendarMat);
+    upgradeOwnerDesk(desk, m, this.progress.desk);
     addPiece(desk, 1.85, -2.2, 0, [1.29, 2.41, -2.49, -1.91]);
     tagInteractable(desk, {
       id: 'owner_room_desk',
@@ -308,7 +344,10 @@ export class OwnerRoomScene {
     );
     addPiece(buildOwnerWasteBin(m), 1.46, -2.3, 0, null);
     addPiece(buildOwnerLowCabinet(m), 0, -2.34, 0, [-0.66, 0.66, -2.52, -2.12]);
-    addPiece(buildOwnerWardrobe(m), 3.12, 0.6, 0, [2.83, 3.41, 0.02, 1.18]);
+    const wardrobe = buildOwnerWardrobe(m);
+    upgradeOwnerStorage(wardrobe, m, this.progress.storage);
+    const wardrobeOffset = this.annexWidth;
+    addPiece(wardrobe, 3.12 + wardrobeOffset, 0.6, 0, [2.83 + wardrobeOffset, 3.41 + wardrobeOffset, 0.02, 1.18]);
     addPiece(buildOwnerRug(m, rugTopMat), 0, 0.35, 0, null);
     addPiece(buildOwnerFan(m), 2.55, 1.65, -0.4, [2.3, 2.8, 1.4, 1.9]);
     addPiece(buildOwnerBookshelf(m, photoMat), -3.3, 0.85, Math.PI / 2, [-3.5, -3.1, 0.35, 1.35]);
@@ -333,6 +372,8 @@ export class OwnerRoomScene {
   }
 
   /** Tekan saklar lampu rumah; mengembalikan status baru (true = menyala). */
+  public get lampEnabled(): boolean { return this.lampOn; }
+
   public toggleLamp(): boolean {
     this.lampOn = !this.lampOn;
     this.applyLampIntensity();
@@ -342,6 +383,7 @@ export class OwnerRoomScene {
   private applyLampIntensity(): void {
     const target = this.lampOn ? (this.lampNight ? LAMP_NIGHT_INTENSITY : LAMP_DAY_INTENSITY) : 0;
     if (this.lamp.intensity !== target) this.lamp.intensity = target;
+    if (this.annexLamp && this.annexLamp.intensity !== target) this.annexLamp.intensity = target;
     if (this.bulbMat) {
       const emissive = this.lampOn ? BULB_ON_EMISSIVE : BULB_OFF_EMISSIVE;
       if (this.bulbMat.emissiveIntensity !== emissive) this.bulbMat.emissiveIntensity = emissive;
@@ -361,7 +403,7 @@ export class OwnerRoomScene {
       playerX,
       playerZ,
       ox - ROOM_HALF_W,
-      ox + ROOM_HALF_W,
+      ox + ROOM_HALF_W + this.annexWidth,
       oz - ROOM_HALF_D - 0.02,
       oz - ROOM_HALF_D + 0.2
     );
@@ -380,8 +422,8 @@ export class OwnerRoomScene {
       camZ,
       playerX,
       playerZ,
-      ox + ROOM_HALF_W - 0.14,
-      ox + ROOM_HALF_W + 0.02,
+      ox + ROOM_HALF_W + this.annexWidth - 0.14,
+      ox + ROOM_HALF_W + this.annexWidth + 0.02,
       oz - ROOM_HALF_D,
       oz + ROOM_HALF_D
     );

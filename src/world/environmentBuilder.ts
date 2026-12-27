@@ -15,6 +15,8 @@ import {
   makeWoodTexture,
 } from './stylized';
 import { getPropTexture } from './propTextures';
+import { OWNER_HOME_FACADE_NAME } from './ownerHouseFacade';
+import { OWNER_HOME_HOUSE } from '../game/core/ownerRoom';
 import { addPropContactShadow } from './buildingContactShadows';
 import { buildGangAlleyDressing, KOS_SIDE_ALLEY_DRESSING } from './gangAlleyDressing';
 import { buildKampungGateFrame } from './sideZone/kampungGate';
@@ -676,6 +678,7 @@ function buildNeighborHouses(
     const h = houseConfigs[hi];
     const g = new THREE.Group();
     g.position.set(h.x, 0, h.z);
+    if (h.x === OWNER_HOME_HOUSE.centerX) g.name = OWNER_HOME_FACADE_NAME;
     // Across-the-street houses rotate 180° so their front porch, door, & windows face the road (-Z)!
     if (h.faceRoad) g.rotation.y = Math.PI;
 

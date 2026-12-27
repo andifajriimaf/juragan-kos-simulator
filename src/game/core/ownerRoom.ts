@@ -1,3 +1,4 @@
+import { ownerHouseTier, type OwnerHouseTier } from './ownerHouseProgress.ts';
 import { southZ } from './streetLayout.ts';
 // Rumah Juragan (kamar pribadi pemilik kos): batas dunia, titik masuk/keluar, &
 // aturan murni tanpa DOM/Three.js supaya bisa dites.
@@ -21,6 +22,25 @@ export const OWNER_ROOM_WALK_BOUNDS = {
   minZ: OWNER_ROOM_ORIGIN_Z - 2.2,
   maxZ: OWNER_ROOM_ORIGIN_Z + 2.3,
 } as const;
+
+/** Lebar setiap sayap baru; tetap di dalam batas kamera dunia. */
+export const OWNER_ROOM_ANNEX_WIDTH = 2.3;
+export const OWNER_ROOM_HALF_WIDTH = 3.6;
+export const OWNER_ROOM_HALF_DEPTH = 2.7;
+const WALK_BOUNDS_BY_TIER = ([1, 2, 3, 4] as const).map((tier) => ({
+  ...OWNER_ROOM_WALK_BOUNDS,
+  maxX: OWNER_ROOM_WALK_BOUNDS.maxX + (tier - 1) * OWNER_ROOM_ANNEX_WIDTH,
+}));
+
+export function getOwnerRoomWalkBounds(tier: OwnerHouseTier = 1) {
+  return WALK_BOUNDS_BY_TIER[ownerHouseTier(tier) - 1];
+}
+
+/** Identitas bounds interior dari cache (tidak mengubah kamera zona lain). */
+export function isOwnerRoomWalkBounds(value: unknown): boolean {
+  return value === WALK_BOUNDS_BY_TIER[0] || value === WALK_BOUNDS_BY_TIER[1] ||
+    value === WALK_BOUNDS_BY_TIER[2] || value === WALK_BOUNDS_BY_TIER[3];
+}
 
 /** Titik pijakan saat baru masuk lewat pintu depan (menghadap ke dalam ruangan). */
 export const OWNER_ROOM_ENTRY = {
@@ -91,7 +111,7 @@ export const OWNER_ROOM_EXTERIOR_SPAWN = {
 } as const;
 
 /** True kalau posisi (x, z) berada di dalam Rumah Juragan (termasuk sedikit kelonggaran tepi). */
-export function isInsideOwnerRoomBounds(x: number, z: number): boolean {
-  const b = OWNER_ROOM_WALK_BOUNDS;
+export function isInsideOwnerRoomBounds(x: number, z: number, tier: OwnerHouseTier = 1): boolean {
+  const b = getOwnerRoomWalkBounds(ownerHouseTier(tier));
   return x >= b.minX - 0.5 && x <= b.maxX + 0.5 && z >= b.minZ - 0.5 && z <= b.maxZ + 0.5;
 }
