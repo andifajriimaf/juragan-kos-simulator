@@ -2003,7 +2003,7 @@ export class KosWorld {
       roughness: 0.2,
     });
     const floor2Y = 3.18;
-    this.buildCheapUpgrades(woodMat, darkWoodMat);
+    this.buildCheapUpgrades(floor2Y);
     this.buildGardenPonds(wallCream, woodMat, darkWoodMat, roofTileMat);
     this.buildLuxuryFacade(steelMat, marbleMat, goldMat, teakMat, ledStripMat);
     this.buildFloor2BlockA(wallCream, woodMat, darkWoodMat, steelMat, floor2Y);
@@ -2142,7 +2142,7 @@ export class KosWorld {
   }
 
   /** Upgrade murah awal (rak sepatu, keset, dispenser, jemuran) — isinya di `./cheapUpgradesBuilder.ts`. */
-  private buildCheapUpgrades(woodMat: THREE.Material, darkWoodMat: THREE.Material) {
+  private buildCheapUpgrades(floor2Y: number) {
     buildCheapUpgradesGroup(
       {
         scene: this.scene,
@@ -2162,8 +2162,7 @@ export class KosWorld {
         addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
           this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
       },
-      woodMat,
-      darkWoodMat
+      floor2Y
     );
   }
 

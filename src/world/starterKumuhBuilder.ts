@@ -1,3 +1,5 @@
+import { ColoredParts } from './coloredParts';
+import { batchRigidChildren } from './rigidBatches';
 // Detail "Kos Warisan Terbengkalai" (Stage 1): plester kelupas, lumut, seng karat &
 // terpal biru di atap, papan jendela 103, papan "TERIMA KOS" pudar, sulur liar, &
 // rumput liar yang bisa dicabut. Ditambah detail Stage 2 (papan tamu + keran).
@@ -36,24 +38,25 @@ export interface StarterKumuhBuilderHost {
   ): THREE.Mesh;
 }
 
-/**
- * Satu helai rumput liar: pita tipis yang meruncing & melengkung ke samping,
- * dibuat sekali lalu dipakai bersama semua rumpun (geometri dibagi).
- */
-function makeGrassBladeGeometry(height: number): THREE.BufferGeometry {
-  const geo = new THREE.PlaneGeometry(0.06, height, 1, 4);
-  geo.translate(0, height / 2, 0);
-  const pos = geo.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) {
-    const t = Math.max(0, Math.min(1, pos.getY(i) / height));
-    // Lebar menyusut ke ujung & ujungnya melengkung, seperti helai rumput.
-    pos.setX(i, pos.getX(i) * (1 - t * 0.86));
-    pos.setZ(i, t * t * height * 0.42);
+// One shared, two-sided mesh per pickable clump. Curved blades use two segments.
+function weedTemplate() {
+  const parts = new ColoredParts();
+  for (let i = 0; i < 11; i++) {
+    const angle = i * 2.399;
+    const height = 0.25 + ((i * 5) % 7) * 0.038;
+    const blade = new THREE.PlaneGeometry(0.06, height, 1, 2);
+    const pos = blade.getAttribute('position');
+    for (let j = 0; j < pos.count; j++) {
+      const t = pos.getY(j) / height + 0.5;
+      pos.setXYZ(j, pos.getX(j) * (1 - 0.93 * t), t * height, -t * t * 0.14);
+    }
+    blade.computeVertexNormals();
+    blade.rotateZ(-0.16 - (i % 5) * 0.1).rotateY(-angle);
+    const radius = 0.012 + (i % 3) * 0.03;
+    parts.add(blade, [0x759333, 0x99a742, 0x527c35, 0xc79f4f][i % 4],
+      Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
   }
-  pos.needsUpdate = true;
-  geo.computeVertexNormals();
-  geo.userData.shared = true;
-  return geo;
+  return parts.finish();
 }
 
 /**
@@ -104,39 +107,8 @@ export function buildStarterKumuhDetailsGroup(host: StarterKumuhBuilderHost): vo
   }
 
   const mossMat = host.mat(0x45582e, 0.96);
-  const dampMat = host.mat(0x6b6356, 0.94);
-  const plasterMat = host.mat(0x8c857b, 0.92);
-  const oldWoodMat = host.mat(0x6b4d33, 0.94);
-  const vineMat = host.mat(0x3b5e26, 0.95);
-
-  // 1. Damp/moss water-damage stains & peeling plaster patches strictly on SOLID wall sections (NEVER across open doorways!)
-  const wallPatches: [number, number, number, number, number][] = [
-    [-5.68, 0.52, 0.45, 0.68, 0],
-    [-3.18, 0.46, 0.85, 0.56, 1],
-    [-2.02, 0.55, 0.48, 0.72, 0],
-    [0.82, 0.48, 0.85, 0.58, 0],
-    [2.02, 0.52, 0.48, 0.68, 1],
-    [4.82, 0.5, 0.85, 0.6, 0],
-    [5.68, 0.58, 0.42, 0.74, 1],
-    [-3.2, 2.38, 0.72, 0.38, 2],
-    [0.85, 2.42, 0.78, 0.38, 2],
-    [4.85, 2.35, 0.68, 0.4, 2],
-  ];
-  for (const [px, py, pw, ph, kind] of wallPatches) {
-    const m = kind === 0 ? mossMat : kind === 1 ? dampMat : plasterMat;
-    host.addBox(pw, ph, 0.04, px, py, -3.4, m, host.starterKumuhGroup, false, false);
-  }
-
-  // 2. Cracked/stained patches on front concrete veranda floor
-  for (const [vx, vz, vw, vd] of [
-    [-4.6, -2.0, 1.35, 0.85],
-    [-1.1, -2.45, 1.1, 0.7],
-    [2.6, -1.9, 1.4, 0.9],
-    [5.1, -2.6, 0.95, 0.75],
-  ]) {
-    host.addBox(vw, 0.02, vd, vx, 0.155, vz, dampMat, host.starterKumuhGroup, false, false);
-  }
-
+  const oldWoodMat = host.mat(0x795136, 0.94);
+  // Plaster, exposed brick, damp and concrete cracks are baked into the starter maps.
   // 3. Corrugated rusty zinc patches + faded blue leak tarp + moss patches on starter roof
   const corrugatedTex = makeCanvasTexture(128, 128, (ctx, w, h) => {
     ctx.fillStyle = '#7b8084';
@@ -161,7 +133,7 @@ export function buildStarterKumuhDetailsGroup(host: StarterKumuhBuilderHost): vo
   rustPatch.rotation.set(0.34, 0, -0.02);
   host.starterRoofPatchGroup.add(rustPatch);
   // Faded blue plastic tarp patched over roof leak
-  const tarpMat = new THREE.MeshStandardMaterial({ color: 0x2563a6, roughness: 0.78 });
+  const tarpMat = new THREE.MeshStandardMaterial({ color: 0x3a789b, roughness: 0.78 });
   const tarpPatch = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.038, 1.6), tarpMat);
   tarpPatch.position.set(-0.6, 4.22, -2.75);
   tarpPatch.rotation.set(0.34, 0, 0.04);
@@ -175,6 +147,7 @@ export function buildStarterKumuhDetailsGroup(host: StarterKumuhBuilderHost): vo
   roofMoss2.position.set(-5.1, 3.98, -2.0);
   roofMoss2.rotation.x = 0.34;
   host.starterRoofPatchGroup.add(roofMoss2);
+  batchRigidChildren(host.starterRoofPatchGroup);
   host.roofGroup.add(host.starterRoofPatchGroup);
 
   // 4. Boarded wooden planks on Room 103 window + crooked faded "TERIMA KOS (LAMA KOSONG)" plaque (clear of WiFi router at x=-2!)
@@ -184,7 +157,7 @@ export function buildStarterKumuhDetailsGroup(host: StarterKumuhBuilderHost): vo
   board2.rotation.z = 0.11;
 
   const oldSignTex = makeCanvasTexture(256, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#c7beaa';
+    ctx.fillStyle = '#d0b487';
     ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = '#5c4b3b';
     ctx.lineWidth = 8;
@@ -214,15 +187,28 @@ export function buildStarterKumuhDetailsGroup(host: StarterKumuhBuilderHost): vo
   oldSign.rotation.z = -0.15;
 
   // 5. Creeping wild vines climbing the outer left & right veranda pillars
-  const vineGeo = new THREE.DodecahedronGeometry(0.14, 0);
-  for (const vx of [-6.0, 6.0]) {
-    for (let i = 0; i < 10; i++) {
-      const leaf = new THREE.Mesh(vineGeo, vineMat);
-      leaf.scale.setScalar(0.85 + (i % 3) * 0.22);
-      leaf.position.set(vx + Math.sin(i * 1.4) * 0.18, 0.34 + i * 0.26, -1.22 + Math.cos(i * 1.3) * 0.14);
-      host.starterKumuhGroup.add(leaf);
+  const foliage = new ColoredParts();
+  const foliageMat = new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: 0.94, side: THREE.DoubleSide,
+  });
+  for (const x of [-6, 6]) {
+    foliage.add(new THREE.PlaneGeometry(0.034, 2.64), 0x526332, x, 1.65, -1.125);
+    for (let i = 0; i < 18; i++) {
+      const side = i % 2 ? 1 : -1;
+      const leaf = new THREE.PlaneGeometry(0.18, 0.34, 1, 2);
+      const pos = leaf.getAttribute('position');
+      for (let j = 0; j < pos.count; j++) {
+        if (j < 2 || j > 3) pos.setX(j, pos.getX(j) * 0.06);
+        else pos.setZ(j, 0.055);
+      }
+      leaf.computeVertexNormals();
+      leaf.rotateZ(side * 0.77).rotateY(Math.sin(i) * 0.65);
+      foliage.add(leaf, [0x476526, 0x799336, 0x567c2d][i % 3],
+        x + side * 0.095, 0.34 + i * 0.155, -1.11);
     }
   }
+  host.starterKumuhGroup.add(new THREE.Mesh(foliage.finish(), foliageMat));
+  batchRigidChildren(host.starterKumuhGroup);
 
   // 7. Wild weed clumps: tumbuh acak di tepi teras, tepi pagar, & sela conblock —
   //    bukan berjejer rapi — dan bisa dicabut satu-satu ala Harvest Moon!
@@ -242,19 +228,7 @@ export function buildStarterKumuhDetailsGroup(host: StarterKumuhBuilderHost): vo
       weedSpots.push([x, z]);
     }
   }
-  // Satu geometri helai rumput berbagi: pita tipis yang meruncing & melengkung ke
-  // ujung (bukan kerucut runcing), jadi rumpun terlihat seperti rumput liar sungguhan.
-  const bladeGeo = makeGrassBladeGeometry(0.36);
-  const weedBladeMat = new THREE.MeshStandardMaterial({
-    color: 0x4e7a2c,
-    roughness: 0.92,
-    side: THREE.DoubleSide,
-  });
-  const dryWeedBladeMat = new THREE.MeshStandardMaterial({
-    color: 0x8a7c46,
-    roughness: 0.95,
-    side: THREE.DoubleSide,
-  });
+  const clump = weedTemplate();
   weedSpots.forEach(([wx, wz], wIdx) => {
     const weedId = `weed_${wIdx}`;
     const weedGrp = new THREE.Group();
@@ -262,22 +236,7 @@ export function buildStarterKumuhDetailsGroup(host: StarterKumuhBuilderHost): vo
     // Tiap rumpun sedikit berbeda besar & arah hadapnya (tidak seragam).
     weedGrp.scale.setScalar(0.86 + (wIdx % 5) * 0.07);
     weedGrp.rotation.y = (wIdx * 1.7) % (Math.PI * 2);
-    // 11 helai yang menyebar ke segala arah dengan tinggi & kemiringan berbeda,
-    // supaya siluetnya berumbai (bukan tiga duri berdiri). Arah & besar rumpun
-    // ikut diacak per rumpun agar tidak terlihat seragam.
-    const BLADES = 11;
-    for (let i = 0; i < BLADES; i++) {
-      const blade = new THREE.Mesh(bladeGeo, i % 4 === 3 ? dryWeedBladeMat : weedBladeMat);
-      const ang = i * 2.399 + wIdx * 0.7;
-      const rad = 0.012 + (i % 3) * 0.03;
-      blade.position.set(Math.cos(ang) * rad, 0, Math.sin(ang) * rad);
-      // Urutan YXZ: helai dimiringkan dulu lalu diputar mengelilingi pangkalnya.
-      blade.rotation.order = 'YXZ';
-      blade.rotation.y = ang;
-      blade.rotation.z = 0.16 + ((i * 3) % 5) * 0.1;
-      blade.scale.set(0.85 + (i % 4) * 0.12, 0.7 + ((i * 5) % 7) * 0.1, 1);
-      weedGrp.add(blade);
-    }
+    weedGrp.add(new THREE.Mesh(clump, foliageMat));
     tagInteractable(weedGrp, {
       id: weedId,
       kind: 'weed',
@@ -295,10 +254,10 @@ export function buildStarterKumuhDetailsGroup(host: StarterKumuhBuilderHost): vo
   const cleanSignTex = makeCanvasTexture(256, 128, (ctx, w, h) => {
     ctx.fillStyle = '#fef3c7';
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#92400e';
+    ctx.strokeStyle = '#906234';
     ctx.lineWidth = 8;
     ctx.strokeRect(6, 6, w - 12, h - 12);
-    ctx.fillStyle = '#78350f';
+    ctx.fillStyle = '#35583b';
     ctx.font = 'bold 24px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('TAMU WAJIB LAPOR', w / 2, 54);
