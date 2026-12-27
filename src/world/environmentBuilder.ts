@@ -1,3 +1,4 @@
+import { buildMapHorizon } from './mapHorizon.ts';
 import { buildDistantCozyTrees } from './distantCozyTrees.ts';
 import { SIDEWALK_WIDTH, NEAR_CURB_Z, ROAD_CENTER_Z, FAR_CURB_Z, NEAR_WALK_Z, FAR_WALK_Z, southZ } from '../game/core/streetLayout.ts';
 import * as THREE from 'three';
@@ -116,6 +117,7 @@ function buildGrassAndDistant(host: EnvironmentBuilderHost, neighborSnowCaps: TH
   grass.receiveShadow = true;
   host.scene.add(grass);
   host.groundPlane = grass;
+  buildMapHorizon(host.scene, 'kos');
 
   // Distant silhouette trees & neighbor rooftops behind & beside the kos so the horizon feels lush & expansive!
   const distWallMats = [
