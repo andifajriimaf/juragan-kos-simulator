@@ -1,4 +1,4 @@
-const AUDIO_PREF_KEY = 'juragan_kos_audio_v1';
+export const AUDIO_PREF_KEY = 'juragan_kos_audio_v1';
 
 export interface AudioSettings {
   muted: boolean;

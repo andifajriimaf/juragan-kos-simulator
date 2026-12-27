@@ -10,16 +10,20 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="theme-color" content="#ea580c" />
+  <meta name="theme-color" content="#164835" />
   <link rel="manifest" href="./manifest.json" crossorigin="use-credentials" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=4" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=4" />
-  <title>KosKita Simulator: Kelola Kos &amp; Laundry</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=6" />
+  <meta name="apple-mobile-web-app-title" content="Juragan Kampung" />
+  <link rel="apple-touch-icon" sizes="120x120" href="./apple-touch-icon-120.png?v=6" />
+  <link rel="apple-touch-icon" sizes="152x152" href="./apple-touch-icon-152.png?v=6" />
+  <link rel="apple-touch-icon" sizes="167x167" href="./apple-touch-icon-167.png?v=6" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=6" />
+  <title>Juragan Kampung</title>
 </head>
 <body>
   <div id="env-badge" class="env-badge env-main" aria-hidden="true">MAIN</div>
-  <!-- Intro 2 tahap langsung dari awal buka game: 1) Baby Ze Presents (sambil 3D dimuat), 2) Animasi masuk KosKita Simulator. -->
-  <div id="intro-overlay" class="intro-overlay show" aria-hidden="true" style="position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#2f2117 0%,#1a120c 62%,#0c0805 100%);">
+  <!-- Intro 2 tahap langsung dari awal buka game: 1) Baby Ze Presents (sambil 3D dimuat), 2) Animasi masuk Juragan Kampung. -->
+  <div id="intro-overlay" class="intro-overlay show" aria-label="Pembuka Juragan Kampung" style="position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#2f2117 0%,#1a120c 62%,#0c0805 100%);">
     <div class="intro-motes" aria-hidden="true">
       <span class="intro-mote intro-mote-1"></span>
       <span class="intro-mote intro-mote-2"></span>
@@ -28,7 +32,7 @@
       <span class="intro-mote intro-mote-5"></span>
       <span class="intro-mote intro-mote-6"></span>
     </div>
-    <div id="intro-stage-studio" class="intro-stage intro-stage-studio active">
+    <div id="intro-stage-studio" class="intro-stage intro-stage-studio">
       <div class="intro-studio-glow"></div>
       <!-- Keep the opaque interior sharp and feather only the silhouette. -->
       <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -53,7 +57,7 @@
       </div>
       <div class="intro-loading-pill" aria-hidden="true">
         <span class="intro-loading-dot"></span>
-        <span>Menyiapkan dunia KosKita...</span>
+        <span>Menyiapkan dunia Juragan Kampung...</span>
       </div>
     </div>
     <div id="intro-stage-game" class="intro-stage intro-stage-game">
@@ -62,7 +66,7 @@
       <div class="intro-ring" aria-hidden="true"></div>
       <div class="intro-logo-wrap">
         <div class="intro-logo">
-          <img src="./koskita-logo.webp?v=1" alt="KosKita Simulator" class="intro-logo-img" />
+          <img src="./juragan-kampung.webp" alt="Juragan Kampung" class="intro-logo-img" />
           <div class="intro-logo-shimmer" aria-hidden="true"></div>
         </div>
         <span class="intro-spark intro-spark-1" aria-hidden="true">✦</span>
@@ -77,62 +81,16 @@
   </div>
   <script>
     (function(){
-      window.__introStartedAt = performance.now();
-      var ov = document.getElementById('intro-overlay');
-      var mediaBox = document.getElementById('intro-babyze-media');
-      var reducedOS = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      var reducedPref = false;
-      try { reducedPref = localStorage.getItem('juragan_kos_reduce_motion_v1') === 'reduce'; } catch (e) {}
-      var reduced = reducedOS || reducedPref;
-      if (reduced && ov) {
-        ov.classList.remove('show');
-        ov.style.display = 'none';
-      } else if (mediaBox) {
-        // Bound the 114% waist-up crop to the 560px source, with a minimum for readability.
-        var limit = Math.max(192, Math.floor(560 / (1.14 * (window.devicePixelRatio || 1))));
-        mediaBox.parentElement.style.setProperty('--babyze-limit', limit + 'px');
-        var ua = navigator.userAgent || '';
-        var tp = navigator.maxTouchPoints || 0;
-        var isIos = /iPad|iPhone|iPod/i.test(ua) || (/Macintosh/i.test(ua) && tp > 1) || /CriOS|FxiOS|EdgiOS/i.test(ua);
-        var isSafari = /Safari/i.test(ua) && !/Chrome|Chromium|Android|Edg|OPR|Firefox|FxiOS|CriOS/i.test(ua);
-        var probe = document.createElement('video');
-        var canVp9 = typeof probe.canPlayType === 'function' ? probe.canPlayType('video/webm; codecs="vp9"') : '';
-        var useWebm = !isIos && !isSafari && (canVp9 === 'probably' || canVp9 === 'maybe');
-        var mountWebp = function() {
-          mediaBox.innerHTML = '';
-          var img = document.createElement('img');
-          img.src = './intro/babyze_wave.webp';
-          img.alt = 'Baby Ze';
-          img.className = 'intro-babyze-asset';
-          mediaBox.appendChild(img);
-        };
-        if (useWebm) {
-          var v = document.createElement('video');
-          v.src = './intro/babyze_wave.webm';
-          v.className = 'intro-babyze-asset';
-          v.autoplay = true;
-          v.muted = true;
-          v.defaultMuted = true;
-          v.loop = true;
-          v.playsInline = true;
-          v.setAttribute('playsinline', '');
-          v.setAttribute('webkit-playsinline', '');
-          v.preload = 'auto';
-          v.addEventListener('error', mountWebp, { once: true });
-          mediaBox.appendChild(v);
-          var p = v.play();
-          if (p && typeof p.catch === 'function') p.catch(mountWebp);
-        } else {
-          mountWebp();
-        }
+      // Muat film sebelum bundle 3D. Jangan unduh video saat Kurangi Animasi aktif.
+      var overlay = document.getElementById('intro-overlay');
+      var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      try { reduced = reduced || localStorage.getItem('juragan_kos_reduce_motion_v1') === 'reduce'; } catch {}
+      function hideSplash() {
+        overlay.classList.remove('show');
+        overlay.style.display = 'none';
       }
-      // Pengaman jika skrip utama gagal memanggil playIntroReveal()
-      setTimeout(function(){
-        if (ov && ov.dataset.played !== '1') {
-          ov.classList.add('intro-hide');
-          setTimeout(function(){ if (ov) { ov.classList.remove('show', 'intro-hide'); ov.style.display = ''; } }, 450);
-        }
-      }, 7500);
+      if (reduced) hideSplash();
+
       window.addEventListener('load', function(){
         if (navigator.storage && typeof navigator.storage.persist === 'function') {
           navigator.storage.persist().catch(function(){});
@@ -400,24 +358,16 @@
   <!-- Start / Game Title Screen Overlay -->
   <div id="start-overlay">
     <div class="title-backdrop" aria-hidden="true">
-      <img class="title-bg-img" src="./title-bg.svg?v=1" alt="" decoding="async" draggable="false" />
-      <span class="title-sun-glow"></span>
-      <span class="title-firefly title-firefly-1"></span>
-      <span class="title-firefly title-firefly-2"></span>
-      <span class="title-firefly title-firefly-3"></span>
-      <span class="title-firefly title-firefly-4"></span>
-      <span class="title-firefly title-firefly-5"></span>
-      <span class="title-firefly title-firefly-6"></span>
+      <img class="title-bg-img" src="./title-courtyard.webp" alt="" decoding="async" draggable="false" />
     </div>
     <button id="btn-title-settings" type="button" class="title-settings-btn" aria-label="Pengaturan" title="Pengaturan">⚙️</button>
     <div class="title-stage">
       <div class="title-hero">
         <div class="title-logo-row">
           <h1 class="title-logo title-logo-emblem">
-            <img src="./koskita-logo.webp?v=1" alt="KosKita Simulator" class="title-logo-img" />
+            <img src="./juragan-kampung.webp" alt="Juragan Kampung" class="title-logo-img" />
           </h1>
         </div>
-        <p class="title-tagline">Bangun, isi, dan kelola kos impianmu sampai jadi kebanggaan RT!</p>
       </div>
 
       <div class="title-menu">
@@ -515,7 +465,7 @@
     <div class="pause-card">
       <div class="pause-header">
         <button id="btn-pause-mute" type="button" class="pause-mute-btn" title="Bisukan / Nyalakan Audio" aria-label="Bisukan atau nyalakan audio">🔊</button>
-        <div class="pause-header-eyebrow">KOSKITA SIMULATOR</div>
+        <div class="pause-header-eyebrow">JURAGAN KAMPUNG</div>
         <div class="pause-header-title">Istirahat Sebentar</div>
       </div>
       <div class="pause-body">
@@ -575,6 +525,6 @@
     </div>
   </div>
 
-  <script type="module" src="/src/main.ts"></script>
+  <script type="module" src="/src/boot.ts"></script>
 </body>
 </html>

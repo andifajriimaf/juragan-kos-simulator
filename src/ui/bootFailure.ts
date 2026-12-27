@@ -8,8 +8,9 @@ export function runGameBoot(start: () => void, onFailure: (error: unknown) => vo
 }
 
 export function showGameBootFailure(error: unknown): void {
-  console.error('KosKita gagal memulai', error);
+  console.error('Juragan Kampung gagal memulai', error);
   const intro = document.getElementById('intro-overlay');
+  intro?.dispatchEvent(new Event('boot-failed'));
   intro?.querySelector('video')?.pause();
   intro?.remove();
   const panel = document.createElement('div');
@@ -18,7 +19,7 @@ export function showGameBootFailure(error: unknown): void {
   panel.setAttribute('aria-label', 'Game gagal dimulai');
   panel.style.cssText = 'position:fixed;inset:0;z-index:100000;display:grid;place-content:center;padding:24px;background:#1a120c;color:#fff;text-align:center;gap:16px';
   const heading = document.createElement('h2');
-  heading.textContent = 'KosKita belum bisa dimulai';
+  heading.textContent = 'Juragan Kampung belum bisa dimulai';
   const message = document.createElement('p');
   message.textContent = 'Tampilan 3D atau proses awal game gagal dimuat. Pastikan browser mendukung WebGL, lalu coba lagi. Progres tidak dihapus.';
   const retry = document.createElement('button');

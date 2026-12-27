@@ -1,24 +1,13 @@
-// Intro 2 tahap langsung sejak game dibuka:
-// 1) Splash Studio "BABY ZE PRESENTS" (muncul instan sambil dunia 3D dimuat di belakang layar;
-//    WebM VP9 + alpha untuk Chrome/Android/Firefox, fallback WebP animasi transparan untuk iOS/Safari).
-// 2) Animasi masuk logo "KOSKITA SIMULATOR" (pantulan elastis, sunburst, kilau, bintang),
-//    lalu memudar mulus ke layar judul.
-// Berjalan penuh sampai selesai, dan menghormati pilihan "Kurangi Animasi" / OS.
-
 import { isReducedMotionActive } from './settings/motionPref.ts';
+import { playOpeningFilm } from './introFilm.ts';
 
 const STUDIO_DURATION_MS = 4000;
-const STUDIO_MIN_REMAINING_MS = 1400;
 const STAGE_CROSSFADE_MS = 320;
 const GAME_LOGO_DURATION_MS = 2000;
 const FADE_OUT_MS = 420;
 
 const BABYZE_WEBM_SRC = './intro/babyze_wave.webm';
 const BABYZE_WEBP_SRC = './intro/babyze_wave.webp';
-
-interface IntroBootWindow extends Window {
-  __introStartedAt?: number;
-}
 
 /**
  * Menentukan apakah browser mendukung <video> WebM VP9 dengan kanal alpha transparan.
@@ -123,23 +112,24 @@ function ensureBabyZeMedia(container: HTMLElement): () => void {
   };
 }
 
-export function playIntroReveal(): void {
+// Mulai sedini mungkin. Frame 3D pertama bisa tiba sebelum atau sesudah film siap.
+export function startOpening(): void {
   const overlay = document.getElementById('intro-overlay');
-  if (!overlay || overlay.dataset.played === '1') return;
+  if (!overlay || !overlay.classList.contains('show') || overlay.dataset.played === '1') return;
   overlay.dataset.played = '1';
+  if (isReducedMotionActive()) {
+    overlay.style.display = 'none';
+    overlay.classList.remove('show');
+    return;
+  }
+  playOpeningFilm(overlay, () => playFallbackIntro(overlay));
+}
 
+// Jalur ringan untuk perangkat yang tidak dapat memutar film H.264.
+function playFallbackIntro(overlay: HTMLElement): void {
   const studioStage = document.getElementById('intro-stage-studio');
   const gameStage = document.getElementById('intro-stage-game');
   const mediaContainer = document.getElementById('intro-babyze-media');
-
-  const reduced = isReducedMotionActive();
-  if (reduced) {
-    if (mediaContainer) disposeExistingMedia(mediaContainer);
-    overlay.classList.remove('show', 'intro-hide');
-    overlay.style.display = 'none';
-    return;
-  }
-
   const cleanupMedia = mediaContainer ? ensureBabyZeMedia(mediaContainer) : () => {};
 
   overlay.style.display = '';
@@ -173,9 +163,6 @@ export function playIntroReveal(): void {
   };
 
   if (studioStage && gameStage) {
-    const startedAt = (window as IntroBootWindow).__introStartedAt;
-    const elapsed = typeof startedAt === 'number' ? Math.max(0, performance.now() - startedAt) : 0;
-    const studioWaitMs = Math.max(STUDIO_MIN_REMAINING_MS, STUDIO_DURATION_MS - elapsed);
 
     timers.push(
       window.setTimeout(() => {
@@ -190,7 +177,7 @@ export function playIntroReveal(): void {
             timers.push(window.setTimeout(dismiss, GAME_LOGO_DURATION_MS));
           }, STAGE_CROSSFADE_MS)
         );
-      }, studioWaitMs)
+      }, STUDIO_DURATION_MS)
     );
   } else {
     timers.push(window.setTimeout(dismiss, GAME_LOGO_DURATION_MS));

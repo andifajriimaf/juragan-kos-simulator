@@ -294,7 +294,6 @@ import {
 } from './ui/help/onboardingGuideUI';
 import { pauseMenuText } from './ui/modals/pauseMenu';
 import { syncReturnToTitleDom } from './ui/titleScreen';
-import { playIntroReveal } from './ui/introReveal';
 import { runSelfTests, showSelfTestResults } from './ui/selftest';
 import { getRoomCenterX as getRoomCenterXCoord, updateTenantActivities } from './game/tenant/tenantSchedule';
 import {
@@ -3928,8 +3927,6 @@ class JuraganKosGame {
       renameKos: (name) => {
         this.state.kosName = name;
         this.world.setKosName(name);
-        const h1 = document.querySelector('#start-overlay h1');
-        if (h1) h1.textContent = name;
         this.save();
       },
       editPlayerCharacter: () => {
@@ -3942,8 +3939,6 @@ class JuraganKosGame {
             this.state.kosName = kosName;
             this.world.setPlayerAppearance(appearance);
             this.world.setKosName(kosName);
-            const h1 = document.querySelector('#start-overlay h1');
-            if (h1) h1.textContent = kosName;
             this.save();
             this.controls.setEnabled(true);
             this.toast(`Karakter ${appearance.name} & nama "${kosName}" berhasil disimpan!`);
@@ -6988,7 +6983,11 @@ class JuraganKosGame {
     if (!this.bootLoaderDismissed) {
       this.bootLoaderDismissed = true;
       this.bootDurationMs = performance.now() - this.bootStartedAt;
-      playIntroReveal();
+      const splash = document.getElementById('intro-overlay');
+      if (splash) {
+        splash.dataset.gameReady = '1';
+        splash.dispatchEvent(new Event('game-ready'));
+      }
     }
   };
 
