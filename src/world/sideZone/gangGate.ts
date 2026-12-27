@@ -20,6 +20,7 @@ export interface GangGateOptions {
   subtitle: string;
   /** Tiang lentera ganda di sisi gang (default true). */
   lamps?: boolean;
+  signGlow?: number;
 }
 
 function addBox(
@@ -123,6 +124,11 @@ export function buildGangGate(scene: THREE.Scene, opts: GangGateOptions): THREE.
 
   const signTex = makeGateSignTexture(2.35, 0.72, { title: opts.title, subtitle: opts.subtitle });
   const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.68 });
+  if (opts.signGlow) {
+    signMat.emissiveMap = signTex;
+    signMat.emissive.setHex(0xffe6c2);
+    signMat.emissiveIntensity = opts.signGlow;
+  }
   addBox(gate, 2.35, 0.72, 0.12, 0, 3.15, 0.15, signMat, false, false);
 
   if (opts.lamps !== false) {
