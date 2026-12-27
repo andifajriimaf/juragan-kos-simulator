@@ -100,22 +100,6 @@ export function resolveRoomStatusVisual(
   return ROOM_STATUS_KOSONG;
 }
 
-export interface RoomStatusIndicatorHost {
-  mat(color: number, roughness?: number): THREE.MeshStandardMaterial;
-  addBox(
-    w: number,
-    h: number,
-    d: number,
-    x: number,
-    y: number,
-    z: number,
-    material: THREE.Material,
-    parent?: THREE.Object3D,
-    castShadow?: boolean,
-    receiveShadow?: boolean
-  ): THREE.Mesh;
-}
-
 export interface RoomStatusIndicatorRefs {
   readonly lampMat: THREE.MeshStandardMaterial;
   readonly iconMat: THREE.SpriteMaterial;
@@ -140,17 +124,12 @@ function badgeTextureFor(look: RoomStatusLook): THREE.Texture | null {
 
 /** Bangun lampu indikator + ikon status di luar pintu kamar (sekali saat dunia dibuat). */
 export function buildRoomStatusIndicator(
-  host: RoomStatusIndicatorHost,
   cx: number,
   baseY: number,
   parent: THREE.Object3D
 ): RoomStatusIndicatorRefs {
   const x = cx + ROOM_STATUS_LAMP_X_OFFSET;
   const y = baseY + ROOM_STATUS_LAMP_Y_OFFSET;
-  // Rumah lampu kotak gelap supaya lampu tidak terlihat mengambang di dinding.
-  host.addBox(0.24, 0.24, 0.05, x, y, ROOM_STATUS_LAMP_Z, host.mat(0x8c5230, 0.76), parent, false, false);
-  host.addBox(0.15, 0.15, 0.03, x, y, ROOM_STATUS_LAMP_Z + 0.03, host.mat(0x54311e, 0.66), parent, false, false);
-
   const lampMat = new THREE.MeshStandardMaterial({
     color: ROOM_STATUS_KOSONG.colorHex,
     emissive: ROOM_STATUS_KOSONG.emissiveHex,
@@ -158,7 +137,7 @@ export function buildRoomStatusIndicator(
     roughness: 0.3,
     metalness: 0.25,
   });
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.072, 7, 5), lampMat);
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.072, 6, 4), lampMat);
   lamp.position.set(x, y, ROOM_STATUS_LAMP_Z + 0.055);
   lamp.castShadow = false;
   lamp.receiveShadow = false;

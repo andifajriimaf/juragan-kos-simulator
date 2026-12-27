@@ -37,17 +37,17 @@ let lampRodGeo: THREE.CylinderGeometry | null = null;
 let lampShadeGeo: THREE.CylinderGeometry | null = null;
 
 function getLampRoseGeo(): THREE.CylinderGeometry {
-  if (!lampRoseGeo) lampRoseGeo = new THREE.CylinderGeometry(0.17, 0.17, 0.028, 16);
+  if (!lampRoseGeo) lampRoseGeo = new THREE.CylinderGeometry(0.17, 0.17, 0.028, 10);
   return lampRoseGeo;
 }
 
 function getLampRodGeo(): THREE.CylinderGeometry {
-  if (!lampRodGeo) lampRodGeo = new THREE.CylinderGeometry(0.016, 0.016, 0.12, 8);
+  if (!lampRodGeo) lampRodGeo = new THREE.CylinderGeometry(0.016, 0.016, 0.12, 6, 1, true);
   return lampRodGeo;
 }
 
 function getLampShadeGeo(): THREE.CylinderGeometry {
-  if (!lampShadeGeo) lampShadeGeo = new THREE.CylinderGeometry(0.15, 0.36, 0.3, 18, 1, true);
+  if (!lampShadeGeo) lampShadeGeo = new THREE.CylinderGeometry(0.15, 0.36, 0.3, 12, 1, true);
   return lampShadeGeo;
 }
 

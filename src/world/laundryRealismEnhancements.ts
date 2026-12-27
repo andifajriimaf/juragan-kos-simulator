@@ -1,3 +1,4 @@
+import { batchLaundryProps } from './cozyLaundry.ts';
 // Peningkatan realisme Usaha Laundry (eksterior ruko, busa mesin cuci & LED status,
 // rak orderan siap ambil dinamis, jerigen 5L, uap setrika/pengering pooled, & lampu adaptif).
 // Semua fungsi update per-frame zero-allocation dan ringan di GPU HP.
@@ -252,8 +253,8 @@ export function buildLaundryExteriorEnhancements(
   // 1. Kanopi / Awning depan bergaris (ikut sembunyi bersama roofGrp saat Juragan masuk)
   const awningTex = makeCanvasTexture(128, 64, (ctx, w, h) => {
     const stripeW = 16;
-    const c1 = isLuxLaundry ? '#1e3a5f' : '#0284c7';
-    const c2 = isLuxLaundry ? '#fef3c7' : '#f8fafc';
+    const c1 = isLuxLaundry ? '#174b42' : '#0284c7';
+    const c2 = isLuxLaundry ? '#23584b' : '#f8fafc';
     for (let x = 0; x < w; x += stripeW) {
       ctx.fillStyle = (x / stripeW) % 2 === 0 ? c1 : c2;
       ctx.fillRect(x, 0, stripeW, h);
@@ -357,7 +358,7 @@ export function buildLaundryExteriorEnhancements(
     host.addBox(0.04, 0.24, 0.04, -0.16, -0.4, bz, frameMat, acGrp, false, false);
   }
   // Kisi kipas melingkar + bilah kipas berputar
-  const grillRing = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.018, 6, 16), slateDarkMat);
+  const grillRing = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.018, 4, 12), slateDarkMat);
   grillRing.rotation.y = Math.PI / 2;
   grillRing.position.set(0.165, 0, -0.12);
   acGrp.add(grillRing);
@@ -403,7 +404,7 @@ export function buildLaundryPickupRack(
   }
   // Papan label kecil "SIAP AMBIL" di atas rak
   const labelTex = makeCanvasTexture(256, 48, (ctx, w, h) => {
-    ctx.fillStyle = '#0284c7';
+    ctx.fillStyle = '#1d5a4b';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 24px sans-serif';
@@ -443,6 +444,7 @@ export function buildLaundryPickupRack(
       host.addBox(0.33, 0.18, 0.35, 0, 0.095, 0, wrapMat, bundle, false, false);
       // Stiker nota warna-warni di sisi depan bungkusan
       host.addBox(0.11, 0.08, 0.008, 0.06, 0.1, 0.182, host.mat(notePalette[idx % notePalette.length], 0.85), bundle, false, false);
+      batchLaundryProps(bundle);
       bundle.visible = false;
       rackGrp.add(bundle);
       refs.pickupBundles.push(bundle);
@@ -482,6 +484,7 @@ export function buildLaundryInteriorDetails(
     host.addBox(0.055, 0.05, 0.055, 0.04, 0.3, 0, capMat, jGrp, false, false);
     host.addBox(0.04, 0.14, 0.04, -0.095, 0.18, 0, bodyMat, jGrp, false, false);
     host.addBox(0.13, 0.11, 0.008, 0, 0.14, 0.075, labelMat, jGrp, false, false);
+    batchLaundryProps(jGrp);
     g.add(jGrp);
   }
 

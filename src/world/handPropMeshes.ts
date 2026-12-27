@@ -1,3 +1,4 @@
+import { batchRigidChildren } from './rigidBatches.ts';
 import * as THREE from 'three';
 
 type MatFactory = (color: number, roughness?: number) => THREE.Material;
@@ -560,11 +561,15 @@ function buildUmbrella(canopyHex: number) {
 }
 
 /** Pivot at the actual wooden grip so tilting the pole never pulls it out of the hand. */
-export function createPalmUmbrellaMesh(canopyHex: number) {
+export function createPalmUmbrellaMesh(canopyHex: number, batch = false) {
   const holder = new THREE.Group();
   const { group, canopyMat, crown, gripShaft } = buildUmbrella(canopyHex);
   group.visible = true;
   group.position.copy(gripShaft.position).negate();
+  if (batch) {
+    batchRigidChildren(crown);
+    batchRigidChildren(group);
+  }
   holder.add(group);
   const setLift = (lift: number) => {
     // Raise the folded umbrella beside the head before tilting it inwards.

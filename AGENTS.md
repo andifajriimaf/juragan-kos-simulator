@@ -1,11 +1,12 @@
 # AGENTS.md — Panduan Bersama (Devin, OhMyGame, FreeMilk)
 
-Panduan kerja bersama untuk semua AI coding agent yang mengerjakan repo **KosKita Simulator (`juragan-kos-simulator`)** agar desain, performa, dan kualitas kode tetap konsisten, anti-*godcode*, serta tidak saling bentrok.
+Panduan kerja bersama untuk semua AI coding agent yang mengerjakan repo **Juragan Kampung (`juragan-kos-simulator`)** agar desain, performa, dan kualitas kode tetap konsisten, anti-*godcode*, serta tidak saling bentrok.
 
 ---
 
 ## 1. Visi Produk & Arah Visual
-- **Konsep:** Simulator manajemen kos & usaha sampingan 3D bergaya santai (*cozy*) ala *Warung Life Simulator*, nyaman dimainkan di HP (landscape & portrait) maupun desktop.
+- **Konsep:** Simulator manajemen kos & usaha sampingan 3D bergaya santai (*cozy*) ala *Warung Life Simulator*.
+- **Target produk untuk semua agent: HP iOS dan Android dalam orientasi landscape.** Utamakan kontrol sentuh, area aman layar, keterbacaan, waktu muat, serta penggunaan memori dan GPU di HP. Semua aksi utama harus bisa dilakukan tanpa mouse, hover, atau keyboard. Desktop hanya opsional untuk pengujian.
 - **Progresi bertahap:** Mulai dari kos sederhana/kecil yang belum rapi, lalu dibersihkan, diperbaiki, dicat, diisi furnitur, dan dikembangkan bertahap (Lantai 2, Blok B, Lantai 2 Blok B, Laundry, Warung Pecel Bu Dewi, dll.). Jangan membuat tampilan awal langsung mewah/futuristik.
 - **Target kualitas:** Game sedang dipoles sampai benar-benar matang sebelum dibungkus menjadi APK. Cloud save ditunda sampai tahap APK; saat ini memakai autosave + 3 slot manual di `localStorage` + ekspor/impor JSON.
 - **Bahasa UI:** Bahasa Indonesia natural, hangat, dan ringkas. Karakter ketua RT resmi bernama **Pak RT Hendra** (bukan Pak RW / Slamet).
@@ -19,13 +20,14 @@ Panduan kerja bersama untuk semua AI coding agent yang mengerjakan repo **KosKit
   ```bash
   npm run build   # tsc --noEmit && vite build
   npm test        # node --experimental-strip-types --test tests/*.test.ts
+  npm run test:e2e  # Simulasi HP landscape wajib sebelum merge. Desktop dan portrait opsional.
   ```
 - **Deploy Vercel hanya atas perintah eksplisit pemilik untuk setiap publikasi.** Push, PR, merge, dan permintaan cek status tidak memberi izin deploy. Jangan menjalankan ulang job deploy lama atau memicu deploy lewat CLI tanpa perintah pemilik. Jika target belum jelas, tanyakan branch tujuan. Setelah diminta, buka Actions → Build, Test, & Deploy to Vercel → Run workflow dan pilih branch yang diminta. Gunakan `dev` untuk preview, `test` untuk pengujian, atau `main` untuk produksi. Periksa hasil langkah deploy sebelum menyatakan versi sudah tayang.
 
 ---
 
 ## 3. Peta Arsitektur Kode
-- `index.html` & `src/style.css` — Layout HUD, modal, HP Juragan, kontrol sentuh, dan responsive mobile landscape/portrait.
+- `index.html` & `src/style.css` — Layout HUD, modal, HP Juragan, kontrol sentuh, tata letak HP landscape, dan penanganan rotasi.
 - `src/main.ts` — Orkestrasi game loop, state, HUD, interaksi, dan modal.
 - `src/world/KosWorld.ts` — Scene 3D, bangunan Blok A/B Lt.1–2, NPC, penghuni, lalu lintas, cuaca, pencahayaan.
 - `src/world/` — Modul pure/helper dunia (`walkArea.ts`, `tenantRoam.ts`, `actorCollision.ts`, `tenantWaypoints.ts`, `clouds.ts`, dll.).
@@ -80,7 +82,7 @@ Alur promosi branch: **`agent/<nama-fitur>` → PR ke `dev` → cek manual pemil
    ```
 2. **Isolasi kerja:** Jika ada lebih dari satu agent aktif bersamaan, wajib gunakan `git worktree` di folder terpisah agar tidak saling menimpa file.
 3. **Larangan push langsung:** Dilarang keras push langsung atau force-push ke `dev`, `test`, atau `main`. Jangan jalankan perintah git destruktif (reset, revert massal, hapus kerja belum di-commit) tanpa izin eksplisit pemilik.
-4. **Syarat PR ke `dev`:** Wajib pastikan kedua perintah verifikasi lolos (`npm run build` dan `npm test`) sebelum membuka Pull Request ke `dev`.
+4. **Syarat PR ke `dev`:** Wajib pastikan `npm run build`, `npm test`, dan `npm run test:e2e` HP landscape lolos sebelum membuka Pull Request ke `dev`.
 5. **Edit terarah (Scope):** Hanya ubah file yang relevan dengan task. Jangan memformat ulang seluruh file, menghapus fitur yang sudah berjalan, atau mengubah file konfigurasi global tanpa diminta.
 6. **Keamanan:** Jangan pernah commit secret, token, kunci API, atau file sementara/screenshot debug.
 7. **Cleanup:** Setelah PR di-merge ke `dev`, hapus branch agent yang sudah selesai.

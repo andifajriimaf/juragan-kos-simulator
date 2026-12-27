@@ -1,3 +1,4 @@
+import { showRoomDetails } from './roomDetailVisibility';
 import { CozyRoomFront } from './cozyRoomFront';
 import { CozyTenantKit } from './cozyTenantKit';
 import { DEWI_SPAWN_Z, southZ } from '../game/core/streetLayout.ts';
@@ -343,6 +344,7 @@ export interface RoomVisuals {
   statusIndicator?: RoomStatusIndicatorRefs;
   lastDarkState?: 'normal' | 'off' | 'broken';
   interiorCulled?: boolean;
+  indoorDetails: THREE.Group;
   furnitureMeshes: Record<FurnitureType, THREE.Group>;
   slotMeshes: Record<FurnitureType, THREE.Mesh>;
   fanBlades: THREE.Group;
@@ -672,6 +674,7 @@ export class KosWorld {
   private rightFenceMesh!: THREE.Mesh;
   private gateSignMesh!: THREE.Mesh;
   /** Plang kosan sudah dicat rapi? (false = papan kayu lapuk warisan kos lama). */
+  private syncYardPaint?: (painted: boolean) => void;
   private gateSignPainted = false;
   private gateSignThemeId: string | null = null;
   private gateSignStyleKey = '';
@@ -2046,10 +2049,9 @@ export class KosWorld {
       { cx, idx, roomNum, parent, baseY, addColliders, floor, block }
     );
 
-    this.buildRoomVipExtras(cx, baseY, divZ, backZ, isVipB, parent, floor, addColliders);
+    const { indoorDetails, frontWallGroup, doorPivot, doorSandals, ceilingLight, bulbMesh, bulbMat, bathLight, bathBulbMat, darknessBox, leakPuddle, leakDropsGroup, leakDrops, brokenAlertSprite, statusIndicator } = this.buildRoomFront(cx, idx, roomNum, wallCream, parent, baseY, isVipB, bathCenterZ, addColliders, floor, block);
 
-    const { frontWallGroup, doorPivot, doorSandals, ceilingLight, bulbMesh, bulbMat, bathLight, bathBulbMat, darknessBox, leakPuddle, leakDropsGroup, leakDrops, brokenAlertSprite, statusIndicator } = this.buildRoomFront(cx, idx, roomNum, wallCream, parent, baseY, isVipB, bathCenterZ, addColliders, floor, block);
-
+    this.buildRoomVipExtras(cx, baseY, divZ, backZ, isVipB, indoorDetails, floor, addColliders);
     const { furnitureMeshes, slotMeshes, fanBlades } = this.buildRoomFurniture(cx, idx, baseY, divZ, bedExt, isVipB, parent, darkWoodMat, woodMat, backZ, addColliders, floor, block);
     this.buildRoomDecor(cx, idx, baseY, divZ, parent, darkWoodMat, furnitureMeshes, slotMeshes);
 
@@ -2062,6 +2064,7 @@ export class KosWorld {
       wallMat,
       currentPaint: 'krem',
       frontWallGroup,
+      indoorDetails,
       backWallMesh,
       leftWallMesh,
       rightWallMesh,
@@ -2329,7 +2332,7 @@ export class KosWorld {
 
   private buildYardAndProps() {
     const self = this;
-    buildYardPropsAndEarlyPolish({
+    this.syncYardPaint = buildYardPropsAndEarlyPolish({
       scene: this.scene,
       colliders: this.colliders,
       interactables: this.interactables,
@@ -2936,6 +2939,7 @@ export class KosWorld {
     const key = `${painted ? 1 : 0}|${theme}`;
     if (key === this.gateSignStyleKey) return;
     this.gateSignStyleKey = key;
+    this.syncYardPaint?.(painted);
     this.gateSignPainted = painted;
     this.gateSignThemeId = theme;
     const mats = this.gateSignMesh.material as THREE.Material[];
@@ -3838,6 +3842,7 @@ export class KosWorld {
     this.sultanFx.update(elapsed, this.starterRibMat, this.starterWallMat);
 
     this.updateWallCutaway(cameraPos, playerPos, isIsometric, inRoom, playerFloor);
+    this.roomFrontKit.rows.sync();
     this.updateOcclusion(cameraPos, playerPos, state, dt, elapsed, isIsometric, showRoofA, showRoofB);
 
     this.updateOutdoorSeparation(state);
@@ -4839,6 +4844,10 @@ export class KosWorld {
         (!showRoofA && rv.block === 'A') ||
         (!showRoofB && rv.block === 'B');
       const shouldCullInterior = !roomInteriorVisible;
+      rv.indoorDetails.visible = showRoomDetails(
+        shouldCullInterior, rv.frontWallGroup.visible, cameraPos.x, cameraPos.z,
+        playerPos.x, playerPos.z, rv.centerX
+      );
       if (rv.interiorCulled !== shouldCullInterior) {
         rv.interiorCulled = shouldCullInterior;
         for (const ft in rv.furnitureMeshes) {
@@ -5207,6 +5216,7 @@ export class KosWorld {
     this.sultanFx.dispose();
     this.construction.dispose(this.scene);
     this.renovationSpotFx.dispose(this.scene);
+    this.roomFrontKit.rows.clear();
     disposeObject3D(this.scene);
     this.kosanPlantScatter.dispose();
     this.kosanPlantScatterMounts.length = 0;

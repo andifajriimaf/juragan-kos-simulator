@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { shouldUseAlphaWebm } from '../src/ui/introReveal.ts';
+import { openingVolume } from '../src/ui/introFilm.ts';
 
 describe('introReveal browser detection', () => {
   it('uses WebM VP9 alpha on Chrome Desktop & Android Chrome when supported', () => {
@@ -40,7 +41,7 @@ describe('introReveal browser detection', () => {
     assert.equal(shouldUseAlphaWebm(chromeWin, 0, ''), false);
   });
 
-  it('index.html starts directly with Baby Ze studio stage (no boot-loader) and animated KosKita stage', () => {
+  it('index.html starts directly with Baby Ze studio stage (no boot-loader) and animated Juragan Kampung stage', () => {
     const html = readFileSync(resolve('index.html'), 'utf8');
     assert.doesNotMatch(html, /id="boot-loader"/);
     assert.match(html, /id="intro-overlay" class="intro-overlay show"/);
@@ -50,5 +51,19 @@ describe('introReveal browser detection', () => {
     assert.match(html, /class="intro-sunburst"/);
     assert.match(html, /class="intro-logo-shimmer"/);
     assert.doesNotMatch(html, /moonton/i);
+  });
+});
+
+
+describe('volume film saat game dibuka', () => {
+  const read = (prefs: object) => openingVolume({ getItem: () => JSON.stringify(prefs) });
+  it('mengikuti volume utama dan musik walau efek suara dimatikan', () => {
+    assert.equal(read({ master: 0.5, bgm: 0.25, sfx: 0 }), 0.125);
+    assert.equal(read({ master: 2, bgm: -1 }), 0);
+  });
+  it('menjaga mode bisu dan gagal dengan aman jika preferensi tidak terbaca', () => {
+    assert.equal(read({ muted: true, master: 1, bgm: 1 }), 0);
+    assert.equal(openingVolume({ getItem: () => '{' }), 0);
+    assert.equal(openingVolume({ getItem: () => { throw new Error('blocked'); } }), 0);
   });
 });

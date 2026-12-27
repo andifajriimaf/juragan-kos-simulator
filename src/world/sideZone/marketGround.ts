@@ -32,6 +32,9 @@ export const MARKET_NORTH_SHOP_CENTER_Z =
 export const MARKET_SOUTH_SHOP_CENTER_Z =
   MARKET_SOUTH_SHOP_FACADE_Z + MARKET_SOUTH_SHOP_COLLIDER_FRONT_OFFSET;
 
+/** Fallback procedural lebih dalam dari model V4; rapatkan ke footprint yang sama. */
+export const MARKET_SOUTH_SHOP_FALLBACK_DEPTH_SCALE = 0.66;
+
 /** Pedagang berdiri 0,55 m di depan tepi trotoar toko yang dijaganya. */
 const MARKET_SELLER_FRONT_OFFSET = 0.55;
 export const MARKET_NORTH_SELLER_Z = MARKET_NORTH_SHOP_FACADE_Z + MARKET_SELLER_FRONT_OFFSET;

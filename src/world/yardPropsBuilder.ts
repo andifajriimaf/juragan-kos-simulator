@@ -1,5 +1,6 @@
+import { buildGateTrim, buildSideTrim, buildTeakBench, YardPalette } from './tropicalYard.ts';
 import * as THREE from 'three';
-import { makeAbandonedBrickTexture, makeBrickTexture, makeWallTexture, makeWoodTexture } from './stylized';
+import { makeAbandonedBrickTexture, makeBrickTexture, makeWallTexture } from './stylized';
 import { getPropTexture } from './propTextures';
 import { tagInteractable } from './kosUtils';
 import { addPropContactShadow } from './buildingContactShadows';
@@ -52,7 +53,8 @@ export interface YardPropsBuilderHost {
   makeGateSignTexture(name: string, painted?: boolean, themeId?: string | null): THREE.CanvasTexture;
 }
 
-export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
+export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost) {
+  const palette = new YardPalette();
   if (!host.exteriorFenceMat) {
     // Pagar plester bertekstur (mutable agar aman diganti warna/tekstur saat upgrade cat/tema)
     host.exteriorFenceMat = host.mat(0xf0dfd0, 0.86, makeWallTexture(), true);
@@ -69,53 +71,25 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
     host.gatePillarMat = host.mat(0xb8aea0, 0.94, host.gatePillarAbandonedTex, true);
   }
   const brickMat = host.gatePillarMat;
-  const fenceCapMat = new THREE.MeshStandardMaterial({
-    color: 0x94a3b8,
-    roughness: 0.42,
-    metalness: 0.65,
-    map: getPropTexture('brushedSteel'),
-  });
-  const fencePlinthMat = host.mat(0x64748b, 0.88);
-  const sconceIronMat = new THREE.MeshStandardMaterial({
-    color: 0x1e293b,
-    roughness: 0.44,
-    metalness: 0.7,
-    map: getPropTexture('brushedSteel'),
-  });
-  const sconceGlowMat = new THREE.MeshStandardMaterial({
-    color: 0xfef3c7,
-    emissive: 0xfbbf24,
-    emissiveIntensity: 0.72,
-    roughness: 0.25,
-  });
-
+  const sideTrim = buildSideTrim(palette);
   host.addBox(0.3, 1.25, 13.8, -8.0, 0.62, -0.8, wallFenceMat);
-  host.addBox(0.42, 0.09, 13.84, -8.0, 1.29, -0.8, fenceCapMat, host.scene, false, true);
-  host.addBox(0.36, 0.12, 13.74, -8.0, 0.06, -0.8, fencePlinthMat, host.scene, false, true);
+  const leftTrim = sideTrim.clone();
+  leftTrim.position.set(-8, 0.62, -0.8);
+  host.scene.add(leftTrim);
   host.colliders.push({ minX: -8.3, maxX: -7.7, minZ: -8.0, maxZ: 6.2 });
   host.rightFenceMesh = host.addBox(0.3, 1.25, 13.8, 8.0, 0.62, -0.8, wallFenceMat);
   // Tutup & plinth pagar kanan ikut anak dari rightFenceMesh agar tersembunyi saat Blok B dibangun
-  host.addBox(0.42, 0.09, 13.84, 0, 0.67, 0, fenceCapMat, host.rightFenceMesh, false, true);
-  host.addBox(0.36, 0.12, 13.74, 0, -0.56, 0, fencePlinthMat, host.rightFenceMesh, false, true);
+  host.rightFenceMesh.add(sideTrim);
   host.colliders.push({ minX: 7.7, maxX: 8.3, minZ: -8.0, maxZ: 6.2, requireNoBlockB: true });
   host.addBox(6.4, 1.15, 0.3, -4.8, 0.58, 5.9, wallFenceMat);
-  host.addBox(6.46, 0.09, 0.4, -4.8, 1.195, 5.9, fenceCapMat, host.scene, false, true);
-  host.addBox(6.36, 0.12, 0.36, -4.8, 0.06, 5.9, fencePlinthMat, host.scene, false, true);
   host.colliders.push({ minX: -8.2, maxX: -1.6, minZ: 5.65, maxZ: 6.15 });
   host.addBox(6.4, 1.15, 0.3, 4.8, 0.58, 5.9, wallFenceMat);
-  host.addBox(6.46, 0.09, 0.4, 4.8, 1.195, 5.9, fenceCapMat, host.scene, false, true);
-  host.addBox(6.36, 0.12, 0.36, 4.8, 0.06, 5.9, fencePlinthMat, host.scene, false, true);
   host.colliders.push({ minX: 1.6, maxX: 8.2, minZ: 5.65, maxZ: 6.15 });
 
-  host.addBox(0.48, 2.35, 0.48, -1.65, 1.18, 5.9, brickMat);
-  host.addBox(0.48, 2.35, 0.48, 1.65, 1.18, 5.9, brickMat);
-  // Alas & lampu sconce hangat di tiang gerbang (senada dengan tiang gerbang Blok B)
-  for (const gx of [-1.65, 1.65]) {
-    host.addBox(0.56, 0.22, 0.56, gx, 0.12, 5.9, fencePlinthMat, host.scene, false, true);
-    host.addBox(0.2, 0.05, 0.16, gx, 1.62, 6.2, sconceIronMat, host.scene, false, false);
-    host.addBox(0.15, 0.22, 0.14, gx, 1.75, 6.2, sconceGlowMat, host.scene, false, false);
-    host.addBox(0.22, 0.05, 0.18, gx, 1.88, 6.2, sconceIronMat, host.scene, false, false);
-  }
+  const pillars = [-1.65, 1.65].map(x =>
+    host.addBox(0.48, 2.14, 0.48, x, 1.07, 5.9, brickMat)
+  );
+  buildGateTrim(host.scene, palette);
   host.colliders.push({ minX: -1.95, maxX: -1.35, minZ: 5.60, maxZ: 6.20 });
   host.colliders.push({ minX: 1.35, maxX: 1.95, minZ: 5.60, maxZ: 6.20 });
 
@@ -134,17 +108,14 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
       new THREE.MeshBasicMaterial({ map: signTex }),
     ]
   );
+  signBoard.geometry.clearGroups();
+  signBoard.geometry.addGroup(0, 24, 0);
+  signBoard.geometry.addGroup(24, 6, 4);
+  signBoard.geometry.addGroup(30, 6, 5);
   signBoard.position.set(0, 2.68, 5.9);
   signBoard.castShadow = true;
   host.gateSignMesh = signBoard;
   host.scene.add(signBoard);
-  // Bingkai kayu tipis mengelilingi papan: plang tampak dipasang rapi, bukan papan telanjang.
-  for (const by of [3.17, 2.19]) {
-    host.addBox(3.72, 0.07, 0.18, 0, by, 5.9, signFrameMat, host.scene, false, false);
-  }
-  for (const bx of [-1.83, 1.83]) {
-    host.addBox(0.07, 1.05, 0.18, bx, 2.68, 5.9, signFrameMat, host.scene, false, false);
-  }
   // Emblem 5 bintang "Tingkat Kos" di atas plang gerbang; menyala bertahap sesuai upgrade.
   host.upgradeTierEmblem = buildUpgradeLevelEmblem(host.scene);
 
@@ -153,50 +124,7 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
   bench.rotation.y = Math.PI;
   // Bayangan kontak lembut di bawah bangku taman supaya tidak terlihat melayang.
   addPropContactShadow(bench, 0, 0, 1.2);
-  // Kayu jati taman termakan cuaca: pakai tekstur motif kayu properti yang sudah ada (hemat memori)
-  const bWood = host.mat(0xb56b34, 0.76, getPropTexture('wood'));
-  // Besi tempa taman: logam sikat, roughness tinggi (kusam kena cuaca) + metalness baja
-  const bIron = new THREE.MeshStandardMaterial({
-    color: 0x1e293b,
-    roughness: 0.44,
-    metalness: 0.72,
-    map: getPropTexture('brushedSteel'),
-  });
-  const bBrass = new THREE.MeshStandardMaterial({
-    color: 0xd97706,
-    roughness: 0.32,
-    metalness: 0.82,
-    map: getPropTexture('brushedSteel'),
-  });
-
-  for (const sz of [-0.18, -0.06, 0.06, 0.18]) {
-    host.addBox(1.86, 0.045, 0.095, 0, 0.45, sz, bWood, bench);
-  }
-  for (let bi = 0; bi < 3; bi++) {
-    const slat = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.095, 0.04), bWood);
-    slat.position.set(0, 0.62 + bi * 0.125, -0.24 - bi * 0.025);
-    slat.rotation.x = -0.18;
-    slat.castShadow = true;
-    slat.receiveShadow = true;
-    bench.add(slat);
-  }
-  for (const lx of [-0.76, 0.76]) {
-    host.addBox(0.055, 0.44, 0.055, lx, 0.22, 0.2, bIron, bench);
-    host.addBox(0.055, 0.44, 0.055, lx, 0.22, -0.2, bIron, bench);
-    host.addBox(0.045, 0.04, 0.44, lx, 0.16, 0, bIron, bench, false, false);
-    host.addBox(0.05, 0.045, 0.48, lx, 0.42, 0, bIron, bench, false, false);
-    const backBar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.54, 0.045), bIron);
-    backBar.position.set(lx, 0.7, -0.25);
-    backBar.rotation.x = -0.18;
-    backBar.castShadow = true;
-    bench.add(backBar);
-    host.addBox(0.05, 0.2, 0.045, lx, 0.53, 0.18, bIron, bench, false, false);
-    host.addBox(0.06, 0.04, 0.44, lx, 0.63, -0.02, bIron, bench);
-    host.addBox(0.024, 0.012, 0.024, lx, 0.476, 0.18, bBrass, bench, false, false);
-    host.addBox(0.024, 0.012, 0.024, lx, 0.476, -0.18, bBrass, bench, false, false);
-  }
-  host.addBox(0.04, 0.035, 0.44, 0, 0.415, 0, bIron, bench, false, false);
-  host.addBox(1.52, 0.035, 0.035, 0, 0.22, -0.18, bIron, bench, false, false);
+  bench.add(buildTeakBench(palette));
   tagInteractable(bench, {
     id: 'garden_bench',
     kind: 'garden_bench',
@@ -295,5 +223,10 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost): void {
   }
   host.scene.add(host.kumuhDecalGroup);
   // Detail dekorasi lingkungan: kotak surat di tiang gerbang & pot hias di sudut halaman.
-  buildYardAmbientDetails(host);
+  buildYardAmbientDetails(host, palette);
+  palette.sync(false);
+  return (painted: boolean) => {
+    palette.sync(painted);
+    for (const pillar of pillars) pillar.material = painted ? wallFenceMat : brickMat;
+  };
 }

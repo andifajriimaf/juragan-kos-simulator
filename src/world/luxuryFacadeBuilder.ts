@@ -2,6 +2,7 @@
 // pilar lantai 2 mewah, pagar gerbang marmer, & papan nama kos. Dipisah dari
 // KosWorld; host menyediakan grup tujuan & material.
 
+import { batchBuildingParts } from './ownerHouseBatch.ts';
 import * as THREE from 'three';
 
 /** Bagian KosWorld yang diisi oleh builder fasad mewah. */
@@ -52,10 +53,10 @@ export function buildLuxuryFacadeGroup(
     host.addBox(0.46, 0.07, 0.46, px, 2.75, -1.25, goldMat, host.fasadMewahGroup);
     // Warm architectural up/down LED wall sconce
     host.addBox(0.13, 0.32, 0.14, px, 2.05, -1.01, steelMat, host.fasadMewahGroup);
-    const ledTop = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
+    const ledTop = new THREE.Mesh(new THREE.SphereGeometry(0.075, 7, 5), ledStripMat);
     ledTop.position.set(px, 2.22, -0.98);
     host.fasadMewahGroup.add(ledTop);
-    const ledBot = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
+    const ledBot = new THREE.Mesh(new THREE.SphereGeometry(0.075, 7, 5), ledStripMat);
     ledBot.position.set(px, 1.88, -0.98);
     host.fasadMewahGroup.add(ledBot);
   }
@@ -68,14 +69,15 @@ export function buildLuxuryFacadeGroup(
     host.addBox(0.46, 0.07, 0.46, px, f2Y + 0.92, -1.25, goldMat, host.floor2LuxPillars);
     host.addBox(0.46, 0.07, 0.46, px, f2Y + 2.78, -1.25, goldMat, host.floor2LuxPillars);
     host.addBox(0.13, 0.32, 0.14, px, f2Y + 2.05, -1.01, steelMat, host.floor2LuxPillars);
-    const ledTop2 = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
+    const ledTop2 = new THREE.Mesh(new THREE.SphereGeometry(0.075, 7, 5), ledStripMat);
     ledTop2.position.set(px, f2Y + 2.22, -0.98);
     host.floor2LuxPillars.add(ledTop2);
-    const ledBot2 = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
+    const ledBot2 = new THREE.Mesh(new THREE.SphereGeometry(0.075, 7, 5), ledStripMat);
     ledBot2.position.set(px, f2Y + 1.88, -0.98);
     host.floor2LuxPillars.add(ledBot2);
   }
   host.addBox(12.6, 0.07, 0.07, 0, f2Y + 2.96, -1.08, ledStripMat, host.floor2LuxPillars);
+  batchBuildingParts(host.floor2LuxPillars);
   host.secondFloorGroup.add(host.floor2LuxPillars);
   // Modern luxury dark-marble fence cap + grand illuminated gate pillars with gold bands
   host.addBox(6.4, 0.14, 0.42, -4.8, 1.22, 5.9, steelMat, host.fasadMewahGroup);
@@ -89,6 +91,7 @@ export function buildLuxuryFacadeGroup(
     gateLamp.position.set(gx, 2.55, 5.9);
     host.fasadMewahGroup.add(gateLamp);
   }
+  batchBuildingParts(host.fasadMewahGroup);
   // Luxury gold-trimmed residence board (dynamically updated with kosName!)
   const resSign = new THREE.Mesh(
     new THREE.PlaneGeometry(4.6, 0.98),

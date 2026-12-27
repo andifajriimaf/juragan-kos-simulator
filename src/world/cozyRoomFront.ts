@@ -1,3 +1,5 @@
+import { RoomFrontRows } from './roomFrontRows.ts';
+import { ROOM_STATUS_LAMP_X_OFFSET, ROOM_STATUS_LAMP_Y_OFFSET, ROOM_STATUS_LAMP_Z } from './roomStatusIndicator.ts';
 import * as THREE from 'three';
 import { ColoredParts } from './coloredParts.ts';
 import { makeCanvasTexture } from './kosUtils.ts';
@@ -49,6 +51,10 @@ function facade(vip: boolean) {
   for (let i = 0; i < 9; i++) {
     face(0x806954, 0.027, 0.023, -1.205 + i % 3 * 0.038, 1.636 - Math.floor(i / 3) * 0.034, 0.214);
   }
+  // Bake the fixed status bezel into the facade. Only the bulb and icon change.
+  const statusZ = ROOM_STATUS_LAMP_Z + 3.5;
+  p.box(0x8c5230, 0.24, 0.24, 0.05, ROOM_STATUS_LAMP_X_OFFSET, ROOM_STATUS_LAMP_Y_OFFSET, statusZ);
+  face(0x54311e, 0.15, 0.15, ROOM_STATUS_LAMP_X_OFFSET, ROOM_STATUS_LAMP_Y_OFFSET, statusZ + 0.045);
   // Wall bracket and cap. The shade shares the existing dusk transition with the glass.
   p.box(0x603d2b, 0.09, 0.18, 0.06, 0.86, 2.83, 0.135);
   p.box(0x603d2b, 0.038, 0.04, 0.21, 0.86, 2.88, 0.25);
@@ -147,6 +153,7 @@ function numberPlate(roomNum: number) {
 
 // Owned by one KosWorld. Shared buffers are disposed with the scene.
 export class CozyRoomFront {
+  readonly rows = new RoomFrontRows();
   private readonly wall = wallGeometry();
   private readonly paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.87 });
   private readonly plate = new THREE.PlaneGeometry(0.56, 0.21);
@@ -172,11 +179,12 @@ export class CozyRoomFront {
     lamp.position.set(0.86, 2.716, 0.34);
     const plaque = new THREE.Mesh(this.plate, numberPlate(roomNum));
     plaque.position.set(0, 2.54, 0.12);
-    front.add(wall, new THREE.Mesh(kit.trim, this.paint), window, lamp, plaque);
+    const fixed = [wall, new THREE.Mesh(kit.trim, this.paint), window, lamp];
+    front.add(...fixed, plaque);
     const panel = new THREE.Mesh(kit.panel, this.paint);
     panel.position.set(0.52, 1.06, 0);
     panel.castShadow = panel.receiveShadow = true;
-    return { front, panel, slippers: new THREE.Mesh(kit.slippers, this.paint) };
+    return { front, fixed, panel, slippers: new THREE.Mesh(kit.slippers, this.paint) };
   }
 }
 

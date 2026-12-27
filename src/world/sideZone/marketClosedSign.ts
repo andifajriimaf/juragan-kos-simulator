@@ -18,8 +18,8 @@ export function makeMarketClosedSignTexture(shop: MarketShopId): THREE.CanvasTex
   const hoursLabel = formatMarketShopHours(shop);
   return makeCanvasTexture(CLOSED_SIGN_TEX_W, CLOSED_SIGN_TEX_H, (ctx, w, h) => {
     const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, '#7f1d1d');
-    bg.addColorStop(1, '#450a0a');
+    bg.addColorStop(0, '#337866');
+    bg.addColorStop(1, '#163e3c');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
@@ -30,30 +30,44 @@ export function makeMarketClosedSignTexture(shop: MarketShopId): THREE.CanvasTex
     ctx.fillStyle = sheen;
     ctx.fillRect(0, 0, w, h);
 
-    ctx.strokeStyle = '#fbbf24';
+    ctx.strokeStyle = '#eeb56c';
     ctx.lineWidth = 6;
     ctx.beginPath();
     ctx.roundRect(8, 8, w - 16, h - 16, 14);
     ctx.stroke();
 
+    ctx.fillStyle = '#ffde99';
+    for (const x of [38, w-38]) {
+      ctx.save();
+      ctx.translate(x, 78);
+      ctx.rotate(Math.PI/4);
+      ctx.fillRect(-7, -7, 14, 14);
+      ctx.restore();
+    }
+
     // Lubang tali gantungan pintu di bagian atas papan.
-    ctx.fillStyle = '#fbbf24';
+    ctx.fillStyle = '#eeb56c';
     ctx.beginPath();
     ctx.arc(w / 2, 19, 6, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#fef2f2';
+    ctx.fillStyle = '#ffefce';
     ctx.font = closedSignFont(800, 62);
     ctx.fillText('TUTUP', w / 2, h * 0.44, w - 48);
 
-    ctx.fillStyle = '#fde68a';
-    ctx.font = closedSignFont(700, 21);
+    ctx.fillStyle = '#ffe1a3';
+    ctx.font = closedSignFont(700, 27);
     ctx.fillText(`BUKA ${hoursLabel}`, w / 2, h * 0.77, w - 48);
 
-    // Ikon jam kecil di kiri atas sebagai penanda jam buka.
-    ctx.strokeStyle = '#fde68a';
+    // Ikon jam kecil di tengah atas sebagai penanda jam buka.
+    ctx.translate(w/2-38, -19);
+    ctx.fillStyle = '#21564c';
+    ctx.beginPath();
+    ctx.arc(38, 42, 16, 0, Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle = '#ffe1a3';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(38, 42, 13, 0, Math.PI * 2);

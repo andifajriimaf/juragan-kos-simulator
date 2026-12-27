@@ -141,8 +141,8 @@ test('6.1.1: plint & lis plafon kayu mengikuti dinding kamar tanpa collider & ta
 test('6.1.1: roomInteriorBuilder memanggil fixture lampu, lis dinding, & indikator status kamar', async () => {
   const fs = await import('node:fs');
   const src = fs.readFileSync('src/world/roomInteriorBuilder.ts', 'utf8');
-  assert.ok(src.includes('buildRoomCeilingLampFixture(host, cx, baseY, parent)'));
-  assert.ok(src.includes('buildRoomWallTrim(host, cx, baseY, divZ, darkWoodMat, parent)'));
-  assert.ok(src.includes('buildRoomStatusIndicator(host, cx, baseY, parent)'));
+  assert.ok(src.includes('buildRoomCeilingLampFixture(host, cx, baseY, indoorDetails)'));
+  assert.ok(src.includes('buildRoomWallTrim(host, cx, baseY, divZ, darkWoodMat, trim)'));
+  assert.ok(src.includes('buildRoomStatusIndicator(cx, baseY, parent)'));
   assert.ok(src.includes('ROOM_LAMP_BULB_Y'));
 });
