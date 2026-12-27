@@ -842,13 +842,13 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
   }
 }
 
-/* ===== Layar Judul: ilustrasi kosan senja (bukan scene 3D di belakang menu) ===== */
+/* ===== Layar Judul: halaman kos (bukan scene 3D di belakang menu) ===== */
 #start-overlay {
   position: fixed;
   inset: 0;
   display: flex;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: center;
   padding: max(18px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(30px, env(safe-area-inset-left));
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
@@ -856,7 +856,7 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
   background: #17122e;
 }
 
-/* Latar ilustrasi + scrim hangat supaya menu di kiri selalu terbaca. */
+/* Ilustrasi dengan kedua pemilik di sisi menu. */
 .title-backdrop {
   position: fixed;
   inset: 0;
@@ -876,58 +876,13 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
   user-select: none;
   -webkit-user-drag: none;
 }
-
-.title-backdrop::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(90deg, rgba(15, 8, 24, 0.82) 0%, rgba(17, 9, 27, 0.52) 30%, rgba(17, 9, 27, 0.1) 56%, rgba(17, 9, 27, 0) 74%),
-    linear-gradient(180deg, rgba(12, 7, 22, 0.42) 0%, rgba(12, 7, 22, 0) 24%, rgba(12, 7, 22, 0) 68%, rgba(12, 7, 22, 0.5) 100%);
-}
-
-.title-sun-glow {
-  position: absolute;
-  left: 51%;
-  top: 56%;
-  width: 46vmax;
-  height: 46vmax;
-  margin: -23vmax 0 0 -23vmax;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 232, 168, 0.5) 0%, rgba(255, 164, 92, 0.22) 38%, rgba(255, 122, 70, 0) 70%);
-  mix-blend-mode: screen;
-  animation: titleSunPulse 7s ease-in-out infinite;
-}
-
-@keyframes titleSunPulse {
-  0%, 100% { opacity: 0.62; transform: scale(1); }
-  50% { opacity: 1; transform: scale(1.06); }
-}
-
-.title-firefly {
-  position: absolute;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #fff4b0;
-  box-shadow: 0 0 10px 3px rgba(255, 214, 110, 0.72);
-  opacity: 0;
-  animation: titleFireflyDrift 9s ease-in-out infinite;
-}
-
-.title-firefly-1 { left: 56%; top: 68%; animation-delay: 0s; animation-duration: 8.5s; }
-.title-firefly-2 { left: 72%; top: 74%; animation-delay: 1.6s; animation-duration: 10s; }
-.title-firefly-3 { left: 84%; top: 62%; animation-delay: 3.2s; animation-duration: 9.2s; }
-.title-firefly-4 { left: 64%; top: 84%; animation-delay: 4.6s; animation-duration: 11s; }
-.title-firefly-5 { left: 90%; top: 78%; animation-delay: 2.4s; animation-duration: 8.8s; }
-.title-firefly-6 { left: 48%; top: 76%; animation-delay: 5.8s; animation-duration: 10.4s; }
-
-@keyframes titleFireflyDrift {
-  0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.6); }
-  22% { opacity: 0.95; }
-  50% { opacity: 0.4; transform: translate3d(16px, -26px, 0) scale(1.05); }
-  76% { opacity: 0.85; }
-  100% { opacity: 0; transform: translate3d(-10px, -58px, 0) scale(0.7); }
+/* Jaga kedua pemilik tetap terlihat pada layar tablet dan HP ultralebar. */
+@media (orientation: landscape) and (max-aspect-ratio: 19/10), (min-aspect-ratio: 22/10) {
+  .title-backdrop { background: #f1c58c url("/title-courtyard.webp") center / cover; }
+  .title-bg-img {
+    object-fit: contain;
+    backdrop-filter: blur(14px);
+  }
 }
 
 .title-settings-btn {
@@ -955,13 +910,14 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
 .title-stage {
   position: relative;
   z-index: 1;
-  width: min(400px, 46%);
+  width: min(490px, 46%);
   min-width: 290px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  align-items: flex-start;
-  text-align: left;
+  align-items: center;
+  text-align: center;
+  margin-block: auto;
   gap: 12px;
 }
 
@@ -1005,7 +961,7 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
 
 .title-logo-emblem {
   margin: 0;
-  transform: rotate(-1.5deg);
+  transform: none;
   transform-origin: left center;
 }
 
@@ -1030,20 +986,15 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
 
 .title-menu {
   width: 100%;
-  max-width: 380px;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: 9px;
-  padding: 13px;
-  border-radius: 22px;
-  /* Kartu menu kaca hangat di atas ilustrasi (bukan melayang di atas scene 3D). */
-  background: linear-gradient(180deg, rgba(45, 25, 12, 0.74) 0%, rgba(24, 13, 8, 0.86) 100%);
-  border: 1.5px solid rgba(255, 214, 153, 0.3);
-  box-shadow:
-    0 18px 42px rgba(6, 4, 14, 0.5),
-    inset 0 1px 0 rgba(255, 228, 184, 0.2);
-  backdrop-filter: blur(10px);
+  gap: 10px;
+  padding: 15px;
+  border-radius: 24px;
+  background: repeating-linear-gradient(178deg, #fff2bd08 0 1px, transparent 2px 6px),
+    linear-gradient(#945530, #552c17);
+  border: 2px solid #ffcf83;
+  box-shadow: inset 0 0 0 3px #603117, 0 4px 0 #41220e, 0 10px 22px #40210b66;
 }
 
 .title-save-pill {
@@ -1080,6 +1031,8 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
 }
 
 .title-btn-play {
+  min-height: 48px;
+  justify-content: center;
   width: 100%;
   padding: 13px 20px;
   border-radius: 15px;
@@ -1186,6 +1139,7 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
 .title-btn-test,
 .title-btn-slot,
 .title-btn-reset {
+  min-height: 42px;
   flex: 1;
   min-width: 0;
   display: inline-flex;
@@ -1203,11 +1157,7 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
   transition: transform 0.12s ease, filter 0.15s ease;
 }
 
-.title-sub-ico {
-  font-size: 13px;
-  line-height: 1;
-  flex-shrink: 0;
-}
+.title-sub-ico { display: none; }
 
 .title-sub-lbl {
   font-size: 11.5px;
@@ -1232,8 +1182,8 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
 }
 
 .title-btn-slot {
-  background: linear-gradient(180deg, #334155, #1e293b);
-  color: #f1f5f9;
+  background: linear-gradient(#359eee, #1258a3);
+  color: #fff;
   border: 1.5px solid rgba(148, 163, 184, 0.55);
   box-shadow:
     0 4px 0 #0f172a,
@@ -1260,7 +1210,36 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
   transform: translateY(-1px);
 }
 
-/* Intro 2 tahap (gaya splash gim mobile sinematik): Baby Ze Presents -> KosKita Simulator 3D. */
+/* Intro 2 tahap (gaya splash gim mobile sinematik): Baby Ze Presents -> Juragan Kampung. */
+.intro-overlay.opening {
+  background: #132f46 !important;
+  transform: none;
+  transition: opacity 0.44s ease-in-out;
+}
+.opening .intro-motes,
+.opening .intro-stage {
+  display: none;
+}
+.opening-film {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.opening-sound {
+  position: absolute;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  right: max(14px, env(safe-area-inset-right));
+  min-height: 44px;
+  padding: 8px 16px;
+  background: #10392be6;
+  color: #fff8d5;
+  border: 1px solid #f8d38d;
+  border-radius: 30px;
+  font: 700 13px system-ui, sans-serif;
+  touch-action: manipulation;
+}
+.opening-sound[hidden] { display: none; }
 .intro-overlay {
   position: fixed;
   inset: 0;
@@ -1708,7 +1687,7 @@ body.on-title-screen #hud-dock {
     padding: max(12px, env(safe-area-inset-top)) 16px max(12px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
   }
   .title-stage {
-    width: min(350px, 44%);
+    width: min(450px, 46vw);
     min-width: 250px;
     gap: 8px;
   }
@@ -1716,7 +1695,9 @@ body.on-title-screen #hud-dock {
     gap: 3px;
   }
   .title-logo-img {
-    width: clamp(150px, 22vw, 210px);
+    width: min(36vw, 68vh);
+    max-height: max(72px, calc(100vh - 210px));
+    object-fit: contain;
   }
   .title-tagline {
     font-size: 11px;

@@ -162,6 +162,8 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          // Preferensi pembuka jangan sampai menarik Three.js dan seluruh HP Juragan.
+          if (id.includes('vite/preload-helper') || id.endsWith('/src/audio/core.ts') || id.endsWith('/src/ui/settings/motionPref.ts')) return 'boot-prefs';
           if (id.includes('node_modules/three')) return 'three';
           if (
             id.includes('/src/story/story.ts') ||

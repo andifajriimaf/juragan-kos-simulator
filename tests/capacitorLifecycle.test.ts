@@ -46,7 +46,7 @@ function createMockHost(overrides?: Partial<CapacitorLifecycleHost>): {
 
 test('capacitor.config.ts: appId, appName, webDir dist & offline bundle valid', () => {
   assert.equal(capacitorConfig.appId, 'id.koskita.simulator');
-  assert.equal(capacitorConfig.appName, 'KosKita Simulator');
+  assert.equal(capacitorConfig.appName, 'Juragan Kampung');
   assert.equal(capacitorConfig.webDir, 'dist');
   assert.equal(capacitorConfig.server?.androidScheme, 'https');
   assert.equal(capacitorConfig.server?.cleartext, false);

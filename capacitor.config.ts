@@ -1,5 +1,5 @@
 /**
- * Konfigurasi Capacitor untuk bundling 100% offline KosKita Simulator (Android Play Store & iOS App Store).
+ * Konfigurasi Capacitor untuk bundling 100% offline Juragan Kampung (Android Play Store & iOS App Store).
  * Seluruh aset HTML/JS/CSS/3D dibundel langsung dari hasil `npm run build` (`dist/`).
  */
 export interface CapacitorAppConfig {
@@ -29,7 +29,7 @@ export interface CapacitorAppConfig {
 
 const config: CapacitorAppConfig = {
   appId: 'id.koskita.simulator',
-  appName: 'KosKita Simulator',
+  appName: 'Juragan Kampung',
   webDir: 'dist',
   server: {
     androidScheme: 'https',

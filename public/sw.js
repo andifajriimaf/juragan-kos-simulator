@@ -1,7 +1,7 @@
-const APP_CACHE = 'juragan-kos-app-v332';
+const APP_CACHE = 'juragan-kos-app-v335';
 const MODELS_CACHE = 'juragan-kos-models-v86';
 const STATIC_CACHE = 'juragan-kos-static-v1';
-const CORE_ASSETS = ['./', './index.html', './manifest.json', './koskita-logo.webp?v=1', './title-bg.svg?v=1', './apple-touch-icon.png?v=4', './icon-192.png?v=4', './icon-512.png?v=4', './icon-512-maskable.png?v=4'];
+const CORE_ASSETS = ['./', './index.html', './manifest.json', './juragan-kampung.webp', './title-courtyard.webp', './intro/fredoka-latin-700-normal.woff2', './apple-touch-icon.png?v=6', './apple-touch-icon-120.png?v=6', './apple-touch-icon-152.png?v=6', './apple-touch-icon-167.png?v=6', './icon-192.png?v=6', './icon-512.png?v=6', './icon-512-maskable.png?v=6'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -58,7 +58,7 @@ self.addEventListener('fetch', (event) => {
     isModelAsset ||
     url.pathname.includes('/assets/') ||
     url.pathname.includes('/textures/') ||
-    /\.(?:js|css|png|jpg|jpeg|webp|svg|woff2?)$/i.test(url.pathname);
+    /\.(?:js|css|png|jpg|jpeg|webp|mp4|svg|woff2?)$/i.test(url.pathname);
 
   if (isStaticAsset) {
     const targetCache = isModelAsset ? MODELS_CACHE : isMediaAsset ? STATIC_CACHE : APP_CACHE;
