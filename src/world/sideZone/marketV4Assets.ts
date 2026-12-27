@@ -122,6 +122,8 @@ export async function installMarketV4Shops(host: ShopSwapHost): Promise<boolean>
       if (child === entry.notice || child.name === '__buildingContactShadow') continue;
       old.add(child);
     }
+    // The compressed fallback depth is only for the procedural shell.
+    entry.group.scale.z = 1;
     const facing = entry.group.position.z < 10 ? 1 : -1;
     entry.notice.position.z = facing * 2.7;
     // Asset vertices have the original world coordinates baked in; offset both primitives.
