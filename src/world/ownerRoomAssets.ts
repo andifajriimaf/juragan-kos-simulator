@@ -7,6 +7,7 @@ export const OWNER_ASSET_IDS = [
   'ledger', 'desk_lamp', 'wall_clock', 'calendar', 'family_photo', 'coat_hooks',
   'window', 'curtains', 'books', 'doormat', 'pendant_light', 'wall_switch',
   'door', 'floor_wood', 'wall_panel',
+  'nightstand', 'bookshelf', 'fan', 'tv', 'ac', 'radio', 'laptop', 'hamper', 'bin', 'beanbag', 'shoe_rack', 'mirror', 'wall_shelf', 'painting',
 ] as const;
 export type OwnerAssetId = typeof OWNER_ASSET_IDS[number];
 const ROOT = './models/props/owner-room-level1/';

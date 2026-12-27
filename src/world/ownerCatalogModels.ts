@@ -1,0 +1,37 @@
+import * as THREE from 'three';
+import { OWNER_FURNITURE_CATALOG, type FurnitureSku } from '../game/core/ownerFurniture.ts';
+import type { OwnerRoomAssets } from './ownerRoomAssets';
+
+/** Normalize catalogue models to the authoritative collision footprint and attachment origin. */
+export function createCatalogModel(sku: FurnitureSku, assets?: OwnerRoomAssets): THREE.Group {
+  const spec = OWNER_FURNITURE_CATALOG[sku];
+  const wall = spec.mount === 'wall' || spec.mount === 'window';
+  const root = new THREE.Group();
+  root.userData.ownMaterials = true;
+  const model = assets?.create(sku);
+  if (!model) {
+    // Distinct temporary volume when the asynchronous GLB catalogue is not yet loaded.
+    const placeholder = new THREE.Mesh(new THREE.BoxGeometry(spec.width, spec.height, spec.depth),
+      new THREE.MeshStandardMaterial({ color: 0xb19c78, roughness: .9 }));
+    placeholder.position.set(0, spec.height/2, wall ? spec.depth/2 : 0);
+    placeholder.castShadow = true;
+    root.add(placeholder);
+    return root;
+  }
+  const oriented = new THREE.Group().add(model);
+  // Legacy wardrobe footprint was narrow on X and long on Z.
+  if (sku === 'wardrobe') model.rotation.y = -Math.PI/2;
+  const bounds = new THREE.Box3().setFromObject(oriented);
+  const size = bounds.getSize(new THREE.Vector3());
+  oriented.scale.set(spec.width/size.x, spec.height/size.y, spec.depth/size.z);
+  const scaled = new THREE.Box3().setFromObject(oriented);
+  oriented.position.set(-(scaled.min.x+scaled.max.x)/2,-scaled.min.y,
+    wall ? -scaled.min.z : -(scaled.min.z+scaled.max.z)/2);
+  if (sku === 'curtains') model.traverse(o=>{
+    if (!(o instanceof THREE.Mesh)) return;
+    for (const m of Array.isArray(o.material)?o.material:[o.material])
+      if (m instanceof THREE.MeshStandardMaterial && /Ivory cotton/.test(m.name)) m.color.setHex(0x9aaf79);
+  });
+  root.add(oriented);
+  return root;
+}
