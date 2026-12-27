@@ -1,3 +1,4 @@
+import { dressMarketGate } from './marketGateDecor.ts';
 import { marketPaving, dressMarketWalk } from './marketWalk.ts';
 import { streetDecor, eastFence, streetXs, sidewalks } from './marketStreetDecor.ts';
 import { buildMapHorizon, horizonGround } from '../mapHorizon.ts';
@@ -1021,7 +1022,7 @@ export class MarketZone {
       title: '← PULANG KE KOSKITA',
       subtitle: 'Jalan Raya Kos RT 04',
     });
-    const backSignMat = new THREE.MeshStandardMaterial({ map: backSignTex, roughness: 0.68 });
+    const backSignMat = new THREE.MeshStandardMaterial({ map: backSignTex, emissiveMap: backSignTex, emissive: 0xffe6c2, emissiveIntensity: 0.52, roughness: 0.68 });
     this.addBox(0.12, westSignH, westSignW, 0.16, westSignY, westSignZ, backSignMat, westGate, false, false);
     const westFrameW = westSignW + 0.17;
     const westFrameH = westSignH + 0.17;
@@ -1053,6 +1054,7 @@ export class MarketZone {
         false
       );
     }
+    dressMarketGate(westGate, westPostZs, this.lampBulbMat);
     this.scene.add(westGate);
 
     // Empat tiang gapura barat solid supaya pemain tidak bisa menembusnya.
@@ -1155,13 +1157,15 @@ export class MarketZone {
     this.colliders.push({ minX: cx + 1.45, maxX: cx + 3.4, minZ: -5.3, maxZ: -1.2, floor: 1 });
 
     // Gapura kayu di ujung gang: sama persis dengan gapura gang samping kos.
-    buildGangGate(this.scene, {
+    const gardenGate = buildGangGate(this.scene, {
       x: cx,
       z: -5.5,
       title: '↑ KEBUN & DANAU',
       subtitle: 'Tanam Sayur & Mancing',
       lamps: false,
+      signGlow: 0.52,
     });
+    dressMarketGate(gardenGate, [-1.32, 1.32]);
     // Dua tiang gapura gang solid.
     this.colliders.push({ minX: cx - 1.46, maxX: cx - 1.18, minZ: -5.64, maxZ: -5.36, floor: 1 });
     this.colliders.push({ minX: cx + 1.18, maxX: cx + 1.46, minZ: -5.64, maxZ: -5.36, floor: 1 });
