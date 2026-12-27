@@ -65,7 +65,7 @@ test('scenery trims offscreen ends only, restoring the complete buffer after dra
   const vertices = [];
   for (const x of [-40, 0, 40]) for (let i = 0; i < 6; i++) vertices.push(x,0,-5, x+1,0,-5, x,1,-5);
   geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-  const mesh = new THREE.Mesh(geo);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial());
   trimScenery(mesh, Array(18).fill(3));
   const args = [null!, new THREE.Scene(), new THREE.PerspectiveCamera(), geo, mesh.material, null!] as const;
   mesh.onBeforeRender(...args);
