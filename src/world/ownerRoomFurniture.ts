@@ -13,8 +13,22 @@ import {
 } from './ownerRoomKit';
 
 /** Kasur kayu dengan sprei, selimut berlapis, dua bantal, & selimut lipat di kaki. */
-export function buildOwnerBed(m: OwnerRoomMaterials): THREE.Group {
+export function buildOwnerBed(m: OwnerRoomMaterials, simple: boolean): THREE.Group {
   const g = new THREE.Group();
+  if (simple) {
+    // Pertahankan tinggi sprei dan posisi kepala untuk animasi tidur.
+    addBox(g, 1.1, 0.24, 1.9, 0, 0.12, 0, m.woodDark);
+    addBox(g, 1.26, 0.14, 2.08, 0, 0.31, 0, m.woodLight);
+    addBox(g, 1.26, 0.7, 0.08, 0, 0.61, -1.04, m.woodLight);
+    addBox(g, 1.2, 0.2, 2, 0, 0.48, 0, m.sheet);
+    addBox(g, 0.8, 0.14, 0.38, 0, 0.65, -0.72, m.pillow).rotation.y = -0.06;
+    addBox(g, 1.24, 0.12, 1.33, 0, 0.595, 0.32, m.fabricGreen);
+    addBox(g, 1.25, 0.045, 0.18, 0, 0.66, -0.28, m.fabricCream);
+    for (const z of [0.71, 0.8]) {
+      addBox(g, 1.245, 0.012, 0.035, 0, 0.655, z, m.fabricCream, false, false);
+    }
+    return g;
+  }
   // Kaki, rangka samping, & alas kasur.
   for (const lx of [-0.55, 0.55]) {
     for (const lz of [-0.96, 0.96]) addBox(g, 0.08, 0.14, 0.08, lx, 0.07, lz, m.woodDark);
@@ -97,7 +111,8 @@ export function buildOwnerDesk(
   m: OwnerRoomMaterials,
   photoMat: THREE.Material,
   ledgerMat: THREE.Material,
-  calendarMat: THREE.Material
+  calendarMat: THREE.Material,
+  simple: boolean
 ): THREE.Group {
   const g = new THREE.Group();
   const topY = 0.758;
@@ -114,11 +129,13 @@ export function buildOwnerDesk(
   }
   for (const sx of [-0.53, 0.53]) addBox(g, 0.04, 0.04, 0.46, sx, 0.14, 0, m.woodDark, false, false);
 
-  // Pedestal laci di sisi kanan.
-  addBox(g, 0.34, 0.56, 0.5, 0.36, 0.42, -0.01, m.woodMid);
-  for (const dy of [0.54, 0.29]) {
-    addBox(g, 0.29, 0.22, 0.018, 0.36, dy, 0.252, m.woodLight);
-    addBox(g, 0.12, 0.022, 0.024, 0.36, dy, 0.27, m.brass, false, false);
+  if (!simple) {
+    // Pedestal laci di sisi kanan.
+    addBox(g, 0.34, 0.56, 0.5, 0.36, 0.42, -0.01, m.woodMid);
+    for (const dy of [0.54, 0.29]) {
+      addBox(g, 0.29, 0.22, 0.018, 0.36, dy, 0.252, m.woodLight);
+      addBox(g, 0.12, 0.022, 0.024, 0.36, dy, 0.27, m.brass, false, false);
+    }
   }
 
   // Buku kas terbuka di tengah kiri meja.
@@ -132,26 +149,28 @@ export function buildOwnerDesk(
   addBox(ledger, 0.02, 0.004, 0.15, 0.07, 0.033, 0.19, m.fabricRed, false, false);
   g.add(ledger);
 
-  // Pulpen terletak miring di samping buku.
-  const pen = addCylinder(g, 0.007, 0.007, 0.15, -0.12, topY + 0.012, 0.05, m.dark, 8, false, false);
-  pen.rotation.z = Math.PI / 2;
-  pen.rotation.y = 0.55;
+  if (!simple) {
+    // Pulpen terletak miring di samping buku.
+    const pen = addCylinder(g, 0.007, 0.007, 0.15, -0.12, topY + 0.012, 0.05, m.dark, 8, false, false);
+    pen.rotation.z = Math.PI / 2;
+    pen.rotation.y = 0.55;
 
-  // Tumpukan kertas & struk di dekat tengah meja.
-  addBox(g, 0.18, 0.004, 0.24, 0.14, topY + 0.002, 0.12, m.paperWhite, false, false).rotation.y = 0.08;
-  addBox(g, 0.18, 0.004, 0.24, 0.14, topY + 0.007, 0.12, m.paper, false, false).rotation.y = -0.04;
-  addBox(g, 0.12, 0.003, 0.16, 0.14, topY + 0.011, 0.12, m.paperWhite, false, false).rotation.y = 0.2;
+    // Tumpukan kertas & struk di dekat tengah meja.
+    addBox(g, 0.18, 0.004, 0.24, 0.14, topY + 0.002, 0.12, m.paperWhite, false, false).rotation.y = 0.08;
+    addBox(g, 0.18, 0.004, 0.24, 0.14, topY + 0.007, 0.12, m.paper, false, false).rotation.y = -0.04;
+    addBox(g, 0.12, 0.003, 0.16, 0.14, topY + 0.011, 0.12, m.paperWhite, false, false).rotation.y = 0.2;
 
-  // Gelas pensil dengan beberapa pulpen & pensil.
-  addCylinder(g, 0.05, 0.044, 0.11, 0.49, topY + 0.055, 0.06, m.ceramicBlue, 14, false, false);
-  const writingTools: ReadonlyArray<readonly [number, number, number, number, THREE.Material]> = [
-    [-0.018, 0.01, 0.1, 0.14, m.fabricRed],
-    [0.016, -0.012, -0.08, 0.12, m.brass],
-    [0.0, 0.02, -0.14, 0.1, m.dark],
-  ];
-  for (const [tx, tz, rotZ, h, mat] of writingTools) {
-    const tool = addCylinder(g, 0.007, 0.007, h, 0.49 + tx, topY + 0.1, 0.06 + tz, mat, 8, false, false);
-    tool.rotation.z = rotZ;
+    // Gelas pensil dengan beberapa pulpen & pensil.
+    addCylinder(g, 0.05, 0.044, 0.11, 0.49, topY + 0.055, 0.06, m.ceramicBlue, 14, false, false);
+    const writingTools: ReadonlyArray<readonly [number, number, number, number, THREE.Material]> = [
+      [-0.018, 0.01, 0.1, 0.14, m.fabricRed],
+      [0.016, -0.012, -0.08, 0.12, m.brass],
+      [0.0, 0.02, -0.14, 0.1, m.dark],
+    ];
+    for (const [tx, tz, rotZ, h, mat] of writingTools) {
+      const tool = addCylinder(g, 0.007, 0.007, h, 0.49 + tx, topY + 0.1, 0.06 + tz, mat, 8, false, false);
+      tool.rotation.z = rotZ;
+    }
   }
 
   // Lampu kerja dengan kap kuning hangat.
@@ -164,6 +183,8 @@ export function buildOwnerDesk(
   shade.castShadow = false;
   g.add(shade);
   addSphere(g, 0.034, 0.3, topY + 0.21, -0.195, m.lampGlow, 10, 8);
+
+  if (simple) return g;
 
   // Bingkai foto keluarga berdiri di pojok kiri belakang.
   const frame = new THREE.Group();

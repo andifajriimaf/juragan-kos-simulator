@@ -18,7 +18,7 @@ import {
   OWNER_ROOM_ANNEX_WIDTH,
 } from '../game/core/ownerRoom.ts';
 import { normalizeOwnerHouse, type OwnerHouseProgress } from '../game/core/ownerHouseProgress';
-import { batchOwnerHouseAnnex } from './ownerHouseBatch';
+import { batchOwnerHouseParts } from './ownerHouseBatch';
 import { buildOwnerHouseAnnex, upgradeOwnerBed, upgradeOwnerDesk, upgradeOwnerStorage } from './ownerHouseFurnishings';
 import { addBox, addSphere, createOwnerRoomMaterials, type OwnerRoomMaterials } from './ownerRoomKit';
 import {
@@ -112,7 +112,7 @@ export class OwnerRoomScene {
       const annex = new THREE.Group();
       annex.name = 'ownerHouseAnnex';
       buildOwnerHouseAnnex(annex, this.materials, this.colliders, progress.house, progress.lounge);
-      batchOwnerHouseAnnex(annex);
+      batchOwnerHouseParts(annex);
       this.group.add(annex);
     }
     if (this.annexLamp) {
@@ -183,6 +183,7 @@ export class OwnerRoomScene {
     this.backWallGroup.add(clock);
     // Lis plafon kayu.
     addBox(this.backWallGroup, ROOM_HALF_W * 2, 0.08, 0.06, 0, 2.95, BACK_WALL_Z + 0.07, m.wallTrim, false, true);
+    batchOwnerHouseParts(this.backWallGroup);
     this.group.add(this.backWallGroup);
 
     // Dinding kiri & kanan + lis plafon + kalender & gantungan baju.
@@ -224,6 +225,7 @@ export class OwnerRoomScene {
       addBox(doorGroup, 0.035, 0.11, 0.028, -0.465, hy, 0.05, m.brass, false, false);
     }
     addSphere(doorGroup, 0.05, 0.34, 1.02, -0.09, m.brass, 10, 8, false, false);
+    batchOwnerHouseParts(doorGroup);
     tagInteractable(doorGroup, {
       id: 'owner_room_exit_door',
       kind: 'owner_room_exit',
@@ -293,28 +295,33 @@ export class OwnerRoomScene {
   ): void {
     const m = this.materials;
     const addPiece = (
-      obj: THREE.Object3D,
+      id: string,
+      obj: THREE.Group,
       x: number,
       z: number,
       rotY: number,
-      collider: readonly [number, number, number, number] | null
+      footprint?: readonly [width: number, depth: number]
     ) => {
+      // Satu grup per perabot agar nanti bisa ditata ulang secara terpisah.
+      obj.name = id;
+      batchOwnerHouseParts(obj);
       obj.position.set(x, 0, z);
       obj.rotation.y = rotY;
       this.group.add(obj);
-      if (collider) {
+      if (footprint) {
+        const [width, depth] = footprint;
+        const cx = OWNER_ROOM_ORIGIN_X + x;
+        const cz = OWNER_ROOM_ORIGIN_Z + z;
         this.colliders.push({
-          minX: OWNER_ROOM_ORIGIN_X + collider[0],
-          maxX: OWNER_ROOM_ORIGIN_X + collider[1],
-          minZ: OWNER_ROOM_ORIGIN_Z + collider[2],
-          maxZ: OWNER_ROOM_ORIGIN_Z + collider[3],
+          minX: cx - width / 2, maxX: cx + width / 2,
+          minZ: cz - depth / 2, maxZ: cz + depth / 2,
         });
       }
     };
 
-    const bed = buildOwnerBed(m);
+    const bed = buildOwnerBed(m, this.progress.bed === 1);
     upgradeOwnerBed(bed, m, this.progress.bed);
-    addPiece(bed, OWNER_ROOM_BED_LOCAL.x, OWNER_ROOM_BED_LOCAL.z, 0, [-2.79, -1.51, -2.43, -0.27]);
+    addPiece('bed', bed, OWNER_ROOM_BED_LOCAL.x, OWNER_ROOM_BED_LOCAL.z, 0, [1.28, 2.16]);
     tagInteractable(bed, {
       id: 'owner_room_bed',
       kind: 'owner_room_bed',
@@ -322,12 +329,14 @@ export class OwnerRoomScene {
     });
     this.interactables.push(bed);
 
-    addPiece(buildOwnerSlippers(m), -1.28, -0.66, 0.32, null);
-    addPiece(buildOwnerBedsideTable(m, clockFaceMat), -1.05, -2.25, 0, [-1.28, -0.82, -2.45, -2.05]);
+    if (this.progress.bed > 1) {
+      addPiece('slippers', buildOwnerSlippers(m), -1.28, -0.66, 0.32);
+      addPiece('nightstand', buildOwnerBedsideTable(m, clockFaceMat), -1.05, -2.25, 0, [0.46, 0.4]);
+    }
 
-    const desk = buildOwnerDesk(m, photoMat, ledgerMat, calendarMat);
+    const desk = buildOwnerDesk(m, photoMat, ledgerMat, calendarMat, this.progress.desk === 1);
     upgradeOwnerDesk(desk, m, this.progress.desk);
-    addPiece(desk, 1.85, -2.2, 0, [1.29, 2.41, -2.49, -1.91]);
+    addPiece('desk', desk, 1.85, -2.2, 0, [1.12, 0.58]);
     tagInteractable(desk, {
       id: 'owner_room_desk',
       kind: 'owner_room_desk',
@@ -336,25 +345,30 @@ export class OwnerRoomScene {
     this.interactables.push(desk);
 
     addPiece(
-      buildOwnerChair(m),
+      'chair', buildOwnerChair(m),
       OWNER_ROOM_DESK_CHAIR_LOCAL.x,
       OWNER_ROOM_DESK_CHAIR_LOCAL.z,
-      OWNER_ROOM_DESK_CHAIR_LOCAL.facingYaw,
-      null
+      OWNER_ROOM_DESK_CHAIR_LOCAL.facingYaw
     );
-    addPiece(buildOwnerWasteBin(m), 1.46, -2.3, 0, null);
-    addPiece(buildOwnerLowCabinet(m), 0, -2.34, 0, [-0.66, 0.66, -2.52, -2.12]);
-    const wardrobe = buildOwnerWardrobe(m);
+    const wardrobe = buildOwnerWardrobe(m, this.progress.storage === 1);
     upgradeOwnerStorage(wardrobe, m, this.progress.storage);
-    const wardrobeOffset = this.annexWidth;
-    addPiece(wardrobe, 3.12 + wardrobeOffset, 0.6, 0, [2.83 + wardrobeOffset, 3.41 + wardrobeOffset, 0.02, 1.18]);
-    addPiece(buildOwnerRug(m, rugTopMat), 0, 0.35, 0, null);
-    addPiece(buildOwnerFan(m), 2.55, 1.65, -0.4, [2.3, 2.8, 1.4, 1.9]);
-    addPiece(buildOwnerBookshelf(m, photoMat), -3.3, 0.85, Math.PI / 2, [-3.5, -3.1, 0.35, 1.35]);
-    addPiece(buildOwnerPlant(m), -2.95, 2.1, 0, [-3.17, -2.73, 1.9, 2.3]);
-    addPiece(buildOwnerHamper(m), 3.18, 2.0, 0, [2.93, 3.43, 1.75, 2.25]);
-    addPiece(buildOwnerSatchel(m), 2.75, -2.33, -0.25, [2.55, 2.95, -2.5, -2.16]);
-    addPiece(buildOwnerPowerStrip(m), 0.96, -2.43, 0, null);
+    addPiece('wardrobe', wardrobe, 3.12 + this.annexWidth, 0.6, 0, [0.58, 1.16]);
+    addPiece('rug', buildOwnerRug(m, rugTopMat), 0, 0.35, 0);
+    addPiece('plant', buildOwnerPlant(m), -2.95, 2.1, 0, [0.44, 0.4]);
+
+    if (this.progress.desk > 1) {
+      addPiece('bin', buildOwnerWasteBin(m), 1.46, -2.3, 0);
+      addPiece('satchel', buildOwnerSatchel(m), 2.75, -2.33, -0.25, [0.4, 0.34]);
+      addPiece('powerStrip', buildOwnerPowerStrip(m), 0.96, -2.43, 0);
+    }
+    if (this.progress.storage > 1) {
+      addPiece('cabinet', buildOwnerLowCabinet(m), 0, -2.34, 0, [1.32, 0.4]);
+      addPiece('bookshelf', buildOwnerBookshelf(m, photoMat), -3.3, 0.85, Math.PI / 2, [0.4, 1]);
+      addPiece('hamper', buildOwnerHamper(m), 3.18, 2.0, 0, [0.5, 0.5]);
+    }
+    if (this.progress.house > 1) {
+      addPiece('fan', buildOwnerFan(m), 2.55, 1.65, -0.4, [0.5, 0.5]);
+    }
   }
 
   /** Objek interaktif rumah (pintu keluar, kasur, meja) untuk didaftarkan ke dunia. */

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-// Hanya perabot baru yang statis & bukan interactable. Material, UV dan flag
+// Gabung bagian statis di dalam satu grup sebelum tag interaksi. Material, UV dan flag
 // shadow dipertahankan; panggil sekali saat renovasi, bukan di render loop.
-export function batchOwnerHouseAnnex(root: THREE.Group): void {
+export function batchOwnerHouseParts(root: THREE.Group): void {
   batchStaticParts(root, 'annex');
 }
 
