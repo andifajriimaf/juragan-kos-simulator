@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cacheVegetationTransforms } from './vegetationTransforms';
 import { createGltfLoader } from './gltfLoader';
 import { addPropContactShadow } from './buildingContactShadows';
 import { buildSnowMounds } from './snowDeco';
@@ -191,6 +192,7 @@ async function loadOakTreeProp(host: RealisticPropsHost, loader: ReturnType<type
         c.receiveShadow = true;
       }
     });
+    cacheVegetationTransforms(clone, true);
     mount.group.add(clone);
     // Pangkal pohon GLB juga diberi bayangan kontak lembut (group.clear di atas menghapus decal awal).
     addPropContactShadow(mount.group, 0, 0, 0.95 * mount.scale);
@@ -370,6 +372,7 @@ async function loadSnowPineProp(host: RealisticPropsHost, loader: ReturnType<typ
       }
     });
     mount.add(clone);
+    cacheVegetationTransforms(mount, true);
     host.scene.add(mount);
     host.treeModelMounts.push({ group: mount, scale: sc });
   }

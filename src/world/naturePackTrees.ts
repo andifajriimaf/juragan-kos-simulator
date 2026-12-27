@@ -7,6 +7,7 @@
 // musim tiap zona tidak saling menimpa.
 
 import * as THREE from 'three';
+import { cacheVegetationTransforms } from './vegetationTransforms';
 import { addPropContactShadow } from './buildingContactShadows';
 import { createGltfLoader } from './gltfLoader';
 import { applyGltfTextureBudget, externalGltfTextureSources } from './gltfTextureBudget';
@@ -153,5 +154,6 @@ export function placeKosTree(template: THREE.Group, options: PlaceKosTreeOptions
   if (options.contactShadow) {
     addPropContactShadow(group, 0, 0, CONTACT_SHADOW_RADIUS * options.scale);
   }
+  cacheVegetationTransforms(group, false);
   return { group, leafMats, snowCaps };
 }

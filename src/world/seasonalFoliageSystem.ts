@@ -146,8 +146,9 @@ export class SeasonalFoliageSystem {
       const entry = this.foliageEntries[i];
       const wave = Math.sin(elapsed * freq + entry.phase);
       const wave2 = Math.cos(elapsed * (freq * 0.77) + entry.phase * 0.8);
-      entry.mesh.rotation.z = wave * amp;
-      entry.mesh.rotation.x = wave2 * (amp * 0.55);
+      // Satu sinkronisasi quaternion untuk kedua sumbu angin.
+      const rotation = entry.mesh.rotation;
+      rotation.set(wave2 * (amp * 0.55), rotation.y, wave * amp, rotation.order);
       entry.mesh.position.x = entry.baseX + gustShift + wave * (amp * 1.4);
       entry.mesh.position.z = entry.baseZ + wave2 * (amp * 0.9);
     }
