@@ -1,3 +1,4 @@
+import { streetDecor, eastFence, streetXs, sidewalks } from './marketStreetDecor.ts';
 import { buildMapHorizon, horizonGround } from '../mapHorizon.ts';
 // Mini-Scene 3D "Pasar Kampung RT 04" (transisi dari portal ujung kanan jalan raya KosKita).
 // Dirancang menyerupai suasana jalan raya depan KosKita: jalan aspal dua lajur, zebra cross,
@@ -152,7 +153,7 @@ export class MarketZone {
   private readonly shopWindowMats: THREE.MeshStandardMaterial[] = [];
   private readonly shopSignMats: THREE.MeshStandardMaterial[] = [];
   private readonly shopMats: MarketShopMaterials;
-  private readonly pennantMeshes: THREE.Mesh[] = [];
+  private street!: ReturnType<typeof streetDecor>;
   private readonly traffic: MarketTraffic;
   private readonly isMobileGpu =
     (typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches)) ||
@@ -855,7 +856,6 @@ export class MarketZone {
 
   private buildStreetLamps(): void {
     // 6 tiang PJU tinggi di kedua sisi jalan raya + 3 PointLight persisten tanpa shadow (0 shader recompile)
-    const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55, metalness: 0.3 });
     this.lampBulbMat = new THREE.MeshStandardMaterial({
       color: 0xfff7d6,
       emissive: 0xffd27a,
@@ -871,36 +871,7 @@ export class MarketZone {
       depthWrite: false,
     });
     this.lampGlowDiscMat.userData.mutable = true;
-    const glowDiscGeo = new THREE.CircleGeometry(3.4, 20);
-
-    const lampPlacements: readonly [number, number, number][] = [
-      [-12.5, 7.65, 1],
-      [-0.4, 7.65, 1],
-      [12.0, 7.65, 1],
-      [-12.5, 14.85, -1],
-      [-0.4, 14.85, -1],
-      [12.0, 14.85, -1],
-    ];
-
-    for (const [lx, lz, armDirZ] of lampPlacements) {
-      const lg = new THREE.Group();
-      lg.position.set(lx, 0, lz);
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.115, 4.4, 8), poleMat);
-      pole.position.y = 2.2;
-      lg.add(pole);
-      this.addBox(0.32, 0.26, 0.32, 0, 0.13, 0, poleMat, lg, false, true);
-      this.addBox(0.09, 0.09, 1.05, 0, 4.35, armDirZ * 0.45, poleMat, lg, false, false);
-      this.addBox(0.28, 0.11, 0.46, 0, 4.28, armDirZ * 0.9, poleMat, lg, false, false);
-      const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 0.38), this.lampBulbMat);
-      bulb.position.set(0, 4.2, armDirZ * 0.9);
-      lg.add(bulb);
-
-      const disc = new THREE.Mesh(glowDiscGeo, this.lampGlowDiscMat);
-      disc.rotation.x = -Math.PI / 2;
-      disc.position.set(0, 0.08, armDirZ * 0.9);
-      lg.add(disc);
-
-      this.scene.add(lg);
+    for (const lx of streetXs) for (const lz of sidewalks) {
       this.colliders.push({
         minX: lx - 0.22,
         maxX: lx + 0.22,
@@ -1106,17 +1077,7 @@ export class MarketZone {
     this.interactables.push(backTrigger);
 
     // Palang batas visual di ujung kanan Pasar (X = +22.4)
-    const eastGate = new THREE.Group();
-    eastGate.position.set(22.4, 0, 0);
-    const eastPostMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72 });
-    const warnMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.58 });
-    this.addBox(0.2, 1.05, 0.2, 0, 0.52, 4.6, eastPostMat, eastGate, false, false);
-    this.addBox(0.2, 1.05, 0.2, 0, 0.52, 7.8, eastPostMat, eastGate, false, false);
-    this.addBox(0.12, 0.14, 3.2, 0, 0.82, 6.2, warnMat, eastGate, false, false);
-    this.addBox(0.2, 1.05, 0.2, 0, 0.52, 14.7, eastPostMat, eastGate, false, false);
-    this.addBox(0.2, 1.05, 0.2, 0, 0.52, 17.6, eastPostMat, eastGate, false, false);
-    this.addBox(0.12, 0.14, 2.9, 0, 0.82, 16.15, warnMat, eastGate, false, false);
-    this.scene.add(eastGate);
+    eastFence(this.scene);
 
     // Tiang & palang batas ujung timur juga solid (termasuk bila batas jalan diperlebar).
     for (const postZ of [4.6, 7.8, 14.7, 17.6]) {
@@ -1223,44 +1184,17 @@ export class MarketZone {
 
   /** Untaian lampu bohlam kampung + umbul-umbul warna-warni melintang di atas jalan Pasar RT 04. */
   private buildFestiveStringLightsAndPennants(): void {
-    const cableMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
     this.stringBulbMat = new THREE.MeshStandardMaterial({
-      color: 0xfff7d6,
-      emissive: 0xffc857,
+      color: 0xffb458,
+      emissive: 0xff8a31,
       emissiveIntensity: 0.15,
       roughness: 0.25,
     });
     this.stringBulbMat.userData.mutable = true;
 
-    const bulbGeo = new THREE.SphereGeometry(0.08, 6, 5);
-    const pennantGeo = new THREE.ConeGeometry(0.16, 0.34, 3);
-    const pennantColors = [0xef4444, 0xf59e0b, 0x22c55e, 0x3b82f6, 0xec4899];
-    const pennantMats = pennantColors.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.65 }));
-
-    const spanXs = [-12.5, -0.4, 12.0];
-    for (let s = 0; s < spanXs.length; s++) {
-      const sx = spanXs[s];
-      // Kabel tipis melintang dari PJU utara (Z=7.65) ke PJU selatan (Z=14.85)
-      this.addBox(0.03, 0.03, 7.2, sx, 4.28, 11.25, cableMat, this.scene, false, false);
-      for (let i = 0; i < 7; i++) {
-        const t = (i + 1) / 8;
-        const z = 7.65 + t * 7.2;
-        const sag = Math.sin(t * Math.PI) * 0.42;
-        const y = 4.26 - sag;
-        const bulb = new THREE.Mesh(bulbGeo, this.stringBulbMat);
-        bulb.position.set(sx, y - 0.07, z);
-        this.scene.add(bulb);
-
-        const flag = new THREE.Mesh(pennantGeo, pennantMats[(i + s) % pennantMats.length]);
-        flag.position.set(sx, y - 0.24, z + 0.18);
-        flag.rotation.z = Math.PI;
-        this.scene.add(flag);
-        this.pennantMeshes.push(flag);
-      }
-    }
+    this.street = streetDecor(this.scene, this.lampBulbMat, this.lampGlowDiscMat, this.stringBulbMat);
   }
 
-  /** 4 decal genangan air di jalan & trotoar Pasar yang muncul saat hujan. */
   private buildRainPuddles(): void {
     const puddleTex = makePuddleTexture();
     this.puddleMat = new THREE.MeshStandardMaterial({
@@ -1512,9 +1446,7 @@ export class MarketZone {
     this.villagers.update(safeDt, playerPos);
 
     // Umbul-umbul berkibar pelan tertiup angin (nol alokasi)
-    for (let i = 0; i < this.pennantMeshes.length; i++) {
-      this.pennantMeshes[i].rotation.x = Math.sin(this.animPhase * 2.4 + i * 0.7) * 0.18;
-    }
+    this.street.update(this.animPhase);
 
     // Kendaraan pasar mengikuti aturan jalan raya KosKita: rem mendadak + balon omelan,
     // berhenti ramah di zebra cross, antre, klakson saat Juragan nyebrang, & collider solid.
@@ -1642,7 +1574,7 @@ export class MarketZone {
     this.treeSnowCaps.length = 0;
     this.shopWindowMats.length = 0;
     this.shopSignMats.length = 0;
-    this.pennantMeshes.length = 0;
+    this.street.dispose();
     this.traffic.dispose();
     this.promoBanners.length = 0;
     this.marketNotices.length = 0;
