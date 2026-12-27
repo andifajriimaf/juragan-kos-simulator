@@ -23,7 +23,7 @@ function wallGeometry() {
 function facade(vip: boolean) {
   const p = new ColoredParts();
   const wood = vip ? 0x81492f : 0xb56a36;
-  const green = vip ? 0x858649 : 0xb2bf80;
+  const green = vip ? 0x35523a : 0xb2bf80;
   const trim = vip ? BRASS : CREAM;
   const face = (color: number, w: number, h: number, x: number, y: number, z: number) =>
     p.add(new THREE.PlaneGeometry(w, h), color, x, y, z);
@@ -31,7 +31,7 @@ function facade(vip: boolean) {
   for (const side of [-1, 1]) {
     face(green, 1.45, 0.78, side * 1.275, 0.52, 0.113);
     face(trim, 1.45, 0.045, side * 1.275, 0.93, 0.114);
-    face(vip ? 0x686839 : 0x96a46b, 1.45, 0.075, side * 1.275, 0.19, 0.115);
+    face(vip ? 0x263e2b : 0x96a46b, 1.45, 0.075, side * 1.275, 0.19, 0.115);
     p.box(wood, 0.075, 2.18, 0.27, side * 0.56, 1.23, 0);
     p.box(wood, 0.06, 1.22, 0.27, WINDOW_X + side * 0.46, WINDOW_Y, 0);
   }
@@ -58,8 +58,8 @@ function facade(vip: boolean) {
 
 function door(vip: boolean) {
   const p = new ColoredParts();
-  const frame = vip ? 0x895033 : 0xc4783c;
-  const panel = vip ? 0x76432e : 0xb56632;
+  const frame = vip ? 0x713b24 : 0xc4783c;
+  const panel = vip ? 0x602f1d : 0xb56632;
   p.box(frame, 1.04, 2.12, 0.09, 0.52, 1.06, 0);
   for (const side of [-1, 1]) {
     for (const y of [0.57, 1.55]) {
@@ -67,6 +67,11 @@ function door(vip: boolean) {
         0x6e3922, 0.52, y, side * 0.047);
       p.add(new THREE.PlaneGeometry(0.79, 0.84).rotateY(side < 0 ? Math.PI : 0),
         panel, 0.52, y - 0.006, side * 0.049);
+    }
+    if (vip) {
+      p.box(0x9b652d, 0.055, 0.64, 0.025, 0.91, 1.08, side * 0.058);
+      p.box(BRASS, 0.044, 0.55, 0.048, 0.91, 1.08, side * 0.09);
+      continue;
     }
     p.box(0xb77b38, 0.065, 0.205, 0.025, 0.912, 1, side * 0.058);
     p.box(BRASS, 0.156, 0.032, 0.048, 0.86, 1.03, side * 0.09);
@@ -88,15 +93,18 @@ function sandals(vip: boolean) {
   return p.finish();
 }
 
-function windowMaterial() {
+function windowMaterial(vip: boolean) {
   // One two-sided pane with the tied curtains and bars painted into its alpha texture.
   const map = makeCanvasTexture(128, 160, (ctx, w, h) => {
     ctx.fillStyle = 'rgba(77,111,123,0.65)';
     ctx.fillRect(0, 0, w, h);
+    const folds = vip
+      ? [[39, '#bd9471'], [31, '#ffe4ba'], [14, '#efd0a2']] as const
+      : [[32, '#7895a2'], [25, '#9bb8c1'], [12, '#8baab6']] as const;
     for (const side of [1, -1]) {
       ctx.save();
       if (side < 0) { ctx.translate(w, 0); ctx.scale(-1, 1); }
-      for (const [width, color] of [[32, '#7895a2'], [25, '#9bb8c1'], [12, '#8baab6']] as const) {
+      for (const [width, color] of folds) {
         ctx.fillStyle = color;
         ctx.beginPath();
         ctx.moveTo(0, 0);
@@ -106,12 +114,12 @@ function windowMaterial() {
         ctx.lineTo(0, h);
         ctx.fill();
       }
-      ctx.fillStyle = '#bdd4d5';
+      ctx.fillStyle = vip ? '#cd9242' : '#bdd4d5';
       ctx.fillRect(0, 94, 19, 7);
       ctx.restore();
     }
     ctx.fillStyle = '#674536';
-    for (const x of [32, 64, 96]) ctx.fillRect(x - 2, 0, 4, h);
+    for (const x of vip ? [64] : [32, 64, 96]) ctx.fillRect(x - 2, 0, 4, h);
   });
   const mat = new THREE.MeshStandardMaterial({
     map, transparent: true, side: THREE.DoubleSide, emissive: 0xf6a44a, emissiveIntensity: 0,
@@ -145,20 +153,20 @@ export class CozyRoomFront {
   private readonly glass = new THREE.PlaneGeometry(0.9, 1.18);
   private readonly shade = new THREE.CylinderGeometry(0.066, 0.124, 0.17, 8);
   private readonly linen = new THREE.MeshStandardMaterial({ color: 0xffe6ae, emissive: 0xffb23c, emissiveIntensity: 0 });
-  private pane?: THREE.MeshStandardMaterial;
   private readonly variants = new Map<boolean, ReturnType<typeof makeVariant>>();
 
   build(vip: boolean, roomNum: number, wallMaterial: THREE.Material, glow: THREE.MeshStandardMaterial[]) {
-    const kit = this.variants.get(vip) ?? makeVariant(vip);
-    this.variants.set(vip, kit);
-    if (!this.pane) {
-      this.pane = windowMaterial();
-      glow.push(this.pane, this.linen);
+    let kit = this.variants.get(vip);
+    if (!kit) {
+      kit = makeVariant(vip);
+      if (this.variants.size === 0) glow.push(this.linen);
+      glow.push(kit.pane);
+      this.variants.set(vip, kit);
     }
     const front = new THREE.Group();
     const wall = new THREE.Mesh(this.wall, wallMaterial);
     wall.castShadow = wall.receiveShadow = true;
-    const window = new THREE.Mesh(this.glass, this.pane);
+    const window = new THREE.Mesh(this.glass, kit.pane);
     window.position.set(WINDOW_X, WINDOW_Y, 0);
     const lamp = new THREE.Mesh(this.shade, this.linen);
     lamp.position.set(0.86, 2.716, 0.34);
@@ -173,5 +181,5 @@ export class CozyRoomFront {
 }
 
 function makeVariant(vip: boolean) {
-  return { trim: facade(vip), panel: door(vip), slippers: sandals(vip) };
+  return { pane: windowMaterial(vip), trim: facade(vip), panel: door(vip), slippers: sandals(vip) };
 }

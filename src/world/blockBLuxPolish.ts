@@ -1,9 +1,10 @@
+import { ColoredParts } from './coloredParts.ts';
 import * as THREE from 'three';
 import type { NightLampHalos } from './nightLampHalos.ts';
 
 /**
  * Poles mewah tambahan khusus Blok B (Blok B lebih mahal dari Blok A, jadi harus
- * terlihat lebih premium): pot marmer + topiary di kedua sisi tangga masuk, garis
+ * terlihat lebih premium): pot marmer + tanaman tropis di kedua sisi tangga masuk, garis
  * emas di tepi teras, dan lampu gantung kuningan di bawah kanopi Lt.1.
  *
  * Semua geometri & material dibuat sekali dan dibagikan; globe lampu memakai satu
@@ -17,7 +18,6 @@ export interface BlockBLuxPolishHost {
   readonly colliders: { push(box: { minX: number; maxX: number; minZ: number; maxZ: number; floor: 1; requireBlockB?: boolean }): void } | { minX: number; maxX: number; minZ: number; maxZ: number; floor: 1; requireBlockB?: boolean }[];
   readonly marbleMat: THREE.Material;
   readonly goldMat: THREE.Material;
-  readonly leafMat: THREE.Material;
   readonly bulbMat: THREE.MeshStandardMaterial;
   readonly halos?: NightLampHalos | null;
   addBox(
@@ -58,25 +58,28 @@ export function buildBlockBLuxPolish(host: BlockBLuxPolishHost): void {
   host.addBox(STEP_WIDTH, 0.12, 0.5, bx, 0.06, -0.86, host.marbleMat, parent, false, true);
   host.addBox(STEP_WIDTH, 0.05, 0.08, bx, 0.13, -0.62, host.goldMat, parent, false, false);
 
-  // 3. Pot marmer + topiary di kedua sisi undakan, dengan bibir emas.
-  const trunkGeo = new THREE.CylinderGeometry(0.055, 0.07, 0.34, 8);
-  const crownGeo = new THREE.SphereGeometry(0.3, 12, 10);
-  const crownTopGeo = new THREE.SphereGeometry(0.21, 12, 10);
+  // 3. Pot marmer + tanaman tropis di kedua sisi undakan, dengan bibir emas.
+  const foliage = new ColoredParts();
+  for (let i = 0; i < 9; i++) {
+    const angle = i * Math.PI * 2 / 9;
+    const leaf = new THREE.SphereGeometry(1, 5, 3).scale(0.14, 0.47, 0.042)
+      .rotateX(i % 2 ? 0.8 : 0.42).rotateY(angle);
+    foliage.add(leaf, i % 2 ? 0x749534 : 0x517133, Math.sin(angle) * 0.19,
+      i % 2 ? 0.96 : 1.08, Math.cos(angle) * 0.19);
+  }
+  const leaves = foliage.finish();
+  const green = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84 });
+  const pot = new THREE.CylinderGeometry(0.39, 0.29, 0.64, 10);
+  const rim = new THREE.CylinderGeometry(0.42, 0.42, 0.05, 10, 1, true);
   for (const px of PLANTER_XS) {
     const x = bx + px;
-    host.addBox(0.9, 0.62, 0.9, x, 0.31, PLANTER_Z, host.marbleMat, parent, true, true);
-    host.addBox(0.96, 0.06, 0.96, x, 0.64, PLANTER_Z, host.goldMat, parent, false, false);
-    host.addBox(0.72, 0.05, 0.72, x, 0.66, PLANTER_Z, host.leafMat, parent, false, false);
-    const trunk = new THREE.Mesh(trunkGeo, host.leafMat);
-    trunk.position.set(x, 0.85, PLANTER_Z);
-    parent.add(trunk);
-    const crown = new THREE.Mesh(crownGeo, host.leafMat);
-    crown.position.set(x, 1.14, PLANTER_Z);
-    crown.castShadow = true;
-    parent.add(crown);
-    const crownTop = new THREE.Mesh(crownTopGeo, host.leafMat);
-    crownTop.position.set(x, 1.42, PLANTER_Z);
-    parent.add(crownTop);
+    const planter = new THREE.Mesh(pot, host.marbleMat);
+    planter.position.set(x, 0.32, PLANTER_Z);
+    const lip = new THREE.Mesh(rim, host.goldMat);
+    lip.position.set(x, 0.61, PLANTER_Z);
+    const plant = new THREE.Mesh(leaves, green);
+    plant.position.set(x, 0, PLANTER_Z);
+    parent.add(planter, lip, plant);
     host.colliders.push({
       minX: x - 0.5,
       maxX: x + 0.5,
@@ -89,8 +92,8 @@ export function buildBlockBLuxPolish(host: BlockBLuxPolishHost): void {
 
   // 4. Lampu gantung kuningan di bawah kanopi Lt.1 (Blok A hanya punya lantern dinding).
   const chainGeo = new THREE.BoxGeometry(0.03, 0.42, 0.03);
-  const shadeGeo = new THREE.ConeGeometry(0.26, 0.22, 14, 1, true);
-  const globeGeo = new THREE.SphereGeometry(0.135, 12, 10);
+  const shadeGeo = new THREE.ConeGeometry(0.26, 0.22, 8, 1, true);
+  const globeGeo = new THREE.SphereGeometry(0.135, 7, 5);
   for (const offsetX of PENDANT_XS) {
     const x = bx + offsetX;
     const chain = new THREE.Mesh(chainGeo, host.goldMat);

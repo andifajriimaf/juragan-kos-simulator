@@ -49,5 +49,6 @@ test('regular and VIP fronts share static buffers, keep room numbers and pivot i
     assert.ok(triangles <= 500);
   }
   assert.deepEqual(labels, ['101', '201', '301', '401']);
-  assert.equal(glow.length, 2);
+  assert.equal(glow.length, 3); // One shade and one shared pane per room class.
+  assert.equal(new Set(glow).size, 3);
 });

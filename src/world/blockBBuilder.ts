@@ -1,8 +1,9 @@
+import { balconyGarden, porchPosts, walnutCanopy } from './cozyVeranda.ts';
 import * as THREE from 'three';
 import type { AABB } from './KosWorld';
 import { makeCanvasTexture, tagInteractable } from './kosUtils';
 import { LAUNDRY_LOT } from './laundryBounds';
-import { makeAbandonedBrickTexture, makeBrickTexture, makeWallTexture, makeWarmFloorTexture, makeWoodTexture } from './stylized';
+import { makeAbandonedBrickTexture, makeBrickTexture, makeWallTexture, makeWarmFloorTexture } from './stylized';
 import { getPropTexture } from './propTextures';
 import { buildBlockBLuxPolish } from './blockBLuxPolish';
 import type { NightLampHalos } from './nightLampHalos';
@@ -159,11 +160,9 @@ export function buildBlockBExpansionGroup(
   yardB.receiveShadow = true;
   host.blockBGroup.add(yardB);
   // Floor slab & veranda for Blok B (wider VIP depth covering extended bedrooms + spa bathrooms!)
-  const modSlateMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.36, metalness: 0.38 });
-  const modGoldMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.25, metalness: 0.85 });
-  const modSlatWood = host.mat(0xffffff, 0.58, makeWoodTexture('#7c4620', '#542c11'));
-  const modGlassRail = new THREE.MeshPhysicalMaterial({
-    color: 0xbae6fd,
+  const modSlateMat = new THREE.MeshStandardMaterial({ color: 0x693921, roughness: 0.78, metalness: 0.05 });
+  const modGlassRail = new THREE.MeshStandardMaterial({
+    color: 0xb7d5bd,
     transparent: true,
     opacity: 0.34,
     roughness: 0.08,
@@ -176,14 +175,16 @@ export function buildBlockBExpansionGroup(
     roughness: 0.2,
   });
   host.addBox(12.4, 0.22, 6.4, bx, 0.08, -4.35, host.starterVerandaMat ?? host.mat(0xfef3c7, 0.8), host.blockBGroup);
-  // Luxury cream-marble veranda overlay with sleek charcoal granite border trim (distinct boutique hotel feel!)
-  const vipVerandaMarble = host.mat(0xffffff, 0.24, makeWarmFloorTexture('#f8f5f0', '#efe9df', '#ddd3c5', 8, 2));
+  // Luxury cream-marble veranda overlay with sleek walnut border trim (distinct boutique hotel feel!)
+  const vipVerandaMarble = host.mat(0xffffff, 0.24, makeWarmFloorTexture('#fff1d8', '#f5e3c6', '#d3b58b', 8, 2));
   host.addBox(12.2, 0.025, 2.22, bx, 0.2, -2.26, vipVerandaMarble, host.blockBGroup, false, true);
   host.addBox(12.46, 0.045, 0.16, bx, 0.2, -1.16, modSlateMat, host.blockBGroup, false, false);
   // Recessed warm LED porch downlights under Blok B Lt.1 front overhang
-  for (const dlx of [-4.6, -2.8, -0.9, 0.9, 2.8, 4.6]) {
-    host.addBox(0.18, 0.03, 0.18, bx + dlx, 3.0, -1.65, modLedWarm, host.blockBGroup, false, false);
-  }
+  const spots = [-4.6, -2.8, -0.9, 0.9, 2.8, 4.6];
+  const downlights = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.03, 0.14), modLedWarm, spots.length);
+  spots.forEach((x, i) => downlights.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 0, 0)));
+  downlights.position.set(bx, 3.0, -1.65);
+  host.blockBGroup.add(downlights);
   // Side, rear, & divider walls for Blok B VIP (extended depth z = -3.45 .. -12.68!)
   host.addBox(0.22, 3.2, 9.25, bx - 6.0, 1.68, -8.08, wallCream, host.blockBGroup);
   host.addBox(0.22, 3.2, 9.25, bx + 6.0, 1.68, -8.08, wallCream, host.blockBGroup);
@@ -200,14 +201,10 @@ export function buildBlockBExpansionGroup(
       requireBlockB: true,
     });
   }
-  // Modern architectural square pillars with vertical wood slats, charcoal base, gold collar, & warm wall sconces!
-  // Dimasukkan ke blockBFloor1BasePillars agar otomatis disembunyikan saat Fasad Mewah aktif (tidak menumpuk dobel).
+  const groundPosts = porchPosts(true);
+  groundPosts.position.x = bx;
+  host.blockBFloor1BasePillars.add(groundPosts);
   for (const px of [-6.0, -2.0, 2.0, 6.0]) {
-    host.addBox(0.36, 3.12, 0.36, bx + px, 1.62, -1.25, modSlateMat, host.blockBFloor1BasePillars);
-    host.addBox(0.38, 2.35, 0.12, bx + px, 1.68, -1.07, modSlatWood, host.blockBFloor1BasePillars);
-    host.addBox(0.42, 0.06, 0.42, bx + px, 0.48, -1.25, modGoldMat, host.blockBFloor1BasePillars);
-    host.addBox(0.42, 0.06, 0.42, bx + px, 2.9, -1.25, modGoldMat, host.blockBFloor1BasePillars);
-    host.addBox(0.1, 0.36, 0.08, bx + px, 2.05, -0.99, modLedWarm, host.blockBFloor1BasePillars, false, false);
     host.colliders.push({
       minX: bx + px - 0.24,
       maxX: bx + px + 0.24,
@@ -217,7 +214,7 @@ export function buildBlockBExpansionGroup(
       requireBlockB: true,
     });
   }
-  // Poles mewah khusus Blok B (pot marmer + topiary, undakan berlis emas, lampu gantung
+  // Poles mewah khusus Blok B (pot marmer + tanaman tropis, undakan berlis emas, lampu gantung
   // kuningan) supaya kosan B terlihat lebih premium daripada Blok A.
   const blockBLuxBulbMat = new THREE.MeshStandardMaterial({
     color: 0xfff3c4,
@@ -233,7 +230,6 @@ export function buildBlockBExpansionGroup(
     colliders: host.colliders,
     marbleMat,
     goldMat,
-    leafMat: host.mat(0x3f7d3a, 0.82),
     bulbMat: blockBLuxBulbMat,
     halos: host.nightLampHalos ?? null,
     addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
@@ -241,7 +237,7 @@ export function buildBlockBExpansionGroup(
   });
 
   host.blockBGroup.add(host.blockBFloor1BasePillars);
-  // Modern horizontal charcoal fascia & warm LED cove strip along Blok B Lt.1 front canopy
+  // Timber-toned fascia & warm LED cove strip along Blok B Lt.1 front canopy
   host.blockBRoofFasciaMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.36, metalness: 0.38 });
   host.blockBRoofEdgeMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.25, metalness: 0.85 });
   host.blockBRoofMetalMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.5 });
@@ -250,7 +246,7 @@ export function buildBlockBExpansionGroup(
   // Plang nama Blok B — gaya, bahan, & bingkai kayunya disamakan dengan plang gerbang
   // Blok A (lihat syncBlockBSignAppearance): papan dicat enamel warna tema kos.
   const blokBTex = host.makeBlockBSignTexture(host.currentKosName, true, host.kosThemeId);
-  const blockBSignFrameMat = host.mat(0x4a3a2c, 0.82, getPropTexture('wood'));
+  const blockBSignFrameMat = host.mat(0xc48c40, 0.6);
   const blokBSign = new THREE.Mesh(
     new THREE.BoxGeometry(3.2, 0.84, 0.12),
     [
@@ -275,7 +271,9 @@ export function buildBlockBExpansionGroup(
   host.blokBSignMesh = blokBSign;
   host.blockBGroup.add(blokBSign);
 
-  // Modern Minimalist Flat Overhanging Roof for Blok B (sleek charcoal slate slab + stepped penthouse + gold LED strip!)
+  const canopy = walnutCanopy();
+  canopy.position.x = bx;
+  host.blockBRoof.add(canopy);
   host.addBox(13.8, 0.26, 12.4, bx, 3.36, -6.9, modSlateMat, host.blockBRoof);
   host.addBox(13.9, 0.07, 0.14, bx, 3.24, -0.72, host.blockBRoofEdgeMat, host.blockBRoof);
   host.addBox(13.5, 0.05, 0.06, bx, 3.2, -0.78, modLedWarm, host.blockBRoof, false, false);
@@ -293,9 +291,9 @@ export function buildBlockBExpansionGroup(
   host.addBox(12.4, 0.22, 6.4, bx, floor2Y + 0.08, -4.35, host.starterVerandaMat ?? host.mat(0xfef3c7, 0.8), host.blockBSecondFloorGroup);
   host.addBox(12.2, 0.025, 2.22, bx, floor2Y + 0.2, -2.26, vipVerandaMarble, host.blockBSecondFloorGroup, false, true);
   host.addBox(12.46, 0.045, 0.16, bx, floor2Y + 0.2, -1.16, modSlateMat, host.blockBSecondFloorGroup, false, false);
-  for (const dlx of [-4.6, -2.8, -0.9, 0.9, 2.8, 4.6]) {
-    host.addBox(0.18, 0.03, 0.18, bx + dlx, floor2Y + 3.0, -1.65, modLedWarm, host.blockBSecondFloorGroup, false, false);
-  }
+  const upperLights = downlights.clone();
+  upperLights.position.y += floor2Y;
+  host.blockBSecondFloorGroup.add(upperLights);
   // Connecting skybridge walkway between Blok A Lt.2 (x=6.3) & Blok B Lt.2 (x=8.3) — back side opens cleanly into the Glass Elevator!
   host.addBox(2.0, 0.2, 2.0, 7.3, floor2Y + 0.08, -2.15, modSlateMat, host.blockBSecondFloorGroup);
   host.addBox(2.15, 0.07, 0.07, 7.375, floor2Y + 1.0, -1.22, modSlateMat, host.blockBSecondFloorGroup);
@@ -313,13 +311,10 @@ export function buildBlockBExpansionGroup(
   // Right-end modern frameless glass safety railing closing the balcony outside Kamar 403
   host.addBox(0.07, 0.07, 2.32, bx + 6.12, floor2Y + 1.0, -2.35, modSlateMat, host.blockBSecondFloorGroup);
   host.addBox(0.04, 0.84, 2.26, bx + 6.12, floor2Y + 0.54, -2.35, modGlassRail, host.blockBSecondFloorGroup, false, false);
-  // Blok B Lantai 2 modern square wood-slat & gold pillars (hidden when Fasad Mewah marble pillars are active)
+  const upperPosts = groundPosts.clone();
+  upperPosts.position.y = floor2Y;
+  host.blockBFloor2BasePillars.add(upperPosts);
   for (const px of [-6.0, -2.0, 2.0, 6.0]) {
-    host.addBox(0.36, 3.12, 0.36, bx + px, floor2Y + 1.62, -1.25, modSlateMat, host.blockBFloor2BasePillars);
-    host.addBox(0.38, 2.35, 0.12, bx + px, floor2Y + 1.68, -1.07, modSlatWood, host.blockBFloor2BasePillars);
-    host.addBox(0.42, 0.06, 0.42, bx + px, floor2Y + 0.48, -1.25, modGoldMat, host.blockBFloor2BasePillars);
-    host.addBox(0.42, 0.06, 0.42, bx + px, floor2Y + 2.9, -1.25, modGoldMat, host.blockBFloor2BasePillars);
-    host.addBox(0.1, 0.36, 0.08, bx + px, floor2Y + 2.05, -0.99, modLedWarm, host.blockBFloor2BasePillars, false, false);
     host.colliders.push({
       minX: bx + px - 0.24,
       maxX: bx + px + 0.24,
@@ -330,8 +325,9 @@ export function buildBlockBExpansionGroup(
     });
   }
   host.blockBSecondFloorGroup.add(host.blockBFloor2BasePillars);
-  host.addBox(12.2, 0.07, 0.07, bx, floor2Y + 1.0, -1.22, modSlateMat, host.blockBSecondFloorGroup);
-  host.addBox(12.1, 0.84, 0.04, bx, floor2Y + 0.54, -1.22, modGlassRail, host.blockBSecondFloorGroup, false, false);
+  const vipRail = balconyGarden(true);
+  vipRail.position.set(bx, floor2Y, 0);
+  host.blockBSecondFloorGroup.add(vipRail);
   // Matching luxury white-marble pillars + gold trim + warm LED sconces for Blok B Lantai 2 when 'fasad_mewah' is active!
   host.blockBFloor2LuxPillars.visible = false;
   for (const px of [-6.0, -2.0, 2.0, 6.0]) {
@@ -340,10 +336,10 @@ export function buildBlockBExpansionGroup(
     host.addBox(0.46, 0.07, 0.46, bx + px, floor2Y + 0.92, -1.25, goldMat, host.blockBFloor2LuxPillars);
     host.addBox(0.46, 0.07, 0.46, bx + px, floor2Y + 2.78, -1.25, goldMat, host.blockBFloor2LuxPillars);
     host.addBox(0.13, 0.32, 0.14, bx + px, floor2Y + 2.05, -1.01, steelMat, host.blockBFloor2LuxPillars);
-    const bLedTop = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
+    const bLedTop = new THREE.Mesh(new THREE.SphereGeometry(0.075, 7, 5), ledStripMat);
     bLedTop.position.set(bx + px, floor2Y + 2.22, -0.98);
     host.blockBFloor2LuxPillars.add(bLedTop);
-    const bLedBot = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
+    const bLedBot = new THREE.Mesh(new THREE.SphereGeometry(0.075, 7, 5), ledStripMat);
     bLedBot.position.set(bx + px, floor2Y + 1.88, -0.98);
     host.blockBFloor2LuxPillars.add(bLedBot);
   }
@@ -511,10 +507,10 @@ export function buildBlockBExpansionGroup(
     host.addBox(0.46, 0.07, 0.46, bx + px, 0.88, -1.25, goldMat, host.blockBLuxGroup);
     host.addBox(0.46, 0.07, 0.46, bx + px, 2.75, -1.25, goldMat, host.blockBLuxGroup);
     host.addBox(0.13, 0.32, 0.14, bx + px, 2.05, -1.01, steelMat, host.blockBLuxGroup);
-    const bLedTop = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
+    const bLedTop = new THREE.Mesh(new THREE.SphereGeometry(0.075, 7, 5), ledStripMat);
     bLedTop.position.set(bx + px, 2.22, -0.98);
     host.blockBLuxGroup.add(bLedTop);
-    const bLedBot = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ledStripMat);
+    const bLedBot = new THREE.Mesh(new THREE.SphereGeometry(0.075, 7, 5), ledStripMat);
     bLedBot.position.set(bx + px, 1.88, -0.98);
     host.blockBLuxGroup.add(bLedBot);
   }

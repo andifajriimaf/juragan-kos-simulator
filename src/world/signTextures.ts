@@ -11,6 +11,7 @@ export interface GateSignPalette {
 }
 
 const GATE_SIGN_PALETTES: Record<string, GateSignPalette> = {
+  vip: { boardLight: '#214e3d', boardDark: '#102e25', ink: '#ffdf91', trim: '#d8a94b' },
   klasik: { boardLight: '#7b3428', boardDark: '#4a1f18', ink: '#fdf4e0', trim: '#d8a94b' },
   minimalis: { boardLight: '#3d4a52', boardDark: '#22303a', ink: '#f4f8fb', trim: '#c2ced6' },
   industrial: { boardLight: '#33312e', boardDark: '#1c1b1a', ink: '#f3efe9', trim: '#a49a90' },
@@ -299,7 +300,7 @@ export function gateSignText(name: string): SignBoardText {
 export function blockBSignText(name: string): SignBoardText {
   return {
     title: name.toUpperCase().slice(0, 18),
-    subtitle: 'BLOK B · VIP RESIDENCE - FREE WIFI',
+    subtitle: 'BLOK B · VIP',
   };
 }
 
@@ -348,7 +349,8 @@ export function makeBlockBSignTexture(
   themeId?: string | null
 ): THREE.CanvasTexture {
   return makeCanvasTexture(512, 160, (ctx, w, h) => {
-    drawSignBoard(ctx, w, h, blockBSignText(name), painted, themeId);
+    const style = !themeId || themeId === 'klasik' ? 'vip' : themeId;
+    drawSignBoard(ctx, w, h, blockBSignText(name), painted, style);
   });
 }
 

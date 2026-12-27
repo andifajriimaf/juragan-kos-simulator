@@ -22,7 +22,6 @@ function makeHost(): PolishHost {
     colliders: [],
     marbleMat: new THREE.MeshStandardMaterial(),
     goldMat: new THREE.MeshStandardMaterial({ metalness: 0.85 }),
-    leafMat: new THREE.MeshStandardMaterial({ color: 0x3f7d3a }),
     bulbMat,
     halos: null,
     addBox: (w, h, d, x, y, z, material, boxParent) => {
@@ -34,7 +33,7 @@ function makeHost(): PolishHost {
   };
 }
 
-test('Blok B dapat aksen mewah: pot marmer bertopiary, undakan berlis emas, & 3 lampu gantung', () => {
+test('Blok B dapat aksen mewah: pot marmer bertanaman tropis, undakan berlis emas, & 3 lampu gantung', () => {
   const host = makeHost();
   buildBlockBLuxPolish(host);
 
@@ -56,9 +55,9 @@ test('Blok B dapat aksen mewah: pot marmer bertopiary, undakan berlis emas, & 3 
     assert.ok(globe.position.y > 2.2 && globe.position.y < 2.7, 'lampu gantung di bawah kanopi, di atas kepala pemain');
   }
 
-  // Pot & topiary memakai material marmer/hijau, bukan material lampu.
+  // Pot & tanaman tropis memakai material marmer/hijau, bukan material lampu.
   const marbleMeshes = host.parent.children.filter(
     (obj) => obj instanceof THREE.Mesh && obj.material !== host.bulbMat
   );
-  assert.ok(marbleMeshes.length >= 6, 'ada undakan, lis emas, pot, bibir emas, & topiary');
+  assert.ok(marbleMeshes.length >= 6, 'ada undakan, lis emas, pot, bibir emas, & tanaman tropis');
 });
