@@ -1,3 +1,4 @@
+import { onLongDeck } from './pierLayout.ts';
 // State machine murni untuk animasi 3D Kebun Lahan Kiri (Tanam, Siram, & Panen).
 // Nol alokasi di loop update(dt), bebas DOM & Three.js, mudah diuji unit test.
 
@@ -145,6 +146,7 @@ export const DOCK_MAX_Z = -1.18;
 
 /** Tinggi permukaan Y yang bisa dinaiki pemain di dermaga mancing Lahan Kiri (ramp mulus 0 -> 0.315 m). */
 export function getDockWalkableY(x: number, z: number): number {
+  if (onLongDeck(x,z)) return DOCK_DECK_Y;
   if (z < DOCK_MIN_Z || z > DOCK_MAX_Z) return 0;
   if (x >= DOCK_DECK_START_X && x <= DOCK_DECK_END_X) return DOCK_DECK_Y;
   if (x >= DOCK_RAMP_START_X && x < DOCK_DECK_START_X) {
@@ -159,6 +161,7 @@ export function getDockWalkableY(x: number, z: number): number {
  * Mencegah tombol Mancing muncul saat pemain masih di rumput atau jauh dari danau.
  */
 export function isPlayerOnFishingPier(x: number, z: number): boolean {
+  if (onLongDeck(x,z)) return true;
   return (
     x >= DOCK_DECK_START_X &&
     x <= DOCK_DECK_END_X &&
