@@ -20,7 +20,7 @@ Panduan kerja bersama untuk semua AI coding agent yang mengerjakan repo **KosKit
   npm run build   # tsc --noEmit && vite build
   npm test        # node --experimental-strip-types --test tests/*.test.ts
   ```
-- **Deploy:** `dev` auto-deploy ke preview Vercel `kos-kita-delta-dev.vercel.app`; `test` & `main` di-deploy manual (Actions → Run workflow pada branch itu) ke `kos-kita-delta-test.vercel.app` dan produksi `kos-kita-delta.vercel.app`. GitHub Pages sudah tidak dipakai.
+- **Deploy Vercel hanya atas perintah eksplisit pemilik untuk setiap publikasi.** Push, PR, merge, dan permintaan cek status tidak memberi izin deploy. Jangan menjalankan ulang job deploy lama atau memicu deploy lewat CLI tanpa perintah pemilik. Jika target belum jelas, tanyakan branch tujuan. Setelah diminta, buka Actions → Build, Test, & Deploy to Vercel → Run workflow dan pilih branch yang diminta. Gunakan `dev` untuk preview, `test` untuk pengujian, atau `main` untuk produksi. Periksa hasil langkah deploy sebelum menyatakan versi sudah tayang.
 
 ---
 
