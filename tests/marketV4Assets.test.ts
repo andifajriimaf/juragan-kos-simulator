@@ -76,14 +76,13 @@ test('V4 shop GLB decodes in actual Three.js loader and aligns with existing map
   assert.ok(bytes.length < 1_200_000);
 });
 
-test('11 V4 NPCs have one material each, V4 rig, Idle/Walk and compressed buffers decode', async () => {
+test('11 V4 NPCs have one material each, V4 rig, Idle/Walk/Wave and compressed buffers decode', async () => {
   await MeshoptDecoder.ready;
   let totalBytes = 0, totalTriangles = 0;
   for (const name of [...sellers, ...visitors]) {
     const { json, binary, bytes } = readGlb(name);
     totalBytes += bytes.length;
-    const expectedClips = visitors.includes(name) ? ['Idle', 'Walk', 'Wave'] : ['Idle', 'Walk'];
-    assert.deepEqual(json.animations?.map(a => a.name).sort(), expectedClips, name);
+    assert.deepEqual(json.animations?.map(a => a.name).sort(), ['Idle', 'Walk', 'Wave'], name);
     assert.equal(json.meshes.length, 1);
     assert.equal(json.meshes[0].primitives.length, 1);
     assert.equal(json.materials.length, 1);
@@ -103,6 +102,6 @@ test('11 V4 NPCs have one material each, V4 rig, Idle/Walk and compressed buffer
     }
     assert.ok(bytes.length < 400_000);
   }
-  assert.equal(totalTriangles, 200_144);
+  assert.equal(totalTriangles, 251_250);
   assert.ok(totalBytes < 3_300_000, 'NPC download budget');
 });

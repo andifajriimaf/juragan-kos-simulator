@@ -11,10 +11,12 @@ import type { AnimatedFbxCharacter } from '../characters/types';
 
 const ASSET_ROOT = './models/market-v4/';
 const COZY_VISITORS_BATCH_7 = new Set(['rina', 'dedi', 'yati', 'ahong']);
+const COZY_SELLERS_BATCH_8 = new Set(['tarmi', 'ujang', 'harun', 'darma', 'lilis', 'wati', 'sinta']);
 
 /** URL GLB satu NPC Pasar V4 (dipakai model dunia & potret dialognya). */
 export function marketV4NpcUrl(asset: string): string {
   const url = `${ASSET_ROOT}${asset}.glb`;
+  if (COZY_SELLERS_BATCH_8.has(asset)) return `${url}?v=cozy-pedagang-8`;
   return COZY_VISITORS_BATCH_7.has(asset) ? `${url}?v=cozy-pengunjung-7` : url;
 }
 
