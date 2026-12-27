@@ -34,11 +34,13 @@ try {
   const assets = new OwnerRoomAssets();
   await assets.load(load);
   assert.ok(assets.ready);
-  assert.equal(OWNER_ASSET_IDS.length, 22);
+  assert.equal(OWNER_ASSET_IDS.length, 36);
   const room = new OwnerRoomScene(undefined, assets);
   room.group.updateMatrixWorld(true);
   for (const id of OWNER_ASSET_IDS) {
     assert.ok(assets.has(id), id + ' loaded');
+    // All 36 models load; only the original 22 belong to the starter room.
+    if (!['bed','desk','chair','wardrobe','rug','plant','succulent','ledger','desk_lamp','wall_clock','calendar','family_photo','coat_hooks','window','curtains','books','doormat','pendant_light','wall_switch','door','floor_wood','wall_panel'].includes(id)) continue;
     const name = ['floor_wood', 'wall_panel'].includes(id) ? 'cozy_' + id + '_tiles' : 'cozy_' + id;
     const model = room.group.getObjectByName(name);
     assert.ok(model, id + ' placed');
@@ -110,6 +112,58 @@ try {
   assert.equal(reloaded.layout.warehouse.length, 1);
   assert.deepEqual(reloaded.layout.snapshot(), placed);
   disposeObject3D(reloaded.group);
+  // Every catalogue model is parsed and normalized to its collision surface.
+  const { OWNER_FURNITURE_CATALOG } = await vite.ssrLoadModule('/src/game/core/ownerFurniture.ts');
+  const { createCatalogModel } = await vite.ssrLoadModule('/src/world/ownerCatalogModels.ts');
+  assert.equal(Object.keys(OWNER_FURNITURE_CATALOG).length,24);
+  for (const [sku,spec] of Object.entries(OWNER_FURNITURE_CATALOG)) {
+    const model = createCatalogModel(sku,assets);
+    assert.ok(model.getObjectByName('cozy_'+sku),sku+' actual GLB');
+    const b = new Box3().setFromObject(model), size=b.getSize(new Vector3());
+    assert.ok(Math.abs(size.x-spec.width)<.001 && Math.abs(size.y-spec.height)<.001 && Math.abs(size.z-spec.depth)<.001,sku+' footprint');
+    assert.ok(Math.abs(b.min.y)<.001,sku+' pivot');
+    disposeObject3D(model);
+  }
+  // Surface, wall, window: install, follow parent, restore, store, no orphan.
+  const mountedRoom = new OwnerRoomScene(undefined,assets);
+  const mountWallet = { money: 10_000_000, ownerDecor: mountedRoom.layout.snapshot() };
+  for (const sku of ['desk','nightstand','laptop','radio','wall_clock','painting','curtains']) assert.ok(buyOwnerFurniture(mountWallet,sku).ok);
+  mountedRoom.layout.load(mountWallet.ownerDecor,mountWallet.ownerFurniture);
+  mountedRoom.setEditing(true);
+  const ml = mountedRoom.layout;
+  assert.equal(ml.install('owned-3'),undefined,'no tabletop before placing support');
+  const deskExtra = ml.install('owned-1'); assert.ok(deskExtra,'extra desk');
+  const laptop = ml.install('owned-3'); assert.ok(laptop,'laptop placement');
+  assert.equal(laptop.anchor,deskExtra.id);
+  assert.equal(laptop.root.position.y,deskExtra.top);
+  assert.equal(laptop.collider,undefined);
+  const oldPos = {x:deskExtra.x,z:deskExtra.z,turn:deskExtra.turn};
+  ml.move(deskExtra,{...oldPos,turn:(oldPos.turn+1)%4});
+  assert.equal(laptop.turn,deskExtra.turn);
+  ml.move(deskExtra,oldPos);
+  const clockExtra = ml.install('owned-5'); assert.ok(clockExtra,'clock slot');
+  const priorAnchor = clockExtra.anchor;
+  assert.ok(ml.cycleMount(clockExtra),'cycle wall slot');
+  assert.notEqual(clockExtra.anchor,priorAnchor);
+  assert.ok(ml.install('owned-6'),'painting slot');
+  const curtain = ml.install('owned-7'); assert.ok(curtain,'window slot');
+  assert.equal(curtain.anchor,'window');
+  assert.equal(mountedRoom.group.getObjectByName('owner-original-curtains').visible,false);
+  const saved = ml.snapshot();
+  assert.equal(saved['owned-3'].anchor,deskExtra.id);
+  assert.equal(saved['owned-7'].anchor,'window');
+  ml.store('owned-7');
+  assert.equal(mountedRoom.group.getObjectByName('owner-original-curtains').visible,true);
+  ml.store(deskExtra.id);
+  assert.ok(ml.warehouse.some(q=>q.id==='owned-3'),'support and laptop returned');
+  ml.restore(saved);
+  assert.equal(ml.get('owned-3').anchor,'owned-1');
+  const restored = new OwnerRoomScene(undefined,assets);
+  restored.layout.load(saved,mountWallet.ownerFurniture);
+  assert.deepEqual(restored.layout.snapshot(),saved);
+  assert.equal(restored.layout.get('owned-7').root.position.y,1.04);
+  disposeObject3D(restored.group);
+  disposeObject3D(mountedRoom.group);
   disposeObject3D(room.group);
   for (let tier = 1; tier <= 4; tier++) {
     const progress = { house: tier, bed: tier, desk: tier, storage: tier, lounge: tier };
@@ -136,7 +190,7 @@ try {
   partial.dispose();
   assets.dispose();
   assert.ok(!assets.ready && !assets.has('bed'));
-  console.log('PASS: all 22 GLBs, 6 movable pieces, 4 interaction roots, collision, rotation, lamp, instancing, all tiers, partial load fallback, purchased items, warehouse, restore, persistence and disposal');
+  console.log('PASS: all 36 GLBs / 24 shop SKUs, 6 movable pieces, 4 interaction roots, collision, rotation, lamp, instancing, all tiers, partial load fallback, purchased items, warehouse, restore, persistence and disposal');
 } finally {
   await vite.close();
   delete globalThis.document;

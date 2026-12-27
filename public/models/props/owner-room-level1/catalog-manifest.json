@@ -1,0 +1,386 @@
+[
+  {
+    "id": "bed",
+    "label": "Kasur kayu",
+    "category": "Furnitur",
+    "placement": "floor",
+    "file": "models/bed.glb",
+    "dimensions_m": [
+      1.29,
+      0.985,
+      2.095
+    ],
+    "triangles": 2592,
+    "bytes": 193848,
+    "source": "existing",
+    "level": 1
+  },
+  {
+    "id": "desk",
+    "label": "Meja kerja",
+    "category": "Furnitur",
+    "placement": "floor",
+    "file": "models/desk.glb",
+    "dimensions_m": [
+      1.16,
+      0.768,
+      0.609
+    ],
+    "triangles": 1336,
+    "bytes": 97896,
+    "source": "existing",
+    "level": 1
+  },
+  {
+    "id": "chair",
+    "label": "Kursi kayu",
+    "category": "Furnitur",
+    "placement": "floor",
+    "file": "models/chair.glb",
+    "dimensions_m": [
+      0.46,
+      0.962,
+      0.493
+    ],
+    "triangles": 2104,
+    "bytes": 93044,
+    "source": "existing",
+    "level": 1
+  },
+  {
+    "id": "wardrobe",
+    "label": "Lemari kayu",
+    "category": "Furnitur",
+    "placement": "floor",
+    "file": "models/wardrobe.glb",
+    "dimensions_m": [
+      1.22,
+      2.045,
+      0.753
+    ],
+    "triangles": 2052,
+    "bytes": 124996,
+    "source": "existing",
+    "level": 1
+  },
+  {
+    "id": "nightstand",
+    "label": "Nakas kayu",
+    "category": "Furnitur",
+    "placement": "floor",
+    "file": "models/nightstand.glb",
+    "dimensions_m": [
+      0.46,
+      0.553,
+      0.438
+    ],
+    "triangles": 1212,
+    "bytes": 78104,
+    "source": "new",
+    "level": 1
+  },
+  {
+    "id": "bookshelf",
+    "label": "Rak buku",
+    "category": "Furnitur",
+    "placement": "floor",
+    "file": "models/bookshelf.glb",
+    "dimensions_m": [
+      0.73,
+      1.462,
+      0.34
+    ],
+    "triangles": 1836,
+    "bytes": 140080,
+    "source": "new",
+    "level": 1
+  },
+  {
+    "id": "fan",
+    "label": "Kipas retro",
+    "category": "Elektronik",
+    "placement": "floor",
+    "file": "models/fan.glb",
+    "dimensions_m": [
+      0.644,
+      1.432,
+      0.464
+    ],
+    "triangles": 5628,
+    "bytes": 167764,
+    "source": "new",
+    "level": 1
+  },
+  {
+    "id": "tv",
+    "label": "Televisi tabung",
+    "category": "Elektronik",
+    "placement": "surface",
+    "file": "models/tv.glb",
+    "dimensions_m": [
+      0.67,
+      0.854,
+      0.437
+    ],
+    "triangles": 1152,
+    "bytes": 68264,
+    "source": "new",
+    "level": 1
+  },
+  {
+    "id": "desk_lamp",
+    "label": "Lampu meja",
+    "category": "Elektronik",
+    "placement": "surface",
+    "file": "models/desk_lamp.glb",
+    "dimensions_m": [
+      0.256,
+      0.321,
+      0.256
+    ],
+    "triangles": 916,
+    "bytes": 32696,
+    "source": "existing",
+    "level": 1
+  },
+  {
+    "id": "ac",
+    "label": "AC dinding",
+    "category": "Elektronik",
+    "placement": "wall",
+    "file": "models/ac.glb",
+    "dimensions_m": [
+      0.9,
+      0.3,
+      0.223
+    ],
+    "triangles": 660,
+    "bytes": 51920,
+    "source": "new",
+    "level": 1
+  },
+  {
+    "id": "radio",
+    "label": "Radio retro",
+    "category": "Elektronik",
+    "placement": "surface",
+    "file": "models/radio.glb",
+    "dimensions_m": [
+      0.407,
+      0.422,
+      0.217
+    ],
+    "triangles": 7852,
+    "bytes": 234068,
+    "source": "new",
+    "level": 1
+  },
+  {
+    "id": "laptop",
+    "label": "Laptop",
+    "category": "Elektronik",
+    "placement": "surface",
+    "file": "models/laptop.glb",
+    "dimensions_m": [
+      0.35,
+      0.259,
+      0.304
+    ],
+    "triangles": 2060,
+    "bytes": 160212,
+    "source": "new",
+    "level": 1
+  },
+  {
+    "id": "plant",
+    "label": "Tanaman pot",
+    "category": "Dekorasi",
+    "placement": "floor",
+    "file": "models/plant.glb",
+    "dimensions_m": [
+      0.809,
+      1.044,
+      0.718
+    ],
+    "triangles": 3572,
+    "bytes": 106628,
+    "source": "existing",
+    "level": 1
+  },
+  {
+    "id": "rug",
+    "label": "Karpet tenun",
+    "category": "Dekorasi",
+    "placement": "floor",
+    "file": "models/rug.glb",
+    "dimensions_m": [
+      1.7,
+      0.042,
+      1.425
+    ],
+    "triangles": 2588,
+    "bytes": 199556,
+    "source": "existing",
+    "level": 1
+  },
+  {
+    "id": "hamper",
+    "label": "Keranjang anyaman",
+    "category": "Dekorasi",
+    "placement": "floor",
+    "file": "models/hamper.glb",
+    "dimensions_m": [
+      0.49,
+      0.575,
+      0.49
+    ],
+    "triangles": 7916,
+    "bytes": 244272,
+    "source": "new",
+    "level": 1
+  },
+  {
+    "id": "bin",
+    "label": "Tempat sampah mini",
+    "category": "Dekorasi",
+    "placement": "floor",
+    "file": "models/bin.glb",
+    "dimensions_m": [
+      0.264,
+      0.318,
+      0.295
+    ],
+    "triangles": 1104,
+    "bytes": 39760,
+    "source": "new",
+    "level": 1
+  },
+  {
+    "id": "beanbag",
+    "label": "Bean bag sage",
+    "category": "Dekorasi",
+    "placement": "floor",
+    "file": "models/beanbag.glb",
+    "dimensions_m": [
+      0.88,
+      0.88,
+      1.038
+    ],
+    "triangles": 1140,
+    "bytes": 37256,
+    "source": "new",
+    "level": 1
+  },
+  {
+    "id": "shoe_rack",
+    "label": "Rak sepatu",
+    "category": "Dekorasi",
+    "placement": "floor",
+    "file": "models/shoe_rack.glb",
+    "dimensions_m": [
+      0.67,
+      0.54,
+      0.325
+    ],
+    "triangles": 2684,
+    "bytes": 192496,
+    "source": "new",
+    "level": 1
+  },
+  {
+    "id": "wall_clock",
+    "label": "Jam dinding",
+    "category": "Dinding",
+    "placement": "wall",
+    "file": "models/wall_clock.glb",
+    "dimensions_m": [
+      0.386,
+      0.386,
+      0.107
+    ],
+    "triangles": 2616,
+    "bytes": 96032,
+    "source": "existing",
+    "level": 1
+  },
+  {
+    "id": "family_photo",
+    "label": "Foto keluarga",
+    "category": "Dinding",
+    "placement": "wall",
+    "file": "models/family_photo.glb",
+    "dimensions_m": [
+      0.42,
+      0.34,
+      0.109
+    ],
+    "triangles": 1217,
+    "bytes": 56340,
+    "source": "existing",
+    "level": 1
+  },
+  {
+    "id": "mirror",
+    "label": "Cermin dinding",
+    "category": "Dinding",
+    "placement": "wall",
+    "file": "models/mirror.glb",
+    "dimensions_m": [
+      0.49,
+      0.86,
+      0.077
+    ],
+    "triangles": 176,
+    "bytes": 15688,
+    "source": "new",
+    "level": 1
+  },
+  {
+    "id": "curtains",
+    "label": "Gorden krem",
+    "category": "Dinding",
+    "placement": "wall",
+    "file": "models/curtains.glb",
+    "dimensions_m": [
+      2.25,
+      1.447,
+      0.199
+    ],
+    "triangles": 7884,
+    "bytes": 298120,
+    "source": "existing",
+    "level": 1
+  },
+  {
+    "id": "wall_shelf",
+    "label": "Rak dinding",
+    "category": "Dinding",
+    "placement": "wall",
+    "file": "models/wall_shelf.glb",
+    "dimensions_m": [
+      0.74,
+      0.38,
+      0.26
+    ],
+    "triangles": 2336,
+    "bytes": 95156,
+    "source": "new",
+    "level": 1
+  },
+  {
+    "id": "painting",
+    "label": "Lukisan sawah",
+    "category": "Dinding",
+    "placement": "wall",
+    "file": "models/painting.glb",
+    "dimensions_m": [
+      0.68,
+      0.5,
+      0.101
+    ],
+    "triangles": 541,
+    "bytes": 32120,
+    "source": "new",
+    "level": 1
+  }
+]

@@ -1,4 +1,5 @@
-import { isOwnedId, type OwnedId } from './ownerFurniture.ts';
+import { resolveMount } from './ownerMounts.ts';
+import { isOwnedId, type OwnedId, type FurnitureMount } from './ownerFurniture.ts';
 import { OWNER_ROOM_HALF_WIDTH, OWNER_ROOM_ANNEX_WIDTH, OWNER_ROOM_ORIGIN_X, OWNER_ROOM_ORIGIN_Z } from './ownerRoom.ts';
 
 export const furnitureNames = {
@@ -10,7 +11,7 @@ export const furnitureNames = {
   plant1: 'Tanaman sofa', plant2: 'Tanaman dapur', plant3: 'Tanaman makan',
 };
 export type PieceId = keyof typeof furnitureNames | OwnedId;
-export interface Placement { x: number; z: number; turn: number }
+export interface Placement { x: number; z: number; turn: number; anchor?: string }
 export type Layout = Partial<Record<PieceId, Placement>>;
 export interface Item extends Placement {
   id: PieceId;
@@ -19,6 +20,9 @@ export interface Item extends Placement {
   solid: boolean;
   flat?: boolean;
   label?: string;
+  mount?: FurnitureMount;
+  top?: number;
+  height?: number;
 }
 
 export function readLayout(raw: unknown): Layout {
@@ -26,10 +30,10 @@ export function readLayout(raw: unknown): Layout {
   if (!raw || typeof raw !== 'object') return result;
   for (const [id, pose] of Object.entries(raw)) {
     if ((!Object.hasOwn(furnitureNames, id) && !isOwnedId(id)) || !pose || typeof pose !== 'object') continue;
-    const { x, z, turn } = pose;
+    const { x, z, turn, anchor } = pose;
     if (Number.isFinite(x) && Number.isFinite(z) && Number.isInteger(turn) &&
       turn >= 0 && turn <= 3 && Math.abs(x) <= 11 && Math.abs(z) <= 2.7) {
-      Object.assign(result, { [id]: { x, z, turn } });
+      Object.assign(result, { [id]: { x, z, turn, ...(isOwnedId(id) && typeof anchor === 'string' && /^(window|(?:left|right|back|annex)-[1-3]|owned-[1-9]\d{0,8})$/.test(anchor) ? { anchor } : {}) } });
     }
   }
   return result;
@@ -58,13 +62,28 @@ function overlaps(p: Item, x: number, z: number, w: number, d: number) {
 }
 
 export function placementError(p: Item, items: readonly Item[], house: number): string {
+  // A mounted object must occupy an eligible, unique attachment point.
+  if (p.mount && p.mount !== 'floor') {
+    const point = resolveMount(p, items, house);
+    if (!point) return 'Pilih titik pemasangan yang sesuai';
+    if (items.some(q => q.id !== p.id && q.anchor === p.anchor)) return 'Titik sudah terisi';
+    if (p.mount === 'wall' || p.mount === 'window') {
+      // Wall items must not intersect tall floor furniture.
+      const inward = atOffset(point, 0, p.depth / 2);
+      const projected = { ...p, ...point, ...inward };
+      if (items.some(q => q.id !== p.id && (!q.mount || q.mount === 'floor') &&
+        (q.height ?? (q.id === 'wardrobe' ? 2.1 : q.id === 'bookshelf' || q.id === 'fridge' ? 1.8 : 1.1)) > point.y &&
+        overlaps(projected, q.x, q.z, halfWidth(q), halfDepth(q)))) return 'Terhalang furnitur tinggi';
+    }
+    return '';
+  }
   const right = OWNER_ROOM_HALF_WIDTH + (house - 1) * OWNER_ROOM_ANNEX_WIDTH;
   if (p.x - halfWidth(p) < -3.51 || p.x + halfWidth(p) > right - 0.09 ||
       Math.abs(p.z) + halfDepth(p) > 2.55) return 'Di luar kamar';
   if (!flat(p) && overlaps(p, 0, 1.85, 0.64, 0.93)) return 'Jangan tutup pintu';
   if (p.solid && overlaps(p, -3.36, 2, 0.13, 0.24)) return 'Akses saklar terhalang';
   for (const q of items) {
-    if (q.id === p.id || flat(p) !== flat(q)) continue;
+    if (q.id === p.id || (q.mount && q.mount !== 'floor') || flat(p) !== flat(q)) continue;
     // Tempat sampah muat di bawah meja kerja.
     if ((p.id === 'bin' && q.id === 'desk') || (q.id === 'bin' && p.id === 'desk')) continue;
     if (overlaps(p, q.x, q.z, halfWidth(q), halfDepth(q))) return 'Bertabrakan dengan ' + furnitureLabel(q);

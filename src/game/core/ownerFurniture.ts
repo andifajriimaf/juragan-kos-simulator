@@ -1,16 +1,37 @@
 import type { GameState } from '../../types.ts';
 import type { Layout } from './ownerDecor.ts';
 
+export type FurnitureMount = 'floor' | 'surface' | 'wall' | 'window';
+export interface FurnitureSpec {
+  name: string; category: string; price: number; width: number; depth: number; height: number;
+  mount: FurnitureMount; solid: boolean; flat: boolean; top?: number;
+}
 export const OWNER_FURNITURE_CATALOG = {
-  plant: { name: 'Monstera terakota', category: 'Dekorasi', price: 65000, width: .44, depth: .4, solid: true, flat: false },
-  rug: { name: 'Karpet tenun kecil', category: 'Dekorasi', price: 95000, width: 1.44, depth: .93, solid: false, flat: true },
-  chair: { name: 'Kursi kayu', category: 'Furnitur', price: 125000, width: .46, depth: .46, solid: true, flat: false },
-  nightstand: { name: 'Nakas kayu', category: 'Furnitur', price: 160000, width: .46, depth: .4, solid: true, flat: false },
-  wardrobe: { name: 'Lemari kayu', category: 'Furnitur', price: 380000, width: .64, depth: 1.22, solid: true, flat: false },
-  fan: { name: 'Kipas retro', category: 'Elektronik', price: 175000, width: .5, depth: .5, solid: true, flat: false },
-  hamper: { name: 'Keranjang anyaman', category: 'Dekorasi', price: 45000, width: .5, depth: .5, solid: true, flat: false },
-  bin: { name: 'Tempat sampah mini', category: 'Dekorasi', price: 25000, width: .25, depth: .25, solid: false, flat: false },
-} as const;
+  bed: { name: 'Kasur kayu', category: 'Furnitur', price: 310000, width: 1.29, depth: 2.095, height: 0.985, mount: 'floor', solid: true, flat: false },
+  desk: { name: 'Meja kerja', category: 'Furnitur', price: 220000, width: 1.16, depth: 0.609, height: 0.768, mount: 'floor', solid: true, flat: false, top: 0.768 },
+  chair: { name: 'Kursi kayu', category: 'Furnitur', price: 125000, width: 0.46, depth: 0.46, height: 0.9, mount: 'floor', solid: true, flat: false },
+  wardrobe: { name: 'Lemari kayu', category: 'Furnitur', price: 380000, width: 0.64, depth: 1.22, height: 2.05, mount: 'floor', solid: true, flat: false },
+  nightstand: { name: 'Nakas kayu', category: 'Furnitur', price: 160000, width: 0.46, depth: 0.4, height: 0.553, mount: 'floor', solid: true, flat: false, top: 0.553 },
+  bookshelf: { name: 'Rak buku', category: 'Furnitur', price: 260000, width: 0.73, depth: 0.34, height: 1.462, mount: 'floor', solid: true, flat: false },
+  fan: { name: 'Kipas retro', category: 'Elektronik', price: 175000, width: 0.5, depth: 0.5, height: 1.432, mount: 'floor', solid: true, flat: false },
+  tv: { name: 'Televisi tabung', category: 'Elektronik', price: 480000, width: 0.67, depth: 0.437, height: 0.854, mount: 'surface', solid: false, flat: false },
+  desk_lamp: { name: 'Lampu meja', category: 'Elektronik', price: 75000, width: 0.256, depth: 0.256, height: 0.321, mount: 'surface', solid: false, flat: false },
+  ac: { name: 'AC dinding', category: 'Elektronik', price: 1500000, width: 0.9, depth: 0.223, height: 0.3, mount: 'wall', solid: false, flat: false },
+  radio: { name: 'Radio retro', category: 'Elektronik', price: 120000, width: 0.407, depth: 0.217, height: 0.422, mount: 'surface', solid: false, flat: false },
+  laptop: { name: 'Laptop', category: 'Elektronik', price: 1800000, width: 0.35, depth: 0.304, height: 0.259, mount: 'surface', solid: false, flat: false },
+  plant: { name: 'Monstera terakota', category: 'Dekorasi', price: 65000, width: 0.44, depth: 0.4, height: 0.95, mount: 'floor', solid: true, flat: false },
+  rug: { name: 'Karpet tenun kecil', category: 'Dekorasi', price: 95000, width: 1.44, depth: 0.93, height: 0.04, mount: 'floor', solid: false, flat: true },
+  hamper: { name: 'Keranjang anyaman', category: 'Dekorasi', price: 45000, width: 0.5, depth: 0.5, height: 0.575, mount: 'floor', solid: true, flat: false },
+  bin: { name: 'Tempat sampah mini', category: 'Dekorasi', price: 25000, width: 0.25, depth: 0.25, height: 0.318, mount: 'floor', solid: false, flat: false },
+  beanbag: { name: 'Bean bag sage', category: 'Dekorasi', price: 135000, width: 0.88, depth: 1.038, height: 0.88, mount: 'floor', solid: true, flat: false },
+  shoe_rack: { name: 'Rak sepatu', category: 'Dekorasi', price: 110000, width: 0.67, depth: 0.325, height: 0.54, mount: 'floor', solid: true, flat: false },
+  wall_clock: { name: 'Jam dinding', category: 'Dinding', price: 55000, width: 0.386, depth: 0.107, height: 0.386, mount: 'wall', solid: false, flat: false },
+  family_photo: { name: 'Foto keluarga', category: 'Dinding', price: 40000, width: 0.42, depth: 0.109, height: 0.34, mount: 'wall', solid: false, flat: false },
+  mirror: { name: 'Cermin dinding', category: 'Dinding', price: 90000, width: 0.49, depth: 0.077, height: 0.86, mount: 'wall', solid: false, flat: false },
+  curtains: { name: 'Gorden sage', category: 'Dinding', price: 145000, width: 2.25, depth: 0.199, height: 1.447, mount: 'window', solid: false, flat: false },
+  wall_shelf: { name: 'Rak dinding', category: 'Dinding', price: 95000, width: 0.74, depth: 0.26, height: 0.38, mount: 'wall', solid: false, flat: false },
+  painting: { name: 'Lukisan sawah', category: 'Dinding', price: 85000, width: 0.68, depth: 0.101, height: 0.5, mount: 'wall', solid: false, flat: false },
+} as const satisfies Record<string, FurnitureSpec>;
 export type FurnitureSku = keyof typeof OWNER_FURNITURE_CATALOG;
 export type OwnedId = `owned-${number}`;
 export interface OwnedFurniture { id: OwnedId; sku: FurnitureSku }

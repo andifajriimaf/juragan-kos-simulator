@@ -1,3 +1,4 @@
+import { createCatalogModel } from './ownerCatalogModels';
 // Interior Rumah Juragan (kamar pribadi pemilik kos): ruang 7,2 × 5,4 m bergaya
 // rumah hangat — kasur bersprei, meja catatan, lemari, rak buku, karpet tenun, kipas,
 // tanaman, jendela bergorden, jam dinding, kalender, & barang sehari-hari. Dibangun
@@ -78,6 +79,7 @@ export class OwnerRoomScene {
   private readonly interactables: THREE.Object3D[] = [];
   private readonly overhead = new THREE.Group();
   private readonly backWallGroup = new THREE.Group();
+  private readonly originalCurtains = new THREE.Group();
   private readonly leftWallGroup = new THREE.Group();
   private readonly rightWallGroup = new THREE.Group();
   private readonly materials: OwnerRoomMaterials = createOwnerRoomMaterials();
@@ -112,33 +114,9 @@ export class OwnerRoomScene {
 
     this.buildShell(photoMat, clockFaceMat, calendarMat, doorMatTopMat);
     this.buildFurniture(photoMat, ledgerMat, rugTopMat);
-    this.layout.factory = sku => {
-      const m = this.materials;
-      const model = sku === 'rug' || sku === 'plant' || sku === 'chair' || sku === 'wardrobe' ? this.assets?.create(sku) : undefined;
-      if (model) {
-        if (sku === 'rug') model.scale.set(.84, .72, .648);
-        if (sku === 'plant') model.scale.set(.72, .91, .72);
-        if (sku === 'chair') model.scale.set(1, .93, .93);
-        if (sku === 'wardrobe') { model.rotation.y = -Math.PI / 2; model.scale.z = .84; }
-        const root = new THREE.Group().add(model);
-        root.userData.ownMaterials = true;
-        return root;
-      }
-      switch (sku) {
-        case 'rug': {
-          const rug = buildOwnerRug(m, rugTopMat);
-          rug.scale.set(.6, 1, .6);
-          return new THREE.Group().add(rug);
-        }
-        case 'plant': return buildOwnerPlant(m);
-        case 'chair': return buildOwnerChair(m, 1);
-        case 'wardrobe': return buildOwnerWardrobe(m, 1);
-        case 'nightstand': return buildOwnerBedsideTable(m, 1);
-        case 'fan': return buildOwnerFan(m);
-        case 'hamper': return buildOwnerHamper(m);
-        case 'bin': return buildOwnerWasteBin(m);
-      }
-    };
+    this.layout.factory = sku => createCatalogModel(sku, this.assets);
+    this.layout.wallParent = wall => wall === 'back' ? this.backWallGroup : wall === 'left' ? this.leftWallGroup : this.rightWallGroup;
+    this.layout.onWindowChanged = replaced => { this.originalCurtains.visible = !replaced; };
     if (progress.house > 1) {
       const annex = new THREE.Group();
       annex.name = 'ownerHouseAnnex';
@@ -222,10 +200,10 @@ export class OwnerRoomScene {
     const curtains = this.assets?.create('curtains');
     if (curtains) {
       curtains.position.set(0, 1.04, BACK_WALL_Z + 0.14);
-      this.backWallGroup.add(curtains);
+      this.originalCurtains.add(curtains);
     } else {
-      addBox(this.backWallGroup, 2.3, 0.05, 0.05, 0, 2.5, BACK_WALL_Z + 0.15, m.woodDark, false, false);
-      addOwnerWindowCurtains(this.backWallGroup, m, BACK_WALL_Z);
+      addBox(this.originalCurtains, 2.3, 0.05, 0.05, 0, 2.5, BACK_WALL_Z + 0.15, m.woodDark, false, false);
+      addOwnerWindowCurtains(this.originalCurtains, m, BACK_WALL_Z);
     }
     // Barang kecil di ambang jendela.
     if (this.assets?.has('succulent') && this.assets.has('books')) {
@@ -271,6 +249,9 @@ export class OwnerRoomScene {
     // Lis plafon kayu.
     addBox(this.backWallGroup, ROOM_HALF_W * 2, 0.08, 0.06, 0, 2.95, BACK_WALL_Z + 0.07, m.wallTrim, false, true);
     batchOwnerHouseParts(this.backWallGroup);
+    batchOwnerHouseParts(this.originalCurtains);
+    this.originalCurtains.name = 'owner-original-curtains';
+    this.backWallGroup.add(this.originalCurtains);
     this.group.add(this.backWallGroup);
 
     // Dinding kiri & kanan + lis plafon + kalender & gantungan baju.
