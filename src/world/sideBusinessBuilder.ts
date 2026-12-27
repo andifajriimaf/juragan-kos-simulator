@@ -1,7 +1,8 @@
+import { batchLaundryProps, laundryDetails, laundryPlants, laundryRoof } from './cozyLaundry.ts';
+import { buildLaundryTowers } from './cozyLaundryMachines.ts';
 import * as THREE from 'three';
-import { makeBadgeSprite, makeCanvasTexture, tagInteractable } from './kosUtils';
-import { getPropTexture } from './propTextures';
-import { makeSoapFoamTexture, type LaundryRealismRefs } from './laundryRealismEnhancements';
+import { makeCanvasTexture, tagInteractable } from './kosUtils.ts';
+import type { LaundryRealismRefs } from './laundryRealismEnhancements';
 
 export interface LaundryMachineVisual {
   group: THREE.Group;
@@ -58,6 +59,11 @@ export function buildSideBusinessShell(host: SideBusinessHost, type: string, g: 
 
     buildSideBusinessRoof(host, g, isLaundry, isLuxLaundry, accent);
     buildSideBusinessCounter(host, g, isLaundry, isLuxLaundry);
+    if (isLaundry) {
+      laundryDetails(g, false);
+      laundryPlants(g, false);
+      batchLaundryProps(g);
+    }
 }
 
 function buildSideBusinessFloor(host: SideBusinessHost, g: THREE.Group, isLaundry: boolean, isLuxLaundry: boolean, accent: number): THREE.Mesh {
@@ -65,10 +71,10 @@ function buildSideBusinessFloor(host: SideBusinessHost, g: THREE.Group, isLaundr
     const floorMat = isLaundry
       ? new THREE.MeshStandardMaterial({
           map: makeCanvasTexture(256, 256, (ctx, w, h) => {
-            ctx.fillStyle = isLuxLaundry ? '#faf7f0' : '#f1f5f9';
+            ctx.fillStyle = isLuxLaundry ? '#faf7f0' : '#fff1d7';
             ctx.fillRect(0, 0, w, h);
             // Subtle ceramic / marble grout grid (4x4 tiles)
-            ctx.strokeStyle = isLuxLaundry ? '#d6cfc2' : '#cbd5e1';
+            ctx.strokeStyle = isLuxLaundry ? '#d6cfc2' : '#d8bd97';
             ctx.lineWidth = 3;
             for (let i = 0; i <= 4; i++) {
               const p = (i * w) / 4;
@@ -113,7 +119,7 @@ function buildSideBusinessFloor(host: SideBusinessHost, g: THREE.Group, isLaundr
       0,
       1.35,
       isLaundry ? -1.35 : -1.1,
-      host.mat(isLuxLaundry ? 0x1e293b : isLaundry ? 0xf8fafc : 0xfffbeb, isLuxLaundry ? 0.48 : 0.82),
+      host.mat(isLuxLaundry ? 0x1e293b : isLaundry ? 0xfff0d4 : 0xfffbeb, isLuxLaundry ? 0.48 : 0.82),
       g
     ); // back wall
   return backWallMesh;
@@ -121,14 +127,14 @@ function buildSideBusinessFloor(host: SideBusinessHost, g: THREE.Group, isLaundr
 
 function buildLaundryWalls(host: SideBusinessHost, g: THREE.Group, backWallMesh: THREE.Mesh, isLuxLaundry: boolean): THREE.Group {
       host.laundryBackWall = backWallMesh;
-      const sideWallColor = isLuxLaundry ? 0xf8fafc : 0xe0f2fe;
+      const sideWallColor = isLuxLaundry ? 0xf8fafc : 0xffeac9;
       // Right side wall (lx = +2.50, near front fence) is completely solid!
       host.laundryRightWall = host.addBox(0.16, 2.55, 3.55, 2.5, 1.35, 0.4, host.mat(sideWallColor, isLuxLaundry ? 0.42 : 0.82), g);
       // Left side wall (lx = -2.50, facing wide-open Blok B courtyard!) has the 1.15m Juragan Entry Doorway (lz in [-0.15, +1.00])!
       const leftWallGrp = new THREE.Group();
       host.addBox(0.16, 2.55, 1.22, -2.5, 1.35, -0.76, host.mat(sideWallColor, isLuxLaundry ? 0.42 : 0.82), leftWallGrp); // back segment
       host.addBox(0.16, 2.55, 1.18, -2.5, 1.35, 1.59, host.mat(sideWallColor, isLuxLaundry ? 0.42 : 0.82), leftWallGrp); // front segment
-      host.addBox(0.18, 0.44, 1.2, -2.5, 2.41, 0.425, host.mat(isLuxLaundry ? 0xd4af37 : 0x0284c7, isLuxLaundry ? 0.3 : 0.65), leftWallGrp); // door transom header
+      host.addBox(0.18, 0.44, 1.2, -2.5, 2.41, 0.425, host.mat(isLuxLaundry ? 0xd4af37 : 0x649aaa, isLuxLaundry ? 0.3 : 0.65), leftWallGrp); // door transom header
   return leftWallGrp;
 }
 
@@ -250,7 +256,7 @@ function buildLaundryShopProps(host: SideBusinessHost, g: THREE.Group, isLuxLaun
       const stainZ = laundryCounterZ;
       const stainY = 1.025;
       // Papan alas pemeriksaan noda
-      host.addBox(0.92, 0.035, 0.5, stainX, stainY + 0.017, stainZ, host.mat(0xe0f2fe, 0.42), basicStainGrp, false, false);
+      host.addBox(0.92, 0.035, 0.5, stainX, stainY + 0.017, stainZ, host.mat(0xffeac9, 0.42), basicStainGrp, false, false);
       host.addBox(0.86, 0.012, 0.44, stainX, stainY + 0.036, stainZ, host.mat(0x0284c7, 0.35), basicStainGrp, false, false);
       // Kemeja putih terbentang + 2 bercak noda agar langsung dikenali
       host.addBox(0.38, 0.022, 0.3, stainX - 0.14, stainY + 0.05, stainZ + 0.05, host.mat(0xffffff, 0.85), basicStainGrp, false, false);
@@ -273,6 +279,7 @@ function buildLaundryShopProps(host: SideBusinessHost, g: THREE.Group, isLuxLaun
         basicStainGrp.add(bottle);
         host.addBox(0.05, 0.06, 0.06, bx, stainY + 0.3, stainZ - 0.15, host.mat(0xf8fafc, 0.28), basicStainGrp, false, false);
       });
+      batchLaundryProps(basicStainGrp);
       tagInteractable(basicStainGrp, {
         id: 'laundry_stain_board',
         kind: 'laundry_stain_board',
@@ -302,6 +309,7 @@ function buildLaundryShopProps(host: SideBusinessHost, g: THREE.Group, isLuxLaun
       host.addBox(0.14, 0.04, 0.24, ironX, 0.945, ironZ - 0.26, new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.75, roughness: 0.2 }), basicIronGrp, false, false);
       host.addBox(0.11, 0.09, 0.18, ironX, 1.005, ironZ - 0.27, host.mat(0x0284c7, 0.3), basicIronGrp, false, false);
       host.addBox(0.06, 0.04, 0.16, ironX, 1.07, ironZ - 0.28, host.mat(0x0f172a, 0.4), basicIronGrp, false, false);
+      batchLaundryProps(basicIronGrp);
       tagInteractable(basicIronGrp, {
         id: 'laundry_ironing',
         kind: 'laundry_ironing',
@@ -314,10 +322,10 @@ function buildLaundryShopProps(host: SideBusinessHost, g: THREE.Group, isLuxLaun
       const menuPosterTex = makeCanvasTexture(220, 280, (ctx, w, h) => {
         ctx.fillStyle = isLuxLaundry ? '#0f172a' : '#ffffff';
         ctx.fillRect(0, 0, w, h);
-        ctx.strokeStyle = isLuxLaundry ? '#d4af37' : '#0284c7';
+        ctx.strokeStyle = isLuxLaundry ? '#d4af37' : '#37768a';
         ctx.lineWidth = 8;
         ctx.strokeRect(4, 4, w - 8, h - 8);
-        ctx.fillStyle = isLuxLaundry ? '#d4af37' : '#0284c7';
+        ctx.fillStyle = isLuxLaundry ? '#d4af37' : '#37768a';
         ctx.fillRect(8, 8, w - 16, 48);
         ctx.fillStyle = isLuxLaundry ? '#0f172a' : '#ffffff';
         ctx.font = 'bold 20px sans-serif';
@@ -345,7 +353,7 @@ function buildLaundryShopProps(host: SideBusinessHost, g: THREE.Group, isLuxLaun
           const ry = 88 + ri * 36;
           ctx.fillStyle = isLuxLaundry ? '#e2e8f0' : '#334155';
           ctx.fillText(name, 16, ry);
-          ctx.fillStyle = isLuxLaundry ? '#fde047' : '#0284c7';
+          ctx.fillStyle = isLuxLaundry ? '#fde047' : '#37768a';
           ctx.textAlign = 'right';
           ctx.fillText(price, w - 16, ry);
           ctx.textAlign = 'left';
@@ -364,7 +372,7 @@ function buildLaundryShopProps(host: SideBusinessHost, g: THREE.Group, isLuxLaun
       aFrameGrp.position.set(-2.95, 0, 2.55);
       aFrameGrp.rotation.y = 0.25;
       const aFrameTex = makeCanvasTexture(180, 240, (ctx, w, h) => {
-        ctx.fillStyle = isLuxLaundry ? '#0f172a' : '#0284c7';
+        ctx.fillStyle = isLuxLaundry ? '#0f172a' : '#37768a';
         ctx.fillRect(0, 0, w, h);
         ctx.strokeStyle = isLuxLaundry ? '#d4af37' : '#fde047';
         ctx.lineWidth = 8;
@@ -400,13 +408,14 @@ function buildLaundryShopProps(host: SideBusinessHost, g: THREE.Group, isLuxLaun
       aBoardBack.position.set(0, 0.42, -0.09);
       aBoardBack.rotation.x = 0.18;
       aFrameGrp.add(aBoardBack);
+      batchLaundryProps(aFrameGrp);
       g.add(aFrameGrp);
 }
 
 function buildSideBusinessDoor(host: SideBusinessHost, g: THREE.Group, leftWallGrp: THREE.Group, isLuxLaundry: boolean) {
       // Door frame posts
-      host.addBox(0.2, 2.18, 0.08, -2.5, 1.15, -0.15, host.mat(0x0f172a, 0.5), leftWallGrp);
-      host.addBox(0.2, 2.18, 0.08, -2.5, 1.15, 1.0, host.mat(0x0f172a, 0.5), leftWallGrp);
+      host.addBox(0.2, 2.18, 0.08, -2.5, 1.15, -0.15, host.mat(0x844322, 0.5), leftWallGrp);
+      host.addBox(0.2, 2.18, 0.08, -2.5, 1.15, 1.0, host.mat(0x844322, 0.5), leftWallGrp);
       g.add(leftWallGrp);
       host.laundryLeftWallGroup = leftWallGrp;
       // Interactive swinging Laundry Entry Door (opens outward into the wide Blok B courtyard!)
@@ -427,6 +436,7 @@ function buildSideBusinessDoor(host: SideBusinessHost, g: THREE.Group, leftWallG
       );
       // Stainless steel door handle (both sides)
       host.addBox(0.18, 0.18, 0.05, 0, 1.0, 0.96, host.mat(0x94a3b8, 0.25), doorPanel);
+      batchLaundryProps(doorPanel);
       doorPivot.add(doorPanel);
       tagInteractable(doorPivot, {
         id: 'laundry_door',
@@ -439,7 +449,7 @@ function buildSideBusinessDoor(host: SideBusinessHost, g: THREE.Group, leftWallG
 
       // "PINTU MASUK" sign above Laundry door facing Blok B courtyard (-X local)
       const doorSignTex = makeCanvasTexture(260, 64, (ctx, w, h) => {
-        ctx.fillStyle = '#0369a1';
+        ctx.fillStyle = '#255b61';
         ctx.beginPath();
         ctx.roundRect(0, 0, w, h, 10);
         ctx.fill();
@@ -455,27 +465,30 @@ function buildSideBusinessDoor(host: SideBusinessHost, g: THREE.Group, leftWallG
       );
       doorSign.rotation.y = -Math.PI / 2;
       doorSign.position.set(-2.61, 2.41, 0.425);
-      g.add(doorSign);
+      leftWallGrp.add(doorSign);
 }
 
 function buildSideBusinessRoof(host: SideBusinessHost, g: THREE.Group, isLaundry: boolean, isLuxLaundry: boolean, accent: number) {
     // Roof + front awning (placed in removable roof group for Laundry so Juragan POV inside is 100% clear!)
+    if (isLaundry) {
+      const roof = laundryRoof(false);
+      host.laundryRoofGroup = roof;
+      g.add(roof);
+      return;
+    }
     const roofGrp = new THREE.Group();
-    host.addBox(isLaundry ? 5.3 : 3.95, 0.18, isLaundry ? 3.7 : 2.7, 0, isLaundry ? 2.66 : 2.55, isLaundry ? 0.42 : 0.06, host.mat(accent, 0.65), roofGrp); // roof
-    const awning = new THREE.Mesh(new THREE.BoxGeometry(isLaundry ? 5.3 : 3.95, 0.12, 0.95), host.mat(accent, 0.6));
-    awning.position.set(0, isLaundry ? 2.48 : 2.38, isLaundry ? 2.46 : 1.52);
+    host.addBox(3.95, 0.18, 2.7, 0, 2.55, 0.06, host.mat(accent, 0.65), roofGrp); // roof
+    const awning = new THREE.Mesh(new THREE.BoxGeometry(3.95, 0.12, 0.95), host.mat(accent, 0.6));
+    awning.position.set(0, 2.38, 1.52);
     awning.rotation.x = 0.28;
     roofGrp.add(awning);
     g.add(roofGrp);
-    if (isLaundry) {
-      host.laundryRoofGroup = roofGrp;
-    }
-    // Warm interior light globes (3 boutique pendant lamps for Laundry Premium!)
+
     const lampPositions = isLuxLaundry ? [-1.5, 0, 1.5] : [0];
     const lampMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfbbf24, emissiveIntensity: isLuxLaundry ? 1.35 : 1.0 });
     for (const lx of lampPositions) {
       const globe = new THREE.Mesh(new THREE.SphereGeometry(isLuxLaundry ? 0.12 : 0.14, 10, 8), lampMat);
-      globe.position.set(lx, isLaundry ? 2.42 : 2.32, isLaundry ? 0.4 : 0.1);
+      globe.position.set(lx, 2.32, 0.1);
       g.add(globe);
     }
 }
@@ -490,13 +503,13 @@ function buildSideBusinessCounter(host: SideBusinessHost, g: THREE.Group, isLaun
       0,
       0.52,
       counterZ,
-      host.mat(isLuxLaundry ? 0x0f172a : isLaundry ? 0xf8fafc : 0x92400e, isLuxLaundry ? 0.3 : 0.45),
+      host.mat(isLuxLaundry ? 0x0f172a : isLaundry ? 0xb0d8dd : 0x92400e, isLuxLaundry ? 0.3 : 0.45),
       g
     );
     if (isLaundry) {
       // Luxury marble/gold or standard wood/blue trim on Laundry counter
-      host.addBox(4.92, 0.06, 0.62, 0, 0.99, counterZ, host.mat(isLuxLaundry ? 0xfefce8 : 0xd97706, isLuxLaundry ? 0.2 : 0.5), g);
-      host.addBox(4.88, 0.14, 0.04, 0, 0.82, counterZ + 0.29, host.mat(isLuxLaundry ? 0xd4af37 : 0x0284c7, isLuxLaundry ? 0.25 : 0.45), g);
+      host.addBox(4.92, 0.06, 0.62, 0, 0.99, counterZ, host.mat(isLuxLaundry ? 0xfefce8 : 0xb96b2c, isLuxLaundry ? 0.2 : 0.5), g);
+      host.addBox(4.88, 0.14, 0.04, 0, 0.82, counterZ + 0.29, host.mat(isLuxLaundry ? 0xd4af37 : 0x649aaa, isLuxLaundry ? 0.25 : 0.45), g);
       if (isLuxLaundry) {
         // Vertical fluted gold-accent slats across front of luxury counter + QRIS payment stand
         const fluteMat = host.mat(0x334155, 0.35);
@@ -524,7 +537,7 @@ function buildSideBusinessCounter(host: SideBusinessHost, g: THREE.Group, isLaun
       const posTex = makeCanvasTexture(220, 140, (ctx, w, h) => {
         ctx.fillStyle = '#0f172a';
         ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = isLuxLaundry ? '#d4af37' : '#0284c7';
+        ctx.fillStyle = isLuxLaundry ? '#d4af37' : '#37768a';
         ctx.fillRect(0, 0, w, 30);
         ctx.fillStyle = isLuxLaundry ? '#0f172a' : '#ffffff';
         ctx.font = 'bold 16px sans-serif';
@@ -558,6 +571,7 @@ function buildSideBusinessCounter(host: SideBusinessHost, g: THREE.Group, isLaun
       host.addBox(0.08, 0.09, 0.01, 0.19, 0.25, -0.04, host.mat(0xf8fafc, 0.9), posGroup);
       // Keypad buttons on front
       host.addBox(0.14, 0.03, 0.12, -0.15, 0.135, -0.08, host.mat(0x475569, 0.5), posGroup);
+      batchLaundryProps(posGroup);
       tagInteractable(posGroup, {
         id: 'side_business',
         kind: 'side_business',
@@ -604,7 +618,8 @@ export function buildSideBusinessProps(host: SideBusinessHost, type: string, g: 
     if (type === 'warung') {
       buildWarungProps(host, g);
     } else if (type === 'laundry') {
-      buildLaundryMachines(host, g, isLuxLaundry);
+      buildLaundryTowers(host, host.sideBusinessGroup, false);
+      host.sideBusinessGroup.add(host.laundryCustomersGroup);
     } else {
       buildKioskSnackProps(host, g);
 
@@ -638,280 +653,6 @@ function buildWarungProps(host: SideBusinessHost, g: THREE.Group): void {
       }
 }
 
-function buildLaundryMachines(host: SideBusinessHost, g: THREE.Group, isLuxLaundry: boolean): void {
-      // 3 hyper-detailed front-loading commercial washing machines placed tightly side-by-side along back wall!
-      const machineXs = [-0.88, 0, 0.88];
-      const brushedMetalMat = new THREE.MeshStandardMaterial({
-        color: 0xe2e8f0,
-        metalness: 0.72,
-        roughness: 0.26,
-        map: getPropTexture('brushedSteel'),
-      });
-      const darkRubberMat = host.mat(0x1e293b, 0.88);
-      const chromeBezelMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.82, roughness: 0.16 });
-      machineXs.forEach((wx, mi) => {
-        const mg = new THREE.Group();
-        mg.position.set(wx, 0.14, -0.92);
-          const { drumSpinGroup, clothesPile, waterDisc, ledMat, clothColors } = buildWasherUnit(host, mg, brushedMetalMat, darkRubberMat, chromeBezelMat);
-        const { dryerSpinGroup, dryerClothesPile, dryerGlowDisc, dryerLedMat } = buildDryerUnit(host, mg, brushedMetalMat, darkRubberMat, chromeBezelMat, clothColors);
-        const badge = makeBadgeSprite(`M${mi + 1}`, '#64748b');
-        badge.scale.set(0.38, 0.38, 1);
-        badge.position.set(0, 2.22, 0.12);
-        mg.add(badge);
-
-        tagInteractable(mg, {
-          id: `laundry_machine_${mi}`,
-          kind: 'laundry_machine',
-          laundryIndex: mi,
-          label: `Mesin Cuci & Pengering #${mi + 1}`,
-        });
-        host.sideBusinessGroup.add(mg);
-        host.interactables.push(mg);
-        host.laundryMachines.push({
-          group: mg,
-          drumSpinGroup,
-          clothesPile,
-          waterDisc,
-          dryerSpinGroup,
-          dryerClothesPile,
-          dryerGlowDisc,
-          dryerLedMat,
-          baseX: wx,
-          ledMat,
-          badge,
-          lastBadgeKey: `M${mi + 1}|#64748b`,
-        });
-      });
-      host.sideBusinessGroup.add(host.laundryCustomersGroup);
-}
-
-function buildWasherUnit(host: SideBusinessHost, mg: THREE.Group, brushedMetalMat: THREE.Material, darkRubberMat: THREE.Material, chromeBezelMat: THREE.Material) {
-      // 4 rubber leveling feet + recessed dark plinth
-        for (const fx of [-0.32, 0.32]) {
-          for (const fz of [-0.25, 0.25]) {
-            const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.045, 10), darkRubberMat);
-            foot.position.set(fx, 0.022, fz);
-            mg.add(foot);
-          }
-        }
-        host.addBox(0.75, 0.05, 0.61, 0, 0.06, 0, host.mat(0x334155, 0.72), mg);
-        // Main enameled appliance cabinet + sleek top worktop lid
-        host.addBox(0.78, 0.9, 0.64, 0, 0.53, 0, host.mat(0xf8fafc, 0.26, getPropTexture('brushedSteel')), mg);
-        host.addBox(0.79, 0.04, 0.66, 0, 0.99, 0, brushedMetalMat, mg);
-        // Side recessed shadow grooves
-        host.addBox(0.79, 0.015, 0.02, 0, 0.8, 0.32, host.mat(0xcbd5e1, 0.4), mg);
-        // Upper angled commercial control fascia
-        host.addBox(0.78, 0.18, 0.045, 0, 0.89, 0.31, host.mat(0x0f172a, 0.32), mg);
-        // Detergent & softener dispenser drawer (top-left) with chrome pull handle
-        host.addBox(0.23, 0.12, 0.05, -0.24, 0.89, 0.32, brushedMetalMat, mg);
-        host.addBox(0.15, 0.022, 0.022, -0.24, 0.89, 0.352, chromeBezelMat, mg);
-        // Rotary wash-program dial (top-center) + metallic collar
-        const dialBase = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.056, 0.02, 18), chromeBezelMat);
-        dialBase.rotation.x = Math.PI / 2;
-        dialBase.position.set(0.01, 0.89, 0.338);
-        mg.add(dialBase);
-        const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.036, 18), host.mat(0x334155, 0.28));
-        dial.rotation.x = Math.PI / 2;
-        dial.position.set(0.01, 0.89, 0.352);
-        mg.add(dial);
-        // Digital LED status bar & power button (top-right)
-        const ledMat = new THREE.MeshStandardMaterial({
-          color: 0x38bdf8,
-          emissive: 0x0284c7,
-          emissiveIntensity: 0.9,
-        });
-        const ledScreen = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.075, 0.02), ledMat);
-        ledScreen.position.set(0.23, 0.89, 0.338);
-        mg.add(ledScreen);
-        // Small start/pause button
-        const startBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.015, 10), host.mat(0x22c55e, 0.3));
-        startBtn.rotation.x = Math.PI / 2;
-        startBtn.position.set(0.11, 0.89, 0.34);
-        mg.add(startBtn);
-
-        // Heavy chrome outer door bezel + dark rubber door seal gasket + recessed dark drum cavity
-        const chromeRing = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.038, 14, 28), chromeBezelMat);
-        chromeRing.position.set(0, 0.46, 0.332);
-        mg.add(chromeRing);
-        const rubberGasket = new THREE.Mesh(new THREE.TorusGeometry(0.205, 0.022, 10, 24), darkRubberMat);
-        rubberGasket.position.set(0, 0.46, 0.336);
-        mg.add(rubberGasket);
-        const doorHandle = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.15, 0.048), chromeBezelMat);
-        doorHandle.position.set(0.245, 0.46, 0.355);
-        mg.add(doorHandle);
-        const cavityBack = new THREE.Mesh(new THREE.CircleGeometry(0.21, 24), host.mat(0x0f172a, 0.45));
-        cavityBack.position.set(0, 0.46, 0.326);
-        mg.add(cavityBack);
-
-        // Spinning stainless inner drum with baffles + realistic tumbling clothes!
-        const drumSpinGroup = new THREE.Group();
-        drumSpinGroup.position.set(0, 0.46, 0.338);
-        // Stainless perforated back-plate ring
-        const drumBack = new THREE.Mesh(
-          new THREE.RingGeometry(0.06, 0.19, 20),
-          new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.7, roughness: 0.35 })
-        );
-        drumBack.position.z = -0.008;
-        drumSpinGroup.add(drumBack);
-        // 3 Stainless drum lifter baffles
-        for (let r = 0; r < 3; r++) {
-          const ang = (r * Math.PI * 2) / 3;
-          const rib = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.15, 0.018), brushedMetalMat);
-          rib.position.set(Math.cos(ang) * 0.13, Math.sin(ang) * 0.13, -0.004);
-          rib.rotation.z = ang;
-          drumSpinGroup.add(rib);
-        }
-        const clothesPile = new THREE.Group();
-        // Tumbling colorful garments inside drum (t-shirts + denim + towel)
-        const clothColors = [0xef4444, 0x2563eb, 0xf59e0b, 0x10b981, 0xec4899];
-        clothColors.forEach((col, ci) => {
-          const a = (ci * Math.PI * 2) / clothColors.length;
-          const garment = new THREE.Mesh(
-            new THREE.SphereGeometry(0.062, 10, 8),
-            host.mat(col, 0.82)
-          );
-          garment.scale.set(1.35, 0.72, 0.55);
-          garment.position.set(Math.cos(a) * 0.082, Math.sin(a) * 0.082, 0.003);
-          garment.rotation.z = a + 0.6;
-          clothesPile.add(garment);
-        });
-        clothesPile.visible = false;
-        drumSpinGroup.add(clothesPile);
-        mg.add(drumSpinGroup);
-
-        // Pusaran air & busa sabun prosedural di dalam kaca drum mesin cuci
-        const waterDisc = new THREE.Mesh(
-          new THREE.CircleGeometry(0.195, 20),
-          new THREE.MeshBasicMaterial({
-            map: makeSoapFoamTexture(),
-            transparent: true,
-            opacity: 0.86,
-            depthWrite: false,
-          })
-        );
-        waterDisc.position.set(0, 0.45, 0.352);
-        waterDisc.visible = false;
-        mg.add(waterDisc);
-
-        // Curved tinted glass porthole cover over drum + water
-        const glassDisc = new THREE.Mesh(
-          new THREE.CircleGeometry(0.205, 24),
-          new THREE.MeshStandardMaterial({
-            color: 0xe0f2fe,
-            transparent: true,
-            opacity: 0.28,
-            roughness: 0.06,
-            metalness: 0.18,
-          })
-        );
-        glassDisc.position.set(0, 0.46, 0.368);
-        mg.add(glassDisc);
-  return { drumSpinGroup, clothesPile, waterDisc, ledMat, clothColors };
-}
-
-function buildDryerUnit(host: SideBusinessHost, mg: THREE.Group, brushedMetalMat: THREE.Material, darkRubberMat: THREE.Material, chromeBezelMat: THREE.Material, clothColors: number[]) {
-      // === TOP TIER: STACKED TUMBLE DRYER (Mesin Pengering Tingkat Atas) ===
-        // Stacking bracket trim between bottom washer & top dryer
-        host.addBox(0.79, 0.035, 0.65, 0, 1.02, 0, host.mat(0x334155, 0.55), mg);
-        // Dryer main cabinet (warm pearl-silver tint to distinguish from bottom washer)
-        host.addBox(0.78, 0.86, 0.62, 0, 1.465, -0.005, host.mat(0xf1f5f9, 0.26, getPropTexture('brushedSteel')), mg);
-        host.addBox(0.79, 0.035, 0.64, 0, 1.91, -0.005, brushedMetalMat, mg);
-        // Dryer upper control fascia (dark slate + warm amber accent)
-        host.addBox(0.78, 0.16, 0.045, 0, 1.81, 0.305, host.mat(0x1e293b, 0.32), mg);
-        // Heat-vent louvres (top-left of dryer fascia)
-        for (let vl = 0; vl < 3; vl++) {
-          host.addBox(0.2, 0.018, 0.018, -0.24, 1.845 - vl * 0.034, 0.33, host.mat(0x64748b, 0.45), mg);
-        }
-        // Dryer heat selector dial (top-center)
-        const dryerDial = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.032, 16), host.mat(0xf59e0b, 0.32));
-        dryerDial.rotation.x = Math.PI / 2;
-        dryerDial.position.set(0.01, 1.81, 0.338);
-        mg.add(dryerDial);
-        // Dryer digital LED status bar (top-right)
-        const dryerLedMat = new THREE.MeshStandardMaterial({
-          color: 0x94a3b8,
-          emissive: 0x64748b,
-          emissiveIntensity: 0.9,
-        });
-        const dryerLed = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.07, 0.02), dryerLedMat);
-        dryerLed.position.set(0.23, 1.81, 0.332);
-        mg.add(dryerLed);
-
-        // Dryer front-loading porthole bezel + rubber seal + handle + dark cavity
-        const dryerChromeRing = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.036, 12, 24), chromeBezelMat);
-        dryerChromeRing.position.set(0, 1.4, 0.322);
-        mg.add(dryerChromeRing);
-        const dryerGasket = new THREE.Mesh(new THREE.TorusGeometry(0.198, 0.02, 10, 22), darkRubberMat);
-        dryerGasket.position.set(0, 1.4, 0.326);
-        mg.add(dryerGasket);
-        const dryerHandle = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.14, 0.044), chromeBezelMat);
-        dryerHandle.position.set(0.235, 1.4, 0.345);
-        mg.add(dryerHandle);
-        const dryerCavity = new THREE.Mesh(new THREE.CircleGeometry(0.202, 22), host.mat(0x0f172a, 0.45));
-        dryerCavity.position.set(0, 1.4, 0.316);
-        mg.add(dryerCavity);
-
-        // Spinning dryer drum + tumbling clothes inside top dryer
-        const dryerSpinGroup = new THREE.Group();
-        dryerSpinGroup.position.set(0, 1.4, 0.328);
-        const dryerBack = new THREE.Mesh(
-          new THREE.RingGeometry(0.055, 0.182, 18),
-          new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.65, roughness: 0.38 })
-        );
-        dryerBack.position.z = -0.008;
-        dryerSpinGroup.add(dryerBack);
-        for (let r = 0; r < 3; r++) {
-          const ang = (r * Math.PI * 2) / 3;
-          const rib = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.14, 0.016), brushedMetalMat);
-          rib.position.set(Math.cos(ang) * 0.122, Math.sin(ang) * 0.122, -0.004);
-          rib.rotation.z = ang;
-          dryerSpinGroup.add(rib);
-        }
-        const dryerClothesPile = new THREE.Group();
-        clothColors.forEach((col, ci) => {
-          const a = (ci * Math.PI * 2) / clothColors.length;
-          const garment = new THREE.Mesh(new THREE.SphereGeometry(0.058, 8, 6), host.mat(col, 0.82));
-          garment.scale.set(1.32, 0.72, 0.54);
-          garment.position.set(Math.cos(a) * 0.078, Math.sin(a) * 0.078, 0.003);
-          garment.rotation.z = a + 0.5;
-          dryerClothesPile.add(garment);
-        });
-        dryerClothesPile.visible = false;
-        dryerSpinGroup.add(dryerClothesPile);
-        mg.add(dryerSpinGroup);
-
-        // Warm amber heat glow disc inside top dryer while drying
-        const dryerGlowDisc = new THREE.Mesh(
-          new THREE.CircleGeometry(0.19, 20),
-          new THREE.MeshStandardMaterial({
-            color: 0xfb923c,
-            emissive: 0xf97316,
-            emissiveIntensity: 0.65,
-            transparent: true,
-            opacity: 0.34,
-            roughness: 0.15,
-          })
-        );
-        dryerGlowDisc.position.set(0, 1.4, 0.344);
-        dryerGlowDisc.visible = false;
-        mg.add(dryerGlowDisc);
-
-        // Curved glass porthole cover on top dryer
-        const dryerGlass = new THREE.Mesh(
-          new THREE.CircleGeometry(0.198, 22),
-          new THREE.MeshStandardMaterial({
-            color: 0xffedd5,
-            transparent: true,
-            opacity: 0.24,
-            roughness: 0.06,
-            metalness: 0.16,
-          })
-        );
-        dryerGlass.position.set(0, 1.4, 0.358);
-        mg.add(dryerGlass);
-  return { dryerSpinGroup, dryerClothesPile, dryerGlowDisc, dryerLedMat };
-}
-
 function buildKioskSnackProps(host: SideBusinessHost, g: THREE.Group): void {
       // Colorful snack & beverage shelves on back wall + counter!
       for (const sy of [0.75, 1.35, 1.9]) {
@@ -926,39 +667,32 @@ function buildKioskSnackProps(host: SideBusinessHost, g: THREE.Group): void {
 
 export function buildSideBusinessSign(host: SideBusinessHost, type: string, g: THREE.Group, accent: number, title: string, isLaundry: boolean, isLuxLaundry: boolean) {
     const signTex = makeCanvasTexture(480, 112, (ctx, w, h) => {
-      ctx.fillStyle = '#' + accent.toString(16).padStart(6, '0');
+      ctx.fillStyle = isLaundry ? '#fff0cf' : '#' + accent.toString(16).padStart(6, '0');
       ctx.beginPath();
       ctx.roundRect(0, 0, w, h, 14);
       ctx.fill();
-      ctx.strokeStyle = isLuxLaundry ? '#d4af37' : '#ffffff';
+      ctx.strokeStyle = isLaundry ? '#a5622f' : '#ffffff';
       ctx.lineWidth = 6;
       ctx.beginPath();
       ctx.roundRect(5, 5, w - 10, h - 10, 10);
       ctx.stroke();
-      ctx.fillStyle = isLuxLaundry ? '#fde047' : '#ffffff';
+      ctx.fillStyle = isLaundry ? '#1f4a51' : '#ffffff';
       ctx.font = 'bold 30px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(isLuxLaundry ? '★ LAUNDRY PREMIUM ★' : title, w / 2, isLaundry ? h / 2 - 12 : h / 2 + 2);
       if (isLaundry) {
-        ctx.fillStyle = isLuxLaundry ? '#e2e8f0' : '#bae6fd';
+        ctx.fillStyle = '#744728';
         ctx.font = 'bold 17px sans-serif';
         ctx.fillText(isLuxLaundry ? 'DRY CLEAN · STEAM IRON · PARFUM MEWAH' : 'CUCI · KERING · SETRIKA · WANGI', w / 2, h / 2 + 24);
       }
     });
     if (isLaundry) {
-      // 3D Illuminated Neon Lightbox Signboard with mounting brackets (not a flat paper plane!)
-      const boxFrameMat = host.mat(isLuxLaundry ? 0xd4af37 : 0x1e293b, isLuxLaundry ? 0.25 : 0.45);
-      const signFaceMat = new THREE.MeshBasicMaterial({ map: signTex });
-      const neonBox = new THREE.Mesh(
-        new THREE.BoxGeometry(3.85, 0.9, 0.22),
-        [boxFrameMat, boxFrameMat, boxFrameMat, boxFrameMat, signFaceMat, boxFrameMat]
-      );
-      neonBox.position.set(0, 3.16, 2.18);
-      g.add(neonBox);
-      // Steel mounting posts holding the lightbox onto the roof
-      host.addBox(0.08, 0.22, 0.08, -1.4, 2.74, 2.18, boxFrameMat, g, false, false);
-      host.addBox(0.08, 0.22, 0.08, 1.4, 2.74, 2.18, boxFrameMat, g, false, false);
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.68, 0.67), new THREE.MeshBasicMaterial({ map: signTex }));
+      sign.position.set(0, 2.97, 2.68);
+      const roof = host.laundryRoofGroup ?? g;
+      host.addBox(3.82, 0.78, 0.16, 0, 2.97, 2.59, host.mat(0x784429), roof, false, false);
+      roof.add(sign);
     } else {
       const signMesh = new THREE.Mesh(
         new THREE.PlaneGeometry(3.4, 0.78),
