@@ -8,8 +8,8 @@ import { SeasonalFoliageSystem } from '../src/world/seasonalFoliageSystem.ts';
 import { DAYS_PER_SEASON } from '../src/game/core/seasons.ts';
 
 async function kit() {
-  const bytes = readFileSync('public/' + COZY_TREE_URL);
-  const model = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '');
+  const bytes = Uint8Array.from(readFileSync('public/' + COZY_TREE_URL, 'latin1'), c => c.charCodeAt(0));
+  const model = await new GLTFLoader().parseAsync(bytes.buffer, '');
   return splitCozyTrees(model.scene);
 }
 
