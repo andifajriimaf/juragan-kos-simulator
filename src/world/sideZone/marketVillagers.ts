@@ -6,6 +6,7 @@
 // animasi memakai satu `update(dt)` tanpa alokasi per frame.
 
 import { marketPoseStep, type MarketPosition } from './marketAnimation';
+import { MarketNpcShadow } from './marketNpcShadow';
 import * as THREE from 'three';
 import type { MarketShopId } from '../../types';
 import { type AnimatedFbxCharacter, quaterniusChars } from '../QuaterniusCharacterLoader';
@@ -54,6 +55,8 @@ interface MarketVillagerSpec {
 export interface MarketVillagers {
   /** Menunggu karakter GLB selesai dimuat; aman dipanggil sekali saja. */
   load(): void;
+  prepareShadows(camera: THREE.Camera, refresh: boolean): boolean;
+  restoreShadows(): void;
   /** Animasi jalan/idle + pejalan yang sampai ujung masuk lagi dari ujung seberang (nol alokasi). */
   update(dt: number, playerPos?: MarketPosition): void;
   /** Penjual datang saat tokonya buka & pulang (sembunyi) saat tokonya tutup. */
@@ -295,6 +298,7 @@ interface MarketVillagerEntity {
 
 export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers {
   const villagers: MarketVillagerEntity[] = [];
+  const shadows = new MarketNpcShadow();
   let frame = 0;
   let raining = false;
   let disposed = false;
@@ -399,6 +403,25 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
   };
 
   return {
+    prepareShadows(camera, refresh) {
+      shadows.begin(camera);
+      if (!refresh) {
+        for (const v of villagers) {
+          if (shadows.prepare(v.rig.group, false)) {
+            refresh = true;
+            break;
+          }
+        }
+      }
+      if (refresh) {
+        shadows.reset();
+        for (const v of villagers) shadows.prepare(v.rig.group, true);
+      }
+      return refresh;
+    },
+    restoreShadows() {
+      shadows.restore();
+    },
     load() {
       if (started || disposed) return;
       started = true;
