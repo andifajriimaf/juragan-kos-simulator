@@ -32,3 +32,17 @@ export function lakeStone(): THREE.BufferGeometry {
   stone.computeVertexNormals();
   return stone;
 }
+
+/** Smooth, irregular river stones; identical topology and shared across instances. */
+export function riverStone(radius: number, detail = 1): THREE.BufferGeometry {
+  const geometry = new THREE.IcosahedronGeometry(radius, detail);
+  const pos = geometry.getAttribute('position');
+  const normal = geometry.getAttribute('normal');
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i) / radius, y = pos.getY(i) / radius, z = pos.getZ(i) / radius;
+    const shape = 1 + 0.09 * Math.sin(3.2 * x + 2.4 * z) * Math.cos(3.7 * y);
+    pos.setXYZ(i, radius * (x * shape + 0.06 * y), radius * y * shape, radius * z * shape);
+    normal.setXYZ(i, x, y, z);
+  }
+  return geometry;
+}

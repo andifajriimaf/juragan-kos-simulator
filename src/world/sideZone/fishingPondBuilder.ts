@@ -1,6 +1,6 @@
 import { LakeBoardwalk } from './lakeBoardwalk';
 import { PIER_WEST, PIER_EAST, fishingWaterX, PIER_NORTH, PIER_SOUTH } from '../../game/sideZone/pierLayout.ts';
-import { addLakeBatch } from './lakeStaticDetails';
+import { addLakeBatch, riverStone } from './lakeStaticDetails';
 // Visual 3D Danau & Aliran Sungai Penuh sampai pojok timur-utara Lahan Kiri (seberang bedeng kebun).
 // Seluruh lapisan horizontal dipisahkan ketinggiannya secara tegas (rumput -0.04, dasar danau +0.01,
 // tebing tepi +0.06..+0.18, permukaan air +0.09, dermaga kayu +0.28) agar nol z-fighting.
@@ -175,10 +175,10 @@ export class FishingPondBuilder {
     //    batu pendamping bertumpuk, & aksen lumut hijau; 0 shadow caster agar tetap dingin di HP).
     //    Setiap cluster batu tepi diberi AABB collider solid (pintu masuk ramp dermaga dibiarkan lapang).
     const rockMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, metalness: 0.04 });
-    const rockGeo = new THREE.IcosahedronGeometry(0.38, 1);
-    const pebbleGeo = new THREE.DodecahedronGeometry(0.22, 1);
+    const rockGeo = riverStone(0.38);
+    const pebbleGeo = riverStone(0.22);
     const mossMat = new THREE.MeshStandardMaterial({ color: 0x4d7c3f, roughness: 0.94 });
-    const mossGeo = new THREE.IcosahedronGeometry(0.2, 0);
+    const mossGeo = riverStone(0.2, 0);
     const rockSpots: readonly [number, number, number][] = [
       // Sepanjang tepi barat (menjaga mulut dermaga Z = -3.6..-0.8 tetap lapang)
       [5.28, -9.8, 1.25],
@@ -219,7 +219,7 @@ export class FishingPondBuilder {
       // Batu utama pipih membulat seperti batu kali alami
       scratch.position.set(rx, 0.14 * sc, rz);
       scratch.rotation.set((i % 3 - 1) * 0.12, yaw, ((i * 2) % 3 - 1) * 0.1);
-      scratch.scale.set(sc * 1.28, sc * 0.62, sc * 1.02);
+      scratch.scale.set(sc * (1.17 + 0.055 * (i % 3)), sc * (0.56 + 0.05 * (i % 3)), sc * (0.92 + 0.045 * (i % 3)));
       scratch.updateMatrix();
       rockInst.setMatrixAt(i, scratch.matrix);
       rockInst.setColorAt(i, rockPalette[i % rockPalette.length]);
