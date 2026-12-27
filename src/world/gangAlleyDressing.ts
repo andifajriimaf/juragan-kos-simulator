@@ -8,7 +8,7 @@ import { getPropTexture } from './propTextures';
 
 /** Host minimal: cukup scene + pabrik material milik dunia (cache material tetap terpakai). */
 export interface GangAlleyDressingHost {
-  readonly scene: THREE.Scene;
+  readonly scene: THREE.Scene | THREE.Group;
   mat(color: number, roughness?: number, map?: THREE.Texture, mutable?: boolean): THREE.Material;
 }
 
