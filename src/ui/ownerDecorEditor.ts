@@ -1,0 +1,235 @@
+import * as THREE from 'three';
+import { accessError, furnitureNames, halfDepth, halfWidth, placementError, type Layout } from '../game/core/ownerDecor.ts';
+import { OWNER_ROOM_ANNEX_WIDTH, OWNER_ROOM_HALF_DEPTH, OWNER_ROOM_HALF_WIDTH } from '../game/core/ownerRoom.ts';
+import type { Furniture } from '../world/ownerLayout';
+import type { OwnerRoomScene } from '../world/ownerRoomScene';
+import { toStagePoint } from './interactions/touchPick';
+import './ownerDecorEditor.css';
+
+export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, scene: THREE.Scene,
+  renderer: THREE.WebGLRenderer, finish: (layout?: Layout) => void) {
+  const layout = room.layout;
+  const before = layout.snapshot();
+  const ui = document.createElement('div');
+  ui.className = 'decor-ui';
+  ui.setAttribute('role', 'dialog');
+  ui.setAttribute('aria-label', 'Dekor Kamar');
+  const status = document.createElement('div');
+  status.setAttribute('role', 'status');
+  const toolbar = document.createElement('div');
+  const top = document.createElement('div');
+  const title = document.createElement('strong');
+  title.textContent = '⌂ Dekor Kamar';
+  const select = document.createElement('select');
+  select.setAttribute('aria-label', 'Pilih perabot');
+  for (const p of layout.items) select.add(new Option(furnitureNames[p.id], p.id));
+  const button = (label: string) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    return b;
+  };
+  const cancel = button('Batal'), save = button('Simpan'), reset = button('Reset');
+  const rotate = button('↻ Putar 90°'), move = button('✥ Geser');
+  save.className = 'decor-save';
+  move.className = 'decor-move';
+  top.append(title, reset, cancel, save);
+  toolbar.append(select, move, rotate);
+  ui.append(top, status, toolbar);
+  document.body.append(ui);
+  document.body.classList.add('decor-open');
+
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 80);
+  const extra = (layout.house - 1) * OWNER_ROOM_ANNEX_WIDTH;
+  const width = OWNER_ROOM_HALF_WIDTH * 2 + extra;
+  const center = room.group.position.clone();
+  center.x += extra / 2;
+  center.y = 0.65;
+  camera.position.copy(center);
+  camera.position.y += 19;
+  camera.position.z += 10;
+  camera.lookAt(center);
+  camera.updateMatrixWorld();
+  const oldFog = scene.fog;
+  const wasVisible = player.visible;
+  scene.fog = null;
+  player.visible = false;
+  room.setEditing(true);
+  const lines: number[] = [];
+  const depth = OWNER_ROOM_HALF_DEPTH;
+  const left = -OWNER_ROOM_HALF_WIDTH, right = left + width;
+  for (let x = left; x <= right; x += 0.3) lines.push(x, 0, -depth, x, 0, depth);
+  for (let z = -depth; z <= depth; z += 0.3) lines.push(left, 0, z, right, 0, z);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3));
+  const grid = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: 0xffeacf }));
+  grid.position.y = 0.04;
+  grid.material.transparent = true;
+  grid.material.opacity = 0.33;
+  grid.material.depthWrite = false;
+  const marker = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.58, depthWrite: false }));
+  marker.rotation.x = -Math.PI / 2;
+  const outline = new THREE.BoxHelper(layout.items[0].root, 0x98ffac);
+  outline.material.depthTest = false;
+  outline.material.transparent = true;
+  outline.renderOrder = 10;
+  scene.add(outline);
+  room.group.add(grid, marker);
+  const ray = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  const point = new THREE.Vector3();
+  const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const roots = layout.items.map(p => p.root);
+  const owners = new Map<THREE.Object3D, Furniture>();
+  for (const p of layout.items) p.root.traverse(obj => owners.set(obj, p));
+  let selected = layout.get('bed');
+  let dirty = true;
+  let closed = false;
+  let pointerId = -1, dx = 0, dz = 0;
+  let placeNext = false;
+
+  function refresh() {
+    const error = placementError(selected, layout.items, layout.house);
+    const color = error ? 0xff584b : 0x93ff98;
+    marker.material.color.setHex(color);
+    outline.material.color.setHex(color);
+    marker.position.set(selected.x, 0.055, selected.z);
+    marker.scale.set(halfWidth(selected) * 2 + 0.09, halfDepth(selected) * 2 + 0.09, 1);
+    selected.root.updateWorldMatrix(true, true);
+    outline.setFromObject(selected.root);
+    save.disabled = !!error;
+    select.value = selected.id;
+    status.textContent = error || (placeNext ? 'Ketuk lantai untuk menaruh perabot' : 'Seret perabot atau pilih dari daftar');
+    status.classList.toggle('decor-error', !!error);
+    move.setAttribute('aria-pressed', String(placeNext));
+    dirty = true;
+  }
+  function choose(p: Furniture) {
+    if (p !== selected && placementError(selected, layout.items, layout.house)) {
+      select.value = selected.id;
+      status.textContent = 'Geser dulu ke posisi hijau';
+      return;
+    }
+    selected = p;
+    placeNext = false;
+    refresh();
+  }
+  function project(e: PointerEvent) {
+    const pt = toStagePoint(e.clientX, e.clientY, document.body.classList.contains('auto-landscape-rotated'),
+      window.innerWidth, window.innerHeight);
+    pointer.set(2 * pt.x / pt.w - 1, 1 - 2 * pt.y / pt.h);
+    ray.setFromCamera(pointer, camera);
+    ray.ray.intersectPlane(floor, point);
+    point.sub(room.group.position);
+  }
+  function drag() {
+    const snap = (n: number) => Math.round(n * 10) / 10;
+    const x = snap(Math.max(left, Math.min(right, point.x + dx)));
+    const z = snap(Math.max(-depth, Math.min(depth, point.z + dz)));
+    if (selected.x === x && selected.z === z) return;
+    layout.move(selected, { x, z, turn: selected.turn });
+    refresh();
+  }
+  const listeners = new AbortController();
+  const { signal } = listeners;
+  ui.addEventListener('pointerdown', e => {
+    if (e.target !== ui || pointerId !== -1 || e.button !== 0) return;
+    project(e);
+    if (!placeNext) {
+      const hit = ray.intersectObjects(roots, true)[0];
+      const p = hit && owners.get(hit.object);
+      if (!p) return;
+      choose(p);
+      if (selected !== p) return;
+    }
+    pointerId = e.pointerId;
+    ui.setPointerCapture(pointerId);
+    dx = placeNext ? 0 : selected.x - point.x;
+    dz = placeNext ? 0 : selected.z - point.z;
+    if (placeNext) {
+      placeNext = false;
+      refresh();
+      drag();
+    }
+  }, { signal });
+  ui.addEventListener('pointermove', e => {
+    if (e.pointerId !== pointerId) return;
+    project(e);
+    drag();
+  }, { signal });
+  ui.addEventListener('lostpointercapture', e => {
+    if (e.pointerId === pointerId) pointerId = -1;
+  }, { signal });
+  select.onchange = () => choose(layout.items[select.selectedIndex]);
+  rotate.onclick = () => {
+    layout.move(selected, { x: selected.x, z: selected.z, turn: (selected.turn + 1) % 4 });
+    refresh();
+  };
+  move.onclick = () => { placeNext = !placeNext; refresh(); };
+  reset.onclick = () => {
+    placeNext = false;
+    layout.restore({});
+    refresh();
+    status.textContent = 'Posisi awal dipulihkan. Simpan untuk menerapkan.';
+  };
+  function close(commit: boolean) {
+    if (closed) return;
+    if (commit) {
+      const error = placementError(selected, layout.items, layout.house) || accessError(layout.items, layout.house);
+      if (error) {
+        status.textContent = error;
+        status.classList.add('decor-error');
+        return;
+      }
+    } else layout.restore(before);
+    closed = true;
+    resizeObserver.disconnect();
+    listeners.abort();
+    ui.remove();
+    document.body.classList.remove('decor-open');
+    for (const helper of [grid, marker, outline]) {
+      helper.removeFromParent();
+      helper.geometry.dispose();
+      helper.material.dispose();
+    }
+    player.visible = wasVisible;
+    scene.fog = oldFog;
+    room.setEditing(false);
+    room.group.updateMatrixWorld(true);
+    renderer.shadowMap.needsUpdate = true;
+    finish(commit ? layout.snapshot() : undefined);
+  }
+  cancel.onclick = () => close(false);
+  save.onclick = () => close(true);
+  window.addEventListener('keydown', e => {
+    e.stopImmediatePropagation();
+    if (e.key === 'Escape') close(false);
+  }, { capture: true, signal });
+  function resize() {
+    const { clientWidth: w, clientHeight: h } = renderer.domElement;
+    const aspect = w / Math.max(1, h);
+    const half = Math.max(3.45 / Math.max(0.42, 1 - 124 / h), (width + 0.7) / (2 * aspect));
+    camera.left = -half * aspect;
+    camera.right = half * aspect;
+    camera.top = half;
+    camera.bottom = -half;
+    camera.updateProjectionMatrix();
+    dirty = true;
+  }
+  const resizeObserver = new ResizeObserver(resize);
+  resizeObserver.observe(renderer.domElement);
+  window.addEventListener('resize', resize, { signal });
+  window.addEventListener('focus', resize, { signal });
+  renderer.domElement.addEventListener('webglcontextrestored', resize, { signal });
+  resize();
+  refresh();
+  return {
+    render() {
+      if (!dirty) return;
+      renderer.render(scene, camera);
+      dirty = false;
+    },
+    cancel: () => close(false),
+  };
+}

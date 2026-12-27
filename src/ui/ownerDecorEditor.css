@@ -1,0 +1,30 @@
+body.decor-open > :not(#game-container):not(.decor-ui) { visibility: hidden !important; }
+.decor-ui {
+  position: fixed; inset: 0; z-index: 2147483646; touch-action: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  padding: max(7px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));
+  color: #294221; font: 700 clamp(12px,2vw,16px) system-ui; user-select: none;
+}
+.decor-ui > div { display: flex; gap: 5px; align-items: center; }
+.decor-ui > div:first-child { width: 100%; }
+.decor-ui strong { margin-right: auto; }
+.decor-ui button, .decor-ui select, .decor-ui strong, .decor-ui [role=status], .decor-ui > div:last-child {
+  background: #fff6e0; color: #294221; border: 1px solid #dec49d; border-radius: 16px;
+  box-shadow: 0 3px 7px #502d172b; padding: 8px clamp(6px,1.4vw,18px); font: inherit;
+}
+.decor-ui button, .decor-ui select { min-height: 42px; cursor: pointer; }
+.decor-ui select { max-width: 39vw; }
+.decor-ui > div:last-child { padding: 4px; }
+.decor-ui .decor-save { background: #345f26; color: white; }
+.decor-ui .decor-save:disabled { opacity: .55; }
+.decor-ui .decor-move { background: #ceefb8; }
+.decor-ui .decor-move[aria-pressed=true] { background: #42763a; color: white; }
+.decor-ui [role=status] {
+  position: absolute; bottom: calc(65px + env(safe-area-inset-bottom)); padding: 4px 10px;
+  font-size: 12px; pointer-events: none; text-align: center;
+}
+.decor-ui [role=status].decor-error { background: #8d302b; color: white; }
+@media (max-width: 380px) {
+  .decor-ui strong { font-size: 11px; padding: 5px; }
+  .decor-ui select { max-width: 33vw; }
+}

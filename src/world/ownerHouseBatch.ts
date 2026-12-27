@@ -30,7 +30,22 @@ export function batchStaticFurniture(root: THREE.Group): void {
   batchStaticParts(root, 'annex', false);
 }
 
-function batchStaticParts(root: THREE.Group, mode: 'room' | 'annex', disposeSources = true): void {
+// Simpan geometri lokal untuk penyuntingan. Saat bermain hanya batch yang terlihat.
+export function batchDecor(root: THREE.Group): () => void {
+  const sources: THREE.Mesh[] = [];
+  const merged: THREE.Mesh[] = [];
+  batchStaticParts(root, 'annex', true, { sources, merged });
+  return () => {
+    for (const mesh of sources) mesh.visible = true;
+    for (const mesh of merged) {
+      mesh.removeFromParent();
+      mesh.geometry.dispose();
+    }
+  };
+}
+
+function batchStaticParts(root: THREE.Group, mode: 'room' | 'annex', disposeSources = true,
+  editable?: { sources: THREE.Mesh[]; merged: THREE.Mesh[] }): void {
   root.updateMatrixWorld(true);
   const inverse = root.matrixWorld.clone().invert();
   const transform = new THREE.Matrix4();
@@ -63,9 +78,13 @@ function batchStaticParts(root: THREE.Group, mode: 'room' | 'annex', disposeSour
     batch.castShadow = first.castShadow;
     batch.receiveShadow = first.receiveShadow;
     for (const mesh of meshes) {
-      mesh.removeFromParent();
+      if (editable) {
+        mesh.visible = false;
+        editable.sources.push(mesh);
+      } else mesh.removeFromParent();
       if (disposeSources) mesh.geometry.dispose();
     }
+    editable?.merged.push(batch);
     root.add(batch);
   }
 }

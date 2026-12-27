@@ -6,7 +6,7 @@
 // Tanpa alokasi objek di render loop.
 
 import * as THREE from 'three';
-import type { AABB } from './KosWorld';
+import { OwnerLayout } from './ownerLayout';
 import { segmentIntersectsBox2D, tagInteractable } from './kosUtils';
 import {
   OWNER_ROOM_BED_LOCAL,
@@ -72,7 +72,8 @@ const BULB_OFF_EMISSIVE = 0.06;
 export class OwnerRoomScene {
   public readonly group = new THREE.Group();
   /** Collider perabot (koordinat dunia) supaya Juragan tidak menembus kasur/meja. */
-  public readonly colliders: AABB[] = [];
+  public readonly layout: OwnerLayout;
+  get colliders() { return this.layout.colliders; }
   private readonly interactables: THREE.Object3D[] = [];
   private readonly backWallGroup = new THREE.Group();
   private readonly leftWallGroup = new THREE.Group();
@@ -91,6 +92,7 @@ export class OwnerRoomScene {
 
   constructor(progress = normalizeOwnerHouse(undefined)) {
     this.progress = progress;
+    this.layout = new OwnerLayout(this.group, progress.house);
     this.annexWidth = (progress.house - 1) * OWNER_ROOM_ANNEX_WIDTH;
     this.annexLamp = this.annexWidth > 0 ? new THREE.PointLight(0xffe2b0, LAMP_DAY_INTENSITY, 12, 1.1) : null;
     this.group.name = 'ownerRoomGroup';
@@ -111,10 +113,11 @@ export class OwnerRoomScene {
     if (progress.house > 1) {
       const annex = new THREE.Group();
       annex.name = 'ownerHouseAnnex';
-      buildOwnerHouseAnnex(annex, this.materials, this.colliders, progress.house, progress.lounge);
+      buildOwnerHouseAnnex(annex, this.materials, this.layout, progress.house, progress.lounge);
       batchOwnerHouseParts(annex);
       this.group.add(annex);
     }
+    this.layout.setEditing(false);
     if (this.annexLamp) {
       this.annexLamp.position.set(ROOM_HALF_W + this.annexWidth / 2, 2.5, 0.1);
       this.group.add(this.annexLamp);
@@ -284,30 +287,7 @@ export class OwnerRoomScene {
     rugTopMat: THREE.Material
   ): void {
     const m = this.materials;
-    const addPiece = (
-      id: string,
-      obj: THREE.Group,
-      x: number,
-      z: number,
-      rotY: number,
-      footprint?: readonly [width: number, depth: number]
-    ) => {
-      // Satu grup per perabot agar nanti bisa ditata ulang secara terpisah.
-      obj.name = id;
-      batchOwnerHouseParts(obj);
-      obj.position.set(x, 0, z);
-      obj.rotation.y = rotY;
-      this.group.add(obj);
-      if (footprint) {
-        const [width, depth] = footprint;
-        const cx = OWNER_ROOM_ORIGIN_X + x;
-        const cz = OWNER_ROOM_ORIGIN_Z + z;
-        this.colliders.push({
-          minX: cx - width / 2, maxX: cx + width / 2,
-          minZ: cz - depth / 2, maxZ: cz + depth / 2,
-        });
-      }
-    };
+    const addPiece = this.layout.add;
 
     const bed = buildOwnerBed(m, this.progress.bed);
     addPiece('bed', bed, OWNER_ROOM_BED_LOCAL.x, OWNER_ROOM_BED_LOCAL.z, 0, [1.28, 2.16]);
@@ -324,7 +304,7 @@ export class OwnerRoomScene {
     }
 
     const desk = buildOwnerDesk(m, ledgerMat, this.progress.desk);
-    addPiece('desk', desk, 1.85, -2.2, 0, [1.12, 0.58]);
+    addPiece('desk', desk, 1.85, -2.2, 0, [1.16, 0.6]);
     tagInteractable(desk, {
       id: 'owner_room_desk',
       kind: 'owner_room_desk',
@@ -339,7 +319,7 @@ export class OwnerRoomScene {
       OWNER_ROOM_DESK_CHAIR_LOCAL.facingYaw
     );
     const wardrobe = buildOwnerWardrobe(m, this.progress.storage);
-    addPiece('wardrobe', wardrobe, 3.12 + this.annexWidth, 0.6, 0, [0.58, 1.16]);
+    addPiece('wardrobe', wardrobe, 3.12 + this.annexWidth, 0.6, 0, [0.64, 1.22]);
     addPiece('rug', buildOwnerRug(m, rugTopMat), 0, 0.35, 0);
     addPiece('plant', buildOwnerPlant(m), -2.95, 2.1, 0, [0.44, 0.4]);
 
@@ -356,6 +336,14 @@ export class OwnerRoomScene {
     if (this.progress.house > 1) {
       addPiece('fan', buildOwnerFan(m), 2.55, 1.65, -0.4, [0.5, 0.5]);
     }
+  }
+
+  setEditing(active: boolean) {
+    this.layout.setEditing(active);
+    this.backWallGroup.visible = true;
+    this.leftWallGroup.visible = true;
+    this.rightWallGroup.visible = true;
+    this.interactables[0].visible = !active;
   }
 
   /** Objek interaktif rumah (pintu keluar, kasur, meja) untuk didaftarkan ke dunia. */

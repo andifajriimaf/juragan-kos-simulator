@@ -2428,7 +2428,7 @@ export class KosWorld {
   }
 
   public syncState(state: GameState) {
-    this.syncOwnerRoomProgress(state.ownerHouse);
+    this.syncOwnerRoomProgress(state.ownerHouse, state.ownerDecor);
     this.syncLayoutFacade(state);
     this.syncPets(state);
     this.syncStaffActors(state);
@@ -3717,12 +3717,22 @@ export class KosWorld {
   }
 
   /** Rebuild hanya ketika progres berubah; root efek tidur tetap stabil. */
-  private syncOwnerRoomProgress(raw: OwnerHouseProgress | undefined): void {
+  public get ownerInterior() { return this.ownerRoomScene; }
+
+  private syncOwnerRoomProgress(raw: OwnerHouseProgress | undefined, decor: GameState['ownerDecor']): void {
     const progress = normalizeOwnerHouse(raw);
-    if (sameOwnerHouse(progress, this.ownerRoomScene.progress)) return;
+    if (sameOwnerHouse(progress, this.ownerRoomScene.progress)) {
+      const layout = this.ownerRoomScene.layout;
+      if (layout.saved !== decor) {
+        layout.load(decor);
+        this.shadowDirty = true;
+      }
+      return;
+    }
     const previous = this.ownerRoomScene;
     if (progress.house !== previous.progress.house) syncOwnerHouseFacade(this.scene, progress.house);
     const next = new OwnerRoomScene(progress);
+    next.layout.load(decor);
     next.group.visible = this.ownerRoomActive;
     if (!previous.lampEnabled) next.toggleLamp();
     for (const obj of previous.getInteractables()) this.removeInteractable(obj);

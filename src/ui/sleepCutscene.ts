@@ -5,6 +5,8 @@
 
 import type * as THREE from 'three';
 import { writeSleepCutscenePose, type SleepCutscenePose } from '../game/core/sleepCutscene.ts';
+import { OWNER_ROOM_BED_LOCAL as base, OWNER_ROOM_ORIGIN_X as ox, OWNER_ROOM_ORIGIN_Z as oz } from '../game/core/ownerRoom.ts';
+import type { Placement } from '../game/core/ownerDecor.ts';
 import { SleepBedFx } from '../world/sleepBedFx.ts';
 
 /** Bagian `PlayerControls` yang dipakai animasi tidur di kasur. */
@@ -51,10 +53,16 @@ export class SleepCutscene {
   private poseApplied = false;
   private doneNotified = false;
   private elapsed = 0;
+  private bedX = 0;
+  private bedZ = 0;
+  private angle = 0;
+  private sin = 0;
+  private cos = 1;
   private startX = 0;
   private startY = 0;
   private startZ = 0;
   private startYaw = 0;
+  private rotationOrder: THREE.EulerOrder = 'XYZ';
   private onDone: (() => void) | null = null;
   private contactShadow: THREE.Object3D | null = null;
   private shadowWasVisible = true;
@@ -70,15 +78,26 @@ export class SleepCutscene {
   }
 
   /** Mulai animasi: Juragan menuju kasur, duduk, rebah, lalu `onDone` dipanggil sekali. */
-  public start(onDone: () => void): void {
+  public start(onDone: () => void, bed: Placement = { ...base, turn: 0 }): void {
     if (this.active) return;
     const c = this.host.controls;
     c.setEnabled(false);
     c.standUp();
-    this.startX = c.playerPos.x;
+    // Jalankan lintasan lama di ruang lokal kasur, lalu putar seluruh pose dan efek.
+    this.rotationOrder = this.host.playerRoot.rotation.order;
+    this.angle = bed.turn * Math.PI / 2;
+    this.cos = Math.cos(this.angle);
+    this.sin = Math.sin(this.angle);
+    this.bedX = ox + bed.x;
+    this.bedZ = oz + bed.z;
+    const dx = c.playerPos.x - this.bedX, dz = c.playerPos.z - this.bedZ;
+    this.startX = ox + base.x + dx * this.cos - dz * this.sin;
+    this.startZ = oz + base.z + dx * this.sin + dz * this.cos;
     this.startY = c.playerPos.y;
-    this.startZ = c.playerPos.z;
-    this.startYaw = c.charFacingYaw;
+    this.startYaw = c.charFacingYaw - this.angle;
+    this.fx.group.rotation.y = this.angle;
+    this.fx.group.position.set(bed.x - base.x * this.cos - base.z * this.sin, 0,
+      bed.z + base.x * this.sin - base.z * this.cos);
     this.elapsed = 0;
     this.doneNotified = false;
     this.onDone = onDone;
@@ -122,7 +141,7 @@ export class SleepCutscene {
     this.onDone = null;
     this.host.setWalking(false);
     this.host.setSleepPose(0, 0);
-    this.host.playerRoot.rotation.x = 0;
+    this.host.playerRoot.rotation.set(0, this.pose.yaw, 0, this.rotationOrder);
     this.fx.setVisible(false);
     if (this.contactShadow) {
       this.contactShadow.visible = this.shadowWasVisible;
@@ -141,11 +160,15 @@ export class SleepCutscene {
     const pose = this.pose;
     // Kamera tetap mengikuti `playerPos` di lantai (y 0) supaya bidikannya tidak naik
     // ke langit-langit; tinggi berbaring hanya dibawa oleh `playerRoot`.
+    const dx = pose.x - ox - base.x, dz = pose.z - oz - base.z;
+    pose.x = this.bedX + dx * this.cos + dz * this.sin;
+    pose.z = this.bedZ - dx * this.sin + dz * this.cos;
+    pose.yaw += this.angle;
     c.playerPos.x = pose.x;
     c.playerPos.z = pose.z;
     c.charFacingYaw = pose.yaw;
     this.host.playerRoot.position.set(pose.x, pose.y, pose.z);
-    this.host.playerRoot.rotation.set(pose.lieAngle, pose.yaw, 0);
+    this.host.playerRoot.rotation.set(pose.lieAngle, pose.yaw, 0, 'YXZ');
     this.host.setWalking(pose.walking);
     this.host.setSleepPose(pose.sitBlend, pose.lieBlend);
   }
