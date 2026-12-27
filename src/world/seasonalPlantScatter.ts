@@ -1,4 +1,5 @@
 ﻿import * as THREE from 'three';
+import { cacheVegetationTransforms } from './vegetationTransforms';
 import { createGltfLoader } from './gltfLoader';
 import { spawnNaturePlant, type NaturePlantMount } from './seasonalPlantLoader';
 import type { PlantSeason } from './seasonalPlantManifest';
@@ -154,6 +155,7 @@ export class SeasonalPlantScatter {
         return;
       }
       if (!mount) continue;
+      cacheVegetationTransforms(mount.group, this.zoneId === 'kosan');
       mount.group.visible = this.visibleFilter?.(slot.x, slot.z) ?? true;
       this.group.add(mount.group);
       this.mounts.push(mount);
