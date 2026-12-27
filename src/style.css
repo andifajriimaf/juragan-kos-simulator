@@ -1393,10 +1393,11 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
 }
 .intro-stage-studio {
   gap: 0;
+  --portrait-size: min(54vmin, 344px, var(--babyze-limit, 344px));
 }
 .intro-babyze-media {
   position: relative;
-  width: min(56vmin, 390px);
+  width: var(--portrait-size);
   aspect-ratio: 1;
   overflow: hidden;
   border-radius: 50%;
@@ -1408,6 +1409,7 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
   display: block;
   width: 114%;
   margin: -5% 0 0 -7%;
+  filter: url(#babyze-edge);
   height: auto;
 }
 .intro-studio-brand {
@@ -1415,11 +1417,11 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-top: max(-7vmin, -49px);
-  gap: min(2vmin, 14px);
+  margin-top: calc(var(--portrait-size) * -.125);
+  gap: calc(var(--portrait-size) * .036);
 }
 .intro-studio-title {
-  font: 700 min(13vmin, 92px)/1 Fredoka, ui-rounded, sans-serif;
+  font: 700 calc(var(--portrait-size) * .235)/1 Fredoka, ui-rounded, sans-serif;
   color: #fff3ce;
   -webkit-text-stroke: .105em #632f1d;
   paint-order: stroke fill;
