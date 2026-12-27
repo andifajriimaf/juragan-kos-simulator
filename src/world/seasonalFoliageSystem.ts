@@ -1,3 +1,4 @@
+import { selectCozyLeaves } from './cozyTrees.ts';
 import * as THREE from 'three';
 import {
   getSeasonForDay,
@@ -14,6 +15,7 @@ export interface TreeMountRef {
 
 interface CachedFoliageEntry {
   readonly mesh: THREE.Mesh;
+  readonly material: THREE.MeshStandardMaterial;
   readonly baseX: number;
   readonly baseZ: number;
   readonly phase: number;
@@ -49,6 +51,7 @@ export class SeasonalFoliageSystem {
         if (name.includes('bark') || name.includes('trunk') || name.includes('pot') || name.includes('soil') || name.includes('rock') || name.includes('stone') || name.includes('path') || name.includes('mushroom') || name.includes('pebble')) return;
         this.foliageEntries.push({
           mesh: obj,
+          material: mat,
           baseX: obj.position.x,
           baseZ: obj.position.z,
           phase: i * 1.37 + meshIdx * 0.85,
@@ -105,6 +108,7 @@ export class SeasonalFoliageSystem {
         const mesh = this.foliageEntries[i].mesh;
         const mat = mesh.material;
         if (mat instanceof THREE.MeshStandardMaterial) {
+          if (selectCozyLeaves(mat, meta.id, isRain)) continue;
           const matName = (mat.name || '').toLowerCase();
           if (matName.includes('snow_cap')) {
             // Year-round pine trees: show snow cap layer ONLY in winter/snow
@@ -144,6 +148,7 @@ export class SeasonalFoliageSystem {
     const gustShift = isRain ? 0.025 : 0;
     for (let i = 0; i < this.foliageEntries.length; i++) {
       const entry = this.foliageEntries[i];
+      if (!entry.mesh.visible || !entry.material.visible) continue;
       const wave = Math.sin(elapsed * freq + entry.phase);
       const wave2 = Math.cos(elapsed * (freq * 0.77) + entry.phase * 0.8);
       entry.mesh.rotation.z = wave * amp;

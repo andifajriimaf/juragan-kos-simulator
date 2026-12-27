@@ -1,11 +1,5 @@
-﻿// Model pohon nature-pack (Quaternius) yang sama persis untuk pohon kos, Pasar RT 04,
-// & Kebun/Danau: pohon biasa CommonTree_1/2/3 dan cemara Pine_2.
-// Template dinormalisasi seperti di kosan (pangkal batang di tanah, tengah XZ) & dimuat
-// SEKALI untuk semua zona. Tekstur PNG 2048px-nya dianggarkan lewat
-// `applyGltfTextureBudget` lalu dibagi bersama semua klon (satu Texture per file gambar)
-// supaya VRAM HP tidak bengkak; setiap penanaman tetap mengkloning material agar warna
-// musim tiap zona tidak saling menimpa.
-
+// Kit Cozy V3 bersama untuk kos, jalan, pasar dan kebun/danau. Model lama hanya cadangan.
+import { COZY_TREE_URL, splitCozyTrees } from './cozyTrees';
 import * as THREE from 'three';
 import { addPropContactShadow } from './buildingContactShadows';
 import { createGltfLoader } from './gltfLoader';
@@ -87,6 +81,12 @@ let sharedTemplatesPromise: Promise<KosTreeTemplates> | null = null;
 async function loadAllKosTreeTemplates(
   loader: ReturnType<typeof createGltfLoader>
 ): Promise<KosTreeTemplates> {
+  try {
+    const gltf = await loader.loadAsync(COZY_TREE_URL);
+    return splitCozyTrees(gltf.scene);
+  } catch (err) {
+    console.warn('Pohon Cozy tidak tersedia, memakai nature-pack.', err);
+  }
   const common: THREE.Group[] = [];
   for (let i = 0; i < COMMON_TREE_MODEL_URLS.length; i++) {
     const template = await loadTemplateOrNull(loader, COMMON_TREE_MODEL_URLS[i], true);

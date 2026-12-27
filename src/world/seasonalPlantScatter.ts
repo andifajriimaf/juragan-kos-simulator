@@ -139,6 +139,7 @@ export class SeasonalPlantScatter {
       try {
         mount = await spawnNaturePlant(id, loader, {
           scale: slot.scale,
+          winter: season === 'winter',
           position: { x: slot.x, y: 0, z: slot.z },
           rotationY: slot.rot,
           castShadow: true,

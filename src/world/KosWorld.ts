@@ -241,7 +241,6 @@ import {
   makeAsphaltTexture,
   makeGrassTexture,
   makeWarmFloorTexture,
-  makeWoodTexture,
 } from './stylized';
 import { detailNormalScale, disposeDetailTextures, getDetailMetalnessTexture, getDetailNormalTexture, getDetailRoughnessTexture, getDetailTexture, pickDetailKind } from './detailTextures';
 import { addContactShadowDecal, addPropContactShadow, disposeContactShadowResources } from './buildingContactShadows';
@@ -1901,71 +1900,6 @@ export class KosWorld {
       floor: 1,
     });
 
-    const barkMat = this.mat(0xffffff, 0.92, makeWoodTexture('#5e3d24', '#3b2414'));
-    // Flared lower trunk + textured main trunk
-    const rootBase = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.24 * scale, 0.4 * scale, 0.55 * scale, 10),
-      barkMat
-    );
-    rootBase.position.y = 0.27 * scale;
-    rootBase.castShadow = true;
-    rootBase.receiveShadow = true;
-    g.add(rootBase);
-
-    const trunk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.16 * scale, 0.25 * scale, 2.05 * scale, 12),
-      barkMat
-    );
-    trunk.position.y = 1.25 * scale;
-    trunk.castShadow = true;
-    trunk.receiveShadow = true;
-    g.add(trunk);
-
-    // 4 visible woody branches spreading into the canopy
-    const branches: [number, number, number, number, number][] = [
-      [0.32, 2.05, 0.16, 0.35, -0.58],
-      [-0.34, 2.1, 0.2, 0.42, 0.56],
-      [0.08, 2.15, -0.34, -0.58, -0.18],
-      [-0.18, 2.25, -0.2, -0.38, 0.45],
-    ];
-    for (const [bx, by, bz, rx, rz] of branches) {
-      const br = new THREE.Mesh(new THREE.CylinderGeometry(0.055 * scale, 0.1 * scale, 1.05 * scale, 8), barkMat);
-      br.position.set(bx * scale, by * scale, bz * scale);
-      br.rotation.set(rx, 0, rz);
-      br.castShadow = true;
-      g.add(br);
-    }
-
-    // Layered tropical foliage canopy (irregular sculpted clusters, shaded bottom -> sunlit crown)
-    const leafMats = [
-      this.mat(0x245c2c, 0.88), // deep underside shade
-      this.mat(0x2f7537, 0.84), // rich tropical green
-      this.mat(0x418d3e, 0.82), // mid sunlit green
-      this.mat(0x57a446, 0.8),  // warm sunlit crown highlights
-    ];
-    const clusters: [number, number, number, number, number, number, number][] = [
-      [0, 2.9, 0, 1.15, 0.72, 1.12, 1],
-      [-0.78, 2.48, 0.38, 0.86, 0.62, 0.82, 0],
-      [0.82, 2.52, 0.32, 0.84, 0.64, 0.8, 0],
-      [0.14, 2.5, -0.78, 0.88, 0.62, 0.84, 0],
-      [-0.65, 2.58, -0.52, 0.78, 0.58, 0.76, 1],
-      [0.68, 2.68, -0.45, 0.76, 0.58, 0.74, 1],
-      [-0.42, 3.12, 0.44, 0.72, 0.54, 0.7, 2],
-      [0.48, 3.16, 0.34, 0.7, 0.52, 0.68, 2],
-      [0.05, 3.22, -0.46, 0.74, 0.54, 0.72, 2],
-      [-0.18, 3.52, 0.14, 0.64, 0.48, 0.62, 3],
-      [0.24, 3.48, -0.1, 0.58, 0.44, 0.56, 3],
-    ];
-    const leafGeo = new THREE.DodecahedronGeometry(1, 1);
-    for (const [px, py, pz, sx, sy, sz, mi] of clusters) {
-      const puff = new THREE.Mesh(leafGeo, leafMats[mi]);
-      puff.position.set(px * scale, py * scale, pz * scale);
-      puff.scale.set(sx * scale, sy * scale, sz * scale);
-      puff.rotation.set(px * 0.7, py * 1.1, pz * 0.6);
-      puff.castShadow = true;
-      puff.receiveShadow = true;
-      g.add(puff);
-    }
     this.scene.add(g);
   }
 

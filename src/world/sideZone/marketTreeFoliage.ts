@@ -1,6 +1,5 @@
-// Dedaunan & tutup salju pohon Pasar RT 04 (pohon tepi jalan, sela ruko, & pohon balik gapura gang).
-// Modelnya nature-pack yang sama dengan pohon kos, jadi tint musim & lapisan salju memakai
-// aturan yang sama persis dengan pohon kos (resolveMarketTreeSeason).
+// Dedaunan pasar memakai palet Cozy V3 atau tint klasik pada model cadangan.
+import { selectCozyLeaves } from '../cozyTrees';
 
 import * as THREE from 'three';
 import { resolveMarketTreeSeason } from '../../game/sideZone/marketTreeSeason';
@@ -17,6 +16,7 @@ export function applyMarketTreeSeason(
   const look = resolveMarketTreeSeason(day, weather);
   for (let i = 0; i < leafMats.length; i++) {
     const mat = leafMats[i];
+    if (selectCozyLeaves(mat, look.seasonId, weather === 'rain')) continue;
     mat.color.setHex(look.leafColorHex);
     mat.emissive.setHex(look.leafEmissiveHex);
     mat.emissiveIntensity = look.leafEmissiveIntensity;
