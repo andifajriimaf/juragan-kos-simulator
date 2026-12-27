@@ -84,6 +84,7 @@ const COZY_WARGA_BATCH_6 = new Set([
 ]);
 
 function characterAssetUrl(url: string): string {
+  if (url === './models/smooth/tamu-malam.glb') return `${url}?v=cozy-pengunjung-7`;
   if (COZY_WARGA_BATCH_6.has(url)) return `${url}?v=cozy-warga-6`;
   if (COZY_WARGA_BATCH_5.has(url)) return `${url}?v=cozy-warga-5`;
   if (COZY_TENANT_BATCH_4.has(url)) return `${url}?v=cozy-tenants-4`;
