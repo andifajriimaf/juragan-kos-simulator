@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { AnimatedFbxCharacter, CarryStyle, CharacterGesture, FishingPose, RiggedGlbBundle } from './types';
-import { computeSkinnedBox3 } from './modelUtils';
-import { polishWalkClipVerticalBob } from './walkBobPolish';
+import { getRigTemplate } from './rigTemplate';
 import { createPalmUmbrellaMesh } from '../handPropMeshes';
 import {
   FISHING_CAST_DURATION_SEC,
@@ -67,7 +66,7 @@ function prepareRiggedClone(bundle: RiggedGlbBundle, targetHeight: number) {
   hitMesh.receiveShadow = false;
   root.add(hitMesh);
 
-  const box = computeSkinnedBox3(cloned);
+  const { box } = getRigTemplate(bundle, cloned);
   const size = new THREE.Vector3();
   const center = new THREE.Vector3();
   box.getSize(size);
@@ -161,26 +160,7 @@ function createAimBoneToward(root: THREE.Group) {
 function setupRigAnimations(cloned: THREE.Group, bundle: RiggedGlbBundle, bones: ReturnType<typeof findRigBones>, root: THREE.Group, baseClonedY: number) {
   const { bThighL, bThighR, bShinL, bShinR, bArmL, bArmR, bForeL, bForeR, footLBone, footRBone } = bones;
   const mixer = new THREE.AnimationMixer(cloned);
-  // Keep only tracks whose target bone exists on this skeleton: unmatched tracks spam
-  // "No target node found" and leave parts of the body unanimated.
-  const boneNames = new Set<string>();
-  cloned.traverse((o) => boneNames.add(o.name));
-  const clips = bundle.clips.map((clip) => {
-    const copy = clip.clone();
-    copy.tracks = copy.tracks.filter((t) => {
-      const dot = t.name.lastIndexOf('.');
-      const node = dot > 0 ? t.name.slice(0, dot) : t.name;
-      return boneNames.has(node);
-    });
-    return copy;
-  });
-  const explicitIdle = clips.find((c) => /^idle/i.test(c.name)) ?? null;
-  const clipWalk = clips.find((c) => /walk/i.test(c.name)) ?? null;
-  // Perbaiki track ayunan vertikal yang zig-zag (mis. pemilik-pria.glb Cozy V4) agar langkah tidak gemetar.
-  if (clipWalk) polishWalkClipVerticalBob(clipWalk);
-  // Legacy gate: rigs that ship a baked wave/talk clip never used the crude arm-raise fallback.
-  const hasSpecialClip = clips.some((c) => /wave|lookphone|lookaround|talk|greet/i.test(c.name));
-
+  const { explicitIdle, clipWalk, hasSpecialClip } = getRigTemplate(bundle, cloned);
   const actIdle = explicitIdle ? mixer.clipAction(explicitIdle) : null;
   const actWalk = clipWalk ? mixer.clipAction(clipWalk) : null;
 
@@ -510,13 +490,10 @@ export function createRiggedGlbNpc(
         hasLastPos = false;
       }
       // Undo any previous additive head yaw/pitch before mixer/rest evaluation so heads NEVER accumulate!
-      if (bHead && prevAppliedHeadYaw !== 0) {
-        bHead.rotation.y -= prevAppliedHeadYaw;
-        prevAppliedHeadYaw = 0;
-      }
-      if (bHead && prevAppliedHeadPitch !== 0) {
-        bHead.rotation.x -= prevAppliedHeadPitch;
-        prevAppliedHeadPitch = 0;
+      if (bHead && (prevAppliedHeadYaw !== 0 || prevAppliedHeadPitch !== 0)) {
+        const r = bHead.rotation;
+        r.set(r.x - prevAppliedHeadPitch, r.y - prevAppliedHeadYaw, r.z, r.order);
+        prevAppliedHeadYaw = prevAppliedHeadPitch = 0;
       }
       if (bSpine && prevAppliedSpineBend !== 0) {
         bSpine.rotation.x -= prevAppliedSpineBend;
@@ -920,14 +897,12 @@ export function createRiggedGlbNpc(
           }
         }
         headYawCur += (desiredYaw - headYawCur) * Math.min(1, safeDt * 7);
-        if (Math.abs(headYawCur) > 0.005) {
-          bHead.rotation.y += headYawCur;
-          prevAppliedHeadYaw = headYawCur;
-        }
         headPitchCur += (desiredHeadPitch - headPitchCur) * Math.min(1, safeDt * 10);
-        if (Math.abs(headPitchCur) > 0.005) {
-          bHead.rotation.x += headPitchCur;
-          prevAppliedHeadPitch = headPitchCur;
+        prevAppliedHeadYaw = Math.abs(headYawCur) > 0.005 ? headYawCur : 0;
+        prevAppliedHeadPitch = Math.abs(headPitchCur) > 0.005 ? headPitchCur : 0;
+        if (prevAppliedHeadYaw !== 0 || prevAppliedHeadPitch !== 0) {
+          const r = bHead.rotation;
+          r.set(r.x + prevAppliedHeadPitch, r.y + prevAppliedHeadYaw, r.z, r.order);
         }
       }
       if (handPhoneGroup) {
