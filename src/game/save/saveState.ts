@@ -9,6 +9,7 @@ import { normalizeTenantImmersionMemory } from '../tenant/tenantImmersionMemory.
 import { applyVersionedSaveMigrations, CURRENT_SAVE_VERSION, detectSaveVersion } from './saveMigration.ts';
 import { isPlausibleGameState, unwrapStateJson } from './saveManager.ts';
 import { normalizeIntroNarrative } from '../../story/introNarrative.ts';
+import { readOwnerFurniture, filterOwnedLayout } from '../core/ownerFurniture.ts';
 import { readLayout } from '../core/ownerDecor.ts';
 import { normalizeOwnerHouse } from '../core/ownerHouseProgress.ts';
 import { ONBOARDING_GUIDE_KEYS } from '../core/onboardingGuide.ts';
@@ -164,6 +165,7 @@ export function createInitialState(difficulty: DifficultyId = 'normal'): GameSta
     saveVersion: CURRENT_SAVE_VERSION,
     kosName: 'Kos Berkah',
     ownerHouse: normalizeOwnerHouse(undefined),
+    ownerFurniture: readOwnerFurniture(undefined),
     player: { ...DEFAULT_PLAYER_APPEARANCE },
     money: preset.startingMoney,
     galonStock: 3,
@@ -416,7 +418,8 @@ export function migrateSave(raw: string): GameState | null {
     normalizeTenantImmersionMemory(parsed);
     normalizeIntroNarrative(parsed);
     parsed.ownerHouse = normalizeOwnerHouse(parsed.ownerHouse);
-    parsed.ownerDecor = readLayout(parsed.ownerDecor);
+    parsed.ownerFurniture = readOwnerFurniture(parsed.ownerFurniture);
+    parsed.ownerDecor = filterOwnedLayout(readLayout(parsed.ownerDecor), parsed.ownerFurniture);
     return applyVersionedSaveMigrations(parsed, fromVersion);
   } catch {
     return null;

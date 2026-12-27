@@ -112,6 +112,33 @@ export class OwnerRoomScene {
 
     this.buildShell(photoMat, clockFaceMat, calendarMat, doorMatTopMat);
     this.buildFurniture(photoMat, ledgerMat, rugTopMat);
+    this.layout.factory = sku => {
+      const m = this.materials;
+      const model = sku === 'rug' || sku === 'plant' || sku === 'chair' || sku === 'wardrobe' ? this.assets?.create(sku) : undefined;
+      if (model) {
+        if (sku === 'rug') model.scale.set(.84, .72, .648);
+        if (sku === 'plant') model.scale.set(.72, .91, .72);
+        if (sku === 'chair') model.scale.set(1, .93, .93);
+        if (sku === 'wardrobe') { model.rotation.y = -Math.PI / 2; model.scale.z = .84; }
+        const root = new THREE.Group().add(model);
+        root.userData.ownMaterials = true;
+        return root;
+      }
+      switch (sku) {
+        case 'rug': {
+          const rug = buildOwnerRug(m, rugTopMat);
+          rug.scale.set(.6, 1, .6);
+          return new THREE.Group().add(rug);
+        }
+        case 'plant': return buildOwnerPlant(m);
+        case 'chair': return buildOwnerChair(m, 1);
+        case 'wardrobe': return buildOwnerWardrobe(m, 1);
+        case 'nightstand': return buildOwnerBedsideTable(m, 1);
+        case 'fan': return buildOwnerFan(m);
+        case 'hamper': return buildOwnerHamper(m);
+        case 'bin': return buildOwnerWasteBin(m);
+      }
+    };
     if (progress.house > 1) {
       const annex = new THREE.Group();
       annex.name = 'ownerHouseAnnex';

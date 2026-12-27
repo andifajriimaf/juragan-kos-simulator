@@ -37,3 +37,14 @@ body.decor-open > :not(#game-container):not(.decor-ui) { visibility: hidden !imp
   .decor-ui select { max-width: 26vw; }
   .decor-ui button { padding-inline: 6px; }
 }
+.decor-ui > .decor-inventory {
+  position: absolute; top: calc(90px + env(safe-area-inset-top));
+  left: max(7px,env(safe-area-inset-left)); max-width: calc(100% - 14px);
+  background: #fff6e0; border: 1px solid #dec49d; padding: 4px;
+  border-radius: 14px; box-shadow: 0 3px 7px #502d172b;
+}
+.decor-inventory select { max-width: 33vw; }
+@media (max-height: 400px) {
+  .decor-ui > .decor-inventory { top: calc(54px + env(safe-area-inset-top)); }
+  .decor-ui [role=status]:not(.decor-error) { top: auto; bottom: calc(65px + env(safe-area-inset-bottom)); }
+}

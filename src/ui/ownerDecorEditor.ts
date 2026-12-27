@@ -1,7 +1,8 @@
 import { decorCamera } from './decorCamera';
 import * as THREE from 'three';
-import { accessError, furnitureNames, halfDepth, halfWidth, placementError, type Layout } from '../game/core/ownerDecor.ts';
+import { accessError, furnitureLabel, halfDepth, halfWidth, placementError, type Layout, type PieceId } from '../game/core/ownerDecor.ts';
 import { OWNER_ROOM_ANNEX_WIDTH, OWNER_ROOM_HALF_DEPTH, OWNER_ROOM_HALF_WIDTH } from '../game/core/ownerRoom.ts';
+import { isOwnedId, OWNER_FURNITURE_CATALOG } from '../game/core/ownerFurniture.ts';
 import type { Furniture } from '../world/ownerLayout';
 import type { OwnerRoomScene } from '../world/ownerRoomScene';
 import { toStagePoint } from './interactions/touchPick';
@@ -14,16 +15,16 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
   const ui = document.createElement('div');
   ui.className = 'decor-ui';
   ui.setAttribute('role', 'dialog');
-  ui.setAttribute('aria-label', 'Dekor Kamar');
+  ui.setAttribute('aria-label', 'Dekor Rumah');
   const status = document.createElement('div');
   status.setAttribute('role', 'status');
   const toolbar = document.createElement('div');
   const top = document.createElement('div');
   const title = document.createElement('strong');
-  title.textContent = '⌂ Dekor Kamar';
+  title.textContent = '⌂ Dekor Rumah';
   const select = document.createElement('select');
   select.setAttribute('aria-label', 'Pilih perabot');
-  for (const p of layout.items) select.add(new Option(furnitureNames[p.id], p.id));
+
   const button = (label: string) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -34,6 +35,12 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
   const rotate = button('↻ Putar 90°'), move = button('✥ Geser');
   save.className = 'decor-save';
   move.className = 'decor-move';
+  const storage = document.createElement('select');
+  storage.setAttribute('aria-label', 'Barang dalam gudang');
+  const install = button('Pasang'), store = button('Ke gudang');
+  const inventoryBar = document.createElement('div');
+  inventoryBar.className = 'decor-inventory';
+  inventoryBar.append(storage, install, store);
   const undo = button('↶'), redo = button('↷');
   const leftView = button('◀'), rightView = button('▶');
   undo.ariaLabel = 'Urungkan';
@@ -42,7 +49,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
   rightView.ariaLabel = 'Kamera kanan';
   top.append(title, undo, redo, reset, cancel, save);
   toolbar.append(leftView, rightView, select, move, rotate);
-  ui.append(top, status, toolbar);
+  ui.append(top, inventoryBar, status, toolbar);
   document.body.append(ui);
   document.body.classList.add('decor-open');
 
@@ -82,19 +89,34 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
   const pointer = new THREE.Vector2();
   const point = new THREE.Vector3();
   const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  const roots = layout.items.map(p => p.root);
+  const roots: THREE.Object3D[] = [];
   const owners = new Map<THREE.Object3D, Furniture>();
-  for (const p of layout.items) p.root.traverse(obj => owners.set(obj, p));
+  function refreshItems() {
+    roots.length = 0;
+    owners.clear();
+    select.replaceChildren();
+    for (const p of layout.items) {
+      roots.push(p.root);
+      p.root.traverse(obj => owners.set(obj, p));
+      select.add(new Option(furnitureLabel(p) + (isOwnedId(p.id) ? ' #' + p.id.slice(6) : ''), p.id));
+    }
+    const previous = storage.value;
+    storage.replaceChildren(new Option('Gudang (' + layout.warehouse.length + ')', ''));
+    for (const p of layout.warehouse) storage.add(new Option(OWNER_FURNITURE_CATALOG[p.sku].name + ' #' + p.id.slice(6), p.id));
+    if (Array.from(storage.options).some(o => o.value === previous)) storage.value = previous;
+    install.disabled = !storage.value;
+  }
+  refreshItems();
   let selected = layout.get('bed');
   let dirty = true;
   let closed = false;
   let pointerId = -1, dx = 0, dz = 0;
   let placeNext = false;
 
-  type Step = { pose: Layout; item: Furniture };
+  type Step = { pose: Layout; item: PieceId };
   const past: Step[] = [], future: Step[] = [];
   function record(pose: Layout) {
-    past.push({ pose, item: selected });
+    past.push({ pose, item: selected.id });
     if (past.length > 40) past.shift();
     future.length = 0;
   }
@@ -102,9 +124,10 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     stopDrag();
     const step = from.pop();
     if (!step) return;
-    to.push({ pose: layout.snapshot(), item: step.item });
-    selected = step.item;
+    to.push({ pose: layout.snapshot(), item: selected.id });
     layout.restore(step.pose);
+    selected = layout.items.find(p => p.id === step.item) ?? layout.get('bed');
+    refreshItems();
     placeNext = false;
     refresh();
   }
@@ -134,7 +157,8 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     marker.scale.set(halfWidth(selected) * 2 + 0.09, halfDepth(selected) * 2 + 0.09, 1);
     selected.root.updateWorldMatrix(true, true);
     outline.setFromObject(selected.root);
-    save.disabled = !!error;
+    save.disabled = layout.items.some(p => !!placementError(p, layout.items, layout.house));
+    store.disabled = !isOwnedId(selected.id);
     select.value = selected.id;
     status.textContent = error || (placeNext ? 'Ketuk lantai untuk menaruh perabot' : 'Seret perabot atau pilih dari daftar');
     status.classList.toggle('decor-error', !!error);
@@ -203,7 +227,38 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
   ui.addEventListener('lostpointercapture', e => {
     if (e.pointerId === pointerId) stopDrag();
   }, { signal });
-  select.onchange = () => choose(layout.items[select.selectedIndex]);
+  select.onchange = () => choose(layout.get(select.value as PieceId));
+  storage.onchange = () => { install.disabled = !storage.value; };
+  install.onclick = () => {
+    stopDrag();
+    if (!isOwnedId(storage.value)) return;
+    if (layout.items.some(p => placementError(p, layout.items, layout.house))) {
+      status.textContent = 'Selesaikan posisi merah terlebih dahulu.';
+      return;
+    }
+    const previous = layout.snapshot();
+    const p = layout.install(storage.value);
+    if (!p) {
+      status.textContent = 'Belum ada ruang yang cukup. Geser perabot atau perluas rumah.';
+      status.classList.add('decor-error');
+      return;
+    }
+    record(previous);
+    selected = p;
+    placeNext = false;
+    refreshItems();
+    refresh();
+  };
+  store.onclick = () => {
+    stopDrag();
+    if (!isOwnedId(selected.id)) return;
+    record(layout.snapshot());
+    layout.store(selected.id);
+    selected = layout.get('bed');
+    placeNext = false;
+    refreshItems();
+    refresh();
+  };
   rotate.onclick = () => {
     stopDrag();
     record(layout.snapshot());
@@ -216,14 +271,16 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     stopDrag();
     record(layout.snapshot());
     layout.restore({});
+    selected = layout.get('bed');
+    refreshItems();
     refresh();
-    status.textContent = 'Posisi awal dipulihkan. Simpan untuk menerapkan.';
+    status.textContent = 'Posisi awal dipulihkan; barang belanja kembali ke gudang. Simpan untuk menerapkan.';
   };
   function close(commit: boolean) {
     if (closed) return;
     stopDrag();
     if (commit) {
-      const error = placementError(selected, layout.items, layout.house) || accessError(layout.items, layout.house);
+      const error = layout.items.map(p => placementError(p, layout.items, layout.house)).find(Boolean) || accessError(layout.items, layout.house);
       if (error) {
         status.textContent = error;
         status.classList.add('decor-error');

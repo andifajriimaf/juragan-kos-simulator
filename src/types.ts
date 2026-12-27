@@ -774,6 +774,7 @@ export interface GameState {
   kosName: string;
   /** Progres rumah pribadi (opsional untuk save lama). */
   ownerHouse?: import("./game/core/ownerHouseProgress.ts").OwnerHouseProgress;
+  ownerFurniture?: import("./game/core/ownerFurniture.ts").OwnerFurnitureInventory;
   ownerDecor?: import("./game/core/ownerDecor.ts").Layout;
   player: PlayerAppearance;
   money: number;

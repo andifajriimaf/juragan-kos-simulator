@@ -81,6 +81,35 @@ try {
   // The original decor footprint is narrow X and long Z; rotate the GLB inside the root.
   const size = new Box3().setFromObject(wardrobe.root).getSize(new Vector3());
   assert.ok(size.x <= .65 && size.z <= 1.23, 'wardrobe collider dimensions');
+  // Purchased pieces stay in storage until placed; unique IDs persist across room rebuilds.
+  const { buyOwnerFurniture } = await vite.ssrLoadModule('/src/game/core/ownerFurniture.ts');
+  const wallet = { money: 1_000_000, ownerDecor: room.layout.snapshot() };
+  assert.ok(buyOwnerFurniture(wallet, 'plant').ok);
+  assert.ok(buyOwnerFurniture(wallet, 'plant').ok);
+  assert.ok(buyOwnerFurniture(wallet, 'rug').ok);
+  room.layout.load(wallet.ownerDecor, wallet.ownerFurniture);
+  room.setEditing(true);
+  assert.equal(room.layout.warehouse.length, 3);
+  const beforeInstall = room.layout.snapshot();
+  const first = room.layout.install('owned-1');
+  assert.ok(first && first.collider && first.root.getObjectByName('cozy_plant'), 'purchased GLB installed');
+  const second = room.layout.install('owned-2');
+  assert.ok(second && second.root !== first.root, 'separate instances');
+  assert.equal(room.layout.warehouse.length, 1);
+  assert.equal(accessError(room.layout.items, 1), '');
+  const placed = room.layout.snapshot();
+  room.layout.store('owned-1');
+  assert.equal(room.layout.warehouse.length, 2);
+  assert.ok(!room.layout.colliders.includes(first.collider), 'stored collider removed');
+  room.layout.restore(placed);
+  assert.equal(room.layout.warehouse.length, 1);
+  room.layout.restore(beforeInstall);
+  assert.equal(room.layout.warehouse.length, 3, 'cancel restores warehouse');
+  const reloaded = new OwnerRoomScene(undefined, assets);
+  reloaded.layout.load(placed, wallet.ownerFurniture);
+  assert.equal(reloaded.layout.warehouse.length, 1);
+  assert.deepEqual(reloaded.layout.snapshot(), placed);
+  disposeObject3D(reloaded.group);
   disposeObject3D(room.group);
   for (let tier = 1; tier <= 4; tier++) {
     const progress = { house: tier, bed: tier, desk: tier, storage: tier, lounge: tier };
@@ -107,7 +136,7 @@ try {
   partial.dispose();
   assets.dispose();
   assert.ok(!assets.ready && !assets.has('bed'));
-  console.log('PASS: all 22 GLBs, 6 movable pieces, 4 interaction roots, collision, rotation, lamp, instancing, all tiers, partial load fallback and disposal');
+  console.log('PASS: all 22 GLBs, 6 movable pieces, 4 interaction roots, collision, rotation, lamp, instancing, all tiers, partial load fallback, purchased items, warehouse, restore, persistence and disposal');
 } finally {
   await vite.close();
   delete globalThis.document;
