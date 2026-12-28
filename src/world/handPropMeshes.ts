@@ -1,5 +1,6 @@
 import { batchRigidChildren } from './rigidBatches.ts';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 type MatFactory = (color: number, roughness?: number) => THREE.Material;
 
@@ -330,7 +331,7 @@ export function createDetailedKresekMesh(mat: MatFactory): THREE.Group {
     new THREE.Vector2(0.068, 0.232),
     new THREE.Vector2(0.026, 0.258),
   ];
-  const bodyGeo = new THREE.LatheGeometry(pts, 28);
+  const bodyGeo = new THREE.LatheGeometry(pts, 16);
   const pos = bodyGeo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
@@ -363,13 +364,13 @@ export function createDetailedKresekMesh(mat: MatFactory): THREE.Group {
   kg.add(band);
 
   // Pinched tied knot + pleated collar
-  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 10), knotMat);
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 5), knotMat);
   knot.scale.set(1.1, 0.65, 0.85);
   knot.position.y = 0.256;
   kg.add(knot);
 
   // Realistic thin flat-ribbon plastic handle loops (flattened TubeGeometry)
-  for (const side of [-1, 1]) {
+  const handles = [-1, 1].map(side => {
     const curve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(side * 0.012, 0.254, -0.016),
       new THREE.Vector3(side * 0.046, 0.298, -0.012),
@@ -377,12 +378,20 @@ export function createDetailedKresekMesh(mat: MatFactory): THREE.Group {
       new THREE.Vector3(side * 0.044, 0.296, 0.012),
       new THREE.Vector3(side * 0.012, 0.254, 0.016),
     ]);
-    const handleGeo = new THREE.TubeGeometry(curve, 18, 0.0075, 6, false);
+    const handleGeo = new THREE.TubeGeometry(curve, 10, 0.0075, 4, false);
     handleGeo.scale(1.0, 1.0, 0.55); // flat ribbon cross-section
-    const handle = new THREE.Mesh(handleGeo, bagMat);
-    kg.add(handle);
+    return handleGeo;
+  });
+  // The loops are disjoint. Keep the transparent body separate for depth sorting.
+  const loops = mergeGeometries(handles);
+  if (loops) {
+    kg.add(new THREE.Mesh(loops, bagMat));
+    for (const geo of handles) geo.dispose();
+  } else {
+    for (const geo of handles) kg.add(new THREE.Mesh(geo, bagMat));
   }
 
+  batchRigidChildren(kg);
   return kg;
 }
 
@@ -406,6 +415,7 @@ export function createDetailedParcelMesh(
   const tapeMat = new THREE.MeshStandardMaterial({
     color: 0x9a5a22,
     roughness: 0.16,
+    flatShading: true,
     metalness: 0.08,
     transparent: true,
     opacity: 0.86,
@@ -421,14 +431,19 @@ export function createDetailedParcelMesh(
   pg.add(seam);
 
   // Glossy BOPP packing tape strip across top and wrapping cleanly down sides
-  const tapeTop = new THREE.Mesh(new THREE.BoxGeometry(w + 0.004, 0.003, 0.054), tapeMat);
-  tapeTop.position.y = h / 2 + 0.002;
-  pg.add(tapeTop);
-  for (const sx of [-1, 1]) {
-    const tapeSide = new THREE.Mesh(new THREE.BoxGeometry(0.003, h * 0.36, 0.054), tapeMat);
-    tapeSide.position.set(sx * (w / 2 + 0.0015), h * 0.32, 0);
-    pg.add(tapeSide);
-  }
+  // Continuous strip around three faces. Front-facing winding on both ends
+  // avoids double-sided transparency and eliminates the hidden faces of three boxes.
+  const tape = new THREE.BufferGeometry();
+  const x = w / 2 + 0.003;
+  const top = h / 2 + 0.0035;
+  const bottom = h * 0.14;
+  tape.setAttribute('position', new THREE.Float32BufferAttribute([
+    -x, bottom, -0.027, -x, bottom, 0.027, -x, top, -0.027, -x, top, 0.027,
+    x, top, -0.027, x, top, 0.027, x, bottom, -0.027, x, bottom, 0.027,
+  ], 3));
+  tape.setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5, 4, 5, 6, 6, 5, 7]);
+  tape.computeVertexNormals();
+  pg.add(new THREE.Mesh(tape, tapeMat));
 
   // Printed shipping label with QR code, barcode & FRAGILE badge
   const labelMat = new THREE.MeshStandardMaterial({ map: getShippingLabelTexture(), roughness: 0.42 });
@@ -441,15 +456,19 @@ export function createDetailedParcelMesh(
   sideLabel.position.set(0, 0.005, d / 2 + 0.0025);
   pg.add(sideLabel);
 
+  batchRigidChildren(pg);
   return pg;
 }
 
 /** Standalone umbrella retains its original scene coordinates. */
 export function createDetailedUmbrellaMesh(canopyHex: number, _mat: MatFactory): THREE.Group {
-  return buildUmbrella(canopyHex).group;
+  const { group, crown } = buildUmbrella(canopyHex, true);
+  batchRigidChildren(crown);
+  batchRigidChildren(group);
+  return group;
 }
 
-function buildUmbrella(canopyHex: number, street = false) {
+function buildUmbrella(canopyHex: number, compact = false) {
   const g = new THREE.Group();
   const cx = 0.24;
   const cy = 1.56;
@@ -479,13 +498,13 @@ function buildUmbrella(canopyHex: number, street = false) {
   gripShaft.position.set(cx, cy - 0.445, cz);
   g.add(gripShaft);
 
-  const jHook = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.0155, street ? 6 : 10, street ? 12 : 18, Math.PI), woodHandleMat);
+  const jHook = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.0155, compact ? 6 : 10, compact ? 12 : 18, Math.PI), woodHandleMat);
   jHook.position.set(cx, cy - 0.50, cz - 0.042);
   jHook.rotation.y = Math.PI / 2;
   jHook.rotation.z = Math.PI;
   g.add(jHook);
 
-  const handleTip = new THREE.Mesh(new THREE.SphereGeometry(0.0155, street ? 6 : 10, street ? 5 : 8), woodHandleMat);
+  const handleTip = new THREE.Mesh(new THREE.SphereGeometry(0.0155, compact ? 6 : 10, compact ? 5 : 8), woodHandleMat);
   handleTip.position.set(cx, cy - 0.50, cz - 0.084);
   g.add(handleTip);
 
@@ -495,7 +514,7 @@ function buildUmbrella(canopyHex: number, street = false) {
   g.add(runner);
 
   // Smooth high-segment 8-panel scalloped nylon dome
-  const canopyGeo = new THREE.SphereGeometry(0.62, street ? 32 : 48, street ? 10 : 16, 0, Math.PI * 2, 0, Math.PI * 0.46);
+  const canopyGeo = new THREE.SphereGeometry(0.62, compact ? 32 : 48, compact ? 10 : 16, 0, Math.PI * 2, 0, Math.PI * 0.46);
   const pos = canopyGeo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
@@ -542,7 +561,7 @@ function buildUmbrella(canopyHex: number, street = false) {
     rib.rotation.z = Math.PI / 2 - 0.42;
     crown.add(rib);
 
-    const tipBead = new THREE.Mesh(new THREE.SphereGeometry(0.01, 6, street ? 4 : 6), poleMat);
+    const tipBead = new THREE.Mesh(new THREE.SphereGeometry(0.01, 6, compact ? 4 : 6), poleMat);
     tipBead.position.set(Math.cos(a) * 0.625, 0.068 - crownHeight, Math.sin(a) * 0.625);
     crown.add(tipBead);
   }
@@ -561,14 +580,14 @@ function buildUmbrella(canopyHex: number, street = false) {
 }
 
 /** Pivot at the actual wooden grip so tilting the pole never pulls it out of the hand. */
-export function createPalmUmbrellaMesh(canopyHex: number, batch: boolean | 'street' = false) {
+export function createPalmUmbrellaMesh(canopyHex: number, batch: boolean | 'street' | 'kos' = false) {
   const holder = new THREE.Group();
-  const { group, canopyMat, crown, gripShaft } = buildUmbrella(canopyHex, batch === 'street');
+  const { group, canopyMat, crown, gripShaft } = buildUmbrella(canopyHex, typeof batch === 'string');
   group.visible = true;
   group.position.copy(gripShaft.position).negate();
   if (batch) {
-    holder.name = batch === 'street' ? 'streetUmbrella' : 'marketUmbrella';
-    if (batch !== 'street') {
+    holder.name = batch === true ? 'marketUmbrella' : batch + 'Umbrella';
+    if (batch === true) {
       const dome = crown.children.find(part => part instanceof THREE.Mesh && part.material === canopyMat);
       if (dome) dome.name = 'marketUmbrellaDome';
     }
@@ -615,7 +634,7 @@ export function createDetailedBroomMesh(mat: MatFactory): THREE.Group {
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.0155, 0.085, 12), capMat);
   cap.position.set(0, 0.41, 0);
   broom.add(cap);
-  const eyelet = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.004, 6, 12), capMat);
+  const eyelet = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.004, 4, 8), capMat);
   eyelet.position.set(0, 0.462, 0);
   broom.add(eyelet);
 
@@ -641,13 +660,15 @@ export function createDetailedBroomMesh(mat: MatFactory): THREE.Group {
     bevelEnabled: true,
     bevelThickness: 0.008,
     bevelSize: 0.006,
-    bevelSegments: 2,
+    bevelSegments: 1,
+    curveSegments: 5,
   });
   const fan = new THREE.Mesh(fanGeo, bristleMat);
   fan.position.set(0, -0.74, -0.018);
   fan.castShadow = true;
   broom.add(fan);
 
+  batchRigidChildren(broom);
   return broom;
 }
 
@@ -674,12 +695,12 @@ export function createDetailedWateringCanMesh(mat: MatFactory): THREE.Group {
     new THREE.Vector2(0.112, 0.095),
     new THREE.Vector2(0.104, 0.115),
   ];
-  const body = new THREE.Mesh(new THREE.LatheGeometry(bodyPts, 24), greenMat);
+  const body = new THREE.Mesh(new THREE.LatheGeometry(bodyPts, 16), greenMat);
   body.castShadow = true;
   watering.add(body);
 
   // Top rolled rim + half splash shield
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.104, 0.011, 10, 24), darkGreenMat);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.104, 0.011, 5, 16), darkGreenMat);
   rim.rotation.x = Math.PI / 2;
   rim.position.y = 0.115;
   watering.add(rim);
@@ -700,26 +721,27 @@ export function createDetailedWateringCanMesh(mat: MatFactory): THREE.Group {
     new THREE.Vector3(0, 0.20, 0.015),
     new THREE.Vector3(0, 0.115, 0.088),
   ]);
-  const handle = new THREE.Mesh(new THREE.TubeGeometry(handleCurve, 22, 0.0125, 10, false), darkGreenMat);
+  const handle = new THREE.Mesh(new THREE.TubeGeometry(handleCurve, 12, 0.0125, 6, false), darkGreenMat);
   watering.add(handle);
 
   // Tapered spout with neck collar
-  const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.038, 0.28, 14), greenMat);
+  const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.038, 0.28, 8), greenMat);
   spout.position.set(0, 0.045, 0.17);
   spout.rotation.x = 1.02;
   watering.add(spout);
 
   // Flared watering rose head with realistic perforated face
-  const roseCone = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.018, 0.048, 18), roseBodyMat);
+  const roseCone = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.018, 0.048, 12), roseBodyMat);
   roseCone.position.set(0, 0.122, 0.295);
   roseCone.rotation.x = 1.02;
   watering.add(roseCone);
 
-  const roseFace = new THREE.Mesh(new THREE.CircleGeometry(0.051, 18), roseFaceMat);
+  const roseFace = new THREE.Mesh(new THREE.CircleGeometry(0.051, 12), roseFaceMat);
   roseFace.position.set(0, 0.136, 0.318);
   roseFace.rotation.x = 1.02 - Math.PI / 2;
   watering.add(roseFace);
 
+  batchRigidChildren(watering);
   return watering;
 }
 
@@ -756,12 +778,12 @@ export function createDetailedCoffeeMugMesh(_mat: MatFactory): THREE.Group {
     new THREE.Vector2(0.045, 0.038),
     new THREE.Vector2(0.0, 0.038),
   ];
-  const mug = new THREE.Mesh(new THREE.LatheGeometry(mugPts, 28), ceramicMat);
+  const mug = new THREE.Mesh(new THREE.LatheGeometry(mugPts, 16), ceramicMat);
   mug.castShadow = true;
   coffee.add(mug);
 
   // Subtle warm terracotta glaze band around belly
-  const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.0525, 0.022, 28, 1, true), glazeStripeMat);
+  const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.0525, 0.022, 16, 1, true), glazeStripeMat);
   stripe.position.y = 0.015;
   coffee.add(stripe);
 
@@ -773,14 +795,16 @@ export function createDetailedCoffeeMugMesh(_mat: MatFactory): THREE.Group {
     new THREE.Vector3(0.072, -0.038, 0),
     new THREE.Vector3(0.046, -0.036, 0),
   ]);
-  const handle = new THREE.Mesh(new THREE.TubeGeometry(handleCurve, 18, 0.0078, 10, false), ceramicMat);
+  const handle = new THREE.Mesh(new THREE.TubeGeometry(handleCurve, 10, 0.0078, 5, false), ceramicMat);
+  handle.castShadow = true;
   coffee.add(handle);
 
   // Glossy coffee surface recessed naturally inside the ceramic rim
-  const brew = new THREE.Mesh(new THREE.CircleGeometry(0.0465, 24), brewMat);
+  const brew = new THREE.Mesh(new THREE.CircleGeometry(0.0465, 16), brewMat);
   brew.rotation.x = -Math.PI / 2;
   brew.position.y = 0.046;
   coffee.add(brew);
 
+  batchRigidChildren(coffee);
   return coffee;
 }

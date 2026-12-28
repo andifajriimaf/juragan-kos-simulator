@@ -8,7 +8,6 @@ import type { GameState } from '../types';
 import { quaterniusChars, type AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
 import { removeAndDispose } from './disposeObject';
 import { buildOjolScooterMesh } from './ojolScooterMesh';
-import { addPropContactShadow } from './buildingContactShadows';
 import { createDetailedParcelMesh } from './handPropMeshes';
 import { makeBadgeSprite, tagInteractable } from './kosUtils';
 import {
@@ -70,8 +69,6 @@ export function syncOjolCourierActor(host: OjolCourierSyncHost, state: GameState
         const faceYaw = Math.PI / 2;
         scooter.group.position.set(startX, 0.02, rideZ);
         scooter.group.rotation.y = faceYaw;
-        // Bayangan kontak lembut di bawah motor ojol (ikut bergerak bersama motornya).
-        addPropContactShadow(scooter.group, 0, 0, 1.0);
         host.scene.add(scooter.group);
 
         // Driver sits on the scooter while riding in (package is still inside the rear bag!)
