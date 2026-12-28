@@ -20,17 +20,23 @@ async function prepare(fixedClock, preset, fpsCap) {
     if (!(vertices > 0)) throw Error('GLB kosong: ' + name);
   }
   game.state.testMode = true;
+  game.isMobileDevice = true;
+  game.batterySaver = false;
+  game.fpsCap = fpsCap;
+  // The title is now lazy: build the renderer/world through the same staged
+  // loader the real Start/Test Mode button uses, before filling test rooms.
+  game.applyGraphicsPreset(preset, false, false);
+  const title = game.titleScreenBindingsHost();
+  if (!await title.prepareWorld()) throw Error('First Kos world boot failed');
   game.checkStoryMilestones = () => {}; // Jangan jeda sampel untuk dialog pembukaan blok.
+  game.maybeShowRetentionWelcomeModal = () => false;
+  game.startHudOnboardingTour = () => {};
   game.unlockAllForTesting('all-full');
-  document.querySelector('#start-overlay').classList.add('hidden');
-  game.started = true;
+  title.setHasExistingSave(true);
   if (fixedClock) game.timeSpeed = 0; // Isolasi alokasi perpindahan zona dari perubahan jam dan jadwal NPC.
   // Tutup modal pencapaian yang menjeda render di HP saat semua kamar penuh.
   window.dismissMilestones = setInterval(() => { if (game.modalOpen) game.closeModal(); }, 250);
-  game.isMobileDevice = true;
   // Benchmark eksplisit memakai kualitas pilihan penguji, bukan mengubahnya diam-diam.
-  game.batterySaver = false;
-  game.fpsCap = fpsCap;
   game.applyGraphicsPreset(preset, false, false);
   window.framesDrawn = 0;
   window.__fpsProbe = null;
@@ -52,6 +58,7 @@ async function prepare(fixedClock, preset, fpsCap) {
       if (dt > 0 && probe.deltas.length < 4000) probe.deltas.push(dt);
     }
   };
+  title.enterGame();
   return game.state.rooms.filter(room => room.tenant).length;
 }
 
@@ -187,6 +194,7 @@ export async function benchmark(cdp, androidPort, device) {
     assert.equal(result, 12);
     report.occupiedRooms = result;
     console.log('12 penghuni + 2 GLB OK');
+    await cdp.waitFor('qaGame.started && qaGame.renderFrameToken && framesDrawn > 1', 'first Kos map ready', 180000);
     const quality = await cdp.eval('({preset: qaGame.graphicsPreset, pixelRatio: qaGame.renderer.getPixelRatio(), shadows: qaGame.renderer.shadowMap.enabled})');
     assert.equal(quality.preset, preset);
     console.log({ quality });
