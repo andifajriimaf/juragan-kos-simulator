@@ -21,6 +21,10 @@ export const SAVE_BACKUP_KEYS = [
 export function rotateBackup(storage: SaveStorage) {
   const current = storage.getItem(SAVE_KEY);
   if (!current) return;
+  rotateCurrentBackup(storage, current);
+}
+
+function rotateCurrentBackup(storage: SaveStorage, current: string): void {
   for (let i = SAVE_BACKUP_KEYS.length - 1; i > 0; i--) {
     const prev = storage.getItem(SAVE_BACKUP_KEYS[i - 1]);
     if (prev) storage.setItem(SAVE_BACKUP_KEYS[i], prev);
@@ -35,9 +39,12 @@ export function backupCurrentSave(storage: SaveStorage = getDefaultSaveStorage()
   try {
     const now = Date.now();
     if (now - lastBackupAt < 60_000) return;
-    if (!storage.getItem(SAVE_KEY)) return;
+    const current = storage.getItem(SAVE_KEY);
+    if (!current) return;
     lastBackupAt = now;
-    rotateBackup(storage);
+    // The existing save can be hundreds of KB. Read it once rather than
+    // fetching the full synchronous localStorage value twice in this frame.
+    rotateCurrentBackup(storage, current);
   } catch {
     /* storage full or unavailable: saving the main copy still has priority */
   }

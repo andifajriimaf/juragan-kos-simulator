@@ -52,6 +52,24 @@ export interface ColliderFillHost {
 // Penambah collider dinamis memakai scratch modul supaya pemanggilan tiap frame bebas closure/objek baru.
 const dynamicFillScratch = { poolIdx: 0 };
 
+const staticPrefixes = new WeakMap<AABB[], { source: readonly AABB[]; count: number }>();
+
+/** The caller owns this scratch array exclusively. Kos static bounds are append-only;
+ * preserve their prefix and truncate only the previous frame's dynamic objects. */
+export function retainStaticColliderPrefix(source: readonly AABB[], out: AABB[]): void {
+  const previous = staticPrefixes.get(out);
+  const count = source.length;
+  if (!previous || previous.source !== source || previous.count !== count || out.length < count ||
+      (count > 0 && (out[0] !== source[0] || out[count - 1] !== source[count - 1]))) {
+    out.length = 0;
+    for (let i = 0; i < count; i++) out.push(source[i]);
+    staticPrefixes.set(out, { source, count });
+    bindStaticColliderPrefix(source, out);
+  } else {
+    out.length = count;
+  }
+}
+
 function allocBox(
   host: ColliderFillHost,
   out: AABB[],
@@ -108,12 +126,7 @@ function pushObjCharBox(
 }
 
 export function fillAllCollidersFrom(host: ColliderFillHost, out: AABB[]): AABB[] {
-  out.length = 0;
-  const staticColliders = host.colliders;
-  for (let i = 0; i < staticColliders.length; i++) {
-    out.push(staticColliders[i]);
-  }
-  bindStaticColliderPrefix(staticColliders, out);
+  retainStaticColliderPrefix(host.colliders, out);
   dynamicFillScratch.poolIdx = 0;
   const vehicles = host.trafficVehicles;
   for (let i = 0; i < vehicles.length; i++) {

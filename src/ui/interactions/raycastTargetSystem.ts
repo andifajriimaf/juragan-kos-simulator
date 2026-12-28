@@ -34,6 +34,7 @@ export interface RaycastTargetHost {
 }
 
 const nearbyTargetsScratch: THREE.Object3D[] = [];
+const nearbyUnavailableScratch: THREE.Object3D[] = [];
 const benchWorldPosScratch = new THREE.Vector3();
 const benchForwardScratch = new THREE.Vector3();
 const benchQuatScratch = new THREE.Quaternion();
@@ -117,6 +118,8 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
 
   let found: InteractableInfo | null = null;
   let hasFoundPos = false;
+  nearbyUnavailableScratch.length = 0;
+  const collectUnavailable = host.touchUi && host.unavailableReason !== undefined;
 
   if (!isIso) {
     host.rayNdc.set(0, 0);
@@ -212,6 +215,11 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
       const ddx = worldPos.x - host.playerPos.x;
       const ddz = worldPos.z - host.playerPos.z;
       const d2 = ddx * ddx + ddz * ddz;
+      // Reuse this pass for the locked-object prompt, including weeds with
+      // a smaller interaction radius. Preserve original order and tie rules.
+      if (collectUnavailable && objInfo && d2 <= UNAVAILABLE_REASON_MAX_DIST * UNAVAILABLE_REASON_MAX_DIST) {
+        nearbyUnavailableScratch.push(obj);
+      }
       if (d2 >= infoRange * infoRange) continue;
 
       let visible = true;
@@ -285,8 +293,12 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
       if (doneToday) promptLabel = `${promptLabel} · Sudah hari ini`;
     }
   } else if (host.touchUi && host.unavailableReason) {
-    reasonText = nearestUnavailableReason(host);
+    reasonText = nearestUnavailableReason(host, nearbyUnavailableScratch);
   }
+
+  nearbyUnavailableScratch.length = 0;
+  nearbyTargetsScratch.length = 0;
+  host.rayHits.length = 0;
 
   const targetInfoText = found ? `🎯 ${promptLabel}` : reasonText ? `⛔ ${reasonText}` : '';
   if (targetInfoText !== lastTargetInfoText) {
@@ -324,13 +336,13 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
 }
 
 /** Alasan objek terkunci terdekat (yang sedang dilewati aturan skip) untuk label bawah. */
-function nearestUnavailableReason(host: RaycastTargetHost): string {
+function nearestUnavailableReason(host: RaycastTargetHost, nearby: readonly THREE.Object3D[]): string {
   const getReason = host.unavailableReason;
   if (!getReason) return '';
   let bestDist = UNAVAILABLE_REASON_MAX_DIST;
   let bestDistSq = bestDist * bestDist;
   let bestReason = '';
-  for (const obj of host.interactables) {
+  for (const obj of nearby) {
     const info = obj.userData.interactable as InteractableInfo | undefined;
     if (!info) continue;
     // Filter jarak & tinggi dulu sebelum menelusuri rantai parent (hemat CPU tiap raycast).

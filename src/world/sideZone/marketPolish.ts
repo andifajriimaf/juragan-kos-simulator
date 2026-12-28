@@ -85,6 +85,8 @@ export function marketMarkings(scene: THREE.Scene) {
     }
   }
   kit.finish();
+  group.updateMatrix();
+  group.matrixAutoUpdate = false;
   scene.add(group);
 }
 

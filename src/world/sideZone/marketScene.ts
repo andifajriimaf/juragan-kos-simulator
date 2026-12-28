@@ -8,6 +8,7 @@ import { marketPaving, dressMarketWalk } from './marketWalk.ts';
 import { streetDecor, eastFence, streetXs, sidewalks } from './marketStreetDecor.ts';
 import { updateParticleBuffer } from '../particleBufferUpdate.ts';
 import { buildMapHorizon, horizonGround } from '../mapHorizon.ts';
+import { sealStaticColliderPrefix } from '../staticColliderIndex.ts';
 // Mini-Scene 3D "Pasar Kampung RT 04" (transisi dari portal ujung kanan jalan raya KosKita).
 // Dirancang menyerupai suasana jalan raya depan KosKita: jalan aspal dua lajur, zebra cross,
 // trotoar kiri-kanan, lampu PJU malam hangat, Kios Bibit & Tani, Toko Pancing & Tas, serta ruko seberang.
@@ -253,6 +254,8 @@ export class MarketZone {
     this.buildPortalsAndBarriers();
     this.buildGangAlley();
     this.buildRainPuddles();
+    // Seal static bounds before vehicles, villagers or garden upgrades append dynamic boxes.
+    sealStaticColliderPrefix(this.colliders);
     this.traffic = new MarketTraffic({
       scene: this.scene,
       colliders: this.colliders,

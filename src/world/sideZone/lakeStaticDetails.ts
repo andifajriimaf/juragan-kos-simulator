@@ -16,6 +16,10 @@ export function addLakeBatch(
   });
   batch.castShadow = castShadow;
   batch.receiveShadow = true;
+  // All placement transforms are baked into instance matrices. The parent
+  // may still move; only this batch's constant LOCAL matrix is frozen.
+  batch.updateMatrix();
+  batch.matrixAutoUpdate = false;
   parent.add(batch);
   return batch;
 }

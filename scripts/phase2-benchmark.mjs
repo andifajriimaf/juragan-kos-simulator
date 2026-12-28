@@ -33,10 +33,16 @@ async function prepare(fixedClock, preset, fpsCap) {
   window.__fpsProbe = null;
   const render = game.renderScene.bind(game);
   game.renderScene = () => {
+    const probe = window.__fpsProbe;
+    const start = probe ? performance.now() : 0;
     render();
     window.framesDrawn++;
-    const probe = window.__fpsProbe;
     if (probe) {
+      // CPU render submission time (not GPU execution time). Track program
+      // growth during the sample without affecting production render loops.
+      const programs = game.renderer.info.programs?.length ?? 0;
+      probe.maxPrograms = Math.max(probe.maxPrograms, programs);
+      if (probe.cpuMs.length < 4000) probe.cpuMs.push(performance.now() - start);
       game.lastPlayerInputAt = performance.now(); // hindari pembatas FPS idle selama pengukuran
       const now = performance.now();
       const dt = probe.last === null ? 0 : now - probe.last;
@@ -51,7 +57,8 @@ async function sample(cdp, cycle) {
   await cdp.send('HeapProfiler.collectGarbage');
   const { usedSize } = await cdp.send('Runtime.getHeapUsage');
   const stats = await cdp.eval(`(async () => {
-    window.__fpsProbe = { last: null, deltas: [] };
+    const initialPrograms = qaGame.renderer.info.programs?.length ?? 0;
+    window.__fpsProbe = { last: null, deltas: [], cpuMs: [], maxPrograms: initialPrograms };
     const start = performance.now(), before = framesDrawn;
     await new Promise(resolve => setTimeout(resolve, 3000));
     while (framesDrawn - before < 2 && performance.now() - start < 15000) {
@@ -60,12 +67,25 @@ async function sample(cdp, cycle) {
     const probe = window.__fpsProbe;
     window.__fpsProbe = null;
     const info = qaGame.renderer.info;
-    return { frames: framesDrawn - before, ms: performance.now() - start, ...info.memory, drawCalls: info.render.calls, triangles: info.render.triangles, deltas: probe ? probe.deltas : [] };
+    return { frames: framesDrawn - before, ms: performance.now() - start, ...info.memory,
+      drawCalls: info.render.calls, triangles: info.render.triangles,
+      initialPrograms, finalPrograms: info.programs?.length ?? 0,
+      maxPrograms: probe?.maxPrograms ?? initialPrograms,
+      cpuMs: probe?.cpuMs ?? [], deltas: probe?.deltas ?? [] };
   })()`);
   assert.ok(stats.frames > 0, 'Render berhenti');
   const fps = +(1000 * stats.frames / stats.ms).toFixed(2);
-  const { deltas, ...renderMemory } = stats;
-  console.log({ cycle, fps, heapMiB: +(usedSize / 1048576).toFixed(1), ...renderMemory });
+  const { deltas, cpuMs, ...renderMemory } = stats;
+  const p95 = values => {
+    if (!values.length) return null;
+    const sorted = [...values].sort((a, b) => a - b);
+    return +sorted[Math.ceil(sorted.length * .95) - 1].toFixed(2);
+  };
+  console.log({
+    cycle, fps, heapMiB: +(usedSize / 1048576).toFixed(1), ...renderMemory,
+    frameP95Ms: p95(deltas), cpuRenderP95Ms: p95(cpuMs),
+    shaderProgramGrowth: renderMemory.maxPrograms - renderMemory.initialPrograms,
+  });
   return {
     fps,
     heapMb: usedSize / 1048576,
