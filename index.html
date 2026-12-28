@@ -18,11 +18,13 @@
   <link rel="apple-touch-icon" sizes="152x152" href="./apple-touch-icon-152.png?v=7" />
   <link rel="apple-touch-icon" sizes="167x167" href="./apple-touch-icon-167.png?v=7" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=7" />
+  <link rel="preload" as="image" href="./juragan-kampung.webp" />
+  <link rel="preload" as="image" href="./title-courtyard.webp" fetchpriority="low" />
   <title>Juragan Kampung</title>
 </head>
 <body>
   <div id="env-badge" class="env-badge env-main" aria-hidden="true">MAIN</div>
-  <!-- Intro 2 tahap langsung dari awal buka game: 1) Baby Ze Presents (sambil 3D dimuat), 2) Animasi masuk Juragan Kampung. -->
+  <!-- Intro 2 tahap langsung dari awal buka game: 1) Baby Ze Presents, 2) Animasi masuk Juragan Kampung. -->
   <div id="intro-overlay" class="intro-overlay show" aria-label="Pembuka Juragan Kampung" style="position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#2f2117 0%,#1a120c 62%,#0c0805 100%);">
     <div class="intro-motes" aria-hidden="true">
       <span class="intro-mote intro-mote-1"></span>
@@ -90,6 +92,15 @@
         overlay.style.display = 'none';
       }
       if (reduced) hideSplash();
+      else if (document.createElement('video').canPlayType('video/mp4; codecs="avc1.4D401F,mp4a.40.2"')) {
+        var film = document.createElement('link');
+        film.rel = 'preload';
+        film.as = 'fetch';
+        film.crossOrigin = 'anonymous';
+        film.fetchPriority = 'high';
+        film.href = './intro/juragan-kampung-v2.mp4';
+        document.head.appendChild(film);
+      }
 
       window.addEventListener('load', function(){
         if (navigator.storage && typeof navigator.storage.persist === 'function') {

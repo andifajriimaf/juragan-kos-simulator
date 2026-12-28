@@ -122,7 +122,10 @@ export function startOpening(loadGame: () => void): void {
     overlay.classList.remove('show');
     return loadGame();
   }
-  playOpeningFilm(overlay, loadGame, () => playFallbackIntro(overlay, loadGame));
+  playOpeningFilm(overlay, loadGame, () => {
+    loadGame();
+    playFallbackIntro(overlay, loadGame);
+  });
 }
 
 // Jalur ringan untuk perangkat yang tidak dapat memutar film H.264.
