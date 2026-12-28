@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { trimScenery } from './marketScenery.ts';
 import { Kit } from './gardenKit.ts';
 import { getMarketGroundY } from './marketGround.ts';
 
@@ -30,6 +31,18 @@ export function plantTreeBeds(scene: THREE.Scene, spots: readonly [number, numbe
     }
   });
   kit.finish();
+  // Each bed has the same vertex layout. Cull only whole beds.
+  for (const mesh of group.children) {
+    if (!(mesh instanceof THREE.Mesh) || !spots.length) continue;
+    const count = mesh.geometry.attributes.position.count;
+    if (count > 65535 || count % (spots.length * 3)) continue;
+    const indices = new Uint16Array(count);
+    for (let i = 0; i < count; i++) indices[i] = i;
+    mesh.geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+    const sizes: number[] = [];
+    for (let i = 0; i < spots.length; i++) sizes.push(count / spots.length);
+    trimScenery(mesh, sizes, 0, 1);
+  }
   scene.add(group);
 }
 

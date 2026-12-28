@@ -1,4 +1,5 @@
-import { showRoomDetails } from './roomDetailVisibility';
+import { roomDoorOpenForView, showRoomDetails } from './roomDetailVisibility';
+import { RoomAmbientDetails } from './roomAmbientDetails';
 import { CozyRoomFront } from './cozyRoomFront';
 import { CozyTenantKit } from './cozyTenantKit';
 import { DEWI_SPAWN_Z, southZ } from '../game/core/streetLayout.ts';
@@ -423,7 +424,7 @@ export class KosWorld {
   private jemuranGroup = new THREE.Group();
   private jemuranClothesGroup = new THREE.Group();
   private jemuranShirtPivots: THREE.Group[] = [];
-  private sunShaftMats: THREE.MeshBasicMaterial[] = [];
+  private readonly roomAmbient = new RoomAmbientDetails();
   private tvWindowMats: THREE.MeshStandardMaterial[] = [];
   private vehicleHeadlightMats: THREE.MeshBasicMaterial[] = [];
   private swayTrees: { group: THREE.Group; phase: number }[] = [];
@@ -2054,6 +2055,7 @@ export class KosWorld {
 
     this.buildRoomVipExtras(cx, baseY, divZ, backZ, isVipB, indoorDetails, floor, addColliders);
     const { furnitureMeshes, slotMeshes, fanBlades } = this.buildRoomFurniture(cx, idx, baseY, divZ, bedExt, isVipB, parent, darkWoodMat, woodMat, backZ, addColliders, floor, block);
+    this.roomAmbient.mount(parent, indoorDetails, cx, baseY, divZ);
     this.buildRoomDecor(cx, idx, baseY, divZ, parent, darkWoodMat, furnitureMeshes, slotMeshes);
 
     const rv: RoomVisuals = {
@@ -2120,7 +2122,6 @@ export class KosWorld {
       cozyWindowMats: this.cozyWindowMats,
       tenantKit: this.tenantKit,
       roomFrontKit: this.roomFrontKit,
-      sunShaftMats: this.sunShaftMats,
       mat: (color, roughness, map, mutable?: boolean) => this.mat(color, roughness, map, mutable),
       sheetMat: (roomIndex, role, roughness) => this.bedSheetMaterial(roomIndex, role, roughness),
       addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
@@ -3844,6 +3845,7 @@ export class KosWorld {
     this.updateWallCutaway(cameraPos, playerPos, isIsometric, inRoom, playerFloor);
     this.roomFrontKit.rows.sync();
     this.updateOcclusion(cameraPos, playerPos, state, dt, elapsed, isIsometric, showRoofA, showRoofB);
+    this.roomAmbient.rows.sync();
 
     this.updateOutdoorSeparation(state);
     this.updatePakRtIntro(dt, elapsed, playerPos, state);
@@ -4115,7 +4117,7 @@ export class KosWorld {
       get cozyWindowMats() { return self.cozyWindowMats; },
       get tvWindowMats() { return self.tvWindowMats; },
       get porchBulbMats() { return self.porchBulbMats; },
-      get sunShaftMats() { return self.sunShaftMats; },
+      get sunShaftMats() { return self.roomAmbient.sunShaftMats; },
       get vehicleHeadlightMats() { return self.vehicleHeadlightMats; },
       get clouds() { return self.clouds; },
       get playerRig() { return self.playerRig; },
@@ -4839,7 +4841,7 @@ export class KosWorld {
       // Closed-room interior culling: hide high-poly beds/chairs/fans/furniture inside closed rooms when player is outside!
       // Cuts late-game draw calls by ~600+ meshes with zero visual difference (re-enables the instant door opens > 3° or roof cuts away).
       const roomInteriorVisible =
-        rv.door.currentAngle > 0.05 ||
+        roomDoorOpenForView(rv.door.currentAngle) ||
         (playerPos.z < -2.2 && Math.abs(playerPos.x - rv.centerX) < 3.6 && Math.abs(playerPos.y - rv.baseY) < 2.2) ||
         (!showRoofA && rv.block === 'A') ||
         (!showRoofB && rv.block === 'B');
@@ -5218,6 +5220,7 @@ export class KosWorld {
     this.construction.dispose(this.scene);
     this.renovationSpotFx.dispose(this.scene);
     this.roomFrontKit.rows.clear();
+    this.roomAmbient.rows.clear();
     disposeObject3D(this.scene);
     this.kosanPlantScatter.dispose();
     this.kosanPlantScatterMounts.length = 0;

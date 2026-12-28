@@ -1,3 +1,4 @@
+import { refreshBoxBatch } from './buildingBoxBatch.ts';
 import * as THREE from 'three';
 import {
   cameraWallClampPull,
@@ -90,6 +91,7 @@ function beginSmoothFadeOut(mesh: THREE.Mesh): void {
   if (mesh.material !== fadeMat) {
     fadeMat.opacity = 1;
     mesh.material = fadeMat;
+    refreshBoxBatch(mesh);
   }
   mesh.userData.__occRestoring = false;
   mesh.visible = true;
@@ -121,6 +123,7 @@ function advanceSmoothOcclusionFade(host: CameraOcclusionHost): void {
       fadeMat.opacity = 1;
       mesh.material = origMat;
       mesh.visible = true;
+      refreshBoxBatch(mesh);
       mesh.userData.__occRestoring = false;
       host.occlusionMissStreak.delete(mesh);
       host.occludingMeshes.delete(mesh);
@@ -143,7 +146,8 @@ export function stepCameraOcclusionFade(
 
   const camMovedSq = cameraPos.distanceToSquared(host.lastOccCamPos);
   const playerMovedSq = playerPos.distanceToSquared(host.lastOccPlayerPos);
-  if (camMovedSq < 0.004 && playerMovedSq < 0.004) {
+  const stationary = camMovedSq < 0.004 && playerMovedSq < 0.004;
+  if (stationary) {
     // Jika kamera & pemain diam total dan tidak ada mesh yang sedang disembunyikan,
     // lewati raycast sepenuhnya (nol beban CPU saat idle).
     if (host.occludingMeshes.size === 0 && !host.occlusionCacheDirty) {
@@ -161,7 +165,8 @@ export function stepCameraOcclusionFade(
   }
   // While the camera is sweeping (rotating), the movement gates above do not throttle on mobile:
   // cap occlusion passes to every 2nd frame there so raycasts cannot starve the render loop.
-  if (host.isMobileGpu && host.occFrameCount % 2 === 0) {
+  // Idle checks above always fall on even frames. Let them restore faded boxes.
+  if (host.isMobileGpu && !stationary && host.occFrameCount % 2 === 0) {
     return;
   }
   host.lastOccCamPos.copy(cameraPos);

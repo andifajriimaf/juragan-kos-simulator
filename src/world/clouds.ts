@@ -85,7 +85,8 @@ export class CloudSystem {
     ];
     const cloudCount = 9;
     const totalInstances = cloudCount * puffs.length;
-    const sphereGeo = new THREE.SphereGeometry(1, 12, 10);
+    // Smooth normals retain the soft profile of the 54 distant puffs.
+    const sphereGeo = new THREE.SphereGeometry(1, 8, 6);
     const inst = new THREE.InstancedMesh(sphereGeo, cloudMat, totalInstances);
     inst.frustumCulled = false;
     this.data = [];

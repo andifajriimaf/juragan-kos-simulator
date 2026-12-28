@@ -567,6 +567,7 @@ export function createPalmUmbrellaMesh(canopyHex: number, batch = false) {
   group.visible = true;
   group.position.copy(gripShaft.position).negate();
   if (batch) {
+    holder.name = 'marketUmbrella';
     batchRigidChildren(crown);
     batchRigidChildren(group);
   }

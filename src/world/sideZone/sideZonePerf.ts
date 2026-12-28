@@ -153,6 +153,7 @@ const SIDE_OCC_FADE_OUT_STEP = 0.3;
  * Memudarkan atap/kanopi/tajuk pohon yang menutupi pemain tanpa mengubah material bersama (`shared`).
  */
 export class SideZoneLightOcclusion {
+  private shopsReady = false;
   private cachedScene: THREE.Scene | null = null;
   private readonly candidates: THREE.Mesh[] = [];
   private readonly occluding = new Set<THREE.Mesh>();
@@ -169,6 +170,7 @@ export class SideZoneLightOcclusion {
     this.restoreAll();
     this.candidates.length = 0;
     this.cachedScene = scene;
+    this.shopsReady = scene.userData.marketShopsReady === true;
 
     scene.updateMatrixWorld(true);
     scene.traverse((obj) => {
@@ -254,7 +256,7 @@ export class SideZoneLightOcclusion {
     cameraPos: THREE.Vector3,
     isMobile: boolean
   ): void {
-    if (this.cachedScene !== scene) {
+    if (this.cachedScene !== scene || this.shopsReady !== (scene.userData.marketShopsReady === true)) {
       this.rebuildCandidates(scene, playerRoot);
     }
     this.advanceFade();

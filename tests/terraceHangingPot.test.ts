@@ -92,13 +92,20 @@ test('pot gantung bergoyang pelan & baru tampil di balok teras setelah dibeli', 
   assert.equal(refs.group.visible, false, 'tersembunyi sebelum dibeli');
   assert.equal(refs.vines.length, HANGING_POT_VINE_COUNT);
   assert.equal(
-    refs.leaves.length,
+    refs.leaves.reduce((total, batch) => total + batch.count, 0),
     HANGING_POT_LEAF_COUNT + HANGING_POT_VINE_COUNT * HANGING_POT_LEAVES_PER_VINE
   );
-  for (const leaf of refs.leaves) {
+  assert.equal(refs.leaves.length, 1 + HANGING_POT_VINE_COUNT);
+  const pose = new THREE.Matrix4();
+  for (const [i, leaf] of refs.leaves.entries()) {
+    assert.equal(leaf.parent, i === 0 ? refs.group : refs.vines[i - 1]);
     assert.equal(leaf.material, refs.leafMat, 'semua daun berbagi satu material');
     assert.equal(leaf.geometry, refs.leafGeo, 'semua daun berbagi satu geometri');
-    assert.ok(leaf.position.y < 0, 'daun berada di bawah tutup balok teras');
+    for (let j = 0; j < leaf.count; j++) {
+      leaf.getMatrixAt(j, pose);
+      assert.ok(pose.elements[13] < 0, 'daun di bawah pivot masing-masing');
+      assert.ok(pose.determinant() > 0);
+    }
   }
   const potBody = refs.group.getObjectByName('terrace-hanging-pot-body');
   assert.ok(potBody instanceof THREE.Mesh, 'badan pot ada');
