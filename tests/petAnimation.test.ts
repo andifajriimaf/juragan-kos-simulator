@@ -6,10 +6,12 @@ import { createPetAnimation } from '../src/world/petAnimation.ts';
 
 for (const name of ['cat_oyen', 'pug_dog']) {
   test(name + ' has the animated pet rig and self-contained clips', () => {
-    const bytes = readFileSync(new URL('../public/models/pets/' + name + '.glb', import.meta.url));
-    assert.equal(bytes.toString('ascii', 0, 4), 'glTF');
-    assert.equal(bytes.readUInt32LE(8), bytes.length);
-    const data = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
+    const bytes: Uint8Array = readFileSync('public/models/pets/' + name + '.glb');
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const decoder = new TextDecoder();
+    assert.equal(decoder.decode(bytes.subarray(0, 4)), 'glTF');
+    assert.equal(view.getUint32(8, true), bytes.length);
+    const data = JSON.parse(decoder.decode(bytes.subarray(20, 20 + view.getUint32(12, true))));
     for (const bone of ['leg_fl', 'leg_fr', 'leg_bl', 'leg_br', 'tail']) {
       assert.ok(data.nodes.some((node: { name: string }) => node.name === bone));
     }
