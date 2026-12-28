@@ -140,6 +140,35 @@ export async function benchmark(cdp, androidPort) {
     assert.equal(quality.preset, preset);
     console.log({ quality });
     await cdp.waitFor('framesDrawn > 1', 'render kos', 60000);
+    // Optional independent per-map matrix. Do not mix these samples into the
+    // same-location memory soak baseline; weather intentionally changes resources.
+    if (process.argv.includes('--map-matrix')) {
+      const original = await cdp.eval('({weather:qaGame.state.weather, hour:qaGame.state.timeOfDay, speed:qaGame.timeSpeed})');
+      try {
+        await cdp.eval('qaGame.timeSpeed=0');
+        for (const zone of ['kos', 'market', 'left_lot']) {
+          await cdp.eval(`qaGame.activeZone !== '${zone}' && qaGame.transitionToZone('${zone}')`);
+          await cdp.waitFor(`qaGame.activeZone === '${zone}' && !qaGame.zoneTransitioning`, zone, 90000);
+          for (const [hour, weather] of [[12, 'sunny'], [21, 'sunny'], [12, 'rain'], [12, 'snow']]) {
+            await cdp.eval(`qaGame.state.timeOfDay=${hour};qaGame.state.weather=${JSON.stringify(weather)}`);
+            await cdp.eval('new Promise(r => setTimeout(r, 1000))');
+            await sample(cdp, `${zone}:${hour}:${weather}`);
+            assert.deepEqual(await cdp.eval('({preset: qaGame.graphicsPreset, pixelRatio: qaGame.renderer.getPixelRatio(), shadows: qaGame.renderer.shadowMap.enabled})'), quality);
+          }
+        }
+        // Regression: expiration from side zone to side zone, not only from Kos.
+        assert.ok(await cdp.eval(`(() => {
+          qaGame.sideZoneDisposer.touch('market', Date.now() - 3600000);
+          qaGame.sideZoneDisposer.touch('left_lot', Date.now() - 3600000);
+          qaGame.maybeDisposeIdleSideZones(6);
+          return !qaGame.marketZone && !!qaGame.leftLotZone;
+        })()`), 'Inactive Pasar should be released without disposing active Danau');
+      } finally {
+        await cdp.eval(`Object.assign(qaGame.state,{weather:${JSON.stringify(original.weather)}, timeOfDay:${original.hour}});qaGame.timeSpeed=${original.speed}`);
+        await cdp.eval("qaGame.transitionToZone('kos')");
+        await cdp.waitFor("qaGame.activeZone === 'kos' && !qaGame.zoneTransitioning", 'kos', 90000);
+      }
+    }
     const startedAt = Date.now();
     const soakSamples = [];
     const frameDeltas = [];

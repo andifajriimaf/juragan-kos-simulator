@@ -3838,10 +3838,12 @@ export class KosWorld {
     this.updateQuestMarker(dt, elapsed, state);
     const cutaway = this.updateRoomCutaway(dt, playerPos, cameraPos, isIsometric, state);
     const { inRoom, playerFloor, showRoofA, showRoofB } = cutaway;
-    this.updateKoiPond(elapsed, playerPos);
-    this.updateFountain(elapsed, playerPos);
-    this.updateGardenLife(elapsed, playerPos);
-    this.sultanFx.update(elapsed, this.starterRibMat, this.starterWallMat);
+    if (!this.ownerRoomActive) {
+      this.updateKoiPond(elapsed, playerPos);
+      this.updateFountain(elapsed, playerPos);
+      this.updateGardenLife(elapsed, playerPos);
+      this.sultanFx.update(elapsed, this.starterRibMat, this.starterWallMat);
+    }
 
     this.updateWallCutaway(cameraPos, playerPos, isIsometric, inRoom, playerFloor);
     this.roomFrontKit.rows.sync();
@@ -3867,7 +3869,7 @@ export class KosWorld {
     this.updateWifiAlert(elapsed, state);
     this.updateRouterInstallFx(dt);
     this.clouds.drift(dt);
-    if (this.animFrameParity === 0) {
+    if (!this.ownerRoomActive && this.animFrameParity === 0) {
       this.updateCloudMatrices();
     }
 
@@ -3913,6 +3915,8 @@ export class KosWorld {
     const t = this.ambientSwayElapsed;
     const windAmp = isRaining ? 0.042 : 0.016;
     const windFreq = isRaining ? 2.6 : 1.25;
+    // Keep the wind clock but don't touch hidden outdoor geometry.
+    if (this.ownerRoomActive) return;
     for (let i = 0; i < this.swayTrees.length; i++) {
       const tr = this.swayTrees[i];
       tr.group.rotation.z = Math.sin(t * windFreq + tr.phase) * windAmp;
@@ -4105,6 +4109,7 @@ export class KosWorld {
       get snowGeo() { return self.snowGeo; },
       get snowSpeeds() { return self.snowSpeeds; },
       get weatherFxEnabled() { return self.weatherFxEnabled; },
+      get outdoorVisualsVisible() { return !self.ownerRoomActive; },
       get skyDomeMat() { return self.skyDomeMat; },
       get sunLight() { return self.sunLight; },
       get hemiLight() { return self.hemiLight; },
@@ -4860,8 +4865,8 @@ export class KosWorld {
       }
 
       const rState = state.rooms[idx];
-      stepRoomDamageVisuals(rv, rState, elapsed, idx, shouldCullInterior);
-      if (!shouldCullInterior && rv.furnitureMeshes.kipas.visible && rState?.fanOn !== false) {
+      if (!this.ownerRoomActive) stepRoomDamageVisuals(rv, rState, elapsed, idx, shouldCullInterior);
+      if (!this.ownerRoomActive && !shouldCullInterior && rv.furnitureMeshes.kipas.visible && rState?.fanOn !== false) {
         rv.fanBlades.rotation.z += dt * 11;
         rv.furnitureMeshes.kipas.rotation.y = Math.PI * 0.25 + Math.sin(elapsed * 1.4 + idx) * 0.42;
       }
@@ -4895,7 +4900,7 @@ export class KosWorld {
         const hiddenAway = (act === 'out' && !walkingOutNow) || rv.tenantRoam?.mode === 'away_outside';
         // Hide static room tenantRig while the newly accepted tenant is still walking into the room or away outside!
         rv.tenantRig.group.visible = !hiddenAway && !(this.movingInTenant && this.movingInTenant.roomIndex === idx);
-        if (rv.tenantRig.group.visible) {
+        if (!this.ownerRoomActive && rv.tenantRig.group.visible) {
           // Cull bone updates for indoor tenants behind closed doors when Juragan is outside!
           const tp = rv.tenantRig.group.position;
           const closedIndoor =
@@ -5208,6 +5213,8 @@ export class KosWorld {
     this.ownerRoomAssets.dispose();
     this._gameStarted = false;
     for (const room of this.rooms) room.tenantRig?.dispose?.();
+    this.playerRig?.dispose?.();
+    this.staffRig?.dispose?.();
     this.feedback.dispose(this.scene);
     this.clouds.dispose();
     this.atmosphereFx.dispose();

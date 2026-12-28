@@ -1,3 +1,4 @@
+import { boundedSimulationDelta, movementStepCount } from '../game/core/simulationTiming';
 import * as THREE from 'three';
 import { AABB } from '../world/KosWorld';
 import { GameState, type CameraDistancePreset } from '../types';
@@ -478,6 +479,19 @@ export class PlayerControls {
     isTrafficBlocking?: (x: number, z: number) => boolean,
     onTrafficWarning?: () => void
   ) {
+    const seconds = boundedSimulationDelta(dt);
+    const steps = movementStepCount(seconds);
+    const step = seconds / steps;
+    for (let i = 0; i < steps; i++) {
+      this.stepMovement(step, elapsed - seconds + step * (i + 1), colliders, state, isTrafficBlocking, onTrafficWarning);
+    }
+  }
+
+  private stepMovement(
+    dt: number, elapsed: number, colliders: AABB[], state: GameState,
+    isTrafficBlocking?: (x: number, z: number) => boolean,
+    onTrafficWarning?: () => void,
+  ): void {
     if (this.safePosition.recoverInvalid(this.playerPos, this.customWalkBounds)) this.resetInputState();
     this.moveVec.vx = 0;
     this.moveVec.vz = 0;

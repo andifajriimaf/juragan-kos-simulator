@@ -1,3 +1,4 @@
+import { activePointCount } from './lakeRenderPerf.ts';
 import { MarketPlantShadows } from './marketCaster.ts';
 import { batchRigidChildren } from '../rigidBatches.ts';
 import { marketMarkings, patioTiles, curbStone, snowSprite } from './marketPolish.ts';
@@ -291,6 +292,20 @@ export class MarketZone {
   /** Start deferred NPC loads under the map loading screen, before readiness is checked. */
   public prepareForEntry(): void {
     this.villagers.load(true);
+  }
+
+  /** Warm both day/night light counts under the map loader. Current lighting
+   * is restored synchronously, including if the driver rejects compilation. */
+  public compileLightingVariants(renderer: THREE.WebGLRenderer, camera: THREE.Camera): Promise<unknown> {
+    const visible = this.nightPointLights.map(light => light.visible);
+    let alternate: Promise<unknown>;
+    try {
+      for (const light of this.nightPointLights) light.visible = !visible[0];
+      alternate = renderer.compileAsync(this.scene, camera);
+    } finally {
+      for (let i = 0; i < this.nightPointLights.length; i++) this.nightPointLights[i].visible = visible[i];
+    }
+    return Promise.all([alternate, renderer.compileAsync(this.scene, camera)]);
   }
 
   private addBox(
@@ -1498,7 +1513,8 @@ export class MarketZone {
       this.ripples.update(this.animPhase);
       const fall = safeDt * 15.5;
       const windX = safeDt * 1.45;
-      for (let i = 0; i < RAIN_PARTICLE_COUNT; i++) {
+      const activeRain = activePointCount(this.rainPoints);
+      for (let i = 0; i < activeRain; i++) {
         const idx = i * 3;
         let x = this.rainPosArr[idx] - windX;
         if (x < -22) x += 44;
@@ -1510,7 +1526,8 @@ export class MarketZone {
       (this.rainPoints.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
     } else if (this.activeWeather === 'snow' && this.snowPoints.visible) {
       const fall = safeDt * 1.65;
-      for (let i = 0; i < SNOW_PARTICLE_COUNT; i++) {
+      const activeSnow = activePointCount(this.snowPoints);
+      for (let i = 0; i < activeSnow; i++) {
         const idx = i * 3;
         let x = this.snowPosArr[idx] + Math.sin(this.animPhase * 1.4 + i * 0.7) * 0.42 * safeDt;
         if (x < -22) x += 44;

@@ -156,7 +156,7 @@ export class SideZoneLightOcclusion {
   private shopsReady = false;
   private cachedScene: THREE.Scene | null = null;
   private readonly candidates: THREE.Mesh[] = [];
-  private readonly candidateBounds: THREE.Box3[] = [];
+  private readonly candidateBounds: (THREE.Box3 | null)[] = [];
   private readonly filtered: THREE.Mesh[] = [];
   private readonly rayHitScratch = new THREE.Vector3();
   private cachedRevision = -1;
@@ -202,7 +202,17 @@ export class SideZoneLightOcclusion {
       // Ambil objek tinggi / atap / kanopi / tajuk pohon yang bisa menghalangi kamera
       if (this.boxScratch.max.y >= 1.55 && Math.max(this.sizeScratch.x, this.sizeScratch.y, this.sizeScratch.z) >= 0.75) {
         this.candidates.push(obj);
+        // Lake uses fixed world-space bounds. For moving rigid market parts,
+        // store the local bounds and transform them at query time. Deformed
+        // meshes still use exact raycast, so the broadphase cannot hide them.
+        const position = obj.geometry.getAttribute('position');
+        const rigid = !(obj instanceof THREE.SkinnedMesh) && !obj.morphTargetInfluences &&
+          position instanceof THREE.BufferAttribute && position.usage === THREE.StaticDrawUsage;
         if (this.cachedRevision >= 0) this.candidateBounds.push(this.boxScratch.clone());
+        else if (rigid) {
+          if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+          this.candidateBounds.push(obj.geometry.boundingBox);
+        } else this.candidateBounds.push(null);
       }
     });
   }
@@ -287,26 +297,25 @@ export class SideZoneLightOcclusion {
     this.raycaster.far = Math.max(0.4, dist - 0.55);
 
     this.hitsScratch.length = 0;
-    // Only the lake uses static cached world bounds. Market actors may move.
-    let candidates = this.candidates;
-    if (this.cachedRevision >= 0) {
-      this.filtered.length = 0;
-      for (let i=0; i<this.candidates.length; i++) {
-        const mesh = this.candidates[i], box = this.candidateBounds[i];
-        let visible = true;
-        for (let p: THREE.Object3D | null = mesh; p; p=p.parent) {
-          if (!p.visible) { visible = false; break; }
-        }
-        if (!visible) continue;
-        const ray = this.raycaster.ray;
-        if (box.containsPoint(ray.origin) ||
-            (ray.intersectBox(box,this.rayHitScratch) && this.rayHitScratch.distanceToSquared(ray.origin) <= this.raycaster.far**2)) {
-          this.filtered.push(mesh);
-        }
+    this.filtered.length = 0;
+    const ray = this.raycaster.ray;
+    const farSq = this.raycaster.far ** 2;
+    for (let i = 0; i < this.candidates.length; i++) {
+      const mesh = this.candidates[i], cachedBox = this.candidateBounds[i];
+      let visible = true;
+      for (let p: THREE.Object3D | null = mesh; p; p = p.parent) {
+        if (!p.visible) { visible = false; break; }
       }
-      candidates = this.filtered;
+      if (!visible) continue;
+      const box = !cachedBox ? null : this.cachedRevision >= 0
+        ? cachedBox
+        : this.boxScratch.copy(cachedBox).applyMatrix4(mesh.matrixWorld);
+      if (!box || box.containsPoint(ray.origin) ||
+          (ray.intersectBox(box, this.rayHitScratch) && this.rayHitScratch.distanceToSquared(ray.origin) <= farSq)) {
+        this.filtered.push(mesh);
+      }
     }
-    this.raycaster.intersectObjects(candidates, false, this.hitsScratch);
+    this.raycaster.intersectObjects(this.filtered, false, this.hitsScratch);
 
     this.desired.clear();
     for (let i = 0; i < this.hitsScratch.length; i++) {

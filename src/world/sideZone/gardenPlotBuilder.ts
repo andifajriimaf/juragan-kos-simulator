@@ -28,7 +28,10 @@ export class GardenPlotBuilder {
     let mesh = this.batches.get(key);
     if (!mesh) {
       mesh = new THREE.InstancedMesh(buildGardenCropGeometry(id, stage, CELL_OFFSETS, .035), this.cropMat, GARDEN_FIELD_MAX);
-      mesh.count=0; mesh.visible=false; mesh.frustumCulled=false;
+      mesh.count=0; mesh.visible=false;
+      // Bounds are rebuilt only when the plot layout changes. Seedlings can
+      // temporarily scale during a planting animation, so keep that batch uncullable.
+      mesh.frustumCulled=stage!=='seedling';
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       this.group.add(mesh);
       this.batches.set(key, mesh);
@@ -47,10 +50,10 @@ export class GardenPlotBuilder {
     this.soil = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({roughness:.95,vertexColors:true}), GARDEN_FIELD_MAX);
     this.soil.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.soil.receiveShadow = true;
-    this.soil.frustumCulled = false;
+    this.soil.frustumCulled = true;
     this.group.add(this.soil);
     this.gold = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.064,0),new THREE.MeshBasicMaterial({color:0xfacc15}),GARDEN_FIELD_MAX);
-    this.gold.frustumCulled=false;this.gold.count=0;this.gold.visible=false;this.group.add(this.gold);
+    this.gold.frustumCulled=true;this.gold.count=0;this.gold.visible=false;this.group.add(this.gold);
     const triggerGeo = new THREE.BoxGeometry(1.36,.65,1.52);
     const triggerMat = new THREE.MeshBasicMaterial({visible:false});
     GARDEN_FIELD_CELLS.forEach((cell,i) => {
@@ -99,10 +102,13 @@ export class GardenPlotBuilder {
       }
     }
     this.soil.instanceMatrix.needsUpdate=true;
+    this.soil.computeBoundingSphere();
     this.gold.visible=this.gold.count>0;this.gold.instanceMatrix.needsUpdate=true;
+    if(this.gold.visible)this.gold.computeBoundingSphere();
     if(this.soil.instanceColor)this.soil.instanceColor.needsUpdate=true;
     for(const m of this.batches.values()){
       m.visible=m.count>0;m.instanceMatrix.needsUpdate=true;
+      if(m.visible&&m.frustumCulled)m.computeBoundingSphere();
     }
   }
   public getPlotWorldCenter(index:number):readonly[number,number]|null {
