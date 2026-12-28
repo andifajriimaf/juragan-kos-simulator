@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GameState } from '../types';
 import type { AABB } from './KosWorld.ts';
 import { resolveNpcColliderPushout, type ActorPosition } from './actorCollision.ts';
+import type { PetPose } from './petAnimation.ts';
 import type { PetParts } from './petMeshes.ts';
 import { scrollWaterTextures } from './waterTextures.ts';
 
@@ -91,6 +92,19 @@ export function stepFountainAnimation(
     }
   }
   scrollWaterTextures(elapsed);
+}
+
+function stepPetClip(
+  pet: THREE.Group, pose: PetPose, dt: number, state: GameState, cyclesPerSecond?: number
+): boolean {
+  const animation = (pet.userData.petParts as PetParts | undefined)?.animation;
+  if (!animation) return false;
+  // Clear fallback offsets so the authored motion is applied only once.
+  pet.position.y = petGroundY(pet.position.x, pet.position.z, state);
+  pet.rotation.x = pet.rotation.z = 0;
+  pet.scale.setScalar(1);
+  animation.step(pose, dt, cyclesPerSecond);
+  return true;
 }
 
 function applyPetGait(
@@ -201,11 +215,13 @@ function stepPetRoam(
 
   if (roam.wait > 0) {
     roam.wait -= dt;
-    applyPetGait(pet, (pet.userData.petPhase as number | undefined) ?? 0, false, dt, elapsed);
-    pet.position.y = petGroundY(pet.position.x, pet.position.z, state);
-    pet.scale.set(1, 1 + Math.sin(elapsed * 2.4) * 0.014, 1);
-    pet.rotation.z = 0;
-    pet.rotation.x = 0;
+    if (!stepPetClip(pet, 'Idle', dt, state)) {
+      applyPetGait(pet, (pet.userData.petPhase as number | undefined) ?? 0, false, dt, elapsed);
+      pet.position.y = petGroundY(pet.position.x, pet.position.z, state);
+      pet.scale.set(1, 1 + Math.sin(elapsed * 2.4) * 0.014, 1);
+      pet.rotation.z = 0;
+      pet.rotation.x = 0;
+    }
     if (roam.wait <= 0) {
       let next = spots[Math.floor(Math.random() * spots.length)];
       for (let tries = 0; tries < 6; tries++) {
@@ -229,6 +245,7 @@ function stepPetRoam(
   if (dist > 0.1) {
     const step = Math.min(dist, dt * speed);
     advancePetWithAvoidance(pet, otherPet, dx, dz, dist, step, dt, 7.5);
+    if (stepPetClip(pet, 'Walk', dt, state, speed / (2 * strideLen))) return;
     const phase = ((pet.userData.petPhase as number | undefined) ?? 0) + (step / strideLen) * Math.PI;
     pet.userData.petPhase = phase;
     applyPetGait(pet, phase, true, dt, elapsed);
@@ -262,6 +279,7 @@ function stepPetToSpot(
   if (dist > 0.08) {
     const step = Math.min(dist, dt * speed);
     advancePetWithAvoidance(pet, otherPet, dx, dz, dist, step, dt, 8.5);
+    if (stepPetClip(pet, 'Walk', dt, state, speed / (2 * 0.34))) return;
     const phase = ((pet.userData.petPhase as number | undefined) ?? 0) + (step / 0.34) * Math.PI;
     pet.userData.petPhase = phase;
     applyPetGait(pet, phase, true, dt, elapsed);
@@ -269,9 +287,11 @@ function stepPetToSpot(
     pet.rotation.z = Math.sin(phase) * 0.015;
     pet.rotation.x = 0;
   } else {
-    applyPetGait(pet, (pet.userData.petPhase as number | undefined) ?? 0, false, dt, elapsed);
     pet.position.set(shelterX, petGroundY(shelterX, shelterZ, state), shelterZ);
     turnTowardsYaw(pet, faceYaw, dt, 5);
+    const night = state.timeOfDay >= 21 || state.timeOfDay < 5;
+    if (stepPetClip(pet, night ? 'Sleep' : 'Sit', dt, state)) return;
+    applyPetGait(pet, (pet.userData.petPhase as number | undefined) ?? 0, false, dt, elapsed);
     pet.rotation.z = 0;
     pet.rotation.x = 0;
   }
@@ -353,6 +373,7 @@ function stepPetHappyReaction(
     }
   }
 
+  if (stepPetClip(pet, 'Play', dt, state, 1 / Math.max(0.2, dur))) return true;
   const baseY = petGroundY(pet.position.x, pet.position.z, state);
   if (nextTimer <= 0) {
     pet.position.y = baseY;
