@@ -71,3 +71,14 @@ test('trackDisplayPeriod mengenali layar 90/120 Hz tanpa salah turun karena fram
   assert.ok(Math.abs(tracker120.periodMs - HZ120) < 0.001);
   assert.equal(frameCadencePeriods(33, tracker120.periodMs), 4);
 });
+
+test('trackDisplayPeriod adapts to sustained lower refresh, not an isolated dropped frame', () => {
+  const tracker = createDisplayPeriodTracker();
+  for (let i = 0; i < 3; i++) trackDisplayPeriod(tracker, HZ120);
+  for (let i = 0; i < 11; i++) trackDisplayPeriod(tracker, HZ60);
+  assert.equal(tracker.periodMs, HZ120);
+  trackDisplayPeriod(tracker, HZ60);
+  assert.equal(tracker.periodMs, HZ60);
+  for (let i = 0; i < 20; i++) trackDisplayPeriod(tracker, 40);
+  assert.equal(tracker.periodMs, HZ60);
+});

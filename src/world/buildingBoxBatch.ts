@@ -61,8 +61,13 @@ export function batchBuildingBoxes(parent: THREE.Object3D, start = 0): void {
     for (const [i, part] of parts.entries()) {
       const { width, height, depth } = part.geometry.parameters;
       if (part.matrixAutoUpdate) part.updateMatrix();
+      // Sources are fixed building pieces; only their visibility/material can
+      // change for occlusion. Their ancestor still drives the world matrix.
+      part.matrixAutoUpdate = false;
       batch.setMatrixAt(i, matrix.copy(part.matrix).scale(size.set(width, height, depth)));
     }
+    batch.updateMatrix();
+    batch.matrixAutoUpdate = false;
     const sources = new BoxSources(batch);
     sources.add(...parts);
     parent.add(sources, batch);

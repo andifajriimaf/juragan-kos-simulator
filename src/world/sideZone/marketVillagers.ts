@@ -459,7 +459,7 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
           v.collider.minZ = pos.z - VILLAGER_COLLIDER_HALF;
           v.collider.maxZ = pos.z + VILLAGER_COLLIDER_HALF;
         }
-        v.poseElapsed += Math.min(dt, 0.05);
+        v.poseElapsed += dt;
         const poseDt = marketPoseStep(v.rig.group.position, playerPos, frame + i, v.poseElapsed, dt);
         if (poseDt > 0) {
           v.rig.update(poseDt);

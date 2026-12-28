@@ -151,6 +151,9 @@ export async function installMarketV4Shops(host: ShopSwapHost): Promise<boolean>
       const mesh = meshes.get(id);
       if (!mesh) continue;
       mesh.position.z += offsetZ;
+      // Approved storefronts never move after mounting; retain exact transforms.
+      mesh.updateMatrix();
+      mesh.matrixAutoUpdate = false;
       mesh.castShadow = false;
       mesh.receiveShadow = true;
       if (id.endsWith('_glow') && mesh.material instanceof THREE.MeshStandardMaterial) {

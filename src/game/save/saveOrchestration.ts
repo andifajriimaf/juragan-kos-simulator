@@ -36,8 +36,8 @@ const MAX_DEFER_MS = 4000;
 
 export function createSaveOrchestrator(host: SaveOrchestrationHost): SaveOrchestrator {
   let debounceTimer: number | null = null;
-  /** Waktu (ms) sejak tulis save ditunda karena pemain sedang bergerak; 0 = tidak menunda. */
-  let deferredSince = 0;
+  /** First pending request, including repeated debounce requests. */
+  let pendingSince: number | null = null;
   let disposed = false;
 
   const markSavedNow = (): void => {
@@ -56,7 +56,7 @@ export function createSaveOrchestrator(host: SaveOrchestrationHost): SaveOrchest
       clearTimeout(debounceTimer);
       debounceTimer = null;
     }
-    deferredSince = 0;
+    pendingSince = null;
     if (disposed || host.canPersist?.() === false) {
       host.cancelPending();
       return false;
@@ -92,13 +92,13 @@ export function createSaveOrchestrator(host: SaveOrchestrationHost): SaveOrchest
   const flushWhenIdle = (): void => {
     const dayAdvancing = host.isDayAdvancing?.() ?? false;
     if (host.isPlayerBusy || dayAdvancing) {
-      if (deferredSince === 0) deferredSince = Date.now();
-      if (Date.now() - deferredSince < MAX_DEFER_MS) {
+      const remaining = MAX_DEFER_MS - (Date.now() - (pendingSince ?? Date.now()));
+      if (remaining > 0) {
         if (debounceTimer !== null) clearTimeout(debounceTimer);
         debounceTimer = setTimeout(() => {
           debounceTimer = null;
           flushWhenIdle();
-        }, 400);
+        }, Math.min(400, remaining));
         return;
       }
     }
@@ -110,14 +110,17 @@ export function createSaveOrchestrator(host: SaveOrchestrationHost): SaveOrchest
     if (debounceTimer !== null) {
       clearTimeout(debounceTimer);
     }
+    const now = Date.now();
+    pendingSince ??= now;
     debounceTimer = setTimeout(() => {
       debounceTimer = null;
       flushWhenIdle();
-    }, 220);
+    }, Math.max(0, Math.min(220, MAX_DEFER_MS - (now - pendingSince))));
   };
 
   const dispose = (): void => {
     disposed = true;
+    pendingSince = null;
     if (debounceTimer !== null) clearTimeout(debounceTimer);
     debounceTimer = null;
     host.cancelPending();

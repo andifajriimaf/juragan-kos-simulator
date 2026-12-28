@@ -1,3 +1,4 @@
+import { boundedPoseDelta } from '../../game/core/simulationTiming';
 import { GardenPose } from './gardenPose.ts';
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -466,7 +467,9 @@ export function createRiggedGlbNpc(
     },
     update(dt: number) {
       farming.restore();
-      const safeDt = Math.min(dt, 0.05);
+      // Distance-based pose scheduling passes accumulated time (dt*2/4).
+      // Clamping to 50ms used to make distant NPCs walk in slow motion.
+      const safeDt = boundedPoseDelta(dt);
       idleClock += safeDt;
       fishingClock += safeDt;
       if (gestureTimer > 0) {

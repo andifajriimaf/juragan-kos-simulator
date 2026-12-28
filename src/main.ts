@@ -171,6 +171,9 @@ import {
   trackDisplayPeriod,
   type DisplayPeriodTracker,
 } from './game/core/framePacing';
+import { boundedSimulationDelta } from './game/core/simulationTiming';
+import { GardenRainSync } from './game/sideZone/gardenRainSync';
+import { canonicalRoomLayout } from './game/core/canonicalRoomLayout';
 import { recordDailyReportSnapshot } from './game/core/weeklyReport';
 import { describeJuraganLevel } from './game/core/progression';
 import { computeEffectiveRoomRent, getHighestAvailableRoomClass, getRoomBlock } from './game/economy/roomRent';
@@ -1031,12 +1034,8 @@ class JuraganKosGame {
     try {
       const tex = this.proceduralEnv.rebuild(this.renderer, this.world.getSkyEnv());
       this.world.scene.environment = tex ?? null;
-      if (this.leftLotZone) {
-        this.leftLotZone.setGraphicsPreset(this.graphicsPreset, this.world.scene.environment, this.isMobileDevice);
-      }
-      if (this.marketZone) {
-        applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment, this.isMobileDevice);
-      }
+      // Presets are applied when selected/entering a zone, not on every PMREM
+      // change. The shared environment is propagated once in the finally block.
       // environmentIntensity diatur weatherSkySystem (mengikuti fase & kekuatan matahari).
     } catch {
       this.world.scene.environment = null;
@@ -5314,7 +5313,10 @@ class JuraganKosGame {
   private ensureRoomsAligned() {
     // Guarantee room indices match KosWorld's fixed door/slot indices:
     // 0..2 = 101..103 (Blok A Lt.1), 3..5 = 201..203 (Blok A Lt.2), 6..8 = 301..303 (Blok B Lt.1), 9..11 = 401..403 (Blok B Lt.2)
-    const byId = new Map(this.state.rooms.map((r) => [r.id, r]));
+    // Typical transactions do not change layout; keep canonical room arrays intact.
+    const rooms = this.state.rooms;
+    if (canonicalRoomLayout(rooms, this.state.upgrades)) return;
+    const byId = new Map(rooms.map((r) => [r.id, r]));
     const needB2 = Boolean(this.state.upgrades.blok_b_lantai_2) || byId.has(401);
     const needB1 = needB2 || Boolean(this.state.upgrades.lahan_baru) || byId.has(301);
     const needA2 = needB1 || Boolean(this.state.upgrades.lantai_2) || byId.has(201);
@@ -5345,13 +5347,15 @@ class JuraganKosGame {
     }
     this.ensureRoomsAligned();
     this.world.syncState(this.state);
-    if (this.leftLotZone) {
+    // Inactive maps resync on entry. Do not rebuild their visuals on every transaction.
+    if (this.leftLotZone && this.activeZone === 'left_lot') {
+      if (this.gardenRainSync.shouldSync(this.state, true)) syncRainAutoWater(this.state);
       this.leftLotZone.syncGarden(enableGardenField(this.state));
       this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
       this.leftLotZone.syncHotItem(this.state.day, this.state);
       this.leftLotZone.syncExpansion(this.state.leftLotExpansion);
     }
-    if (this.marketZone) {
+    if (this.marketZone && this.activeZone === 'market') {
       this.marketZone.syncDailyPromo(this.state.day);
     }
     this.updateHUD();
@@ -6672,11 +6676,21 @@ class JuraganKosGame {
     this._sleepCutscene?.dispose();
     this._sleepCutscene = null;
     this.controls.dispose();
+    // Keep the player-owned character resources out of disposable side scenes.
+    this.world.scene.add(this.world.playerRoot);
+    if (this.leftLotZone) {
+      this.sideZoneOcclusion.clearForScene(this.leftLotZone.scene);
+      disposeSideZoneGpuExtras(this.leftLotZone.scene);
+      this.leftLotZone.dispose();
+      this.leftLotZone = null;
+    }
+    if (this.marketZone) {
+      this.sideZoneOcclusion.clearForScene(this.marketZone.scene);
+      disposeSideZoneGpuExtras(this.marketZone.scene);
+      this.marketZone.dispose();
+      this.marketZone = null;
+    }
     this.world.dispose();
-    this.leftLotZone?.dispose();
-    this.leftLotZone = null;
-    this.marketZone?.dispose();
-    this.marketZone = null;
     this.dialogue.dispose();
     this.mapLoadAbort?.abort();
     this.zoneFade.dispose();
@@ -6739,7 +6753,7 @@ class JuraganKosGame {
     }
     this.timer.update(now);
     const frameSeconds = this.timer.getDelta();
-    const dt = Math.min(frameSeconds, 0.05);
+    const dt = boundedSimulationDelta(frameSeconds);
     if (this.villageCinematic) {
       this.villageCinematic.update(frameSeconds);
       return;
@@ -6826,9 +6840,7 @@ class JuraganKosGame {
       ) {
         closeLeftLotFishingOverlay();
       }
-      if (this.state.weather === 'rain' && syncRainAutoWater(this.state) > 0) {
-        this.leftLotZone.syncGarden(this.state.leftLotGarden);
-      }
+      this.syncRainWateringOnChange();
       this.world.updatePlayerRigOnly(photoModeNow ? 0 : dt);
       const zoneWeather = this.state.weather ?? 'sunny';
       this.leftLotZone.syncLighting(this.state.timeOfDay, zoneWeather, this.state.day);
@@ -6877,8 +6889,9 @@ class JuraganKosGame {
         this.controls.cameraMode === 'isometric'
       );
       pulsePortalFloorMarkers(this.kosPortalMarkers, this.elapsed);
-      this.maybeDisposeIdleSideZones(dt);
     }
+    // An inactive side zone must be eligible even while exploring the other one.
+    this.maybeDisposeIdleSideZones(dt);
     const canWalkthrough =
       this.started &&
       !photoModeNow &&
@@ -6968,7 +6981,8 @@ class JuraganKosGame {
           this.controls.playerPos.z - prevPz
         );
         const worldMoving =
-          this.activeZone !== 'kos'
+          this.activeZone !== 'kos' || this.ownerRoomActive ||
+            (this.isMobileDevice && !resolvePostProcessEnabled(this.graphicsPreset, true, this.isAndroidDevice))
             ? playerStep > 0.002
             : this.world.hasMovingActors(this.controls.playerPos);
         actorsMoving = worldMoving;
@@ -7846,7 +7860,15 @@ class JuraganKosGame {
     };
   }
 
-  /** Auto-dispose zona samping yang lama tidak dikunjungi saat di preset Hemat / mobile untuk menjaga VRAM. */
+  private readonly gardenRainSync = new GardenRainSync();
+
+  private syncRainWateringOnChange(force = false): void {
+    if (this.gardenRainSync.shouldSync(this.state, force) && syncRainAutoWater(this.state) > 0) {
+      this.leftLotZone?.syncGarden(this.state.leftLotGarden);
+    }
+  }
+
+  /** Auto-dispose zona samping yang lama tidak dikunjungi untuk menjaga VRAM. */
   private maybeDisposeIdleSideZones(dt: number): void {
     if (this.zoneTransitioning) return;
     this.sideZoneIdleCheckTimer += dt;
@@ -8281,7 +8303,9 @@ class JuraganKosGame {
       const assets = await waitForMapAssets(assetStart, report, loadAbort.signal);
       if (this.disposed) return;
       this.zoneFade.mapStage('Menyiapkan tampilan…', 96);
-      await warmMapShaders(() => this.renderer.compileAsync(this.scene(), this.camera), loadAbort.signal);
+      await warmMapShaders(() => target === 'market' && this.marketZone
+        ? this.marketZone.compileLightingVariants(this.renderer, this.camera)
+        : this.renderer.compileAsync(this.scene(), this.camera), loadAbort.signal);
       if (this.disposed) return;
       if (this.contextLost) throw new Error('WebGL context unavailable');
       this.renderScene();

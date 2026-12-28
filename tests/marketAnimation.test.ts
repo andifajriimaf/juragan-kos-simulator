@@ -28,6 +28,6 @@ test('warga jauh bergiliran dan segera mengejar pose saat pemain mendekat', () =
   assert.equal(marketPoseStep(far, far, 2, dt * 2, dt), dt * 2);
   assert.equal(marketPoseStep(far, undefined, 1, dt, dt), dt);
   const slow = marketPoseStep(far, origin, 2, 0.06, 0.04);
-  assert.equal(slow, 0.05);
-  assert.ok(Math.abs(marketPoseStep(far, far, 3, 0.06 - slow + dt, dt) - (0.01 + dt)) < 1e-9);
+  assert.equal(slow, 0.06);
+  assert.ok(Math.abs(marketPoseStep(far, far, 3, 0.06 - slow + dt, dt) - dt) < 1e-9);
 });

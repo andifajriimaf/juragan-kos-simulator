@@ -125,3 +125,22 @@ test('flush sinkron mengembalikan hasil aktual untuk penyimpanan slot manual', (
   const success = createSaveOrchestrator(makeHost().host);
   assert.equal(success.flushSaveNow(), true);
 });
+
+test('continuous actions cannot keep postponing the same pending save', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 100 });
+  const { host, writes } = makeHost();
+  const orchestrator = createSaveOrchestrator(host);
+  try {
+    orchestrator.save();
+    for (let i = 0; i < 39; i++) {
+      t.mock.timers.tick(100);
+      orchestrator.save();
+    }
+    assert.equal(writes(), 0);
+    t.mock.timers.tick(100);
+    assert.equal(writes(), 1);
+  } finally {
+    orchestrator.dispose();
+    t.mock.timers.reset();
+  }
+});

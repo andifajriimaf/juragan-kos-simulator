@@ -25,6 +25,10 @@ export function resolvePlayerCollisions(
   for (let pass = 0; pass < 2; pass++) {
     for (let ci = 0; ci < colliders.length; ci++) {
       const c = colliders[ci];
+      // Cheap broad phase before upgrade/door/furniture checks; use the current
+      // position on every iteration because a previous collider may push it.
+      // This is conservative: the exact circle-AABB test below is unchanged.
+      if (pos.x + r < c.minX || pos.x - r > c.maxX || pos.z + r < c.minZ || pos.z - r > c.maxZ) continue;
       if (c.requireNoBlockB && state.upgrades.lahan_baru) continue;
       if (c.requireBlockB && !state.upgrades.lahan_baru) continue;
       if (c.requireLift && (!state.upgrades.lahan_baru || !state.upgrades.lantai_2 || !state.upgrades.lift)) continue;

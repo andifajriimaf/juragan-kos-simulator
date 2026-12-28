@@ -30,6 +30,8 @@ export interface WeatherSkyHost {
   readonly snowSpeeds?: Float32Array | null;
   /** Opsi "Efek cuaca" — false menyembunyikan partikel salju & tutup salju (mekanik tetap). */
   readonly weatherFxEnabled?: boolean;
+  /** Exterior particle geometry is hidden while the owner room is entered. */
+  readonly outdoorVisualsVisible?: boolean;
   readonly skyDomeMat: THREE.ShaderMaterial;
   readonly sunLight: THREE.DirectionalLight;
   readonly hemiLight: THREE.HemisphereLight;
@@ -189,7 +191,7 @@ export class WeatherSkySystem {
     }
 
     host.updateConstructionAnimation(dt);
-    if (raining) {
+    if (raining && host.outdoorVisualsVisible !== false && host.weatherFxEnabled !== false) {
       host.rain.update(dt, state.activeSeasonEvent?.kind === 'hujan_ekstrem');
     }
 
@@ -200,7 +202,7 @@ export class WeatherSkySystem {
     }
     if (host.snowGroup.visible !== showSnow) host.snowGroup.visible = showSnow;
     if (host.snowCoverGroup.visible !== showSnow) host.snowCoverGroup.visible = showSnow;
-    if (showSnow && host.snowGeo && host.snowSpeeds) {
+    if (showSnow && host.outdoorVisualsVisible !== false && host.snowGeo && host.snowSpeeds) {
       const posAttr = host.snowGeo.getAttribute('position') as THREE.BufferAttribute;
       const arr = posAttr.array as Float32Array;
       // Jumlah partikel salju mengikuti drawRange preset grafis (Hemat lebih sedikit).

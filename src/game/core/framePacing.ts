@@ -10,29 +10,36 @@ export const MAX_DISPLAY_PERIOD_MS = 100;
 export const FRAME_PACING_TOLERANCE_MS = 2.5;
 /** Jumlah delta pendek berturut-turut sebelum periode refresh layar diperbarui. */
 const PERIOD_CONFIRM_SAMPLES = 3;
+const SLOWER_PERIOD_CONFIRM_SAMPLES = 12;
+const PERIOD_MATCH_TOLERANCE_MS = 0.8;
 
 export interface DisplayPeriodTracker {
-  /** Perkiraan periode refresh layar (ms); hanya turun bila layar lebih cepat dari perkiraan. */
+  /** Perkiraan periode efektif refresh layar (ms), termasuk mode adaptif 60/90/120 Hz. */
   periodMs: number;
   /** Berapa kali delta rAF berturut-turut lebih pendek dari periode saat ini. */
   shortStreak: number;
+  slowerPeriodMs: number;
+  slowerStreak: number;
 }
 
 export function createDisplayPeriodTracker(): DisplayPeriodTracker {
-  return { periodMs: DEFAULT_DISPLAY_PERIOD_MS, shortStreak: 0 };
+  return { periodMs: DEFAULT_DISPLAY_PERIOD_MS, shortStreak: 0, slowerPeriodMs: 0, slowerStreak: 0 };
 }
 
 /**
  * Perbarui perkiraan periode refresh dari jarak antar-callback rAF.
- * Frame yang lambat (delta besar) tidak menaikkan periode — hanya layar yang lebih cepat
- * (90/120 Hz) yang menurunkannya, dan itu pun harus terkonfirmasi beberapa sampel.
+ * Isolated dropped frames never raise the period. A sustained, regular cadence
+ * at 60/90 Hz can be a variable-refresh mode change. Accept it after 12 samples;
+ * longer stalls stay excluded so they do not become the display period.
  */
 export function trackDisplayPeriod(tracker: DisplayPeriodTracker, rafDeltaMs: number): void {
   if (!(rafDeltaMs >= 2) || rafDeltaMs > MAX_DISPLAY_PERIOD_MS) {
     tracker.shortStreak = 0;
+    tracker.slowerStreak = 0;
     return;
   }
   if (rafDeltaMs < tracker.periodMs - 1.5) {
+    tracker.slowerStreak = 0;
     tracker.shortStreak += 1;
     if (tracker.shortStreak >= PERIOD_CONFIRM_SAMPLES) {
       tracker.periodMs = Math.max(MIN_DISPLAY_PERIOD_MS, rafDeltaMs);
@@ -40,6 +47,20 @@ export function trackDisplayPeriod(tracker: DisplayPeriodTracker, rafDeltaMs: nu
     }
   } else {
     tracker.shortStreak = 0;
+    if (rafDeltaMs > tracker.periodMs + 1.5 && rafDeltaMs <= DEFAULT_DISPLAY_PERIOD_MS + PERIOD_MATCH_TOLERANCE_MS &&
+        (Math.abs(rafDeltaMs - 1000 / 60) <= PERIOD_MATCH_TOLERANCE_MS ||
+         Math.abs(rafDeltaMs - 1000 / 90) <= PERIOD_MATCH_TOLERANCE_MS)) {
+      if (Math.abs(rafDeltaMs - tracker.slowerPeriodMs) > PERIOD_MATCH_TOLERANCE_MS) {
+        tracker.slowerPeriodMs = rafDeltaMs;
+        tracker.slowerStreak = 1;
+      } else {
+        tracker.slowerStreak++;
+      }
+      if (tracker.slowerStreak >= SLOWER_PERIOD_CONFIRM_SAMPLES) {
+        tracker.periodMs = tracker.slowerPeriodMs;
+        tracker.slowerStreak = 0;
+      }
+    } else tracker.slowerStreak = 0;
   }
 }
 

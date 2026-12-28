@@ -282,7 +282,18 @@ export function createPostProcess(
   composer.addPass(temporalPass);
 
   return {
-    render: () => composer.render(),
+    render() {
+      // Count the entire frame, including shadow, bloom and fullscreen passes.
+      const info = renderer.info;
+      const autoReset = info.autoReset;
+      info.autoReset = false;
+      info.reset();
+      try {
+        composer.render();
+      } finally {
+        info.autoReset = autoReset;
+      }
+    },
     resize(w: number, h: number, dpr: number) {
       viewW = Math.max(1, Math.round(w * dpr));
       viewH = Math.max(1, Math.round(h * dpr));
@@ -293,10 +304,16 @@ export function createPostProcess(
     },
     setStill(still: boolean) {
       temporalPass.setStill(still, viewW, viewH);
+      // FXAA already outputs the complete image. No redundant fullscreen copy
+      // while moving; clear temporal jitter before drawing the next scene.
+      temporalPass.enabled = still;
+      if (!still && camera.view?.enabled) camera.clearViewOffset();
     },
     dispose() {
+      // EffectComposer disposes its own buffers/copy pass, not user passes.
+      // Each bloom/AA/history target must be released on map switches.
+      for (const pass of composer.passes) pass.dispose();
       composer.dispose();
-      rt.dispose();
     },
   };
 }
