@@ -1,7 +1,7 @@
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { AudioCore } from '../src/audio/core.ts';
-import { BgmPlayer } from '../src/audio/bgm.ts';
+import { BgmPlayer, getBgmPhaseConfig, type BgmMood } from '../src/audio/bgm.ts';
 import { AmbiencePlayer } from '../src/audio/ambience.ts';
 
 class ContextStub {
@@ -34,7 +34,7 @@ function replaceGlobal(name: string, value: unknown): () => void {
   };
 }
 
-function fixture(t: TestContext) {
+function fixture(t: TestContext, mood: BgmMood = { timeOfDay: 8, isRaining: false }) {
   let next = 0;
   const timers = new Map<number, () => void>();
   const win = Object.assign(new EventTarget(), {
@@ -49,7 +49,7 @@ function fixture(t: TestContext) {
   core.ctx = ctx as unknown as AudioContext;
   // Existing graph stub: ensure() can test lifecycle without creating audio nodes.
   (core as unknown as { masterGain: unknown }).masterGain = {};
-  const bgm = new BgmPlayer(core, { timeOfDay: 8, isRaining: false });
+  const bgm = new BgmPlayer(core, mood);
   t.after(() => {
     try { bgm.dispose(); core.dispose(); }
     finally { restoreWindow(); restoreDocument(); }
@@ -258,4 +258,41 @@ test('audio: traffic cooldown is not consumed during background', (t) => {
   core.setBackgrounded(false);
   amb.updateTraffic(2, true, vehicle);
   assert.equal(sounds, 2);
+});
+
+test('BGM: phase change waits for a downbeat and restarts the new theme, mute stops scheduling', (t) => {
+  const mood = { timeOfDay: 8, isRaining: false };
+  const { core, ctx, bgm, timers } = fixture(t, mood);
+  const morning = getBgmPhaseConfig('morning');
+  const rain = getBgmPhaseConfig('rain');
+  const warmth: number[] = [];
+  const pitches: number[] = [];
+  core.setBgmWarmth = (hz) => { warmth.push(hz); };
+  core.tone = (freq, duration) => {
+    assert.ok(Number.isFinite(freq) && freq >= 20 && freq < 10000);
+    assert.ok(Number.isFinite(duration) && duration > 0);
+    pitches.push(freq);
+  };
+  core.noiseBurst = () => {};
+  bgm.start();
+  const tick = () => { for (const fn of timers.values()) fn(); };
+  tick();
+  assert.deepEqual(warmth, [morning.warmthHz]);
+  assert.ok(pitches.includes(morning.phraseA[0]));
+  mood.isRaining = true;
+  for (let beat = 1; beat < 4; beat++) {
+    ctx.currentTime = morning.beatSec * beat;
+    tick();
+    assert.deepEqual(warmth, [morning.warmthHz]);
+  }
+  pitches.length = 0;
+  ctx.currentTime = morning.beatSec * 4;
+  tick();
+  assert.deepEqual(warmth, [morning.warmthHz, rain.warmthHz]);
+  assert.ok(pitches.includes(rain.phraseA[0]));
+  pitches.length = 0;
+  core.settings.muted = true;
+  ctx.currentTime += rain.beatSec * 2;
+  tick();
+  assert.equal(pitches.length, 0);
 });
