@@ -31,6 +31,7 @@ export interface TitleScreenHost {
   closeModal(): void;
   toast(msg: string, tone?: 'ok' | 'warn' | 'danger'): void;
   lockLandscapeNow(): void;
+  prepareWorld(): Promise<boolean>;
   enterGame(): void;
   save(): void;
   syncAndSave(): void;
@@ -100,11 +101,11 @@ export function openTitleSlotPickerModal(host: TitleScreenHost): void {
      </div>`
   );
 
-  document.getElementById('btn-title-play-autosave')?.addEventListener('click', () => {
+  document.getElementById('btn-title-play-autosave')?.addEventListener('click', async () => {
     host.lockLandscapeNow();
     sfx.playClick();
     host.closeModal();
-    host.enterGame();
+    if (await host.prepareWorld()) host.enterGame();
   });
 
   for (const i of [1, 2, 3]) {
@@ -114,6 +115,7 @@ export function openTitleSlotPickerModal(host: TitleScreenHost): void {
       try {
         const parsed = JSON.parse(raw) as GameState;
         if (!isValidSaveState(parsed)) throw new Error('invalid');
+        if (!await host.prepareWorld()) return;
         if (host.hasExistingSave()) {
           host.save();
           rotateBackup(storage);
@@ -223,6 +225,7 @@ export function openNewGameDifficultyModal(host: TitleScreenHost): void {
       freshState.player,
       false,
       async (appearance, kosName) => {
+        if (!await host.prepareWorld()) return;
         clearAllSaveProgress(getDefaultSaveStorage());
         freshState.player = appearance;
         freshState.kosName = kosName;

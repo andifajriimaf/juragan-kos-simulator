@@ -136,7 +136,7 @@ function makeDetailNormalTexture(kind: DetailTextureKind): THREE.CanvasTexture {
   const src = document.createElement('canvas');
   src.width = SIZE;
   src.height = SIZE;
-  const sctx = src.getContext('2d');
+  const sctx = src.getContext('2d', { willReadFrequently: true });
   if (sctx) drawDetail(sctx, SIZE, SIZE, kind);
 
   const out = document.createElement('canvas');
@@ -218,7 +218,7 @@ function makeDetailRoughnessTexture(kind: DetailTextureKind): THREE.CanvasTextur
   const src = document.createElement('canvas');
   src.width = SIZE;
   src.height = SIZE;
-  const sctx = src.getContext('2d');
+  const sctx = src.getContext('2d', { willReadFrequently: true });
   if (sctx) drawDetail(sctx, SIZE, SIZE, kind);
 
   const out = document.createElement('canvas');
@@ -270,7 +270,7 @@ function makeDetailMetalnessTexture(kind: DetailTextureKind): THREE.CanvasTextur
   const src = document.createElement('canvas');
   src.width = SIZE;
   src.height = SIZE;
-  const sctx = src.getContext('2d');
+  const sctx = src.getContext('2d', { willReadFrequently: true });
   if (sctx) drawDetail(sctx, SIZE, SIZE, kind);
 
   const out = document.createElement('canvas');
