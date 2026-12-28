@@ -1,7 +1,7 @@
-const APP_CACHE = 'juragan-kos-app-v335';
+const APP_CACHE = 'juragan-kos-app-v336';
 const ASSET_MANIFEST = {};
 const APP_SHELL_HASH = '';
-const CORE_ASSETS = ['./manifest.json', './juragan-kampung.webp', './title-courtyard.webp', './intro/fredoka-latin-700-normal.woff2', './apple-touch-icon.png?v=6', './icon-192.png?v=6', './icon-512.png?v=6'];
+const CORE_ASSETS = ['./manifest.json', './juragan-kampung.webp', './title-courtyard.webp', './intro/fredoka-latin-700-normal.woff2', './apple-touch-icon.png?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
 const scope = new URL(self.registration.scope);
 const cachePrefix = 'juragan-kos-scope-' + encodeURIComponent(scope.pathname) + '-';
 const shellCacheName = cachePrefix + APP_CACHE;
