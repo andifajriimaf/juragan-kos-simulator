@@ -76,6 +76,28 @@ async function loadTemplateOrNull(
   }
 }
 
+/** Last-resort local geometry, used only when all downloaded tree assets fail. */
+function emergencyTree(pine: boolean): THREE.Group {
+  const tree = new THREE.Group();
+  const bark = new THREE.MeshStandardMaterial({ color: 0x775039 });
+  bark.name = 'Bark';
+  const leaf = new THREE.MeshStandardMaterial({ color: 0x5d9555 });
+  leaf.name = pine ? 'Pine_Leaves' : 'Leaves';
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.25, 1.8, 7), bark);
+  trunk.position.y = 0.9;
+  tree.add(trunk);
+  for (let i = 0; i < 3; i++) {
+    const crown = new THREE.Mesh(
+      pine ? new THREE.ConeGeometry(1.05 - 0.2 * i, 1.6, 8) : new THREE.IcosahedronGeometry(0.85, 1),
+      leaf,
+    );
+    crown.position.set(pine ? 0 : (i - 1) * 0.48, 1.6 + i * 0.46, 0);
+    tree.add(crown);
+  }
+  markTemplateGeometryShared(tree);
+  return tree;
+}
+
 /** Kit pohon bersama; sekali dimuat lalu dipakai kosan, Pasar, & Kebun/Danau. */
 let sharedTemplatesPromise: Promise<KosTreeTemplates> | null = null;
 
@@ -94,7 +116,7 @@ async function loadAllKosTreeTemplates(
     if (template) common.push(template);
   }
   const pine = await loadTemplateOrNull(loader, PINE_TREE_MODEL_URL, false);
-  return { common, pine };
+  return { common: common.length ? common : [emergencyTree(false)], pine: pine ?? emergencyTree(true) };
 }
 
 /**

@@ -1,10 +1,11 @@
+import { refreshBoxBatch } from './buildingBoxBatch.ts';
 // Wall cutaway berbasis 360° line-of-sight: menyembunyikan dinding/atap yang
 // menghalangi kamera ke Juragan (kamar Blok A/B Lt.1–2, & laundry mewah/biasa).
 // Dipisah dari KosWorld; host menyediakan objek & daftar kamar.
 
 import type * as THREE from 'three';
-import { isPointInsideLaundryInterior, LAUNDRY_LOT } from './laundryBounds';
-import { segmentIntersectsBox2D } from './kosUtils';
+import { isPointInsideLaundryInterior, LAUNDRY_LOT } from './laundryBounds.ts';
+import { segmentIntersectsBox2D } from './kosUtils.ts';
 import type { RoomVisuals } from './KosWorld';
 
 /** Bagian KosWorld yang dibaca & ditulis cutaway dinding. */
@@ -16,7 +17,7 @@ export interface WallCutawayHost {
   readonly roofGroup: THREE.Group;
   readonly blockBRoof: THREE.Group;
   readonly ceilingMesh: THREE.Mesh;
-  readonly rooms: ReadonlyArray<RoomVisuals>;
+  readonly rooms: ReadonlyArray<Pick<RoomVisuals, 'floor' | 'block' | 'centerX' | 'frontWallGroup' | 'leftWallMesh' | 'rightWallMesh' | 'backWallMesh'>>;
 }
 
 export function updateWallCutawayState(
@@ -102,16 +103,15 @@ export function updateWallCutawayState(
       rv.centerX + 1.65, rv.centerX + 2.35, sideMinZ - pad * 0.5, -2.9 + pad * 0.5
     );
 
-    if (isPlayerInThisRoom) {
-      rv.frontWallGroup.visible = false;
-      rv.backWallMesh.visible = !blocksBack && cameraPos.z > backCamThreshold;
-      rv.leftWallMesh.visible = !blocksLeft;
-      rv.rightWallMesh.visible = !blocksRight;
-    } else {
-      rv.frontWallGroup.visible = !blocksFront;
-      rv.backWallMesh.visible = !blocksBack;
-      rv.leftWallMesh.visible = !blocksLeft;
-      rv.rightWallMesh.visible = !blocksRight;
-    }
+    rv.frontWallGroup.visible = !isPlayerInThisRoom && !blocksFront;
+    setWallVisible(rv.backWallMesh, !blocksBack && (!isPlayerInThisRoom || cameraPos.z > backCamThreshold));
+    setWallVisible(rv.leftWallMesh, !blocksLeft);
+    setWallVisible(rv.rightWallMesh, !blocksRight);
   }
+}
+
+function setWallVisible(wall: THREE.Mesh, visible: boolean): void {
+  if (wall.visible === visible) return;
+  wall.visible = visible;
+  refreshBoxBatch(wall);
 }

@@ -22,7 +22,6 @@ export interface RoomInteriorHost {
   readonly tenantKit: CozyTenantKit;
   readonly roomFrontKit: CozyRoomFront;
   readonly cozyWindowMats: THREE.MeshStandardMaterial[];
-  readonly sunShaftMats?: THREE.MeshBasicMaterial[];
   mat(color: number, roughness?: number, map?: THREE.Texture): THREE.MeshStandardMaterial;
   /** Material sprei bermotif: warna dari tema kos aktif, motif dari nomor kamar. */
   sheetMat(roomIndex: number, role: SheetRole, roughness?: number): THREE.MeshStandardMaterial;
@@ -615,7 +614,6 @@ function buildRoomWardrobeAndColliders(host: RoomInteriorHost, cx: number, idx: 
 export function buildRoomDecor(host: RoomInteriorHost, cx: number, idx: number, baseY: number, divZ: number, parent: THREE.Object3D, darkWoodMat: THREE.Material, furnitureMeshes: Record<FurnitureType, THREE.Group>, slotMeshes: Record<FurnitureType, THREE.Mesh>) {
   buildRoomAcUnit(host, cx, idx, baseY, divZ, parent, furnitureMeshes, slotMeshes);
   buildRoomRug(host, cx, idx, baseY, parent, furnitureMeshes, slotMeshes);
-  buildRoomAmbientDetails(host, cx, idx, baseY, divZ, parent);
   buildRoomPlantAndPoster(host, cx, idx, baseY, divZ, parent, darkWoodMat, furnitureMeshes, slotMeshes);
 }
 
@@ -654,114 +652,6 @@ function buildRoomRug(host: RoomInteriorHost, cx: number, idx: number, baseY: nu
   parent.add(rugGroup);
   furnitureMeshes.karpet = rugGroup;
   slotMeshes.karpet = host.createSlotBox(cx + 0.15, baseY + 0.22, -5.15, 1.8, 0.12, 1.5, idx, 'karpet', 'Pasang Karpet Estetik', parent);
-}
-
-function buildRoomAmbientDetails(host: RoomInteriorHost, cx: number, idx: number, baseY: number, divZ: number, parent: THREE.Object3D): void {
-  // Cozy Indonesian Room Ambient Details (tikar pandan, jam dinding, kalender, gorden biru, & sinar matahari!)
-  const tikarTex = makeCanvasTexture(128, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#e5b96f';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#c89648';
-    ctx.lineWidth = 2;
-    for (let y = 6; y < h; y += 8) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(w, y);
-      ctx.stroke();
-    }
-    for (let y = 12; y < h; y += 24) {
-      ctx.fillStyle = '#b97749';
-      ctx.fillRect(0, y, w, 4);
-      ctx.fillStyle = '#8b925e';
-      ctx.fillRect(0, y + 10, w, 3);
-    }
-    ctx.strokeStyle = '#a26a3c';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(4, 4, w - 8, h - 8);
-  });
-  const tikar = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.89, 2.14),
-    new THREE.MeshStandardMaterial({
-      map: tikarTex,
-      roughness: 0.92,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
-    })
-  );
-  tikar.rotation.x = -Math.PI / 2;
-  tikar.position.set(cx + 0.16, baseY + 0.172, -5.47);
-  parent.add(tikar);
-
-  // Wall clock & Indonesian calendar on back wall
-  const clockTex = makeCanvasTexture(96, 96, (ctx, w, h) => {
-    ctx.fillStyle = '#78350f';
-    ctx.beginPath();
-    ctx.arc(w / 2, h / 2, 46, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fffbeb';
-    ctx.beginPath();
-    ctx.arc(w / 2, h / 2, 39, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#1c1917';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(w / 2, h / 2);
-    ctx.lineTo(w / 2, 24);
-    ctx.moveTo(w / 2, h / 2);
-    ctx.lineTo(w / 2 + 18, h / 2 + 6);
-    ctx.stroke();
-  });
-  const wallClock = new THREE.Mesh(
-    new THREE.CircleGeometry(0.22, 18),
-    new THREE.MeshBasicMaterial({ map: clockTex })
-  );
-  wallClock.position.set(cx + 1.32, baseY + 2.35, divZ + 0.13);
-  parent.add(wallClock);
-
-  const calTex = makeCanvasTexture(96, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#fefefe';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#dc2626';
-    ctx.fillRect(0, 0, w, 34);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 18px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('2026', w / 2, 24);
-    ctx.fillStyle = '#334155';
-    for (let r = 0; r < 4; r++) {
-      for (let c = 0; c < 5; c++) {
-        ctx.fillRect(10 + c * 16, 46 + r * 18, 10, 10);
-      }
-    }
-  });
-  // Compact calendar placed neatly above the desk (well clear of the AC!)
-  const wallCal = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.24, 0.32),
-    new THREE.MeshBasicMaterial({ map: calTex })
-  );
-  wallCal.position.set(cx + 1.44, baseY + 1.62, divZ + 0.13);
-  parent.add(wallCal);
-
-  // Sunlight falls beneath the glazed opening on the right.
-  const sunShaftMat = new THREE.MeshBasicMaterial({
-    color: 0xfef08a,
-    transparent: true,
-    opacity: 0.24,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
-  });
-  sunShaftMat.userData.mutable = true;
-  host.sunShaftMats?.push(sunShaftMat);
-  for (let si = 0; si < 3; si++) {
-    const shaft = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 1.25), sunShaftMat);
-    shaft.rotation.x = -Math.PI / 2;
-    shaft.rotation.z = -0.35;
-    shaft.position.set(cx + 0.48 + si * 0.32, baseY + 0.174 + si * 0.001, -4.65);
-    parent.add(shaft);
-  }
 }
 
 function buildRoomPlantAndPoster(host: RoomInteriorHost, cx: number, idx: number, baseY: number, divZ: number, parent: THREE.Object3D, darkWoodMat: THREE.Material, furnitureMeshes: Record<FurnitureType, THREE.Group>, slotMeshes: Record<FurnitureType, THREE.Mesh>): void {

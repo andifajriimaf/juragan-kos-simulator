@@ -123,7 +123,7 @@ export class SideZoneIdleDisposer {
 
   /**
    * Tentukan apakah zona samping tertentu aman & layak di-dispose untuk menghemat VRAM HP.
-   * Hanya berjalan saat pemain berada di `'kos'` dan memakai preset `'hemat'` atau perangkat mobile.
+   * Never release the active side zone, even when moving directly between side zones.
    */
   public shouldDispose(
     zone: SideZoneId,
@@ -133,7 +133,7 @@ export class SideZoneIdleDisposer {
     nowMs: number,
     customThresholdMs?: number
   ): boolean {
-    if (activeZone !== 'kos') return false;
+    if (activeZone === zone) return false;
     if (preset !== 'hemat' && !isMobile) return false;
     const last = this.lastActiveMs[zone];
     if (last <= 0) return false;
@@ -153,6 +153,7 @@ const SIDE_OCC_FADE_OUT_STEP = 0.3;
  * Memudarkan atap/kanopi/tajuk pohon yang menutupi pemain tanpa mengubah material bersama (`shared`).
  */
 export class SideZoneLightOcclusion {
+  private shopsReady = false;
   private cachedScene: THREE.Scene | null = null;
   private readonly candidates: THREE.Mesh[] = [];
   private readonly candidateBounds: THREE.Box3[] = [];
@@ -174,7 +175,9 @@ export class SideZoneLightOcclusion {
     this.candidates.length = 0;
     this.candidateBounds.length = 0;
     this.cachedScene = scene;
+    // keep both gates: lake occlusion revision if present, plus market shops ready flag
     this.cachedRevision = scene.userData.lakeOcclusionRevision ?? -1;
+    this.shopsReady = scene.userData.marketShopsReady === true;
 
     scene.updateMatrixWorld(true);
     scene.traverse((obj) => {
@@ -261,7 +264,9 @@ export class SideZoneLightOcclusion {
     cameraPos: THREE.Vector3,
     isMobile: boolean
   ): void {
-    if (this.cachedScene !== scene || this.cachedRevision !== (scene.userData.lakeOcclusionRevision ?? -1)) {
+    if (this.cachedScene !== scene
+      || this.cachedRevision !== (scene.userData.lakeOcclusionRevision ?? -1)
+      || this.shopsReady !== (scene.userData.marketShopsReady === true)) {
       this.rebuildCandidates(scene, playerRoot);
     }
     this.advanceFade();

@@ -1,3 +1,4 @@
+import { batchBuildingBoxes } from './buildingBoxBatch.ts';
 import { buildDistantHomes, buildTimberBarrier } from './cozyStreetBackdrop.ts';
 import { makeLotFence, saleBoardTexture } from './tropicalLot';
 import { batchRigidChildren } from './rigidBatches';
@@ -591,6 +592,7 @@ function buildNeighborHouses(
     host.addBox(0.06, 0.9, 0.96, h.w / 2 + 0.06, 1.75, 0, hWarmGlassMat, g);
     host.addBox(0.28, 0.44, 0.62, -h.w / 2 - 0.14, 2.25, 0.8, hFrameMat, g);
 
+    batchBuildingBoxes(g);
     buildNeighborPorch(g, h.w, frontZ, h.style, hLampMat);
     host.scene.add(g);
 

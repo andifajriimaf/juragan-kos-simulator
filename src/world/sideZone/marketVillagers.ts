@@ -6,6 +6,7 @@
 // animasi memakai satu `update(dt)` tanpa alokasi per frame.
 
 import { marketPoseStep, type MarketPosition } from './marketAnimation';
+import { MarketUmbrellas } from './marketUmbrellas.ts';
 import { MarketNpcShadow } from './marketNpcShadow';
 import * as THREE from 'three';
 import type { MarketShopId } from '../../types';
@@ -54,7 +55,8 @@ interface MarketVillagerSpec {
 
 export interface MarketVillagers {
   /** Menunggu karakter GLB selesai dimuat; aman dipanggil sekali saja. */
-  load(): void;
+  load(immediate?: boolean): void;
+  prepareRain(camera: THREE.Camera): void;
   prepareShadows(camera: THREE.Camera, refresh: boolean): boolean;
   restoreShadows(): void;
   /** Animasi jalan/idle + pejalan yang sampai ujung masuk lagi dari ujung seberang (nol alokasi). */
@@ -298,6 +300,7 @@ interface MarketVillagerEntity {
 
 export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers {
   const villagers: MarketVillagerEntity[] = [];
+  const umbrellas = new MarketUmbrellas();
   const shadows = new MarketNpcShadow();
   let frame = 0;
   let raining = false;
@@ -353,6 +356,7 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
     const umbrellaColor = UMBRELLA_COLORS[index % UMBRELLA_COLORS.length];
     rig.setUmbrella(raining, umbrellaColor);
     host.scene.add(rig.group);
+    if (raining) umbrellas.register(host.scene, rig.group, MARKET_VILLAGER_SPECS.length);
     host.interactables.push(rig.group);
     // Warga solid: pemain tidak bisa menembus pedagang/pejalan pasar.
     const collider: AABB = {
@@ -403,6 +407,7 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
   };
 
   return {
+    prepareRain(camera) { if (raining) umbrellas.prepare(camera); },
     prepareShadows(camera, refresh) {
       shadows.begin(camera);
       if (!refresh) {
@@ -420,18 +425,25 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
       return refresh;
     },
     restoreShadows() {
+      umbrellas.restore();
       shadows.restore();
     },
-    load() {
-      if (started || disposed) return;
+    load(immediate = false) {
+      if (disposed || (started && !loadTimer)) return;
       started = true;
-      // Ditunda seperti pejalan kaki depan kos supaya boot pasar tetap mulus di HP.
-      loadTimer = window.setTimeout(() => {
+      const begin = () => {
         loadTimer = 0;
         if (disposed) return;
         void loadLane(0);
         void loadLane(1);
-      }, 1200);
+      };
+      if (immediate) {
+        if (loadTimer) window.clearTimeout(loadTimer);
+        begin();
+      } else if (!loadTimer) {
+        // Cinematic/preload can defer NPCs; portal readiness starts them immediately.
+        loadTimer = window.setTimeout(begin, 1200);
+      }
     },
     update(dt: number, playerPos?: MarketPosition) {
       if (dt <= 0) return;
@@ -439,6 +451,14 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
       for (let i = 0; i < villagers.length; i++) {
         const v = villagers[i];
         if (!v.rig.group.visible) continue;
+        const pos = v.rig.group.position;
+        if (!Number.isFinite(pos.x) || !Number.isFinite(pos.y) || !Number.isFinite(pos.z)) {
+          pos.set(v.spec.x, getMarketGroundY(v.spec.x, v.spec.z), v.spec.z);
+          v.collider.minX = pos.x - VILLAGER_COLLIDER_HALF;
+          v.collider.maxX = pos.x + VILLAGER_COLLIDER_HALF;
+          v.collider.minZ = pos.z - VILLAGER_COLLIDER_HALF;
+          v.collider.maxZ = pos.z + VILLAGER_COLLIDER_HALF;
+        }
         v.poseElapsed += Math.min(dt, 0.05);
         const poseDt = marketPoseStep(v.rig.group.position, playerPos, frame + i, v.poseElapsed, dt);
         if (poseDt > 0) {
@@ -480,10 +500,12 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
       raining = isRaining;
       for (let i = 0; i < villagers.length; i++) {
         villagers[i].rig.setUmbrella(raining, villagers[i].umbrellaColor);
+        if (raining) umbrellas.register(host.scene, villagers[i].rig.group, MARKET_VILLAGER_SPECS.length);
       }
     },
     dispose() {
       disposed = true;
+      umbrellas.dispose();
       if (loadTimer) {
         window.clearTimeout(loadTimer);
         loadTimer = 0;

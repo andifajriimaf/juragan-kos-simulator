@@ -18,6 +18,12 @@ import {
 } from './ui/notifications/notificationCenter';
 import { isNotificationEnabled, type NotificationCategory } from './ui/settings/notificationPrefs';
 import { ZoneFadeOverlay } from './ui/zoneFade';
+import { StabilityMonitor, type StabilityIssue } from './game/core/stabilityMonitor';
+import { RuntimeRecoveryScreen } from './ui/runtimeRecoveryScreen';
+import { bindTransactionTapGuard } from './ui/transactionTapGuard';
+import { prefetchMapNetworkAssets } from './world/mapNetworkPreload';
+import { prefetchMapLoadingArt } from './ui/mapLoadingScreen';
+import { mapAssetSnapshot, waitForMapAssets, warmMapShaders, withMapBuildDeadline } from './world/mapAssetReadiness';
 import {
   findNearBrokenFurniture,
   forecastLeavingTenants,
@@ -518,6 +524,7 @@ class JuraganKosGame {
   private marketZone: MarketZone | null = null;
   private zoneTransitioning = false;
   private zoneLoading = false;
+  private mapLoadAbort: AbortController | null = null;
   private decorEditor: ReturnType<typeof openDecorEditor> | null = null;
   private readonly decorButton = document.getElementById('btn-owner-decor');
   private readonly furnitureShopButton = document.getElementById('btn-owner-shop');
@@ -581,6 +588,10 @@ class JuraganKosGame {
   private started = false;
   private retentionWelcomePending = false;
   private contextLost = false;
+  private recoveryPaused = false;
+  private readonly stabilityMonitor = new StabilityMonitor();
+  private resourcePressureUntil = 0;
+  private readonly recoveryScreen = new RuntimeRecoveryScreen();
   private isBackgrounded = false;
   private titleScreenFrozen = false;
   private titleBootFramesLeft = 45;
@@ -902,6 +913,7 @@ class JuraganKosGame {
       e.preventDefault();
       this.contextLost = true;
       this.flushSaveNow();
+      this.recoveryScreen.waitForGraphics();
       // Lepas resource lama sebelum Three memasang konteks baru (INVALID_OPERATION).
       this.world.scene.environment = null;
       if (this.leftLotZone) this.leftLotZone.scene.environment = null;
@@ -912,12 +924,19 @@ class JuraganKosGame {
       this.toast('Tampilan 3D terputus sementara — memulihkan otomatis...', 'warn');
     }, { signal: this.uiAbort.signal });
     this.renderer.domElement.addEventListener('webglcontextrestored', () => {
-      this.contextLost = false;
-      this.aaResetPending = true;
-      this.renderer.shadowMap.needsUpdate = true;
-      this.rebuildEnvironmentMap();
-      if (!document.hidden && !this.isBackgrounded) this.renderer.render(this.scene(), this.camera);
-      this.toast('Tampilan 3D berhasil dipulihkan!', 'ok');
+      try {
+        this.contextLost = false;
+        this.aaResetPending = true;
+        this.renderer.shadowMap.needsUpdate = true;
+        this.rebuildEnvironmentMap();
+        if (!document.hidden && !this.isBackgrounded) this.renderer.render(this.scene(), this.camera);
+        if (!this.recoveryPaused) this.recoveryScreen.hide();
+        this.toast('Tampilan 3D berhasil dipulihkan!', 'ok');
+      } catch (error) {
+        this.contextLost = true;
+        this.recoveryScreen.show('Tampilan belum dapat dipulihkan. Muat ulang dari simpanan terakhir.');
+        recordRuntimeError({ source: 'error', message: 'Pemulihan WebGL gagal', detail: String(error) }, localStorage);
+      }
     }, { signal: this.uiAbort.signal });
     // pagehide/visibilitychange sudah ditangani sekali di bawah lewat flushSaveNow() (simpan sinkron),
     // jadi tidak didaftarkan lagi di sini agar tidak menulis save dua kali.
@@ -1216,7 +1235,26 @@ class JuraganKosGame {
     document.documentElement.style.setProperty('--hud-topbar-h', `${h}px`);
   }
 
+  private resetAfterResume(): void {
+    this.controls.resetInputState();
+    this.lastRafAt = 0;
+    this.lastRenderTime = 0;
+    this.timer.reset();
+    this.stabilityMonitor.heartbeat(performance.now(), false);
+    this.renderer.shadowMap.needsUpdate = true;
+    this.aaResetPending = true;
+  }
+
   private registerLifecycleListeners(): void {
+    window.addEventListener('kos-before-update', event => {
+      if (this.zoneTransitioning || this.ownerRoomTransitioning || this.isAdvancingDay) {
+        event.preventDefault();
+        this.toast('Pembaruan tersedia. Tunggu aktivitas selesai sebelum memperbarui.', 'warn');
+      } else if (this.started && !this.state.testMode && !this.recoveryPaused && !this.flushSaveNow()) {
+        event.preventDefault();
+        this.toast('Save belum berhasil disimpan. Coba lagi sebelum memperbarui.', 'warn');
+      }
+    }, { signal: this.uiAbort.signal });
     window.addEventListener('pagehide', (ev) => {
       this.flushSaveNow();
       this.isBackgrounded = true;
@@ -1232,7 +1270,7 @@ class JuraganKosGame {
     window.addEventListener('pageshow', () => {
       // Kembali dari bfcache/background: pastikan AudioContext & BGM hidup lagi.
       this.isBackgrounded = false;
-      this.controls.resetInputState();
+      this.resetAfterResume();
       sfx.resumeFromBackground('document');
       if (this.started && ensureStoryProgress(this.state).prologueSeen) {
         this.maybeShowRetentionWelcomeModal();
@@ -1258,7 +1296,7 @@ class JuraganKosGame {
         sfx.pauseForBackground('document');
       } else {
         this.isBackgrounded = false;
-        this.controls.resetInputState();
+        this.resetAfterResume();
         sfx.resumeFromBackground('document');
         if (this.started && ensureStoryProgress(this.state).prologueSeen) {
           this.maybeShowRetentionWelcomeModal();
@@ -1304,7 +1342,7 @@ class JuraganKosGame {
       },
       resumeFromBackground: () => {
         this.isBackgrounded = false;
-        this.controls.resetInputState();
+        this.resetAfterResume();
         sfx.resumeFromBackground();
         if (this.started && ensureStoryProgress(this.state).prologueSeen) {
           this.maybeShowRetentionWelcomeModal();
@@ -1336,6 +1374,7 @@ class JuraganKosGame {
         this.openPauseMenu();
       }
     }, { signal: this.uiAbort.signal });
+    bindTransactionTapGuard(this.elModalBody, this.uiAbort.signal);
     let lastErrToastAt = 0;
     window.addEventListener('error', (ev) => {
       const msg = String(ev?.message || '');
@@ -1349,6 +1388,14 @@ class JuraganKosGame {
         localStorage
       );
       const now = performance.now();
+      if (this.started && !this.recoveryPaused && this.stabilityMonitor.repeatedError(msg, now)) {
+        // Do not persist possibly inconsistent runtime state; keep the last good save.
+        this.recoveryPaused = true;
+        this.saveManager.cancelPending();
+        this.controls.resetInputState();
+        this.recoveryScreen.show('Gangguan berulang terdeteksi. Muat ulang untuk melanjutkan dari simpanan terakhir.');
+        return;
+      }
       if (now - lastErrToastAt < 5000) return;
       lastErrToastAt = now;
       this.toast(`Gangguan ringan terdeteksi (${msg.slice(0, 60)}).`, 'warn');
@@ -1471,7 +1518,7 @@ class JuraganKosGame {
           return Boolean(self.state.testMode);
         },
         // Preview layar judul bukan run yang sudah dikonfirmasi pemain.
-        canPersist: () => self.hasExistingSave || self.started,
+        canPersist: () => !self.recoveryPaused && (self.hasExistingSave || self.started),
         get elPauseSaveNote() {
           return self.elPauseSaveNote;
         },
@@ -1494,6 +1541,7 @@ class JuraganKosGame {
   }
 
   private flushSaveNow() {
+    if (this.recoveryPaused) return false;
     if (this.started && !this.retentionWelcomePending && !this.isBackgrounded) {
       touchLastSeenTimestamp(this.state, Date.now());
     }
@@ -4844,7 +4892,8 @@ class JuraganKosGame {
   private advanceToNextDay() {
     // Idempotensi: satu pergantian hari diproses sekali. Efeknya menyentuh uang, rating,
     // tagihan, dan tanggal, jadi pemicu ganda (timer fade, tombol, event) harus ditolak.
-    if (this.isAdvancingDay) return;
+    if (this.isAdvancingDay || this.recoveryPaused) return;
+    this.flushSaveNow();
     this.isAdvancingDay = true;
     const dayStartedAt = performance.now();
     const st = this.state;
@@ -5010,14 +5059,26 @@ class JuraganKosGame {
         this.leftLotZone?.syncExpansion(this.state.leftLotExpansion);
         this.syncAndSave();
       }
-    } finally {
-      this.pendingDayCtx = null;
-      this.pendingDayCtxPrevDayPhase = 0;
-      this.isAdvancingDay = false;
-      this.lastDayAdvanceMs = performance.now() - this.pendingDayStartedAt;
-      this.dayAdvanceTx = null;
-      clearDayTxMarker(getDefaultSaveStorage());
+    } catch (error) {
+      if (this.dayAdvanceTx) {
+        const plan = planDayAdvanceFailure(this.dayAdvanceTx, ADVANCE_DAY_PHASE_COUNT - 1, error);
+        if (plan.restored) {
+          this.handleDayPhaseFailure(ctx, ADVANCE_DAY_PHASE_COUNT - 1, error);
+          return;
+        }
+      }
+      this.recoveryPaused = true;
+      this.saveManager.cancelPending();
+      this.recoveryScreen.show('Pergantian hari belum selesai. Muat ulang dari simpanan terakhir.');
+      return;
     }
+    this.pendingDayCtx = null;
+    this.pendingDayCtxPrevDayPhase = 0;
+    this.isAdvancingDay = false;
+    this.lastDayAdvanceMs = performance.now() - this.pendingDayStartedAt;
+    this.dayAdvanceTx = null;
+    // A journal is useful until the completed day is actually persisted.
+    if (this.flushSaveNow() || this.state.testMode) clearDayTxMarker(getDefaultSaveStorage());
   }
 
   private leftLotGardenHost(): LeftLotGardenModalHost {
@@ -6615,7 +6676,9 @@ class JuraganKosGame {
     this.marketZone?.dispose();
     this.marketZone = null;
     this.dialogue.dispose();
+    this.mapLoadAbort?.abort();
     this.zoneFade.dispose();
+    this.recoveryScreen.dispose();
     this.postProcess?.dispose();
     this.postProcess = null;
     this.proceduralEnv.dispose();
@@ -6626,11 +6689,15 @@ class JuraganKosGame {
   private animate = (now = performance.now()) => {
     if (this.disposed) return;
     this.renderFrameToken = requestAnimationFrame(this.animate);
+    const active = this.started && !document.hidden && !this.isBackgrounded && !this.contextLost &&
+      !this.zoneTransitioning && !this.modalOpen && !this.phone.visible && !this.recoveryPaused &&
+      !this.isAdvancingDay && !this.villageCinematic && !this.photoModeActive && !this.ownerRoomTransitioning;
+    if (this.stabilityMonitor.heartbeat(now, active)) this.reportStability('frame-stall', now);
     // Ukur periode refresh layar dari jarak antar-callback rAF (60/90/120 Hz) untuk pembatas FPS mobile.
     if (this.lastRafAt > 0) trackDisplayPeriod(this.displayPeriod, now - this.lastRafAt);
     this.lastRafAt = now;
     // Jeda render saat tab/app tersembunyi (battery-saver) & pembatas FPS mobile di bawah.
-    if (document.hidden || this.isBackgrounded || this.contextLost || this.zoneLoading) {
+    if (document.hidden || this.isBackgrounded || this.contextLost || this.zoneLoading || this.recoveryPaused) {
       this.timer.update(now);
       return;
     }
@@ -6968,6 +7035,15 @@ class JuraganKosGame {
     this.maybeRefreshEnvironmentMap(dt);
     this.renderScene();
     this.renderFps.record(frameSeconds);
+    if (active && this.isMobileDevice && this.stabilityMonitor.shouldSample(now)) {
+      const info = this.renderer.info;
+      const issue = this.stabilityMonitor.sample(this.activeZone, {
+        calls: info.render.calls, triangles: info.render.triangles,
+        geometries: info.memory.geometries, textures: info.memory.textures,
+      });
+      if (issue === 'resource-growth') this.resourcePressureUntil = Date.now() + 60_000;
+      if (issue) this.reportStability(issue, now);
+    }
     if (onTitleScreen) {
       this.titleBootFramesLeft -= 1;
       if (this.titleBootFramesLeft <= 0) {
@@ -6993,6 +7069,17 @@ class JuraganKosGame {
       }
     }
   };
+
+  private reportStability(issue: StabilityIssue, now: number): void {
+    if (!this.stabilityMonitor.canReport(now)) return;
+    const info = this.renderer.info;
+    recordRuntimeError({
+      source: 'error',
+      message: 'Stabilitas: ' + issue,
+      detail: this.activeZone + ' · draw ' + info.render.calls + ' · tri ' + info.render.triangles +
+        ' · geo ' + info.memory.geometries + ' · tex ' + info.memory.textures,
+    }, localStorage);
+  }
 
   private _gameClockTickHost: GameClockTickHost | null = null;
 
@@ -7763,7 +7850,8 @@ class JuraganKosGame {
     const now = Date.now();
     if (
       this.leftLotZone &&
-      this.sideZoneDisposer.shouldDispose('left_lot', this.activeZone, this.graphicsPreset, this.isMobileDevice, now)
+      this.sideZoneDisposer.shouldDispose('left_lot', this.activeZone, this.graphicsPreset, this.isMobileDevice, now,
+        this.resourcePressureUntil > now ? 30_000 : undefined)
     ) {
       this.sideZoneOcclusion.clearForScene(this.leftLotZone.scene);
       disposeSideZoneGpuExtras(this.leftLotZone.scene);
@@ -7775,7 +7863,8 @@ class JuraganKosGame {
     }
     if (
       this.marketZone &&
-      this.sideZoneDisposer.shouldDispose('market', this.activeZone, this.graphicsPreset, this.isMobileDevice, now)
+      this.sideZoneDisposer.shouldDispose('market', this.activeZone, this.graphicsPreset, this.isMobileDevice, now,
+        this.resourcePressureUntil > now ? 30_000 : undefined)
     ) {
       this.sideZoneOcclusion.clearForScene(this.marketZone.scene);
       disposeSideZoneGpuExtras(this.marketZone.scene);
@@ -7805,7 +7894,9 @@ class JuraganKosGame {
     if (!canBuildInBackground) {
       // Smartphone: prefetch code only. Do not create a second scene/GL textures in the background.
       this.gardenModulePrefetched = true;
-      void import('./world/sideZone/leftLotScene').catch(() => { this.gardenModulePrefetched = false; });
+      prefetchMapLoadingArt();
+      if (!this.batterySaver) prefetchMapNetworkAssets();
+      void Promise.all([import('./world/sideZone/leftLotScene'), import('./world/sideZone/marketScene')]).catch(() => { this.gardenModulePrefetched = false; });
       return;
     }
     if (!this.leftLotZone) {
@@ -8045,7 +8136,8 @@ class JuraganKosGame {
   }
 
   private transitionToZone(target: 'kos' | 'left_lot' | 'market', spawn: 'default' | 'lake_top' | 'market_gang_west' = 'default'): void {
-    if (this.zoneTransitioning || this.activeZone === target) return;
+    if (this.zoneTransitioning || this.activeZone === target || this.recoveryPaused) return;
+    this.flushSaveNow();
     if (this.ownerRoomActive || this.ownerRoomTransitioning) this.exitOwnerRoomImmediate();
     const prevZone = this.activeZone;
     this.zoneTransitioning = true;
@@ -8063,7 +8155,7 @@ class JuraganKosGame {
     // lalu layar menguat perlahan ke peta tujuan.
     this.zoneFade.toBlack(() => {
       void this.performZoneSwitch(target, spawn, prevZone);
-    });
+    }, target);
   }
 
   private async performZoneSwitch(
@@ -8073,6 +8165,14 @@ class JuraganKosGame {
   ): Promise<void> {
     if (this.disposed) return;
     this.zoneLoading = true;
+    const loadAbort = new AbortController();
+    this.mapLoadAbort = loadAbort;
+    const assetStart = mapAssetSnapshot();
+    const report = ({ loaded, total }: { loaded: number; total: number }) => {
+      // Denominator can grow as GLTF discovers textures. 100% is reserved for a rendered map.
+      if (total > 0) this.zoneFade.mapStage('Memuat aset dan lingkungan…', Math.min(94, loaded / total * 94));
+      else this.zoneFade.mapStage('Menyiapkan lingkungan…');
+    };
     try {
       // Kos composer is unused in side zones. Release its render targets before building
       // the garden, reducing peak VRAM on mobile, and reset any saved temporal jitter.
@@ -8081,7 +8181,11 @@ class JuraganKosGame {
         this.postProcess = null;
         this.camera.clearViewOffset();
       }
-      if (target !== 'kos') await this.buildSideZone(target);
+      if (target !== 'kos') await withMapBuildDeadline(() => this.buildSideZone(target), loadAbort.signal);
+      if (this.disposed) return;
+      if (target === 'market') this.marketZone?.prepareForEntry();
+      // Wait before reparenting the player; on timeout the previous map stays usable.
+      await waitForMapAssets(assetStart, report, loadAbort.signal);
       if (this.disposed) return;
       closeLeftLotFishingOverlay();
       this.leftLotZone?.cancelGardenActionAnim(this.world.playerRoot);
@@ -8168,6 +8272,17 @@ class JuraganKosGame {
       this.renderer.shadowMap.needsUpdate = true;
       this.aaResetPending = true;
 
+      // Weather/season/state sync can request additional models.
+      const assets = await waitForMapAssets(assetStart, report, loadAbort.signal);
+      if (this.disposed) return;
+      this.zoneFade.mapStage('Menyiapkan tampilan…', 96);
+      await warmMapShaders(() => this.renderer.compileAsync(this.scene(), this.camera), loadAbort.signal);
+      if (this.disposed) return;
+      if (this.contextLost) throw new Error('WebGL context unavailable');
+      this.renderScene();
+      this.zoneFade.mapStage('Siap!', 100);
+      if (assets.errors.length) this.toast('Sebagian dekorasi belum termuat. Peta tetap bisa dimainkan.', 'warn');
+
     } catch (err) {
       if (!this.disposed) {
         console.warn('[side-zone] setup failed', err);
@@ -8177,6 +8292,7 @@ class JuraganKosGame {
         this.toast('Area belum berhasil dimuat. Coba masuk lagi.', 'warn');
       }
     } finally {
+      this.mapLoadAbort = null;
       this.zoneLoading = false;
       if (!this.disposed) this.zoneFade.fromBlack(() => {
         this.zoneTransitioning = false;

@@ -98,6 +98,7 @@ export function buildMapHorizon(scene: THREE.Scene, zone: keyof typeof HORIZONS)
   const leaves: THREE.BufferGeometry[] = [];
   const lamps: THREE.BufferGeometry[] = [];
   const shade: THREE.BufferGeometry[] = [];
+  const kos = zone === 'kos';
   const market = zone === 'market';
   const garden = zone === 'garden';
   const depth = end - mouth;
@@ -106,10 +107,13 @@ export function buildMapHorizon(scene: THREE.Scene, zone: keyof typeof HORIZONS)
     land.push(tint(new THREE.BoxGeometry(w, h, d).rotateX(tilt).translate(x, y, z + dz), color));
   }
   function hill(x: number, cz: number, w: number, h: number, d: number, color: number) {
-    if (market) {
+    if (market || kos) {
       // Only the upper hemisphere can be seen. Shade the ridge without another material.
       const near = w <= 10;
-      const dome = tint(new THREE.SphereGeometry(1, near ? 24 : 16, near ? 6 : 4,
+      // Distant kos ridges only need three rings above the ground.
+      const segments = kos ? (near ? 12 : 8) : (near ? 24 : 16);
+      const rings = kos ? 3 : (near ? 6 : 4);
+      const dome = tint(new THREE.SphereGeometry(1, segments, rings,
         0, Math.PI*2, 0, Math.PI/2), color);
       const { position, color: rgb } = dome.attributes;
       for (let i = 0; i < position.count; i++) {
@@ -117,7 +121,7 @@ export function buildMapHorizon(scene: THREE.Scene, zone: keyof typeof HORIZONS)
         rgb.setXYZ(i, rgb.getX(i)*(0.58+0.8*t), rgb.getY(i)*(0.76+0.55*t), rgb.getZ(i)*(1.1-0.18*t));
       }
       land.push(dome.scale(w, h, d).translate(x, -0.7, cz));
-      if (w === 10) {
+      if (market && w === 10) {
         for (let i = 0; i < 13; i++) {
           const angle = -1.12+i*0.18;
           const radius = 0.68+0.08*Math.sin(2*i);
@@ -154,10 +158,10 @@ export function buildMapHorizon(scene: THREE.Scene, zone: keyof typeof HORIZONS)
         }
         continue;
       }
-      land.push(tint(new THREE.SphereGeometry(1, 8, 5).scale(1.8, drop + 0.4, 1.25)
+      land.push(tint(new THREE.SphereGeometry(1, 8, kos ? 4 : 5).scale(1.8, drop + 0.4, 1.25)
         .translate(front + side, height + 1.58, z + j), j % 2 ? 0x669549 : 0x547f42));
       for (let k = 0; k < 3; k++) {
-        land.push(tint(new THREE.SphereGeometry(1, 6, 4).scale(0.25, drop * 0.55, 0.28)
+        land.push(tint(new THREE.SphereGeometry(1, kos ? 5 : 6, kos ? 3 : 4).scale(0.25, drop * 0.55, 0.28)
           .translate(front - side * 0.42, height + 1.46 - k * drop * 0.47, z + j + 0.1 * k),
           k % 2 ? 0x79aa49 : 0x94bb54));
       }
@@ -198,7 +202,10 @@ export function buildMapHorizon(scene: THREE.Scene, zone: keyof typeof HORIZONS)
           }
           continue;
         }
-        leaves.push(tint(new THREE.SphereGeometry(1, 7, 4).scale(1.2, h, 1.1)
+        const shrub = kos
+          ? new THREE.SphereGeometry(1, 7, 2, 0, Math.PI * 2, 0, Math.PI / 2)
+          : new THREE.SphereGeometry(1, 7, 4);
+        leaves.push(tint(shrub.scale(1.2, h, 1.1)
           .translate(x, 0, cz), j % 2 ? 0x649443 : 0x8db64d));
       }
     }

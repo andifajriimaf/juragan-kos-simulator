@@ -81,6 +81,8 @@ export async function benchmark(cdp, androidPort) {
   const fpsCap = Number(process.argv.find(s => s.startsWith('--fps='))?.split('=')[1] ?? 30);
   assert.ok([30, 45, 60].includes(fpsCap), 'Target FPS benchmark tidak valid');
   console.log({ preset, fpsCap });
+  const transitionCycles = Number(process.argv.find(s => s.startsWith('--transition-cycles='))?.split('=')[1] ?? 2);
+  assert.ok(Number.isInteger(transitionCycles) && transitionCycles >= 1 && transitionCycles <= 100, 'Transition cycles must be 1–100');
   const minutes = Number(process.argv.find(s => s.startsWith('--soak-minutes='))?.split('=')[1] ?? 0);
   assert.ok(Number.isFinite(minutes) && (minutes === 0 || (minutes >= 30 && minutes <= 60)));
   const server = await createServer({
@@ -158,7 +160,7 @@ export async function benchmark(cdp, androidPort) {
     // Ukur durasi mulai dari baseline sesudah pemanasan, bukan sejak boot.
     const warmup = minutes ? 3 : 0;
     let deadline = 0;
-    for (let cycle = 1; cycle <= warmup + (minutes ? 4 : 2) || Date.now() < deadline; cycle++) {
+    for (let cycle = 1; cycle <= warmup + (minutes ? 4 : transitionCycles) || Date.now() < deadline; cycle++) {
       for (const zone of ['market', 'left_lot', 'kos']) {
         await cdp.eval(`qaGame.transitionToZone('${zone}')`);
         await cdp.waitFor(`qaGame.activeZone === '${zone}' && !qaGame.zoneTransitioning`, zone, 90000);

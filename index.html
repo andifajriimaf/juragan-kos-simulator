@@ -98,7 +98,10 @@
         var banner = document.getElementById('pwa-update-banner');
         var reloading = false;
         if('serviceWorker' in navigator){
+          var hadController = Boolean(navigator.serviceWorker.controller);
           navigator.serviceWorker.addEventListener('controllerchange', function(){
+            // First install claims the current page; do not interrupt a new game.
+            if (!hadController) { hadController = true; return; }
             if (reloading) return;
             reloading = true;
             location.reload();
@@ -108,6 +111,7 @@
               var showUpdate = function(){
                 if(banner) banner.classList.remove('hidden');
                 if(banner) banner.onclick = function(){
+                  if (!window.dispatchEvent(new Event('kos-before-update', { cancelable: true }))) return;
                   if(reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
                   else location.reload();
                 };

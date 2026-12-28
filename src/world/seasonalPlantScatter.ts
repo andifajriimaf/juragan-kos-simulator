@@ -107,6 +107,7 @@ export const SCATTER_ZONES: readonly ScatterZone[] = [
 
 export class SeasonalPlantScatter {
   private readonly group = new THREE.Group();
+  get renderGroup(): THREE.Object3D { return this.group; }
   private readonly mounts: NaturePlantMount[] = [];
   private currentSeason: PlantSeason | null = null;
   private loadToken = 0;

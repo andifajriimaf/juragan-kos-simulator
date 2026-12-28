@@ -325,6 +325,7 @@ export class WeatherSkySystem {
       }
       for (let i = 0; i < host.sunShaftMats.length; i++) {
         const sm = host.sunShaftMats[i];
+        sm.visible = shaftOpacity > 0;
         sm.opacity = shaftOpacity;
         sm.color.setHex(shaftHex);
       }

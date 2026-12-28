@@ -71,10 +71,18 @@ export async function checkGardenTransition(cdp) {
   async function visit(zone) {
     const start = Date.now();
     const before = await cdp.eval('window.__gardenFrames');
-    await cdp.eval(`qaGame.transitionToZone('${zone}')`);
+    const splash = await cdp.eval(`(() => {
+      qaGame.transitionToZone('${zone}');
+      const el = document.querySelector('.map-loading-screen');
+      return { visible: !!el && !el.hidden, title: el?.querySelector('h2')?.textContent, art: el?.style.backgroundImage };
+    })()`);
+    assert.ok(splash.visible && splash.art.includes('url('), 'map-specific splash not activated');
+    assert.ok(splash.title.includes(zone === 'left_lot' ? 'Danau & Kebun' : zone === 'market' ? 'Pasar RT 04' : 'KosKita'));
     await cdp.waitFor(`qaGame.activeZone === '${zone}' && !qaGame.zoneTransitioning && window.__gardenFrames > ${before}`, zone, 90_000);
     assert.equal(await cdp.eval('qaGame.renderer.getContext().getError()'), 0);
     assert.equal(await cdp.eval('qaGame.contextLost'), false);
+    assert.equal(await cdp.eval("document.querySelector('.map-loading-screen').hidden"), true);
+    assert.equal(await cdp.eval("document.querySelector('.map-loading-screen progress').value"), 100);
     assert.deepEqual(await cdp.eval('window.__gardenFaceProbe()'), baseline, 'portrait changed after zone transition');
     console.log('Zone:', zone, 'ms:', Date.now() - start, 'portrait unchanged');
   }
@@ -88,6 +96,7 @@ export async function checkGardenTransition(cdp) {
   })()`);
   await cdp.waitFor("qaGame.activeZone === 'kos' && !qaGame.zoneTransitioning", 'portal recovery', 90_000);
   await visit('left_lot');
+  await visit('market');
   await visit('kos');
   await cdp.eval('window.__gardenNpc.group.removeFromParent(); window.__gardenNpc.dispose?.()');
   console.log('PASS: female player + NPC textures, repeated portal transitions and setup-error recovery.');

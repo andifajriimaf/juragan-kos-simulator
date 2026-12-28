@@ -1,3 +1,5 @@
+import { MapLoadingScreen, type LoadingMap } from './mapLoadingScreen';
+
 // Fade layar penuh antar peta (gaya Harvest Moon): layar menggelap cepat saat pemain
 // melewati gapura, peta baru disiapkan saat layar gelap, lalu layar menguat perlahan
 // ke peta baru. Elemen overlay dibuat sekali & semua timer dibersihkan lewat dispose().
@@ -11,6 +13,7 @@ export const ZONE_FADE_IN_MS = 340;
 
 export class ZoneFadeOverlay {
   private el: HTMLDivElement | null = null;
+  private loading: MapLoadingScreen | null = null;
   private outTimer = 0;
   private inTimer = 0;
 
@@ -26,9 +29,20 @@ export class ZoneFadeOverlay {
   }
 
   /** Gelapkan layar ke hitam; `onBlack` dipanggil saat layar sudah pekat (siap tukar peta). */
-  public toBlack(onBlack: () => void): void {
+  public toBlack(onBlack: () => void, target?: LoadingMap): void {
     this.clearTimers();
     const el = this.ensureEl();
+    if (target) {
+      if (!this.loading) {
+        this.loading = new MapLoadingScreen();
+        el.append(this.loading.root);
+      }
+      this.loading.show(target);
+      el.removeAttribute('aria-hidden');
+    } else {
+      this.loading?.hide();
+      el.setAttribute('aria-hidden', 'true');
+    }
     el.classList.remove('visible');
     // Paksa reflow supaya transisi opacity selalu berjalan dari 0 → 1.
     void el.offsetWidth;
@@ -39,6 +53,10 @@ export class ZoneFadeOverlay {
     }, ZONE_FADE_OUT_MS + ZONE_FADE_HOLD_MS);
   }
 
+  public mapStage(message: string, progress?: number): void {
+    this.loading?.setStage(message, progress);
+  }
+
   /** Buka layar dari hitam ke peta baru; `onDone` dipanggil setelah layar kembali terang. */
   public fromBlack(onDone?: () => void): void {
     if (this.inTimer) {
@@ -46,10 +64,11 @@ export class ZoneFadeOverlay {
       this.inTimer = 0;
     }
     if (this.el) this.el.classList.remove('visible');
-    if (!onDone) return;
     this.inTimer = window.setTimeout(() => {
       this.inTimer = 0;
-      onDone();
+      this.loading?.hide();
+      this.el?.setAttribute('aria-hidden', 'true');
+      onDone?.();
     }, ZONE_FADE_IN_MS);
   }
 
@@ -70,6 +89,7 @@ export class ZoneFadeOverlay {
     if (this.el) {
       this.el.remove();
       this.el = null;
+      this.loading = null;
     }
   }
 }

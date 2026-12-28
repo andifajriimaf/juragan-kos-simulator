@@ -1,3 +1,4 @@
+import { MarketPlantShadows } from './marketCaster.ts';
 import { batchRigidChildren } from '../rigidBatches.ts';
 import { marketMarkings, patioTiles, curbStone, snowSprite } from './marketPolish.ts';
 import { addRipples, plantTreeBeds, rainStreak } from './marketFinish.ts';
@@ -157,6 +158,8 @@ export class MarketZone {
   private readonly plantScatter: SeasonalPlantScatter;
   private plantScatterSeason: string | null = null;
   /** Tutup salju tajuk pohon pasar (tampil hanya saat musim salju). */
+  private readonly plantShadows = new MarketPlantShadows();
+  private readonly marketTrees: THREE.Group[] = [];
   private readonly treeSnowCaps: THREE.Mesh[] = [];
   private disposed = false;
   private readonly shopWindowMats: THREE.MeshStandardMaterial[] = [];
@@ -235,6 +238,7 @@ export class MarketZone {
           const south = banner.category === 'sanitation' || banner.category === 'decor_material' || banner.category === 'pet';
           banner.group.position.set(south ? -0.25 : 0, south ? -1.15 : -0.55, south ? 1.03 : -0.53);
         }
+        this.scene.userData.marketShopsReady = true;
         this.legacyShops.length = 0;
         this.lastSyncedWeather = null;
       },
@@ -262,19 +266,31 @@ export class MarketZone {
     });
     this.villagers.load();
     this.scene.onBeforeRender = (renderer, _scene, camera) => {
+      this.villagers.prepareRain(camera);
       const shadow = renderer.shadowMap;
       if (!shadow.enabled || !this.sunLight.castShadow) return;
       // A camera turn can expose a previously skipped shadow even while idle.
-      if (this.villagers.prepareShadows(camera, shadow.autoUpdate || shadow.needsUpdate)) {
+      const plants = this.plantShadows.prepare(camera, this.marketTrees,
+        this.plantScatter.renderGroup, shadow.autoUpdate || shadow.needsUpdate);
+      if (this.villagers.prepareShadows(camera, plants)) {
+        if (!plants) this.plantShadows.prepare(camera, this.marketTrees, this.plantScatter.renderGroup, true);
         shadow.needsUpdate = true;
       }
     };
-    this.scene.onAfterRender = () => this.villagers.restoreShadows();
+    this.scene.onAfterRender = () => {
+      this.plantShadows.restore();
+      this.villagers.restoreShadows();
+    };
 
     this.roofSnowCaps.visible = false;
     this.scene.add(this.roofSnowCaps);
 
     this.syncLighting(9.0, 'sunny');
+  }
+
+  /** Start deferred NPC loads under the map loading screen, before readiness is checked. */
+  public prepareForEntry(): void {
+    this.villagers.load(true);
   }
 
   private addBox(
@@ -856,7 +872,7 @@ export class MarketZone {
   }
 
   private buildStreetLamps(): void {
-    // 6 tiang PJU tinggi di kedua sisi jalan raya + 3 PointLight persisten tanpa shadow (0 shader recompile)
+    // 6 tiang PJU tinggi di kedua sisi jalan raya + 3 PointLight persisten tanpa shadow
     this.lampBulbMat = new THREE.MeshStandardMaterial({
       color: 0xfff7d6,
       emissive: 0xffd27a,
@@ -957,6 +973,8 @@ export class MarketZone {
   }
 
   private collectMarketTreeMats(placed: PlacedKosTree): void {
+    this.marketTrees.push(placed.group);
+    this.plantShadows.invalidate();
     for (let i = 0; i < placed.leafMats.length; i++) this.treeLeafMats.push(placed.leafMats[i]);
     for (let i = 0; i < placed.snowCaps.length; i++) this.treeSnowCaps.push(placed.snowCaps[i]);
   }
@@ -964,6 +982,7 @@ export class MarketZone {
   /** Samakan dedaunan pohon pasar dengan pohon kos untuk hari & cuaca yang sedang aktif. */
   private applyCurrentTreeSeason(): void {
     const day = this.lastSyncedDay >= 1 ? this.lastSyncedDay : 1;
+    const oldSnow = this.treeSnowCaps[0]?.visible;
     applyMarketTreeSeason(
       this.treeLeafMats,
       this.treeSnowCaps,
@@ -971,6 +990,7 @@ export class MarketZone {
       this.activeWeather,
       this.weatherFxEnabled
     );
+    if (oldSnow !== this.treeSnowCaps[0]?.visible) this.plantShadows.invalidate();
   }
 
   private buildPortalsAndBarriers(): void {
@@ -1385,6 +1405,8 @@ export class MarketZone {
     const lampIntensity = isNight ? 5.2 : isDusk ? (isRain ? 3.5 : 2.0) : isRain ? 2.8 : 0;
     for (let i = 0; i < this.nightPointLights.length; i++) {
       this.nightPointLights[i].intensity = lampIntensity;
+      // No direct light at zero intensity. Keep the same lights for rain and dusk.
+      this.nightPointLights[i].visible = lampIntensity > 0;
     }
     this.lampBulbMat.emissiveIntensity = isNight ? 2.35 : isDusk ? 1.45 : isRain ? 1.3 : 0.08;
     // Glow genangan cahaya hanya saat lampu benar-benar menyala (senja/malam), bukan siang hujan.
@@ -1441,6 +1463,7 @@ export class MarketZone {
       this.snowPoints.visible = false;
       this.puddleGroup.visible = false;
       this.roofSnowCaps.visible = false;
+      this.plantShadows.invalidate();
       for (let i = 0; i < this.treeSnowCaps.length; i++) {
         this.treeSnowCaps[i].visible = false;
       }
