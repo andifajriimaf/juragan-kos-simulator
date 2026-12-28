@@ -1,3 +1,4 @@
+import { setRigBounds } from './rigBounds.ts';
 import { ROAD_CENTER_Z, FAR_CURB_Z, NEAR_WALK_Z } from '../game/core/streetLayout.ts';
 import * as THREE from 'three';
 import { mountCozyVehicle } from './cozyVehicles';
@@ -58,6 +59,7 @@ function buildStreetPedestrians(host: StreetLifeHost): void {
     rig.group.position.set(w.x, 0.12, w.laneZ);
     rig.group.rotation.y = w.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
     rig.setWalking(true);
+    setRigBounds(rig.group, w.glbHeight);
     tagInteractable(rig.group, {
       id: `street_npc_${idx}`,
       kind: 'street_npc',

@@ -2,6 +2,7 @@
 // yang belum terpakai (plus pewarnaan tint) supaya jalanan tetap hidup. Dipisah
 // dari KosWorld; host menyediakan daftar warga, pool spesimen, & aksi scene.
 
+import { setRigBounds } from './rigBounds.ts';
 import * as THREE from 'three';
 import { quaterniusChars, type AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
 import { tagInteractable } from './kosUtils';
@@ -107,6 +108,7 @@ export function rotateStreetWalkerFor(host: StreetWalkerSwapHost, w: StreetWalke
       newRig.group.position.set(spawnX, 0.12, w.laneZ);
       newRig.group.rotation.y = w.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
       newRig.setWalking(true);
+      setRigBounds(newRig.group, spec.glbHeight);
       newRig.setUmbrella(host.isRaining, w.umbrellaColor);
       tagInteractable(newRig.group, {
         id: w.id,

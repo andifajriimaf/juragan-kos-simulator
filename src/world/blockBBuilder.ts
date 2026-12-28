@@ -1,5 +1,6 @@
 import { makeLotFence, saleBoardTexture } from './tropicalLot';
 import { batchRigidChildren } from './rigidBatches';
+import { batchBuildingBoxes } from './buildingBoxBatch.ts';
 import { batchBuildingParts } from './ownerHouseBatch.ts';
 import { balconyGarden, porchPosts, walnutCanopy } from './cozyVeranda.ts';
 import * as THREE from 'three';
@@ -249,6 +250,7 @@ export function buildBlockBExpansionGroup(
     host.addBox(0.07, 0.99, 0.16, blx, 0, 0, blockBSignFrameMat, blokBSign, false, false);
   }
   // Plang nama Blok B tertutup selama Blok B masih lantai 1 — muncul setelah Lt.2 Blok B dibangun.
+  batchBuildingBoxes(blokBSign);
   blokBSign.visible = false;
   host.blokBSignMesh = blokBSign;
   host.blockBGroup.add(blokBSign);
@@ -261,6 +263,9 @@ export function buildBlockBExpansionGroup(
   host.addBox(13.5, 0.05, 0.06, bx, 3.2, -0.78, modLedWarm, host.blockBRoof, false, false);
   host.addBox(12.4, 0.34, 10.6, bx, 3.66, -7.2, host.blockBRoofMetalMat, host.blockBRoof);
   host.addBox(12.5, 0.06, 10.7, bx, 3.85, -7.2, host.blockBRoofEdgeMat, host.blockBRoof);
+  // Only the fixed shell. Rooms and movable fittings are added afterwards.
+  batchBuildingBoxes(host.blockBRoof);
+  batchBuildingBoxes(host.blockBGroup);
   host.blockBGroup.add(host.blockBRoof);
   // Blok B rooms 301, 302, 303 (indices 6, 7, 8) with colliders!
   [-4.0, 0.0, 4.0].forEach((ox, i) => {
@@ -327,6 +332,8 @@ export function buildBlockBExpansionGroup(
   }
   host.addBox(12.6, 0.07, 0.07, bx, floor2Y + 2.96, -1.08, ledStripMat, host.blockBFloor2LuxPillars);
   batchBuildingParts(host.blockBFloor2LuxPillars);
+  batchBuildingBoxes(host.blockBFloor2LuxPillars);
+  batchBuildingBoxes(host.blockBSecondFloorGroup);
   host.blockBSecondFloorGroup.add(host.blockBFloor2LuxPillars);
   // LUXURY PANORAMIC GLASS ELEVATOR (Lift Kaca Mewah) in the center corridor between Blok A & Blok B!
   host.buildLuxuryElevator(floor2Y);
@@ -438,6 +445,7 @@ export function buildBlockBExpansionGroup(
     host.addBox(0.22, 0.05, 0.18, gx, 1.88, 6.19, sconceIronB, gateDetails, false, false);
   }
   batchBuildingParts(gateDetails);
+  batchBuildingBoxes(gateDetails);
   host.blockBGroup.add(gateDetails);
   // Gapura gerbang Blok B: papan nama di antara dua tiang gerbang — dibuat sama persis
   // dengan gapura Blok A (papan enamel tema + bingkai kayu), lihat syncBlockBSignAppearance.
@@ -464,6 +472,7 @@ export function buildBlockBExpansionGroup(
   for (const gbx of [-1.835, 1.835]) {
     host.addBox(0.07, 1.05, 0.18, gbx, 0, 0, gateSignFrameMatB, gateSignBoardB, false, false);
   }
+  batchBuildingBoxes(gateSignBoardB);
   host.blockBGateSignMesh = gateSignBoardB;
   // Right perimeter fence enclosing Blok B (x: 21.5, z: -7.5 -> 5.9)
   host.addBox(0.3, 1.25, 13.5, 21.5, 0.62, -0.8, fenceMatB, host.blockBGroup);
@@ -515,6 +524,7 @@ export function buildBlockBExpansionGroup(
     host.blockBLuxGroup.add(bGateLamp);
   }
   batchBuildingParts(host.blockBLuxGroup);
+  batchBuildingBoxes(host.blockBLuxGroup);
   host.blockBGroup.add(host.blockBLuxGroup);
 
   host.scene.add(host.blockBGroup);

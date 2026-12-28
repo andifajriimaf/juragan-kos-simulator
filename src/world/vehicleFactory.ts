@@ -1,3 +1,4 @@
+import { setRigBounds } from './rigBounds.ts';
 import * as THREE from 'three';
 import { quaterniusChars } from './QuaterniusCharacterLoader';
 
@@ -467,7 +468,7 @@ function buildMotorbikeRider(host: VehicleFactoryHost, bike: THREE.Group, helmet
       customGlbHeight: 1.68,
     })
     .then((rig) => {
-      rig.group.traverse((obj) => {
+      if (isOjolBike) rig.group.traverse((obj) => {
         obj.frustumCulled = false;
       });
       rig.group.position.set(-0.215, 0.39, 0);
@@ -482,6 +483,7 @@ function buildMotorbikeRider(host: VehicleFactoryHost, bike: THREE.Group, helmet
       for (let step = 0; step < 25; step++) {
         rig.update(0.05);
       }
+      if (!isOjolBike) setRigBounds(rig.group, 1.68);
       bike.visible = true;
     })
     .catch(() => {
