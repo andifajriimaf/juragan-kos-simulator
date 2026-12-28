@@ -444,6 +444,7 @@ export class WeatherSkySystem {
       for (let i = 0; i < streetGlowMats.length; i++) {
         const gm = streetGlowMats[i];
         if (gm.opacity !== glowOpacity) gm.opacity = glowOpacity;
+        gm.visible = glowOpacity > 0;
       }
     }
     host.nightLampHalos.set(light.haloOpacity, lampOn);

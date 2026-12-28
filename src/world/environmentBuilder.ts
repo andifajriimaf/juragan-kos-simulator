@@ -1,3 +1,4 @@
+import { buildDistantHomes, buildTimberBarrier } from './cozyStreetBackdrop.ts';
 import { makeLotFence, saleBoardTexture } from './tropicalLot';
 import { batchRigidChildren } from './rigidBatches';
 import { buildMapHorizon } from './mapHorizon.ts';
@@ -21,7 +22,6 @@ import {
 import { getPropTexture } from './propTextures';
 import { OWNER_HOME_FACADE_NAME } from './ownerHouseFacade';
 import { OWNER_HOME_HOUSE } from '../game/core/ownerRoom';
-import { addPropContactShadow } from './buildingContactShadows';
 import { buildGangAlleyDressing, KOS_SIDE_ALLEY_DRESSING } from './gangAlleyDressing';
 import { buildKampungGateFrame } from './sideZone/kampungGate';
 import { buildPasarStreetGate } from './sideZone/pasarGate';
@@ -37,11 +37,7 @@ import {
   type NeighborRoofRunoffRefs,
 } from './roofRunoff';
 import {
-  ACROSS_LAMP_XS,
-  ACROSS_LAMP_Z,
   buildStreetLamps,
-  KOS_SIDE_LAMP_XS,
-  KOS_SIDE_LAMP_Z,
   STREET_LAMP_BULB_COLOR,
   STREET_LAMP_EMISSIVE_COLOR,
 } from './streetLamps';
@@ -122,40 +118,15 @@ function buildGrassAndDistant(host: EnvironmentBuilderHost, neighborSnowCaps: TH
   buildMapHorizon(host.scene, 'kos');
 
   // Distant silhouette trees & neighbor rooftops behind & beside the kos so the horizon feels lush & expansive!
-  const distWallMats = [
-    host.mat(0xefe2d2, 0.9),
-    host.mat(0xe2ede6, 0.9),
-    host.mat(0xf2e4d8, 0.9),
-  ];
-  const distTrimMat = host.mat(0xffebd2, 0.85);
-  const distWinMat = host.mat(0x64748b, 0.45);
-  const distRoofMat = host.mat(0x9a3f22, 0.84, makeRoofTexture(), true);
+  const distRoofMat = host.mat(0xffe3c9, 0.84, makeRoofTexture(5, 2), true);
   host.addRainWetExt?.(distRoofMat);
+  buildDistantHomes(host.scene, distRoofMat, neighborSnowCaps);
   const distantTrees: [number, number, number][] = [
     [-36, -24, 1.05], [-26, -28, 1.15], [-16, -30, 1.05], [-6, -31, 1.15], [5, -31, 1.1],
     [16, -30, 1.15], [26, -28, 1.05], [36, -25, 1.1], [44, -22, 1.05],
     [-40, -10, 1.1], [-38, 2, 1.0], [44, -8, 1.1], [46, 4, 1.0],
   ];
   buildDistantCozyTrees(host.scene, distantTrees);
-  const distantHouses: [number, number, number, number][] = [
-    [-28, -22, 6.2, 4.4], [-14, -24, 7.0, 4.8], [6, -25, 6.8, 4.6], [26, -23, 6.4, 4.5],
-    [-34, -14, 5.8, 4.2], [43.5, -14, 6.2, 4.4],
-  ];
-  distantHouses.forEach(([hx, hz, hw, hd], hi) => {
-    host.addBox(hw, 3.2, hd, hx, 1.6, hz, distWallMats[hi % distWallMats.length], host.scene, false, false);
-    host.addBox(hw + 0.36, 0.14, hd + 0.36, hx, 3.22, hz, distTrimMat, host.scene, false, false);
-    // Simple front-facing windows so distant houses read as warm neighborhood homes
-    for (const wx of [-hw * 0.24, hw * 0.24]) {
-      host.addBox(1.05, 1.05, 0.08, hx + wx, 1.8, hz + hd / 2 + 0.02, distTrimMat, host.scene, false, false);
-      host.addBox(0.9, 0.9, 0.06, hx + wx, 1.8, hz + hd / 2 + 0.04, distWinMat, host.scene, false, false);
-    }
-    const distRoofRadius = Math.max(hw, hd) * 0.75;
-    const hr = new THREE.Mesh(new THREE.ConeGeometry(distRoofRadius, 2.25, 4), distRoofMat);
-    hr.rotation.y = Math.PI / 4;
-    hr.position.set(hx, 4.35, hz);
-    neighborSnowCaps.push(attachNeighborRoofSnowCap(hr, distRoofRadius, 2.25));
-    host.scene.add(hr);
-  });
 }
 
 function buildRoadAndSidewalks(host: EnvironmentBuilderHost): void {
@@ -314,53 +285,19 @@ function buildStreetBarriersAndPortal(host: EnvironmentBuilderHost): void {
 
 function buildLeftStreetBarrier(host: EnvironmentBuilderHost): void {
   const bx = -33.5;
-  const barrierPostMat = host.mat(0x334155, 0.72);
-  const barrierStripeMat = host.mat(0xf59e0b, 0.55);
-  const barrierWhiteMat = host.mat(0xf8fafc, 0.6);
-  const lockedSignTex = makeCanvasTexture(360, 140, (ctx, w, h) => {
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#f59e0b';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(6, 6, w - 12, h - 12);
-    ctx.fillStyle = '#fde68a';
-    ctx.font = 'bold 28px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('🔒 MAP BELUM DIBUKA', w / 2, 62);
-    ctx.fillStyle = '#cbd5e1';
-    ctx.font = 'bold 20px sans-serif';
-    ctx.fillText('Segera Hadir', w / 2, 106);
-  });
-  const lockedSignMat = host.mat(0xffffff, 0.62, lockedSignTex);
-
-  const bg = new THREE.Group();
-  bg.position.set(bx, 0, 0);
-
-  // Palang solid menutup trotoar & seberang jalan di ujung kiri (lalu lintas lewat di bawahnya).
-  for (const [z1, z2] of [
-    [4.85, southZ(7.65)],
-    [southZ(14.85), southZ(17.6)],
-  ] as const) {
-    const len = z2 - z1;
-    const cz = (z1 + z2) / 2;
-    host.addBox(0.14, 1.05, 0.14, 0, 0.52, z1, barrierPostMat, bg, false, false);
-    host.addBox(0.14, 1.05, 0.14, 0, 0.52, z2, barrierPostMat, bg, false, false);
+  const walks = [[4.85, southZ(7.65)], [southZ(14.85), southZ(17.6)]] as const;
+  const posts = [southZ(7.75), southZ(14.68)] as const;
+  const bg = buildTimberBarrier(walks, posts, ROAD_CENTER_Z);
+  bg.position.x = bx;
+  for (const [z1, z2] of walks) {
     host.colliders.push({ minX: bx - 0.1, maxX: bx + 0.1, minZ: z1 - 0.1, maxZ: z1 + 0.1, floor: 1 });
     host.colliders.push({ minX: bx - 0.1, maxX: bx + 0.1, minZ: z2 - 0.1, maxZ: z2 + 0.1, floor: 1 });
-    host.addBox(0.1, 0.12, len, 0, 0.82, cz, barrierStripeMat, bg, false, false);
-    host.addBox(0.1, 0.12, len, 0, 0.48, cz, barrierWhiteMat, bg, false, false);
     host.colliders.push({ minX: bx - 0.09, maxX: bx + 0.09, minZ: z1, maxZ: z2, floor: 1 });
   }
+  for (const z of posts) {
+    host.colliders.push({ minX: bx - 0.16, maxX: bx + 0.16, minZ: z - 0.16, maxZ: z + 0.16, floor: 1 });
+  }
 
-  // Tiang & balok melintang jalan.
-  host.addBox(0.24, 3.6, 0.24, 0, 1.8, southZ(7.75), barrierPostMat, bg, false, false);
-  host.addBox(0.24, 3.6, 0.24, 0, 1.8, southZ(14.68), barrierPostMat, bg, false, false);
-  host.colliders.push({ minX: bx - 0.16, maxX: bx + 0.16, minZ: southZ(7.59), maxZ: southZ(7.91), floor: 1 });
-  host.colliders.push({ minX: bx - 0.16, maxX: bx + 0.16, minZ: southZ(14.52), maxZ: southZ(14.84), floor: 1 });
-  host.addBox(0.22, 0.24, 7.2, 0, 3.55, ROAD_CENTER_Z, barrierStripeMat, bg, false, false);
-
-  // Papan & trigger "Map Belum Dibuka" di ujung jalan kiri.
-  host.addBox(0.12, 0.68, 1.85, 0.18, 2.35, 6.25, lockedSignMat, bg, false, false);
   const trigger = new THREE.Mesh(
     new THREE.BoxGeometry(2.4, 2.4, 3.4),
     new THREE.MeshBasicMaterial({ visible: false })
@@ -680,14 +617,8 @@ function buildPerimeterTreesAndLamp(host: EnvironmentBuilderHost): void {
     host.addFluffyTree(tx, tz, 0.95 + Math.random() * 0.35);
   }
 
-  // Tiang lampu jalan — tiang besi galvanis: logam sikat, metalness baja, kusam kena cuaca.
-  // Semua tiang (sisi kos & seberang jalan) dibangun di modul streetLamps dengan lengan + bola
-  // lampu yang menyala bersama lampu teras saat gelap.
   const poleMat = new THREE.MeshStandardMaterial({
-    color: 0x334155,
-    roughness: 0.4,
-    metalness: 0.72,
-    map: getPropTexture('brushedSteel'),
+    vertexColors: true, roughness: 0.67, metalness: 0.14, flatShading: true,
   });
   const lampBulbMat = new THREE.MeshStandardMaterial({
     color: STREET_LAMP_BULB_COLOR,
@@ -707,33 +638,4 @@ function buildPerimeterTreesAndLamp(host: EnvironmentBuilderHost): void {
     glowMats: host.streetLampGlowMats ?? [],
     isMobileGpu: host.isMobileGpu === true,
   });
-  // Bayangan kontak lembut di kaki setiap tiang sisi kos supaya tidak terlihat melayang.
-  for (const lx of KOS_SIDE_LAMP_XS) {
-    addPropContactShadow(host.scene, lx, KOS_SIDE_LAMP_Z, 0.5);
-  }
-  for (const lx of ACROSS_LAMP_XS) {
-    addPropContactShadow(host.scene, lx, ACROSS_LAMP_Z, 0.5);
-  }
-
-  // Kabel udara PLN melengkung di antara tiang sisi kos (THREE.Line, 0 castShadow)
-  const cableMat = new THREE.LineBasicMaterial({ color: 0x1e293b });
-  const poleChainXs = [-20.5, -7.2, 8.2, 22.0];
-  for (let ci = 0; ci < poleChainXs.length - 1; ci++) {
-    const x0 = poleChainXs[ci];
-    const x1 = poleChainXs[ci + 1];
-    for (const zOff of [-0.16, 0.16]) {
-      const pts: THREE.Vector3[] = [];
-      const segs = 10;
-      for (let s = 0; s <= segs; s++) {
-        const u = s / segs;
-        const cx = x0 + (x1 - x0) * u;
-        const sag = 0.48 * 4 * u * (1 - u);
-        pts.push(new THREE.Vector3(cx, 4.38 - sag, 6.22 + zOff));
-      }
-      const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
-      const cable = new THREE.Line(lineGeo, cableMat);
-      host.scene.add(cable);
-    }
-  }
 }
-

@@ -245,6 +245,7 @@ import {
   makeWarmFloorTexture,
 } from './stylized';
 import { detailNormalScale, disposeDetailTextures, getDetailMetalnessTexture, getDetailNormalTexture, getDetailRoughnessTexture, getDetailTexture, pickDetailKind } from './detailTextures';
+import { disposeTrashPileAssets } from './trashPileMesh';
 import { addContactShadowDecal, addPropContactShadow, disposeContactShadowResources } from './buildingContactShadows';
 import { disposePropTextures } from './propTextures';
 import { disposeWaterTextures } from './waterTextures';
@@ -5208,6 +5209,7 @@ export class KosWorld {
     this.clouds.dispose();
     this.atmosphereFx.dispose();
     disposeVehicleFactorySharedResources();
+    disposeTrashPileAssets();
     this.rain.dispose();
     this.nightLampHalos.dispose();
     this.interactRingView.dispose();
