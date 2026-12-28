@@ -1,3 +1,8 @@
+// The player and autonomous visitors can swing the panel in opposite directions.
+export function roomDoorOpenForView(angle: number): boolean {
+  return Math.abs(angle) > 0.05;
+}
+
 // Fine details behind closed doors. Keep them when viewing through a window,
 // approaching the door, opening it, or using any of the wall cutaways.
 export function showRoomDetails(
