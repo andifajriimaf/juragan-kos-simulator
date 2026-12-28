@@ -160,7 +160,7 @@ export function buildRoomShellAndBathroom(
   // REAR EN-SUITE BATHROOM EXTENSION (Blok B: spacious 3.2m luxury marble spa bathroom!)
   const bathFloorMat = isVipB
     ? host.mat(0xffffff, 0.25, makeWarmFloorTexture('#f1f5f9', '#e2e8f0', '#cbd5e1', 5, 4))
-    : host.mat(0xbae6fd, 0.42, getRoomSurfaceTexture('bathTile'));
+    : host.mat(0xfff4df, 0.48, getRoomSurfaceTexture('bathTile'));
   addFloorSlab(parent, bathFloorMat, ROOMS_PER_STOREY,
     3.96, 0.16, bathDepth, cx, baseY + 0.08, bathCenterZ);
   const backWallMesh = host.addBox(3.96, 3.08, 0.18, cx, baseY + 1.64, backZ, wallMat, parent);

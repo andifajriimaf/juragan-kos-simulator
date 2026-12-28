@@ -31,7 +31,7 @@ function sampleSmoothedHeight(source: THREE.Texture, invert: boolean): SampledHe
   const srcCanvas = document.createElement('canvas');
   srcCanvas.width = w;
   srcCanvas.height = h;
-  const sctx = srcCanvas.getContext('2d');
+  const sctx = srcCanvas.getContext('2d', { willReadFrequently: true });
   if (!sctx) return null;
   sctx.drawImage(img, 0, 0, w, h);
   const data = sctx.getImageData(0, 0, w, h).data;

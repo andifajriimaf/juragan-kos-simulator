@@ -91,12 +91,14 @@ export function placementError(p: Item, items: readonly Item[], house: number): 
   return '';
 }
 
-// Flood fill hanya saat menyimpan. Sisakan jalur selebar badan dari pintu ke titik interaksi.
-export function accessError(items: readonly Item[], house: number): string {
+const PLAYER_RADIUS = 0.25;
+
+// Periksa akses saat menata perabot, di luar render loop.
+export function accessError(items: readonly Item[], house: number, mode: 'edit' | 'restore' = 'edit'): string {
   const maxX = 3.15 + (house - 1) * OWNER_ROOM_ANNEX_WIDTH;
   const solids = items.filter(p => p.solid);
   const free = (x: number, z: number) => x >= -3.15 && x <= maxX && z >= -2.2 && z <= 2.3 &&
-    !solids.some(p => overlaps(p, x, z, 0.25, 0.25));
+    !solids.some(p => overlaps(p, x, z, PLAYER_RADIUS, PLAYER_RADIUS));
   const step = 0.15;
   const cols = Math.floor((maxX + 3.15) / step) + 1;
   const seen = new Set<number>();
@@ -125,6 +127,12 @@ export function accessError(items: readonly Item[], house: number): string {
       (p.id === 'chair' && !free(p.x, p.z))) {
       return p.id === 'bed' ? 'Sisakan ruang di kaki kasur' : 'Sisakan ruang di belakang kursi';
     }
+  }
+  // Semua ruang tersambung berurutan. Cukup capai ruang terakhir lewat jalur mana pun.
+  // Tata letak lama yang menutup lorong tetap bisa dimuat untuk diperbaiki di editor.
+  if (house > 1 && mode === 'edit') {
+    const edge = OWNER_ROOM_HALF_WIDTH + (house - 2) * OWNER_ROOM_ANNEX_WIDTH;
+    if (!reachable.some(q => q.x >= edge + PLAYER_RADIUS)) return 'Buka jalur ke ruang tambahan';
   }
   return '';
 }

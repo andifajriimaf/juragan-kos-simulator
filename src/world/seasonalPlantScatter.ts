@@ -1,3 +1,4 @@
+import type { KosTreeBatches } from './kosTreeBatches.ts';
 ﻿import * as THREE from 'three';
 import { cacheVegetationTransforms } from './vegetationTransforms';
 import { disposeObject3D } from './disposeObject';
@@ -107,6 +108,7 @@ export class SeasonalPlantScatter {
   private readonly group = new THREE.Group();
   get renderGroup(): THREE.Object3D { return this.group; }
   private readonly mounts: NaturePlantMount[] = [];
+  private releaseBatches?: () => void;
   private currentSeason: PlantSeason | null = null;
   private loadToken = 0;
   private lowShadow = false;
@@ -122,13 +124,16 @@ export class SeasonalPlantScatter {
   }
   private visibleFilter: ((x: number, z: number) => boolean) | null = null;
   public setVisibleFilter(filter: (x: number, z: number) => boolean): void {
+    this.releaseBatches?.();
+    this.releaseBatches = undefined;
     this.visibleFilter = filter;
     for (const child of this.group.children) child.visible = filter(child.position.x, child.position.z);
   }
 
   constructor(
     private readonly parent: THREE.Object3D,
-    private readonly zoneId: ScatterZoneId
+    private readonly zoneId: ScatterZoneId,
+    private readonly batches?: KosTreeBatches
   ) {
     this.group.name = `seasonal-scatter-${zoneId}`;
     this.parent.add(this.group);
@@ -180,6 +185,9 @@ export class SeasonalPlantScatter {
       this.group.add(mount.group);
       this.mounts.push(mount);
     }
+    if (this.zoneId === 'kosan' && !this.visibleFilter && token === this.loadToken) {
+      this.releaseBatches = this.batches?.addSeasonal(this.mounts.map(m => m.group));
+    }
   }
 
   /** Mount foliage (tree/bush/grass/flower/plant) untuk didaftarkan ke SeasonalFoliageSystem. */
@@ -205,6 +213,8 @@ export class SeasonalPlantScatter {
   }
 
   clear(): void {
+    this.releaseBatches?.();
+    this.releaseBatches = undefined;
     for (const m of this.mounts) {
       this.group.remove(m.group);
       if (this.zoneId === 'danau') disposeObject3D(m.group);

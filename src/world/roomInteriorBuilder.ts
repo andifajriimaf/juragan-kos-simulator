@@ -199,7 +199,6 @@ export function buildRoomFurniture(host: RoomInteriorHost, cx: number, idx: numb
 
   const brushedMap = getPropTexture('brushedSteel');
   const porcelainMap = getPropTexture('porcelain');
-  const chromeMetalMat = new THREE.MeshStandardMaterial({ color: 0xd6c7af, roughness: 0.48, metalness: 0.38, map: brushedMap });
   const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.72, map: brushedMap });
   const brassKnobMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.28, metalness: 0.78, map: brushedMap });
   const porcelainMat = new THREE.MeshStandardMaterial({ color: 0xfff3db, roughness: 0.56, metalness: 0.02, map: porcelainMap });
@@ -208,7 +207,7 @@ export function buildRoomFurniture(host: RoomInteriorHost, cx: number, idx: numb
   const oak = host.mat(0xb97743, 0.82);
   const { bedZ } = buildRoomBeds(host, cx, idx, baseY, divZ, parent, furnitureMeshes, slotMeshes);
   const fanBlades = buildRoomFan(host, cx, idx, baseY, parent, furnitureMeshes, slotMeshes);
-  const { klosetX, klosetZ, wastafelZ } = buildRoomBathroomFixtures(host, cx, idx, baseY, divZ, backZ, isVipB, parent, chromeMetalMat, brassKnobMat, darkMetalMat, darkWoodMat, woodMat, porcelainMat, floor, block, furnitureMeshes, slotMeshes);
+  const { klosetX, klosetZ, wastafelZ } = buildRoomBathroomFixtures(host, cx, idx, baseY, divZ, backZ, isVipB, parent, floor, block, furnitureMeshes, slotMeshes);
   const { deskZ } = buildRoomStudyDesks(host, cx, idx, baseY, divZ, isVipB, parent, oak, honey, darkMetalMat, porcelainMat, brassKnobMat, furnitureMeshes, slotMeshes);
   buildRoomWardrobeAndColliders(host, cx, idx, baseY, parent, oak, honey, brassKnobMat, isVipB, addColliders, floor, block, bedZ, deskZ, klosetX, klosetZ, wastafelZ, furnitureMeshes, slotMeshes);
   host.tenantKit.trim(parent, cx, baseY, divZ);
@@ -268,39 +267,15 @@ function buildRoomFan(host: RoomInteriorHost, cx: number, idx: number, baseY: nu
   return fanBlades;
 }
 
-function buildRoomBathroomFixtures(host: RoomInteriorHost, cx: number, idx: number, baseY: number, divZ: number, backZ: number, isVipB: boolean, parent: THREE.Object3D, chromeMetalMat: THREE.Material, brassKnobMat: THREE.Material, darkMetalMat: THREE.Material, darkWoodMat: THREE.Material, woodMat: THREE.Material, porcelainMat: THREE.Material, floor: 1 | 2, block: 'A' | 'B', furnitureMeshes: Record<FurnitureType, THREE.Group>, slotMeshes: Record<FurnitureType, THREE.Mesh>): { klosetX: number; klosetZ: number; wastafelZ: number } {
+function buildRoomBathroomFixtures(host: RoomInteriorHost, cx: number, idx: number, baseY: number, divZ: number, backZ: number, isVipB: boolean, parent: THREE.Object3D, floor: 1 | 2, block: 'A' | 'B', furnitureMeshes: Record<FurnitureType, THREE.Group>, slotMeshes: Record<FurnitureType, THREE.Mesh>): { klosetX: number; klosetZ: number; wastafelZ: number } {
   // 2b. BUYABLE REAR BATHROOM ITEMS (Kloset Duduk + Jet Shower, Shower + Rak Sabun + Kaca, Wastafel + Keran Gooseneck + Cermin)
-  const chromeMat = chromeMetalMat;
 
   // Kloset Duduk Keramik — flush against wall with ZERO gap (Blok A: back wall; Blok B: left wall facing room, clear of bathtub!)
   const klosetZ = isVipB ? backZ + 0.72 : backZ + 0.37;
   const klosetX = isVipB ? cx - 1.56 : cx - 1.15;
-  const klosetGroup = new THREE.Group();
+  const klosetGroup = host.tenantKit.fixture('kloset');
   klosetGroup.position.set(klosetX, baseY + 0.16, klosetZ);
   if (isVipB) klosetGroup.rotation.y = Math.PI / 2;
-  const toiletBase = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.24, 12), porcelainMat);
-  toiletBase.position.set(0, 0.12, 0.06);
-  klosetGroup.add(toiletBase);
-  const toiletBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.15, 0.2, 12), porcelainMat);
-  toiletBowl.scale.set(0.95, 1, 1.22);
-  toiletBowl.position.set(0, 0.3, 0.09);
-  klosetGroup.add(toiletBowl);
-  // Cistern tank + overhanging lid + dual flush button
-  host.addBox(0.42, 0.44, 0.19, 0, 0.56, -0.18, porcelainMat, klosetGroup);
-  host.addBox(0.45, 0.045, 0.22, 0, 0.795, -0.18, porcelainMat, klosetGroup);
-  const seatRing = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.026, 5, 12), host.mat(0xf8fafc, 0.22));
-  seatRing.rotation.x = Math.PI / 2;
-  seatRing.scale.set(0.95, 1.18, 1);
-  seatRing.position.set(0, 0.415, 0.09);
-  klosetGroup.add(seatRing);
-  const flushBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.025, 8), chromeMat);
-  flushBtn.position.set(0, 0.825, -0.18);
-  klosetGroup.add(flushBtn);
-  // Jet shower / bidet sprayer on right side!
-  const jetBody = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.014, 0.14, 8), chromeMat);
-  jetBody.position.set(0.32, 0.52, -0.18);
-  klosetGroup.add(jetBody);
-  batchStaticFurniture(klosetGroup);
   klosetGroup.visible = false;
   parent.add(klosetGroup);
   furnitureMeshes.kloset = klosetGroup;
@@ -308,43 +283,8 @@ function buildRoomBathroomFixtures(host: RoomInteriorHost, cx: number, idx: numb
 
   // Shower & Keran Mandi (tiang + mixer keran, rain shower + hand shower, rak sabun + botol, kaca berbingkai)
   const showerZ = isVipB ? divZ - 1.05 : -9.92;
-  const showerGroup = new THREE.Group();
+  const showerGroup = host.tenantKit.fixture('shower');
   showerGroup.position.set(cx + 1.18, baseY + 0.16, showerZ);
-  const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.95, 8), chromeMat);
-  pipe.position.set(0.32, 1.05, -0.32);
-  showerGroup.add(pipe);
-  // Mixer valve + handle
-  host.addBox(0.18, 0.06, 0.07, 0.25, 1.02, -0.3, chromeMat, showerGroup);
-  const showerArm = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.38, 8), chromeMat);
-  showerArm.rotation.z = Math.PI / 2;
-  showerArm.position.set(0.14, 1.98, -0.32);
-  showerGroup.add(showerArm);
-  const rainHead = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.14, 0.035, 12), chromeMat);
-  rainHead.position.set(-0.04, 1.94, -0.32);
-  showerGroup.add(rainHead);
-  // Soap rack + shampoo & body wash bottles
-  host.addBox(0.3, 0.025, 0.12, 0.08, 1.18, -0.34, chromeMat, showerGroup);
-  const shampoo = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.03, 0.16, 8), host.mat(0x669c93, 0.55));
-  shampoo.position.set(0.02, 1.27, -0.34);
-  showerGroup.add(shampoo);
-  const soapBottle = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.028, 0.13, 8), host.mat(0xc98c61, 0.55));
-  soapBottle.position.set(0.12, 1.255, -0.34);
-  showerGroup.add(soapBottle);
-  // Anti-slip tray + chrome floor drain
-  host.addBox(0.95, 0.06, 0.95, 0.05, 0.03, -0.05, host.mat(0xe0f2fe, 0.25), showerGroup);
-  const drain = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.01, 8), chromeMat);
-  drain.position.set(0.05, 0.062, -0.05);
-  showerGroup.add(drain);
-  // Tempered glass partition with aluminum frame
-  const glassPanel = new THREE.Mesh(
-    new THREE.BoxGeometry(0.03, 1.85, 0.92),
-    new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.36, roughness: 0.08, metalness: 0.1 })
-  );
-  glassPanel.position.set(-0.42, 0.96, -0.05);
-  showerGroup.add(glassPanel);
-  host.addBox(0.045, 1.88, 0.04, -0.42, 0.96, 0.41, chromeMat, showerGroup);
-  host.addBox(0.045, 0.04, 0.94, -0.42, 1.88, -0.05, chromeMat, showerGroup);
-  batchStaticFurniture(showerGroup);
   showerGroup.visible = false;
   parent.add(showerGroup);
   furnitureMeshes.shower = showerGroup;
@@ -352,44 +292,8 @@ function buildRoomBathroomFixtures(host: RoomInteriorHost, cx: number, idx: numb
 
   // Wastafel & Cermin (kabinet 2 pintu + handle, cekungan porselen, keran gooseneck, sabun, & cermin berbingkai)
   const wastafelZ = divZ - 0.77;
-  const wastafelGroup = new THREE.Group();
+  const wastafelGroup = host.tenantKit.fixture('wastafel');
   wastafelGroup.position.set(cx - 1.48, baseY + 0.16, wastafelZ);
-  host.addBox(0.46, 0.72, 0.68, 0, 0.36, 0, host.mat(0xa2b69a, 0.78), wastafelGroup);
-  // Cabinet seam + 2 chrome handles
-  host.addBox(0.015, 0.62, 0.015, 0.235, 0.36, 0, darkMetalMat, wastafelGroup);
-  host.addBox(0.02, 0.14, 0.018, 0.245, 0.42, -0.07, chromeMat, wastafelGroup);
-  host.addBox(0.02, 0.14, 0.018, 0.245, 0.42, 0.07, chromeMat, wastafelGroup);
-  // Countertop + recessed basin + drain
-  host.addBox(0.5, 0.1, 0.72, 0.02, 0.77, 0, porcelainMat, wastafelGroup);
-  const basinInner = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.04, 12), host.mat(0xe2e8f0, 0.2));
-  basinInner.scale.set(0.85, 1, 1.25);
-  basinInner.position.set(0.05, 0.81, 0);
-  wastafelGroup.add(basinInner);
-  // Gooseneck faucet (vertical stem + curved spout)
-  const faucetStem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.02, 0.22, 8), chromeMat);
-  faucetStem.position.set(-0.14, 0.92, 0);
-  wastafelGroup.add(faucetStem);
-  const faucetSpout = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.14, 8), chromeMat);
-  faucetSpout.rotation.z = Math.PI / 2.2;
-  faucetSpout.position.set(-0.08, 1.02, 0);
-  wastafelGroup.add(faucetSpout);
-  // Hand soap pump + toothbrush cup
-  const soapPump = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.11, 8), host.mat(0x8fb29b, 0.5));
-  soapPump.position.set(-0.1, 0.875, 0.22);
-  wastafelGroup.add(soapPump);
-  const toothCup = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.024, 0.08, 8), host.mat(0xfef08a, 0.4));
-  toothCup.position.set(-0.1, 0.86, -0.22);
-  wastafelGroup.add(toothCup);
-  // Framed wall mirror + small shelf
-  host.addBox(0.04, 0.74, 0.62, -0.26, 1.48, 0, darkWoodMat, wastafelGroup);
-  const mirror = new THREE.Mesh(
-    new THREE.BoxGeometry(0.025, 0.64, 0.52),
-    new THREE.MeshStandardMaterial({ color: 0xe0f2fe, metalness: 0.85, roughness: 0.08 })
-  );
-  mirror.position.set(-0.24, 1.48, 0);
-  wastafelGroup.add(mirror);
-  host.addBox(0.12, 0.03, 0.56, -0.2, 1.1, 0, woodMat, wastafelGroup);
-  batchStaticFurniture(wastafelGroup);
   wastafelGroup.visible = false;
   parent.add(wastafelGroup);
   furnitureMeshes.wastafel = wastafelGroup;
@@ -422,7 +326,6 @@ function buildRoomBathroomFixtures(host: RoomInteriorHost, cx: number, idx: numb
 function buildRoomStudyDesks(host: RoomInteriorHost, cx: number, idx: number, baseY: number, divZ: number, isVipB: boolean, parent: THREE.Object3D, darkWoodMat: THREE.Material, woodMat: THREE.Material, darkMetalMat: THREE.Material, porcelainMat: THREE.Material, brassKnobMat: THREE.Material, furnitureMeshes: Record<FurnitureType, THREE.Group>, slotMeshes: Record<FurnitureType, THREE.Mesh>): { deskZ: number } {
   // 3. Meja Belajar — on Blok B shifted forward to z = -5.82 so there is generous 2.5m spacing from the 65" Smart TV!
   const deskZ = isVipB ? -5.82 : -6.58;
-  const linenMap = getPropTexture('linen');
   const deskGroup = new THREE.Group();
   deskGroup.position.set(cx + 1.46, baseY + 0.16, deskZ);
   deskGroup.rotation.y = -Math.PI / 2;
@@ -458,54 +361,9 @@ function buildRoomStudyDesks(host: RoomInteriorHost, cx: number, idx: number, ba
   slotMeshes.meja = host.createSlotBox(cx + 1.46, baseY + 0.55, deskZ, 0.75, 0.85, 1.22, idx, 'meja', 'Pasang Meja Belajar', parent);
 
   // 3b. Meja Setup & Lampu Estetik (rangka besi hollow, mousepad, monitor + stand, speaker, lampu lengkung, kursi hidrolik)
-  const proDesk = new THREE.Group();
+  const proDesk = host.tenantKit.fixture('meja_bagus');
   proDesk.position.set(cx + 1.46, baseY + 0.16, deskZ);
   proDesk.rotation.y = -Math.PI / 2;
-  host.addBox(1.28, 0.06, 0.66, 0, 0.77, 0, woodMat, proDesk);
-  for (const lx of [-0.58, 0.58]) {
-    host.addBox(0.05, 0.76, 0.05, lx, 0.38, -0.26, darkMetalMat, proDesk);
-    host.addBox(0.05, 0.76, 0.05, lx, 0.38, 0.26, darkMetalMat, proDesk);
-    host.addBox(0.04, 0.04, 0.54, lx, 0.06, 0, darkMetalMat, proDesk);
-  }
-  // Wide deskmat + keyboard + mouse
-  host.addBox(0.76, 0.008, 0.32, -0.08, 0.804, 0.08, host.mat(0x1e293b, 0.9), proDesk);
-  host.addBox(0.4, 0.022, 0.14, -0.14, 0.818, 0.1, darkMetalMat, proDesk);
-  const mouse = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, 0.04, 6, 10), host.mat(0x0f172a, 0.35));
-  mouse.rotation.x = Math.PI / 2;
-  mouse.position.set(0.18, 0.82, 0.1);
-  proDesk.add(mouse);
-  // Ultrawide monitor on stand + mini speakers
-  host.addBox(0.22, 0.02, 0.14, -0.08, 0.81, -0.15, darkMetalMat, proDesk);
-  host.addBox(0.05, 0.22, 0.04, -0.08, 0.92, -0.16, darkMetalMat, proDesk);
-  host.addBox(0.74, 0.42, 0.035, -0.08, 1.12, -0.14, host.mat(0x0f172a, 0.28), proDesk);
-  host.addBox(0.7, 0.38, 0.015, -0.08, 1.12, -0.118, new THREE.MeshStandardMaterial({ color: 0x8ccfc3, emissive: 0x458f90, emissiveIntensity: 0.65 }), proDesk);
-  host.addBox(0.09, 0.15, 0.1, -0.52, 0.875, -0.14, darkMetalMat, proDesk);
-  // Aesthetic brass arch desk lamp
-  const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.035, 12), brassKnobMat);
-  lampBase.position.set(0.46, 0.818, -0.12);
-  proDesk.add(lampBase);
-  const lampStem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.32, 8), brassKnobMat);
-  lampStem.position.set(0.46, 0.98, -0.12);
-  proDesk.add(lampStem);
-  const lampShade = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.16, 14), new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfbbf24, emissiveIntensity: 0.78 }));
-  lampShade.position.set(0.44, 1.16, -0.1);
-  proDesk.add(lampShade);
-  // Ergonomic office chair with hydraulic pedestal + star base + armrests
-  const chairStem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.38, 8), darkMetalMat);
-  chairStem.position.set(-0.04, 0.24, 0.54);
-  proDesk.add(chairStem);
-  for (let w = 0; w < 5; w++) {
-    const ang = (w * Math.PI * 2) / 5;
-    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.03, 0.035), darkMetalMat);
-    spoke.position.set(-0.04 + Math.cos(ang) * 0.12, 0.05, 0.54 + Math.sin(ang) * 0.12);
-    spoke.rotation.y = -ang;
-    proDesk.add(spoke);
-  }
-  host.addBox(0.46, 0.07, 0.44, -0.04, 0.46, 0.54, host.mat(0x4b7366, 0.82, linenMap), proDesk);
-  host.addBox(0.44, 0.56, 0.07, -0.04, 0.78, 0.72, host.mat(0x749989, 0.82, linenMap), proDesk);
-  host.addBox(0.04, 0.18, 0.28, -0.27, 0.58, 0.54, darkMetalMat, proDesk);
-  host.addBox(0.04, 0.18, 0.28, 0.19, 0.58, 0.54, darkMetalMat, proDesk);
-  batchStaticFurniture(proDesk);
   proDesk.visible = false;
   parent.add(proDesk);
   furnitureMeshes.meja_bagus = proDesk;

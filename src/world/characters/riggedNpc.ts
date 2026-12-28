@@ -240,7 +240,7 @@ export function createRiggedGlbNpc(
   bundle: RiggedGlbBundle,
   targetHeight = 1.7,
   sitPose?: RiggedSitPoseOptions,
-  batchUmbrella = false
+  batchUmbrella: boolean | 'street' = false
 ): AnimatedFbxCharacter {
   let sitDropY = sitPose?.dropY ?? 0.23;
   const sitHandsOnThighs = sitPose?.handsOnThighs === true;

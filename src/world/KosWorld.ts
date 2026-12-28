@@ -1,5 +1,6 @@
 import { getSeasonGrassTint } from '../game/core/seasons.ts';
 import { bindStaticColliderPrefix } from './staticColliderIndex.ts';
+import { buildWorldStages, yieldWorldFrame } from './worldBuildStages';
 import { roomDoorOpenForView, showRoomDetails } from './roomDetailVisibility';
 import { RoomAmbientDetails } from './roomAmbientDetails';
 import { CozyRoomFront } from './cozyRoomFront';
@@ -133,6 +134,7 @@ import {
   type SnowRoofRefs,
 } from './snowDeco';
 import { SeasonalFoliageSystem } from './seasonalFoliageSystem';
+import { KosTreeBatches } from './kosTreeBatches.ts';
 import { SeasonalPlantScatter } from './seasonalPlantScatter';
 import { getSeasonForDay } from '../game/core/seasons';
 import { OJOL_RIDER_SEAT_Y, updateOjolSystem, type OjolSystemHost } from './ojolSystem';
@@ -582,7 +584,7 @@ export class KosWorld {
     { x: 4.6, y: 0.0, z: southZ(20.95) }, // ke belakang tenda warung
     { x: 4.6, y: 0.0, z: southZ(19.85) }, // posisi jaga di balik meja pecel
   ] as const;
-  private releaseTreeBatches?: () => void;
+  private readonly treeBatches: KosTreeBatches;
   private treeModelMounts: { group: THREE.Group; scale: number }[] = [];
   private grassSeasonDay = -1;
   private grassSeasonWeather = '';
@@ -668,7 +670,7 @@ export class KosWorld {
   private talkingTenantRoomIndex: number | null = null;
   private rain = new RainParticles();
   private rainWetness = new RainWetness();
-  private drySeasonLitter: DrySeasonLitter;
+  private drySeasonLitter!: DrySeasonLitter;
   /** Material atap genteng, teras, & pagar yang ikut basah saat hujan. */
   private readonly rainWetExtMats: THREE.MeshStandardMaterial[] = [];
   private roadMat: THREE.MeshStandardMaterial | null = null;
@@ -825,9 +827,29 @@ export class KosWorld {
 
   private skyDomeMat!: THREE.ShaderMaterial;
 
-  constructor() {
+  static async create(incremental: boolean, completed?: (count: number, total: number) => void): Promise<KosWorld> {
+    const world = new KosWorld();
+    try {
+      await buildWorldStages([
+        () => world.buildLandscape(),
+        () => world.buildHousing(),
+        () => world.buildYardAndProps(),
+        () => world.buildHomeAndTerrace(),
+        () => world.buildScenery(),
+        () => world.buildStreetLife(),
+        () => world.buildWeatherAndInteraction(),
+      ], incremental ? yieldWorldFrame : undefined, completed);
+      return world;
+    } catch (error) {
+      world.dispose();
+      throw error;
+    }
+  }
+
+  private constructor() {
     this.scene = new THREE.Scene();
-    this.kosanPlantScatter = new SeasonalPlantScatter(this.scene, 'kosan');
+    this.treeBatches = new KosTreeBatches(this.scene);
+    this.kosanPlantScatter = new SeasonalPlantScatter(this.scene, 'kosan', this.treeBatches);
     this.sultanFx = new SultanThemeFx(this.scene);
     this.atmosphereFx = new WorldAtmosphereFx(this.scene);
     this.scene.background = this.weatherSky.currentSky;
@@ -997,8 +1019,14 @@ export class KosWorld {
     this.scene.add(this.playerRoot);
     this.ensurePlayerHandProps();
 
+  }
+
+  private buildLandscape(): void {
     this.buildEnvironment();
     this.drySeasonLitter = new DrySeasonLitter(this.scene, [[-6.9, 0.022, 4.7], [6.6, 0.022, 4.8], [-5.8, 0.022, 2.4]]);
+  }
+
+  private buildHousing(): void {
     // Lampu taman dibuat sekali sebelum bangunan taman/kolam (kaca lampu taman memakai material bersama).
     this.gardenLamps = buildGardenLamps(this.scene, this.isMobileGpu);
     this.buildKosBuilding();
@@ -1010,7 +1038,9 @@ export class KosWorld {
     // Pot gantung di balok teras (tersembunyi sampai dibeli di Toko).
     this.terraceHangingPot = buildTerraceHangingPot(this.scene);
     this.collectRainWetGroup(this.blockBRoof);
-    this.buildYardAndProps();
+  }
+
+  private buildHomeAndTerrace(): void {
     // Rumah Juragan: interior hangat (ditampilkan saat masuk) + gerbang rumah seberang
     // jalan di samping Warung Bu Dewi.
     this.ownerRoomScene.group.add(this.ownerRoomEffects);
@@ -1026,10 +1056,15 @@ export class KosWorld {
     this.terraceWallClock = buildTerraceWallClock(this.scene);
     // Papan prakiraan cuaca kecil di samping jam dinding (satu tekstur kanvas, diperbarui saat jam/hari berubah).
     this.terraceWeatherBoard = buildTerraceWeatherBoard(this.scene);
+  }
+
+  private buildScenery(): void {
     this.loadRealisticProps();
     this.seasonalFoliage.init(this.scene);
     this.buildClouds();
-    this.buildStreetLife();
+  }
+
+  private buildWeatherAndInteraction(): void {
     this.buildRainSystem();
     this.interactRingView.build(this.scene);
   }
@@ -3409,7 +3444,7 @@ export class KosWorld {
 
   private loadRealisticProps() {
     const self = this;
-    this.releaseTreeBatches = loadRealisticPropsWorld({
+    loadRealisticPropsWorld({
       scene: this.scene,
       isMobileGpu: this.isMobileGpu,
       treeModelMounts: this.treeModelMounts,
@@ -3424,7 +3459,7 @@ export class KosWorld {
       get mapleTemplate() { return self.mapleTemplate; },
       set mapleTemplate(v) { self.mapleTemplate = v; },
       refreshCustomPlantModels: () => this.refreshCustomPlantModels(),
-    });
+    }, this.treeBatches);
   }
 
   private buildStreetLife() {
@@ -5232,9 +5267,9 @@ export class KosWorld {
     this.renovationSpotFx.dispose(this.scene);
     this.roomFrontKit.rows.clear();
     this.roomAmbient.rows.clear();
-    this.releaseTreeBatches?.();
-    disposeObject3D(this.scene);
     this.kosanPlantScatter.dispose();
+    this.treeBatches.dispose();
+    disposeObject3D(this.scene);
     this.kosanPlantScatterMounts.length = 0;
     this.laundryRealismRefs = createEmptyLaundryRealismRefs();
     this.boxGeoCache.dispose();

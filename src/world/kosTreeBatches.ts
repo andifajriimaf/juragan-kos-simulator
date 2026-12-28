@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 type Part = THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
 
-/** Only permanent Cozy trees. The original hierarchy drives wind, scale and
+/** Permanent trees and replaceable seasonal ground cover. The original hierarchy drives wind, scale and
  * seasonal visibility. Each layer shares its tint within this map. */
 export class KosTreeBatches {
   private readonly scene: THREE.Scene;
@@ -31,6 +31,29 @@ export class KosTreeBatches {
   readonly dispose: () => void;
 
   add(mounts: THREE.Group[]): void {
+    this.build(mounts, false);
+  }
+
+  /** Seasonal mounts share a template, including the exact material. Only
+   * retire their instance buffers on a season change, never the shared GLB. */
+  addSeasonal(mounts: THREE.Group[]): (() => void) | undefined {
+    const start = this.batches.length;
+    this.build(mounts, true);
+    if (this.batches.length === start) return;
+    const created = this.batches.slice(start);
+    return () => {
+      for (const batch of created) {
+        const index = this.batches.indexOf(batch);
+        if (index === -1) continue;
+        this.batches.splice(index, 1);
+        batch.mesh.removeFromParent();
+        batch.mesh.dispose();
+      }
+      for (const mount of mounts) mount.visible = true;
+    };
+  }
+
+  private build(mounts: THREE.Group[], seasonal: boolean): void {
     if (this.disposed || !mounts.length) return;
     const layers = new Map<string, Part[]>();
     let supported = true;
@@ -39,11 +62,11 @@ export class KosTreeBatches {
         if (!(part instanceof THREE.Mesh)) return;
         const mat = part.material;
         if (!(mat instanceof THREE.Material) ||
-            (!/^(cozy_|fir_)/.test(mat.name) && part.name !== '__propContactShadow')) {
+            (!seasonal && !/^(cozy_|fir_)/.test(mat.name) && part.name !== '__propContactShadow')) {
           supported = false;
           return;
         }
-        const key = [part.geometry.uuid, mat.name, part.castShadow, part.receiveShadow].join('|');
+        const key = [part.geometry.uuid, seasonal ? mat.uuid : mat.name, part.castShadow, part.receiveShadow].join('|');
         const parts = layers.get(key);
         if (parts) parts.push(part);
         else layers.set(key, [part]);
@@ -54,7 +77,7 @@ export class KosTreeBatches {
     for (const parts of layers.values()) {
       const first = parts[0];
       const mesh = new THREE.InstancedMesh(first.geometry, first.material, parts.length);
-      mesh.name = 'kos-tree-' + (first.material.name || first.name);
+      mesh.name = (seasonal ? 'kos-flora-' : 'kos-tree-') + (first.material.name || first.name);
       mesh.castShadow = first.castShadow;
       mesh.receiveShadow = first.receiveShadow;
       mesh.renderOrder = first.renderOrder;

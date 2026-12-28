@@ -1,4 +1,6 @@
 import { DeferredFrameWork } from './game/core/deferredFrameWork';
+import { FirstKosLoad } from './ui/firstKosLoad';
+import { yieldWorldFrame } from './world/worldBuildStages';
 import { runGameBoot, showGameBootFailure } from './ui/bootFailure.ts';
 import { recordRunActivity, recordRunTransaction } from './game/core/lifetimeStats.ts';
 import { rewardForLevel } from './game/core/questAgenda.ts';
@@ -735,8 +737,29 @@ class JuraganKosGame {
   private lastSavedAtMs = 0;
 
   constructor() {
-    this.initRenderer();
-    if (this.isMobileDevice) this.titleBootFramesLeft = 1;
+    this.isMobileDevice =
+      window.matchMedia?.('(pointer: coarse)').matches ||
+      /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+    this.isAndroidDevice = /Android/i.test(navigator.userAgent);
+    let savedGfx: string | null = null;
+    try {
+      savedGfx = localStorage.getItem(GFX_PRESET_KEY);
+    } catch {
+      savedGfx = null;
+    }
+    const defaultPreset = defaultGraphicsPresetForDevice(this.isAndroidDevice, this.isMobileDevice);
+    this.preferredGraphicsPreset = parseGraphicsPreset(savedGfx, defaultPreset);
+    this.graphicsPreset = this.preferredGraphicsPreset;
+    this.fpsCap = getFpsCap(localStorage);
+    this.batterySaver = getBatterySaver(localStorage);
+    try {
+      this.weatherFxEnabled = localStorage.getItem(WEATHER_FX_KEY) !== '0';
+    } catch {
+      this.weatherFxEnabled = true;
+    }
+    if (this.batterySaver) this.graphicsPreset = 'hemat';
+    this.graphicsLite = this.graphicsPreset === 'hemat';
+
     // Environment badge: label the build by git branch (dev/test/main) + version/sha.
     const envBadge = document.getElementById('env-badge');
     if (envBadge) {
@@ -817,10 +840,9 @@ class JuraganKosGame {
     this.creator = new CharacterCreatorUI();
     this.dialogue = new NpcDialogueUI();
     this.phone = new JuraganPhoneUI(this.createPhoneCallbacks());
-    this.initCameraAndWorld();
-    this.initWorldCallbacksAndControls();
+    this.bindTitleScreenButtons();
+    this.bindHudAndPauseUi();
     this.initViewportSync();
-    this.registerLifecycleListeners();
     this.registerModalFocusTrap();
     const versionEl = document.getElementById('app-version');
     if (versionEl) versionEl.textContent = `v${APP_VERSION}`;
@@ -833,7 +855,32 @@ class JuraganKosGame {
         this.openModal('Self-test Logika', rows);
       }, 1200);
     }
-    this.animate();
+    this.elStartOverlay.dataset.ready = '1';
+    const splash = document.getElementById('intro-overlay');
+    if (splash) {
+      splash.dataset.gameReady = '1';
+      splash.dispatchEvent(new Event('game-ready'));
+    }
+  }
+
+  private syncStageSize?: () => void;
+  private pendingThirdPerson = false;
+
+  private async finishWorldBoot(report: (text: string, percent: number) => void): Promise<void> {
+    report('Menyiapkan peta…', 0);
+    await yieldWorldFrame();
+    this.bootStartedAt = performance.now();
+    this.initRenderer();
+    report('Membangun lingkungan kos…', 5);
+    if (this.isMobileDevice) await yieldWorldFrame();
+    await this.initCameraAndWorld(report);
+    report('Menyiapkan penghuni…', 50);
+    if (this.isMobileDevice) await yieldWorldFrame();
+    document.getElementById('game-container')!.appendChild(this.renderer.domElement);
+    this.initWorldCallbacksAndControls();
+    this.syncStageSize?.();
+    this.registerLifecycleListeners();
+    report('Memuat aset dan lingkungan…', 55);
   }
 
   private lastQuotaToastAt = -Infinity;
@@ -888,11 +935,6 @@ class JuraganKosGame {
   }
 
   private initRenderer(): void {
-    const container = document.getElementById('game-container')!;
-    this.isMobileDevice =
-      window.matchMedia?.('(pointer: coarse)').matches ||
-      /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
-    this.isAndroidDevice = /Android/i.test(navigator.userAgent);
     // Android low-end: MSAA dimatikan (mahal di GPU tile seperti Adreno 610) & low-power untuk
     // menekan panas; iOS/iPadOS & desktop tetap MSAA agar tepi objek tidak bergerigi.
     this.renderer = new THREE.WebGLRenderer({
@@ -912,12 +954,12 @@ class JuraganKosGame {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.18;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    container.appendChild(this.renderer.domElement);
 
     // Protect mobile/tablet WebGL tabs from sudden context loss or silent data loss on OS tab suspend
     this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
       this.contextLost = true;
+      if (!this.world) return;
       this.flushSaveNow();
       this.recoveryScreen.waitForGraphics();
       // Lepas resource lama sebelum Three memasang konteks baru (INVALID_OPERATION).
@@ -932,6 +974,7 @@ class JuraganKosGame {
     this.renderer.domElement.addEventListener('webglcontextrestored', () => {
       try {
         this.contextLost = false;
+        if (!this.world) return;
         this.aaResetPending = true;
         this.renderer.shadowMap.needsUpdate = true;
         this.rebuildEnvironmentMap();
@@ -957,7 +1000,7 @@ class JuraganKosGame {
     configureGltfKtx2Support(this.renderer);
   }
 
-  private initCameraAndWorld(): void {
+  private async initCameraAndWorld(report: (text: string, percent: number) => void): Promise<void> {
     this.camera = new THREE.PerspectiveCamera(
       62,
       window.innerWidth / window.innerHeight,
@@ -972,7 +1015,9 @@ class JuraganKosGame {
     setTextureMaxAnisotropy(Math.min(texBudget.anisotropyCap, maxAniso));
     setTextureQualityScale(texBudget.qualityScale);
     setMaxProceduralTextureSize(texBudget.maxSize);
-    this.world = new KosWorld();
+    this.world = await KosWorld.create(true, (done, total) => {
+      report('Membangun lingkungan kos…', 5 + 45 * done / total);
+    });
     this.world.onTenantPetWarmMoment = (roomIndex, petKind) => {
       const room = this.state.rooms[roomIndex];
       const tenant = room?.tenant;
@@ -993,34 +1038,11 @@ class JuraganKosGame {
     this.world.scene.add(leftLotGateMarker.group);
     this.world.scene.add(marketGateMarker.group);
     this.kosPortalMarkers.push(leftLotGateMarker, marketGateMarker);
-    let savedGfx: string | null = null;
-    try {
-      savedGfx = localStorage.getItem(GFX_PRESET_KEY);
-    } catch {
-      savedGfx = null;
-    }
-    const defaultPreset = defaultGraphicsPresetForDevice(this.isAndroidDevice, this.isMobileDevice);
-    this.preferredGraphicsPreset = parseGraphicsPreset(savedGfx, defaultPreset);
-    this.graphicsPreset = this.preferredGraphicsPreset;
-    this.fpsCap = getFpsCap(localStorage);
-    this.batterySaver = getBatterySaver(localStorage);
-    try {
-      this.weatherFxEnabled = localStorage.getItem(WEATHER_FX_KEY) !== '0';
-    } catch {
-      this.weatherFxEnabled = true;
-    }
-    if (this.batterySaver) this.graphicsPreset = 'hemat';
-    this.graphicsLite = this.graphicsPreset === 'hemat';
     this.proceduralEnv.setMaxCachedPhases(this.graphicsLite ? 2 : this.isMobileDevice ? 3 : 6);
     // Mode hemat baterai hanya override sesi — preset pilihan pemain di localStorage tidak ditimpa.
     this.applyGraphicsPreset(this.graphicsPreset, false, !this.batterySaver);
     // Sebelum PMREM selesai dibangun, clamp metalness tinggi agar material logam tidak sempat gelap.
     syncSceneMetalnessFallback(this.world.scene);
-    // Procedural HDRI Sky Environment Map via PMREMGenerator (deferred after first frame so boot loader stays smooth).
-    // Di graphicsLite/Android tetap dibangun 1× (di-cache, tanpa refresh per-frame di maybeRefreshEnvironmentMap)
-    // supaya material logam tetap mendapat refleksi langit & tidak pernah tampil hitam pekat.
-    // Saat pemain langsung masuk, enterGame sudah menjadwalkan refleksi gameplay.
-    if (!this.isMobileDevice) window.setTimeout(() => this.rebuildEnvironmentMap(), 150);
   }
 
   // ── Environment map dinamis (PMREM prosedural ringan) ─────────────────────
@@ -1151,6 +1173,7 @@ class JuraganKosGame {
       (walking) => this.world.setPlayerWalking(walking)
     );
 
+    if (this.pendingThirdPerson) this.controls.toggleCameraMode();
     if (this.hasExistingSave) {
       this.world.setPlayerAppearance(this.state.player);
     }
@@ -1191,6 +1214,7 @@ class JuraganKosGame {
         document.body.style.top = '';
         document.body.style.left = '';
       }
+      if (!this.camera || !this.renderer) return;
       const nextDpr = (this.basePixelRatio = this.calcPixelRatio());
       if (w !== lastViewportW || h !== lastViewportH || Math.abs(nextDpr - lastAppliedDpr) > 0.001) {
         lastViewportW = w;
@@ -1211,6 +1235,7 @@ class JuraganKosGame {
         this.titleBootFramesLeft = 2;
       }
     };
+    this.syncStageSize = syncViewportSize;
     syncViewportSize();
     window.addEventListener('resize', syncViewportSize, { signal: this.uiAbort.signal });
     window.addEventListener('orientationchange', () => {
@@ -2298,8 +2323,6 @@ class JuraganKosGame {
 
   private bindUI() {
     this.bindHudButtons();
-    this.bindTitleScreenButtons();
-    this.bindHudAndPauseUi();
     this.bindCameraPresetButtons();
     this.bindWorldClick();
     this.bindTouchButtons();
@@ -2405,12 +2428,9 @@ class JuraganKosGame {
       this.titleScreenFrozen = false;
       this.modalOpen = false;
       this.started = true;
-      this.world.setGameStarted(true);
-      // Muat tenant GLB yang ditunda saat boot/title (#4 lazy-load).
-      this.world.syncState(this.state);
-      // Di mode Lite, envMap saat layar judul masih merekam sunset menu; bangun ulang sekali
-      // setelah frame gameplay pertama memperbarui langit sesuai jam in-game.
-      window.setTimeout(() => this.rebuildEnvironmentMap(), 120);
+
+      // Dunia yang sudah dipakai bisa kembali dari menu dengan waktu permainan berbeda.
+      if (this.renderFrameToken) window.setTimeout(() => this.rebuildEnvironmentMap(), 120);
       this.elPauseOverlay.classList.add('hidden');
       this.elStartOverlay.classList.add('hidden');
       // Ingat pilihan preset jarak kamera dari save (langsung pas, tanpa animasi).
@@ -2553,7 +2573,27 @@ class JuraganKosGame {
         return self.elStartOverlay;
       },
       lockLandscapeNow: () => this.lockLandscapeNow(),
-      enterGame: () => this.enterGame(),
+      prepareWorld: () => this.firstKosLoad.prepare(report => this.finishWorldBoot(report)),
+      enterGame: () => {
+        this.world.setGameStarted(true);
+        this.world.syncState(this.state);
+        void this.firstKosLoad.finish(
+          () => {
+            this.world.syncDayNightLighting(this.state.timeOfDay, this.state.weather ?? 'sunny');
+            this.rebuildEnvironmentMap();
+          },
+          () => this.renderer.compileAsync(this.scene(), this.camera),
+          () => {
+            this.shadersWarmed = true;
+            this.controls.syncCameraImmediate(this.state);
+            this.renderScene();
+          },
+          () => {
+            this.enterGame();
+            if (!this.renderFrameToken) this.animate();
+          },
+        );
+      },
       save: () => this.save(),
       syncAndSave: () => this.syncAndSave(),
       toast: (msg, tone) => this.toast(msg, tone),
@@ -3287,8 +3327,8 @@ class JuraganKosGame {
       this.lastFocusedBeforeModal = document.activeElement;
     }
     this.modalOpen = true;
-    this.controls.setEnabled(false);
-    this.controls.releasePointerLock();
+    this.controls?.setEnabled(false);
+    this.controls?.releasePointerLock();
     this.elModalTitle.textContent = title;
     this.elModalBody.innerHTML = html;
     this.elModalBack?.classList.toggle('hidden', !this.modalBackToPause);
@@ -3307,17 +3347,17 @@ class JuraganKosGame {
     this.dialogue.close(true);
     this.modalOpen = false;
     // Selesai membaca Buku Catatan di Rumah Juragan: bangkit dari kursi meja.
-    if (this.controls.isSitting && this.world.ownerInterior.layout.isSeated(this.controls.playerPos.x, this.controls.playerPos.z)) {
+    if (this.controls?.isSitting && this.world.ownerInterior.layout.isSeated(this.controls.playerPos.x, this.controls.playerPos.z)) {
       const spot = this.world.ownerInterior.layout.stand;
-      this.controls.standUpAt(spot.x, spot.y, spot.z, spot.facingYaw);
-      this.world.setPlayerSitting(false);
+      this.controls?.standUpAt(spot.x, spot.y, spot.z, spot.facingYaw);
+      this.world?.setPlayerSitting(false);
     }
     this.retentionWelcomePending = false;
     this.modalBackToPause = false;
     this.elModalBack?.classList.add('hidden');
     this.laundryPanelOpen = false;
-    this.world.setTalkingStreetNpc(null);
-    this.world.setTalkingTenantRoom(null);
+    this.world?.setTalkingStreetNpc(null);
+    this.world?.setTalkingTenantRoom(null);
     this.elModalBackdrop.classList.add('hidden');
     if (this.lastFocusedBeforeModal && document.contains(this.lastFocusedBeforeModal)) {
       this.lastFocusedBeforeModal.focus({ preventScroll: true });
@@ -3857,6 +3897,7 @@ class JuraganKosGame {
         // ignore storage errors
       }
     }
+    if (!this.renderer || !this.world) return;
     this.renderer.shadowMap.enabled = cfg.shadowsEnabled;
     if (cfg.shadowsEnabled) {
       this.renderer.shadowMap.needsUpdate = true;
@@ -3925,9 +3966,10 @@ class JuraganKosGame {
       save: () => this.save(),
       flushSaveNow: () => this.flushSaveNow(),
       syncAndSave: () => this.syncAndSave(),
-      cameraMode: () => this.controls.cameraMode,
+      cameraMode: () => this.controls?.cameraMode ?? (this.pendingThirdPerson ? 'third_person' : 'isometric'),
       toggleCameraMode: () => {
-        this.controls.toggleCameraMode();
+        if (this.controls) this.controls.toggleCameraMode();
+        else this.pendingThirdPerson = !this.pendingThirdPerson;
       },
       graphicsLite: () => this.graphicsLite,
       graphicsPreset: () => this.graphicsPreset,
@@ -3962,7 +4004,7 @@ class JuraganKosGame {
         } catch {
           // abaikan storage diblokir
         }
-        this.world.setWeatherFxEnabled(this.weatherFxEnabled);
+        this.world?.setWeatherFxEnabled(this.weatherFxEnabled);
         this.leftLotZone?.setWeatherFxEnabled(this.weatherFxEnabled);
         this.marketZone?.setWeatherFxEnabled(this.weatherFxEnabled);
         this.toast(
@@ -3973,43 +4015,43 @@ class JuraganKosGame {
       },
       applyGraphicsPreset: (preset, showToast) => this.applyGraphicsPreset(preset, showToast),
       replaceState: (next) => {
-        this.world.cancelConstructionAnimation();
-        this.world.setPlayerSitting(false);
-        this.world.setTalkingTenantRoom(null);
+        this.world?.cancelConstructionAnimation();
+        this.world?.setPlayerSitting(false);
+        this.world?.setTalkingTenantRoom(null);
         this.laundryPanelOpen = false;
         this.carriedPlantKind = null;
-        this.controls.teleportTo(0, 0, 2.2, Math.PI);
+        this.controls?.teleportTo(0, 0, 2.2, Math.PI);
         this.state = next;
         this.hasExistingSave = true;
         this.resetNotificationHistory();
       },
       applyPlayerAndKosNameToWorld: () => {
-        this.world.setPlayerAppearance(this.state.player);
-        this.world.setKosName(this.state.kosName || 'Kos Berkah');
+        this.world?.setPlayerAppearance(this.state.player);
+        this.world?.setKosName(this.state.kosName || 'Kos Berkah');
       },
       ensureRoomsAligned: () => this.ensureRoomsAligned(),
       renameKos: (name) => {
         this.state.kosName = name;
-        this.world.setKosName(name);
+        this.world?.setKosName(name);
         this.save();
       },
       editPlayerCharacter: () => {
-        this.controls.setEnabled(false);
+        this.controls?.setEnabled(false);
         this.creator.open(
           this.state.player,
           true,
           (appearance, kosName) => {
             this.state.player = appearance;
             this.state.kosName = kosName;
-            this.world.setPlayerAppearance(appearance);
-            this.world.setKosName(kosName);
+            this.world?.setPlayerAppearance(appearance);
+            this.world?.setKosName(kosName);
             this.save();
-            this.controls.setEnabled(true);
+            this.controls?.setEnabled(true);
             this.toast(`Karakter ${appearance.name} & nama "${kosName}" berhasil disimpan!`);
           },
           this.state.kosName,
           () => {
-            this.controls.setEnabled(true);
+            this.controls?.setEnabled(true);
           }
         );
       },
@@ -4674,8 +4716,8 @@ class JuraganKosGame {
     this.state = state;
     this.hasExistingSave = true;
     this.resetNotificationHistory();
-    this.world.setPlayerAppearance(this.state.player);
-    this.world.setKosName(this.state.kosName || 'Kos Berkah');
+    this.world?.setPlayerAppearance(this.state.player);
+    this.world?.setKosName(this.state.kosName || 'Kos Berkah');
     this.syncAndSave();
   }
 
@@ -5342,6 +5384,7 @@ class JuraganKosGame {
   }
 
   syncAndSave() {
+    if (!this.world) { this.save(); return; }
     // Auto-take down "TERIMA KOS" banner whenever every unlocked room is occupied; Juragan puts it back up once a room frees up!
     if (this.state.bannerInstalled && this.state.rooms.length > 0 && !this.state.rooms.some((r) => !r.tenant)) {
       this.state.bannerInstalled = false;
@@ -6622,6 +6665,7 @@ class JuraganKosGame {
   private hudTopbarResizeObserver: ResizeObserver | null = null;
   private hudTopbarHeight = 0;
   private readonly uiAbort = new AbortController();
+  private readonly firstKosLoad = new FirstKosLoad(this.zoneFade, this.uiAbort.signal);
   private disposed = false;
   private renderFrameToken = 0;
   private orientationSyncTimer = 0;
@@ -7096,11 +7140,6 @@ class JuraganKosGame {
     if (!this.bootLoaderDismissed) {
       this.bootLoaderDismissed = true;
       this.bootDurationMs = performance.now() - this.bootStartedAt;
-      const splash = document.getElementById('intro-overlay');
-      if (splash) {
-        splash.dataset.gameReady = '1';
-        splash.dispatchEvent(new Event('game-ready'));
-      }
     }
   };
 
@@ -7501,7 +7540,7 @@ class JuraganKosGame {
   private shadersWarmed = false;
 
   // ── Instrumen performa (hanya build dev) ────────────────────────────────
-  private readonly bootStartedAt = performance.now();
+  private bootStartedAt = performance.now();
   private bootDurationMs: number | null = null;
   private lastDayAdvanceMs: number | null = null;
   private readonly renderFps = new RenderFpsCounter();

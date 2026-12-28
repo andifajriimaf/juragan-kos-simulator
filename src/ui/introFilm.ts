@@ -18,7 +18,7 @@ export function openingVolume(storage: Pick<Storage, 'getItem'>): number {
 
 function animateTitle(overlay: HTMLElement): void {
   const title = document.getElementById('start-overlay');
-  const logo = title?.querySelector<HTMLElement>('.title-logo-img');
+  const logo = title?.querySelector<HTMLImageElement>('.title-logo-img');
   const panel = title?.querySelector<HTMLElement>('.title-menu');
   if (!logo || !panel || !logo.animate || document.body.classList.contains('auto-landscape-rotated')) return;
   const bounds = logo.getBoundingClientRect();
@@ -28,7 +28,12 @@ function animateTitle(overlay: HTMLElement): void {
   const scale = Math.max(overlay.clientWidth / 1024, overlay.clientHeight / 480);
   const dx = overlay.clientWidth / 2 - bounds.left - bounds.width / 2;
   const dy = overlay.clientHeight / 2 - bounds.top - bounds.height / 2;
-  const initial = `translate(${dx}px,${dy}px) scale(${550 * scale / bounds.width})`;
+  // object-fit: contain menyisakan ruang kosong pada layar pendek.
+  const width = logo.naturalHeight
+    ? Math.min(bounds.width, bounds.height * logo.naturalWidth / logo.naturalHeight)
+    : bounds.width;
+  if (!width) return;
+  const initial = `translate(${dx}px,${dy}px) scale(${550 * scale / width})`;
   logo.animate([{ transform: initial }, { transform: initial, offset: 0.24 }, { transform: 'none' }],
     { duration: 850, easing: 'ease-in-out' });
   panel.animate([
@@ -52,6 +57,7 @@ export function playOpeningFilm(overlay: HTMLElement, loadGame: () => void, fall
   sound.textContent = '♫  Ketuk untuk suara';
   sound.hidden = true;
   video.className = 'opening-film';
+  video.preload = 'auto';
   video.playsInline = true;
   video.disablePictureInPicture = true;
   video.setAttribute('aria-hidden', 'true');
@@ -101,6 +107,8 @@ export function playOpeningFilm(overlay: HTMLElement, loadGame: () => void, fall
     timer = window.setTimeout(fail, ms);
   }
   function progress(): void {
+    // Tunggu frame pertama tampil sebelum modul besar bersaing dengan pemutar.
+    if (started && video.currentTime > 0) loadGame();
     if (video.currentTime >= HANDOFF_SECONDS) {
       loadGame();
       if (overlay.dataset.gameReady === '1') dismiss();
@@ -151,7 +159,7 @@ export function playOpeningFilm(overlay: HTMLElement, loadGame: () => void, fall
 
   // Satu respons utuh untuk cache PWA. URL blob juga melayani byte-range Safari saat offline.
   watch(LOAD_LIMIT_MS);
-  void fetch(FILM_URL, { signal }).then(response => {
+  void fetch(FILM_URL, { signal, priority: 'high' }).then(response => {
     if (!response.ok) throw new Error('Intro tidak tersedia');
     return response.blob();
   }).then(blob => {

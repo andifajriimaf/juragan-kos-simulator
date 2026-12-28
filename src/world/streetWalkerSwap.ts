@@ -3,6 +3,7 @@
 // dari KosWorld; host menyediakan daftar warga, pool spesimen, & aksi scene.
 
 import { setRigBounds } from './rigBounds.ts';
+import { disposeObject3D } from './disposeObject.ts';
 import * as THREE from 'three';
 import { quaterniusChars, type AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
 import { tagInteractable } from './kosUtils';
@@ -76,6 +77,7 @@ export function rotateStreetWalkerFor(host: StreetWalkerSwapHost, w: StreetWalke
   quaterniusChars
     .createAsync({
       gender: spec.gender,
+      streetUmbrella: true,
       outfitStyle: spec.gender === 'female' ? 'polo' : 'shirt',
       bodyBuild: 42,
       heightRatio: 48,
@@ -96,6 +98,11 @@ export function rotateStreetWalkerFor(host: StreetWalkerSwapHost, w: StreetWalke
       host.removeInteractable(oldGroup);
       oldGroup.remove(w.kresekMesh);
       host.scene.remove(oldGroup);
+      const umbrella = oldGroup.getObjectByName('streetUmbrella');
+      if (umbrella) {
+        umbrella.removeFromParent();
+        disposeObject3D(umbrella);
+      }
       oldGroup.traverse((obj) => {
         if (obj instanceof THREE.Mesh && obj.material && obj.name !== '__contactShadow') {
           const mats = Array.isArray(obj.material) ? obj.material : [obj.material];

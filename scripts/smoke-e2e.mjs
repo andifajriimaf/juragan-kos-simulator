@@ -440,21 +440,24 @@ async function run() {
       }
     };
 
-    // --- CHECK 1: ?selftest=1 & WebGL Canvas ---
-    console.log('[3/6] Cek ?selftest=1, WebGL glError === 0, & kanvas 3D tidak hitam...');
-    // Runner CI (SwiftShader, CPU bersama) bisa butuh puluhan detik untuk membangun dunia 3D
-    // dan memuat GLB; kalau percobaan pertama macet, muat ulang halaman sekali lagi.
-    for (let attempt = 1; ; attempt++) {
-      await cdp.navigate(`${baseUrl}/?selftest=1`);
-      try {
-        await cdp.waitFor(`document.querySelector('#game-container canvas') !== null`, 'canvas 3D termuat', 60_000);
-        break;
-      } catch (err) {
-        if (attempt >= 2) throw err;
-        console.warn(`      ⚠ Percobaan ${attempt} memuat kanvas 3D gagal (${err.message}) — muat ulang sekali lagi...`);
-        await sleep(1000);
+    // The menu must be usable without creating a world or downloading its GLBs.
+    const waitForTitle = async () => {
+      await cdp.waitFor(`document.querySelector('#start-overlay')?.dataset.ready === '1'
+        && !document.querySelector('#intro-overlay.show')
+        && !document.querySelector('#btn-play')?.closest('.hidden')`, 'menu siap', 60_000);
+      if (await cdp.eval(`Boolean(document.querySelector('#game-container canvas')) ||
+        performance.getEntriesByType('resource').some(r => r.name.split('?')[0].endsWith('.glb'))`)) {
+        throw new Error('Dunia 3D dimuat sebelum memilih main');
       }
-    }
+    };
+    const waitForKos = async () => {
+      await cdp.waitFor(`document.querySelector('#game-container canvas')
+        && document.querySelector('.map-loading-progress progress')?.value === 100
+        && !document.querySelector('#zone-transition-overlay.visible')`, 'peta kos siap', 150_000);
+    };
+    console.log('[3/6] Cek ?selftest=1 dan menu tanpa dunia 3D...');
+    await cdp.navigate(`${baseUrl}/?selftest=1`);
+    await waitForTitle();
     let selfTestSummary = { passCount: 0, failCount: 0 };
     // Boot di runner CI (SwiftShader) bisa jauh lebih lambat dari mesin lokal, jadi beri
     // waktu lebih dan pakai toast "Self-test lolos semua (N cek)" sebagai cadangan bila
@@ -484,25 +487,15 @@ async function run() {
       throw new Error(`?selftest=1 gagal: ${JSON.stringify(selfTestSummary)}`);
     }
     await sleep(600);
-    const canvasCheck = await sampleCanvasNonBlack(cdp);
-    console.log(`      ✓ ?selftest=1 lolos (${selfTestSummary.passCount} cek), glError=${canvasCheck.glError}, meanLum=${canvasCheck.meanLum}, nonBlack=${canvasCheck.nonBlackRatio}`);
-
     // --- CHECK 2: Start Game Baru → Intro → Masuk Halaman Kos Utama ---
     console.log('[4/6] Uji alur Start Game Baru → Intro → Halaman Kos utama...');
-    await waitForAssets();
     // Gunakan origin/profil yang sama tanpa menghapus save setelah self-test.
     // Regresi yang ingin dibuktikan: lifecycle pada preview title tidak boleh
     // membuat save palsu ketika pemain belum memilih karakter.
     const selftestTimeOrigin = await cdp.eval('performance.timeOrigin');
     await cdp.navigate(baseUrl);
     await cdp.waitFor(`performance.timeOrigin !== ${JSON.stringify(selftestTimeOrigin)} && location.search === ''`, 'dokumen game baru', 60_000);
-    // Tombol Mulai sudah ada di HTML statis, jadi tunggu kanvas 3D (tanda game selesai init
-    // dan handler tombol sudah terpasang) sebelum mengklik — kalau tidak, klik bisa hilang.
-    await cdp.waitFor(
-      `(() => { const el = document.getElementById('btn-play'); const canvas = document.querySelector('#game-container canvas'); return Boolean(canvas) && el && !el.closest('.hidden'); })()`,
-      'tombol Mulai di Layar Judul',
-      60_000
-    );
+    await waitForTitle();
     const freshTitle = await cdp.eval(`({
       hasSave: Boolean(localStorage.getItem(${JSON.stringify(SAVE_KEY)})),
       isContinue: document.getElementById('btn-play')?.classList.contains('is-continue')
@@ -527,6 +520,11 @@ async function run() {
     if (hasCreatorConfirm) {
       await cdp.click('#btn-creator-confirm', 'Konfirmasi Karakter');
     }
+
+    await waitForKos();
+    await waitForAssets();
+    const canvasCheck = await sampleCanvasNonBlack(cdp);
+    console.log(`      ✓ ?selftest=1 lolos (${selfTestSummary.passCount} cek), glError=${canvasCheck.glError}, meanLum=${canvasCheck.meanLum}, nonBlack=${canvasCheck.nonBlackRatio}`);
 
     // Alur intro Hari 1 berlapis: surat wasiat → jalan masuk gerbang → cutscene → dialog prolog
     // → tur HUD. Lapisan mana pun bisa muncul lebih dulu (atau langsung selesai bila save lama),
@@ -819,16 +817,7 @@ async function run() {
       'dokumen baru setelah reload',
       60_000
     );
-    await cdp.waitFor(
-      `(() => {
-        const el = document.getElementById('btn-play');
-        return document.body.classList.contains('on-title-screen')
-          && Boolean(document.querySelector('#game-container canvas'))
-          && el && !el.closest('.hidden');
-      })()`,
-      'boot layar judul setelah reload',
-      90_000
-    );
+    await waitForTitle();
     // Boot berhasil bukan berarti save berhasil; pertahankan pemeriksaan Lanjutkan Main.
     const resumeTitle = await cdp.eval(`({
       label: document.getElementById('title-play-lbl')?.textContent || '',
@@ -886,6 +875,7 @@ async function run() {
     // Lanjutkan Main: save harus benar-benar dimuat ke gameplay & tampil di HUD.
     const moneyDigits = String(expectedSave.money).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     await cdp.click('#btn-play', 'Lanjutkan Main');
+    await waitForKos();
     const loadDeadline = Date.now() + 60_000;
     let enteredLoadedGame = false;
     while (Date.now() < loadDeadline) {
