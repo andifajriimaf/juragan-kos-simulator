@@ -1,123 +1,173 @@
 const APP_CACHE = 'juragan-kos-app-v335';
-const MODELS_CACHE = 'juragan-kos-models-v86';
-const STATIC_CACHE = 'juragan-kos-static-v1';
-const CORE_ASSETS = ['./', './index.html', './manifest.json', './juragan-kampung.webp', './title-courtyard.webp', './intro/fredoka-latin-700-normal.woff2', './apple-touch-icon.png?v=6', './apple-touch-icon-120.png?v=6', './apple-touch-icon-152.png?v=6', './apple-touch-icon-167.png?v=6', './icon-192.png?v=6', './icon-512.png?v=6', './icon-512-maskable.png?v=6'];
+const ASSET_MANIFEST = {};
+const APP_SHELL_HASH = '';
+const CORE_ASSETS = ['./manifest.json', './juragan-kampung.webp', './title-courtyard.webp', './intro/fredoka-latin-700-normal.woff2', './apple-touch-icon.png?v=6', './icon-192.png?v=6', './icon-512.png?v=6'];
+const scope = new URL(self.registration.scope);
+const cachePrefix = 'juragan-kos-scope-' + encodeURIComponent(scope.pathname) + '-';
+const shellCacheName = cachePrefix + APP_CACHE;
+const contentCacheName = cachePrefix + 'content-v1';
+const shellUrl = new URL('index.html', scope).href;
+const RETRY_DELAY_MS = 350;
+const pendingContent = new Map();
+const PREFETCH_FILES = ['models/props/cozy-trees-v3.glb', 'models/market-v4/shops.glb'];
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches
-      .open(APP_CACHE)
-      .then((cache) => cache.addAll(CORE_ASSETS).catch(() => {}))
-  );
+function relativePath(url) {
+  return decodeURIComponent(url.pathname.slice(scope.pathname.length));
+}
+
+function assetEntry(url) {
+  try { const path = relativePath(url); return Object.hasOwn(ASSET_MANIFEST, path) ? ASSET_MANIFEST[path] : undefined; }
+  catch { return undefined; }
+}
+
+function contentKey(url, entry) {
+  const key = new URL(url.href);
+  key.searchParams.set('__kos_content', entry.sha256);
+  return key.href;
+}
+
+async function validResponse(response, entry) {
+  if (!response?.ok || response.type === 'opaque') return false;
+  if (!entry) return true;
+  try {
+    const bytes = await response.clone().arrayBuffer();
+    if (bytes.byteLength !== entry.bytes) return false;
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    const hex = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+    return hex === entry.sha256;
+  } catch { return false; }
+}
+
+function unavailable() {
+  return new Response('Aset belum tersedia. Coba lagi saat online.', { status: 503 });
+}
+
+async function fetchVerified(request, entry) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const response = await fetch(request, { cache: 'no-cache' });
+      if (response.ok && await validResponse(response, entry)) return response;
+      if (!response.ok && response.status !== 408 && response.status !== 429 && response.status < 500) return response;
+    } catch { /* Retry once on connection failure. */ }
+    if (attempt === 0) await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS));
+  }
+  return unavailable();
+}
+
+async function loadContent(request, url, entry) {
+  const key = contentKey(url, entry);
+  let cache;
+  try {
+    cache = await caches.open(contentCacheName);
+    const cached = await cache.match(key);
+    if (cached) return cached;
+    // Upgrade from a legacy cache without downloading unchanged data. Never
+    // adopt bytes until their content hash has been verified.
+    const legacy = await caches.match(request);
+    if (legacy && await validResponse(legacy, entry)) {
+      await cache.put(key, legacy.clone()).catch(() => {});
+      return legacy;
+    }
+  } catch { /* Storage unavailable: network remains usable. */ }
+  const response = await fetchVerified(request, entry);
+  if (cache && response.ok) await cache.put(key, response.clone()).catch(() => {});
+  return response;
+}
+
+async function getContent(request, url, entry) {
+  const key = contentKey(url, entry);
+  let pending = pendingContent.get(key);
+  if (!pending) {
+    pending = loadContent(request, url, entry).finally(() => pendingContent.delete(key));
+    pendingContent.set(key, pending);
+  }
+  return (await pending).clone();
+}
+
+async function getAppAsset(request, event) {
+  let cache;
+  try {
+    cache = await caches.open(shellCacheName);
+    const cached = await cache.match(request);
+    if (cached) return cached;
+  } catch { /* CacheStorage unavailable. */ }
+  const response = await fetchVerified(request);
+  if (cache && response.ok) event.waitUntil(cache.put(request, response.clone()).catch(() => {}));
+  return response;
+}
+
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(shellCacheName);
+    const response = await fetch(shellUrl, { cache: 'reload' });
+    if (!response.ok) throw new Error('App shell unavailable');
+    if (APP_SHELL_HASH) {
+      const bytes = await response.clone().arrayBuffer();
+      if (!await validResponse(response, { bytes: bytes.byteLength, sha256: APP_SHELL_HASH })) {
+        throw new Error('App shell version mismatch');
+      }
+    }
+    await cache.put(shellUrl, response);
+    // Optional artwork failure must not discard the valid app shell.
+    await Promise.allSettled(CORE_ASSETS.map(path => cache.add(new URL(path, scope).href)));
+  })());
 });
 
-self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') {
-    self.skipWaiting();
+self.addEventListener('message', event => {
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
+  else if (event.data?.type === 'PREFETCH_MAP_ASSETS') {
+    event.waitUntil((async () => {
+      for (const path of PREFETCH_FILES) {
+        const url = new URL(path, scope);
+        const entry = assetEntry(url);
+        if (entry) {
+          const response = await getContent(new Request(url), url, entry);
+          void response.body?.cancel().catch(() => {});
+        }
+      }
+    })().catch(() => {}));
   }
 });
 
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((k) => k !== APP_CACHE && k !== MODELS_CACHE && k !== STATIC_CACHE)
-          .map((k) => caches.delete(k))
-      )
-    ).then(() => self.clients.claim())
-  );
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(k => k.startsWith(cachePrefix) && k !== shellCacheName && k !== contentCacheName).map(k => caches.delete(k)));
+    const content = await caches.open(contentCacheName);
+    for (const request of await content.keys()) {
+      const url = new URL(request.url);
+      const entry = assetEntry(url);
+      if (!entry || url.searchParams.get('__kos_content') !== entry.sha256) await content.delete(request);
+    }
+    await self.clients.claim();
+  })());
 });
 
-self.addEventListener('fetch', (event) => {
+self.addEventListener('fetch', event => {
   const req = event.request;
-  if (req.method !== 'GET') return;
+  if (req.method !== 'GET' || req.headers.has('range')) return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
+  if (scope.pathname === '/' && /^\/(?:dev|test)\//.test(url.pathname)) return;
 
-  // Subpath environments (/dev/, /test/) have their OWN service-worker scope. The root
-  // SW must never intercept them: its offline fallback would serve the ROOT index.html,
-  // whose hashed assets do not exist under the subpath (unstyled page).
-  const scopePath = new URL(self.registration.scope).pathname;
-  const swIsSubpath = /\/(?:dev|test)\/$/.test(scopePath);
-  if (!swIsSubpath && /\/(?:dev|test)\//.test(url.pathname)) return;
-
-  // Separate persistent cache for 3D models (~28 MB, WebP-compressed) so code-only deploys never re-download them
-  const isModelAsset =
-    url.pathname.includes('/models/') ||
-    /\.(?:glb|fbx)$/i.test(url.pathname);
-
-  // Textures & portraits juga jarang berubah, tapi beda dari model: dipisah supaya update kode
-  // tidak mengunduhnya ulang (dan sebaliknya, ganti tekstur tidak menghapus cache model).
-  const isMediaAsset =
-    url.pathname.includes('/textures/') ||
-    url.pathname.includes('/portraits/');
-
-  // Cache-first for static app assets (Vite JS/CSS bundles, textures, icons)
-  const isStaticAsset =
-    isModelAsset ||
-    url.pathname.includes('/assets/') ||
-    url.pathname.includes('/textures/') ||
-    /\.(?:js|css|png|jpg|jpeg|webp|mp4|svg|woff2?|wasm|ktx2|bin|gltf)$/i.test(url.pathname);
-
-  if (isStaticAsset) {
-    const targetCache = isModelAsset ? MODELS_CACHE : isMediaAsset ? STATIC_CACHE : APP_CACHE;
-    event.respondWith(
-      caches.open(targetCache).then((cache) =>
-        cache.match(req, { ignoreSearch: false }).then((cached) => {
-          if (cached) return cached;
-          return fetch(req, { cache: 'no-cache' })
-            .then((res) => {
-              if (res && res.ok) {
-                event.waitUntil(cache.put(req, res.clone()).catch(() => {}));
-              }
-              return res;
-            })
-            .catch(() => new Response('Aset belum tersedia offline.', { status: 503 }));
-        })
-      )
-    );
+  // Serve the installed shell until a new verified worker is activated.
+  // Never replace a failed model/module request with index.html.
+  if (req.mode === 'navigate') {
+    event.respondWith((async () => {
+      try {
+        const cached = await (await caches.open(shellCacheName)).match(shellUrl);
+        if (cached) return cached;
+      } catch { /* Network fallback. */ }
+      return fetchVerified(req);
+    })());
     return;
   }
-
-  // Network-first with fast timeout + offline fallback for HTML navigation
-  event.respondWith(
-    new Promise((resolve) => {
-      let settled = false;
-      const fallback = () =>
-        caches
-          .match(req)
-          .then((hit) => hit || caches.match('./index.html') || caches.match('./'))
-          .then((hit) => {
-            if (!settled) {
-              settled = true;
-              resolve(hit || new Response('Offline — buka sekali saat online agar tersimpan.', { status: 503 }));
-            }
-          });
-
-      const timer = setTimeout(fallback, 2500);
-
-      fetch(req, { cache: 'no-cache' })
-        .then((res) => {
-          clearTimeout(timer);
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches
-              .open(APP_CACHE)
-              .then((c) => c.put(req, copy))
-              .catch(() => {});
-            if (!settled) {
-              settled = true;
-              resolve(res);
-            }
-          } else {
-            fallback();
-          }
-        })
-        .catch(() => {
-          clearTimeout(timer);
-          fallback();
-        });
-    })
-  );
+  const entry = assetEntry(url);
+  if (entry) {
+    event.respondWith(getContent(req, url, entry));
+    return;
+  }
+  if (/\.(?:js|css|png|jpg|jpeg|webp|mp4|svg|woff2?|wasm|ktx2|bin|gltf|glb|fbx)$/i.test(url.pathname)) {
+    event.respondWith(getAppAsset(req, event));
+  }
 });

@@ -15,6 +15,7 @@ import {
   type PhotoCameraState,
 } from './photoCamera';
 import { targetGroundY } from './floorGuards';
+import { SafePlayerPosition } from './safePlayerPosition';
 import { bindDesktopInput } from './desktopInput';
 import { bindTouchInput, type TouchInputHandle } from './touchInput';
 import { CinematicOrbit } from './cinematicOrbit';
@@ -89,6 +90,7 @@ export class PlayerControls {
   public lastTrafficWarnTime = -10;
   public readonly playerRadius = 0.3;
   public readonly moveSpeed = 4.6;
+  private readonly safePosition = new SafePlayerPosition();
   private inputAbort = new AbortController();
   /** Handle reset state sentuhan (joystick/orbit/pinch) saat menu dibuka atau app kembali aktif. */
   private touchInput: TouchInputHandle | null = null;
@@ -459,6 +461,8 @@ export class PlayerControls {
   }
 
   public syncCameraImmediate(state?: GameState) {
+    this.safePosition.recoverInvalid(this.playerPos, this.customWalkBounds);
+    this.safePosition.reset(this.playerPos, this.customWalkBounds);
     const { pos, look } = this.computeDesiredCamera(state);
     this.smoothCamPos.copy(pos);
     this.smoothLookTarget.copy(look);
@@ -474,6 +478,7 @@ export class PlayerControls {
     isTrafficBlocking?: (x: number, z: number) => boolean,
     onTrafficWarning?: () => void
   ) {
+    if (this.safePosition.recoverInvalid(this.playerPos, this.customWalkBounds)) this.resetInputState();
     this.moveVec.vx = 0;
     this.moveVec.vz = 0;
     this.moveVec.movingSpeed = 0;
@@ -515,6 +520,11 @@ export class PlayerControls {
         isTrafficBlocking,
         onTrafficWarning
       );
+    }
+    if (this.enabled && !this.movementLocked && !this.isSitting && !this.seatTransition.active && !this.departureWaypoints.length &&
+      this.safePosition.check(this.playerPos, this.customWalkBounds, colliders, state, this.playerRadius, dt)) {
+      this.resetInputState();
+      this.moveVec.movingSpeed = 0;
     }
     this.syncPlayerGroundAndCamera(dt, state, this.moveVec.movingSpeed);
   }

@@ -123,7 +123,7 @@ export class SideZoneIdleDisposer {
 
   /**
    * Tentukan apakah zona samping tertentu aman & layak di-dispose untuk menghemat VRAM HP.
-   * Hanya berjalan saat pemain berada di `'kos'` dan memakai preset `'hemat'` atau perangkat mobile.
+   * Never release the active side zone, even when moving directly between side zones.
    */
   public shouldDispose(
     zone: SideZoneId,
@@ -133,7 +133,7 @@ export class SideZoneIdleDisposer {
     nowMs: number,
     customThresholdMs?: number
   ): boolean {
-    if (activeZone !== 'kos') return false;
+    if (activeZone === zone) return false;
     if (preset !== 'hemat' && !isMobile) return false;
     const last = this.lastActiveMs[zone];
     if (last <= 0) return false;

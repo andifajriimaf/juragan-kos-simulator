@@ -55,53 +55,41 @@ function autoVersionServiceWorker(): Plugin {
       }
       const raw = fs.readFileSync(swPath, 'utf8');
       appHash.update(raw);
-      const appTag = appHash.digest('hex').slice(0, 8);
 
-      // Independent hash for 3D models so code-only deploys keep MODELS_CACHE intact (~28 MB)
-      const modelsHash = crypto.createHash('sha256');
-      // Hash isi file (bukan ukuran) supaya aset yang diganti dengan ukuran sama tetap
-      // memicu cache baru dan HP tidak terus memakai model/tekstur lama.
-      const walkFiles = (dir: string, onFile: (rel: string, fullPath: string) => void) => {
+      // Content-address public assets individually. Unchanged models survive code
+      // updates and updates to other models; downloaded bytes are checked by the SW.
+      const manifest: Record<string, { sha256: string; bytes: number }> = {};
+      const walkFiles = (dir: string): void => {
         if (!fs.existsSync(dir)) return;
         for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
           const full = path.join(dir, entry.name);
-          if (entry.isDirectory()) {
-            walkFiles(full, onFile);
-          } else {
-            onFile(path.relative(distPath, full), full);
+          if (entry.isDirectory()) walkFiles(full);
+          else {
+            const bytes = fs.readFileSync(full);
+            const rel = path.relative(distPath, full).split(path.sep).join('/');
+            manifest[rel] = { sha256: crypto.createHash('sha256').update(bytes).digest('hex'), bytes: bytes.byteLength };
           }
         }
       };
-      walkFiles(path.join(distPath, 'models'), (rel, fullPath) => {
-        modelsHash.update(rel);
-        modelsHash.update(fs.readFileSync(fullPath));
-      });
-      const modelsTag = modelsHash.digest('hex').slice(0, 8);
-
-      // Hash terpisah untuk tekstur & potret: update kode tidak mengunduhnya ulang, dan ganti
-      // tekstur tidak menghapus cache model 3D.
-      const staticHash = crypto.createHash('sha256');
-      for (const sub of ['textures', 'portraits']) {
-        walkFiles(path.join(distPath, sub), (rel, fullPath) => {
-          staticHash.update(rel);
-          staticHash.update(fs.readFileSync(fullPath));
-        });
+      for (const dir of ['models', 'textures', 'portraits', 'basis', 'assets', 'intro']) {
+        walkFiles(path.join(distPath, dir));
       }
-      const staticTag = staticHash.digest('hex').slice(0, 8);
-
+      for (const name of ['title-courtyard.webp', 'juragan-kampung.webp']) {
+        walkFilesForRoot(name);
+      }
+      function walkFilesForRoot(name: string): void {
+        const file = path.join(distPath, name);
+        if (!fs.existsSync(file)) return;
+        const bytes = fs.readFileSync(file);
+        manifest[name] = { sha256: crypto.createHash('sha256').update(bytes).digest('hex'), bytes: bytes.byteLength };
+      }
+      const shellHash = crypto.createHash('sha256').update(fs.readFileSync(indexHtml)).digest('hex');
+      appHash.update(JSON.stringify(manifest));
+      const appVersion = appHash.digest('hex').slice(0, 12);
       const updated = raw
-        .replace(
-          /const\s+APP_CACHE\s*=\s*['"][^'"]+['"]/,
-          `const APP_CACHE = 'juragan-kos-app-${appTag}'`
-        )
-        .replace(
-          /const\s+MODELS_CACHE\s*=\s*['"][^'"]+['"]/,
-          `const MODELS_CACHE = 'juragan-kos-models-${modelsTag}'`
-        )
-        .replace(
-          /const\s+STATIC_CACHE\s*=\s*['"][^'"]+['"]/,
-          `const STATIC_CACHE = 'juragan-kos-static-${staticTag}'`
-        );
+        .replace("const APP_CACHE = 'juragan-kos-app-v335';", `const APP_CACHE = 'juragan-kos-app-${appVersion}';`)
+        .replace('const ASSET_MANIFEST = {};', `const ASSET_MANIFEST = ${JSON.stringify(manifest)};`)
+        .replace("const APP_SHELL_HASH = '';", `const APP_SHELL_HASH = '${shellHash}';`);
       if (updated !== raw) {
         fs.writeFileSync(swPath, updated, 'utf8');
       }

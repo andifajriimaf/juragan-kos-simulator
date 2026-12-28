@@ -277,6 +277,11 @@ export class MarketZone {
     this.syncLighting(9.0, 'sunny');
   }
 
+  /** Start deferred NPC loads under the map loading screen, before readiness is checked. */
+  public prepareForEntry(): void {
+    this.villagers.load(true);
+  }
+
   private addBox(
     w: number,
     h: number,

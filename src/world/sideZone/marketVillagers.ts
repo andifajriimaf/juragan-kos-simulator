@@ -54,7 +54,7 @@ interface MarketVillagerSpec {
 
 export interface MarketVillagers {
   /** Menunggu karakter GLB selesai dimuat; aman dipanggil sekali saja. */
-  load(): void;
+  load(immediate?: boolean): void;
   prepareShadows(camera: THREE.Camera, refresh: boolean): boolean;
   restoreShadows(): void;
   /** Animasi jalan/idle + pejalan yang sampai ujung masuk lagi dari ujung seberang (nol alokasi). */
@@ -422,16 +422,22 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
     restoreShadows() {
       shadows.restore();
     },
-    load() {
-      if (started || disposed) return;
+    load(immediate = false) {
+      if (disposed || (started && !loadTimer)) return;
       started = true;
-      // Ditunda seperti pejalan kaki depan kos supaya boot pasar tetap mulus di HP.
-      loadTimer = window.setTimeout(() => {
+      const begin = () => {
         loadTimer = 0;
         if (disposed) return;
         void loadLane(0);
         void loadLane(1);
-      }, 1200);
+      };
+      if (immediate) {
+        if (loadTimer) window.clearTimeout(loadTimer);
+        begin();
+      } else if (!loadTimer) {
+        // Cinematic/preload can defer NPCs; portal readiness starts them immediately.
+        loadTimer = window.setTimeout(begin, 1200);
+      }
     },
     update(dt: number, playerPos?: MarketPosition) {
       if (dt <= 0) return;
@@ -439,6 +445,14 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
       for (let i = 0; i < villagers.length; i++) {
         const v = villagers[i];
         if (!v.rig.group.visible) continue;
+        const pos = v.rig.group.position;
+        if (!Number.isFinite(pos.x) || !Number.isFinite(pos.y) || !Number.isFinite(pos.z)) {
+          pos.set(v.spec.x, getMarketGroundY(v.spec.x, v.spec.z), v.spec.z);
+          v.collider.minX = pos.x - VILLAGER_COLLIDER_HALF;
+          v.collider.maxX = pos.x + VILLAGER_COLLIDER_HALF;
+          v.collider.minZ = pos.z - VILLAGER_COLLIDER_HALF;
+          v.collider.maxZ = pos.z + VILLAGER_COLLIDER_HALF;
+        }
         v.poseElapsed += Math.min(dt, 0.05);
         const poseDt = marketPoseStep(v.rig.group.position, playerPos, frame + i, v.poseElapsed, dt);
         if (poseDt > 0) {

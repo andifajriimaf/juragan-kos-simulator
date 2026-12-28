@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LoadingManager } from 'three';
 import { trackAssetLoads } from '../src/world/assetLoadDiagnostics.ts';
-import { mapAssetProgress, waitForMapAssets, warmMapShaders } from '../src/world/mapAssetReadiness.ts';
+import { mapAssetProgress, waitForMapAssets, warmMapShaders, withMapBuildDeadline } from '../src/world/mapAssetReadiness.ts';
 
 test('map progress includes already pending requests and newly discovered textures', () => {
   const manager = new LoadingManager();
@@ -63,4 +63,10 @@ test('shader failure and cancellation cannot lock a transition', async () => {
   const pending = warmMapShaders(() => new Promise(() => {}), abort.signal);
   abort.abort();
   await pending;
+});
+
+test('stalled map code import is bounded and cannot hold the transition indefinitely', async () => {
+  const result = await withMapBuildDeadline(() => new Promise(() => {}), new AbortController().signal, 10)
+    .catch((err: unknown) => err);
+  assert.equal(result instanceof Error && result.message.includes('timed out'), true);
 });
