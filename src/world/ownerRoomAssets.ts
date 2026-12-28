@@ -25,7 +25,7 @@ export class OwnerRoomAssets {
     if (this.disposed) return Promise.resolve();
     if (this.loading) return this.loading;
     const loader = new GLTFLoader();
-    const readAsset = read ?? (async id => (await loader.loadAsync(ROOT + id + '.glb?v=1')).scene);
+    const readAsset = read ?? (async id => (await loader.loadAsync(ROOT + id + '.glb?v=2')).scene);
     this.loading = Promise.all(OWNER_ASSET_IDS.map(async id => {
       try {
         const model = await readAsset(id);

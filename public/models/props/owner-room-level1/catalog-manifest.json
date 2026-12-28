@@ -90,8 +90,8 @@
       1.462,
       0.34
     ],
-    "triangles": 1836,
-    "bytes": 140080,
+    "triangles": 1516,
+    "bytes": 97204,
     "source": "new",
     "level": 1
   },
@@ -106,8 +106,8 @@
       1.432,
       0.464
     ],
-    "triangles": 5628,
-    "bytes": 167764,
+    "triangles": 1732,
+    "bytes": 45848,
     "source": "new",
     "level": 1
   },
@@ -170,8 +170,8 @@
       0.422,
       0.217
     ],
-    "triangles": 7852,
-    "bytes": 234068,
+    "triangles": 2524,
+    "bytes": 75508,
     "source": "new",
     "level": 1
   },
@@ -202,8 +202,8 @@
       1.044,
       0.718
     ],
-    "triangles": 3572,
-    "bytes": 106628,
+    "triangles": 1734,
+    "bytes": 47072,
     "source": "existing",
     "level": 1
   },
@@ -218,8 +218,8 @@
       0.042,
       1.425
     ],
-    "triangles": 2588,
-    "bytes": 199556,
+    "triangles": 958,
+    "bytes": 61832,
     "source": "existing",
     "level": 1
   },
@@ -234,8 +234,8 @@
       0.575,
       0.49
     ],
-    "triangles": 7916,
-    "bytes": 244272,
+    "triangles": 3334,
+    "bytes": 111856,
     "source": "new",
     "level": 1
   },
@@ -298,8 +298,8 @@
       0.386,
       0.107
     ],
-    "triangles": 2616,
-    "bytes": 96032,
+    "triangles": 1596,
+    "bytes": 53512,
     "source": "existing",
     "level": 1
   },
@@ -314,8 +314,8 @@
       0.34,
       0.109
     ],
-    "triangles": 1217,
-    "bytes": 56340,
+    "triangles": 577,
+    "bytes": 29840,
     "source": "existing",
     "level": 1
   },
@@ -346,8 +346,8 @@
       1.447,
       0.199
     ],
-    "triangles": 7884,
-    "bytes": 298120,
+    "triangles": 2690,
+    "bytes": 100124,
     "source": "existing",
     "level": 1
   },
@@ -362,8 +362,8 @@
       0.38,
       0.26
     ],
-    "triangles": 2336,
-    "bytes": 95156,
+    "triangles": 1830,
+    "bytes": 58660,
     "source": "new",
     "level": 1
   },

@@ -26,6 +26,14 @@ export function buildOwnerBed(m: OwnerRoomMaterials, tier: OwnerHouseTier): THRE
         (height + 0.49) / 2, -0.97, fabric);
     }
   }
+  if (tier >= 2) {
+    // Bingkai kayu dan pita tenun mengikuti kasur saat diputar.
+    addBox(g, 1.28, 0.05, 0.11, 0, height, -1.02, wood);
+    const border = boutique ? m.fabricRed : m.fabricGreen;
+    for (const z of [0.77, 0.84]) {
+      addBox(g, 1.18, 0.009, 0.027, 0, 0.657, z, border, false);
+    }
+  }
   addBox(g, 1.2, 0.2, 2, 0, 0.48, 0, m.sheet);
   if (boutique) {
     for (const x of [-0.29, 0.29]) {
@@ -73,6 +81,9 @@ export function buildOwnerDesk(m: OwnerRoomMaterials, ledgerMat: THREE.Material,
     addBox(g, 0.085, 0.7, 0.085, x, 0.35, z, wood);
   }
   if (tier >= 2) {
+    // Alas tulis kulit dengan lis kuningan.
+    addBox(g, 1.03, 0.008, 0.37, 0, top, 0.1, m.leather, false);
+    addBox(g, 0.66, 0.012, 0.02, 0, top, 0.282, m.brass, false);
     addBox(g, 0.88, 0.12, 0.41, 0, 0.638, 0.04, wood);
     addBox(g, tier === 4 ? 0.18 : 0.05, 0.032, 0.04, 0, 0.64, 0.26, m.brass, false);
   }
@@ -108,6 +119,9 @@ export function buildOwnerChair(m: OwnerRoomMaterials, tier: OwnerHouseTier): TH
   }
   addBox(g, 0.46, 0.04, 0.46, 0, 0.46, 0, wood);
   addBox(g, 0.45, 0.17, 0.06, 0, 0.9, -0.18, wood);
+  if (tier >= 2) {
+    for (const x of [-0.09, 0, 0.09]) addBox(g, 0.033, 0.34, 0.035, x, 0.66, -0.18, wood);
+  }
   addCushion(g, 0.42, 0.07, 0.42, 0, 0.5, 0, tier === 1 ? m.fabricGreen : m.fabricCream);
   return g;
 }

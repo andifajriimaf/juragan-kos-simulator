@@ -5,6 +5,17 @@ import { Box3, Vector3, Mesh, MeshStandardMaterial, InstancedMesh } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+// Cost of the visible room in one unculled pass, excluding shadows and HUD.
+function roomBudget(root) {
+  let draws = 0, triangles = 0;
+  root.traverseVisible(mesh => {
+    if (!mesh.isMesh) return;
+    draws += Array.isArray(mesh.material) ? mesh.geometry.groups.length : 1;
+    const vertices = mesh.geometry.index ?? mesh.geometry.attributes.position;
+    triangles += vertices.count / 3 * (mesh.isInstancedMesh ? mesh.count : 1);
+  });
+  return { draws, triangles };
+}
 const nop = () => {};
 globalThis.document = {
   createElement(type) {
@@ -166,6 +177,7 @@ try {
   assert.equal(Object.keys(OWNER_FURNITURE_CATALOG).length,24);
   for (const [sku,spec] of Object.entries(OWNER_FURNITURE_CATALOG)) {
     const model = createCatalogModel(sku,assets);
+    assert.ok(roomBudget(model).triangles <= 4000, sku + ' shop budget');
     assert.ok(model.getObjectByName('cozy_'+sku),sku+' actual GLB');
     const b = new Box3().setFromObject(model), size=b.getSize(new Vector3());
     assert.ok(Math.abs(size.x-spec.width)<.001 && Math.abs(size.y-spec.height)<.001 && Math.abs(size.z-spec.depth)<.001,sku+' footprint');
@@ -216,11 +228,27 @@ try {
   for (let tier = 1; tier <= 4; tier++) {
     const progress = { house: tier, bed: tier, desk: tier, storage: tier, lounge: tier };
     const rebuilt = new OwnerRoomScene(progress, assets);
+    rebuilt.group.visible = true;
+    const { draws, triangles } = roomBudget(rebuilt.group);
+    console.log('Lv' + tier, draws, 'draws,', triangles, 'triangles');
+    assert.ok(draws > 0 && draws <= 120 && triangles <= 32000, 'furnished interior budget');
     assert.equal(rebuilt.getInteractables().length, 4);
     assert.equal(Boolean(rebuilt.layout.get('bed').root.getObjectByName('cozy_bed')), tier === 1);
     assert.equal(Boolean(rebuilt.layout.get('desk').root.getObjectByName('cozy_desk')), tier === 1);
     assert.ok(rebuilt.group.getObjectByName('cozy_floor_wood_tiles'));
     assert.ok(rebuilt.group.getObjectByName('cozy_window'));
+    if (tier === 4) {
+      const extras = ['hamper', 'radio', 'fan', 'desk', 'bookshelf', 'plant']
+        .map((sku, i) => ({ id: 'owned-' + (i + 1), sku }));
+      rebuilt.layout.load(rebuilt.layout.snapshot(), { nextId: 7, items: extras });
+      rebuilt.setEditing(true);
+      // Desk first so the radio has a support.
+      for (const i of [3, 0, 1, 2, 4, 5]) assert.ok(rebuilt.layout.install(extras[i].id), extras[i].sku);
+      rebuilt.setEditing(false);
+      const furnished = roomBudget(rebuilt.group);
+      assert.ok(furnished.draws <= 135 && furnished.triangles <= 42000, 'Lv4 + six purchases');
+      console.log('Lv4 + six purchases', furnished);
+    }
     disposeObject3D(rebuilt.group);
   }
   // Missing asset must retain old mesh and identical gameplay ID; other loaded resources work.
