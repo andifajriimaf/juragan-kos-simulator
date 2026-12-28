@@ -18,6 +18,8 @@ import {
 } from './ui/notifications/notificationCenter';
 import { isNotificationEnabled, type NotificationCategory } from './ui/settings/notificationPrefs';
 import { ZoneFadeOverlay } from './ui/zoneFade';
+import { prefetchMapLoadingArt } from './ui/mapLoadingScreen';
+import { mapAssetSnapshot, waitForMapAssets, warmMapShaders } from './world/mapAssetReadiness';
 import {
   findNearBrokenFurniture,
   forecastLeavingTenants,
@@ -518,6 +520,7 @@ class JuraganKosGame {
   private marketZone: MarketZone | null = null;
   private zoneTransitioning = false;
   private zoneLoading = false;
+  private mapLoadAbort: AbortController | null = null;
   private decorEditor: ReturnType<typeof openDecorEditor> | null = null;
   private readonly decorButton = document.getElementById('btn-owner-decor');
   private readonly furnitureShopButton = document.getElementById('btn-owner-shop');
@@ -6615,6 +6618,7 @@ class JuraganKosGame {
     this.marketZone?.dispose();
     this.marketZone = null;
     this.dialogue.dispose();
+    this.mapLoadAbort?.abort();
     this.zoneFade.dispose();
     this.postProcess?.dispose();
     this.postProcess = null;
@@ -7805,7 +7809,8 @@ class JuraganKosGame {
     if (!canBuildInBackground) {
       // Smartphone: prefetch code only. Do not create a second scene/GL textures in the background.
       this.gardenModulePrefetched = true;
-      void import('./world/sideZone/leftLotScene').catch(() => { this.gardenModulePrefetched = false; });
+      prefetchMapLoadingArt();
+      void Promise.all([import('./world/sideZone/leftLotScene'), import('./world/sideZone/marketScene')]).catch(() => { this.gardenModulePrefetched = false; });
       return;
     }
     if (!this.leftLotZone) {
@@ -8063,7 +8068,7 @@ class JuraganKosGame {
     // lalu layar menguat perlahan ke peta tujuan.
     this.zoneFade.toBlack(() => {
       void this.performZoneSwitch(target, spawn, prevZone);
-    });
+    }, target);
   }
 
   private async performZoneSwitch(
@@ -8073,6 +8078,14 @@ class JuraganKosGame {
   ): Promise<void> {
     if (this.disposed) return;
     this.zoneLoading = true;
+    const loadAbort = new AbortController();
+    this.mapLoadAbort = loadAbort;
+    const assetStart = mapAssetSnapshot();
+    const report = ({ loaded, total }: { loaded: number; total: number }) => {
+      // Denominator can grow as GLTF discovers textures. 100% is reserved for a rendered map.
+      if (total > 0) this.zoneFade.mapStage('Memuat aset dan lingkungan…', Math.min(94, loaded / total * 94));
+      else this.zoneFade.mapStage('Menyiapkan lingkungan…');
+    };
     try {
       // Kos composer is unused in side zones. Release its render targets before building
       // the garden, reducing peak VRAM on mobile, and reset any saved temporal jitter.
@@ -8082,6 +8095,9 @@ class JuraganKosGame {
         this.camera.clearViewOffset();
       }
       if (target !== 'kos') await this.buildSideZone(target);
+      if (this.disposed) return;
+      // Wait before reparenting the player; on timeout the previous map stays usable.
+      await waitForMapAssets(assetStart, report, loadAbort.signal);
       if (this.disposed) return;
       closeLeftLotFishingOverlay();
       this.leftLotZone?.cancelGardenActionAnim(this.world.playerRoot);
@@ -8168,6 +8184,17 @@ class JuraganKosGame {
       this.renderer.shadowMap.needsUpdate = true;
       this.aaResetPending = true;
 
+      // Weather/season/state sync can request additional models.
+      const assets = await waitForMapAssets(assetStart, report, loadAbort.signal);
+      if (this.disposed) return;
+      this.zoneFade.mapStage('Menyiapkan tampilan…', 96);
+      await warmMapShaders(() => this.renderer.compileAsync(this.scene(), this.camera), loadAbort.signal);
+      if (this.disposed) return;
+      if (this.contextLost) throw new Error('WebGL context unavailable');
+      this.renderScene();
+      this.zoneFade.mapStage('Siap!', 100);
+      if (assets.errors.length) this.toast('Sebagian dekorasi belum termuat. Peta tetap bisa dimainkan.', 'warn');
+
     } catch (err) {
       if (!this.disposed) {
         console.warn('[side-zone] setup failed', err);
@@ -8177,6 +8204,7 @@ class JuraganKosGame {
         this.toast('Area belum berhasil dimuat. Coba masuk lagi.', 'warn');
       }
     } finally {
+      this.mapLoadAbort = null;
       this.zoneLoading = false;
       if (!this.disposed) this.zoneFade.fromBlack(() => {
         this.zoneTransitioning = false;

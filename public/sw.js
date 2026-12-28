@@ -58,7 +58,7 @@ self.addEventListener('fetch', (event) => {
     isModelAsset ||
     url.pathname.includes('/assets/') ||
     url.pathname.includes('/textures/') ||
-    /\.(?:js|css|png|jpg|jpeg|webp|mp4|svg|woff2?)$/i.test(url.pathname);
+    /\.(?:js|css|png|jpg|jpeg|webp|mp4|svg|woff2?|wasm|ktx2|bin|gltf)$/i.test(url.pathname);
 
   if (isStaticAsset) {
     const targetCache = isModelAsset ? MODELS_CACHE : isMediaAsset ? STATIC_CACHE : APP_CACHE;
@@ -69,11 +69,11 @@ self.addEventListener('fetch', (event) => {
           return fetch(req, { cache: 'no-cache' })
             .then((res) => {
               if (res && res.ok) {
-                cache.put(req, res.clone()).catch(() => {});
+                event.waitUntil(cache.put(req, res.clone()).catch(() => {}));
               }
               return res;
             })
-            .catch(() => cache.match(req, { ignoreSearch: true }));
+            .catch(() => new Response('Aset belum tersedia offline.', { status: 503 }));
         })
       )
     );
