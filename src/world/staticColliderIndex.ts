@@ -1,7 +1,7 @@
 import type { AABB } from './KosWorld.ts';
 
-// Index immutable Kos yard/building bounds only. Moving vehicles, furniture
-// editor boxes and side-map dynamic colliders keep the original linear path.
+// Index immutable map bounds only. Moving vehicles, editable furniture and
+// other dynamic suffix colliders keep the original linear path.
 const CELL_SIZE = 4;
 const MAX_RADIUS = 0.34;
 const MAX_CELLS_PER_BOX = 4096;
@@ -68,6 +68,12 @@ export function bindStaticColliderPrefix(source: readonly AABB[], target: readon
     sourceIndices.set(source, index);
   }
   if (boundIndices.get(target) !== index) boundIndices.set(target, index);
+}
+
+/** Seal the current immutable prefix before a zone starts appending/removing
+ * dynamic boxes. The snapshot is a shallow list, not copies of collider bounds. */
+export function sealStaticColliderPrefix(colliders: readonly AABB[]): void {
+  bindStaticColliderPrefix(colliders.slice(), colliders);
 }
 
 export function nextColliderIndex(colliders: readonly AABB[], x: number, z: number, radius: number, start: number): number {

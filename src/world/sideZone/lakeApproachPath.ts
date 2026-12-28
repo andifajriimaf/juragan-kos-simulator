@@ -27,6 +27,8 @@ export function buildLakeApproachPath(): THREE.InstancedMesh {
     batch.setColorAt(i,color.setHex(STONE_TONES[i % STONE_TONES.length]));
   }
   batch.receiveShadow = true;
+  batch.updateMatrix();
+  batch.matrixAutoUpdate = false;
   batch.computeBoundingSphere();
   return batch;
 }

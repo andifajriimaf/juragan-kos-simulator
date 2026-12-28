@@ -1,3 +1,4 @@
+import { sealStaticColliderPrefix } from '../staticColliderIndex.ts';
 import { updateParticleBuffer } from '../particleBufferUpdate.ts';
 import type { GardenCropId } from '../../types';
 import { addLakeBatch, lakeStone, type Placement } from './lakeStaticDetails';
@@ -228,6 +229,9 @@ export class LeftLotZone {
 
     this.expansionPlots = new LeftLotExpansionBuilder();
     this.scene.add(this.expansionPlots.group);
+    // Expansion plots resize their bounds; field decor also adds/removes
+    // colliders. Only the immutable prefix may enter the broadphase.
+    sealStaticColliderPrefix(this.colliders);
     this.colliders.push(...this.expansionPlots.colliders);
     this.interactables.push(...this.expansionPlots.interactables);
 
