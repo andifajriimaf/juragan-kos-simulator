@@ -32,7 +32,7 @@ function drawBathTile(ctx: CanvasRenderingContext2D, w: number, h: number): void
   const cells = 2;
   const step = w / cells;
   const pad = 4;
-  const tileShades = ['#f3f6fa', '#eef3f8', '#f5f7fb', '#ecf2f7'];
+  const tileShades = ['#f9efd9', '#f0e9d6', '#fff5df', '#f7f0e1'];
 
   // Butiran halus di nat semen
   for (let i = 0; i < 260; i++) {
@@ -63,19 +63,13 @@ function drawBathTile(ctx: CanvasRenderingContext2D, w: number, h: number): void
       ctx.roundRect(x, y, sz, sz, 5);
       ctx.fill();
 
-      // Motif mineral / bekas air samar agar terasa keramik nyata, bukan plastik rata
-      for (let i = 0; i < 30; i++) {
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(148, 160, 172, 0.13)' : 'rgba(255, 255, 255, 0.22)';
+      // Pecahan teraso sage dan tanah liat, dalam atlas yang sama.
+      const chips = ['#8aa99a', '#d39b7b', '#ead0a3', '#ffffff'];
+      for (let i = 0; i < 56; i++) {
+        ctx.fillStyle = chips[i % chips.length];
         ctx.beginPath();
-        ctx.ellipse(
-          x + rand() * sz,
-          y + rand() * sz,
-          4 + rand() * 14,
-          3 + rand() * 9,
-          rand() * Math.PI,
-          0,
-          Math.PI * 2
-        );
+        ctx.ellipse(x + 8 + rand() * (sz - 16), y + 8 + rand() * (sz - 16),
+          2 + rand() * 5, 1.5 + rand() * 3, rand() * Math.PI, 0, Math.PI * 2);
         ctx.fill();
       }
       // Micro-grain keramik halus

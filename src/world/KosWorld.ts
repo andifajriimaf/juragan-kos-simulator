@@ -133,6 +133,7 @@ import {
   type SnowRoofRefs,
 } from './snowDeco';
 import { SeasonalFoliageSystem } from './seasonalFoliageSystem';
+import { KosTreeBatches } from './kosTreeBatches.ts';
 import { SeasonalPlantScatter } from './seasonalPlantScatter';
 import { getSeasonForDay } from '../game/core/seasons';
 import { OJOL_RIDER_SEAT_Y, updateOjolSystem, type OjolSystemHost } from './ojolSystem';
@@ -582,7 +583,7 @@ export class KosWorld {
     { x: 4.6, y: 0.0, z: southZ(20.95) }, // ke belakang tenda warung
     { x: 4.6, y: 0.0, z: southZ(19.85) }, // posisi jaga di balik meja pecel
   ] as const;
-  private releaseTreeBatches?: () => void;
+  private readonly treeBatches: KosTreeBatches;
   private treeModelMounts: { group: THREE.Group; scale: number }[] = [];
   private grassSeasonDay = -1;
   private grassSeasonWeather = '';
@@ -827,7 +828,8 @@ export class KosWorld {
 
   constructor() {
     this.scene = new THREE.Scene();
-    this.kosanPlantScatter = new SeasonalPlantScatter(this.scene, 'kosan');
+    this.treeBatches = new KosTreeBatches(this.scene);
+    this.kosanPlantScatter = new SeasonalPlantScatter(this.scene, 'kosan', this.treeBatches);
     this.sultanFx = new SultanThemeFx(this.scene);
     this.atmosphereFx = new WorldAtmosphereFx(this.scene);
     this.scene.background = this.weatherSky.currentSky;
@@ -3409,7 +3411,7 @@ export class KosWorld {
 
   private loadRealisticProps() {
     const self = this;
-    this.releaseTreeBatches = loadRealisticPropsWorld({
+    loadRealisticPropsWorld({
       scene: this.scene,
       isMobileGpu: this.isMobileGpu,
       treeModelMounts: this.treeModelMounts,
@@ -3424,7 +3426,7 @@ export class KosWorld {
       get mapleTemplate() { return self.mapleTemplate; },
       set mapleTemplate(v) { self.mapleTemplate = v; },
       refreshCustomPlantModels: () => this.refreshCustomPlantModels(),
-    });
+    }, this.treeBatches);
   }
 
   private buildStreetLife() {
@@ -5232,9 +5234,9 @@ export class KosWorld {
     this.renovationSpotFx.dispose(this.scene);
     this.roomFrontKit.rows.clear();
     this.roomAmbient.rows.clear();
-    this.releaseTreeBatches?.();
-    disposeObject3D(this.scene);
     this.kosanPlantScatter.dispose();
+    this.treeBatches.dispose();
+    disposeObject3D(this.scene);
     this.kosanPlantScatterMounts.length = 0;
     this.laundryRealismRefs = createEmptyLaundryRealismRefs();
     this.boxGeoCache.dispose();

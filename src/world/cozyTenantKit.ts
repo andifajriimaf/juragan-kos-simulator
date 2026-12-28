@@ -1,3 +1,4 @@
+import { CozyRoomFixtures } from './cozyRoomFixtures.ts';
 import * as THREE from 'three';
 import { ColoredParts as Parts } from './coloredParts.ts';
 
@@ -84,6 +85,13 @@ function wallBand(depth: number) {
 
 // One kit per world. Meshes are attached to the scene for normal world disposal.
 export class CozyTenantKit {
+  private fixtures?: CozyRoomFixtures;
+
+  fixture(id: Parameters<CozyRoomFixtures['create']>[0]) {
+    this.fixtures ??= new CozyRoomFixtures();
+    return this.fixtures.create(id);
+  }
+
   private readonly paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.87 });
   private readonly panels = new Map<number, THREE.BufferGeometry>();
   private readonly frames = [frame(false), frame(true)];

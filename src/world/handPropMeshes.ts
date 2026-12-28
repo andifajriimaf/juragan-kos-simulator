@@ -449,7 +449,7 @@ export function createDetailedUmbrellaMesh(canopyHex: number, _mat: MatFactory):
   return buildUmbrella(canopyHex).group;
 }
 
-function buildUmbrella(canopyHex: number) {
+function buildUmbrella(canopyHex: number, street = false) {
   const g = new THREE.Group();
   const cx = 0.24;
   const cy = 1.56;
@@ -479,13 +479,13 @@ function buildUmbrella(canopyHex: number) {
   gripShaft.position.set(cx, cy - 0.445, cz);
   g.add(gripShaft);
 
-  const jHook = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.0155, 10, 18, Math.PI), woodHandleMat);
+  const jHook = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.0155, street ? 6 : 10, street ? 12 : 18, Math.PI), woodHandleMat);
   jHook.position.set(cx, cy - 0.50, cz - 0.042);
   jHook.rotation.y = Math.PI / 2;
   jHook.rotation.z = Math.PI;
   g.add(jHook);
 
-  const handleTip = new THREE.Mesh(new THREE.SphereGeometry(0.0155, 10, 8), woodHandleMat);
+  const handleTip = new THREE.Mesh(new THREE.SphereGeometry(0.0155, street ? 6 : 10, street ? 5 : 8), woodHandleMat);
   handleTip.position.set(cx, cy - 0.50, cz - 0.084);
   g.add(handleTip);
 
@@ -495,7 +495,7 @@ function buildUmbrella(canopyHex: number) {
   g.add(runner);
 
   // Smooth high-segment 8-panel scalloped nylon dome
-  const canopyGeo = new THREE.SphereGeometry(0.62, 48, 16, 0, Math.PI * 2, 0, Math.PI * 0.46);
+  const canopyGeo = new THREE.SphereGeometry(0.62, street ? 32 : 48, street ? 10 : 16, 0, Math.PI * 2, 0, Math.PI * 0.46);
   const pos = canopyGeo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
@@ -542,7 +542,7 @@ function buildUmbrella(canopyHex: number) {
     rib.rotation.z = Math.PI / 2 - 0.42;
     crown.add(rib);
 
-    const tipBead = new THREE.Mesh(new THREE.SphereGeometry(0.01, 6, 6), poleMat);
+    const tipBead = new THREE.Mesh(new THREE.SphereGeometry(0.01, 6, street ? 4 : 6), poleMat);
     tipBead.position.set(Math.cos(a) * 0.625, 0.068 - crownHeight, Math.sin(a) * 0.625);
     crown.add(tipBead);
   }
@@ -561,13 +561,13 @@ function buildUmbrella(canopyHex: number) {
 }
 
 /** Pivot at the actual wooden grip so tilting the pole never pulls it out of the hand. */
-export function createPalmUmbrellaMesh(canopyHex: number, batch = false) {
+export function createPalmUmbrellaMesh(canopyHex: number, batch: boolean | 'street' = false) {
   const holder = new THREE.Group();
-  const { group, canopyMat, crown, gripShaft } = buildUmbrella(canopyHex);
+  const { group, canopyMat, crown, gripShaft } = buildUmbrella(canopyHex, batch === 'street');
   group.visible = true;
   group.position.copy(gripShaft.position).negate();
   if (batch) {
-    holder.name = 'marketUmbrella';
+    holder.name = batch === 'street' ? 'streetUmbrella' : 'marketUmbrella';
     batchRigidChildren(crown);
     batchRigidChildren(group);
   }

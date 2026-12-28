@@ -62,6 +62,7 @@ export interface QuaterniusCharOptions {
   isOjol?: boolean;
   customGlbUrl?: string;
   customGlbHeight?: number;
+  streetUmbrella?: boolean;
   /** Keep the feet planted every frame (used by the player). */
   dynamicGrounding?: boolean;
 }

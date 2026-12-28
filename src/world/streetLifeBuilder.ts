@@ -67,7 +67,7 @@ function buildStreetPedestrians(host: StreetLifeHost): void {
       npcName: w.name,
       npcRole: w.role,
     });
-    const umbrellaColors = [0xef4444, 0x3b82f6, 0xf59e0b, 0x10b981];
+    const umbrellaColors = [0xf38f7b, 0x81bfd7, 0xf4c36e, 0x79c6a4];
     const umbrellaColor = umbrellaColors[idx % umbrellaColors.length];
     rig.setUmbrella(host.isRaining, umbrellaColor);
     const kresekMesh = host.createKresekBag();
@@ -94,6 +94,7 @@ function buildStreetPedestrians(host: StreetLifeHost): void {
     quaterniusChars
       .createAsync({
         gender: w.gender,
+        streetUmbrella: true,
         outfitStyle: w.gender === 'female' ? 'polo' : 'shirt',
         bodyBuild: 42,
         heightRatio: 48,
