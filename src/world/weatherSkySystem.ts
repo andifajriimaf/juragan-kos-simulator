@@ -1,3 +1,4 @@
+import { updateParticleBuffer } from './particleBufferUpdate.ts';
 import * as THREE from 'three';
 import type { GameState } from '../types';
 import { computeLighting, computeMorningMist, MORNING_MIST_SKY_HEX, type MistWeather } from './lighting.ts';
@@ -220,7 +221,7 @@ export class WeatherSkySystem {
           arr[i * 3 + 2] = (Math.random() - 0.5) * 34;
         }
       }
-      posAttr.needsUpdate = true;
+      updateParticleBuffer(posAttr, activeSnow);
     }
 
     if (refreshNpcUmbrellas) {

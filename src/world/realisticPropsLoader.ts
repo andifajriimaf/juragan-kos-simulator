@@ -149,7 +149,7 @@ function buildSnowfall(host: RealisticPropsHost): void {
       speeds[i] = 1.1 + Math.random() * 1.4;
     }
     host.snowGeo = new THREE.BufferGeometry();
-    host.snowGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    host.snowGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3).setUsage(THREE.DynamicDrawUsage));
     host.snowSpeeds = speeds;
     // Soft radial snowflake sprite so snow looks gentle on high-DPR displays instead of harsh square dots
     const sc = document.createElement('canvas');

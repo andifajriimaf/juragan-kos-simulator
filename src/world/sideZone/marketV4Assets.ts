@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { MarketShopId } from '../../types';
 import { getMarketShopAssetOffsetZ, getMarketShopCenterZ, getMarketShopFacing } from './marketGround';
 import { createGltfLoader } from '../gltfLoader';
-import { disposeObject3D } from '../disposeObject';
+import { disposeObject3D, registerOwnedGltfTextures } from '../disposeObject';
 import { createRiggedGlbNpc } from '../characters/riggedNpc';
 import { attachContactShadow } from '../characters/contactShadow';
 import type { AnimatedFbxCharacter } from '../characters/types';
@@ -119,6 +119,7 @@ export async function installMarketV4Shops(host: ShopSwapHost): Promise<boolean>
   } catch {
     return false;
   }
+  registerOwnedGltfTextures(model);
   const meshes = new Map<string, THREE.Mesh>();
   model.traverse((obj) => {
     if (obj instanceof THREE.Mesh) meshes.set(obj.name, obj);

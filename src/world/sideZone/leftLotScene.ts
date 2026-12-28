@@ -1,3 +1,4 @@
+import { updateParticleBuffer } from '../particleBufferUpdate.ts';
 import type { GardenCropId } from '../../types';
 import { addLakeBatch, lakeStone, type Placement } from './lakeStaticDetails';
 import { buildLakeApproachPath } from './lakeApproachPath';
@@ -784,7 +785,7 @@ export class LeftLotZone {
       this.rainPositions[i * 3 + 2] = ((i * 71) % 290) / 10 - 11;
     }
     const rainGeo = new THREE.BufferGeometry();
-    this.rainPosAttr = new THREE.BufferAttribute(this.rainPositions, 3);
+    this.rainPosAttr = new THREE.BufferAttribute(this.rainPositions, 3).setUsage(THREE.DynamicDrawUsage);
     rainGeo.setAttribute('position', this.rainPosAttr);
     const rainMat = new THREE.PointsMaterial({
       color: 0xcbe7ff,
@@ -805,7 +806,7 @@ export class LeftLotZone {
       this.snowPositions[i * 3 + 2] = ((i * 83) % 290) / 10 - 11;
     }
     const snowGeo = new THREE.BufferGeometry();
-    this.snowPosAttr = new THREE.BufferAttribute(this.snowPositions, 3);
+    this.snowPosAttr = new THREE.BufferAttribute(this.snowPositions, 3).setUsage(THREE.DynamicDrawUsage);
     snowGeo.setAttribute('position', this.snowPosAttr);
     const snowMat = new THREE.PointsMaterial({
       color: 0xf8fafc,
@@ -851,7 +852,7 @@ export class LeftLotZone {
       this.pollenPositions[idx + 2] = pz;
     }
     const pollenGeo = new THREE.BufferGeometry();
-    this.pollenPosAttr = new THREE.BufferAttribute(this.pollenPositions, 3);
+    this.pollenPosAttr = new THREE.BufferAttribute(this.pollenPositions, 3).setUsage(THREE.DynamicDrawUsage);
     pollenGeo.setAttribute('position', this.pollenPosAttr);
     this.pollenMat = new THREE.PointsMaterial({
       color: 0xfde68a,
@@ -1066,7 +1067,7 @@ export class LeftLotZone {
   /** Garis kilat petir pre-allocated di cakrawala langit hujan (nol alokasi per frame). */
   private buildLightningBolt(): void {
     this.lightningBoltPositions = new Float32Array(LIGHTNING_BOLT_POINTS * 3);
-    this.lightningBoltPosAttr = new THREE.BufferAttribute(this.lightningBoltPositions, 3);
+    this.lightningBoltPosAttr = new THREE.BufferAttribute(this.lightningBoltPositions, 3).setUsage(THREE.DynamicDrawUsage);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', this.lightningBoltPosAttr);
     this.lightningBoltMat = new THREE.LineBasicMaterial({
@@ -1255,7 +1256,7 @@ export class LeftLotZone {
         if (pos[idx] < -16) pos[idx] += 32;
         if (pos[idx + 1] < 0.2) pos[idx + 1] = 13.4;
       }
-      this.rainPosAttr.needsUpdate = true;
+      updateParticleBuffer(this.rainPosAttr, count);
     } else if (this.snowPoints.visible) {
       this.snowPhase += safeDt * 1.4;
       const pos = this.snowPositions;
@@ -1268,7 +1269,7 @@ export class LeftLotZone {
         else if (pos[idx] > 16) pos[idx] -= 32;
         if (pos[idx + 1] < 0.2) pos[idx + 1] = 13.4;
       }
-      this.snowPosAttr.needsUpdate = true;
+      updateParticleBuffer(this.snowPosAttr, count);
     }
 
     this.syncPollenVisibility();
@@ -1284,7 +1285,7 @@ export class LeftLotZone {
         pos[idx + 1] = base[idx + 1] + Math.sin(phase * 1.35 + 0.8) * 0.28;
         pos[idx + 2] = base[idx + 2] + Math.cos(phase * 0.85) * 0.48;
       }
-      this.pollenPosAttr.needsUpdate = true;
+      updateParticleBuffer(this.pollenPosAttr, count);
     }
   }
 

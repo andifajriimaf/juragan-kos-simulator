@@ -228,6 +228,11 @@ export class ProceduralEnvMap {
   private builtSunStrength = 1.0;
   private builtWarmBounce = 0;
 
+  /** Inspect the existing phase cache without generating or reallocating a texture. */
+  public hasCachedPhase(sky: SkyEnvParams): boolean {
+    return this.envCache.has(quantizeSkyEnvKey(sky));
+  }
+
   public needsRefresh(sky: SkyEnvParams): boolean {
     if (!this.envRT) return true;
     const dSun = sky.sunDir.distanceTo(this.builtSunDir);

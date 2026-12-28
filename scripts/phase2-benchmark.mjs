@@ -198,6 +198,7 @@ export async function benchmark(cdp, androidPort) {
       assert.ok(await cdp.eval(`(() => {
         for (const zone of ['market','left_lot']) qaGame.sideZoneDisposer.touch(zone, Date.now() - 3600000);
         qaGame.maybeDisposeIdleSideZones(6);
+        qaGame.maybeDisposeIdleSideZones(6); // one inactive scene per release pass
         return !qaGame.leftLotZone && !qaGame.marketZone;
       })()`), 'Zona belum dilepas');
       const row = await sample(cdp, cycle);

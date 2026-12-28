@@ -1,3 +1,4 @@
+import { bindStaticColliderPrefix } from './staticColliderIndex.ts';
 import { roomDoorOpenForView, showRoomDetails } from './roomDetailVisibility';
 import { RoomAmbientDetails } from './roomAmbientDetails';
 import { CozyRoomFront } from './cozyRoomFront';
@@ -3653,7 +3654,6 @@ export class KosWorld {
     // Jaring pengaman otomatis: karakter NPC baru yang terdaftar di interactables juga selalu solid bagi pemain.
     for (let i = 0; i < this.interactables.length; i++) {
       const obj = this.interactables[i];
-      if (!this.isInVisibleScene(obj)) continue;
       const meta = obj.userData?.interactable as { kind?: string } | undefined;
       const kind = meta?.kind;
       if (
@@ -3671,7 +3671,7 @@ export class KosWorld {
         kind === 'warung_customer' ||
         kind === 'pet'
       ) {
-        if (!this.actorSeen.has(obj)) {
+        if (!this.actorSeen.has(obj) && this.isInVisibleScene(obj)) {
           this.pushActorPooled(obj, false);
         }
       }
@@ -3680,6 +3680,7 @@ export class KosWorld {
   }
 
   private resolveNpcColliderPushout(pos: THREE.Vector3, state: GameState, skipBench = false) {
+    bindStaticColliderPrefix(this.colliders);
     resolveNpcColliderPushoutImpl(pos, this.colliders, state, skipBench);
   }
 

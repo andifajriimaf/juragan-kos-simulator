@@ -1,3 +1,4 @@
+import { bindStaticColliderPrefix } from './staticColliderIndex.ts';
 // Pengisi daftar collider per frame untuk PlayerControls: collider statis + kendaraan
 // lalu lintas, motor Ojol, tumpukan sampah, & semua aktor ber-rig. Memakai pool
 // AABB tetap supaya render loop bebas alokasi.
@@ -112,6 +113,7 @@ export function fillAllCollidersFrom(host: ColliderFillHost, out: AABB[]): AABB[
   for (let i = 0; i < staticColliders.length; i++) {
     out.push(staticColliders[i]);
   }
+  bindStaticColliderPrefix(staticColliders, out);
   dynamicFillScratch.poolIdx = 0;
   const vehicles = host.trafficVehicles;
   for (let i = 0; i < vehicles.length; i++) {
