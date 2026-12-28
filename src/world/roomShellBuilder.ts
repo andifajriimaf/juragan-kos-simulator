@@ -1,3 +1,4 @@
+import { batchBuildingBoxes } from './buildingBoxBatch.ts';
 import * as THREE from 'three';
 import { getWallPaint } from '../data/data.ts';
 import type { AABB } from './KosWorld.ts';
@@ -53,6 +54,28 @@ export interface RoomShellBuildResult {
   readonly backZ: number;
 }
 
+// A floor belongs to one block and storey. Use separate batches for the bedroom
+// and bathroom tiles, preserving the original UVs and the thin overlay height.
+const ROOMS_PER_STOREY = 3;
+
+function addFloorSlab(parent: THREE.Object3D, material: THREE.Material, capacity: number,
+  w: number, h: number, d: number, x: number, y: number, z: number): void {
+  let slab = parent.children.find((child): child is THREE.InstancedMesh =>
+    child instanceof THREE.InstancedMesh && child.name === 'room-floor-slabs' &&
+    child.material === material && child.count < child.instanceMatrix.count);
+  if (!slab) {
+    slab = new THREE.InstancedMesh(new THREE.BoxGeometry(), material, capacity);
+    slab.name = 'room-floor-slabs';
+    slab.count = 0;
+    slab.receiveShadow = true;
+    slab.userData.noOcclusion = true;
+    parent.add(slab);
+  }
+  slab.setMatrixAt(slab.count++, new THREE.Matrix4().makeScale(w, h, d).setPosition(x, y, z));
+  slab.instanceMatrix.needsUpdate = true;
+  slab.boundingSphere = null;
+}
+
 /**
  * Membangun cangkang kamar tidur, lantai seragam (bebas z-fighting & terlindungi noOcclusion),
  * sekat + pintu kamar mandi interaktif, ekstensi kamar mandi belakang, & collider ruangan.
@@ -63,6 +86,7 @@ export function buildRoomShellAndBathroom(
 ): RoomShellBuildResult {
   const { cx, idx, roomNum, parent, baseY, addColliders, floor, block } = params;
 
+  const shellStart = parent.children.length;
   // Dedicated paintable interior wall material per room!
   // Dilengkapi bumpMap & roughnessMap plester bersama (di-cache) untuk relief halus di non-Android.
   const wallMat = host.isAndroidGpu
@@ -99,12 +123,12 @@ export function buildRoomShellAndBathroom(
     ? host.mat(0xffffff, 0.28, host.vipBedFloorTex ?? undefined)
     : host.mat(0xf6dfc1, 0.85, host.vipBedFloorTex ?? undefined);
   const bedFloorExtDepth = 0.6 + bedExt;
-  const bedFloorSlab = host.addBox(3.96, 0.16, bedFloorExtDepth, cx, baseY + 0.08, -7.6 - bedFloorExtDepth / 2, bedFloorMat, parent, false, true);
-  bedFloorSlab.userData.noOcclusion = true;
+  addFloorSlab(parent, bedFloorMat, ROOMS_PER_STOREY * 2,
+    3.96, 0.16, bedFloorExtDepth, cx, baseY + 0.08, -7.6 - bedFloorExtDepth / 2);
   // Seamless full-depth bedroom floor overlay for all rooms (Blok A & Blok B),
   // kept at top y = baseY + 0.166 so base slab (0.16) doesn't z-fight and floor decals (tikar 0.172, leakPuddle/rug 0.175) stay visible
-  const bedFloorOverlay = host.addBox(3.84, 0.004, bedDepth, cx, baseY + 0.164, bedCenterZ, bedFloorMat, parent, false, true);
-  bedFloorOverlay.userData.noOcclusion = true;
+  addFloorSlab(parent, bedFloorMat, ROOMS_PER_STOREY * 2,
+    3.84, 0.004, bedDepth, cx, baseY + 0.164, bedCenterZ);
   host.addBox(0.18, 3.08, 0.85 + bedExt, cx - 1.92, baseY + 1.64, -7.75 - bedExt / 2, wallMat, parent);
   host.addBox(0.18, 3.08, 0.85 + bedExt, cx + 1.92, baseY + 1.64, -7.75 - bedExt / 2, wallMat, parent);
 
@@ -118,12 +142,12 @@ export function buildRoomShellAndBathroom(
   const bathDoorPivot = new THREE.Group();
   bathDoorPivot.position.set(cx - 0.14, baseY + 0.16, divZ);
   const bathDoorPanel = host.addBox(1.0, 2.12, 0.08, 0.5, 1.06, 0, host.mat(isVipB ? 0x946041 : 0xc89469, 0.75), bathDoorPivot);
-  const bathKnob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 7, 5), host.mat(isVipB ? 0xf59e0b : 0xe2e8f0, 0.25));
-  bathKnob.position.set(0.86, 1.0, 0.06);
-  bathDoorPivot.add(bathKnob);
-  const bathKnobBack = bathKnob.clone();
-  bathKnobBack.position.z = -0.06;
-  bathDoorPivot.add(bathKnobBack);
+  const knobs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.05, 6, 4),
+    host.mat(isVipB ? 0xf59e0b : 0xe2e8f0, 0.25), 2);
+  const knobPose = new THREE.Matrix4();
+  knobs.setMatrixAt(0, knobPose.makeTranslation(0.86, 1, 0.06));
+  knobs.setMatrixAt(1, knobPose.makeTranslation(0.86, 1, -0.06));
+  bathDoorPivot.add(knobs);
   tagInteractable(bathDoorPivot, {
     id: `bath_door_${idx}`,
     kind: 'bath_door',
@@ -137,11 +161,12 @@ export function buildRoomShellAndBathroom(
   const bathFloorMat = isVipB
     ? host.mat(0xffffff, 0.25, makeWarmFloorTexture('#f1f5f9', '#e2e8f0', '#cbd5e1', 5, 4))
     : host.mat(0xbae6fd, 0.42, getRoomSurfaceTexture('bathTile'));
-  const bathFloorSlab = host.addBox(3.96, 0.16, bathDepth, cx, baseY + 0.08, bathCenterZ, bathFloorMat, parent, false, true);
-  bathFloorSlab.userData.noOcclusion = true;
+  addFloorSlab(parent, bathFloorMat, ROOMS_PER_STOREY,
+    3.96, 0.16, bathDepth, cx, baseY + 0.08, bathCenterZ);
   const backWallMesh = host.addBox(3.96, 3.08, 0.18, cx, baseY + 1.64, backZ, wallMat, parent);
   host.addBox(0.18, 3.08, bathDepth, cx - 1.92, baseY + 1.64, bathCenterZ, wallMat, parent);
   host.addBox(0.18, 3.08, bathDepth, cx + 1.92, baseY + 1.64, bathCenterZ, wallMat, parent);
+  batchBuildingBoxes(parent, shellStart);
   // The switch-controlled bathroom bulb is built with the bedroom fixtures.
   if (addColliders) {
     const reqB = block === 'B' ? true : undefined;
