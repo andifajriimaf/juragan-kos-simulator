@@ -1,3 +1,4 @@
+import { batchBuildingBoxes } from './buildingBoxBatch.ts';
 import { balconyGarden, cozyStairs, porchPosts } from './cozyVeranda.ts';
 // Lantai 2 Blok A: slab & balkon, railing, dinding lantai 2, pilar teras,
 // tangga luar, dan kamar 201–203. Dipisah dari KosWorld; host menyediakan grup,
@@ -62,8 +63,6 @@ export function buildFloor2BlockAGroup(
   host.addBox(1.75, 0.95, 0.08, -6.8, floor2Y + 0.52, -3.54, steelMat, host.secondFloorGroup);
   // Left safety railing on landing
   host.addBox(0.08, 0.95, 2.44, -7.62, floor2Y + 0.52, -2.34, steelMat, host.secondFloorGroup);
-  // Right safety railing on 2nd-floor balcony (hidden automatically once Blok B Lantai 2 skybridge connects!)
-  host.floor2RightRailMesh = host.addBox(0.08, 0.95, 2.35, 6.22, floor2Y + 0.52, -2.35, steelMat, host.secondFloorGroup);
   // Outer side, rear, & divider walls for 2nd floor — full-depth cream exterior matching front facade uniformly!
   host.addBox(0.22, 3.2, 7.25, -6.0, floor2Y + 1.65, -7.08, wallCream, host.secondFloorGroup);
   host.addBox(0.22, 3.2, 7.25, 6.0, floor2Y + 1.65, -7.08, wallCream, host.secondFloorGroup);
@@ -107,6 +106,9 @@ export function buildFloor2BlockAGroup(
   }
   balusterInst.instanceMatrix.needsUpdate = true;
   host.secondFloorGroup.add(balusterInst);
+  batchBuildingBoxes(host.secondFloorGroup);
+  // Right safety railing on 2nd-floor balcony (hidden automatically once Blok B Lantai 2 skybridge connects!)
+  host.floor2RightRailMesh = host.addBox(0.08, 0.95, 2.35, 6.22, floor2Y + 0.52, -2.35, steelMat, host.secondFloorGroup);
   // Build upstairs rooms 201, 202, 203 (indices 3, 4, 5) with floor-2 colliders!
   [-4.0, 0.0, 4.0].forEach((cx, i) => {
     host.buildRoomFrontAndInterior(cx, 3 + i, 201 + i, wallCream, woodMat, darkWoodMat, host.secondFloorGroup, floor2Y, true, 2, 'A');
@@ -131,15 +133,18 @@ export function buildFloor2BlockAGroup(
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
   });
-  host.secondFloorGroup.add(cozyStairs(stepLampEmissiveMat));
+  const halos = new THREE.InstancedMesh(stepHaloGeo, stepHaloMat, 3);
+  const pose = new THREE.Matrix4();
+  halos.count = 0;
+  host.secondFloorGroup.add(cozyStairs(stepLampEmissiveMat), halos);
+  const lightStart = host.secondFloorGroup.children.length;
   for (const lx of [-4.0, 0.0, 4.0]) {
     // Tempel di depan dinding header pintu (wajah depan z = -3.39, di atas bovenlicht y = +2.96)
     host.addBox(0.22, 0.08, 0.06, lx, floor2Y + 3.08, -3.36, stepLampHousingMat, host.secondFloorGroup, false, false);
     host.addBox(0.18, 0.05, 0.04, lx, floor2Y + 3.06, -3.32, stepLampEmissiveMat, host.secondFloorGroup, false, false);
-    const halo = new THREE.Mesh(stepHaloGeo, stepHaloMat);
-    halo.position.set(lx, floor2Y + 3.06, -3.29);
-    host.secondFloorGroup.add(halo);
+    halos.setMatrixAt(halos.count++, pose.makeTranslation(lx, floor2Y + 3.06, -3.29));
   }
+  batchBuildingBoxes(host.secondFloorGroup, lightStart);
 
   const flowers = balconyGarden(false);
   flowers.position.y = floor2Y;

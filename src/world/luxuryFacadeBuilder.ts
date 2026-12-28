@@ -1,3 +1,4 @@
+import { batchBuildingBoxes } from './buildingBoxBatch.ts';
 // Fasad Kos Mewah modern: fasia slate gelap, pilar marmer + LED sconce,
 // pilar lantai 2 mewah, pagar gerbang marmer, & papan nama kos. Dipisah dari
 // KosWorld; host menyediakan grup tujuan & material.
@@ -78,6 +79,7 @@ export function buildLuxuryFacadeGroup(
   }
   host.addBox(12.6, 0.07, 0.07, 0, f2Y + 2.96, -1.08, ledStripMat, host.floor2LuxPillars);
   batchBuildingParts(host.floor2LuxPillars);
+  batchBuildingBoxes(host.floor2LuxPillars);
   host.secondFloorGroup.add(host.floor2LuxPillars);
   // Modern luxury dark-marble fence cap + grand illuminated gate pillars with gold bands
   host.addBox(6.4, 0.14, 0.42, -4.8, 1.22, 5.9, steelMat, host.fasadMewahGroup);
@@ -92,6 +94,7 @@ export function buildLuxuryFacadeGroup(
     host.fasadMewahGroup.add(gateLamp);
   }
   batchBuildingParts(host.fasadMewahGroup);
+  batchBuildingBoxes(host.fasadMewahGroup);
   // Luxury gold-trimmed residence board (dynamically updated with kosName!)
   const resSign = new THREE.Mesh(
     new THREE.PlaneGeometry(4.6, 0.98),
