@@ -1,4 +1,4 @@
-import { KosTreeBatches } from './kosTreeBatches.ts';
+import type { KosTreeBatches } from './kosTreeBatches.ts';
 import { ROAD_CENTER_Z } from '../game/core/streetLayout.ts';
 import * as THREE from 'three';
 import { cacheVegetationTransforms } from './vegetationTransforms';
@@ -56,8 +56,7 @@ async function runStaggeredPropQueue(
 }
 
 /** Memuat aset GLB realistis secara berurutan (1 per jeda frame) agar awal game tidak freeze. */
-export function loadRealisticPropsWorld(host: RealisticPropsHost): () => void {
-  const trees = new KosTreeBatches(host.scene);
+export function loadRealisticPropsWorld(host: RealisticPropsHost, trees: KosTreeBatches): void {
   const loader = createGltfLoader();
 
   // Muat langsung agar layar judul tidak menggambar puluhan mesh sementara per pohon.
@@ -75,7 +74,6 @@ export function loadRealisticPropsWorld(host: RealisticPropsHost): () => void {
   const ric = (globalThis as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
   if (typeof ric === 'function') ric(start, { timeout: host.isMobileGpu ? 2800 : 1500 });
   else setTimeout(start, host.isMobileGpu ? 1800 : 900);
-  return trees.dispose;
 }
 
 async function loadOakTreeProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>, trees: KosTreeBatches): Promise<void> {
