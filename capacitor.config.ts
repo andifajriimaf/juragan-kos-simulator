@@ -36,12 +36,12 @@ const config: CapacitorAppConfig = {
     cleartext: false,
   },
   android: {
-    backgroundColor: '#1e1b18',
+    backgroundColor: '#10213e',
     allowMixedContent: false,
     webContentsDebuggingEnabled: false,
   },
   ios: {
-    backgroundColor: '#1e1b18',
+    backgroundColor: '#10213e',
     contentInset: 'automatic',
     preferredContentMode: 'mobile',
     allowsLinkPreview: false,

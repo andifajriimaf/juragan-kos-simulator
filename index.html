@@ -10,9 +10,10 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="theme-color" content="#164835" />
+  <meta name="theme-color" content="#10213e" />
   <link rel="manifest" href="./manifest.json" crossorigin="use-credentials" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=7" />
+  <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg" />
   <meta name="apple-mobile-web-app-title" content="Juragan Kampung" />
   <link rel="apple-touch-icon" sizes="120x120" href="./apple-touch-icon-120.png?v=7" />
   <link rel="apple-touch-icon" sizes="152x152" href="./apple-touch-icon-152.png?v=7" />
@@ -20,12 +21,24 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=7" />
   <link rel="preload" as="image" href="./juragan-kampung.webp" />
   <link rel="preload" as="image" href="./title-courtyard.webp" fetchpriority="low" />
+  <style>
+    .intro-stage:not(.active):not(.leaving) { visibility: hidden; position: absolute; }
+    .brand-splash { position: absolute; z-index: 2; inset: 0; display: grid; place-content: center; justify-items: center; gap: 3vh; background: radial-gradient(ellipse at 50% 40%, #345b81, #10213e 75%); color: #fff1cf; font: 600 clamp(12px, 2.7vh, 17px) system-ui; pointer-events: none; }
+    .brand-splash img { width: min(58vw, 74vh, 440px); }
+    .brand-track { position: absolute; z-index: 3; bottom: max(7%, env(safe-area-inset-bottom)); width: min(38vw, 300px); height: 4px; overflow: hidden; background: #fff3; border-radius: 8px; pointer-events: none; }
+    .brand-track::after { content: ""; display: block; height: 100%; width: 42%; border-radius: inherit; background: linear-gradient(90deg,#ee9c22,#fff3ac,#ffb52a); animation: goldLoad 1.35s ease-in-out infinite alternate; }
+    @keyframes goldLoad { to { transform: translateX(138%); } }
+    .intro-started .brand-splash, .intro-started[data-game-ready="1"] .brand-track { display: none; }
+    @media (prefers-reduced-motion: reduce) { .brand-track::after { animation: none; } }
+  </style>
   <title>Juragan Kampung</title>
 </head>
 <body>
   <div id="env-badge" class="env-badge env-main" aria-hidden="true">MAIN</div>
   <!-- Intro 2 tahap langsung dari awal buka game: 1) Baby Ze Presents, 2) Animasi masuk Juragan Kampung. -->
-  <div id="intro-overlay" class="intro-overlay show" aria-label="Pembuka Juragan Kampung" style="position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#2f2117 0%,#1a120c 62%,#0c0805 100%);">
+  <div id="intro-overlay" class="intro-overlay show" aria-label="Pembuka Juragan Kampung" style="position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 40%,#345b81,#10213e 75%);">
+    <div class="brand-splash"><img src="./juragan-kampung.webp" alt="Juragan Kampung" /><span>Menyiapkan kampung…</span></div>
+    <div class="brand-track" aria-hidden="true"></div>
     <div class="intro-motes" aria-hidden="true">
       <span class="intro-mote intro-mote-1"></span>
       <span class="intro-mote intro-mote-2"></span>

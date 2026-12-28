@@ -123,6 +123,7 @@ export function startOpening(loadGame: () => void): void {
     return loadGame();
   }
   playOpeningFilm(overlay, loadGame, () => {
+    overlay.classList.add('intro-started');
     loadGame();
     playFallbackIntro(overlay, loadGame);
   });
