@@ -19,7 +19,7 @@ function tenantRand(seed: number): number {
 }
 
 function isBadWeather(weather: GameState['weather'] | undefined): boolean {
-  return weather === 'rain' || weather === 'snow';
+  return weather === 'rain';
 }
 
 /**

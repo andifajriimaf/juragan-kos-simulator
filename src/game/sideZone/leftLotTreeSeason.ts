@@ -17,7 +17,7 @@ export interface LeftLotTreeSeasonLook {
 
 /**
  * Musim efektif pohon & cemara Kebun & Danau untuk hari & cuaca tertentu.
- * Cuaca salju memaksa musim salju, sama seperti pohon kos & pasar.
+ * Cuaca salju memaksa musim hujan, sama seperti pohon kos & pasar.
  */
 export function resolveLeftLotTreeSeason(day: number, weather: WeatherId): LeftLotTreeSeasonLook {
   const leaf = resolveMarketTreeSeason(day, weather);

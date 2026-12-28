@@ -165,10 +165,10 @@ describe('Item #10: Daily Login Streak 7 hari, Offline Income cap 8 jam, & Kalen
     st.day = 5;
     const html = renderRt04FestivalCalendarCard(st);
     assert.ok(html.includes('Kalender RT 04'));
-    assert.ok(html.includes('Festival Musim Semi'));
-    assert.ok(html.includes('Festival Musim Panas'));
-    assert.ok(html.includes('Festival Musim Gugur'));
-    assert.ok(html.includes('Festival Musim Salju'));
+    assert.ok(html.includes('Festival Pancaroba ke Kemarau'));
+    assert.ok(html.includes('Festival Musim Kemarau'));
+    assert.ok(html.includes('Festival Pancaroba ke Hujan'));
+    assert.ok(html.includes('Festival Musim Hujan'));
   });
 });
 

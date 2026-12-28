@@ -50,26 +50,26 @@ export function computeHudBagDisplay(state: GameState): {
 
 export const MAX_VISIBLE_HUD_ALERTS = 3;
 
-export type HudWeatherKind = 'sunny' | 'rain' | 'snow';
+export type HudWeatherKind = 'sunny' | 'rain' | 'cloudy';
 
 /** Jenis cuaca untuk chip Jam & Cuaca HUD (default cerah bila data cuaca belum ada). */
 export function getHudWeatherKind(weather: GameState['weather']): HudWeatherKind {
   if (weather === 'rain') return 'rain';
-  if (weather === 'snow') return 'snow';
+  if (weather === 'cloudy') return 'cloudy';
   return 'sunny';
 }
 
-/** Ikon cuaca chip HUD: cerah, hujan, atau salju. */
+/** Ikon cuaca chip HUD: cerah, hujan, atau mendung. */
 export function formatHudWeatherIcon(kind: HudWeatherKind): string {
   if (kind === 'rain') return '🌧️';
-  if (kind === 'snow') return '❄️';
+  if (kind === 'cloudy') return '☁️';
   return '☀️';
 }
 
 /** Label cuaca chip HUD: Cerah, Hujan, atau Salju. */
 export function formatHudWeatherLabel(kind: HudWeatherKind): string {
   if (kind === 'rain') return 'Hujan';
-  if (kind === 'snow') return 'Salju';
+  if (kind === 'cloudy') return 'Mendung';
   return 'Cerah';
 }
 

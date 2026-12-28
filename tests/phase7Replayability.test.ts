@@ -54,7 +54,7 @@ test('rival responds to reputation and strong competition only after early game'
   state.day = 2;
   assert.equal(getRivalStats(state).rivalRent, high.rivalRent);
 });
-test('weekly rotation avoids recent events and floods in winter', () => {
+test('weekly rotation avoids recent events and floods on dry-season clear days', () => {
   const state = createInitialState();
   state.day = 14;
   state.weather = 'rain';
@@ -62,7 +62,8 @@ test('weekly rotation avoids recent events and floods in winter', () => {
   assert.equal(pickWeeklyEventForState(state).id, 'banjir_kampung');
   sp.recentWeeklyEvents = ['banjir_kampung'];
   assert.notEqual(pickWeeklyEventForState(state).id, 'banjir_kampung');
-  state.day = 35;
+  state.day = 15;
+  state.weather = 'sunny';
   sp.recentWeeklyEvents = [];
   assert.notEqual(pickWeeklyEventForState(state).id, 'banjir_kampung');
 });

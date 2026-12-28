@@ -5,6 +5,7 @@
 //   dan hemat 20% biaya air harian & tagihan 10 hari.
 
 import type { FurnitureType, GameState } from '../../types.ts';
+import { getSeasonForDay } from '../core/seasons.ts';
 
 export const SOLAR_ELECTRICITY_DISCOUNT = 0.4;
 export const WATER_FILTER_WATER_DISCOUNT = 0.2;
@@ -14,6 +15,7 @@ export const DAILY_ELEC_PER_AC = 3_500;
 export const DAILY_ELEC_PER_LAUNDRY_MACHINE = 3_000;
 export const DAILY_WATER_PER_OCCUPIED_ROOM = 1_500;
 export const DAILY_WATER_PER_LAUNDRY_MACHINE = 2_000;
+export const DRY_SEASON_HOUSEHOLD_WATER_MULT = 1.10;
 
 const BATHROOM_FURNITURE: ReadonlySet<FurnitureType> = new Set(['shower', 'wastafel', 'kloset']);
 
@@ -50,7 +52,7 @@ export interface DailyUtilityBillBreakdown {
  * dan jumlah mesin Laundry aktif, setelah diskon Panel Surya & Filter Air Tandon.
  */
 export function computeDailyUtilityBill(
-  state: Pick<GameState, 'rooms' | 'upgrades' | 'sideBusiness' | 'laundry' | 'testMode'>
+  state: Pick<GameState, 'rooms' | 'upgrades' | 'sideBusiness' | 'laundry' | 'testMode'> & Partial<Pick<GameState, 'day'>>
 ): DailyUtilityBillBreakdown {
   let occupiedRooms = 0;
   let acCount = 0;
@@ -67,7 +69,8 @@ export function computeDailyUtilityBill(
   const rawElectricity =
     acCount * DAILY_ELEC_PER_AC + laundryMachineCount * DAILY_ELEC_PER_LAUNDRY_MACHINE;
   const rawWater =
-    occupiedRooms * DAILY_WATER_PER_OCCUPIED_ROOM +
+    Math.round(occupiedRooms * DAILY_WATER_PER_OCCUPIED_ROOM *
+      (getSeasonForDay(state.day ?? 1).id === 'summer' ? DRY_SEASON_HOUSEHOLD_WATER_MULT : 1)) +
     laundryMachineCount * DAILY_WATER_PER_LAUNDRY_MACHINE;
 
   const hasSolar = Boolean(state.upgrades?.panel_surya);

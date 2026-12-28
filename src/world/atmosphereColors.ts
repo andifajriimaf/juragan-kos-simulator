@@ -43,7 +43,7 @@ const HEMI_SKY_DUSK = 0x5c72a8;
 const HEMI_SKY_NIGHT = 0x2a4072;
 const HEMI_SKY_RAIN = 0x8d9fb2;
 const HEMI_SKY_MIST = 0xe8eff6;
-const HEMI_SKY_SNOW = 0xd6e8f8;
+const HEMI_SKY_CLOUDY = 0xd6e8f8;
 
 const HEMI_GROUND_MORNING = 0x94806c;
 const HEMI_GROUND_DAY = 0xa08870;
@@ -51,7 +51,7 @@ const HEMI_GROUND_EVENING = 0xa8744c;
 const HEMI_GROUND_DUSK = 0x454a5e;
 const HEMI_GROUND_NIGHT = 0x1f2b42;
 const HEMI_GROUND_RAIN = 0x4c5764;
-const HEMI_GROUND_SNOW = 0x9aaec2;
+const HEMI_GROUND_CLOUDY = 0x9aaec2;
 
 const FILL_MORNING = 0xd8e2ee;
 const FILL_DAY = 0xa8c8ea;
@@ -71,7 +71,7 @@ export function computeAtmosphereColors(
   sunIntensity: number,
   isRaining = false,
   mist = 0,
-  isSnow = false
+  isCloudy = false
 ): AtmosphereColors {
   const safeT = Number.isFinite(phaseT) ? phaseT : 0;
   const safeSun = Number.isFinite(sunIntensity) ? sunIntensity : 0;
@@ -113,11 +113,11 @@ export function computeAtmosphereColors(
     hemiGroundHex = lerpHex(hemiGroundHex, HEMI_GROUND_RAIN, 0.52);
     fillColorHex = lerpHex(fillColorHex, FILL_RAIN, 0.55);
     warmBounceStrength = Math.max(warmBounceStrength, 0.35);
-  } else if (isSnow) {
-    const snowSkyMix = phase === 'night' ? 0.24 : 0.42;
-    const snowGroundMix = phase === 'night' ? 0.22 : 0.46;
-    hemiSkyHex = lerpHex(hemiSkyHex, HEMI_SKY_SNOW, snowSkyMix);
-    hemiGroundHex = lerpHex(hemiGroundHex, HEMI_GROUND_SNOW, snowGroundMix);
+  } else if (isCloudy) {
+    const cloudSkyMix = phase === 'night' ? 0.24 : 0.42;
+    const cloudGroundMix = phase === 'night' ? 0.22 : 0.46;
+    hemiSkyHex = lerpHex(hemiSkyHex, HEMI_SKY_CLOUDY, cloudSkyMix);
+    hemiGroundHex = lerpHex(hemiGroundHex, HEMI_GROUND_CLOUDY, cloudGroundMix);
     fillColorHex = lerpHex(fillColorHex, FILL_SNOW, phase === 'night' ? 0.28 : 0.45);
   }
 
@@ -134,7 +134,7 @@ export function computeAtmosphereColors(
   }
   if (isRaining) {
     envIntensity = Math.min(0.56, envIntensity + 0.08);
-  } else if (isSnow) {
+  } else if (isCloudy) {
     envIntensity = Math.min(0.64, envIntensity + 0.05);
   }
 

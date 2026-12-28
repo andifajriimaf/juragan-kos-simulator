@@ -91,7 +91,7 @@ describe('Paket 5 Upgrade Gameplay Loop D1–D30 (#1–#5)', () => {
 
     // Musim Salju (Hari 31, snow): Wortel tersedia
     st.day = 31;
-    st.weather = 'snow';
+    st.weather = 'rain';
     assert.equal(isCropInSeason(GARDEN_CROPS.wortel, st.day, st.weather), true);
     assert.equal(buyGardenSeedsInMarket(st, 'wortel', 1).ok, true);
 

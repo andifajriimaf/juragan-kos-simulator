@@ -2,7 +2,7 @@
 // Dipisah dari KosWorld supaya bisa diuji tanpa WebGL dan gampang diatur.
 
 export type SkyPhase = 'morning' | 'day' | 'evening' | 'dusk' | 'night';
-export type MistWeather = 'sunny' | 'rain' | 'snow';
+export type MistWeather = 'sunny' | 'rain' | 'cloudy';
 
 /** Rentang kabut pagi tipis (jam in-game) dan warna pucat campurannya. */
 export const MORNING_MIST_START_HOUR = 5.0;
@@ -68,7 +68,7 @@ export interface LightingState {
  * Pencahayaan untuk satu jam in-game (0..24) dengan opsi hujan & salju.
  * Nilai dikembalikan apa adanya; pemanggil yang menerapkan ke THREE.
  */
-export function computeLighting(hour: number, isRaining = false, isSnow = false): LightingState {
+export function computeLighting(hour: number, isRaining = false, isCloudy = false): LightingState {
   let phase: SkyPhase;
   let t: number;
   let sunIntensity: number;
@@ -141,8 +141,10 @@ export function computeLighting(hour: number, isRaining = false, isSnow = false)
     exposure = Math.min(1.34, exposure + 0.06);
     fogNear *= 0.7;
     fogFar *= 0.68;
-  } else if (isSnow) {
-    // Salju membawa kabut tipis biru-perak lembut agar terasa cozy winter.
+  } else if (isCloudy) {
+    // Mendung menurunkan intensitas matahari tanpa menambah efek hujan.
+    sunIntensity *= 0.78;
+    hemiIntensity *= 0.96;
     fogNear *= 0.84;
     fogFar *= 0.82;
   }

@@ -4,7 +4,6 @@ import * as THREE from 'three';
 import { cacheVegetationTransforms } from './vegetationTransforms';
 import { createGltfLoader } from './gltfLoader';
 import { addPropContactShadow } from './buildingContactShadows';
-import { buildSnowMounds } from './snowDeco';
 import {
   COMMON_TREE_MODEL_URLS,
   PINE_TREE_MODEL_URL,
@@ -61,18 +60,12 @@ export function loadRealisticPropsWorld(host: RealisticPropsHost): () => void {
   const trees = new KosTreeBatches(host.scene);
   const loader = createGltfLoader();
 
-  // Geometri salju dibuat sinkron (tanpa network) agar referensi snowGeo/snowCoverGroup selalu siap.
-  buildSnowfall(host);
-  buildSnowMounds(host.snowCoverGroup);
-  host.snowCoverGroup.visible = false;
-  host.scene.add(host.snowCoverGroup);
-
   // Muat langsung agar layar judul tidak menggambar puluhan mesh sementara per pohon.
   void loadOakTreeProp(host, loader, trees).catch((err) => console.warn('Pohon kos gagal dimuat', err));
   const secondaryDelay = host.isMobileGpu ? 320 : 120;
   const tasks: { run: () => Promise<void>; delayMs?: number }[] = [
     // Prioritas 3: prop pinggiran/opsional & musiman dimuat paling akhir
-    { run: () => loadSnowPineProp(host, loader, trees), delayMs: secondaryDelay },
+    { run: () => loadEvergreenPineProp(host, loader, trees), delayMs: secondaryDelay },
     { run: () => loadBonsaiProp(host, loader), delayMs: secondaryDelay },
     { run: () => loadMapleProp(host, loader), delayMs: secondaryDelay },
   ];
@@ -136,50 +129,7 @@ async function loadMapleProp(host: RealisticPropsHost, loader: ReturnType<typeof
   host.refreshCustomPlantModels();
 }
 
-function buildSnowfall(host: RealisticPropsHost): void {
-  // 4h. Winter Snow Season (Musim Salju): falling snowflakes + snow lawn blanket + Snowy Pine Trees (.glb)
-  {
-    const flakeCount = host.isMobileGpu ? 280 : 650;
-    const positions = new Float32Array(flakeCount * 3);
-    const speeds = new Float32Array(flakeCount);
-    for (let i = 0; i < flakeCount; i++) {
-      positions[i * 3] = (Math.random() - 0.5) * 48;
-      positions[i * 3 + 1] = 1 + Math.random() * 14;
-      positions[i * 3 + 2] = (Math.random() - 0.5) * 34;
-      speeds[i] = 1.1 + Math.random() * 1.4;
-    }
-    host.snowGeo = new THREE.BufferGeometry();
-    host.snowGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3).setUsage(THREE.DynamicDrawUsage));
-    host.snowSpeeds = speeds;
-    // Soft radial snowflake sprite so snow looks gentle on high-DPR displays instead of harsh square dots
-    const sc = document.createElement('canvas');
-    sc.width = 32;
-    sc.height = 32;
-    const sctx = sc.getContext('2d')!;
-    const sg = sctx.createRadialGradient(16, 16, 2, 16, 16, 15);
-    sg.addColorStop(0, 'rgba(255,255,255,1)');
-    sg.addColorStop(0.55, 'rgba(241,245,249,0.75)');
-    sg.addColorStop(1, 'rgba(255,255,255,0)');
-    sctx.fillStyle = sg;
-    sctx.fillRect(0, 0, 32, 32);
-    const snowSpriteTex = new THREE.CanvasTexture(sc);
-    const snowMat = new THREE.PointsMaterial({
-      color: 0xffffff,
-      map: snowSpriteTex,
-      size: 0.3,
-      transparent: true,
-      opacity: 0.92,
-      alphaTest: 0.04,
-      depthWrite: false,
-    });
-    const snowPoints = new THREE.Points(host.snowGeo, snowMat);
-    host.snowGroup.add(snowPoints);
-    host.snowGroup.visible = false;
-    host.scene.add(host.snowGroup);
-  }
-}
-
-async function loadSnowPineProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>, trees: KosTreeBatches): Promise<void> {
+async function loadEvergreenPineProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>, trees: KosTreeBatches): Promise<void> {
   const templates = await loadKosTreeTemplates(loader);
   let tpl: THREE.Group;
   if (templates.pine) {

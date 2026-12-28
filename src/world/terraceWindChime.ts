@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { ColoredParts } from './coloredParts.ts';
 
-export type WindChimeWeather = 'sunny' | 'rain' | 'snow';
+export type WindChimeWeather = 'sunny' | 'rain' | 'cloudy';
 
 /** Titik gantung di tengah balok teras (bawah balok y 3.01, tepat di tengah x 0) supaya terlihat jelas. */
 export const WIND_CHIME_X = 0.0;

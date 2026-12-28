@@ -285,7 +285,7 @@ test('computeAtmosphereColors & WeatherSkySystem mendukung palet salju dingin le
   assert.ok(dayBulbGlow < 0.5);
 
   // Salju siang: langit bergeser dingin & fog sedikit merapat
-  sys.updateDayNightLighting(host, 12, false, 'snow');
+  sys.updateDayNightLighting(host, 12, false, 'cloudy');
   assert.notEqual(sys.currentSky.getHex(), sunnySkyHex);
   assert.ok((scene.fog as THREE.Fog).far < sunnyFogFar);
 

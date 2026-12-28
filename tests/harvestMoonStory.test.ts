@@ -41,16 +41,16 @@ describe('Paket B: Festival 4 Musim RT 04 & Cliffhanger H-1', () => {
 
   it('menampilkan pengingat H-1 festival di getNightCliffhanger pada hari ke-6 musim', () => {
     const state = createInitialState();
-    state.day = 6; // besok hari ke-7 = Festival Musim Semi
+    state.day = 6; // besok hari ke-7 = Festival Pancaroba ke Kemarau
     const tomorrow = getUpcomingFestivalTomorrow(state.day);
     assert.equal(tomorrow?.id, 'festival_semi');
 
     const cliffhanger = getNightCliffhanger(state);
-    assert.match(cliffhanger, /Festival Musim Semi/);
+    assert.match(cliffhanger, /Festival Pancaroba ke Kemarau/);
   });
 
-  it('tidak memunculkan Banjir Musim Hujan saat musim salju di pickWeeklyEventForDay', () => {
-    for (let day = 31; day <= 40; day++) {
+  it('tidak memunculkan Banjir Musim Hujan saat kemarau di pickWeeklyEventForDay', () => {
+    for (let day = 11; day <= 20; day++) {
       const ev = pickWeeklyEventForDay(day);
       assert.notEqual(ev.id, 'banjir_kampung');
     }

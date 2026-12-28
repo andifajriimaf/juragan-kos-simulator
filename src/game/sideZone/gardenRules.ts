@@ -22,7 +22,7 @@ export const GOLD_HARVEST_PRICE_MULTIPLIER = 1.5;
 /** Biaya buka bedeng (index 0 & 1 gratis sejak awal, index 2 & 3 bertahap). */
 export const GARDEN_PLOT_UNLOCK_COSTS: readonly number[] = [0, 0, 150_000, 250_000];
 
-export type SeasonalCropTag = 'cerah' | 'hujan' | 'salju';
+export type SeasonalCropTag = 'cerah' | 'hujan' | 'teduh';
 
 export interface GardenCropSpec {
   readonly id: GardenCropId;
@@ -74,7 +74,7 @@ export const GARDEN_CROPS: Readonly<Record<GardenCropId, GardenCropSpec>> = {
     sellPrice: 120_000,
     warungPortions: 8,
     seasonTag: 'cerah',
-    seasonLabel: '☀️ Musiman: Cerah/Panas',
+    seasonLabel: '☀️ Musiman: Cerah/Kemarau',
   },
   sawi: {
     id: 'sawi',
@@ -85,7 +85,7 @@ export const GARDEN_CROPS: Readonly<Record<GardenCropId, GardenCropSpec>> = {
     sellPrice: 88_000,
     warungPortions: 6,
     seasonTag: 'hujan',
-    seasonLabel: '🌧️ Musiman: Hujan/Gugur',
+    seasonLabel: '🌧️ Musiman: Hujan/Pancaroba',
   },
   wortel: {
     id: 'wortel',
@@ -95,8 +95,8 @@ export const GARDEN_CROPS: Readonly<Record<GardenCropId, GardenCropSpec>> = {
     growDays: 3,
     sellPrice: 135_000,
     warungPortions: 9,
-    seasonTag: 'salju',
-    seasonLabel: '❄️ Musiman: Salju',
+    seasonTag: 'teduh',
+    seasonLabel: '🌧️ Musiman: Teduh',
   },
 };
 
@@ -121,9 +121,9 @@ export function isCropInSeason(
     return season === 'summer' || season === 'spring' || weather === 'sunny';
   }
   if (crop.seasonTag === 'hujan') {
-    return season === 'autumn' || weather === 'rain';
+    return season === 'autumn' || season === 'winter' || weather === 'rain';
   }
-  return season === 'winter' || weather === 'snow';
+  return season === 'winter' || weather === 'cloudy' || weather === 'rain';
 }
 
 /** Harga dasar panen Kualitas Emas (★ 1,5× harga normal). */

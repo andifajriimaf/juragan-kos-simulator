@@ -1,7 +1,9 @@
+import { SeasonalSurfaceMaterials } from '../seasonalSurfaceMaterials.ts';
+import { getSeasonGrassTint } from '../../game/core/seasons.ts';
 import { activePointCount } from './lakeRenderPerf.ts';
 import { MarketPlantShadows } from './marketCaster.ts';
 import { batchRigidChildren } from '../rigidBatches.ts';
-import { marketMarkings, patioTiles, curbStone, snowSprite } from './marketPolish.ts';
+import { marketMarkings, patioTiles, curbStone } from './marketPolish.ts';
 import { addRipples, plantTreeBeds, rainStreak } from './marketFinish.ts';
 import { dressMarketGate } from './marketGateDecor.ts';
 import { marketPaving, dressMarketWalk } from './marketWalk.ts';
@@ -94,7 +96,6 @@ import { createMarketShopMaterials, type MarketShopMaterials } from './marketSho
 import { installMarketV4Shops, type LegacyMarketShop } from './marketV4Assets';
 
 const RAIN_PARTICLE_COUNT = 220;
-const SNOW_PARTICLE_COUNT = 150;
 
 /** Jalan aspal Pasar RT 04 (x = -36..36, celah antar kanstin z = 8,0..14,5). */
 const MARKET_ROAD_LENGTH = 72;
@@ -156,11 +157,12 @@ export class MarketZone {
   private lampBulbMat!: THREE.MeshStandardMaterial;
   private lampGlowDiscMat!: THREE.MeshBasicMaterial;
   private readonly nightPointLights: THREE.PointLight[] = [];
+  private readonly exteriorWetness = new SeasonalSurfaceMaterials();
   private readonly roofSnowCaps = new THREE.Group();
   private readonly treeLeafMats: THREE.MeshStandardMaterial[] = [];
   private readonly plantScatter: SeasonalPlantScatter;
   private plantScatterSeason: string | null = null;
-  /** Tutup salju tajuk pohon pasar (tampil hanya saat musim salju). */
+  /** Tutup salju tajuk pohon pasar (tampil hanya saat musim hujan). */
   private readonly plantShadows = new MarketPlantShadows();
   private readonly marketTrees: THREE.Group[] = [];
   private readonly treeSnowCaps: THREE.Mesh[] = [];
@@ -188,8 +190,6 @@ export class MarketZone {
 
   private rainPoints!: THREE.Points;
   private rainPosArr!: Float32Array;
-  private snowPoints!: THREE.Points;
-  private snowPosArr!: Float32Array;
   private activeWeather: LeftLotWeather = 'sunny';
   /** Opsi "Efek cuaca" (OPT-40): false = hujan/salju tidak digambar. */
   private weatherFxEnabled = true;
@@ -230,7 +230,10 @@ export class MarketZone {
     void installMarketV4Shops({
       scene: this.scene, shops: this.legacyShops, roofSnowCaps: this.roofSnowCaps,
       disposed: () => this.disposed,
-      onSwap: (glow, removed) => {
+      onSwap: (glow, removed, exterior) => {
+        this.exteriorWetness.remove(removed);
+        for (const mat of exterior) this.exteriorWetness.add(mat);
+        this.exteriorWetness.sync(this.activeWeather === 'rain');
         // Do not keep disposed legacy window/sign materials in the weather update lists.
         for (const mats of [this.shopWindowMats, this.shopSignMats]) {
           for (let i = mats.length - 1; i >= 0; i--) if (removed.has(mats[i])) mats.splice(i, 1);
@@ -585,13 +588,10 @@ export class MarketZone {
     this.addBox(7.32, 0.45, 4.12, 0, 0.22, 0, trimMat, g, false, true);
     this.addBox(7.5, 0.24, 4.1, 0, 3.36, 0.0, trimMat, g, false, true);
     // Atap miring + salju opsional
+    this.exteriorWetness.add(roofMat);
     const roof = this.addBox(7.9, 0.28, 4.9, 0, 5.5, 0.1, roofMat, g, true, true);
     roof.rotation.x = 0.12;
-    const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.7 });
-    const snowCap = new THREE.Mesh(new THREE.BoxGeometry(7.96, 0.1, 4.96), snowCapMat);
-    snowCap.position.set(cx, 5.7, cz + 0.1);
-    snowCap.rotation.x = 0.12;
-    this.roofSnowCaps.add(snowCap);
+
 
     // Fasad & etalase khas Kios Bibit & Tani: rak bibit, karung pupuk, pot, kanopi hijau.
     this.addShopfront(g, 'seed', 7.2, 1, 2.0, MARKET_PATIO_TOP_Y);
@@ -649,13 +649,10 @@ export class MarketZone {
     this.addShopUpperFloor(g, 7.2, 4.0, wallMat, blueTrimMat, windowMat);
     this.addBox(7.32, 0.45, 4.12, 0, 0.22, 0, blueTrimMat, g, false, true);
     this.addBox(7.5, 0.24, 4.1, 0, 3.36, 0.0, blueTrimMat, g, false, true);
+    this.exteriorWetness.add(roofMat);
     const roof = this.addBox(7.9, 0.28, 4.9, 0, 5.5, 0.1, roofMat, g, true, true);
     roof.rotation.x = 0.12;
-    const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.7 });
-    const snowCap = new THREE.Mesh(new THREE.BoxGeometry(7.96, 0.1, 4.96), snowCapMat);
-    snowCap.position.set(cx, 5.7, cz + 0.1);
-    snowCap.rotation.x = 0.12;
-    this.roofSnowCaps.add(snowCap);
+
 
     // Fasad & etalase khas Toko Pancing: joran, akuarium, pelampung, & kanopi biru-putih.
     this.addShopfront(g, 'fishing', 7.2, 1, 2.0, MARKET_PATIO_TOP_Y);
@@ -729,7 +726,6 @@ export class MarketZone {
     ] as const;
 
     const wallTex = makeWallTexture();
-    const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.7 });
 
     for (const spec of specs) {
       const g = new THREE.Group();
@@ -753,13 +749,10 @@ export class MarketZone {
       this.addShopUpperFloor(g, 7.2, 4.0, wallMat, trimMat, windowMat);
       this.addBox(7.32, 0.45, 4.12, 0, 0.22, 0, trimMat, g, false, true);
       this.addBox(7.5, 0.24, 4.1, 0, 3.36, 0.0, trimMat, g, false, true);
+      this.exteriorWetness.add(roofMat);
       const roof = this.addBox(7.9, 0.28, 4.9, 0, 5.5, 0.1, roofMat, g, true, true);
       roof.rotation.x = 0.12;
 
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(7.95, 0.1, 4.96), snowCapMat);
-      cap.position.set(spec.cx, 5.7, cz + 0.1);
-      cap.rotation.x = 0.12;
-      this.roofSnowCaps.add(cap);
 
       // Fasad & etalase khas tiap ruko (mebel kayu atau elektronik modern) + papan "TUTUP".
       this.addShopfront(g, spec.shop, 7.2, 1, 2.0, MARKET_PATIO_TOP_Y);
@@ -834,8 +827,6 @@ export class MarketZone {
         shop: 'pet',
       },
     ] as const;
-
-    const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.7 });
     const rukoWallTex = makeWallTexture();
 
     for (const spec of rukoSpecs) {
@@ -866,12 +857,9 @@ export class MarketZone {
 
       this.addBox(8.2, 4.4, 5.2, 0, 2.2, 0, wallMat, g, false, true);
       this.addShopUpperFloor(g, 8.2, 5.2, wallMat, awningMat, rukoWinMat, 4.4);
+      this.exteriorWetness.add(roofMat);
       this.addBox(8.8, 0.36, 5.8, 0, 6.58, 0, roofMat, g, false, true);
 
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(8.86, 0.1, 5.86), snowCapMat);
-      cap.position.set(spec.x, 6.8, cz);
-      cap.scale.z = MARKET_SOUTH_SHOP_FALLBACK_DEPTH_SCALE;
-      this.roofSnowCaps.add(cap);
 
       // Fasad & etalase khas ruko seberang (sanitasi, cat/material, atau pet shop) + papan "TUTUP".
       this.addShopfront(g, spec.shop, 8.2, -1, -2.6, 0.13);
@@ -1336,25 +1324,6 @@ export class MarketZone {
     this.rainPoints.visible = false;
     this.scene.add(this.rainPoints);
 
-    this.snowPosArr = new Float32Array(SNOW_PARTICLE_COUNT * 3);
-    for (let i = 0; i < SNOW_PARTICLE_COUNT; i++) {
-      this.snowPosArr[i * 3] = (Math.random() - 0.5) * 44;
-      this.snowPosArr[i * 3 + 1] = Math.random() * 14 + 0.5;
-      this.snowPosArr[i * 3 + 2] = Math.random() * 24 - 2;
-    }
-    const snowGeo = new THREE.BufferGeometry();
-    snowGeo.setAttribute('position', new THREE.BufferAttribute(this.snowPosArr, 3).setUsage(THREE.DynamicDrawUsage));
-    const snowMat = new THREE.PointsMaterial({
-      color: 0xf8fafc,
-      map: snowSprite(),
-      size: 0.46,
-      transparent: true,
-      opacity: 0.85,
-      depthWrite: false,
-    });
-    this.snowPoints = new THREE.Points(snowGeo, snowMat);
-    this.snowPoints.visible = false;
-    this.scene.add(this.snowPoints);
   }
 
   /** Penjual datang saat tokonya buka, pulang saat tutup; papan "TUTUP" tampil saat tutup. */
@@ -1384,33 +1353,33 @@ export class MarketZone {
     this.activeWeather = weather;
 
     const isRain = weather === 'rain';
-    const isSnow = weather === 'snow';
+    const isCloudy = weather === 'cloudy';
     const isNight = timeOfDay < 5.5 || timeOfDay >= 19.0;
     const isDusk = !isNight && (timeOfDay < 7.0 || timeOfDay >= 16.5);
 
     if (isNight) {
-      this.skyColor.setHex(isSnow ? 0x263858 : isRain ? 0x1d2b45 : 0x1f3054);
-      this.fogColor.setHex(isSnow ? 0x33486c : isRain ? 0x253552 : 0x293d64);
+      this.skyColor.setHex(isCloudy ? 0x263858 : isRain ? 0x1d2b45 : 0x1f3054);
+      this.fogColor.setHex(isCloudy ? 0x33486c : isRain ? 0x253552 : 0x293d64);
       this.sunColor.setHex(0xbcd6ff);
       this.hemiSky.setHex(0x88b2ea);
       this.hemiGround.setHex(0x4a5568);
       this.sunLight.intensity = isRain ? 0.72 : 0.85;
       this.hemiLight.intensity = isRain ? 1.05 : 1.18;
     } else if (isDusk) {
-      this.skyColor.setHex(isRain ? 0x76869c : isSnow ? 0xb4c6dc : 0xf4a97a);
-      this.fogColor.setHex(isRain ? 0x8998ad : isSnow ? 0xc8d8ea : 0xf6c29f);
+      this.skyColor.setHex(isRain ? 0x76869c : isCloudy ? 0xa5b1b7 : 0xf4a97a);
+      this.fogColor.setHex(isRain ? 0x8998ad : isCloudy ? 0xc8d8ea : 0xf6c29f);
       this.sunColor.setHex(isRain ? 0xdde6f2 : 0xffcb94);
       this.hemiSky.setHex(isRain ? 0xa3b3c6 : 0xffd1a8);
       this.hemiGround.setHex(0x5b6470);
       this.sunLight.intensity = isRain ? 0.82 : 1.08;
       this.hemiLight.intensity = 0.92;
     } else {
-      this.skyColor.setHex(isRain ? 0x8ea4bc : isSnow ? 0xc8ddf2 : 0x9bd3f7);
-      this.fogColor.setHex(isRain ? 0xa1b5ca : isSnow ? 0xdbe9f6 : 0xbce0f7);
+      this.skyColor.setHex(isRain ? 0x8ea4bc : isCloudy ? 0xa8b8bd : 0x9bd3f7);
+      this.fogColor.setHex(isRain ? 0xa1b5ca : isCloudy ? 0xb9c8cc : 0xbce0f7);
       this.sunColor.setHex(isRain ? 0xe5eef8 : 0xfff4dd);
       this.hemiSky.setHex(isRain ? 0xb8cade : 0xa3daff);
       this.hemiGround.setHex(0x5f6b76);
-      this.sunLight.intensity = isRain ? 0.92 : isSnow ? 1.15 : 1.42;
+      this.sunLight.intensity = isRain ? 0.92 : isCloudy ? 1.15 : 1.42;
       this.hemiLight.intensity = isRain ? 0.98 : 0.95;
     }
 
@@ -1452,15 +1421,16 @@ export class MarketZone {
     } else {
       this.asphaltMat.color.setRGB(1, 1, 1);
     }
+    this.exteriorWetness.sync(isRain);
     this.sidewalkMat.roughness = isRain ? 0.32 : 0.86;
-    this.sidewalkMat.color.setHex(isSnow ? 0xeef3f9 : isRain ? 0xd9dee6 : 0xffffff);
+    this.sidewalkMat.color.setHex(isRain ? 0xd9dee6 : 0xffffff);
     this.sidewalkSouthMat.roughness = isRain ? 0.32 : 0.86;
-    this.sidewalkSouthMat.color.setHex(isSnow ? 0xeef3f9 : isRain ? 0xd9dee6 : 0xffffff);
-    this.grassMat.color.setHex(isSnow ? 0xdde8f0 : isRain ? 0x81ab6a : 0xacc977);
+    this.sidewalkSouthMat.color.setHex(isRain ? 0xd9dee6 : 0xffffff);
+    this.grassMat.color.setHex(getSeasonGrassTint(safeDay, weather));
     this.puddleGroup.visible = isRain && this.weatherFxEnabled;
     this.puddleMat.opacity = isRain ? 0.55 : 0;
 
-    this.roofSnowCaps.visible = isSnow && this.weatherFxEnabled;
+    this.roofSnowCaps.visible = false;
     // Dedaunan & tutup salju pohon pasar mengikuti musim yang sama dengan pohon kos.
     this.applyCurrentTreeSeason();
     const seasonId = getSeasonForDay(safeDay).id;
@@ -1470,7 +1440,6 @@ export class MarketZone {
     }
     this.rainPoints.visible = isRain && this.weatherFxEnabled;
     this.ripples.mesh.visible = this.rainPoints.visible;
-    this.snowPoints.visible = isSnow && this.weatherFxEnabled;
     this.villagers.setRaining(isRain);
   }
 
@@ -1479,7 +1448,6 @@ export class MarketZone {
     this.weatherFxEnabled = enabled;
     if (!enabled) {
       this.rainPoints.visible = false;
-      this.snowPoints.visible = false;
       this.puddleGroup.visible = false;
       this.roofSnowCaps.visible = false;
       this.plantShadows.invalidate();
@@ -1528,20 +1496,6 @@ export class MarketZone {
         this.rainPosArr[idx + 1] = y;
       }
       updateParticleBuffer(this.rainPoints.geometry.attributes.position as THREE.BufferAttribute, this.rainPoints.geometry.drawRange.count);
-    } else if (this.activeWeather === 'snow' && this.snowPoints.visible) {
-      const fall = safeDt * 1.65;
-      const activeSnow = activePointCount(this.snowPoints);
-      for (let i = 0; i < activeSnow; i++) {
-        const idx = i * 3;
-        let x = this.snowPosArr[idx] + Math.sin(this.animPhase * 1.4 + i * 0.7) * 0.42 * safeDt;
-        if (x < -22) x += 44;
-        else if (x > 22) x -= 44;
-        let y = this.snowPosArr[idx + 1] - fall * (0.8 + (i%5)*0.1);
-        if (y < 0.1) y = 14.5;
-        this.snowPosArr[idx] = x;
-        this.snowPosArr[idx + 1] = y;
-      }
-      updateParticleBuffer(this.snowPoints.geometry.attributes.position as THREE.BufferAttribute, this.snowPoints.geometry.drawRange.count);
     }
   }
 
@@ -1636,6 +1590,7 @@ export class MarketZone {
     this.nightPointLights.length = 0;
     this.treeLeafMats.length = 0;
     this.treeSnowCaps.length = 0;
+    this.exteriorWetness.clear();
     this.shopWindowMats.length = 0;
     this.shopSignMats.length = 0;
     this.street.dispose();

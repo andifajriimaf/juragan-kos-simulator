@@ -9,9 +9,9 @@ const layers = [
 ] as const;
 const palette = {
   spring: [0x72b948, 0xaad855, 0xcfea79],
-  summer: [0x388c4b, 0x65b249, 0x9acf52],
-  autumn: [0xc44121, 0xf8761c, 0xffb024],
-  winter: [0xbad5e3, 0xe2f5ff, 0xf7fcff],
+  summer: [0x8b9845, 0xb1bb56, 0xd4ce70],
+  autumn: [0x6d863e, 0x9ca74e, 0xc3b65b],
+  winter: [0x367744, 0x55964b, 0x7eb762],
 };
 
 // Satu tajuk pipih berlekuk, 24 segitiga. Dipakai juga untuk semak belakang rumah.
@@ -48,13 +48,11 @@ export class DistantCrowns extends THREE.InstancedMesh<THREE.BufferGeometry, THR
   }
 
   setSeason(season: SeasonId, rain: boolean) {
-    const winter = season === 'winter';
     for (let i = 0; i < this.count; i++) {
       const band = Math.floor((i % layers.length) / 2);
       this.tint.setHex(palette[season][band]).multiplyScalar(rain ? 0.74 : 1);
       this.setColorAt(i, this.tint);
       this.work.copy(this.bases[i]);
-      if (winter) this.work.scale(snowScale);
       this.setMatrixAt(i, this.work);
     }
     if (this.instanceColor) this.instanceColor.needsUpdate = true;
@@ -62,7 +60,6 @@ export class DistantCrowns extends THREE.InstancedMesh<THREE.BufferGeometry, THR
     this.boundingSphere = null;
   }
 }
-const snowScale = new THREE.Vector3(0.72, 0.46, 0.72);
 
 /** Dua draw call per baris pohon, tanpa tekstur atau animasi per pohon. */
 export function buildDistantCozyTrees(scene: THREE.Scene, spots: readonly Spot[], shrubs = false) {

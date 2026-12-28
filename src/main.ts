@@ -97,7 +97,8 @@ import {
   type MarketShopModalHost,
 } from './ui/modals/marketShopModal';
 import { openLeftLotBagModal, type LeftLotBagModalHost } from './ui/modals/leftLotBagModal';
-import { getSeasonForDay, pickWeatherForSeason } from './game/core/seasons.ts';
+import { getSeasonForDay } from './game/core/seasons.ts';
+import { weatherAtHour } from './game/core/weatherApp.ts';
 import {
   CameraDistancePreset,
   EndgameGoalId,
@@ -586,7 +587,7 @@ class JuraganKosGame {
   private fpsCap: FpsCap = 'auto';
   /** Mode hemat baterai (OPT-62): memaksa 30 FPS & preset Hemat. */
   private batterySaver = false;
-  /** Efek cuaca visual (OPT-40): mematikan hujan/salju/kilat tanpa mengubah mekanik. */
+  /** Efek cuaca visual (OPT-40): mematikan hujan/kilat tanpa mengubah mekanik. */
   private weatherFxEnabled = true;
   private timeSpeed: 1 | 2 | 3 = 1;
   private started = false;
@@ -1958,7 +1959,8 @@ class JuraganKosGame {
     if (seasonMeta.dayInSeason === 1 && this.state.day > 1) {
       events.push(`${seasonMeta.icon} ${seasonMeta.label} telah tiba! Nikmati suasana & cuaca baru selama 10 hari ke depan.`);
     }
-    this.state.weather = pickWeatherForSeason(seasonMeta.id, Math.random());
+    this.state.weather = weatherAtHour(this.state.day, this.state.timeOfDay);
+    this.state.rainOccurredToday = this.state.weather === 'rain';
 
     if (lvl < 3) {
       this.state.activeSeasonEvent = {
@@ -2011,9 +2013,8 @@ class JuraganKosGame {
         desc: 'Hujan sering turun — anak kos lebih sering lapar malam & nitip Warung Bu Dewi!',
         dayStarted: this.state.day,
       };
-      if (seasonMeta.id !== 'winter') {
-        this.state.weather = Math.random() < 0.75 ? 'rain' : 'sunny';
-      }
+      this.state.weather = weatherAtHour(this.state.day, this.state.timeOfDay, true);
+      this.state.rainOccurredToday = this.state.weather === 'rain';
       if ((this.state.day - 1) % 4 === 0) {
         events.push('🌧️ Musim Hujan Ekstrem! Bawa payung & cek jastip Warung Pecel Bu Dewi malam ini.');
       }
@@ -3966,8 +3967,8 @@ class JuraganKosGame {
         this.marketZone?.setWeatherFxEnabled(this.weatherFxEnabled);
         this.toast(
           this.weatherFxEnabled
-            ? 'Efek cuaca visual: ON (hujan/salju & kilat tampil).'
-            : 'Efek cuaca visual: OFF — hujan & salju disembunyikan, mekanik tetap jalan.'
+            ? 'Efek cuaca visual: ON (hujan & kilat tampil).'
+            : 'Efek cuaca visual: OFF — hujan & kilat disembunyikan, mekanik tetap jalan.'
         );
       },
       applyGraphicsPreset: (preset, showToast) => this.applyGraphicsPreset(preset, showToast),
@@ -4934,8 +4935,8 @@ class JuraganKosGame {
     };
     this.pendingDayStartedAt = startedAtMs;
     this.pendingDayPrevDay = st.day;
-    this.pendingDayWasRain = st.weather === 'rain';
-    this.pendingDayPrevWeather = st.weather ?? 'sunny';
+    this.pendingDayWasRain = st.rainOccurredToday === true || st.weather === 'rain';
+    this.pendingDayPrevWeather = this.pendingDayWasRain ? 'rain' : st.weather ?? 'sunny';
     this.saveChapterCheckpoint();
     recordDailyReportSnapshot(st);
     rooms.forEach((r) => {

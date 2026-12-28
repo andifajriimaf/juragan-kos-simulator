@@ -33,6 +33,7 @@ export class AmbiencePlayer {
   private rondaCooldown = 26.0;
   private tokekCooldown = 36.0;
   private frogCooldown = 7.0;
+  private postRainFrogs = 0;
   private trafficCooldown = 1.4;
   private footstepTimer = 0;
 
@@ -108,7 +109,7 @@ export class AmbiencePlayer {
   update(
     dt: number,
     timeOfDay: number,
-    weather: 'sunny' | 'rain' | 'snow',
+    weather: 'sunny' | 'rain' | 'cloudy',
     isWalking: boolean,
     isIndoors: boolean,
     surface: FootstepSurface,
@@ -119,7 +120,7 @@ export class AmbiencePlayer {
     this.timeOfDay = timeOfDay;
     this.zone = zone;
     const rainingNow = weather === 'rain';
-    const snowingNow = weather === 'snow';
+    const snowingNow = false;
     if (rainingNow !== this.isRaining || snowingNow !== this.isSnowing || isIndoors !== this.isIndoors) {
       this.isRaining = rainingNow;
       this.isSnowing = snowingNow;
@@ -148,6 +149,15 @@ export class AmbiencePlayer {
     // Dynamic Indonesian neighborhood & nature ambience (attenuated indoors instead of muted completely)
     const indoorMul = isIndoors ? 0.38 : 1.0;
     const isNightHour = timeOfDay >= 18.5 || timeOfDay < 5.3;
+    this.postRainFrogs = rainingNow ? 25 : Math.max(0, this.postRainFrogs - dt);
+    if (!rainingNow && this.postRainFrogs > 0 && (isNightHour || zone === 'left_lot')) {
+      this.frogCooldown -= dt;
+      if (this.frogCooldown <= 0) {
+        this.frogCooldown = 6 + Math.random() * 7;
+        this.playRainFrog(indoorMul);
+      }
+    }
+
 
     if (this.isRaining) {
       this.rainDropCooldown -= dt;

@@ -43,7 +43,7 @@ test('lampu teras menyala malam 18.30–05.30, redup saat hujan, dan padam siang
   assert.ok(Math.abs(computeTerraceStringLightsLevel(20, 'rain') - STRING_LIGHTS_RAIN_DIM) < 1e-9);
   assert.ok(computeTerraceStringLightsLevel(20, 'rain') < computeTerraceStringLightsLevel(20, 'sunny'));
   assert.equal(computeTerraceStringLightsLevel(12, 'rain'), 0);
-  assert.equal(computeTerraceStringLightsLevel(20, 'snow'), 1);
+  assert.equal(computeTerraceStringLightsLevel(20, 'cloudy'), 1);
 });
 
 test('kedipan bohlam pelan memakai sinus waktu & lengkungan kawat menggantung lembut', () => {

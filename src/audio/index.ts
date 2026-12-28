@@ -179,7 +179,7 @@ class SoundEngine {
   public updateAmbience(
     dt: number,
     timeOfDay: number,
-    weather: 'sunny' | 'rain' | 'snow',
+    weather: 'sunny' | 'rain' | 'cloudy',
     isWalking: boolean,
     isIndoors: boolean,
     surface: FootstepSurface,

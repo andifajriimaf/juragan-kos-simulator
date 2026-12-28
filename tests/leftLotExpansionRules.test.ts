@@ -97,14 +97,14 @@ describe('leftLotExpansionRules (Opsi C: Hybrid 2+2 Bertahap)', () => {
     assert.equal(st.money, 15_000_000 - 1_200_000 - 2_000_000 - 3_800_000 - 5_000_000);
   });
 
-  it('bonus Rumah Kaca saat musim salju: tetap panen tiap hari (1 hari) sementara petak luar melambat', () => {
+  it('bonus Rumah Kaca saat hujan deras: tetap panen tiap hari (1 hari) sementara petak luar melambat', () => {
     const st = makeStubState({ testMode: true });
     assert.equal(unlockExpansionPlot(st, 'extra_veggie').ok, true);
     assert.equal(unlockExpansionPlot(st, 'greenhouse').ok, true);
 
-    // 1 hari musim salju: Rumah Kaca langsung siap panen 1 batch, petak luar baru 0.5/2
+    // 1 hari hujan deras: Rumah Kaca langsung siap panen 1 batch, petak luar baru 0.5/2
     st.day = 2;
-    advanceLeftLotExpansionDay(st, 'snow');
+    advanceLeftLotExpansionDay(st, 'rain');
     const exp = ensureLeftLotExpansion(st);
     assert.equal(exp.plots.greenhouse.readyBatches, 1);
     assert.equal(exp.plots.extra_veggie.readyBatches, 0);

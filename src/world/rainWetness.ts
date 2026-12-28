@@ -4,7 +4,8 @@ import { makePuddleTexture } from './stylized.ts';
 import { disposeObject3D } from './disposeObject.ts';
 
 interface PuddleRipple {
-  mesh: THREE.Mesh;
+  x: number;
+  z: number;
   phase: number;
   speed: number;
   maxScale: number;
@@ -37,6 +38,16 @@ export class RainWetness {
   readonly puddlesGroup = new THREE.Group();
   private ripples: PuddleRipple[] = [];
   private wetness = 0;
+  private puddleMesh: THREE.InstancedMesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial> | null = null;
+  private rippleMesh: THREE.InstancedMesh<THREE.RingGeometry, THREE.ShaderMaterial> | null = null;
+  private rippleOpacity: THREE.InstancedBufferAttribute | null = null;
+  private readonly dummy = new THREE.Object3D();
+  private enabled = true;
+
+  setEnabled(enabled: boolean): void {
+    this.enabled = enabled;
+    if (!enabled) this.puddlesGroup.visible = false;
+  }
   private readonly extBase = new Map<THREE.MeshStandardMaterial, ExtWetBase>();
 
   build(scene: THREE.Scene): void {
@@ -61,38 +72,65 @@ export class RainWetness {
       [-2.1, 3.85, 1.15, 0.8, 0.42],
       [4.4, 3.15, 1.25, 0.85, -0.35],
     ];
+    // Batch identical planes and rings; 7 + 14 draw calls become 2.
+    puddleMat.userData.mutable = true;
+    const puddles = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), puddleMat, puddleSpecs.length);
     const rippleGeo = new THREE.RingGeometry(0.1, 0.135, 24);
+    const opacity = new THREE.InstancedBufferAttribute(new Float32Array(puddleSpecs.length * 2), 1);
+    opacity.setUsage(THREE.DynamicDrawUsage);
+    rippleGeo.setAttribute('rippleOpacity', opacity);
+    const rippleMat = new THREE.ShaderMaterial({
+      uniforms: { tint: { value: new THREE.Color(0xe0f2fe) } },
+      vertexShader: `
+        attribute float rippleOpacity;
+        varying float vOpacity;
+        void main() {
+          vOpacity = rippleOpacity;
+          gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 tint;
+        varying float vOpacity;
+        void main() {
+          gl_FragColor = vec4(tint, vOpacity);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
+      `,
+      transparent: true, depthWrite: false,
+    });
+    const rings = new THREE.InstancedMesh(rippleGeo, rippleMat, puddleSpecs.length * 2);
+    rings.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    // Rings move inside their fixed puddles; no stale bounds after scaling.
+    rings.frustumCulled = false;
+    rings.visible = false;
+    const d = this.dummy;
     for (let pi = 0; pi < puddleSpecs.length; pi++) {
       const [px, pz, sx, sz, rot] = puddleSpecs[pi];
-      const p = new THREE.Mesh(new THREE.PlaneGeometry(sx, sz), puddleMat);
-      p.rotation.x = -Math.PI / 2;
-      p.rotation.z = rot;
-      p.position.set(px, 0.023, pz);
-      this.puddlesGroup.add(p);
-
-      // Add 2 animated raindrop ripple rings per puddle (proportionally scaled for smaller yard puddles!)
+      d.position.set(px, 0.023, pz);
+      d.rotation.set(-Math.PI / 2, 0, rot);
+      d.scale.set(sx, sz, 1);
+      d.updateMatrix();
+      puddles.setMatrixAt(pi, d.matrix);
       const isYardPuddle = pz < 6.0;
       for (let ri = 0; ri < 2; ri++) {
-        const rMat = new THREE.MeshBasicMaterial({
-          color: 0xe0f2fe,
-          transparent: true,
-          opacity: 0,
-          depthWrite: false,
-        });
-        const rMesh = new THREE.Mesh(rippleGeo, rMat);
-        rMesh.rotation.x = -Math.PI / 2;
-        const ox = (ri === 0 ? -0.18 : 0.18) * sx;
-        const oz = (ri === 0 ? 0.12 : -0.14) * sz;
-        rMesh.position.set(px + ox, 0.026, pz + oz);
-        this.puddlesGroup.add(rMesh);
+        const x = px + (ri === 0 ? -0.18 : 0.18) * sx;
+        const z = pz + (ri === 0 ? 0.12 : -0.14) * sz;
         this.ripples.push({
-          mesh: rMesh,
+          x, z,
           phase: (pi * 0.37 + ri * 0.53) % 1,
           speed: 0.72 + (pi % 3) * 0.16,
           maxScale: isYardPuddle ? 1.15 + ri * 0.25 : 2.0 + ri * 0.55,
         });
       }
     }
+    puddles.instanceMatrix.needsUpdate = true;
+    puddles.computeBoundingSphere();
+    this.puddleMesh = puddles;
+    this.rippleMesh = rings;
+    this.rippleOpacity = opacity;
+    this.puddlesGroup.add(puddles, rings);
     this.puddlesGroup.visible = false;
     scene.add(this.puddlesGroup);
   }
@@ -105,22 +143,27 @@ export class RainWetness {
     this.wetness += (targetWet - this.wetness) * Math.min(1, dt * (raining ? 0.9 : 0.45));
     if (!raining && this.wetness < 0.002) this.wetness = 0;
     const w = this.wetness;
-    this.puddlesGroup.visible = w > 0.08;
-    for (const child of this.puddlesGroup.children) {
-      const m = (child as THREE.Mesh).material;
-      if (m instanceof THREE.MeshStandardMaterial) {
-        m.opacity = 0.88 * w;
-      }
-    }
-    // Animate expanding concentric raindrop ripples across every puddle while raining!
-    for (const rp of this.ripples) {
-      if (raining && w > 0.15) {
-        rp.phase = (rp.phase + dt * rp.speed) % 1;
-        const sc = 0.35 + rp.phase * rp.maxScale;
-        rp.mesh.scale.set(sc, sc, 1);
-        (rp.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - rp.phase) * 0.52 * w;
-      } else {
-        (rp.mesh.material as THREE.MeshBasicMaterial).opacity = 0;
+    this.puddlesGroup.visible = this.enabled && w > 0.08;
+    if (this.puddleMesh) this.puddleMesh.material.opacity = 0.88 * w;
+    const rings = this.rippleMesh;
+    const opacity = this.rippleOpacity;
+    if (rings && opacity) {
+      rings.visible = this.enabled && raining && w > 0.15;
+      if (rings.visible) {
+        const d = this.dummy;
+        d.rotation.set(-Math.PI / 2, 0, 0);
+        for (let i = 0; i < this.ripples.length; i++) {
+          const rp = this.ripples[i];
+          rp.phase = (rp.phase + dt * rp.speed) % 1;
+          const sc = 0.35 + rp.phase * rp.maxScale;
+          d.position.set(rp.x, 0.026, rp.z);
+          d.scale.set(sc, sc, 1);
+          d.updateMatrix();
+          rings.setMatrixAt(i, d.matrix);
+          opacity.setX(i, (1 - rp.phase) * 0.52 * w);
+        }
+        rings.instanceMatrix.needsUpdate = true;
+        opacity.needsUpdate = true;
       }
     }
     if (surfaces.road) {
@@ -202,6 +245,9 @@ export class RainWetness {
     this.puddlesGroup.parent?.remove(this.puddlesGroup);
     disposeObject3D(this.puddlesGroup);
     this.ripples = [];
+    this.puddleMesh = null;
+    this.rippleMesh = null;
+    this.rippleOpacity = null;
     for (const [em, base] of this.extBase) {
       em.color.setRGB(base.r, base.g, base.b);
       if (typeof em.roughness === 'number' && Number.isFinite(em.roughness)) em.roughness = base.roughness;

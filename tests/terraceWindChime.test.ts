@@ -33,7 +33,7 @@ const half = () => 0.5;
 function stepUntilChime(
   timer: WindChimeTimer,
   hour: number,
-  weather: 'sunny' | 'rain' | 'snow',
+  weather: 'sunny' | 'rain' | 'cloudy',
   rng: () => number,
   maxSteps = 3000,
   dt = 0.1
@@ -106,7 +106,7 @@ test('lonceng angin baru bisa dibeli di Toko setelah Blok B Lantai 2 dibangun', 
 test('jeda bunyi acak sesekali & lebih jarang saat hujan', () => {
   const sunny = rollWindChimeGap('sunny', half);
   const rain = rollWindChimeGap('rain', half);
-  const snow = rollWindChimeGap('snow', half);
+  const snow = rollWindChimeGap('cloudy', half);
   assert.ok(sunny >= WIND_CHIME_MIN_GAP && sunny <= WIND_CHIME_MAX_GAP);
   assert.ok(Math.abs(rain - sunny * WIND_CHIME_RAIN_GAP_MULT) < 1e-9);
   assert.ok(rain > sunny);

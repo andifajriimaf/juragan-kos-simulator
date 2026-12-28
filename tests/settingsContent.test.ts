@@ -74,7 +74,7 @@ test('camera, graphics and dev-only weather/season labels follow their state', (
 
   const devSunny = renderSettingsModalHtml(input({ activeTab: 'kos', showDevWeatherControls: true, day: 1 }));
   assert.match(devSunny, /Cuaca: Cerah/);
-  assert.match(devSunny, /Musim: 🌸 Semi/);
+  assert.match(devSunny, /Musim: 🌱 Pancaroba Kering/);
 
   const close = renderSettingsModalHtml(
     input({ activeTab: 'kos', showDevWeatherControls: true, cameraMode: 'third-person', graphicsLite: true, weather: 'rain', day: 25 })
@@ -82,11 +82,11 @@ test('camera, graphics and dev-only weather/season labels follow their state', (
   assert.match(close, /Kamera: Dekat \(3rd Person\)/);
   assert.match(close, /Grafis: Ringan/);
   assert.match(close, /Cuaca: Hujan/);
-  assert.match(close, /Musim: 🍂 Gugur/);
+  assert.match(close, /Musim: 🍃 Pancaroba Basah/);
 
-  const win = renderSettingsModalHtml(input({ activeTab: 'kos', showDevWeatherControls: true, weather: 'snow', day: 32 }));
-  assert.match(win, /Cuaca: Salju/);
-  assert.match(win, /Musim: ❄️ Salju/);
+  const win = renderSettingsModalHtml(input({ activeTab: 'kos', showDevWeatherControls: true, weather: 'cloudy', day: 32 }));
+  assert.match(win, /Cuaca: Mendung/);
+  assert.match(win, /Musim: 🌧️ Hujan/);
 });
 
 test('new branch button only unlocks with the land upgrade and 4.8 rating', () => {

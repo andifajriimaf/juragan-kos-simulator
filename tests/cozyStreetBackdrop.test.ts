@@ -40,7 +40,7 @@ test('sampah tetap independen saat dibersihkan, buffer bersama dilepas saat tear
   assert.equal(released, 2);
 });
 
-test('enam rumah jauh berbagi tiga pasang batch dengan salju sesuai bentuk atap', () => {
+test('enam rumah jauh berbagi tiga pasang batch tanpa overlay salju', () => {
   const scene = new THREE.Scene();
   const caps: THREE.Object3D[] = [];
   const tiles = new THREE.MeshStandardMaterial();
@@ -48,16 +48,7 @@ test('enam rumah jauh berbagi tiga pasang batch dengan salju sesuai bentuk atap'
   const before = budget(scene);
   assert.equal(before.calls, 6);
   assert.ok(before.triangles <= 480);
-  assert.equal(caps.length, 3);
-  for (const cap of caps) {
-    assert.ok(cap instanceof THREE.Mesh && cap.parent instanceof THREE.Mesh);
-    assert.equal(cap.geometry, cap.parent.geometry);
-    assert.equal(cap.parent.material, tiles);
-  }
-  const refs = { caps, lastVisible: false };
-  updateNeighborRoofSnowCaps(refs, true);
-  assert.equal(budget(scene).calls, 9);
-  updateNeighborRoofSnowCaps(refs, false);
+  assert.equal(caps.length, 0);
   assert.deepEqual(budget(scene), before);
   disposeObject3D(scene);
 });

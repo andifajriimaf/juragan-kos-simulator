@@ -109,13 +109,13 @@ test('format chip Jam & Cuaca: jam 0–24, ikon & label cuaca, nama hari kalende
   assert.equal(getHudWeatherKind(undefined), 'sunny');
   assert.equal(getHudWeatherKind('sunny'), 'sunny');
   assert.equal(getHudWeatherKind('rain'), 'rain');
-  assert.equal(getHudWeatherKind('snow'), 'snow');
+  assert.equal(getHudWeatherKind('cloudy'), 'cloudy');
   assert.equal(formatHudWeatherIcon('sunny'), '☀️');
   assert.equal(formatHudWeatherIcon('rain'), '🌧️');
-  assert.equal(formatHudWeatherIcon('snow'), '❄️');
+  assert.equal(formatHudWeatherIcon('cloudy'), '☁️');
   assert.equal(formatHudWeatherLabel('sunny'), 'Cerah');
   assert.equal(formatHudWeatherLabel('rain'), 'Hujan');
-  assert.equal(formatHudWeatherLabel('snow'), 'Salju');
+  assert.equal(formatHudWeatherLabel('cloudy'), 'Mendung');
 
   assert.equal(formatHudClock(0), '00.00');
   assert.equal(formatHudClock(7.5), '07.30');
@@ -173,10 +173,10 @@ test('chip Jam & Cuaca HUD hanya menulis DOM saat menit, cuaca, atau hari beruba
   assert.equal(timeEl.writes, base.time + 1);
   assert.equal(dayEl.writes, base.day);
 
-  st.weather = 'snow';
+  st.weather = 'cloudy';
   updateHUD(host);
-  assert.equal(icoEl.textContent, '❄️');
-  assert.equal(chip.dataset.weather, 'snow');
+  assert.equal(icoEl.textContent, '☁️');
+  assert.equal(chip.dataset.weather, 'cloudy');
 
   // Ganti hari: nama hari ikut berganti, jam & ikon cuaca tidak ditulis ulang.
   const beforeDay = { time: timeEl.writes, ico: icoEl.writes };

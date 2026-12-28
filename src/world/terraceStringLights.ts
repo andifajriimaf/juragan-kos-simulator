@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 
-export type StringLightsWeather = 'sunny' | 'rain' | 'snow';
+export type StringLightsWeather = 'sunny' | 'rain' | 'cloudy';
 
 export const STRING_LIGHTS_ON_HOUR = 18.5;
 export const STRING_LIGHTS_OFF_HOUR = 5.5;

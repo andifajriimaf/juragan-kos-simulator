@@ -98,7 +98,7 @@ test('AudioCore: guard background mencegah AudioContext hidup lagi saat tab ters
   assert.doesNotThrow(() => core.resumeIfNeeded());
 });
 
-test('AmbiencePlayer: sinkronkan cuaca hujan/salju/cerah & resetNodes aman tanpa error', () => {
+test('AmbiencePlayer: sinkronkan cuaca hujan/mendung/cerah & resetNodes aman tanpa error', () => {
   const core = new AudioCore();
   const amb = new AmbiencePlayer(core, () => {});
   amb.update(0.1, 9.0, 'sunny', false, false, 'tile');
@@ -109,9 +109,9 @@ test('AmbiencePlayer: sinkronkan cuaca hujan/salju/cerah & resetNodes aman tanpa
   assert.equal(amb.isRaining, true);
   assert.equal(amb.isSnowing, false);
 
-  amb.update(0.1, 20.0, 'snow', false, true, 'tile');
+  amb.update(0.1, 20.0, 'cloudy', false, true, 'tile');
   assert.equal(amb.isRaining, false);
-  assert.equal(amb.isSnowing, true);
+  assert.equal(amb.isSnowing, false);
 
   assert.doesNotThrow(() => amb.resetNodes());
 });

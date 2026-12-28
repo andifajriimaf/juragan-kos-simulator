@@ -22,7 +22,7 @@ import {
   getExpansionLandLevelSpec,
 } from '../../game/sideZone/leftLotExpansionRules.ts';
 
-export type ExpansionWeatherMode = 'sunny' | 'rain' | 'snow';
+export type ExpansionWeatherMode = 'sunny' | 'rain' | 'cloudy';
 
 export interface ExpansionLotPlacement {
   readonly id: LeftLotExpansionPlotId;
@@ -240,10 +240,9 @@ export class LeftLotExpansionBuilder {
 
   /** Sinkronkan nuansa cuaca pada daun tanaman (nol alokasi). */
   public syncWeather(weather: ExpansionWeatherMode): void {
-    const isSnow = weather === 'snow';
     const isRain = weather === 'rain';
     for (let i = 0; i < this.foliageMats.length; i++) {
-      this.foliageMats[i].color.setHex(isSnow ? 0xb6d5e6 : isRain ? 0xabc6b9 : 0xffffff);
+      this.foliageMats[i].color.setHex(isRain ? 0xabc6b9 : 0xffffff);
     }
   }
 

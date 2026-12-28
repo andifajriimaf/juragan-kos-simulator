@@ -608,13 +608,13 @@ function bindSettingsKos(host: SettingsModalHost): void {
   document.getElementById('btn-toggle-weather')?.addEventListener('click', () => {
     sfx.playClick();
     const live = host.currentState();
-    live.weather = live.weather === 'rain' ? 'snow' : live.weather === 'snow' ? 'sunny' : 'rain';
+    live.weather = live.weather === 'rain' ? 'cloudy' : live.weather === 'cloudy' ? 'sunny' : 'rain';
     host.syncAndSave();
     host.toast(
       live.weather === 'rain'
         ? 'Cuaca berubah jadi Hujan Deras! Warga & penghuni langsung buka payung!'
-        : live.weather === 'snow'
-        ? 'Musim Salju tiba! Salju turun menyelimuti halaman & pohon pinus bersalju muncul!'
+        : live.weather === 'cloudy'
+        ? 'Cuaca mendung, awan menutupi matahari.'
         : 'Cuaca kembali Cerah!'
     );
     host.openSettingsModal('kos');
@@ -650,7 +650,7 @@ function bindSettingsKos(host: SettingsModalHost): void {
     const cycleBase = Math.floor((Math.max(1, live.day) - 1) / (DAYS_PER_SEASON * 4)) * (DAYS_PER_SEASON * 4);
     live.day = cycleBase + nextIdx * DAYS_PER_SEASON + 1;
     const nextSeason = getSeasonForDay(live.day);
-    live.weather = nextSeason.id === 'winter' ? 'snow' : nextSeason.id === 'autumn' ? 'rain' : 'sunny';
+    live.weather = nextSeason.id === 'winter' ? 'rain' : nextSeason.id === 'autumn' ? 'rain' : 'sunny';
     host.syncAndSave();
     host.toast(`${nextSeason.icon} Musim berganti ke ${nextSeason.label} (Hari ${live.day})!`);
     host.openSettingsModal('kos');

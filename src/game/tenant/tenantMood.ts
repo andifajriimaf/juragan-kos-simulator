@@ -181,9 +181,9 @@ export function resolveTenantMood(input: TenantMoodInput): TenantMoodResult {
     score += 1;
     pushUnique(reasons, 'kamar sejuk karena AC');
   }
-  if (input.weather === 'rain' || input.weather === 'snow') {
+  if (input.weather === 'rain') {
     score -= 1;
-    pushUnique(reasons, input.weather === 'rain' ? 'hujan bikin lembap' : 'dinginnya salju menyengat');
+    pushUnique(reasons, 'hujan bikin lembap');
   }
   if (input.hour >= 20.5 || input.hour < 6.5) {
     score -= 1.5;

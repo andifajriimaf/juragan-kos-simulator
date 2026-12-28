@@ -338,10 +338,10 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
 
 const SEASON_ORDER: readonly SeasonId[] = ['spring', 'summer', 'autumn', 'winter'];
 const SEASON_LABEL: Record<SeasonId, string> = {
-  spring: '🌸 Semi',
-  summer: '☀️ Panas',
-  autumn: '🍂 Gugur',
-  winter: '❄️ Salju',
+  spring: '🌱 Pancaroba Kering',
+  summer: '☀️ Kemarau',
+  autumn: '🍃 Pancaroba Basah',
+  winter: '🌧️ Hujan',
 };
 
 /** Ringkasan Kalender RT 04: musim aktif, hitung mundur Festival 4 Musim, & status keikutsertaan. */

@@ -358,10 +358,10 @@ export interface MarketKeeperDialogue {
 }
 
 const SEASON_FESTIVAL_NAMES: Readonly<Record<'spring' | 'summer' | 'autumn' | 'winter', string>> = {
-  spring: 'Festival Panen & Sakura RT 04',
+  spring: 'Festival Tanam & Gotong Royong RT 04',
   summer: 'Pesta Lampion & Bakar Ikan RT 04',
-  autumn: 'Pasar Malam & Kenduri Gugur RT 04',
-  winter: 'Malam Hangat & Festival Salju RT 04',
+  autumn: 'Pasar Malam & Kenduri Panen RT 04',
+  winter: 'Malam Hangat & Festival Hujan RT 04',
 };
 
 /**
@@ -397,13 +397,13 @@ export function getMarketKeeperDialogue(
       isFestivalCountdown: false,
     };
   }
-  if (weather === 'snow' || season.id === 'winter') {
+  if (weather === 'cloudy' || season.id === 'winter') {
     return {
       speaker,
       quote:
         shopKind === 'seed'
-          ? '"Udara salju dingin begini, bibit Wortel & Lobak lagi subur-suburnya, Juragan! Pakai Pupuk Subur biar peluang Panen Emas ★ makin tinggi."'
-          : '"Musim salju air danau mulai membeku, Juragan — kalau dapat Gurame Babon, Bang Ucok pasti berani bayar mahal!"',
+          ? '"Cuaca hujan begini, bibit Wortel & Lobak lagi subur-suburnya, Juragan! Pakai Pupuk Subur biar peluang Panen Emas ★ makin tinggi."'
+          : '"Musim hujan air danau lebih sejuk, Juragan — kalau dapat Gurame Babon, Bang Ucok pasti berani bayar mahal!"',
       isFestivalCountdown: false,
     };
   }

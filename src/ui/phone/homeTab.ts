@@ -174,7 +174,7 @@ export function renderHomeTab(st: GameState, view: HomeTabView): string {
   const cal = getCalendarDate(st.day);
   const occCount = st.rooms.filter((r) => !!r.tenant).length;
   const totalRooms = st.rooms.length;
-  const weatherLabel = st.weather === 'rain' ? 'Hujan' : st.weather === 'snow' ? 'Salju' : 'Cerah';
+  const weatherLabel = st.weather === 'rain' ? 'Hujan' : st.weather === 'cloudy' ? 'Mendung' : 'Cerah';
   const kosTitle = escapeHtml(st.kosName || 'Kos Berkah');
   const theme = view.phoneTheme;
 

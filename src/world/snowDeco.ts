@@ -1,5 +1,5 @@
 import { NEAR_CURB_Z, FAR_CURB_Z } from '../game/core/streetLayout.ts';
-// Hiasan musim salju: tumpukan salju di sudut/tepi halaman yang tersebar
+// Hiasan musim hujan: tumpukan salju di sudut/tepi halaman yang tersebar
 // (tidak berjejer & tidak menutupi jalur pemain/NPC), plus tutup salju di
 // genteng Blok A (Lt.1/Lt.2) dan Blok B (Lt.1/Lt.2). Semua geometri dan
 // material dibuat sekali; perubahan cuaca hanya menulis `visible`.

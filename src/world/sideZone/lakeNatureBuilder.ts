@@ -10,7 +10,7 @@ import { LakeRippleBatch } from './lakeEffectBatches';
 import { buildRowboat } from './lakeRowboat';
 import { westShoreX, southShoreZ, shoreDistance, lakePlantBaseY } from './lakeShoreLayout';
 
-export type LakeNatureWeather = 'sunny' | 'rain' | 'snow';
+export type LakeNatureWeather = 'sunny' | 'rain' | 'cloudy';
 
 export interface LakeNatureBounds {
   readonly minX: number;
@@ -440,7 +440,7 @@ export class LakeNatureDecor {
 
   /** Sesuaikan warna & visibilitas dedaunan/buih dengan cuaca (dipanggil saat cuaca berubah). */
   public syncWeather(weather: LakeNatureWeather): void {
-    const frozen = weather === 'snow';
+    const frozen = false;
     const rainy = weather === 'rain';
     this.lilyGroup.visible = !frozen;
     this.rainRippleGroup.visible = false;

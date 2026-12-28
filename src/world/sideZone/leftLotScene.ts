@@ -1,3 +1,4 @@
+import { getSeasonGrassTint } from '../../game/core/seasons.ts';
 import { sealStaticColliderPrefix } from '../staticColliderIndex.ts';
 import { updateParticleBuffer } from '../particleBufferUpdate.ts';
 import type { GardenCropId } from '../../types';
@@ -49,10 +50,9 @@ export interface ZoneWalkBounds {
   readonly maxZ: number;
 }
 
-export type LeftLotWeather = 'sunny' | 'rain' | 'snow';
+export type LeftLotWeather = 'sunny' | 'rain' | 'cloudy';
 
 const RAIN_PARTICLE_COUNT = 260;
-const SNOW_PARTICLE_COUNT = 180;
 const POLLEN_PARTICLE_COUNT = 14;
 const LIGHTNING_BOLT_POINTS = 6;
 
@@ -121,29 +121,24 @@ export class LeftLotZone {
   private lampGlowDiscMat!: THREE.MeshBasicMaterial;
   private lakeLights!: LakeLightPool;
   private roofMat!: THREE.MeshStandardMaterial;
-  private roofSnowMat!: THREE.MeshStandardMaterial;
-  private readonly roofSnowCaps = new THREE.Group();
   private readonly leftLotTrees: LeftLotTrees;
   private readonly plantScatter: SeasonalPlantScatter;
   private plantScatterSeason: string | null = null;
   private rainPoints!: THREE.Points;
-  private snowPoints!: THREE.Points;
   private pollenPoints!: THREE.Points;
   private rainPositions!: Float32Array;
-  private snowPositions!: Float32Array;
   private pollenBasePositions!: Float32Array;
   private pollenPositions!: Float32Array;
   private rainPosAttr!: THREE.BufferAttribute;
-  private snowPosAttr!: THREE.BufferAttribute;
   private pollenPosAttr!: THREE.BufferAttribute;
   private pollenMat!: THREE.PointsMaterial;
   private activeWeather: LeftLotWeather = 'sunny';
   /** Opsi "Efek cuaca" (OPT-40): false = hujan/salju zona ini tidak digambar. */
   private weatherFxEnabled = true;
+  private lastGrassDay = -1;
+  private lastGrassWeather: LeftLotWeather | null = null;
   private lastLightingBucket = -1;
-  private snowPhase = 0;
   private rainWetness = 0;
-  private snowCover = 0;
 
   constructor() {
     this.scene.background = this.skyColor;
@@ -177,9 +172,6 @@ export class LeftLotZone {
       metalness: 0.04,
       map: roofTex,
     });
-    this.roofSnowCaps.name = 'left-lot-roof-snow-caps';
-    this.roofSnowCaps.visible = false;
-    this.scene.add(this.roofSnowCaps);
 
     // Material bohlam PJU dibuat lebih dulu agar lentera gantung gapura ikut menyala
     // bersama lampu jalan saat senja/malam/hujan (dikendalikan di syncLighting).
@@ -200,7 +192,6 @@ export class LeftLotZone {
     this.buildGroundAndVillagePath(plasterTex);
     this.buildEmptyLotFenceAndSign();
     this.buildReturnPortal();
-    this.buildRoofSnowCaps();
     this.leftLotTrees = new LeftLotTrees(() => { this.scene.userData.lakeOcclusionRevision++; });
     this.scene.add(this.leftLotTrees.group);
     this.colliders.push(...this.leftLotTrees.colliders);
@@ -554,43 +545,6 @@ export class LeftLotZone {
     this.interactables.push(pasarTrigger);
   }
 
-  /** Tutup salju lembut di genteng gapura & atap papan nama (nol z-fighting, fade halus). */
-  private buildRoofSnowCaps(): void {
-    this.roofSnowMat = new THREE.MeshStandardMaterial({
-      color: 0xeef6ff,
-      roughness: 0.92,
-      transparent: true,
-      opacity: 0,
-    });
-    const snowMat = this.roofSnowMat;
-    // Salju di kedua lereng genteng gapura (x = 13.5, z = 7.8, terpisah +0.075 m dari genteng)
-    const gateWestSnow = this.addBox(0.84, 0.06, 6.48, 13.5 - 0.38, 4.415, 7.8, snowMat, this.roofSnowCaps, false, true);
-    gateWestSnow.rotation.z = 0.3;
-    const gateEastSnow = this.addBox(0.84, 0.06, 6.48, 13.5 + 0.38, 4.415, 7.8, snowMat, this.roofSnowCaps, false, true);
-    gateEastSnow.rotation.z = -0.3;
-    const gateRidgeSnow = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 6.4, 4, 8), snowMat);
-    gateRidgeSnow.rotation.x = Math.PI / 2;
-    gateRidgeSnow.position.set(13.5, 4.59, 7.8);
-    gateRidgeSnow.receiveShadow = true;
-    this.roofSnowCaps.add(gateRidgeSnow);
-
-    // Salju di kedua lereng genteng gapura Pasar (x = -13.5, z = 7.8, cermin gapura KOSKITA)
-    const pasarSnowA = this.addBox(0.84, 0.06, 6.48, -13.5 - 0.38, 4.415, 7.8, snowMat, this.roofSnowCaps, false, true);
-    pasarSnowA.rotation.z = 0.3;
-    const pasarSnowB = this.addBox(0.84, 0.06, 6.48, -13.5 + 0.38, 4.415, 7.8, snowMat, this.roofSnowCaps, false, true);
-    pasarSnowB.rotation.z = -0.3;
-    const pasarRidgeSnow = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 6.4, 4, 8), snowMat);
-    pasarRidgeSnow.rotation.x = Math.PI / 2;
-    pasarRidgeSnow.position.set(-13.5, 4.59, 7.8);
-    pasarRidgeSnow.receiveShadow = true;
-    this.roofSnowCaps.add(pasarRidgeSnow);
-
-    // Salju di atap genteng papan nama "LAHAN KIRI" (x = 3.85, z = 3.85)
-    const signFrontSnow = this.addBox(2.24, 0.055, 0.4, 3.85, 1.97, 3.85 + 0.19, snowMat, this.roofSnowCaps, false, true);
-    signFrontSnow.rotation.x = 0.28;
-    const signBackSnow = this.addBox(2.24, 0.055, 0.4, 3.85, 1.97, 3.85 - 0.19, snowMat, this.roofSnowCaps, false, true);
-    signBackSnow.rotation.x = -0.28;
-  }
 
   /** Rumput liar berumpun (satu InstancedMesh) & batu alam di tepi lahan. */
   private buildLotNatureDetails(plasterTex: THREE.Texture): void {
@@ -803,26 +757,6 @@ export class LeftLotZone {
     this.rainPoints.frustumCulled = false;
     this.scene.add(this.rainPoints);
 
-    this.snowPositions = new Float32Array(SNOW_PARTICLE_COUNT * 3);
-    for (let i = 0; i < SNOW_PARTICLE_COUNT; i++) {
-      this.snowPositions[i * 3] = ((i * 43) % 320) / 10 - 16;
-      this.snowPositions[i * 3 + 1] = ((i * 61) % 130) / 10 + 0.4;
-      this.snowPositions[i * 3 + 2] = ((i * 83) % 290) / 10 - 11;
-    }
-    const snowGeo = new THREE.BufferGeometry();
-    this.snowPosAttr = new THREE.BufferAttribute(this.snowPositions, 3).setUsage(THREE.DynamicDrawUsage);
-    snowGeo.setAttribute('position', this.snowPosAttr);
-    const snowMat = new THREE.PointsMaterial({
-      color: 0xf8fafc,
-      size: 0.22,
-      transparent: true,
-      opacity: 0.88,
-      depthWrite: false,
-    });
-    this.snowPoints = new THREE.Points(snowGeo, snowMat);
-    this.snowPoints.visible = false;
-    this.snowPoints.frustumCulled = false;
-    this.scene.add(this.snowPoints);
 
     // 14 partikel serbuk sari keemasan (sun motes, 1 draw call, zero-alloc) di atas 4 bedeng subur & lahan ekspansi
     this.pollenBasePositions = new Float32Array(POLLEN_PARTICLE_COUNT * 3);
@@ -907,7 +841,6 @@ export class LeftLotZone {
     this.weatherFxEnabled = enabled;
     if (!enabled) {
       this.rainPoints.visible = false;
-      this.snowPoints.visible = false;
       // Bersihkan kilatan petir yang sedang menyala di langit/kabut zona ini.
       this.lightningStorm.reset();
       this.applyLightningFlash(0);
@@ -951,12 +884,12 @@ export class LeftLotZone {
   ): void {
     this.fishingPond.setFishingAnimState(phase, rarityColorHex, reelTension, catchId);
   }
-  /** Sinkronkan warna langit, kabut, matahari, partikel, musim pohon, & nuansa cuaca ('sunny' | 'rain' | 'snow'). */
+  /** Sinkronkan warna langit, kabut, matahari, partikel, musim pohon, & nuansa cuaca ('sunny' | 'rain' | 'cloudy'). */
   public syncLighting(timeOfDay: number, weather: string, day = 1): void {
     const safeHour = Number.isFinite(timeOfDay) ? timeOfDay : 10;
     this.lastTimeOfDay = safeHour;
     const safeDay = Number.isFinite(day) && day >= 1 ? Math.floor(day) : 1;
-    const w: LeftLotWeather = weather === 'rain' ? 'rain' : weather === 'snow' ? 'snow' : 'sunny';
+    const w: LeftLotWeather = weather === 'rain' ? 'rain' : weather === 'cloudy' ? 'cloudy' : 'sunny';
     // Pohon biasa & cemara kebun/danau mengikuti musim, sama seperti pohon kos & pasar.
     this.leftLotTrees.applySeason(safeDay, w, this.weatherFxEnabled);
     const seasonId = getSeasonForDay(safeDay).id;
@@ -965,10 +898,16 @@ export class LeftLotZone {
       void this.plantScatter.setSeason(seasonId).then(() => { this.scene.userData.lakeOcclusionRevision++; });
     }
     const isRain = w === 'rain';
-    const isSnow = w === 'snow';
+    const isCloudy = w === 'cloudy';
     const isNight = safeHour < 5.5 || safeHour >= 19.2;
     const isDusk = (safeHour >= 16.8 && safeHour < 19.2) || (safeHour >= 5.5 && safeHour < 7.2);
-    const weatherCode = isRain ? 1 : isSnow ? 2 : 0;
+    if (safeDay !== this.lastGrassDay || w !== this.lastGrassWeather) {
+      this.lastGrassDay = safeDay;
+      this.lastGrassWeather = w;
+      this.grassMat.color.setHex(getSeasonGrassTint(safeDay, w));
+      this.fishingPond.syncSeason(safeDay, w);
+    }
+    const weatherCode = isRain ? 1 : isCloudy ? 2 : 0;
     const phaseCode = isNight ? 2 : isDusk ? 1 : 0;
     const bucket = phaseCode * 3 + weatherCode;
     if (bucket === this.lastLightingBucket) {
@@ -980,22 +919,21 @@ export class LeftLotZone {
     if (w !== this.activeWeather) {
       this.activeWeather = w;
       this.rainPoints.visible = isRain && this.weatherFxEnabled;
-      this.snowPoints.visible = isSnow && this.weatherFxEnabled;
-      this.fishingPond.syncWeather(w);
+      this.fishingPond.syncWeather(w, safeDay);
       this.expansionPlots.syncWeather(w);
-      if (isSnow) {
-        this.grassMat.color.setHex(0xdcebf7);
-        this.pavingMat.color.setHex(0xdce8f4);
+      if (isCloudy) {
+        this.grassMat.color.setHex(getSeasonGrassTint(safeDay, w));
+        this.pavingMat.color.setHex(0xffffff);
       } else {
-        this.grassMat.color.setHex(0xffffff);
+        this.grassMat.color.setHex(getSeasonGrassTint(safeDay, w));
       }
     }
 
     if (isNight) {
-      if (isSnow) {
+      if (isCloudy) {
         this.skyColor.setHex(0x26354d);
         this.fogColor.setHex(0x364b6b);
-        this.sunColor.setHex(0xdbeafe);
+        this.sunColor.setHex(0xb9c4c5);
         this.hemiSky.setHex(0xa8c5e8);
         this.hemiGround.setHex(0x64748b);
         this.sunLight.intensity = 0.92;
@@ -1003,14 +941,14 @@ export class LeftLotZone {
       } else {
         this.skyColor.setHex(isRain ? 0x1b263b : 0x203152);
         this.fogColor.setHex(isRain ? 0x28364d : 0x273b5e);
-        this.sunColor.setHex(isRain ? 0xcbd5e1 : 0xdbeafe);
+        this.sunColor.setHex(isRain ? 0xcbd5e1 : 0xb9c4c5);
         this.hemiSky.setHex(0x88a9d6);
         this.hemiGround.setHex(0x52627a);
         this.sunLight.intensity = isRain ? 0.82 : 0.9;
         this.hemiLight.intensity = isRain ? 1.12 : 1.18;
       }
     } else if (isDusk) {
-      if (isSnow) {
+      if (isCloudy) {
         this.skyColor.setHex(0x93a8c7);
         this.fogColor.setHex(0xb8cbe0);
         this.sunColor.setHex(0xe0e7ff);
@@ -1027,18 +965,18 @@ export class LeftLotZone {
         this.sunLight.intensity = isRain ? 0.65 : 1.15;
         this.hemiLight.intensity = 0.85;
       }
-    } else if (isSnow) {
-      this.skyColor.setHex(0xc7ddf0);
-      this.fogColor.setHex(0xdbeafe);
+    } else if (isCloudy) {
+      this.skyColor.setHex(0x9daeb6);
+      this.fogColor.setHex(0xb9c4c5);
       this.sunColor.setHex(0xf0f9ff);
-      this.hemiSky.setHex(0xe0f2fe);
+      this.hemiSky.setHex(0xbcc9c2);
       this.hemiGround.setHex(0x94a3b8);
       this.sunLight.intensity = 1.18;
       this.hemiLight.intensity = 1.05;
     } else {
       this.skyColor.setHex(isRain ? 0x7c8ea3 : 0x9bd3f7);
       this.fogColor.setHex(isRain ? 0x8ea0b5 : 0xbce0f7);
-      this.sunColor.setHex(isRain ? 0xdbeafe : 0xfff4dd);
+      this.sunColor.setHex(isRain ? 0xb9c4c5 : 0xfff4dd);
       this.hemiSky.setHex(isRain ? 0x94a3b8 : 0x9fd7ff);
       this.hemiGround.setHex(isRain ? 0x475569 : 0x557543);
       this.sunLight.intensity = isRain ? 0.78 : 1.45;
@@ -1240,15 +1178,6 @@ export class LeftLotZone {
       this.pavingMat.color.setRGB(1 - w * 0.26, 1 - w * 0.24, 1 - w * 0.2);
     }
 
-    // Animasi tutup salju di genteng gapura & papan nama (menebal halus saat salju, mencair saat cerah/hujan)
-    const isSnow = this.activeWeather === 'snow';
-    const targetSnow = isSnow ? 1 : 0;
-    if (isSnow || this.snowCover > 0.001) {
-      this.snowCover += (targetSnow - this.snowCover) * Math.min(1, safeDt * (isSnow ? 1.1 : 1.6));
-      if (!isSnow && this.snowCover < 0.01) this.snowCover = 0;
-      this.roofSnowCaps.visible = this.snowCover > 0.02;
-      this.roofSnowMat.opacity = this.snowCover;
-    }
 
     if (this.rainPoints.visible) {
       const pos = this.rainPositions;
@@ -1261,19 +1190,6 @@ export class LeftLotZone {
         if (pos[idx + 1] < 0.2) pos[idx + 1] = 13.4;
       }
       updateParticleBuffer(this.rainPosAttr, count);
-    } else if (this.snowPoints.visible) {
-      this.snowPhase += safeDt * 1.4;
-      const pos = this.snowPositions;
-      const count = activePointCount(this.snowPoints);
-      for (let i = 0; i < count; i++) {
-        const idx = i * 3;
-        pos[idx] += Math.sin(this.snowPhase + i * 0.7) * 0.42 * safeDt;
-        pos[idx + 1] -= 1.9 * safeDt;
-        if (pos[idx] < -16) pos[idx] += 32;
-        else if (pos[idx] > 16) pos[idx] -= 32;
-        if (pos[idx + 1] < 0.2) pos[idx + 1] = 13.4;
-      }
-      updateParticleBuffer(this.snowPosAttr, count);
     }
 
     this.syncPollenVisibility();

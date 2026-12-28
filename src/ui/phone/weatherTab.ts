@@ -25,12 +25,12 @@ export function renderWeatherApp(st: GameState): string {
   const meta = getWeatherMeta(st.weather);
   const clock = formatClock(st.timeOfDay);
   const phase = getTimePhaseLabel(st.timeOfDay);
-  const forecast = buildWeatherForecast(st.day, st.timeOfDay);
+  const forecast = buildWeatherForecast(st.day, st.timeOfDay, undefined, st.weather, st.activeSeasonEvent?.kind === 'hujan_ekstrem');
   const effects = getWeatherKosEffects(st.timeOfDay, st.weather);
 
   const hourCards = forecast
     .map((f) => {
-      const tone = f.weather === 'rain' ? ' rain' : f.weather === 'snow' ? ' snow' : '';
+      const tone = f.weather === 'rain' ? ' rain' : f.weather === 'cloudy' ? ' cloudy' : '';
       return `<div class="weather-hour-card${tone}" aria-label="Perkiraan pukul ${formatClock(f.hour)}: ${f.label}">
           <span class="weather-hour-time">${formatClock(f.hour)}</span>
           <span class="weather-hour-ico" aria-hidden="true">${f.icon}</span>

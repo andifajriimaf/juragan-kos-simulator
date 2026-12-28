@@ -47,11 +47,11 @@ test('perimeter trees keep per-tree culling, wind, seasonal layers and offscreen
   assert.equal(actual.elements[14], 6);
   for (const { leaf, snow } of mounts) {
     selectCozyLeaves(leaf.material, 'winter', false);
-    snow.visible = true;
+    snow.visible = false;
   }
   trees.sync(camera, false);
-  assert.equal(leaves.visible, false);
-  assert.equal(caps.count, 1);
+  assert.equal(leaves.visible, true);
+  assert.equal(caps.visible, false);
   trees.dispose();
   assert.equal(scene.onBeforeRender, before);
 });
