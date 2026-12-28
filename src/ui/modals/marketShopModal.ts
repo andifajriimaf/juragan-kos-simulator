@@ -81,6 +81,8 @@ import {
 } from '../../game/economy/renovationPayback.ts';
 import { getMarketShopStatus } from '../../game/sideZone/marketHours.ts';
 import { openMarketShopClosedModal } from './marketShopClosedModal.ts';
+import { type OwnerMarketShop } from '../../game/sideZone/ownerFurnitureMarket.ts';
+import { renderMarketDestinationTabs, bindMarketDestinationTabs, openMarketOwnerFurnitureModal } from './marketOwnerFurnitureModal.ts';
 
 export type MarketBankTxCategory = 'sewa' | 'perbaikan' | 'usaha' | 'belanja' | 'lainnya';
 
@@ -591,12 +593,30 @@ function bindMarketFurnitureBuyButtons(host: MarketShopModalHost, reopen: () => 
   });
 }
 
+function openOwnerDestination(host: MarketShopModalHost, shop: OwnerMarketShop, openTenant: () => void): void {
+  if (getMarketShopStatus(shop, host.currentState().timeOfDay) !== 'open') {
+    openMarketShopClosedModal(host, shop);
+    return;
+  }
+  const reopen = () => openOwnerDestination(host, shop, openTenant);
+  openMarketOwnerFurnitureModal(host, shop, {
+    affordableOnly: marketAffordableOnly,
+    filterHtml: renderMarketAffordableToggleHtml(),
+    promoHtml: renderMarketPromoBanner(host.currentState().day, shop),
+    emptyHtml: renderEmptyAffordableNotice(),
+    reopen,
+    openTenant,
+  });
+  bindMarketAffordableToggle(reopen);
+}
+
 /** 3. Toko Furnitur & Mebel Pasar RT 04: kasur, kasur_mewah, meja, meja_bagus, lemari. */
 export function openMarketFurnitureShopModal(host: MarketShopModalHost): void {
   const st = host.currentState();
   const ids: readonly FurnitureType[] = ['kasur', 'kasur_mewah', 'meja', 'meja_bagus', 'lemari'];
   const rowsHtml = renderMarketFurnitureRows(st, ids, marketAffordableOnly);
   const html = `
+    ${renderMarketDestinationTabs('tenant')}
     <div style="margin-bottom:8px;">${renderMarketPromoBanner(st.day, 'furniture')}</div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;">
       <p style="font-size:12.5px;color:#57534e;margin:0;">
@@ -612,6 +632,7 @@ export function openMarketFurnitureShopModal(host: MarketShopModalHost): void {
     </div>
   `;
   host.openModal('🛋️ Toko Furnitur & Mebel RT 04', html);
+  bindMarketDestinationTabs('tenant', () => openOwnerDestination(host, 'furniture', () => openMarketShopModalByKind(host, 'furniture')));
   bindMarketAffordableToggle(() => openMarketFurnitureShopModal(host));
   bindMarketFurnitureBuyButtons(host, () => openMarketFurnitureShopModal(host));
   document.getElementById('btn-market-cat-close')?.addEventListener('click', () => host.closeModal());
@@ -690,6 +711,7 @@ export function openMarketElectronicsShopModal(host: MarketShopModalHost): void 
   const allElecHtml = `${furnRows}${upgRows}${sprinklerHtml}` || renderEmptyAffordableNotice();
 
   const html = `
+    ${renderMarketDestinationTabs('tenant')}
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;">
       <p style="font-size:12.5px;color:#57534e;margin:0;">
         Elektronik kamar & fasilitas pintar (0% ongkir)! Saldo: <b>${formatRupiah(st.money)}</b>
@@ -704,6 +726,7 @@ export function openMarketElectronicsShopModal(host: MarketShopModalHost): void 
     </div>
   `;
   host.openModal('❄️ Toko Elektronik RT 04', html);
+  bindMarketDestinationTabs('tenant', () => openOwnerDestination(host, 'electronics', () => openMarketShopModalByKind(host, 'electronics')));
   bindMarketAffordableToggle(() => openMarketElectronicsShopModal(host));
   bindMarketFurnitureBuyButtons(host, () => openMarketElectronicsShopModal(host));
   document.querySelectorAll<HTMLButtonElement>('[data-mkt-buy-upg]').forEach((btn) => {
@@ -879,6 +902,7 @@ export function openMarketDecorMaterialShopModal(host: MarketShopModalHost): voi
     `${decorFurnRows}${plantRows}${renovRows}${extPaintSection}${themeSection}${decorYardSection}` ||
     renderEmptyAffordableNotice();
   const html = `
+    ${renderMarketDestinationTabs('tenant')}
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;">
       <p style="font-size:12.5px;color:#57534e;margin:0;">
         Dekor, tanaman, cat, tema, & renovasi (0% ongkir)! Saldo: <b>${formatRupiah(st.money)}</b>
@@ -896,6 +920,7 @@ export function openMarketDecorMaterialShopModal(host: MarketShopModalHost): voi
     </div>
   `;
   host.openModal('🎨 Toko Cat, Dekor & Material RT 04', html);
+  bindMarketDestinationTabs('tenant', () => openOwnerDestination(host, 'decor_material', () => openMarketShopModalByKind(host, 'decor_material')));
   bindMarketAffordableToggle(() => openMarketDecorMaterialShopModal(host));
   bindMarketFurnitureBuyButtons(host, () => openMarketDecorMaterialShopModal(host));
   document.querySelectorAll<HTMLButtonElement>('[data-mkt-buy-plant]').forEach((btn) => {
