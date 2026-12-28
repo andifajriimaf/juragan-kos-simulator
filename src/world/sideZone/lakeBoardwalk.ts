@@ -5,6 +5,7 @@ import { LAKE_MAX_Z, LAKE_MIN_Z } from './lakeShoreLayout.ts';
 import { LAKE_BENCHES, LAKE_BENCH_SEAT_TOP, LAKE_BOARDWALK_SPANS } from '../../game/sideZone/lakeBenchLayout.ts';
 import { tagInteractable } from '../kosUtils.ts';
 import { Kit } from './gardenKit.ts';
+import { splitLakeInstances } from './lakeRenderPerf.ts';
 import { buildLakeLanternBatch, lakeDeckBoard, type LakeLanternPlacement } from './lakeCozyDock.ts';
 
 // One shared plank batch, plus one merged trim mesh for the entire deck.
@@ -24,9 +25,10 @@ export class LakeBoardwalk {
     const hitMat = new THREE.MeshBasicMaterial({visible:false});
     const width = PIER_EAST - PIER_WEST;
     const center = (PIER_WEST + PIER_EAST) / 2;
-    const kit = new Kit(this.group, trim);
+    const kits = [new Kit(this.group, trim), new Kit(this.group, trim)];
     const span = (from: number, to: number, entrance = false) => {
       const length = to - from, mid = (to+from)/2;
+      const kit = kits[mid < -9 ? 0 : 1];
       const count = Math.ceil(length/.33), step = length/count;
       for (let i=0;i<count;i++) {
         boards.push(new THREE.Matrix4().makeScale(1,1,(step-.014)/.33)
@@ -81,15 +83,16 @@ export class LakeBoardwalk {
     };
     // Leave the landing clear, then repeat seats and lamps along the shore.
     for (const [from,to,entrance] of LAKE_BOARDWALK_SPANS) span(from,to,entrance);
-    kit.finish();
+    for (const kit of kits) kit.finish();
     const deck = new THREE.InstancedMesh(lakeDeckBoard(width,.07,.33),wood,boards.length);
     boards.forEach((matrix,i) => {
       deck.setMatrixAt(i,matrix);
       deck.setColorAt(i,new THREE.Color([0xfff6e7,0xe7d3b6,0xf3e4ca,0xe9cba7,0xffe5c9][(i*7+Math.floor(i/3))%5]));
     });
+    deck.name = 'lake_boardwalk_planks';
     deck.receiveShadow=true;
     deck.computeBoundingSphere();
-    this.group.add(deck, buildLakeLanternBatch(bulb, lamps));
+    this.group.add(...splitLakeInstances(deck, 16), buildLakeLanternBatch(bulb, lamps));
   }
 
 }

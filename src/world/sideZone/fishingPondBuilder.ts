@@ -1,4 +1,8 @@
 import { LakeBoardwalk } from './lakeBoardwalk';
+import type { GraphicsPresetId } from '../../game/core/graphicsPreset';
+import { LakeGeometryVariants } from './lakeRenderPerf';
+import { LakeAnimatedParts } from './lakeEffectBatches';
+import { batchRigidChildren } from '../rigidBatches';
 import { PIER_WEST, PIER_EAST, fishingWaterX, onLongDeck, PIER_NORTH, PIER_SOUTH } from '../../game/sideZone/pierLayout.ts';
 import { addLakeBatch, riverStone } from './lakeStaticDetails';
 // Visual 3D Danau & Aliran Sungai Penuh sampai pojok timur-utara Lahan Kiri (seberang bedeng kebun).
@@ -60,6 +64,10 @@ export class FishingPondBuilder {
   private readonly cloudReflMat: THREE.MeshBasicMaterial;
   private readonly iceTex: THREE.CanvasTexture;
   private readonly waterGeo: THREE.PlaneGeometry;
+  private readonly lowWaterGeo: THREE.PlaneGeometry;
+  private readonly variants = new LakeGeometryVariants();
+  private readonly cloudReflMesh: THREE.Mesh;
+  private hemat = false;
   private readonly waterMat: THREE.MeshStandardMaterial;
   private readonly terrain: LakeCozyTerrain;
   private readonly nature: LakeNatureDecor;
@@ -78,6 +86,11 @@ export class FishingPondBuilder {
   private readonly ambientFish: LakeAmbientFishBatch;
   private readonly dragonfliesGroup: THREE.Group;
   private readonly dragonflies: THREE.Group[] = [];
+  private readonly dragonflyPoseGroup = new THREE.Group();
+  private readonly dragonflyBodies = new Array<THREE.Object3D>();
+  private readonly dragonflyWings = new Array<THREE.Object3D>();
+  private readonly dragonflyBodyBatch: LakeAnimatedParts;
+  private readonly dragonflyWingBatch: LakeAnimatedParts;
   private readonly dragonflyWingsL: THREE.Mesh[] = [];
   private readonly dragonflyWingsR: THREE.Mesh[] = [];
 
@@ -145,6 +158,9 @@ export class FishingPondBuilder {
     applyLakeDepthColors(this.waterGeo, WATER_WIDTH, WATER_LENGTH, 'thawed');
     this.waterMat = createLakeWaterMaterial(this.waterTex, this.waterNormalTex);
     const waterMesh = new THREE.Mesh(this.waterGeo, this.waterMat);
+    this.lowWaterGeo = new THREE.PlaneGeometry(WATER_WIDTH, WATER_LENGTH, 16, 24);
+    applyLakeDepthColors(this.lowWaterGeo, WATER_WIDTH, WATER_LENGTH, 'thawed');
+    this.variants.add(waterMesh, this.lowWaterGeo);
     waterMesh.name = 'lake_water_surface';
     waterMesh.rotation.x = -Math.PI / 2;
     waterMesh.position.set(lakeCenterX, 0.09, lakeCenterZ);
@@ -159,7 +175,7 @@ export class FishingPondBuilder {
       opacity: 0.22,
       depthWrite: false,
     });
-    const cloudReflMesh = new THREE.Mesh(
+    const cloudReflMesh = this.cloudReflMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(WATER_WIDTH - 0.08, WATER_LENGTH - 0.08),
       this.cloudReflMat
     );
@@ -204,6 +220,7 @@ export class FishingPondBuilder {
     ];
     const rockInst = new THREE.InstancedMesh(rockGeo, rockMat, rockSpots.length);
     const pebbleInst = new THREE.InstancedMesh(pebbleGeo, rockMat, rockSpots.length * 2);
+    this.variants.add(pebbleInst, riverStone(0.22, 0));
     const mossInst = new THREE.InstancedMesh(mossGeo, mossMat, Math.ceil(rockSpots.length / 2));
     rockInst.receiveShadow = true;
     pebbleInst.receiveShadow = true;
@@ -404,6 +421,7 @@ export class FishingPondBuilder {
     this.boardwalk = new LakeBoardwalk(plankMat, lanternGlowMat, [
       [6.75, 0.29, -3.04, 0.78], [5.35, 0.29, -3.04],
     ]);
+    batchRigidChildren(dockGroup);
     this.group.add(dockGroup, buildLakeFishingSign(), this.boardwalk.group);
     this.interactables.push(...this.boardwalk.interactables);
 
@@ -459,15 +477,15 @@ export class FishingPondBuilder {
       depthWrite: false,
     });
     const dfColors = [0x0ea5e9, 0x10b981] as const;
+    const dfBodyMat = new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.35,metalness:0.15});
+    this.dragonflyBodyBatch = new LakeAnimatedParts(dfBodyGeo,dfBodyMat,2);
+    this.dragonflyWingBatch = new LakeAnimatedParts(dfWingGeo,dfWingMat,4);
     for (let i = 0; i < 2; i++) {
       const dfGrp = new THREE.Group();
-      const dfBodyMat = new THREE.MeshStandardMaterial({
-        color: dfColors[i],
-        roughness: 0.35,
-        metalness: 0.15,
-      });
-      const body = new THREE.Mesh(dfBodyGeo, dfBodyMat);
+      const body = new THREE.Object3D();
       dfGrp.add(body);
+      this.dragonflyBodies.push(body);
+      this.dragonflyBodyBatch.mesh.setColorAt(i,new THREE.Color(dfColors[i]));
       const wingL = new THREE.Mesh(dfWingGeo, dfWingMat);
       wingL.rotation.x = -Math.PI / 2;
       wingL.position.set(-0.085, 0.012, 0.02);
@@ -476,11 +494,13 @@ export class FishingPondBuilder {
       wingR.rotation.x = -Math.PI / 2;
       wingR.position.set(0.085, 0.012, 0.02);
       dfGrp.add(wingR);
-      this.dragonfliesGroup.add(dfGrp);
+      this.dragonflyPoseGroup.add(dfGrp);
       this.dragonflies.push(dfGrp);
       this.dragonflyWingsL.push(wingL);
       this.dragonflyWingsR.push(wingR);
+      this.dragonflyWings.push(wingL,wingR);
     }
+    this.dragonfliesGroup.add(this.dragonflyBodyBatch.mesh,this.dragonflyWingBatch.mesh);
     this.group.add(this.dragonfliesGroup);
 
     // 8. Trigger interaktif diposisikan persis di atas dek jembatan dermaga (X = 4.78..6.84, Z = -3.06..-1.34)
@@ -507,6 +527,19 @@ export class FishingPondBuilder {
   }
 
   /** Sinkronkan warna air, danau beku ala Harvest Moon, tanggul, & detail alam sesuai cuaca. */
+  public setGraphicsPreset(preset: GraphicsPresetId): void {
+    this.hemat = preset === 'hemat';
+    this.variants.setPreset(preset);
+    this.nature.setGraphicsPreset(preset);
+    // Preserve translucency/fish and the detailed normal map in other presets.
+    const normal = this.hemat ? null : this.waterNormalTex;
+    if (this.waterMat.normalMap !== normal) {
+      this.waterMat.normalMap = normal;
+      this.waterMat.needsUpdate = true;
+    }
+    this.cloudReflMesh.visible = !this.hemat && this.cloudReflMat.opacity > 0.01;
+  }
+
   public syncWeather(weather: LakeWeatherMode): void {
     if (weather === 'snow') {
       this.isFrozen = true;
@@ -518,6 +551,7 @@ export class FishingPondBuilder {
       this.waterMat.opacity = 0.96;
       this.waterMat.normalScale.set(0.12, 0.12);
       applyLakeDepthColors(this.waterGeo, WATER_WIDTH, WATER_LENGTH, 'frozen');
+      applyLakeDepthColors(this.lowWaterGeo, WATER_WIDTH, WATER_LENGTH, 'frozen');
       this.waterMat.needsUpdate = true;
       this.cloudBaseOpacity = 0.08;
       this.iceHoleGroup.visible = true;
@@ -533,6 +567,7 @@ export class FishingPondBuilder {
       this.waterMat.opacity = 0.93;
       this.waterMat.normalScale.set(0.7, 0.7);
       applyLakeDepthColors(this.waterGeo, WATER_WIDTH, WATER_LENGTH, 'thawed');
+      applyLakeDepthColors(this.lowWaterGeo, WATER_WIDTH, WATER_LENGTH, 'thawed');
       this.waterMat.needsUpdate = true;
       this.cloudBaseOpacity = 0.07;
       this.iceHoleGroup.visible = false;
@@ -548,6 +583,7 @@ export class FishingPondBuilder {
       this.waterMat.opacity = 0.9;
       this.waterMat.normalScale.set(0.22, 0.22);
       applyLakeDepthColors(this.waterGeo, WATER_WIDTH, WATER_LENGTH, 'thawed');
+      applyLakeDepthColors(this.lowWaterGeo, WATER_WIDTH, WATER_LENGTH, 'thawed');
       this.waterMat.needsUpdate = true;
       this.cloudBaseOpacity = 0.22;
       this.iceHoleGroup.visible = false;
@@ -596,7 +632,7 @@ export class FishingPondBuilder {
   }
 
   /** Animasi aliran arus danau (berhenti saat beku di musim salju), kilau basah dermaga, satwa air/capung, & animasi mancing 3D (nol alokasi). */
-  public update(dt: number, hour = 10): void {
+  public update(dt: number, hour = 10, ambientNear = true): void {
     const safeDt = dt > 0 && dt < 0.2 ? dt : 0.016;
     const safeHour = Number.isFinite(hour) ? hour : 10;
     this.bobberPhase += safeDt * 2.5;
@@ -615,14 +651,15 @@ export class FishingPondBuilder {
     // Siluet 3 ikan kecil bawah air (berputar pelan saat air tidak beku & tidak hujan)
     const clearWater = !this.isFrozen && !this.isRaining;
     const daylight = lakeDaylightFactor(safeHour);
-    this.evening.update(safeDt, safeHour);
+    this.evening.update(safeDt, safeHour, ambientNear);
     const cloudOpacity = this.cloudBaseOpacity * daylight;
     if (Math.abs(cloudOpacity - this.cloudReflMat.opacity) > 0.002) {
       this.cloudReflMat.opacity = cloudOpacity;
     }
-    this.nature.update(safeDt, clearWater, this.isRaining, this.isFrozen, daylight);
-    this.ambientFishGroup.visible = clearWater;
-    if (clearWater) {
+    this.cloudReflMesh.visible = !this.hemat && cloudOpacity > 0.01;
+    this.nature.update(safeDt, clearWater && ambientNear, this.isRaining && ambientNear, this.isFrozen, daylight);
+    this.ambientFishGroup.visible = clearWater && ambientNear;
+    if (this.ambientFishGroup.visible) {
       const t = this.bobberPhase * 0.4;
       for (let i = 0; i < 3; i++) {
         const cx = i === 0 ? 8.6 : i === 1 ? 9.4 : 7.8;
@@ -643,7 +680,7 @@ export class FishingPondBuilder {
 
     // 2 capung melayang ringan di sekitar alang-alang tepi danau saat siang cerah
     const isDaytime = safeHour >= 6.0 && safeHour < 18.5;
-    const showDragonflies = clearWater && isDaytime;
+    const showDragonflies = clearWater && isDaytime && ambientNear;
     this.dragonfliesGroup.visible = showDragonflies;
     if (showDragonflies) {
       const t = this.bobberPhase * 0.55;
@@ -664,6 +701,9 @@ export class FishingPondBuilder {
         this.dragonflyWingsL[i].rotation.z = flap;
         this.dragonflyWingsR[i].rotation.z = -flap;
       }
+      this.dragonflyPoseGroup.updateMatrixWorld(true);
+      this.dragonflyBodyBatch.sync(this.dragonflyBodies,true);
+      this.dragonflyWingBatch.sync(this.dragonflyWings,true);
     }
 
     // Target permukaan air / lubang es saat musim salju
@@ -691,8 +731,14 @@ export class FishingPondBuilder {
   }
 
   public dispose(): void {
-    disposeObject3D(this.group);
+    this.variants.disposeInactive();
+    this.nature.disposeInactive();
+    // All four textures are owned here; normal/map variants may be detached.
+    disposeObject3D(this.group, {skip: new Set([this.waterTex, this.iceTex, this.waterNormalTex, this.cloudReflTex])});
     this.waterTex.dispose();
     this.iceTex.dispose();
+    this.waterNormalTex.dispose();
+    this.cloudReflTex.dispose();
+    this.group.removeFromParent();
   }
 }

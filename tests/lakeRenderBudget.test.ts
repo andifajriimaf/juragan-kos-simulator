@@ -89,3 +89,129 @@ test('three moving fish use two draw batches with original rigid and tail transf
   assert.equal(tail.instanceMatrix,tailBuffer);
   disposeObject3D(batch.group);
 });
+
+import { splitLakeInstances, LakeLightPool, LakeGeometryVariants, activePointCount } from '../src/world/sideZone/lakeRenderPerf.ts';
+import { LakeAnimatedParts, LakeRippleBatch } from '../src/world/sideZone/lakeEffectBatches.ts';
+import { LakeCozyTerrain } from '../src/world/sideZone/lakeCozyTerrain.ts';
+import { buildMapHorizon } from '../src/world/mapHorizon.ts';
+
+test('sector batches retain each static instance transform, tint, shadow and triangle count', () => {
+  const source = new THREE.InstancedMesh(new THREE.BoxGeometry(),new THREE.MeshStandardMaterial(),4);
+  source.castShadow = true;
+  source.receiveShadow = true;
+  source.frustumCulled = false;
+  const matrix = new THREE.Matrix4(), color = new THREE.Color();
+  const signature = (m: THREE.InstancedMesh,i: number) => {
+    m.getMatrixAt(i,matrix); m.getColorAt(i,color);
+    return [...matrix.elements,color.r,color.g,color.b].join('/');
+  };
+  for (let i=0;i<4;i++) {
+    source.setMatrixAt(i,matrix.makeTranslation(i*14,0,i*2));
+    source.setColorAt(i,color.setHex(i%2 ? 0xffffff : 0xaacc99));
+  }
+  const before = [0,1,2,3].map(i=>signature(source,i)).sort();
+  const batches = splitLakeInstances(source);
+  assert.ok(batches.length>1);
+  const after: string[]=[];
+  for (const batch of batches) {
+    assert.ok(batch.frustumCulled && batch.boundingSphere && batch.castShadow && batch.receiveShadow);
+    for (let i=0;i<batch.count;i++) after.push(signature(batch,i));
+  }
+  assert.deepEqual(after.sort(),before);
+  const group=new THREE.Group().add(...batches); disposeObject3D(group);
+});
+
+test('Hemat uses two persistent nearest lights, and restores original five in Standar', () => {
+  const group=new THREE.Group();
+  const pool=new LakeLightPool(group,[[0,2,0,12],[4,2,0,12],[8,2,0,12],[12,2,0,12],[16,2,0,12]]);
+  pool.setIntensity(3);
+  pool.setPreset('hemat');
+  pool.update(15,0);
+  const visible=()=>group.children.filter(o=>o.visible && o instanceof THREE.PointLight);
+  assert.equal(visible().length,2);
+  assert.deepEqual(visible().map(v=>v.position.x),[16,12]);
+  pool.setPreset('standar');
+  assert.deepEqual(visible().map(v=>v.position.x),[0,4,8,12,16]);
+  for (const v of visible()) assert.equal((v as THREE.PointLight).intensity,3);
+});
+
+test('preset swaps geometry without mutating original and releases inactive variant', () => {
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(20,30,24,32),new THREE.MeshStandardMaterial());
+  const full=mesh.geometry, low=new THREE.PlaneGeometry(20,30,16,24);
+  const variants=new LakeGeometryVariants();
+  variants.add(mesh,low);
+  variants.setPreset('hemat');
+  assert.equal(mesh.geometry,low);
+  assert.equal(low.index!.count,full.index!.count/2);
+  variants.setPreset('tinggi');
+  assert.equal(mesh.geometry,full);
+  let disposed=0; low.addEventListener('dispose',()=>disposed++);
+  variants.disposeInactive();
+  assert.equal(disposed,1);
+  disposeObject3D(mesh);
+});
+
+test('one dynamic draw batch keeps independently animated transforms and visible counts', () => {
+  const g=new THREE.SphereGeometry(.03,6,5),m=new THREE.MeshBasicMaterial();
+  const batch=new LakeAnimatedParts(g,m,3);
+  const parts=[new THREE.Object3D(),new THREE.Object3D(),new THREE.Object3D()];
+  parts[0].position.set(1,2,3);parts[1].visible=false;parts[2].position.set(9,8,7);
+  batch.sync(parts);
+  assert.equal(batch.mesh.count,2);
+  const matrix=new THREE.Matrix4(), p=new THREE.Vector3();
+  batch.mesh.getMatrixAt(1,matrix);p.setFromMatrixPosition(matrix);
+  assert.deepEqual(p.toArray(),[9,8,7]);
+  batch.hide();assert.equal(batch.mesh.count,0);
+  disposeObject3D(batch.mesh);
+});
+
+test('independent ripple opacity is preserved in a single vertex-alpha batch', () => {
+  const ripple=new LakeRippleBatch(4,.16,.22,14,3);
+  ripple.setRing(0,1,.1,2,1,.25);
+  ripple.setRing(1,3,.1,4,2,.75);
+  ripple.finish();
+  const color=ripple.mesh.geometry.getAttribute('color');
+  const perRing=color.count/4;
+  assert.equal(color.getW(0),.25);assert.equal(color.getW(perRing),.75);
+  assert.equal(ripple.mesh.material.vertexColors,true);
+  assert.equal(ripple.mesh.geometry.index!.count/3,4*28);
+  disposeObject3D(ripple.mesh);
+});
+
+test('lake and garden horizon stay within combined triangle budget and cull distant sectors', () => {
+  const scene=new THREE.Scene();
+  const terrain=new LakeCozyTerrain();
+  scene.add(terrain.group);buildMapHorizon(scene,'garden');
+  scene.updateMatrixWorld(true);
+  const camera=new THREE.PerspectiveCamera(50,844/390,.1,100);
+  camera.position.set(7,5,5);camera.lookAt(9,.3,-2);camera.updateMatrixWorld();
+  const frustum=new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  let all=0, visible=0, meshes=0, visibleMeshes=0;
+  scene.traverse(obj=>{
+    if (!(obj instanceof THREE.Mesh)) return;
+    const triangles=(obj.geometry.index?.count ?? obj.geometry.getAttribute('position').count)/3;
+    all+=triangles;meshes++;
+    if(frustum.intersectsObject(obj)){
+      // Scene callbacks trim contiguous off-screen ranges just before drawing.
+      Reflect.apply(obj.onBeforeRender,obj,[null,scene,camera,obj.geometry,obj.material,null]);
+      const range=obj.geometry.drawRange;
+      visible+=Math.min(triangles,range.count/3);
+      visibleMeshes++;
+      Reflect.apply(obj.onAfterRender,obj,[null,scene,camera,obj.geometry,obj.material,null]);
+    }
+  });
+  assert.ok(all<18_000,`total static triangles: ${all}`);
+  assert.ok(visible<all*.8,`visible ${visible} / ${all}`);
+  assert.ok(visibleMeshes<meshes);
+  disposeObject3D(scene);
+});
+
+test('particle CPU work is capped to the GPU draw range, not allocated capacity', () => {
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(300),3));
+  const points=new THREE.Points(geometry,new THREE.PointsMaterial());
+  assert.equal(activePointCount(points),100);
+  geometry.setDrawRange(0,35);
+  assert.equal(activePointCount(points),35);
+  disposeObject3D(points);
+});

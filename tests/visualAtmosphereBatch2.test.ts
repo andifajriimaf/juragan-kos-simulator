@@ -32,7 +32,7 @@ test('LeftLotZone adds 14 golden pollen sun motes (1 THREE.Points draw call) act
   assert.match(src, /left-lot-pollen-motes/);
   assert.match(src, /new THREE\.Points\(pollenGeo, this\.pollenMat\)/);
   assert.match(src, /this\.activeWeather === 'sunny' && isMorningOrAfternoon/);
-  assert.match(src, /this\.fishingPond\.update\(safeDt, this\.lastTimeOfDay\)/);
+  assert.match(src, /this\.fishingPond\.update\(safeDt, this\.lastTimeOfDay, /);
   assert.doesNotMatch(src, /\bany\b/);
 
   // Ensure update() does not allocate THREE objects

@@ -155,6 +155,10 @@ const SIDE_OCC_FADE_OUT_STEP = 0.3;
 export class SideZoneLightOcclusion {
   private cachedScene: THREE.Scene | null = null;
   private readonly candidates: THREE.Mesh[] = [];
+  private readonly candidateBounds: THREE.Box3[] = [];
+  private readonly filtered: THREE.Mesh[] = [];
+  private readonly rayHitScratch = new THREE.Vector3();
+  private cachedRevision = -1;
   private readonly occluding = new Set<THREE.Mesh>();
   private readonly desired = new Set<THREE.Mesh>();
   private readonly raycaster = new THREE.Raycaster();
@@ -168,7 +172,9 @@ export class SideZoneLightOcclusion {
   private rebuildCandidates(scene: THREE.Scene, playerRoot: THREE.Object3D): void {
     this.restoreAll();
     this.candidates.length = 0;
+    this.candidateBounds.length = 0;
     this.cachedScene = scene;
+    this.cachedRevision = scene.userData.lakeOcclusionRevision ?? -1;
 
     scene.updateMatrixWorld(true);
     scene.traverse((obj) => {
@@ -193,6 +199,7 @@ export class SideZoneLightOcclusion {
       // Ambil objek tinggi / atap / kanopi / tajuk pohon yang bisa menghalangi kamera
       if (this.boxScratch.max.y >= 1.55 && Math.max(this.sizeScratch.x, this.sizeScratch.y, this.sizeScratch.z) >= 0.75) {
         this.candidates.push(obj);
+        if (this.cachedRevision >= 0) this.candidateBounds.push(this.boxScratch.clone());
       }
     });
   }
@@ -254,7 +261,7 @@ export class SideZoneLightOcclusion {
     cameraPos: THREE.Vector3,
     isMobile: boolean
   ): void {
-    if (this.cachedScene !== scene) {
+    if (this.cachedScene !== scene || this.cachedRevision !== (scene.userData.lakeOcclusionRevision ?? -1)) {
       this.rebuildCandidates(scene, playerRoot);
     }
     this.advanceFade();
@@ -275,7 +282,26 @@ export class SideZoneLightOcclusion {
     this.raycaster.far = Math.max(0.4, dist - 0.55);
 
     this.hitsScratch.length = 0;
-    this.raycaster.intersectObjects(this.candidates, false, this.hitsScratch);
+    // Only the lake uses static cached world bounds. Market actors may move.
+    let candidates = this.candidates;
+    if (this.cachedRevision >= 0) {
+      this.filtered.length = 0;
+      for (let i=0; i<this.candidates.length; i++) {
+        const mesh = this.candidates[i], box = this.candidateBounds[i];
+        let visible = true;
+        for (let p: THREE.Object3D | null = mesh; p; p=p.parent) {
+          if (!p.visible) { visible = false; break; }
+        }
+        if (!visible) continue;
+        const ray = this.raycaster.ray;
+        if (box.containsPoint(ray.origin) ||
+            (ray.intersectBox(box,this.rayHitScratch) && this.rayHitScratch.distanceToSquared(ray.origin) <= this.raycaster.far**2)) {
+          this.filtered.push(mesh);
+        }
+      }
+      candidates = this.filtered;
+    }
+    this.raycaster.intersectObjects(candidates, false, this.hitsScratch);
 
     this.desired.clear();
     for (let i = 0; i < this.hitsScratch.length; i++) {
@@ -316,6 +342,9 @@ export class SideZoneLightOcclusion {
     if (this.cachedScene === scene) {
       this.restoreAll();
       this.candidates.length = 0;
+      this.candidateBounds.length = 0;
+      this.filtered.length = 0;
+      this.cachedRevision = -1;
       this.cachedScene = null;
     }
     scene.traverse((obj) => {

@@ -1,5 +1,6 @@
 ﻿import * as THREE from 'three';
 import { cacheVegetationTransforms } from './vegetationTransforms';
+import { disposeObject3D } from './disposeObject';
 import { createGltfLoader } from './gltfLoader';
 import { spawnNaturePlant, type NaturePlantMount } from './seasonalPlantLoader';
 import type { PlantSeason } from './seasonalPlantManifest';
@@ -109,6 +110,17 @@ export class SeasonalPlantScatter {
   private readonly mounts: NaturePlantMount[] = [];
   private currentSeason: PlantSeason | null = null;
   private loadToken = 0;
+  private lowShadow = false;
+  setLowShadow(low: boolean): void {
+    this.lowShadow = low;
+    for (const mount of this.mounts) {
+      // Contact shadow mesh never casts a real shadow.
+      mount.group.traverse(obj => {
+        if (obj instanceof THREE.Mesh && obj.userData.__seasonalCastShadow !== undefined)
+          obj.castShadow = !low && obj.userData.__seasonalCastShadow === true;
+      });
+    }
+  }
   private visibleFilter: ((x: number, z: number) => boolean) | null = null;
   public setVisibleFilter(filter: (x: number, z: number) => boolean): void {
     this.visibleFilter = filter;
@@ -152,11 +164,19 @@ export class SeasonalPlantScatter {
         mount = null;
       }
       if (token !== this.loadToken) {
-        if (mount) this.group.remove(mount.group);
+        if (mount && this.zoneId === 'danau') disposeObject3D(mount.group);
         return;
       }
       if (!mount) continue;
       cacheVegetationTransforms(mount.group, this.zoneId === 'kosan');
+      if (this.zoneId === 'danau') {
+        mount.group.traverse(obj => {
+          if (obj instanceof THREE.Mesh) {
+            obj.userData.__seasonalCastShadow = obj.castShadow;
+            if (this.lowShadow) obj.castShadow = false;
+          }
+        });
+      }
       mount.group.visible = this.visibleFilter?.(slot.x, slot.z) ?? true;
       this.group.add(mount.group);
       this.mounts.push(mount);
@@ -188,6 +208,7 @@ export class SeasonalPlantScatter {
   clear(): void {
     for (const m of this.mounts) {
       this.group.remove(m.group);
+      if (this.zoneId === 'danau') disposeObject3D(m.group);
     }
     this.mounts.length = 0;
   }

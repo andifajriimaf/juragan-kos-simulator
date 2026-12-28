@@ -37,7 +37,8 @@ import { makeGateSignTexture } from './gateSignBoard';
 import { LeftLotTrees } from './leftLotTrees';
 import { SeasonalPlantScatter } from '../seasonalPlantScatter';
 import { getSeasonForDay } from '../../game/core/seasons';
-import { buildLakeLantern } from './lakeCozyDock';
+import { buildLakeLanternBatch, type LakeLanternPlacement } from './lakeCozyDock';
+import { LakeLightPool, activePointCount, lakeAmbientNear } from './lakeRenderPerf';
 
 export interface ZoneWalkBounds {
   readonly minX: number;
@@ -116,7 +117,7 @@ export class LeftLotZone {
   private pavingMat!: THREE.MeshStandardMaterial;
   private lampBulbMat!: THREE.MeshStandardMaterial;
   private lampGlowDiscMat!: THREE.MeshBasicMaterial;
-  private readonly nightPointLights: THREE.PointLight[] = [];
+  private lakeLights!: LakeLightPool;
   private roofMat!: THREE.MeshStandardMaterial;
   private roofSnowMat!: THREE.MeshStandardMaterial;
   private readonly roofSnowCaps = new THREE.Group();
@@ -144,6 +145,7 @@ export class LeftLotZone {
 
   constructor() {
     this.scene.background = this.skyColor;
+    this.scene.userData.lakeOcclusionRevision = 0;
     this.fog = new THREE.Fog(this.fogColor.getHex(), 32, 78);
     this.scene.fog = this.fog;
 
@@ -189,6 +191,7 @@ export class LeftLotZone {
       color: 0xffe4a0,
       transparent: true,
       opacity: 0,
+      visible: false,
       depthWrite: false,
     });
 
@@ -196,7 +199,7 @@ export class LeftLotZone {
     this.buildEmptyLotFenceAndSign();
     this.buildReturnPortal();
     this.buildRoofSnowCaps();
-    this.leftLotTrees = new LeftLotTrees();
+    this.leftLotTrees = new LeftLotTrees(() => { this.scene.userData.lakeOcclusionRevision++; });
     this.scene.add(this.leftLotTrees.group);
     this.colliders.push(...this.leftLotTrees.colliders);
     this.plantScatter = new SeasonalPlantScatter(this.scene, 'danau');
@@ -644,7 +647,6 @@ export class LeftLotZone {
 
     const inst = new THREE.InstancedMesh(bladeGeo, tuftMat, positions.length);
     inst.name = 'left-lot-wild-grass';
-    inst.frustumCulled = false;
     const scratch = new THREE.Object3D();
     const scratchColor = new THREE.Color();
     for (let i = 0; i < positions.length; i++) {
@@ -660,6 +662,7 @@ export class LeftLotZone {
     inst.instanceMatrix.needsUpdate = true;
     if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
     inst.receiveShadow = true;
+    inst.computeBoundingSphere();
     this.scene.add(inst);
 
     // Batu alam rendah di tepi lahan — satu geometri & satu material bersama.
@@ -680,7 +683,6 @@ export class LeftLotZone {
     ];
     const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rockSpots.length);
     rocks.name = 'left-lot-rocks';
-    rocks.frustumCulled = false;
     for (let i = 0; i < rockSpots.length; i++) {
       const [x, z, sx, sy, sz] = rockSpots[i];
       scratch.position.set(x, sy * 0.82, z);
@@ -690,6 +692,7 @@ export class LeftLotZone {
       rocks.setMatrixAt(i, scratch.matrix);
     }
     rocks.instanceMatrix.needsUpdate = true;
+    rocks.computeBoundingSphere();
     this.scene.add(rocks);
   }
 
@@ -711,16 +714,12 @@ export class LeftLotZone {
       [4.88, -0.86, 1, 0],
     ];
     const glowGeo = new THREE.CircleGeometry(2.6, 16);
+    const cozyLamps: LakeLanternPlacement[] = [];
+    const glows: Placement[] = [];
     for (const [lx, lz, dx, dz] of streetLampSpots) {
       if ((lx === 4.88 && lz === -0.86) || lx === -1.8 || lx === -11.2 || lx === -4.6) {
-        const lamp = buildLakeLantern(this.lampBulbMat);
-        lamp.name = lx === 4.88 ? 'lake_approach_lantern' : 'garden_path_lantern';
-        lamp.position.set(lx, 0, lz);
-        this.scene.add(lamp);
-        const glow = new THREE.Mesh(glowGeo, this.lampGlowDiscMat);
-        glow.rotation.x = -Math.PI / 2;
-        glow.position.set(lx, 0.048, lz);
-        this.scene.add(glow);
+        cozyLamps.push([lx, 0, lz]);
+        glows.push([lx, 0.048, lz]);
         continue;
       }
       // Pondasi & tiang PJU tinggi 4.4 m
@@ -745,11 +744,12 @@ export class LeftLotZone {
       this.addBox(0.48, 0.1, 0.32, hx, 4.34, hz, capMat, this.scene, false, false);
       this.addBox(0.4, 0.12, 0.24, hx, 4.24, hz, this.lampBulbMat, this.scene, false, false);
       // Pendar cahaya hangat lembut di atas permukaan tanah (Y = 0.048 > jalan 0.03 -> nol z-fighting)
-      const glow = new THREE.Mesh(glowGeo, this.lampGlowDiscMat);
-      glow.rotation.x = -Math.PI / 2;
-      glow.position.set(hx, 0.048, hz);
-      this.scene.add(glow);
+      glows.push([hx, 0.048, hz]);
     }
+    this.scene.add(buildLakeLanternBatch(this.lampBulbMat, cozyLamps));
+    glowGeo.rotateX(-Math.PI / 2);
+    const glowBatch = addLakeBatch(this.scene, glowGeo, this.lampGlowDiscMat, glows, false);
+    glowBatch.receiveShadow = false;
 
     // Lampu taman pendek di sisi jalan masuk kebun & bahu utara jalan kerikil (di luar badan jalan z = 5.0..10.6)
     const gardenPostMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2e, roughness: 0.86, map: makeWoodTexture('#7a4a26', '#553018') });
@@ -773,12 +773,7 @@ export class LeftLotZone {
       [0, 2.2, 3.2, 14],
       [0, 2.2, 9.0, 14],
     ];
-    for (const [x, y, z, dist] of lightCoords) {
-      const pl = new THREE.PointLight(0xffe09e, 0, dist, 1.15);
-      pl.position.set(x, y, z);
-      this.scene.add(pl);
-      this.nightPointLights.push(pl);
-    }
+    this.lakeLights = new LakeLightPool(this.scene, lightCoords);
   }
 
   private buildWeatherParticles(): void {
@@ -896,6 +891,10 @@ export class LeftLotZone {
   /** Terapkan 3 Preset Grafis (Hemat / Standar / Tinggi) ke Lahan Usaha (shadow, partikel, fog, envMap). */
   public setGraphicsPreset(preset: GraphicsPresetId, envMap?: THREE.Texture | null, isMobile = false): void {
     applyGraphicsPresetToScene(this.scene, preset, envMap, isMobile);
+    this.lakeLights.setPreset(preset);
+    this.fishingPond.setGraphicsPreset(preset);
+    this.leftLotTrees.setGraphicsPreset(preset);
+    this.plantScatter.setLowShadow(preset === 'hemat' || (isMobile && preset === 'standar'));
   }
 
   /** Opsi "Efek cuaca" OFF: sembunyikan hujan & salju zona ini (mekanik tetap jalan). */
@@ -920,6 +919,7 @@ export class LeftLotZone {
       this.fieldLevel = level;
       this.gardenFieldDecor.sync(level, this.scene, this.colliders);
       this.leftLotTrees.setGardenFieldLevel(level);
+      this.scene.userData.lakeOcclusionRevision++;
       this.plantScatter.setVisibleFilter((x, z) => !isGardenAreaCleared(x, z, level));
     }
   }
@@ -957,7 +957,7 @@ export class LeftLotZone {
     const seasonId = getSeasonForDay(safeDay).id;
     if (seasonId !== this.plantScatterSeason) {
       this.plantScatterSeason = seasonId;
-      void this.plantScatter.setSeason(seasonId);
+      void this.plantScatter.setSeason(seasonId).then(() => { this.scene.userData.lakeOcclusionRevision++; });
     }
     const isRain = w === 'rain';
     const isSnow = w === 'snow';
@@ -1044,9 +1044,8 @@ export class LeftLotZone {
     const lampLevels = computeLeftLotStreetLampLevels(isNight, isDusk, isRain);
     this.lampBulbMat.emissiveIntensity = lampLevels.bulbEmissive;
     this.lampGlowDiscMat.opacity = lampLevels.glowOpacity;
-    for (let i = 0; i < this.nightPointLights.length; i++) {
-      this.nightPointLights[i].intensity = lampLevels.pointIntensity;
-    }
+    this.lampGlowDiscMat.visible = lampLevels.glowOpacity > 0;
+    this.lakeLights.setIntensity(lampLevels.pointIntensity);
 
     // Simpan basis warna & intensitas agar kilat petir selalu kembali mulus tanpa drift
     this.baseSkyColor.copy(this.skyColor);
@@ -1196,7 +1195,11 @@ export class LeftLotZone {
         playerRoot.rotation.y
       );
     }
-    this.fishingPond.update(safeDt, this.lastTimeOfDay);
+    if (playerRoot) {
+      this.lakeLights.update(playerRoot.position.x, playerRoot.position.z);
+      this.leftLotTrees.update(playerRoot.position.x, playerRoot.position.z);
+    }
+    this.fishingPond.update(safeDt, this.lastTimeOfDay, !playerRoot || lakeAmbientNear(playerRoot.position.x, playerRoot.position.z));
     this.gardenPlots.updateSparkles(this.sparkleClock);
     const baseY = playerRoot ? getDockWalkableY(playerRoot.position.x, playerRoot.position.z) : 0;
     this.gardenAnimator.update(safeDt, playerRoot, this.gardenAnimCallbacks, baseY);
@@ -1244,7 +1247,8 @@ export class LeftLotZone {
 
     if (this.rainPoints.visible) {
       const pos = this.rainPositions;
-      for (let i = 0; i < RAIN_PARTICLE_COUNT; i++) {
+      const count = activePointCount(this.rainPoints);
+      for (let i = 0; i < count; i++) {
         const idx = i * 3;
         pos[idx] -= 1.4 * safeDt;
         pos[idx + 1] -= 13.5 * safeDt;
@@ -1255,7 +1259,8 @@ export class LeftLotZone {
     } else if (this.snowPoints.visible) {
       this.snowPhase += safeDt * 1.4;
       const pos = this.snowPositions;
-      for (let i = 0; i < SNOW_PARTICLE_COUNT; i++) {
+      const count = activePointCount(this.snowPoints);
+      for (let i = 0; i < count; i++) {
         const idx = i * 3;
         pos[idx] += Math.sin(this.snowPhase + i * 0.7) * 0.42 * safeDt;
         pos[idx + 1] -= 1.9 * safeDt;
@@ -1271,7 +1276,8 @@ export class LeftLotZone {
       const t = this.sparkleClock;
       const base = this.pollenBasePositions;
       const pos = this.pollenPositions;
-      for (let i = 0; i < POLLEN_PARTICLE_COUNT; i++) {
+      const count = activePointCount(this.pollenPoints);
+      for (let i = 0; i < count; i++) {
         const idx = i * 3;
         const phase = t * (0.65 + (i % 4) * 0.14) + i * 1.37;
         pos[idx] = base[idx] + Math.sin(phase) * 0.55;
@@ -1293,8 +1299,8 @@ export class LeftLotZone {
     this.gravelPathTex?.dispose();
     // Geometri pohon, rumput dan lampu hanya dibagi dalam zona ini.
     // disposeObject3D mendeduplikasi per scene saat zona dibuang.
-    disposeObject3D(this.scene);
     this.plantScatter.dispose();
+    disposeObject3D(this.scene);
     this.colliders.length = 0;
     this.interactables.length = 0;
   }

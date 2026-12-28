@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { trimScenery } from './marketScenery.ts';
 import {
   westShoreX, southShoreZ, northShoreZ, eastShoreX, DOCK_SHORE_GAP, lakePlantBaseY,
 } from './lakeShoreLayout.ts';
@@ -82,7 +83,8 @@ class PaletteBatch {
     this.add(g,outerColor);
   }
 
-  finish(name: string, shadows: boolean): Batch {
+  finish(name: string, shadows: boolean, material: THREE.MeshStandardMaterial): Batch {
+    const counts = this.pieces.map(g=>g.getAttribute('position').count);
     const geometry = mergeGeometries(this.pieces);
     if (!geometry) throw new Error('Could not merge lake scenery');
     const attr = geometry.getAttribute('color');
@@ -91,9 +93,10 @@ class PaletteBatch {
     let off=0;
     for (const p of this.snowColors) { winter.set(p,off); off+=p.length; }
     for (const p of this.pieces) p.dispose();
-    const mesh = new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.95}));
+    const mesh = new THREE.Mesh(geometry,material);
     mesh.name=name;
     mesh.receiveShadow=shadows;
+    if (counts.length > 6) trimScenery(mesh,counts);
     return {mesh,summer,winter};
   }
 }
@@ -161,41 +164,62 @@ function ridge(batch: PaletteBatch,x: number,z: number,alongX: boolean,seed: num
 export class LakeCozyTerrain {
   readonly group = new THREE.Group();
   private readonly batches: readonly Batch[];
-  private readonly flowers: Batch;
+  private readonly flowers: readonly Batch[];
   private weather: Weather | null = null;
 
   constructor() {
     this.group.name='lake_cozy_terrain';
-    const near=new PaletteBatch();
-    bank(near,sample(-31,DOCK_SHORE_GAP[0],0.75,z=>[westShoreX(z),z]),1,0);
-    bank(near,sample(DOCK_SHORE_GAP[1],3.1,0.75,z=>[westShoreX(z),z]),1,0);
-    bank(near,sample(5.75,31.6,0.75,x=>[x,southShoreZ(x)]),0,-1);
-
-    const far=new PaletteBatch();
-    bank(far,sample(5,33,0.9,x=>[x,northShoreZ(x)]),0,1,true);
-    bank(far,sample(-31.5,3.1,0.9,z=>[eastShoreX(z),z]),-1,0,true);
-    // Fill the corners and horizon beyond the original 76×62 grass plane.
-    far.box(0x87a96b,22,-0.14,-36.9,45,0.39,10.1);
-    far.box(0x729652,-6.1,-0.23,-28.6,22.6,0.35,24.2);
-    far.box(0x87a96b,37,-0.14,-14.3,10,0.39,45);
-    ridge(far,22,-38.7,true,1);
-    ridge(far,38.8,-15,false,4);
-    for(let i=0;i<19;i++) {
-      tree(far,6+i*1.49+(rand(i+93)-0.5)*0.7,-31.1-rand(i+44)*2.8,0.68+rand(i+21)*0.62,i);
-      tree(far,31+rand(i+65)*2.6,-29.1+i*1.68+(rand(i+73)-0.5)*0.65,0.65+rand(i+13)*0.68,i+7);
-    }
-    const flowers=new PaletteBatch();
-    const flower=(x:number,z:number,i:number) => {
-      const y=lakePlantBaseY(x,z);
-      flowers.box(0x739248,x,y+0.09,z,0.035,0.18,0.035);
-      flowers.round([0xffecb3,0xe69b9b,0xf0d3ab][i%3],x,y+0.19,z,0.09,0.048,0.09);
+    const material = new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.95});
+    const build = (name: string, shadows: boolean, fn: (batch: PaletteBatch) => void): Batch => {
+      const batch = new PaletteBatch();
+      fn(batch);
+      const result = batch.finish(name, shadows, material);
+      result.mesh.userData.noOcclusion = true;
+      return result;
     };
-    for(let i=0;i<19;i++){const z=-4.6-i*1.1; flower(westShoreX(z)-0.16,z,i);}
-    for(let i=0;i<16;i++){const x=6.5+i*1.36;flower(x,southShoreZ(x)+0.18,i);}
-    this.flowers=flowers.finish('lake_cozy_flowers',false);
-    this.batches=[near.finish('lake_cozy_shore',true),far.finish('lake_cozy_horizon',false)];
-    for(const b of this.batches) this.group.add(b.mesh);
-    this.group.add(this.flowers.mesh);
+    // Split long banks and north/east scenery at natural boundaries. Every
+    // sector keeps identical geometry/tints; frustum culling can skip the rest.
+    const near = [
+      build('lake_cozy_shore', true, b => bank(b,sample(-31,DOCK_SHORE_GAP[0],0.75,z=>[westShoreX(z),z]),1,0)),
+      build('lake_cozy_shore_landing', true, b => bank(b,sample(DOCK_SHORE_GAP[1],3.1,0.75,z=>[westShoreX(z),z]),1,0)),
+      build('lake_cozy_shore_south', true, b => bank(b,sample(5.75,31.6,0.75,x=>[x,southShoreZ(x)]),0,-1)),
+    ];
+    const north = build('lake_cozy_horizon', false, b => {
+      bank(b,sample(5,33,0.9,x=>[x,northShoreZ(x)]),0,1,true);
+      b.box(0x87a96b,22,-0.14,-36.9,45,0.39,10.1);
+      ridge(b,22,-38.7,true,1);
+    });
+    const east = build('lake_cozy_horizon_east', false, b => {
+      bank(b,sample(-31.5,3.1,0.9,z=>[eastShoreX(z),z]),-1,0,true);
+      b.box(0x87a96b,37,-0.14,-14.3,10,0.39,45);
+      ridge(b,38.8,-15,false,4);
+    });
+    const corner = build('lake_cozy_horizon_corner', false, b => b.box(0x729652,-6.1,-0.23,-28.6,22.6,0.35,24.2));
+    const trees = [
+      build('lake_horizon_trees_north', false, b => {
+        for (let i=0; i<19; i++)
+          tree(b,6+i*1.49+(rand(i+93)-0.5)*0.7,-31.1-rand(i+44)*2.8,0.68+rand(i+21)*0.62,i);
+      }),
+      build('lake_horizon_trees_east', false, b => {
+        for (let i=0; i<19; i++)
+          tree(b,31+rand(i+65)*2.6,-29.1+i*1.68+(rand(i+73)-0.5)*0.65,0.65+rand(i+13)*0.68,i+7);
+      }),
+    ];
+    const flower=(b: PaletteBatch,x:number,z:number,i:number) => {
+      const y=lakePlantBaseY(x,z);
+      b.box(0x739248,x,y+0.09,z,0.035,0.18,0.035);
+      b.round([0xffecb3,0xe69b9b,0xf0d3ab][i%3],x,y+0.19,z,0.09,0.048,0.09);
+    };
+    this.flowers = [
+      build('lake_cozy_flowers', false, b => {
+        for(let i=0;i<19;i++){const z=-4.6-i*1.1; flower(b,westShoreX(z)-0.16,z,i);}
+      }),
+      build('lake_cozy_flowers_south', false, b => {
+        for(let i=0;i<16;i++){const x=6.5+i*1.36;flower(b,x,southShoreZ(x)+0.18,i);}
+      }),
+    ];
+    this.batches=[...near,north,east,corner,...trees];
+    for(const b of [...this.batches,...this.flowers]) this.group.add(b.mesh);
   }
 
   syncWeather(weather: Weather): void {
@@ -210,7 +234,9 @@ export class LakeCozyTerrain {
       }
       batch.mesh.material.color.setHex(weather==='rain'?0xb7c2ba:0xffffff);
     }
-    this.flowers.mesh.visible=!frozen;
-    this.flowers.mesh.material.color.setHex(weather==='rain'?0xb7c2ba:0xffffff);
+    for (const flower of this.flowers) {
+      flower.mesh.visible=!frozen;
+      flower.mesh.material.color.setHex(weather==='rain'?0xb7c2ba:0xffffff);
+    }
   }
 }

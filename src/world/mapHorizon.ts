@@ -54,6 +54,43 @@ function batch(scene: THREE.Scene, name: string, parts: THREE.BufferGeometry[]) 
   return mesh;
 }
 
+// Garden-only: omit triangles completely below the opaque grass plane.
+function discardBuried(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const index = g.index;
+  if (!index) return g;
+  const pos = g.attributes.position;
+  const kept: number[] = [];
+  for (let i = 0; i < index.count; i += 3) {
+    const a=index.getX(i), b=index.getX(i+1), c=index.getX(i+2);
+    if (Math.max(pos.getY(a),pos.getY(b),pos.getY(c)) >= -0.04) kept.push(a,b,c);
+  }
+  g.setIndex(kept);
+  return g;
+}
+
+function gardenSectors(scene: THREE.Scene, name: string, parts: THREE.BufferGeometry[]): THREE.Mesh[] {
+  // Two portal sides, not dozens of tiny meshes. Sort each by Z so a
+  // contiguous draw-range trim can skip the off-screen ends of each buffer.
+  const sides: THREE.BufferGeometry[][] = [[],[]];
+  for (const part of parts) {
+    part.computeBoundingBox();
+    const box = part.boundingBox;
+    const x = box ? box.min.x + box.max.x : 0;
+    sides[x < 0 ? 0 : 1].push(part);
+  }
+  const result: THREE.Mesh[] = [];
+  for (const parts of sides) {
+    if (!parts.length) continue;
+    parts.sort((a,b) => (a.boundingBox?.min.z ?? 0)+(a.boundingBox?.max.z ?? 0)
+      -(b.boundingBox?.min.z ?? 0)-(b.boundingBox?.max.z ?? 0));
+    const counts = parts.map(g => g.index?.count ?? g.getAttribute('position').count);
+    const mesh = batch(scene, result.length ? name+'_1' : name, parts);
+    trimScenery(mesh, counts, name==='roadside-shrubs' ? .14 : 0);
+    result.push(mesh);
+  }
+  return result;
+}
+
 /** Latar statis berlapis dan rumpun yang bergoyang bersama, tanpa collider. */
 export function buildMapHorizon(scene: THREE.Scene, zone: keyof typeof HORIZONS) {
   const { z, mouth, end, half } = HORIZONS[zone];
@@ -62,6 +99,7 @@ export function buildMapHorizon(scene: THREE.Scene, zone: keyof typeof HORIZONS)
   const lamps: THREE.BufferGeometry[] = [];
   const shade: THREE.BufferGeometry[] = [];
   const market = zone === 'market';
+  const garden = zone === 'garden';
   const depth = end - mouth;
   const height = zone === 'garden' ? 3.6 : 4.6;
   function block(x: number, y: number, dz: number, w: number, h: number, d: number, color: number, tilt = 0) {
@@ -90,7 +128,8 @@ export function buildMapHorizon(scene: THREE.Scene, zone: keyof typeof HORIZONS)
       }
       return;
     }
-    land.push(tint(new THREE.SphereGeometry(1, 12, 5).scale(w, h, d).translate(x, -0.7, cz), color));
+    const geo = tint(new THREE.SphereGeometry(1, 12, 5).scale(w, h, d).translate(x, -0.7, cz), color);
+    land.push(garden ? discardBuried(geo) : geo);
   }
 
   for (const side of [-1, 1]) {
@@ -179,20 +218,27 @@ export function buildMapHorizon(scene: THREE.Scene, zone: keyof typeof HORIZONS)
     for (const part of land) part.computeBoundingBox();
     land.sort((a,b) => a.boundingBox!.min.x + a.boundingBox!.max.x - b.boundingBox!.min.x - b.boundingBox!.max.x);
   }
-  const hills = batch(scene, 'village-hills', land);
-  if (market) trimScenery(hills, land.map(g => g.index!.count));
+  if (garden) gardenSectors(scene, 'village-hills', land);
+  else {
+    const hills = batch(scene, 'village-hills', land);
+    if (market) trimScenery(hills, land.map(g => g.index!.count));
+  }
   const lanterns = new THREE.Mesh(mergeGeometries(lamps), new THREE.MeshBasicMaterial({ color: 0xffdf93 }));
   for (const lamp of lamps) lamp.dispose();
   lanterns.name = 'village-portal-lights';
   lanterns.userData.noOcclusion = true;
   scene.add(lanterns);
-  const shrubs = batch(scene, 'roadside-shrubs', leaves);
-  shrubs.matrixAutoUpdate = false;
-  shrubs.onBeforeRender = () => {
-    shrubs.matrix.elements[4] = Math.sin(performance.now() * 0.0016) * 0.055;
-    shrubs.matrixWorldNeedsUpdate = true;
-  };
-  if (market) trimScenery(shrubs, leaves.map(g => g.index!.count), 0.14);
+  const shrubs = garden ? gardenSectors(scene, 'roadside-shrubs', leaves) : [batch(scene, 'roadside-shrubs', leaves)];
+  for (const mesh of shrubs) {
+    mesh.matrixAutoUpdate = false;
+    const before = mesh.onBeforeRender;
+    mesh.onBeforeRender = function(renderer,scene,camera,geometry,material,group) {
+      mesh.matrix.elements[4] = Math.sin(performance.now() * 0.0016) * 0.055;
+      mesh.matrixWorldNeedsUpdate = true;
+      before.call(this,renderer,scene,camera,geometry,material,group);
+    };
+    if (market) trimScenery(mesh, leaves.map(g => g.index!.count), 0.14);
+  }
   const shadow = new THREE.Mesh(mergeGeometries(shade), new THREE.MeshBasicMaterial({
     color: 0x101920, transparent: true, opacity: 0.31, depthWrite: false,
   }));

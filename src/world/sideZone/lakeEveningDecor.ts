@@ -72,11 +72,11 @@ export class LakeEveningDecor {
     if (!this.clear) this.points.visible = false;
   }
 
-  public update(dt: number, hour: number): void {
+  public update(dt: number, hour: number, ambientNear = true): void {
     const strength = lakeEveningStrength(hour);
     this.lanternMaterial.emissiveIntensity = 0.06 + strength * 1.24;
     const opacity = Math.max(0, (strength - 0.35) / 0.65) * 0.85;
-    this.points.visible = this.clear && opacity > 0.01;
+    this.points.visible = ambientNear && this.clear && opacity > 0.01;
     if (!this.points.visible) return;
     this.material.opacity = opacity;
     this.time += Number.isFinite(dt) && dt > 0 && dt < 0.2 ? dt : 0.016;

@@ -136,7 +136,7 @@ test('pohon danau memakai model kosan: pohon biasa CommonTree, cemara Pine_2, mu
   assert.doesNotMatch(marketScene, /buildGangAlleyBackTrees/);
 
   // Lahan Kiri memakai pembangun pohon musiman & meneruskan hari ke aturan musim.
-  assert.match(leftLot, /new LeftLotTrees\(\)/);
+  assert.match(leftLot, /new LeftLotTrees\(/);
   assert.match(leftLot, /public syncLighting\(timeOfDay: number, weather: string, day = 1\): void/);
   assert.match(leftLot, /this\.leftLotTrees\.applySeason\(safeDay, w, this\.weatherFxEnabled\)/);
 

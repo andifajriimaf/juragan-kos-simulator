@@ -6,6 +6,7 @@ import { PIER_EAST } from '../../game/sideZone/pierLayout.ts';
 // - Seluruh mesh/material/partikel di-preallocate di constructor (ZERO allocation di update()).
 
 import * as THREE from 'three';
+import { LakeAnimatedParts } from './lakeEffectBatches';
 import { makeCanvasTexture } from '../kosUtils';
 import {
   createCaughtFishMesh,
@@ -92,6 +93,7 @@ export class FishingActionAnimator {
   private readonly biteSignSprite: THREE.Sprite;
 
   private readonly splashDrops: THREE.Mesh[] = [];
+  private readonly splashBatch: LakeAnimatedParts;
   private readonly strikeFish = new THREE.Group();
   private readonly strikeFishTail: THREE.Object3D;
 
@@ -102,6 +104,7 @@ export class FishingActionAnimator {
   private readonly sparkleGroup = new THREE.Group();
   private readonly sparkleMat: THREE.MeshBasicMaterial;
   private readonly sparkles: THREE.Mesh[] = [];
+  private readonly sparkleBatch: LakeAnimatedParts;
 
   private readonly scratchTip = new THREE.Vector3();
 
@@ -265,10 +268,11 @@ export class FishingActionAnimator {
       opacity: 0.82,
       depthWrite: false,
     });
+    this.splashBatch = new LakeAnimatedParts(dropGeo,dropMat,SPLASH_DROP_COUNT);
+    this.group.add(this.splashBatch.mesh);
     for (let i = 0; i < SPLASH_DROP_COUNT; i++) {
       const drop = new THREE.Mesh(dropGeo, dropMat);
       drop.visible = false;
-      this.group.add(drop);
       this.splashDrops.push(drop);
     }
 
@@ -305,9 +309,10 @@ export class FishingActionAnimator {
     this.sparkleMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
     const sparkleGeo = new THREE.OctahedronGeometry(0.055, 0);
     this.sparkleGroup.visible = false;
+    this.sparkleBatch = new LakeAnimatedParts(sparkleGeo,this.sparkleMat,SPARKLE_COUNT);
+    this.sparkleGroup.add(this.sparkleBatch.mesh);
     for (let i = 0; i < SPARKLE_COUNT; i++) {
       const sp = new THREE.Mesh(sparkleGeo, this.sparkleMat);
-      this.sparkleGroup.add(sp);
       this.sparkles.push(sp);
     }
     this.group.add(this.sparkleGroup);
@@ -379,6 +384,8 @@ export class FishingActionAnimator {
       this.strikeFish.visible = false;
       this.splashTimer = 0;
       for (let i = 0; i < this.splashDrops.length; i++) this.splashDrops[i].visible = false;
+      this.splashBatch.hide();
+      this.sparkleBatch.hide();
       for (let i = 0; i < this.rippleRings.length; i++) {
         this.rippleRings[i].visible = false;
         this.rippleMats[i].opacity = 0;
@@ -663,6 +670,7 @@ export class FishingActionAnimator {
         const sc = 0.7 + 0.45 * Math.sin(t * 10 + i);
         this.sparkles[i].scale.set(sc, sc, sc);
       }
+      this.sparkleBatch.sync(this.sparkles);
     }
 
     if (this.splashTimer > 0) {
@@ -758,6 +766,8 @@ export class FishingActionAnimator {
     } else {
       for (let i = 0; i < this.splashDrops.length; i++) this.splashDrops[i].visible = false;
     }
+
+    this.splashBatch.sync(this.splashDrops);
 
     // 6. Tanda seru & siluet ikan bawah air.
     if (phase === 'bite') {

@@ -4,6 +4,9 @@
 // garis pantai asli, memakai geometri hemat draw call (InstancedMesh), & update() nol alokasi.
 
 import * as THREE from 'three';
+import type { GraphicsPresetId } from '../../game/core/graphicsPreset';
+import { LakeGeometryVariants } from './lakeRenderPerf';
+import { LakeRippleBatch } from './lakeEffectBatches';
 import { buildRowboat } from './lakeRowboat';
 import { westShoreX, southShoreZ, shoreDistance, lakePlantBaseY } from './lakeShoreLayout';
 
@@ -103,15 +106,14 @@ function createReedBladeGeometry(): THREE.BufferGeometry {
 
 export class LakeNatureDecor {
   public readonly group = new THREE.Group();
+  private readonly variants = new LakeGeometryVariants();
 
   private readonly waterY: number;
   private readonly lilyGroup = new THREE.Group();
   private readonly rainRippleGroup = new THREE.Group();
   private readonly calmRippleGroup = new THREE.Group();
-  private readonly rainRipples: THREE.Mesh[] = [];
-  private readonly rainRippleMats: THREE.MeshBasicMaterial[] = [];
-  private readonly calmRipples: THREE.Mesh[] = [];
-  private readonly calmRippleMats: THREE.MeshBasicMaterial[] = [];
+  private readonly rainRipples = new LakeRippleBatch(4,0.16,0.22,14,3);
+  private readonly calmRipples = new LakeRippleBatch(2,0.16,0.22,14,2);
   private readonly bladeMat: THREE.MeshStandardMaterial;
   private readonly cattailHeadMat: THREE.MeshStandardMaterial;
   private readonly boat: THREE.Group;
@@ -171,6 +173,7 @@ export class LakeNatureDecor {
       REED_CLUSTERS.length * CATTAILS_PER_CLUSTER
     );
     headInst.name = 'lake_cattail_heads';
+    this.variants.add(headInst, new THREE.CapsuleGeometry(0.036, 0.15, 2, 5));
     const scratch = new THREE.Object3D();
     let bladeIdx = 0;
     let stemIdx = 0;
@@ -351,9 +354,11 @@ export class LakeNatureDecor {
       lotusPads.length * petalsPerFlower
     );
     petalInst.name = 'lake_lotus_petals';
+    this.variants.add(petalInst, new THREE.SphereGeometry(0.052, 5, 3));
     const centerGeo = new THREE.SphereGeometry(0.024, 8, 6);
     const centerMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 });
     const centerInst = new THREE.InstancedMesh(centerGeo, centerMat, lotusPads.length);
+    this.variants.add(centerInst, new THREE.SphereGeometry(0.024, 5, 3));
     const pScratch = new THREE.Object3D();
     let petalIdx = 0;
     for (let f = 0; f < lotusPads.length; f++) {
@@ -417,38 +422,20 @@ export class LakeNatureDecor {
   }
 
   private buildRipples(): void {
-    const ringGeo = new THREE.RingGeometry(0.16, 0.22, 14);
-    const addRing = (
-      group: THREE.Group,
-      meshes: THREE.Mesh[],
-      mats: THREE.MeshBasicMaterial[],
-      renderOrder: number
-    ): void => {
-      const mat = new THREE.MeshBasicMaterial({
-        color: 0xe4f5ff,
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      });
-      const ring = new THREE.Mesh(ringGeo, mat);
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.set(0, this.waterY + 0.007, 0);
-      ring.renderOrder = renderOrder;
-      group.add(ring);
-      meshes.push(ring);
-      mats.push(mat);
-    };
     this.rainRippleGroup.name = 'lake_rain_ripples';
     this.calmRippleGroup.name = 'lake_calm_ripples';
-    for (let i = 0; i < 4; i++) {
-      addRing(this.rainRippleGroup, this.rainRipples, this.rainRippleMats, 3);
-    }
-    for (let i = 0; i < 2; i++) {
-      addRing(this.calmRippleGroup, this.calmRipples, this.calmRippleMats, 2);
-    }
+    this.rainRippleGroup.add(this.rainRipples.mesh);
+    this.calmRippleGroup.add(this.calmRipples.mesh);
     this.rainRippleGroup.visible = false;
     this.calmRippleGroup.visible = false;
+  }
+
+  public setGraphicsPreset(preset: GraphicsPresetId): void {
+    this.variants.setPreset(preset);
+  }
+
+  public disposeInactive(): void {
+    this.variants.disposeInactive();
   }
 
   /** Sesuaikan warna & visibilitas dedaunan/buih dengan cuaca (dipanggil saat cuaca berubah). */
@@ -494,17 +481,14 @@ export class LakeNatureDecor {
       return;
     }
     this.rainRippleGroup.visible = true;
-    for (let i = 0; i < this.rainRipples.length; i++) {
+    for (let i = 0; i < 4; i++) {
       const cycle = this.time * 0.6 + i * 0.31;
       const phase = cycle - Math.floor(cycle);
       const anchor = RAIN_RIPPLE_ANCHORS[(i + Math.floor(cycle)) % RAIN_RIPPLE_ANCHORS.length];
-      const ring = this.rainRipples[i];
-      const mat = this.rainRippleMats[i];
-      const s = 0.35 + phase * 1.4;
-      ring.position.set(anchor[0], this.waterY + 0.007, anchor[1]);
-      ring.scale.set(s, s, 1);
-      mat.opacity = Math.sin(phase * Math.PI) * 0.48 * day;
+      const scale = 0.35 + phase * 1.4;
+      this.rainRipples.setRing(i,anchor[0],this.waterY + 0.007,anchor[1],scale,Math.sin(phase*Math.PI)*0.48*day);
     }
+    this.rainRipples.finish();
   }
 
   private updateCalmRipples(active: boolean, day: number): void {
@@ -513,16 +497,13 @@ export class LakeNatureDecor {
       return;
     }
     this.calmRippleGroup.visible = true;
-    for (let i = 0; i < this.calmRipples.length; i++) {
+    for (let i = 0; i < 2; i++) {
       const cycle = this.time * 0.14 + i * 0.5;
       const phase = cycle - Math.floor(cycle);
       const anchor = CALM_RIPPLE_ANCHORS[(i + Math.floor(cycle)) % CALM_RIPPLE_ANCHORS.length];
-      const ring = this.calmRipples[i];
-      const mat = this.calmRippleMats[i];
-      const s = 0.45 + phase * 1.25;
-      ring.position.set(anchor[0], this.waterY + 0.007, anchor[1]);
-      ring.scale.set(s, s, 1);
-      mat.opacity = Math.sin(phase * Math.PI) * 0.3 * day;
+      const scale = 0.45 + phase * 1.25;
+      this.calmRipples.setRing(i,anchor[0],this.waterY + 0.007,anchor[1],scale,Math.sin(phase*Math.PI)*0.3*day);
     }
+    this.calmRipples.finish();
   }
 }

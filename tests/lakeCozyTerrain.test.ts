@@ -23,9 +23,9 @@ test('cozy lake leaves the ramp open and shoreline stays on its original side', 
   }
 });
 
-test('cozy lake is three static batches, no shadow casters, with bounded geometry', () => {
+test('cozy lake uses cullable static sectors, no shadow casters, with bounded geometry', () => {
   const lake=new LakeCozyTerrain();
-  assert.equal(lake.group.children.length,3);
+  assert.equal(lake.group.children.length,10);
   let triangles=0;
   for(const child of lake.group.children) {
     assert.ok(child instanceof THREE.Mesh);

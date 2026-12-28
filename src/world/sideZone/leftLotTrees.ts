@@ -7,6 +7,8 @@ import type { WeatherId } from '../../game/core/seasons';
 import { isGardenAreaCleared } from '../../game/sideZone/gardenField';
 import { resolveLeftLotTreeSeason, type LeftLotTreeSeasonLook } from '../../game/sideZone/leftLotTreeSeason';
 import { createGltfLoader } from '../gltfLoader';
+import type { GraphicsPresetId } from '../../game/core/graphicsPreset';
+import { LakeTreeBatches } from './lakeTreeBatches';
 import {
   commonTreeScaleVariation,
   loadKosTreeTemplates,
@@ -60,14 +62,22 @@ export class LeftLotTrees {
   private lastWeatherFx = true;
   private disposed = false;
   private gardenFieldLevel = 1;
+  private readonly outer: LakeTreeBatches;
+  private readonly nearShadowMeshes: {mesh: THREE.Mesh; x:number; z:number}[] = [];
+  private preset: GraphicsPresetId = 'standar';
 
   public setGardenFieldLevel(level: number): void {
     this.gardenFieldLevel = level;
-    for (const child of this.group.children) child.visible = !isGardenAreaCleared(child.position.x, child.position.z, level);
+    for (const child of this.group.children) {
+      if (child !== this.outer.group) child.visible = !isGardenAreaCleared(child.position.x, child.position.z, level);
+    }
+    this.outer.setFieldLevel(level);
   }
 
-  constructor() {
+  constructor(private readonly onGeometryChanged: () => void = () => {}) {
     this.group.name = 'left_lot_trees';
+    this.outer = new LakeTreeBatches(onGeometryChanged);
+    this.group.add(this.outer.group);
     for (const [tx, tz, scale] of COLLIDABLE_TREE_SPOTS) {
       const half = TREE_COLLIDER_HALF * scale;
       this.colliders.push({ minX: tx - half, maxX: tx + half, minZ: tz - half, maxZ: tz + half, floor: 1 });
@@ -78,6 +88,22 @@ export class LeftLotTrees {
   /** Zona dibuang: model yang selesai dimuat belakangan tidak lagi ditambahkan ke scene. */
   public dispose(): void {
     this.disposed = true;
+    this.outer.dispose();
+  }
+
+  public setGraphicsPreset(preset: GraphicsPresetId): void {
+    this.preset = preset;
+    this.outer.setPreset(preset);
+    for (const {mesh} of this.nearShadowMeshes) mesh.castShadow = preset !== 'hemat';
+  }
+
+  public update(x: number, z: number): void {
+    this.outer.update(x,z);
+    if (this.preset !== 'standar') return;
+    for (const entry of this.nearShadowMeshes) {
+      const threshold=entry.mesh.castShadow ? 20 : 18;
+      entry.mesh.castShadow=(entry.x-x)**2+(entry.z-z)**2 < threshold**2;
+    }
   }
 
   /** Terapkan warna daun musim, cemara hijau abadi, & tutup salju (nol alokasi saat tidak berubah). */
@@ -88,6 +114,7 @@ export class LeftLotTrees {
     this.lastWeatherFx = weatherFxEnabled;
     const look = resolveLeftLotTreeSeason(day, weather);
     this.applyLook(look, look.showSnowCaps && weatherFxEnabled);
+    this.onGeometryChanged();
   }
 
   private loadTreeModels(): void {
@@ -104,6 +131,7 @@ export class LeftLotTrees {
 
   private plantTrees(templates: KosTreeTemplates): void {
     const commonCount = templates.common.length;
+    const outerTrees: PlacedKosTree[] = [];
     for (let i = 0; i < REGULAR_TREE_SPOTS.length && commonCount > 0; i++) {
       const [tx, tz, scale] = REGULAR_TREE_SPOTS[i];
       const placed = placeKosTree(templates.common[i % commonCount], {
@@ -114,6 +142,9 @@ export class LeftLotTrees {
         contactShadow: true,
       });
       this.group.add(placed.group);
+      const outer = tx < -12.8 || tz > 19.2;
+      const cozy = placed.leafMats.some(m => m.name.startsWith('cozy_leaf_'));
+      if (outer && cozy) outerTrees.push(placed);
       this.collectPlacedTree(placed, this.leafMats);
     }
     if (templates.pine) {
@@ -129,11 +160,17 @@ export class LeftLotTrees {
         this.collectPlacedTree(placed, this.pineNeedleMats);
       }
     }
+    this.outer.addOuterTrees(outerTrees);
+    this.leafMats.push(...this.outer.leafMats);
+    this.snowCaps.push(...this.outer.snowCaps);
+    this.setGraphicsPreset(this.preset);
     this.setGardenFieldLevel(this.gardenFieldLevel);
     this.refreshSeason();
+    this.onGeometryChanged();
   }
 
   private collectPlacedTree(placed: PlacedKosTree, targetLeafMats: THREE.MeshStandardMaterial[]): void {
+    placed.group.traverse(obj => { if (obj instanceof THREE.Mesh && obj.castShadow) this.nearShadowMeshes.push({mesh:obj,x:placed.group.position.x,z:placed.group.position.z}); });
     for (let i = 0; i < placed.leafMats.length; i++) targetLeafMats.push(placed.leafMats[i]);
     for (let i = 0; i < placed.snowCaps.length; i++) this.snowCaps.push(placed.snowCaps[i]);
   }
