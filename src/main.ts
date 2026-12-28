@@ -6985,7 +6985,8 @@ class JuraganKosGame {
     this.tickNotifications(now);
     let actorsMoving = true;
     if (this.renderer.shadowMap.enabled) {
-      if (this.world.consumeShadowDirty()) {
+      // Kos geometry changes do not invalidate the lake's independent sun map.
+      if (this.activeZone !== 'left_lot' && this.world.consumeShadowDirty()) {
         this.renderer.shadowMap.needsUpdate = true;
       } else {
         // Aktor bergerak → segarkan shadow map berkala supaya bayangan tidak tertinggal.
@@ -7956,7 +7957,9 @@ class JuraganKosGame {
     if (target === 'left_lot' && !this.leftLotZone) {
       const { LeftLotZone } = await import('./world/sideZone/leftLotScene');
       if (this.disposed || this.leftLotZone) return;
-      this.leftLotZone = new LeftLotZone();
+      const zone = await LeftLotZone.build(() => this.disposed || !!this.leftLotZone);
+      if (!zone) return;
+      this.leftLotZone = zone;
       this.leftLotPortalMarker = createPortalFloorMarker(11.85, 0.05, 7.8, Math.PI / 2, 0xfbbf24);
       this.leftLotZone.scene.add(this.leftLotPortalMarker.group);
       this.leftLotWestPortalMarker = createPortalFloorMarker(-12.15, 0.05, 9.35, -Math.PI / 2, 0x38bdf8);
@@ -8327,6 +8330,14 @@ class JuraganKosGame {
       if (this.disposed) return;
       if (this.contextLost) throw new Error('WebGL context unavailable');
       this.renderScene();
+      if (target === 'left_lot' && this.isAndroidDevice && this.graphicsPreset === 'standar') {
+        try {
+          this.leftLotZone?.warmEntry(this.renderer, this.camera);
+        } catch (error) {
+          if (this.contextLost) throw error;
+          console.warn('[lake] optional warmup skipped', error);
+        }
+      }
       this.zoneFade.mapStage('Siap!', 100);
       if (assets.errors.length) this.toast('Sebagian dekorasi belum termuat. Peta tetap bisa dimainkan.', 'warn');
 

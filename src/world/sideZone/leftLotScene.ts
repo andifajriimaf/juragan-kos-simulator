@@ -1,3 +1,4 @@
+import { prepareLakeMaps, warmLakeDraws, type LakeMaps } from './lakeWarmup';
 import { getSeasonGrassTint } from '../../game/core/seasons.ts';
 import { sealStaticColliderPrefix } from '../staticColliderIndex.ts';
 import { updateParticleBuffer } from '../particleBufferUpdate.ts';
@@ -140,7 +141,17 @@ export class LeftLotZone {
   private lastLightingBucket = -1;
   private rainWetness = 0;
 
-  constructor() {
+  static async build(cancelled: () => boolean): Promise<LeftLotZone | undefined> {
+    return prepareLakeMaps(maps => new LeftLotZone(maps), cancelled);
+  }
+
+  private warmed = false;
+  public warmEntry(renderer: THREE.WebGLRenderer, camera: THREE.Camera): void {
+    if (this.warmed) return;
+    this.warmed = warmLakeDraws(renderer, this.scene, camera, this.rainPoints);
+  }
+
+  constructor(maps?: LakeMaps) {
     this.scene.background = this.skyColor;
     this.scene.userData.lakeOcclusionRevision = 0;
     this.fog = new THREE.Fog(this.fogColor.getHex(), 32, 78);
@@ -208,7 +219,7 @@ export class LeftLotZone {
     this.colliders.push(...this.gardenPlots.colliders);
     this.interactables.push(...this.gardenPlots.interactables);
 
-    this.fishingPond = new FishingPondBuilder();
+    this.fishingPond = new FishingPondBuilder(maps);
     this.scene.add(this.fishingPond.group);
     this.colliders.push(...this.fishingPond.colliders);
     this.interactables.push(...this.fishingPond.interactables);
