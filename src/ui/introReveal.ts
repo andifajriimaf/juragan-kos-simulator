@@ -113,20 +113,20 @@ function ensureBabyZeMedia(container: HTMLElement): () => void {
 }
 
 // Mulai sedini mungkin. Frame 3D pertama bisa tiba sebelum atau sesudah film siap.
-export function startOpening(): void {
+export function startOpening(loadGame: () => void): void {
   const overlay = document.getElementById('intro-overlay');
-  if (!overlay || !overlay.classList.contains('show') || overlay.dataset.played === '1') return;
+  if (!overlay || !overlay.classList.contains('show') || overlay.dataset.played === '1') return loadGame();
   overlay.dataset.played = '1';
   if (isReducedMotionActive()) {
     overlay.style.display = 'none';
     overlay.classList.remove('show');
-    return;
+    return loadGame();
   }
-  playOpeningFilm(overlay, () => playFallbackIntro(overlay));
+  playOpeningFilm(overlay, loadGame, () => playFallbackIntro(overlay, loadGame));
 }
 
 // Jalur ringan untuk perangkat yang tidak dapat memutar film H.264.
-function playFallbackIntro(overlay: HTMLElement): void {
+function playFallbackIntro(overlay: HTMLElement, loadGame: () => void): void {
   const studioStage = document.getElementById('intro-stage-studio');
   const gameStage = document.getElementById('intro-stage-game');
   const mediaContainer = document.getElementById('intro-babyze-media');
@@ -162,6 +162,12 @@ function playFallbackIntro(overlay: HTMLElement): void {
     }, FADE_OUT_MS);
   };
 
+  const finish = (): void => {
+    loadGame();
+    if (overlay.dataset.gameReady === '1') dismiss();
+    else overlay.addEventListener('game-ready', dismiss, { once: true });
+  };
+
   if (studioStage && gameStage) {
 
     timers.push(
@@ -174,12 +180,12 @@ function playFallbackIntro(overlay: HTMLElement): void {
             if (dismissed) return;
             cleanupMedia();
             gameStage.classList.add('active');
-            timers.push(window.setTimeout(dismiss, GAME_LOGO_DURATION_MS));
+            timers.push(window.setTimeout(finish, GAME_LOGO_DURATION_MS));
           }, STAGE_CROSSFADE_MS)
         );
       }, STUDIO_DURATION_MS)
     );
   } else {
-    timers.push(window.setTimeout(dismiss, GAME_LOGO_DURATION_MS));
+    timers.push(window.setTimeout(finish, GAME_LOGO_DURATION_MS));
   }
 }

@@ -731,6 +731,7 @@ class JuraganKosGame {
 
   constructor() {
     this.initRenderer();
+    if (this.isMobileDevice) this.titleBootFramesLeft = 1;
     // Environment badge: label the build by git branch (dev/test/main) + version/sha.
     const envBadge = document.getElementById('env-badge');
     if (envBadge) {
@@ -1013,7 +1014,8 @@ class JuraganKosGame {
     // Procedural HDRI Sky Environment Map via PMREMGenerator (deferred after first frame so boot loader stays smooth).
     // Di graphicsLite/Android tetap dibangun 1× (di-cache, tanpa refresh per-frame di maybeRefreshEnvironmentMap)
     // supaya material logam tetap mendapat refleksi langit & tidak pernah tampil hitam pekat.
-    window.setTimeout(() => this.rebuildEnvironmentMap(), 150);
+    // Saat pemain langsung masuk, enterGame sudah menjadwalkan refleksi gameplay.
+    if (!this.isMobileDevice) window.setTimeout(() => this.rebuildEnvironmentMap(), 150);
   }
 
   // ── Environment map dinamis (PMREM prosedural ringan) ─────────────────────
@@ -7032,9 +7034,12 @@ class JuraganKosGame {
     const aaStill = !camMoved && !actorsMoving && !this.aaResetPending;
     this.aaResetPending = false;
     this.postProcess?.setStill(aaStill);
-    this.maybeRefreshEnvironmentMap(dt);
-    this.renderScene();
-    this.renderFps.record(frameSeconds);
+    // Menu HTML menutup kanvas. Tetap panaskan shader tanpa menggambar dunia tersembunyi.
+    if (!onTitleScreen || !this.isMobileDevice) {
+      this.maybeRefreshEnvironmentMap(dt);
+      this.renderScene();
+      this.renderFps.record(frameSeconds);
+    }
     if (active && this.isMobileDevice && this.stabilityMonitor.shouldSample(now)) {
       const info = this.renderer.info;
       const issue = this.stabilityMonitor.sample(this.activeZone, {
@@ -8307,19 +8312,20 @@ class JuraganKosGame {
   }
 }
 
-requestAnimationFrame(() => {
-  requestAnimationFrame(() => {
-    // `?seed=123` membuat urutan acak bisa diulang untuk reproduksi bug; tanpa seed tidak berubah apa pun.
-    installSeededRandomFromQuery(window.location.search);
-    if (isCapacitorNativePlatform()) {
-      void hydrateDefaultSaveStorage()
-        .catch(() => {})
-        .finally(() => {
-          runGameBoot(() => { new JuraganKosGame(); }, showGameBootFailure);
-        });
-    } else {
-      runGameBoot(() => { new JuraganKosGame(); }, showGameBootFailure);
-    }
-  });
-});
+export function startGame(): void {
+  requestAnimationFrame(() => requestAnimationFrame(launchGame));
+}
 
+function launchGame(): void {
+  // `?seed=123` membuat urutan acak bisa diulang untuk reproduksi bug; tanpa seed tidak berubah apa pun.
+  installSeededRandomFromQuery(window.location.search);
+  if (isCapacitorNativePlatform()) {
+    void hydrateDefaultSaveStorage()
+      .catch(() => {})
+      .finally(() => {
+        runGameBoot(() => { new JuraganKosGame(); }, showGameBootFailure);
+      });
+  } else {
+    runGameBoot(() => { new JuraganKosGame(); }, showGameBootFailure);
+  }
+}

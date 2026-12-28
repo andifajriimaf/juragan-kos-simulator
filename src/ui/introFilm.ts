@@ -38,7 +38,7 @@ function animateTitle(overlay: HTMLElement): void {
   ], { delay: 340, duration: 550, fill: 'backwards', easing: 'ease-out' });
 }
 
-export function playOpeningFilm(overlay: HTMLElement, fallback: () => void): void {
+export function playOpeningFilm(overlay: HTMLElement, loadGame: () => void, fallback: () => void): void {
   const video = document.createElement('video');
   if (!video.canPlayType('video/mp4; codecs="avc1.4D401F,mp4a.40.2"')) {
     fallback();
@@ -92,7 +92,7 @@ export function playOpeningFilm(overlay: HTMLElement, fallback: () => void): voi
   }
   function fail(): void {
     if (signal.aborted) return;
-    if (started) dismiss();
+    if (started) { loadGame(); dismiss(); }
     release();
     if (!started && overlay.isConnected) fallback();
   }
@@ -101,7 +101,10 @@ export function playOpeningFilm(overlay: HTMLElement, fallback: () => void): voi
     timer = window.setTimeout(fail, ms);
   }
   function progress(): void {
-    if (video.currentTime >= HANDOFF_SECONDS && overlay.dataset.gameReady === '1') dismiss();
+    if (video.currentTime >= HANDOFF_SECONDS) {
+      loadGame();
+      if (overlay.dataset.gameReady === '1') dismiss();
+    }
     if (!video.paused) watch(STALL_LIMIT_MS);
   }
   async function resume(): Promise<void> {
@@ -126,7 +129,13 @@ export function playOpeningFilm(overlay: HTMLElement, fallback: () => void): voi
   video.addEventListener('playing', () => { started = true; progress(); }, { signal });
   video.addEventListener('timeupdate', progress, { signal });
   overlay.addEventListener('game-ready', progress, { signal });
-  video.addEventListener('ended', () => { dismiss(); release(); }, { signal });
+  video.addEventListener('ended', () => {
+    window.clearTimeout(timer);
+    loadGame();
+    const finish = (): void => { dismiss(); release(); };
+    if (overlay.dataset.gameReady === '1') finish();
+    else overlay.addEventListener('game-ready', finish, { once: true, signal });
+  }, { signal });
   video.addEventListener('error', fail, { signal });
   overlay.addEventListener('boot-failed', release, { signal });
   document.addEventListener('visibilitychange', () => {

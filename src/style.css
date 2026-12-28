@@ -863,7 +863,8 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
-  background: linear-gradient(180deg, #1a1836 0%, #6b3372 46%, #ff9d5c 72%, #2a1839 100%);
+  container-type: size;
+  background: linear-gradient(#3597e2, #88cbff 30%, #c5eaff 60%);
 }
 
 .title-bg-img {
@@ -872,16 +873,30 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 50%;
+  object-position: 50% 82%;
   user-select: none;
   -webkit-user-drag: none;
 }
-/* Jaga kedua pemilik tetap terlihat pada layar tablet dan HP ultralebar. */
-@media (orientation: landscape) and (max-aspect-ratio: 19/10), (min-aspect-ratio: 22/10) {
-  .title-backdrop { background: #f1c58c url("/title-courtyard.webp") center / cover; }
+/* Gunakan ukuran panggung setelah rotasi, termasuk landscape virtual. */
+@container (1 < aspect-ratio < 1.88) {
   .title-bg-img {
-    object-fit: contain;
-    backdrop-filter: blur(14px);
+    inset: auto 0 0;
+    height: 53.2cqw;
+    mask-image: linear-gradient(transparent, black 10%);
+  }
+}
+@container (aspect-ratio > 2.43) {
+  .title-backdrop::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: url("/title-courtyard.webp") center 82% / 100% 116% no-repeat;
+  }
+  .title-bg-img {
+    width: 243cqh;
+    left: 50%;
+    transform: translateX(-50%);
+    mask-image: linear-gradient(90deg, transparent, black 7%, black 93%, transparent);
   }
 }
 
