@@ -1,16 +1,17 @@
 import * as THREE from 'three';
+import { createPetAnimation } from './petAnimation.ts';
 import { makeBadgeSprite } from './kosUtils.ts';
 import { createGltfLoader } from './gltfLoader.ts';
 import { removeAndDispose } from './disposeObject.ts';
 
 /**
  * Articulated low-poly pets built from sculpted organic GLBs (`public/models/pets/*.glb`)
- * with an instant procedural fallback while loading. All four legs and tail animate
- * smoothly during walking and resting via `userData.petParts = { legs, tail, head, headBaseY }`.
+ * with procedural motion while loading or when clips are unavailable.
  * Legs order: [frontLeft, frontRight, backLeft, backRight]; models face +Z.
  */
 
 export interface PetParts {
+  animation?: ReturnType<typeof createPetAnimation>;
   legs: THREE.Object3D[];
   tail: THREE.Object3D | null;
   head: THREE.Object3D | null;
@@ -21,6 +22,19 @@ const isMobileGpu = (): boolean =>
   typeof window !== 'undefined' &&
   (Boolean(window.matchMedia?.('(pointer: coarse)').matches) ||
     /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent));
+
+// Each pet owns its skin. The shared avatar cleanup skips skinned meshes.
+function disposePetSkin(model: THREE.Group): void {
+  model.traverse(mesh => {
+    if (!(mesh instanceof THREE.SkinnedMesh)) return;
+    mesh.skeleton.dispose();
+    mesh.geometry.dispose();
+    for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      if (material instanceof THREE.MeshStandardMaterial) material.map?.dispose();
+      material.dispose();
+    }
+  });
+}
 
 function mountPetGlb(
   root: THREE.Group,
@@ -35,7 +49,7 @@ function mountPetGlb(
     .loadAsync(url)
     .then((gltf) => {
       // Guard: skip if pet was already removed/disposed before load finished
-      if (!root.parent) return;
+      if (!root.parent) return disposePetSkin(gltf.scene);
       const model = gltf.scene;
       model.scale.setScalar(targetScale);
       const cast = !isMobileGpu();
@@ -59,10 +73,18 @@ function mountPetGlb(
       }
       const glbTail = model.getObjectByName('tail') ?? null;
 
+      const animation = createPetAnimation(model, gltf.animations);
+      const release = () => {
+        root.removeEventListener('removed', release);
+        animation?.dispose();
+        disposePetSkin(model);
+      };
+      root.addEventListener('removed', release);
       removeAndDispose(root, fallbackGroup);
       root.add(model);
 
       const parts: PetParts = {
+        animation,
         legs: glbLegs,
         tail: glbTail,
         head: null,
@@ -214,7 +236,7 @@ export function buildPetDogMesh(petName = 'Pug'): THREE.Group {
     head,
     headBaseY: head.position.y,
   });
-  mountPetGlb(g, fallback, './models/pets/pug_dog.glb', 1.05);
+  mountPetGlb(g, fallback, './models/pets/pug_dog.glb?v=cozy10', 1.05);
   return g;
 }
 
@@ -319,7 +341,7 @@ export function buildPetCatMesh(petName = 'Kucing'): {
     head,
     headBaseY: head.position.y,
   });
-  mountPetGlb(g, fallback, './models/pets/cat_oyen.glb', 0.96, legs);
+  mountPetGlb(g, fallback, './models/pets/cat_oyen.glb?v=cozy10', 0.96, legs);
 
   return { group: g, legs, tail };
 }
