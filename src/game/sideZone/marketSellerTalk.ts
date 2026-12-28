@@ -14,43 +14,43 @@ interface MarketSellerTalkSpec {
 const MARKET_SELLER_TALK: Readonly<Record<MarketShopId, MarketSellerTalkSpec>> = {
   seed: {
     greeting:
-      'Mampir Juragan! Bibit sayur musiman & Pupuk Subur Kios Bibit & Tani RT 04 lagi lengkap — mau tanam apa di kebun hari ini?',
+      'Mau tanam apa hari ini, Juragan? Sini, pilih bibit musim ini. Pupuknya juga ada.',
     buyLabel: '🌱 Beli Bibit & Pupuk',
     buySublabel: 'Buka dagangan Kios Bibit & Tani',
   },
   fishing: {
     greeting:
-      'Halo Juragan! Joran Pemula, Joran Pro, umpan, sampai upgrade Tas ada semua di Toko Pancing & Tas RT 04.',
+      'Mau ke danau, Juragan? Coba pegang dulu jorannya. Umpan dan tas juga ada, lho.',
     buyLabel: '🎣 Beli Joran, Umpan & Tas',
     buySublabel: 'Buka dagangan Toko Pancing & Tas',
   },
   furniture: {
     greeting:
-      'Silakan mampir, Juragan! Kasur, meja, lemari, sampai springbed mewah Toko Furnitur & Mebel semua 0% ongkir.',
+      'Cari kasur buat anak kos, Juragan? Lihat-lihat dulu, ya. Nanti kami antar gratis.',
     buyLabel: '🛋️ Beli Furnitur & Mebel',
     buySublabel: 'Buka dagangan Toko Furnitur & Mebel',
   },
   electronics: {
     greeting:
-      'Butuh kipas, AC, WiFi Pro, sampai lift, Juragan? Semua elektronik & fasilitas pintar ada di Toko Elektronik RT 04!',
+      'Kamarnya gerah, Juragan? Ada kipas dan AC. Kalau mau pasang WiFi Pro atau lift juga bisa.',
     buyLabel: '❄️ Beli Elektronik & Fasilitas',
     buySublabel: 'Buka dagangan Toko Elektronik',
   },
   sanitation: {
     greeting:
-      'Kloset, shower, atau wastafel buat kamar mandi kos? Toko Sanitasi RT 04 siap antar 0% ongkir ke gudang, Juragan!',
+      'Lagi beresin kamar mandi kos, ya? Pilih saja kloset, shower, atau wastafelnya. Ongkir ke gudang gratis, kok.',
     buyLabel: '🚿 Beli Perlengkapan Kamar Mandi',
     buySublabel: 'Buka dagangan Toko Sanitasi',
   },
   decor_material: {
     greeting:
-      'Mau cat fasad, tema kos, tanaman hias, atau renovasi? Toko Cat, Dekor & Material RT 04 lengkap semua, Juragan!',
+      'Mau ganti suasana kos, Juragan? Coba pilih warna cat dulu, nanti kita cocokkan sama tanaman hiasnya.',
     buyLabel: '🎨 Beli Cat, Dekor & Material',
     buySublabel: 'Buka dagangan Toko Cat & Material',
   },
   pet: {
     greeting:
-      'Cari teman bulu buat halaman kos? Pet Shop RT 04 ada Kucing Kampung & Anjing Kampung yang siap diadopsi, Juragan!',
+      'Mau kenalan sama kucing dan anjing kampung di sini, Juragan? Siapa tahu ada yang cocok buat diadopsi.',
     buyLabel: '🐾 Adopsi Peliharaan',
     buySublabel: 'Buka Pet Shop RT 04',
   },

@@ -4251,6 +4251,7 @@ class JuraganKosGame {
       clampRating: (delta, source) => this.clampRating(delta, source),
       adjustTenantSatisfaction: (t, delta) => this.adjustTenantSatisfaction(t, delta),
       openBuDewiWarungModal: () => this.openBuDewiWarungModal(),
+      openRpgDialogue: (cfg) => this.openRpgDialogue(cfg),
       openBuDewiStoryEpisode: (ep) => this.openBuDewiStoryEpisode(ep),
       openBuDewiGiftDialogue: () => this.openNpcGiftDialogue('bu_dewi'),
       playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
