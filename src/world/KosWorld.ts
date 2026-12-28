@@ -579,6 +579,7 @@ export class KosWorld {
     { x: 4.6, y: 0.0, z: southZ(20.95) }, // ke belakang tenda warung
     { x: 4.6, y: 0.0, z: southZ(19.85) }, // posisi jaga di balik meja pecel
   ] as const;
+  private releaseTreeBatches?: () => void;
   private treeModelMounts: { group: THREE.Group; scale: number }[] = [];
   private readonly seasonalFoliage = new SeasonalFoliageSystem();
   private kosanPlantScatter!: SeasonalPlantScatter;
@@ -3408,7 +3409,7 @@ export class KosWorld {
 
   private loadRealisticProps() {
     const self = this;
-    loadRealisticPropsWorld({
+    this.releaseTreeBatches = loadRealisticPropsWorld({
       scene: this.scene,
       isMobileGpu: this.isMobileGpu,
       treeModelMounts: this.treeModelMounts,
@@ -5221,6 +5222,7 @@ export class KosWorld {
     this.renovationSpotFx.dispose(this.scene);
     this.roomFrontKit.rows.clear();
     this.roomAmbient.rows.clear();
+    this.releaseTreeBatches?.();
     disposeObject3D(this.scene);
     this.kosanPlantScatter.dispose();
     this.kosanPlantScatterMounts.length = 0;

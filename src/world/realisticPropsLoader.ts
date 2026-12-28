@@ -1,3 +1,4 @@
+import { KosTreeBatches } from './kosTreeBatches.ts';
 import { ROAD_CENTER_Z } from '../game/core/streetLayout.ts';
 import * as THREE from 'three';
 import { cacheVegetationTransforms } from './vegetationTransforms';
@@ -56,7 +57,8 @@ async function runStaggeredPropQueue(
 }
 
 /** Memuat aset GLB realistis secara berurutan (1 per jeda frame) agar awal game tidak freeze. */
-export function loadRealisticPropsWorld(host: RealisticPropsHost): void {
+export function loadRealisticPropsWorld(host: RealisticPropsHost): () => void {
+  const trees = new KosTreeBatches(host.scene);
   const loader = createGltfLoader();
 
   // Geometri salju dibuat sinkron (tanpa network) agar referensi snowGeo/snowCoverGroup selalu siap.
@@ -66,11 +68,11 @@ export function loadRealisticPropsWorld(host: RealisticPropsHost): void {
   host.scene.add(host.snowCoverGroup);
 
   // Muat langsung agar layar judul tidak menggambar puluhan mesh sementara per pohon.
-  void loadOakTreeProp(host, loader).catch((err) => console.warn('Pohon kos gagal dimuat', err));
+  void loadOakTreeProp(host, loader, trees).catch((err) => console.warn('Pohon kos gagal dimuat', err));
   const secondaryDelay = host.isMobileGpu ? 320 : 120;
   const tasks: { run: () => Promise<void>; delayMs?: number }[] = [
     // Prioritas 3: prop pinggiran/opsional & musiman dimuat paling akhir
-    { run: () => loadSnowPineProp(host, loader), delayMs: secondaryDelay },
+    { run: () => loadSnowPineProp(host, loader, trees), delayMs: secondaryDelay },
     { run: () => loadBonsaiProp(host, loader), delayMs: secondaryDelay },
     { run: () => loadMapleProp(host, loader), delayMs: secondaryDelay },
   ];
@@ -80,9 +82,10 @@ export function loadRealisticPropsWorld(host: RealisticPropsHost): void {
   const ric = (globalThis as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
   if (typeof ric === 'function') ric(start, { timeout: host.isMobileGpu ? 2800 : 1500 });
   else setTimeout(start, host.isMobileGpu ? 1800 : 900);
+  return trees.dispose;
 }
 
-async function loadOakTreeProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): Promise<void> {
+async function loadOakTreeProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>, trees: KosTreeBatches): Promise<void> {
   // Hanya mount permanen. Tanaman musiman dapat masuk saat model masih diunduh.
   const mounts = host.treeModelMounts.slice();
   const templates = await loadKosTreeTemplates(loader);
@@ -93,6 +96,7 @@ async function loadOakTreeProp(host: RealisticPropsHost, loader: ReturnType<type
   }
   if (variantTemplates.size === 0) return;
 
+  const loaded: THREE.Group[] = [];
   mounts.forEach((mount, mountIdx) => {
     const url = COMMON_TREE_MODEL_URLS[mountIdx % COMMON_TREE_MODEL_URLS.length];
     const normalizedTpl = variantTemplates.get(url);
@@ -113,7 +117,9 @@ async function loadOakTreeProp(host: RealisticPropsHost, loader: ReturnType<type
     mount.group.add(clone);
     // Pangkal pohon GLB juga diberi bayangan kontak lembut (group.clear di atas menghapus decal awal).
     addPropContactShadow(mount.group, 0, 0, 0.95 * mount.scale);
+    loaded.push(mount.group);
   });
+  trees.add(loaded);
 }
 
 async function loadBonsaiProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): Promise<void> {
@@ -173,7 +179,7 @@ function buildSnowfall(host: RealisticPropsHost): void {
   }
 }
 
-async function loadSnowPineProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>): Promise<void> {
+async function loadSnowPineProp(host: RealisticPropsHost, loader: ReturnType<typeof createGltfLoader>, trees: KosTreeBatches): Promise<void> {
   const templates = await loadKosTreeTemplates(loader);
   let tpl: THREE.Group;
   if (templates.pine) {
@@ -192,6 +198,7 @@ async function loadSnowPineProp(host: RealisticPropsHost, loader: ReturnType<typ
     [-19.4, 20.8, 0.78],
     [23.5, 20.8, 0.82],
   ];
+  const loaded: THREE.Group[] = [];
   for (const [px, pz, sc] of pineSpots) {
     const mount = new THREE.Group();
     mount.position.set(px, 0, pz);
@@ -214,5 +221,7 @@ async function loadSnowPineProp(host: RealisticPropsHost, loader: ReturnType<typ
     cacheVegetationTransforms(mount, true);
     host.scene.add(mount);
     host.treeModelMounts.push({ group: mount, scale: sc });
+    loaded.push(mount);
   }
+  trees.add(loaded);
 }
