@@ -7,6 +7,7 @@
 // kerja maupun alokasi per frame saat jam masih sama.
 
 import * as THREE from 'three';
+import type { WeatherId } from '../game/core/seasons.ts';
 import { formatClock } from '../data/data.ts';
 import {
   buildWeatherForecast,
@@ -38,6 +39,8 @@ export interface TerraceWeatherBoardRefs {
   lastDay: number;
   /** Jam in-game terakhir (0..23) yang sudah digambar (-1 = belum pernah). */
   lastHour: number;
+  lastWeather?: WeatherId;
+  lastExtremeRain?: boolean;
 }
 
 function drawWeatherBoard(
@@ -45,9 +48,11 @@ function drawWeatherBoard(
   w: number,
   h: number,
   day: number,
-  hour: number
+  hour: number,
+  currentWeather?: WeatherId,
+  extremeRain = false
 ): void {
-  const forecast = buildWeatherForecast(day, hour, WEATHER_BOARD_HOURS);
+  const forecast = buildWeatherForecast(day, hour, WEATHER_BOARD_HOURS, currentWeather, extremeRain);
 
   ctx.clearRect(0, 0, w, h);
   // Kertas papan biru langit lembut + bingkai tipis.
@@ -165,17 +170,21 @@ export function buildTerraceWeatherBoard(parent: THREE.Object3D): TerraceWeather
 export function updateTerraceWeatherBoard(
   refs: TerraceWeatherBoardRefs | null,
   day: number,
-  hour: number
+  hour: number,
+  currentWeather?: WeatherId,
+  extremeRain = false
 ): void {
   if (!refs) return;
   const safeDay = Math.max(1, Math.floor(Number.isFinite(day) ? day : 1));
   const safeHour = Math.floor((((Number.isFinite(hour) ? hour : 0) % 24) + 24) % 24);
-  if (safeDay === refs.lastDay && safeHour === refs.lastHour) return;
+  if (safeDay === refs.lastDay && safeHour === refs.lastHour && currentWeather === refs.lastWeather && extremeRain === refs.lastExtremeRain) return;
   refs.lastDay = safeDay;
   refs.lastHour = safeHour;
+  refs.lastWeather = currentWeather;
+  refs.lastExtremeRain = extremeRain;
   if (!refs.canvas || !refs.texture) return;
   const ctx = refs.canvas.getContext('2d');
   if (!ctx) return;
-  drawWeatherBoard(ctx, refs.canvas.width, refs.canvas.height, safeDay, safeHour);
+  drawWeatherBoard(ctx, refs.canvas.width, refs.canvas.height, safeDay, safeHour, currentWeather, extremeRain);
   refs.texture.needsUpdate = true;
 }

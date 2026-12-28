@@ -139,7 +139,7 @@ test('papan cuaca memakai satu tekstur kanvas & tersambung ke KosWorld dekat jam
     1,
     'satu tekstur kanvas untuk seluruh isi papan'
   );
-  assert.ok(boardSrc.includes('buildWeatherForecast(day, hour, WEATHER_BOARD_HOURS)'));
+  assert.ok(boardSrc.includes('buildWeatherForecast(day, hour, WEATHER_BOARD_HOURS, currentWeather, extremeRain)'));
   assert.ok(boardSrc.includes('WEATHER_SUNRISE_HOUR') && boardSrc.includes('WEATHER_SUNSET_HOUR'));
 
   const updateStart = boardSrc.indexOf('export function updateTerraceWeatherBoard');
@@ -150,6 +150,6 @@ test('papan cuaca memakai satu tekstur kanvas & tersambung ke KosWorld dekat jam
   assert.ok(!updateBody.includes('buildWeatherForecast('), 'perkiraan hanya dihitung saat jam/hari berubah');
 
   assert.ok(worldSrc.includes('buildTerraceWeatherBoard(this.scene)'));
-  assert.ok(worldSrc.includes('updateTerraceWeatherBoard(this.terraceWeatherBoard, day, hour)'));
-  assert.ok(worldSrc.includes('this.updateTerraceWeatherBoard(state.day, state.timeOfDay)'));
+  assert.ok(worldSrc.includes('updateTerraceWeatherBoard(this.terraceWeatherBoard, day, hour, weather, extremeRain)'));
+  assert.ok(worldSrc.includes('this.updateTerraceWeatherBoard(state.day, state.timeOfDay, state.weather,'));
 });

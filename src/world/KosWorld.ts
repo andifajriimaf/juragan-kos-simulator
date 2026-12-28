@@ -59,6 +59,7 @@ import {
 } from './handPropMeshes';
 import { CloudSystem } from './clouds';
 import { RainParticles } from './rainParticles';
+import { DrySeasonLitter } from './drySeasonLitter';
 import { RainWetness } from './rainWetness';
 import { appendKolamSafeWaypoints, buildExitRoomWaypointsInRoom, isUnderRoofInBounds, type RoofBoundsContext } from './roomNavigation';
 import { FeedbackSystem } from './feedback';
@@ -667,6 +668,7 @@ export class KosWorld {
   private talkingTenantRoomIndex: number | null = null;
   private rain = new RainParticles();
   private rainWetness = new RainWetness();
+  private drySeasonLitter: DrySeasonLitter;
   /** Material atap genteng, teras, & pagar yang ikut basah saat hujan. */
   private readonly rainWetExtMats: THREE.MeshStandardMaterial[] = [];
   private roadMat: THREE.MeshStandardMaterial | null = null;
@@ -996,6 +998,7 @@ export class KosWorld {
     this.ensurePlayerHandProps();
 
     this.buildEnvironment();
+    this.drySeasonLitter = new DrySeasonLitter(this.scene, [[-6.9, 0.022, 4.7], [6.6, 0.022, 4.8], [-5.8, 0.022, 2.4]]);
     // Lampu taman dibuat sekali sebelum bangunan taman/kolam (kaca lampu taman memakai material bersama).
     this.gardenLamps = buildGardenLamps(this.scene, this.isMobileGpu);
     this.buildKosBuilding();
@@ -1181,6 +1184,7 @@ export class KosWorld {
   public setWeatherFxEnabled(enabled: boolean) {
     this.weatherFxEnabled = enabled;
     this.rain.setEnabled(enabled);
+    this.rainWetness.setEnabled(enabled);
     if (!enabled) {
       // Opsi efek cuaca OFF: bersihkan kilatan petir yang sedang menyala di langit.
       this.lightningStorm.reset();
@@ -3887,7 +3891,7 @@ export class KosWorld {
       playerPos.z,
       state.weather ?? 'sunny'
     );
-    this.updateTerraceWeatherBoard(state.day, state.timeOfDay);
+    this.updateTerraceWeatherBoard(state.day, state.timeOfDay, state.weather, state.activeSeasonEvent?.kind === 'hujan_ekstrem');
     this.updateTerraceHangingPot(elapsed, Boolean(state.yardDecor?.pot_gantung));
     this.atmosphereFx.update(
       dt,
@@ -4203,8 +4207,9 @@ export class KosWorld {
       if (grass instanceof THREE.MeshStandardMaterial || grass instanceof THREE.MeshLambertMaterial) grass.color.setHex(getSeasonGrassTint(state.day, weather));
     }
     this.seasonalFoliage.update(dt, elapsed, state.day, weather, this.treeModelMounts);
-    updateRoofRunoff(this.roofRunoffStreams, dt, isRaining);
-    updateNeighborRoofRunoff(this.neighborRoofRunoff, dt, isRaining);
+    this.drySeasonLitter.sync(state.day, weather, this.weatherFxEnabled && !this.ownerRoomActive);
+    updateRoofRunoff(this.roofRunoffStreams, dt, isRaining && this.weatherFxEnabled);
+    updateNeighborRoofRunoff(this.neighborRoofRunoff, dt, isRaining && this.weatherFxEnabled);
     return isRaining;
   }
 
@@ -4511,8 +4516,8 @@ export class KosWorld {
   }
 
   /** Papan prakiraan cuaca teras: 3 jam terdekat & terbit/terbenam, digambar ulang saat jam/hari berubah. */
-  private updateTerraceWeatherBoard(day: number, hour: number) {
-    updateTerraceWeatherBoard(this.terraceWeatherBoard, day, hour);
+  private updateTerraceWeatherBoard(day: number, hour: number, weather: GameState['weather'], extremeRain: boolean) {
+    updateTerraceWeatherBoard(this.terraceWeatherBoard, day, hour, weather, extremeRain);
   }
 
   /** Pot gantung teras: terlihat setelah dibeli, pot & daun sulurnya bergoyang pelan. */

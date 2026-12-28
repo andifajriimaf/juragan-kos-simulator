@@ -354,6 +354,7 @@ export function migrateSave(raw: string): GameState | null {
     // di main.ts berubah jadi NaN lalu tersimpan sebagai null (progres rusak).
     parsed.day = Number.isFinite(parsed.day) ? parsed.day : 1;
     parsed.weather = normalizeWeather(parsed.weather);
+    parsed.rainOccurredToday = parsed.rainOccurredToday === true || parsed.weather === 'rain';
     parsed.timeOfDay = Number.isFinite(parsed.timeOfDay) ? parsed.timeOfDay : 7.5;
     parsed.money = Number.isFinite(parsed.money) ? parsed.money : 0;
     parsed.rating = Number.isFinite(parsed.rating) ? parsed.rating : 2;

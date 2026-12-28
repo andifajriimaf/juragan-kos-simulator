@@ -25,7 +25,7 @@ export function renderWeatherApp(st: GameState): string {
   const meta = getWeatherMeta(st.weather);
   const clock = formatClock(st.timeOfDay);
   const phase = getTimePhaseLabel(st.timeOfDay);
-  const forecast = buildWeatherForecast(st.day, st.timeOfDay);
+  const forecast = buildWeatherForecast(st.day, st.timeOfDay, undefined, st.weather, st.activeSeasonEvent?.kind === 'hujan_ekstrem');
   const effects = getWeatherKosEffects(st.timeOfDay, st.weather);
 
   const hourCards = forecast

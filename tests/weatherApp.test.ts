@@ -71,13 +71,13 @@ test('perkiraan cuaca 6 jam ke depan mengikuti siklus musim & jam berikutnya', (
   }
   // Musim semi (hari 1..10): hujan atau cerah, tidak pernah salju.
   for (const slot of buildWeatherForecast(2, 6.0, 12)) {
-    assert.ok(slot.weather === 'rain' || slot.weather === 'sunny', `musim semi tidak salju (${slot.weather})`);
+    assert.ok(slot.weather === 'rain' || slot.weather === 'sunny' || slot.weather === 'cloudy', `musim tropis tidak salju (${slot.weather})`);
   }
   // Lewat tengah malam ke musim berikutnya (hari 10 → 11): jam setelah 00.00 ikut musim panas.
   const crossSeason = buildWeatherForecast(10, 22.5);
   assert.equal(crossSeason[0].hour, 23);
   for (let i = 1; i < crossSeason.length; i++) {
-    assert.ok(crossSeason[i].weather === 'rain' || crossSeason[i].weather === 'sunny');
+    assert.ok(crossSeason[i].weather === 'rain' || crossSeason[i].weather === 'sunny' || crossSeason[i].weather === 'cloudy');
   }
 
   // Perkiraan bervariasi antar hari & jam (bukan selalu sama).

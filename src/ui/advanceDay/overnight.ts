@@ -11,6 +11,7 @@ import { getDailyHotItem, settleShippingBinMorning } from '../../game/sideZone/s
 import { deliverPendingOnlineOrdersMorning } from '../../game/sideZone/marketRules.ts';
 import { ensureActiveCommunityOrder } from '../../game/sideZone/communityOrderRules.ts';
 import { escapeHtml } from '../html.ts';
+import { weatherAtHour } from '../../game/core/weatherApp.ts';
 import type { AdvanceDayCtx } from './types.ts';
 
 /** Fase 1: ringkasan usaha sampingan, biaya operasional harian, & penalti masalah semalam. */
@@ -152,7 +153,8 @@ export function advanceDayClockAndStreak(ctx: AdvanceDayCtx): void {
     }
   }
   st.timeOfDay = 7.0;
-  st.weather = Math.random() < 0.35 ? 'rain' : 'sunny';
+  st.weather = weatherAtHour(st.day, st.timeOfDay);
+  st.rainOccurredToday = st.weather === 'rain';
 
   // Pencairan Kotak Kirim Lahan Kiri oleh pengepul/kurir Bang Ucok di pagi hari baru
   const shippingRes = settleShippingBinMorning(st);

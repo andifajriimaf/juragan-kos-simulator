@@ -781,6 +781,8 @@ export interface GameState {
   day: number;
   timeOfDay: number; // 0..24 (starts 7.0)
   weather?: 'sunny' | 'rain' | 'cloudy';
+  /** Hujan pernah turun hari ini, disimpan agar kebun tetap terairi walau malam cerah. */
+  rainOccurredToday?: boolean;
   branchCount?: number; // Nomor cabang Prestige (mulai 1); tidak menambah tarif sewa otomatis.
   runStats?: import("./game/core/lifetimeStats.ts").RunStats;
   monthlyCare?: import("./game/core/monthlyGoals.ts").MonthlyCareProgress;

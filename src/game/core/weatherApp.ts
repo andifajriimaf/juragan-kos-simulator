@@ -55,6 +55,15 @@ export function weatherForecastRoll(day: number, hour: number): number {
   return Number.isFinite(frac) ? frac : 0.5;
 }
 
+/** Jadwal cuaca aktual dan prakiraan memakai roll yang sama, termasuk setelah reload. */
+export function weatherAtHour(day: number, hour: number, extremeRain = false): WeatherId {
+  if (day <= 1 && hour < 12) return 'sunny'; // jaga tutorial pagi Hari 1
+  const season = getSeasonForDay(day).id;
+  const roll = weatherForecastRoll(day, hour);
+  if (extremeRain && season !== 'summer') return roll < 0.75 ? 'rain' : 'cloudy';
+  return pickWeatherForSeason(season, roll);
+}
+
 /**
  * Perkiraan cuaca beberapa jam ke depan dari siklus musim & cuaca yang sudah
  * ada (`getSeasonForDay` + `pickWeatherForSeason`), dimulai dari jam berikutnya.
@@ -62,7 +71,9 @@ export function weatherForecastRoll(day: number, hour: number): number {
 export function buildWeatherForecast(
   day: number,
   timeOfDay: number,
-  hours: number = WEATHER_FORECAST_HOURS
+  hours: number = WEATHER_FORECAST_HOURS,
+  currentWeather?: WeatherId,
+  extremeRain = false
 ): WeatherForecastHour[] {
   const safeHours = Math.max(
     1,
@@ -76,8 +87,8 @@ export function buildWeatherForecast(
     const totalHour = currentHour + i;
     const hour = totalHour % 24;
     const targetDay = baseDay + Math.floor(totalHour / 24);
-    const season = getSeasonForDay(targetDay);
-    const weather = pickWeatherForSeason(season.id, weatherForecastRoll(targetDay, hour));
+    const sameBlock = targetDay === baseDay && Math.floor(hour / WEATHER_FORECAST_BLOCK_HOURS) === Math.floor(currentHour / WEATHER_FORECAST_BLOCK_HOURS);
+    const weather = sameBlock && currentWeather ? currentWeather : weatherAtHour(targetDay, hour, extremeRain && targetDay === baseDay);
     const meta = WEATHER_META[weather];
     forecast.push({ hour, weather, icon: meta.icon, label: meta.label });
   }
@@ -106,7 +117,7 @@ export function getWeatherKosEffects(hour: number, weather: WeatherId | undefine
     return {
       terraceLightsOn: true,
       windChimeQuieter: true,
-      note: 'Hujan deras: lampu teras menyala & lonceng angin lebih jarang berbunyi.',
+      note: 'Hujan: lampu teras menyala, lonceng angin lebih jarang berbunyi, jemuran diangkat & kebun tersiram.',
     };
   }
   if (meta.id === 'cloudy') {
