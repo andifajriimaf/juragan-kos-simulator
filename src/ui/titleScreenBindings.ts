@@ -24,6 +24,7 @@ export interface TitleScreenBindingsHost {
   readonly elStartOverlay: HTMLElement;
 
   lockLandscapeNow(): void;
+  prepareWorld(): Promise<boolean>;
   enterGame(): void;
   save(): void;
   syncAndSave(): void;
@@ -54,19 +55,21 @@ export interface TitleScreenBindingsHost {
 }
 
 export function bindTitleScreenButtons(host: TitleScreenBindingsHost): void {
-  document.getElementById('btn-play')!.addEventListener('click', () => {
+  document.getElementById('btn-play')!.addEventListener('click', async () => {
     sfx.playClick();
     if (host.hasExistingSave) {
-      host.enterGame();
+      host.lockLandscapeNow();
+      if (await host.prepareWorld()) host.enterGame();
     } else {
       host.setState(createInitialState(getDifficulty(host.state).id));
-      host.worldSyncState(host.state);
       host.lockLandscapeNow();
       host.elStartOverlay.classList.add('hidden');
       host.openCharacterCreator(
         host.state.player,
         false,
         async (appearance, kosName) => {
+          if (!await host.prepareWorld()) return;
+          host.worldSyncState(host.state);
           host.setPlayerAndKosName(appearance, kosName);
           host.worldSetKosName(kosName);
           host.setHasExistingSave(true);
@@ -112,9 +115,10 @@ export function bindTitleScreenButtons(host: TitleScreenBindingsHost): void {
   });
   syncDifficultyChips();
 
-  document.getElementById('btn-sandbox-start')?.addEventListener('click', () => {
+  document.getElementById('btn-sandbox-start')?.addEventListener('click', async () => {
     host.lockLandscapeNow();
     sfx.playCash();
+    if (!await host.prepareWorld()) return;
     if (!host.hasExistingSave) {
       host.worldSetPlayerAppearance(host.state.player);
     }
@@ -146,6 +150,7 @@ export function bindTitleScreenButtons(host: TitleScreenBindingsHost): void {
     closeModal: () => host.closeModal(),
     toast: (msg, tone) => host.toast(msg, tone),
     lockLandscapeNow: () => host.lockLandscapeNow(),
+    prepareWorld: () => host.prepareWorld(),
     enterGame: () => host.enterGame(),
     save: () => host.save(),
     syncAndSave: () => host.syncAndSave(),

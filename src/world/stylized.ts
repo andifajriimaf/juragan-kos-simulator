@@ -80,7 +80,7 @@ function createCanvasTex(
   const { cw, ch, scaleX, scaleY } = computeProceduralCanvasDimensions(w, h);
   canvas.width = cw;
   canvas.height = ch;
-  const ctx = canvas.getContext('2d')!;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   // Gambar di koordinat logis (w×h) lalu di-transform: pola, kerapatan butiran, &
   // ketebalan garis tetap sama persis, hanya resolusi kanvasnya yang disesuaikan dengan
   // budget VRAM perangkat.
