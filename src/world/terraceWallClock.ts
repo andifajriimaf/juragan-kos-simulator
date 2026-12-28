@@ -6,6 +6,7 @@
 // jam (±6 m), dan tidak sedang hujan deras.
 
 import * as THREE from 'three';
+import { ColoredParts } from './coloredParts.ts';
 
 /** Posisi jam di dinding depan teras (di antara pintu Kamar 102 & sekat kamar). */
 export const WALL_CLOCK_X = -1.2;
@@ -16,7 +17,7 @@ export const WALL_CLOCK_RADIUS = 0.21;
 export const WALL_CLOCK_DEPTH = 0.05;
 /** Satu putaran jarum jam = 24 jam in-game; dial diberi angka 0–23. */
 export const WALL_CLOCK_HOUR_MARKS = 24;
-export const WALL_CLOCK_FACE_SIZE = 512;
+export const WALL_CLOCK_FACE_SIZE = 256;
 
 export type WallClockTickWeather = 'sunny' | 'rain' | 'snow';
 
@@ -103,17 +104,18 @@ function drawClockFace(ctx: CanvasRenderingContext2D, size: number): void {
   const c = size / 2;
   const outer = size * 0.48;
 
-  ctx.clearRect(0, 0, size, size);
+  ctx.fillStyle = '#356353';
+  ctx.fillRect(0, 0, size, size);
   const faceGrad = ctx.createRadialGradient(c, c - size * 0.12, size * 0.05, c, c, outer);
-  faceGrad.addColorStop(0, '#fffdf7');
-  faceGrad.addColorStop(1, '#ecdcbe');
+  faceGrad.addColorStop(0, '#fff9dd');
+  faceGrad.addColorStop(1, '#fae1b2');
   ctx.fillStyle = faceGrad;
   ctx.beginPath();
   ctx.arc(c, c, outer, 0, Math.PI * 2);
   ctx.fill();
 
   // Cincin tipis di tepi dial.
-  ctx.strokeStyle = '#c2a271';
+  ctx.strokeStyle = '#b07537';
   ctx.lineWidth = size * 0.008;
   ctx.beginPath();
   ctx.arc(c, c, outer * 0.94, 0, Math.PI * 2);
@@ -144,19 +146,28 @@ function drawClockFace(ctx: CanvasRenderingContext2D, size: number): void {
     const x = c + Math.sin(a) * rr;
     const y = c - Math.cos(a) * rr;
     const major = i % 6 === 0;
-    ctx.fillStyle = major ? '#2f1d10' : '#5b4331';
+    ctx.fillStyle = major ? '#173f35' : '#503729';
     ctx.font = `${major ? 'bold ' : ''}${Math.round(size * (major ? 0.078 : 0.056))}px sans-serif`;
     ctx.fillText(String(i), x, y);
   }
 
-  // Sentuhan kecil: garis matahari di angka 12 (siang) & bulan di angka 0 (malam).
-  ctx.fillStyle = '#d97706';
+  // Penanda siang & malam tetap terbaca ketika jarum pendek lewat.
+  const sunY = c + outer * 0.39;
+  ctx.fillStyle = '#d7792a';
   ctx.beginPath();
-  ctx.arc(c, c + outer * 0.46, size * 0.014, 0, Math.PI * 2);
+  ctx.arc(c, sunY, size * 0.033, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#475569';
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4;
+    ctx.fillRect(c + Math.sin(a) * size * 0.048 - 1, sunY + Math.cos(a) * size * 0.048 - 1, 2, 2);
+  }
+  ctx.fillStyle = '#305d54';
   ctx.beginPath();
-  ctx.arc(c, c - outer * 0.46, size * 0.012, 0, Math.PI * 2);
+  ctx.arc(c, c - outer * 0.39, size * 0.037, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fff5d9';
+  ctx.beginPath();
+  ctx.arc(c + size * 0.015, c - outer * 0.41, size * 0.031, 0, Math.PI * 2);
   ctx.fill();
 }
 
@@ -171,31 +182,18 @@ export function buildTerraceWallClock(parent: THREE.Object3D): TerraceWallClockR
   group.position.set(WALL_CLOCK_X, WALL_CLOCK_Y, WALL_CLOCK_Z);
   group.visible = false;
 
-  const caseMat = new THREE.MeshStandardMaterial({ color: 0x4a2c17, roughness: 0.72, metalness: 0.05 });
-  const caseGeo = new THREE.CylinderGeometry(
-    WALL_CLOCK_RADIUS,
-    WALL_CLOCK_RADIUS * 0.97,
-    WALL_CLOCK_DEPTH,
-    28
-  );
-  const casing = new THREE.Mesh(caseGeo, caseMat);
+  const frame = new ColoredParts();
+  const radius = WALL_CLOCK_RADIUS;
+  const front = WALL_CLOCK_DEPTH / 2;
+  frame.add(new THREE.CylinderGeometry(radius, radius * 0.97, WALL_CLOCK_DEPTH, 24, 1, true)
+    .rotateX(Math.PI / 2), 0x98572f, 0, 0, 0);
+  frame.add(new THREE.RingGeometry(radius * 0.895, radius, 24), 0x2f6451, 0, 0, front);
+  frame.add(new THREE.RingGeometry(radius * 0.9, radius * 0.935, 24), 0xf1ba63, 0, 0, front + 0.001);
+  frame.add(new THREE.SphereGeometry(0.016, 8, 3), 0xda953b, 0, 0, front + 0.022);
+  const casing = new THREE.Mesh(frame.finish(),
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.58 }));
   casing.name = 'terrace-wall-clock-casing';
-  casing.rotation.x = Math.PI / 2;
-  casing.castShadow = true;
   group.add(casing);
-
-  const bezelMat = new THREE.MeshStandardMaterial({
-    color: 0xc9a227,
-    roughness: 0.32,
-    metalness: 0.85,
-  });
-  const bezel = new THREE.Mesh(
-    new THREE.TorusGeometry(WALL_CLOCK_RADIUS * 0.95, 0.013, 8, 30),
-    bezelMat
-  );
-  bezel.name = 'terrace-wall-clock-bezel';
-  bezel.position.z = WALL_CLOCK_DEPTH / 2 - 0.004;
-  group.add(bezel);
 
   let faceTexture: THREE.CanvasTexture | null = null;
   if (typeof document !== 'undefined') {
@@ -221,14 +219,14 @@ export function buildTerraceWallClock(parent: THREE.Object3D): TerraceWallClockR
       })
     : new THREE.MeshStandardMaterial({ color: 0xf3e6cd, roughness: 0.86, metalness: 0 });
 
-  const face = new THREE.Mesh(new THREE.CircleGeometry(WALL_CLOCK_RADIUS * 0.9, 32), faceMat);
+  const face = new THREE.Mesh(new THREE.CircleGeometry(WALL_CLOCK_RADIUS * 0.9, 24), faceMat);
   face.name = 'terrace-wall-clock-face';
   face.position.z = WALL_CLOCK_DEPTH / 2 + 0.002;
   group.add(face);
 
   // Dua jarum berbagi satu material gelap; geometri dibuat sekali masing-masing
   // dan digeser agar berputar dari titik tengah dial.
-  const handMat = new THREE.MeshStandardMaterial({ color: 0x241a12, roughness: 0.5, metalness: 0.2 });
+  const handMat = new THREE.MeshStandardMaterial({ color: 0x213932, roughness: 0.5, metalness: 0.2 });
   const hourGeo = new THREE.BoxGeometry(0.027, WALL_CLOCK_RADIUS * 0.5, 0.008);
   hourGeo.translate(0, WALL_CLOCK_RADIUS * 0.25, 0);
   const hourHand = new THREE.Mesh(hourGeo, handMat);
@@ -242,11 +240,6 @@ export function buildTerraceWallClock(parent: THREE.Object3D): TerraceWallClockR
   minuteHand.name = 'terrace-wall-clock-minute-hand';
   minuteHand.position.z = WALL_CLOCK_DEPTH / 2 + 0.016;
   group.add(minuteHand);
-
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 8), bezelMat);
-  cap.name = 'terrace-wall-clock-cap';
-  cap.position.z = WALL_CLOCK_DEPTH / 2 + 0.022;
-  group.add(cap);
 
   parent.add(group);
   return { group, faceTexture, hourHand, minuteHand, handMat, lastMinute: -1 };

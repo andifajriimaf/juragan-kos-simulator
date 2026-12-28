@@ -4,6 +4,7 @@
 // memakai `dt` tanpa alokasi per frame. Geometri & material dibuat sekali.
 
 import * as THREE from 'three';
+import { ColoredParts } from './coloredParts.ts';
 
 export type WindChimeWeather = 'sunny' | 'rain' | 'snow';
 
@@ -112,7 +113,7 @@ export interface TerraceWindChimeRefs {
   readonly group: THREE.Group;
   readonly tubeMat: THREE.MeshStandardMaterial;
   readonly tubeGeo: THREE.CylinderGeometry;
-  readonly tubes: readonly THREE.Mesh[];
+  readonly tubes: THREE.InstancedMesh;
 }
 
 /**
@@ -126,55 +127,34 @@ export function buildTerraceWindChime(parent: THREE.Object3D): TerraceWindChimeR
   group.position.set(WIND_CHIME_X, WIND_CHIME_PIVOT_Y, WIND_CHIME_Z);
   group.visible = false;
 
-  const stringMat = new THREE.MeshStandardMaterial({ color: 0x3a332c, roughness: 0.92 });
-  const woodMat = new THREE.MeshStandardMaterial({ color: 0x7a5a3a, roughness: 0.78 });
-  const metalMat = new THREE.MeshStandardMaterial({
-    color: 0xc9d2dc,
-    metalness: 0.85,
-    roughness: 0.28,
-  });
-
-  // Tali penggantung dari balok teras ke cakram kayu.
-  const hangerGeo = new THREE.CylinderGeometry(0.006, 0.006, WIND_CHIME_HANGER_LENGTH, 6);
-  const hanger = new THREE.Mesh(hangerGeo, stringMat);
-  hanger.name = 'terrace-wind-chime-hanger';
-  hanger.position.y = -WIND_CHIME_HANGER_LENGTH / 2;
-  group.add(hanger);
-
+  const frame = new ColoredParts();
   const discY = -WIND_CHIME_HANGER_LENGTH - 0.011;
-  const discGeo = new THREE.CylinderGeometry(0.09, 0.09, 0.022, 12);
-  const disc = new THREE.Mesh(discGeo, woodMat);
-  disc.name = 'terrace-wind-chime-disc';
-  disc.position.y = discY;
-  group.add(disc);
-
-  // Pipa logam: satu geometri satuan + satu material bersama, diskalakan per pipa.
-  const tubeGeo = new THREE.CylinderGeometry(0.013, 0.013, 1, 8);
   const tubeTopY = discY - 0.011;
-  const tubes: THREE.Mesh[] = [];
-  for (let i = 0; i < WIND_CHIME_TUBE_COUNT; i++) {
-    const angle = (i / WIND_CHIME_TUBE_COUNT) * Math.PI * 2;
-    const len = TUBE_LENGTHS[i % TUBE_LENGTHS.length];
-    const tube = new THREE.Mesh(tubeGeo, metalMat);
-    tube.name = `terrace-wind-chime-tube-${i}`;
-    tube.position.set(Math.cos(angle) * 0.065, tubeTopY - len / 2, Math.sin(angle) * 0.065);
-    tube.scale.y = len;
-    tube.castShadow = true;
-    group.add(tube);
-    tubes.push(tube);
-  }
+  frame.add(new THREE.CylinderGeometry(0.006, 0.006, WIND_CHIME_HANGER_LENGTH, 5, 1, true),
+    0x855439, 0, -WIND_CHIME_HANGER_LENGTH / 2, 0);
+  frame.add(new THREE.CylinderGeometry(0.073, 0.097, 0.029, 10), 0x985634, 0, discY, 0);
+  frame.add(new THREE.CylinderGeometry(0.066, 0.078, 0.014, 10), 0x397660, 0, discY + 0.018, 0);
+  // Tali tengah, pemukul kayu, dan pemberat daun di bawah pipa kuningan.
+  frame.add(new THREE.CylinderGeometry(0.004, 0.004, 0.374, 4, 1, true), 0x815131, 0, tubeTopY - 0.187, 0);
+  frame.add(new THREE.SphereGeometry(0.027, 6, 3), 0xcc8441, 0, tubeTopY - 0.12, 0);
+  frame.add(new THREE.SphereGeometry(1, 6, 2).scale(0.036, 0.062, 0.013).rotateZ(0.28),
+    0x3a8969, 0, tubeTopY - 0.412, 0);
+  const wood = new THREE.Mesh(frame.finish(), new THREE.MeshStandardMaterial({ vertexColors: true }));
+  wood.name = 'terrace-wind-chime-frame';
+  group.add(wood);
 
-  // Pemukul kayu kecil di tengah agar lonceng terlihat nyata.
-  const strikerStringGeo = new THREE.CylinderGeometry(0.0045, 0.0045, 0.12, 6);
-  const strikerString = new THREE.Mesh(strikerStringGeo, stringMat);
-  strikerString.name = 'terrace-wind-chime-striker-string';
-  strikerString.position.y = tubeTopY - 0.06;
-  group.add(strikerString);
-  const strikerGeo = new THREE.SphereGeometry(0.02, 8, 6);
-  const striker = new THREE.Mesh(strikerGeo, woodMat);
-  striker.name = 'terrace-wind-chime-striker';
-  striker.position.y = tubeTopY - 0.12;
-  group.add(striker);
+  const tubeGeo = new THREE.CylinderGeometry(0.014, 0.014, 1, 6, 1, true);
+  const metalMat = new THREE.MeshStandardMaterial({ color: 0xffcb72, metalness: 0.46, roughness: 0.39 });
+  const tubes = new THREE.InstancedMesh(tubeGeo, metalMat, WIND_CHIME_TUBE_COUNT);
+  tubes.name = 'terrace-wind-chime-tubes';
+  const transform = new THREE.Matrix4();
+  for (let i = 0; i < tubes.count; i++) {
+    const angle = i * Math.PI * 2 / tubes.count;
+    const length = TUBE_LENGTHS[i % TUBE_LENGTHS.length];
+    transform.makeScale(1, length, 1).setPosition(Math.cos(angle) * 0.065, tubeTopY - length / 2, Math.sin(angle) * 0.065);
+    tubes.setMatrixAt(i, transform);
+  }
+  group.add(tubes);
 
   parent.add(group);
   return { group, tubeMat: metalMat, tubeGeo, tubes };

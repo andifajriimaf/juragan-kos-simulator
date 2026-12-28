@@ -233,12 +233,17 @@ test('lonceng angin bergoyang pelan & baru tampil di tiang teras setelah dibeli'
   assert.equal(refs.group.position.y, WIND_CHIME_PIVOT_Y);
   assert.equal(refs.group.position.z, WIND_CHIME_Z);
   assert.equal(refs.group.visible, false, 'tersembunyi sebelum dibeli');
-  assert.equal(refs.tubes.length, WIND_CHIME_TUBE_COUNT);
-  for (const tube of refs.tubes) {
-    assert.equal(tube.material, refs.tubeMat, 'semua pipa berbagi satu material');
-    assert.equal(tube.geometry, refs.tubeGeo, 'semua pipa berbagi satu geometri');
-    assert.ok(tube.position.y < -WIND_CHIME_HANGER_LENGTH);
+  assert.equal(refs.tubes.count, WIND_CHIME_TUBE_COUNT);
+  assert.equal(refs.tubes.material, refs.tubeMat);
+  assert.equal(refs.tubes.geometry, refs.tubeGeo);
+  const pose = new THREE.Matrix4();
+  const lengths = new Set<number>();
+  for (let i = 0; i < refs.tubes.count; i++) {
+    refs.tubes.getMatrixAt(i, pose);
+    assert.ok(pose.elements[13] < -WIND_CHIME_HANGER_LENGTH);
+    lengths.add(pose.elements[5]);
   }
+  assert.equal(lengths.size, WIND_CHIME_TUBE_COUNT);
 
   // Belum dimiliki: tetap tersembunyi & tidak bergoyang.
   updateTerraceWindChime(refs, 1.5, false);
