@@ -147,9 +147,15 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
   function refresh() {
     undo.disabled = !past.length;
     redo.disabled = !future.length;
-    grid.visible = !!dragStart || placeNext;
-    selected.root.position.y = dragStart ? 0.14 : 0;
-    const error = placementError(selected, layout.items, layout.house);
+    const mounted = !!selected.mount && selected.mount !== 'floor';
+    grid.visible = !mounted && (!!dragStart || placeNext);
+    marker.visible = !mounted;
+    rotate.disabled = mounted;
+    move.disabled = selected.mount === 'window';
+    move.textContent = mounted ? 'Pindah titik' : '✥ Geser';
+    if (!mounted) selected.root.position.y = dragStart ? 0.14 : 0;
+    const error = placementError(selected, layout.items, layout.house) ||
+      layout.items.map(p => placementError(p, layout.items, layout.house)).find(Boolean) || '';
     const color = error ? 0xff584b : 0x93ff98;
     marker.material.color.setHex(color);
     outline.material.color.setHex(color);
@@ -159,8 +165,9 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     outline.setFromObject(selected.root);
     save.disabled = layout.items.some(p => !!placementError(p, layout.items, layout.house));
     store.disabled = !isOwnedId(selected.id);
+    store.title = layout.items.some(p=>p.anchor===selected.id) ? 'Barang di atasnya juga kembali ke gudang' : 'Simpan barang';
     select.value = selected.id;
-    status.textContent = error || (placeNext ? 'Ketuk lantai untuk menaruh perabot' : 'Seret perabot atau pilih dari daftar');
+    status.textContent = error || (mounted ? layout.mountLabel(selected) + (selected.mount === 'window' ? ' · Gorden menggantikan gorden awal' : ' · Pindah titik untuk lokasi lain') : placeNext ? 'Ketuk lantai untuk menaruh perabot' : 'Seret perabot atau pilih dari daftar');
     status.classList.toggle('decor-error', !!error);
     move.setAttribute('aria-pressed', String(placeNext));
     dirty = true;
@@ -207,7 +214,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
       const p = hit && owners.get(hit.object);
       if (!p) return startPan();
       choose(p);
-      if (selected !== p) return;
+      if (selected !== p || (p.mount && p.mount !== 'floor')) return;
     }
     pointerId = e.pointerId;
     ui.setPointerCapture(pointerId);
@@ -239,7 +246,11 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     const previous = layout.snapshot();
     const p = layout.install(storage.value);
     if (!p) {
-      status.textContent = 'Belum ada ruang yang cukup. Geser perabot atau perluas rumah.';
+      const entry = layout.warehouse.find(q=>q.id===storage.value);
+      const kind = entry && OWNER_FURNITURE_CATALOG[entry.sku].mount;
+      status.textContent = kind === 'surface' ? 'Butuh meja/nakas belanja yang kosong dan cukup lebar.' :
+        kind === 'wall' || kind === 'window' ? 'Tidak ada titik dinding/jendela yang kosong dan sesuai.' :
+        'Belum ada ruang yang cukup. Geser perabot atau perluas rumah.';
       status.classList.add('decor-error');
       return;
     }
@@ -265,7 +276,16 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     layout.move(selected, { x: selected.x, z: selected.z, turn: (selected.turn + 1) % 4 });
     refresh();
   };
-  move.onclick = () => { stopDrag(); placeNext = !placeNext; refresh(); };
+  move.onclick = () => {
+    stopDrag();
+    if (selected.mount && selected.mount !== 'floor') {
+      const previous = layout.snapshot();
+      if (layout.cycleMount(selected)) { record(previous); refresh(); }
+      else { status.textContent = 'Tidak ada titik lain yang kosong dan sesuai.'; }
+      return;
+    }
+    placeNext = !placeNext; refresh();
+  };
   reset.onclick = () => {
     placeNext = false;
     stopDrag();

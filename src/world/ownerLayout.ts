@@ -3,7 +3,8 @@ import { accessError, halfDepth, halfWidth, placementError, readLayout, worldPoi
   type Item, type Layout, type PieceId, type Placement } from '../game/core/ownerDecor.ts';
 import { OWNER_ROOM_ANNEX_WIDTH, OWNER_ROOM_ORIGIN_X, OWNER_ROOM_ORIGIN_Z } from '../game/core/ownerRoom.ts';
 import { batchDecor, batchOwnerHouseParts } from './ownerHouseBatch';
-import { isOwnedId, OWNER_FURNITURE_CATALOG, readOwnerFurniture, type OwnedId, type OwnedFurniture, type OwnerFurnitureInventory, type FurnitureSku } from '../game/core/ownerFurniture.ts';
+import { mountChoices, resolveMount } from '../game/core/ownerMounts.ts';
+import { isOwnedId, OWNER_FURNITURE_CATALOG, readOwnerFurniture, type OwnedId, type OwnedFurniture, type OwnerFurnitureInventory, type FurnitureSku, type FurnitureSpec } from '../game/core/ownerFurniture.ts';
 import type { AABB } from './KosWorld';
 
 export interface Furniture extends Item {
@@ -25,6 +26,8 @@ export class OwnerLayout {
   savedInventory?: OwnerFurnitureInventory;
   inventory: OwnerFurnitureInventory = readOwnerFurniture(undefined);
   factory?: (sku: FurnitureSku) => THREE.Group;
+  wallParent?: (wall: 'left' | 'right' | 'back') => THREE.Group;
+  onWindowChanged?: (replaced: boolean) => void;
   get warehouse() { return this.inventory.items.filter(p => !this.items.some(q => q.id === p.id)); }
 
   private readonly staticRoot = new THREE.Group();
@@ -62,9 +65,23 @@ export class OwnerLayout {
   };
 
   move(item: Furniture, p: Placement) {
+    if (item.mount && item.mount !== 'floor') {
+      item.anchor = p.anchor;
+      const pose = resolveMount(item, this.items, this.house);
+      if (pose) {
+        item.x = pose.x; item.z = pose.z; item.turn = pose.turn;
+        const parent = pose.roomWall && this.wallParent?.(pose.roomWall);
+        if (parent && item.root.parent !== parent) parent.add(item.root);
+        item.root.position.set(pose.x - (parent ? parent.position.x : 0), pose.y, pose.z);
+        item.root.rotation.y = pose.turn * Math.PI / 2;
+      }
+      this.onWindowChanged?.(this.items.some(q => q.mount === 'window'));
+      return;
+    }
     item.x = p.x;
     item.z = p.z;
     item.turn = p.turn;
+    item.anchor = undefined;
     item.root.position.set(p.x, 0, p.z);
     item.root.rotation.y = item.yaw + p.turn * Math.PI / 2;
     if (item.collider) {
@@ -74,6 +91,8 @@ export class OwnerLayout {
       item.collider.minZ = z - halfDepth(item);
       item.collider.maxZ = z + halfDepth(item);
     }
+    // A tabletop decoration follows its supporting furniture including rotation.
+    for (const q of this.items) if (q.mount === 'surface' && q.anchor === item.id) this.move(q, q);
   }
 
   get(id: PieceId) {
@@ -91,21 +110,25 @@ export class OwnerLayout {
 
   snapshot(): Layout {
     const layout: Layout = {};
-    for (const { id, x, z, turn } of this.items) layout[id] = { x, z, turn };
+    for (const { id, x, z, turn, anchor } of this.items) layout[id] = { x, z, turn, ...(anchor ? { anchor } : {}) };
     return layout;
   }
 
   private putOwned(p: OwnedFurniture, pose: Placement) {
     if (!this.factory) return;
-    const spec = OWNER_FURNITURE_CATALOG[p.sku];
+    const spec: FurnitureSpec = OWNER_FURNITURE_CATALOG[p.sku];
     const item = this.add(p.id, this.factory(p.sku), pose.x, pose.z, 0, [spec.width, spec.depth], spec.solid);
     item.flat = spec.flat;
     item.label = spec.name;
+    item.mount = spec.mount;
+    item.height = spec.height;
+    item.top = spec.top;
     this.move(item, pose);
     return item;
   }
 
   store(id: OwnedId) {
+    for (const child of [...this.items]) if (child.anchor === id && isOwnedId(child.id)) this.store(child.id);
     const i = this.items.findIndex(p => p.id === id);
     if (i < 0) return;
     const [item] = this.items.splice(i, 1);
@@ -119,31 +142,65 @@ export class OwnerLayout {
       if (item.root.userData.ownMaterials) for (const mat of Array.isArray(obj.material) ? obj.material : [obj.material]) materials.add(mat);
     });
     for (const material of materials) material.dispose();
+    this.onWindowChanged?.(this.items.some(q => q.mount === 'window'));
   }
 
   install(id: OwnedId) {
     const p = this.warehouse.find(q => q.id === id);
     if (!p) return;
-    const spec = OWNER_FURNITURE_CATALOG[p.sku];
+    const spec: FurnitureSpec = OWNER_FURNITURE_CATALOG[p.sku];
+    if (spec.mount !== 'floor') {
+      const item = { id, ...spec, label: spec.name, x: 0, z: 0, turn: 0 };
+      for (const pose of mountChoices(item, this.items, this.house)) {
+        if (!placementError({ ...item, ...pose }, this.items, this.house)) return this.putOwned(p, pose);
+      }
+      return;
+    }
     for (let turn = 0; turn < 2; turn++) {
       for (let z = -2.25; z <= 2.25; z += .15) {
         for (let x = -3.25; x <= 3.25 + (this.house - 1) * OWNER_ROOM_ANNEX_WIDTH; x += .15) {
           const candidate = { id, ...spec, label: spec.name, x: Math.round(x * 20) / 20, z: Math.round(z * 20) / 20, turn };
-          if (!placementError(candidate, this.items, this.house) && !accessError([...this.items, candidate], this.house))
-            return this.putOwned(p, candidate);
+          if (!placementError(candidate, this.items, this.house) &&
+            !this.items.some(q => q.mount && q.mount !== 'floor' && placementError(q,[...this.items,candidate],this.house)) &&
+            !accessError([...this.items, candidate], this.house)) return this.putOwned(p, candidate);
         }
       }
     }
   }
 
-  restore(layout: Layout) {
-    for (const item of [...this.items]) {
-      if (isOwnedId(item.id) && (!layout[item.id] || !this.inventory.items.some(p => p.id === item.id))) this.store(item.id);
-      else this.move(item, layout[item.id] ?? item.initial);
+  /** Move an attached item to the next compatible free slot. */
+  cycleMount(item: Furniture): boolean {
+    const choices = mountChoices(item, this.items, this.house);
+    const i = choices.findIndex(c => c.anchor === item.anchor);
+    for (let n = 1; n < choices.length; n++) {
+      const pose = choices[(i+n+choices.length)%choices.length];
+      if (!placementError({ ...item, ...pose }, this.items, this.house)) {
+        this.move(item, pose);
+        return true;
+      }
     }
-    for (const p of this.warehouse) {
+    return false;
+  }
+
+  mountLabel(item: Furniture) { return resolveMount(item, this.items, this.house)?.label ?? ''; }
+
+  restore(layout: Layout) {
+    // Remove attachments first; restoring in two passes prevents orphaned objects.
+    for (const item of [...this.items]) {
+      if (!isOwnedId(item.id)) continue;
+      if ((item.mount && item.mount !== 'floor') || !layout[item.id] || !this.inventory.items.some(p=>p.id===item.id)) this.store(item.id);
+    }
+    for (const item of this.items) this.move(item, layout[item.id] ?? item.initial);
+    const warehouse = [...this.warehouse];
+    for (const p of warehouse) {
       const pose = layout[p.id];
-      if (pose) this.putOwned(p, pose);
+      if (pose && OWNER_FURNITURE_CATALOG[p.sku].mount === 'floor') this.putOwned(p, pose);
+    }
+    for (const p of warehouse) {
+      const pose = layout[p.id], spec: FurnitureSpec = OWNER_FURNITURE_CATALOG[p.sku];
+      if (!pose || spec.mount === 'floor') continue;
+      const candidate = { id:p.id, ...spec, ...pose };
+      if (!placementError(candidate, this.items, this.house)) this.putOwned(p, pose);
     }
   }
 
@@ -180,10 +237,11 @@ export class OwnerLayout {
       this.restore({});
       // Invalid legacy/upgrade layouts cannot lose purchased inventory.
       // Restore any extras that still fit the default room; rest stay in storage.
-      for (const p of this.warehouse) {
+      const pending = [...this.warehouse].sort((a,b)=>Number(OWNER_FURNITURE_CATALOG[a.sku].mount!=='floor')-Number(OWNER_FURNITURE_CATALOG[b.sku].mount!=='floor'));
+      for (const p of pending) {
         const pose = poses[p.id];
         if (!pose) continue;
-        const spec = OWNER_FURNITURE_CATALOG[p.sku];
+        const spec: FurnitureSpec = OWNER_FURNITURE_CATALOG[p.sku];
         const candidate = { id: p.id, ...spec, ...pose };
         if (!placementError(candidate, this.items, this.house) && !accessError([...this.items, candidate], this.house))
           this.putOwned(p, pose);

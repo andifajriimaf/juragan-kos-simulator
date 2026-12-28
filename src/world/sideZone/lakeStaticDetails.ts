@@ -6,7 +6,7 @@ export type Placement = [x: number, y: number, z: number, width?: number, height
 export function addLakeBatch(
   parent: THREE.Object3D, geometry: THREE.BufferGeometry, material: THREE.Material,
   placements: readonly Placement[], castShadow = true,
-): void {
+): THREE.InstancedMesh {
   const batch = new THREE.InstancedMesh(geometry, material, placements.length);
   const matrix = new THREE.Matrix4();
   const scale = new THREE.Vector3();
@@ -17,6 +17,7 @@ export function addLakeBatch(
   batch.castShadow = castShadow;
   batch.receiveShadow = true;
   parent.add(batch);
+  return batch;
 }
 
 export function lakeStone(): THREE.BufferGeometry {

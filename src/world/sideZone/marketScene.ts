@@ -261,6 +261,15 @@ export class MarketZone {
       colliders: this.colliders,
     });
     this.villagers.load();
+    this.scene.onBeforeRender = (renderer, _scene, camera) => {
+      const shadow = renderer.shadowMap;
+      if (!shadow.enabled || !this.sunLight.castShadow) return;
+      // A camera turn can expose a previously skipped shadow even while idle.
+      if (this.villagers.prepareShadows(camera, shadow.autoUpdate || shadow.needsUpdate)) {
+        shadow.needsUpdate = true;
+      }
+    };
+    this.scene.onAfterRender = () => this.villagers.restoreShadows();
 
     this.roofSnowCaps.visible = false;
     this.scene.add(this.roofSnowCaps);

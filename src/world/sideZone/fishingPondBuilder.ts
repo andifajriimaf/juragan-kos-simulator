@@ -22,8 +22,10 @@ import {
   lakeDaylightFactor,
 } from './lakeWaterSurface';
 import { LakeNatureDecor } from './lakeNatureBuilder';
+import { LakeEveningDecor } from './lakeEveningDecor';
+import { LakeAmbientFishBatch } from './lakeAmbientFishBatch';
 import { LakeCozyTerrain } from './lakeCozyTerrain';
-import { buildLakeLantern, buildLakeFishingSign, lakeDeckBoard } from './lakeCozyDock';
+import { buildLakeFishingSign, lakeDeckBoard } from './lakeCozyDock';
 import { LAKE_MIN_X, LAKE_MAX_X, LAKE_MIN_Z, LAKE_MAX_Z } from './lakeShoreLayout';
 import { createFishSilhouetteMesh } from '../fishModels';
 
@@ -61,6 +63,7 @@ export class FishingPondBuilder {
   private readonly waterMat: THREE.MeshStandardMaterial;
   private readonly terrain: LakeCozyTerrain;
   private readonly nature: LakeNatureDecor;
+  private readonly evening = new LakeEveningDecor();
   private readonly boardwalk: LakeBoardwalk;
   private readonly fishingTrigger: THREE.Mesh;
   private castZ = -2.2;
@@ -72,8 +75,7 @@ export class FishingPondBuilder {
 
   // Siluet ikan kecil bawah air & capung tepi alang-alang (pre-allocated, 0 castShadow, nol alokasi di update())
   private readonly ambientFishGroup: THREE.Group;
-  private readonly ambientFish: THREE.Group[] = [];
-  private readonly ambientFishTails: THREE.Object3D[] = [];
+  private readonly ambientFish: LakeAmbientFishBatch;
   private readonly dragonfliesGroup: THREE.Group;
   private readonly dragonflies: THREE.Group[] = [];
   private readonly dragonflyWingsL: THREE.Mesh[] = [];
@@ -364,16 +366,8 @@ export class FishingPondBuilder {
     railBar.castShadow = true;
     dockGroup.add(railBar);
 
-    const lanternGlowMat = new THREE.MeshStandardMaterial({
-      color: 0xfef3c7,
-      emissive: 0xf59e0b,
-      emissiveIntensity: 0.75,
-      roughness: 0.3,
-    });
-    const endLamp = buildLakeLantern(lanternGlowMat);
-    endLamp.scale.setScalar(0.78);
-    endLamp.position.set(0.95, 0.29, -0.84);
-    dockGroup.add(endLamp);
+    const lanternGlowMat = this.evening.lanternMaterial;
+    this.group.add(this.evening.points);
 
     // Ember kayu di ujung dermaga menghadap danau (joran dipegang pemain saat memancing)
     const bucketMat = new THREE.MeshStandardMaterial({ color: 0xb87342, roughness: 0.8, side: THREE.DoubleSide });
@@ -407,10 +401,9 @@ export class FishingPondBuilder {
     this.dockSnowGroup.add(railSnow);
     dockGroup.add(this.dockSnowGroup);
 
-    const cozyLamp = buildLakeLantern(lanternGlowMat);
-    cozyLamp.position.set(-0.45, 0.29, -0.84);
-    dockGroup.add(cozyLamp);
-    this.boardwalk = new LakeBoardwalk(plankMat, lanternGlowMat);
+    this.boardwalk = new LakeBoardwalk(plankMat, lanternGlowMat, [
+      [6.75, 0.29, -3.04, 0.78], [5.35, 0.29, -3.04],
+    ]);
     this.group.add(dockGroup, buildLakeFishingSign(), this.boardwalk.group);
     this.interactables.push(...this.boardwalk.interactables);
 
@@ -441,23 +434,15 @@ export class FishingPondBuilder {
     // 8b. 3 siluet ikan kecil berputar pelan di bawah permukaan air danau (Y = +0.045, 0 castShadow)
     // renderOrder = -1 memastikan siluet digambar sebelum waterMesh (renderOrder = 0, depthWrite = true)
     // dari sudut kamera mana pun, sehingga tidak pernah tertolak oleh depth buffer permukaan air.
-    this.ambientFishGroup = new THREE.Group();
-    this.ambientFishGroup.name = 'lake_ambient_fish';
     const shadowFishMat = new THREE.MeshBasicMaterial({
       color: 0x0b2232,
       transparent: true,
       opacity: 0.82,
       depthWrite: false,
     });
-    for (let i = 0; i < 3; i++) {
-      const silhouette = createFishSilhouetteMesh(shadowFishMat, -1);
-      const fishGrp = silhouette.group;
-      const sc = 0.72 + i * 0.12;
-      fishGrp.scale.setScalar(sc);
-      this.ambientFishGroup.add(fishGrp);
-      this.ambientFish.push(fishGrp);
-      this.ambientFishTails.push(silhouette.tailPivot);
-    }
+    this.ambientFish = new LakeAmbientFishBatch(createFishSilhouetteMesh(shadowFishMat, -1), shadowFishMat, 3);
+    this.ambientFishGroup = this.ambientFish.group;
+    this.ambientFishGroup.name = 'lake_ambient_fish';
     this.group.add(this.ambientFishGroup);
 
     // 8c. 2 capung ringan di sekitar alang-alang tepi danau saat siang cerah (0 castShadow)
@@ -571,6 +556,7 @@ export class FishingPondBuilder {
     }
     this.cloudReflMat.opacity = this.cloudBaseOpacity;
     this.nature.syncWeather(weather);
+    this.evening.syncWeather(weather);
     this.terrain.syncWeather(weather);
     const clearWater = !this.isFrozen && !this.isRaining;
     this.ambientFishGroup.visible = clearWater;
@@ -629,6 +615,7 @@ export class FishingPondBuilder {
     // Siluet 3 ikan kecil bawah air (berputar pelan saat air tidak beku & tidak hujan)
     const clearWater = !this.isFrozen && !this.isRaining;
     const daylight = lakeDaylightFactor(safeHour);
+    this.evening.update(safeDt, safeHour);
     const cloudOpacity = this.cloudBaseOpacity * daylight;
     if (Math.abs(cloudOpacity - this.cloudReflMat.opacity) > 0.002) {
       this.cloudReflMat.opacity = cloudOpacity;
@@ -637,7 +624,7 @@ export class FishingPondBuilder {
     this.ambientFishGroup.visible = clearWater;
     if (clearWater) {
       const t = this.bobberPhase * 0.4;
-      for (let i = 0; i < this.ambientFish.length; i++) {
+      for (let i = 0; i < 3; i++) {
         const cx = i === 0 ? 8.6 : i === 1 ? 9.4 : 7.8;
         const cz = i === 0 ? -3.4 : i === 1 ? 0.4 : -5.8;
         const rx = i === 0 ? 1.15 : i === 1 ? 1.35 : 0.95;
@@ -648,11 +635,10 @@ export class FishingPondBuilder {
         const fz = cz + Math.sin(ang) * rz;
         const vx = -Math.sin(ang) * rx * speed;
         const vz = Math.cos(ang) * rz * speed;
-        const fish = this.ambientFish[i];
-        fish.position.set(fx, 0.045, fz);
-        fish.rotation.y = Math.atan2(-vz, vx);
-        this.ambientFishTails[i].rotation.y = Math.sin(this.bobberPhase * 3.4 + i * 1.9) * 0.32;
+        this.ambientFish.setPose(i, fx, 0.045, fz, Math.atan2(-vz, vx),
+          Math.sin(this.bobberPhase * 3.4 + i * 1.9) * 0.32);
       }
+      this.ambientFish.finishUpdate();
     }
 
     // 2 capung melayang ringan di sekitar alang-alang tepi danau saat siang cerah
@@ -705,7 +691,6 @@ export class FishingPondBuilder {
   }
 
   public dispose(): void {
-    this.boardwalk.dispose();
     disposeObject3D(this.group);
     this.waterTex.dispose();
     this.iceTex.dispose();

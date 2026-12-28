@@ -3,6 +3,8 @@
 // material, dan posisinya sama supaya kedua gang tidak terasa beda gaya (yang satu ramai,
 // yang satu kosong). Pohon di balik gapura pasar ditanam dari model pohon kos di marketScene.
 
+import { batchRigidChildren } from './rigidBatches';
+import { ColoredParts } from './coloredParts';
 import * as THREE from 'three';
 import { getPropTexture } from './propTextures';
 
@@ -76,17 +78,18 @@ export const MARKET_ALLEY_DRESSING: GangAlleyDressingOptions = {
 
 /** Tepian batu, semak, pagar bambu, & semak besar di belakang gapura (identik kedua gang). */
 export function buildGangAlleyDressing(host: GangAlleyDressingHost, opts: GangAlleyDressingOptions): void {
-  const scene = host.scene;
-  const cx = opts.centerX;
   const market = opts === MARKET_ALLEY_DRESSING;
+  const decor = new THREE.Group();
+  const scene = market ? host.scene : decor;
+  const cx = opts.centerX;
 
   // 1. Tepian batu kali di kiri-kanan gang agar tidak tampak seperti kotak kaku.
   const stoneMats = [
-    host.mat(market ? 0xad9277 : 0x78716c, 0.92),
-    host.mat(market ? 0xd5b896 : 0x8c857b, 0.9),
-    host.mat(market ? 0x87735e : 0x645e57, 0.93),
+    host.mat(market ? 0xad9277 : 0xc09d79, 0.92),
+    host.mat(market ? 0xd5b896 : 0xd6bb95, 0.9),
+    host.mat(market ? 0x87735e : 0x947855, 0.93),
   ];
-  const stoneGeo = market ? new THREE.DodecahedronGeometry(1).scale(0.15, 0.085, 0.26) : new THREE.BoxGeometry(0.24, 0.11, 0.44);
+  const stoneGeo = market ? new THREE.DodecahedronGeometry(1).scale(0.15, 0.085, 0.26) : new THREE.BoxGeometry(0.23, 0.12, 0.56);
   stoneGeo.userData.shared = !market;
   for (let i = 0; i < opts.stoneCount; i++) {
     const sz = opts.stoneStartZ - i * STONE_STEP_Z;
@@ -104,8 +107,8 @@ export function buildGangAlleyDressing(host: GangAlleyDressingHost, opts: GangAl
   }
 
   // 2. Semak rendah di kaki dinding/pagar kiri-kanan gang.
-  const shrubMats = [host.mat(market ? 0x568051 : 0x3f7d38, 0.88), host.mat(market ? 0x87aa53 : 0x4f9442, 0.86)];
-  const shrubGeo = new THREE.SphereGeometry(0.32, 7, 6);
+  const shrubMats = [host.mat(market ? 0x568051 : 0x508647, 0.88), host.mat(market ? 0x87aa53 : 0x87a841, 0.86)];
+  const shrubGeo = market ? new THREE.SphereGeometry(0.32, 7, 6) : new THREE.IcosahedronGeometry(0.37);
   shrubGeo.userData.shared = true;
   const addSideShrub = (shrub: GangAlleySideShrub, x: number, index: number): void => {
     const bush = new THREE.Mesh(shrubGeo, shrubMats[index % shrubMats.length]);
@@ -124,11 +127,11 @@ export function buildGangAlleyDressing(host: GangAlleyDressingHost, opts: GangAl
   }
 
   // 3. Pagar bambu di ujung belakang gang.
-  const bambooMat = host.mat(market ? 0xd0b15f : 0x9a8453, 0.84, getPropTexture('wood'));
+  const bambooMat = host.mat(market ? 0xd0b15f : 0xd6a55d, 0.84, getPropTexture('wood'));
   const bambooTieMat = host.mat(0x5c4628, 0.88);
   const bambooFence = new THREE.Group();
   bambooFence.position.set(cx, 0, BACK_FENCE_Z);
-  const slatGeo = market ? new THREE.CylinderGeometry(0.078, 0.09, 1.65, 8) : new THREE.CylinderGeometry(0.055, 0.062, 1.65, 6);
+  const slatGeo = market ? new THREE.CylinderGeometry(0.078, 0.09, 1.65, 8) : new THREE.CylinderGeometry(0.079, 0.09, 1.65, 5, 1, true);
   slatGeo.userData.shared = !market;
   for (let i = -11; i <= 11; i++) {
     const slat = new THREE.Mesh(slatGeo, bambooMat);
@@ -145,6 +148,7 @@ export function buildGangAlleyDressing(host: GangAlleyDressingHost, opts: GangAl
     tie.position.set(0, tieY, 0.06);
     bambooFence.add(tie);
   }
+  if (!market) batchRigidChildren(bambooFence);
   scene.add(bambooFence);
 
   // 4. Semak besar di belakang pagar supaya ujung gang tidak tampak kosong.
@@ -154,5 +158,30 @@ export function buildGangAlleyDressing(host: GangAlleyDressingHost, opts: GangAl
     backBush.scale.set(1.6, 1.05, 1.3);
     backBush.receiveShadow = true;
     scene.add(backBush);
+  }
+  if (!market) {
+    batchRigidChildren(decor);
+    const leaves = new ColoredParts();
+    for (const side of [-1, 1]) {
+      const shrubs = side < 0 ? opts.leftShrubs : opts.rightShrubs;
+      for (const shrub of shrubs) {
+        for (let i = -2; i <= 2; i++) {
+          const blade = new THREE.PlaneGeometry(0.22, 0.68 * shrub.scale, 1, 2);
+          const pos = blade.getAttribute('position');
+          for (let j = 0; j < pos.count; j++) {
+            if (j < 2 || j > 3) pos.setX(j, pos.getX(j) * 0.05);
+            else pos.setZ(j, 0.07);
+          }
+          blade.computeVertexNormals();
+          blade.rotateZ(i * 0.46).rotateY(-side * 0.93);
+          leaves.add(blade, [0x62953e, 0x96bc57, 0x396d42, 0xdb7242, 0x739e39][i + 2],
+            cx + side * shrub.dx, 0.44 * shrub.scale, shrub.z + i * 0.09);
+        }
+      }
+    }
+    decor.add(new THREE.Mesh(leaves.finish(), new THREE.MeshStandardMaterial({
+      vertexColors: true, side: THREE.DoubleSide, roughness: 0.92,
+    })));
+    host.scene.add(decor);
   }
 }

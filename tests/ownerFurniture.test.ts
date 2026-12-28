@@ -51,3 +51,33 @@ test('karpet tambahan boleh berada di bawah perabot; furnitur solid tidak tumpan
   assert.match(placementError({ ...a, id: 'owned-3' }, [a], 1), /Bertabrakan/);
   assert.match(placementError({ ...a, x: 0, z: 2 }, [], 1), /pintu/);
 });
+
+test('katalog 24 SKU dibeli tanpa mengubah harga delapan barang lama', () => {
+  assert.equal(Object.keys(OWNER_FURNITURE_CATALOG).length,24);
+  const w=wallet(20_000_000);
+  for(const sku of Object.keys(OWNER_FURNITURE_CATALOG) as Array<keyof typeof OWNER_FURNITURE_CATALOG>)
+    assert.ok(buyOwnerFurniture(w,sku).ok);
+  assert.equal(w.ownerFurniture?.items.length,24);
+  assert.equal(OWNER_FURNITURE_CATALOG.plant.price,65000);
+  assert.equal(OWNER_FURNITURE_CATALOG.bin.price,25000);
+});
+test('mount disimpan hanya untuk ID pembelian dan anchor yang valid', () => {
+  const pose={x:0,z:0,turn:0};
+  const layout=readLayout({bed:{...pose,anchor:'window'},'owned-1':{...pose,anchor:'owned-2'},'owned-3':{...pose,anchor:'fake'}});
+  assert.deepEqual(layout.bed,pose);
+  assert.equal(layout['owned-1']?.anchor,'owned-2');
+  assert.equal(layout['owned-3']?.anchor,undefined);
+});
+test('elektronik membutuhkan penyangga yang tersedia; dinding memakai titik sah dan unik',()=>{
+  const table:Item={id:'owned-1',...OWNER_FURNITURE_CATALOG.desk,x:1,z:0,turn:0};
+  const laptop:Item={id:'owned-2',...OWNER_FURNITURE_CATALOG.laptop,x:1,z:0,turn:0,anchor:table.id};
+  assert.match(placementError(laptop,[],1),/titik/);
+  assert.equal(placementError(laptop,[table],1),'');
+  assert.match(placementError({...laptop,id:'owned-3'},[table,laptop],1),/terisi/);
+  const clock:Item={id:'owned-4',...OWNER_FURNITURE_CATALOG.wall_clock,x:0,z:0,turn:0,anchor:'left-1'};
+  assert.equal(placementError(clock,[],1),'');
+  assert.match(placementError({...clock,anchor:'annex-1'},[],1),/titik/);
+  assert.equal(placementError({...clock,anchor:'annex-1'},[],2),'');
+  const wardrobe:Item={id:'owned-5',...OWNER_FURNITURE_CATALOG.wardrobe,x:-3.12,z:-1.7,turn:0};
+  assert.match(placementError(clock,[wardrobe],1),/tinggi/);
+});

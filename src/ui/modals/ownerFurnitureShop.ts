@@ -17,8 +17,10 @@ export interface FurnitureShopHost {
 }
 type Tab = 'catalog' | 'warehouse';
 const TITLE = 'Toko Furnitur KosKita';
-const categories = ['Furnitur', 'Dekorasi', 'Elektronik'] as const;
-const icons: Record<FurnitureSku, string> = { plant: '🪴', rug: '🧶', chair: '🪑', nightstand: '🪵', wardrobe: '🚪', fan: '🌬️', hamper: '🧺', bin: '🗑️' };
+const categories = ['Furnitur', 'Elektronik', 'Dekorasi', 'Dinding'] as const;
+const icons: Record<FurnitureSku, string> = { bed:'🛏️', desk:'🪵', chair:'🪑', wardrobe:'🚪', nightstand:'🗄️', bookshelf:'📚', fan:'🌬️', tv:'📺', desk_lamp:'💡', ac:'❄️', radio:'📻', laptop:'💻', plant:'🪴', rug:'🧶', hamper:'🧺', bin:'🗑️', beanbag:'🛋️', shoe_rack:'👟', wall_clock:'🕰️', family_photo:'🖼️', mirror:'🪞', curtains:'🪟', wall_shelf:'📚', painting:'🎨' };
+const mountLabel = { floor:'Lantai', surface:'Atas meja/nakas belanja', wall:'Dinding', window:'Jendela utama' };
+
 export function renderFurnitureShop(state: GameState, tab: Tab = 'catalog'): string {
   const inventory = readOwnerFurniture(state.ownerFurniture);
   const placed = inventory.items.filter(p => state.ownerDecor?.[p.id]).length;
@@ -28,7 +30,7 @@ export function renderFurnitureShop(state: GameState, tab: Tab = 'catalog'): str
   <div class="owner-shop-tabs"><button class="btn-secondary" id="of-catalog" aria-pressed="${tab === 'catalog'}">Katalog</button><button class="btn-secondary" id="of-warehouse" aria-pressed="${tab === 'warehouse'}">Gudang (${stored})</button></div>
   ${tab === 'catalog' ? `<p class="owner-shop-note">Barang masuk gudang setelah dibeli. Pasang dan atur posisinya lewat Dekor Rumah.</p>
     ${categories.map(category => `<h4>${category}</h4><div class="owner-shop-grid">${Object.entries(OWNER_FURNITURE_CATALOG).filter(([,p]) => p.category === category).map(([id,p]) => `
-      <article class="owner-shop-card"><span class="owner-shop-icon" aria-hidden="true">${icons[id as FurnitureSku]}</span><strong>${p.name}</strong><small>${Math.round(p.width * 100)} × ${Math.round(p.depth * 100)} cm · Dimiliki ${inventory.items.filter(q => q.sku === id).length}</small>
+      <article class="owner-shop-card"><span class="owner-shop-icon" aria-hidden="true">${icons[id as FurnitureSku]}</span><strong>${p.name}</strong><small>${mountLabel[p.mount]} · ${Math.round(p.width * 100)} × ${Math.round(p.depth * 100)} cm · Dimiliki ${inventory.items.filter(q => q.sku === id).length}</small>
       <button class="btn-primary" id="of-buy-${id}" ${state.money < p.price || inventory.items.length >= OWNER_FURNITURE_LIMIT ? 'disabled' : ''}>Beli · ${formatRp(p.price)}</button></article>`).join('')}</div>`).join('')}` :
     `<p class="owner-shop-note">${stored} di gudang · ${placed} terpasang. Harga jual kembali 50% dari harga toko.</p>
     ${inventory.items.length ? inventory.items.map(p => `<article class="owner-shop-row"><span aria-hidden="true">${icons[p.sku]}</span><div><strong>${OWNER_FURNITURE_CATALOG[p.sku].name} #${p.id.slice(6)}</strong><small>${state.ownerDecor?.[p.id] ? 'Terpasang di rumah' : 'Di gudang'}</small></div><button class="btn-secondary" id="of-sell-${p.id}" ${state.ownerDecor?.[p.id] ? 'disabled' : ''}>Jual ${formatRp(resalePrice(p.sku))}</button></article>`).join('') : '<p>Gudang masih kosong. Pilih furnitur di katalog.</p>'}`}

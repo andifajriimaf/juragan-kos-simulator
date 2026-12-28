@@ -121,6 +121,20 @@ export function addPropContactShadow(
   return mesh;
 }
 
+/** Satu batch decal di permukaan yang sama, memakai atlas bayangan yang sudah ada. */
+export function addPropShadowBatch(
+  parent: THREE.Object3D, points: readonly (readonly [number, number])[], y: number, radius: number
+): void {
+  if (!points.length || typeof document === 'undefined') return;
+  ensureShared();
+  if (!sharedGeo || !sharedMat) return;
+  const shadows = new THREE.InstancedMesh(sharedGeo, sharedMat, points.length);
+  shadows.name = '__propContactShadow';
+  const matrix = new THREE.Matrix4().makeScale(radius, 1, radius);
+  points.forEach(([x, z], i) => shadows.setMatrixAt(i, matrix.setPosition(x, y, z)));
+  parent.add(shadows);
+}
+
 /** Bersihkan geometri, material, dan tekstur decal bayangan kontak saat teardown dunia. */
 export function disposeContactShadowResources(): void {
   if (sharedMat) {
