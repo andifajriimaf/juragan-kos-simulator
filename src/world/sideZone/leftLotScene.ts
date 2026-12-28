@@ -1,5 +1,6 @@
 import type { GardenCropId } from '../../types';
 import { addLakeBatch, lakeStone, type Placement } from './lakeStaticDetails';
+import { buildLakeApproachPath } from './lakeApproachPath';
 import { buildMapHorizon, horizonGround } from '../mapHorizon.ts';
 // Mini-Scene 3D "Lahan Kiri" (transisi pindah layar ala Harvest Moon dari portal ujung kiri trotoar).
 // Dibangun sebagai THREE.Scene terpisah yang ringan & lazy-initialized agar saat pemain masuk ke sini,
@@ -341,16 +342,8 @@ export class LeftLotZone {
       }
     }
     addLakeBatch(this.scene, lakeStone(), borderMat, border, false);
-    // Jalur batu dari sisi kanan gerbang, terpisah dari tanah kebun.
-    const stepMat = new THREE.MeshStandardMaterial({ color: 0xe8cfaa, roughness: 0.88, map: plasterTex });
-    const steppingStones: readonly [number, number][] = [
-      [1.92,4.5], [1.96,3.86], [2.08,3.22], [2.44,2.63], [3.02,2.13],
-      [3.63,1.73], [4.12,1.17], [4.29,.53], [4.3,-.11], [4.29,-.76], [4.25,-1.36],
-    ];
-    const steps: Placement[] = steppingStones.map(([x, z], i) => [
-      x, 0.038, z, 1.02 + 0.04 * (i % 3), 0.044, 0.68, Math.sin(i * 2) * 0.45,
-    ]);
-    addLakeBatch(this.scene, lakeStone(), stepMat, steps, false);
+    // Jalur batu kali cozy menuju ramp, masih satu batch tanpa collider baru.
+    this.scene.add(buildLakeApproachPath());
   }
 
   private buildEmptyLotFenceAndSign(): void {
