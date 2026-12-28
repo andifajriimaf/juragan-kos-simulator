@@ -3934,7 +3934,9 @@ export class KosWorld {
       raining,
       this.weatherSky.isSnowing,
       playerPos.x,
-      playerPos.z
+      playerPos.z,
+      getSeasonForDay(state.day).id,
+      this.weatherFxEnabled
     );
     this.updateAmbientWindAndSteam(dt, raining);
     if (this.ownerRoomActive) {
