@@ -32,6 +32,7 @@ export class MarketPlantShadows {
   invalidate(): void { this.dirty = true; }
 
   prepare(camera: Camera, trees: readonly Object3D[], plants: Object3D, refresh: boolean): boolean {
+    const scheduled = refresh || this.dirty;
     const last = plants.children[plants.children.length - 1];
     if (this.dirty || plants.children.length !== this.count || last !== this.last) {
       this.members.length = 0;
@@ -59,6 +60,11 @@ export class MarketPlantShadows {
       }
     }
     if (refresh) {
+      // On a cache miss include a fringe of nearby casters in the same pass.
+      // Test the original view on subsequent frames, so entry is never deferred.
+      if (!scheduled) {
+        for (const plane of this.view.planes) plane.constant += 3;
+      }
       for (let i = 0; i < this.members.length; i++) {
         const m = this.members[i];
         m.omitted = !shadowInView(this.view, m.box, this.corner);

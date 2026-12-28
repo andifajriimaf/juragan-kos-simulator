@@ -304,6 +304,7 @@ export class MarketZone {
   /** Warm both day/night light counts under the map loader. Current lighting
    * is restored synchronously, including if the driver rejects compilation. */
   public compileLightingVariants(renderer: THREE.WebGLRenderer, camera: THREE.Camera): Promise<unknown> {
+    this.villagers.warmRainMaterial();
     const visible = this.nightPointLights.map(light => light.visible);
     let alternate: Promise<unknown>;
     try {

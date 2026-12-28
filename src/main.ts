@@ -7019,7 +7019,9 @@ class JuraganKosGame {
         } else {
           shadowMoved = worldMoving;
         }
-        const rushing = this.started && (isSprintingNow || playerStep > 0.085);
+        // Market walking at 45 Hz covers 0.102 units per frame. Use the
+        // sprint state instead of accidentally selecting the fast cadence.
+        const rushing = this.started && (isSprintingNow || (this.activeZone !== 'market' && playerStep > 0.085));
         this.shadowActorRefreshTimer -= dt;
         if (shadowMoved && !photoModeNow && this.shadowActorRefreshTimer <= 0) {
           this.shadowActorRefreshTimer = this.isMobileDevice

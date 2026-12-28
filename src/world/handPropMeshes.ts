@@ -568,6 +568,8 @@ export function createPalmUmbrellaMesh(canopyHex: number, batch = false) {
   group.position.copy(gripShaft.position).negate();
   if (batch) {
     holder.name = 'marketUmbrella';
+    const dome = crown.children.find(part => part instanceof THREE.Mesh && part.material === canopyMat);
+    if (dome) dome.name = 'marketUmbrellaDome';
     batchRigidChildren(crown);
     batchRigidChildren(group);
   }
