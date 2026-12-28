@@ -350,6 +350,9 @@ export class SideZoneLightOcclusion {
     }
     this.occluding.clear();
     this.desired.clear();
+    // A hit retains its mesh and parent scene even when no new raycast runs.
+    this.hitsScratch.length = 0;
+    this.filtered.length = 0;
   }
 
   /**
@@ -361,7 +364,6 @@ export class SideZoneLightOcclusion {
       this.restoreAll();
       this.candidates.length = 0;
       this.candidateBounds.length = 0;
-      this.filtered.length = 0;
       this.cachedRevision = -1;
       this.cachedScene = null;
     }

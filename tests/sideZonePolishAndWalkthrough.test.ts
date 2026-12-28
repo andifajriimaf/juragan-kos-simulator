@@ -220,6 +220,9 @@ test('SideZoneLightOcclusion memudarkan atap/pohon penghalang tanpa mengubah mat
   const secondScene = new THREE.Scene();
   occ.update(secondScene, playerRoot, playerPos, camPos, false);
   occ.clearForScene(scene);
+  // The second scene has no candidates, so no later raycast clears old hits.
+  assert.equal(occ['hitsScratch'].length, 0, 'raycast masih menahan mesh zona lama');
+  assert.equal(occ['filtered'].length, 0, 'filter masih menahan mesh zona lama');
   assert.equal(canopy.userData.__sideOccFadeMat, undefined, 'klon material fade harus di-dispose walau bukan cachedScene');
 });
 
