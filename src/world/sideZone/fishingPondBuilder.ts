@@ -1,3 +1,4 @@
+import type { LakeMaps } from './lakeWarmup';
 import { LakeBoardwalk } from './lakeBoardwalk';
 import type { GraphicsPresetId } from '../../game/core/graphicsPreset';
 import { LakeGeometryVariants } from './lakeRenderPerf';
@@ -98,7 +99,7 @@ export class FishingPondBuilder {
   private rainWetness = 0;
   private animPhase: FishingAnimPhase = 'idle';
 
-  constructor() {
+  constructor(maps?: LakeMaps) {
     this.group.name = 'left_lot_fishing_lake';
 
     const lakeWidth = LAKE_MAX_X - LAKE_MIN_X;
@@ -115,8 +116,8 @@ export class FishingPondBuilder {
 
     // 2. Permukaan air danau realistis: riak organik seamless + peta normal gelombang +
     //    gradasi kedalaman dangkal→dalam lewat warna vertex (Y = +0.09)
-    this.waterTex = createLakeWaterRippleTexture();
-    this.waterNormalTex = createLakeWaterNormalTexture();
+    this.waterTex = maps?.ripple ?? createLakeWaterRippleTexture();
+    this.waterNormalTex = maps?.normal ?? createLakeWaterNormalTexture();
 
     this.waterGeo = new THREE.PlaneGeometry(WATER_WIDTH, WATER_LENGTH, 24, 32);
     applyLakeDepthColors(this.waterGeo, WATER_WIDTH, WATER_LENGTH, 'thawed');
@@ -132,7 +133,7 @@ export class FishingPondBuilder {
     this.group.add(waterMesh);
 
     // Lapisan tipis pantulan awan/langit di atas permukaan air (digeser pelan, tanpa z-fighting)
-    this.cloudReflTex = createLakeCloudReflectionTexture();
+    this.cloudReflTex = maps?.cloud ?? createLakeCloudReflectionTexture();
     this.cloudReflMat = new THREE.MeshBasicMaterial({
       map: this.cloudReflTex,
       transparent: true,
