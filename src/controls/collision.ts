@@ -1,3 +1,4 @@
+import { nextColliderIndex } from '../world/staticColliderIndex.ts';
 import type { AABB } from '../world/KosWorld';
 import type { GameState } from '../types';
 
@@ -23,7 +24,8 @@ export function resolvePlayerCollisions(
   let hadCollision = false;
 
   for (let pass = 0; pass < 2; pass++) {
-    for (let ci = 0; ci < colliders.length; ci++) {
+    for (let ci = nextColliderIndex(colliders, pos.x, pos.z, r, 0); ci < colliders.length;
+      ci = nextColliderIndex(colliders, pos.x, pos.z, r, ci + 1)) {
       const c = colliders[ci];
       if (c.requireNoBlockB && state.upgrades.lahan_baru) continue;
       if (c.requireBlockB && !state.upgrades.lahan_baru) continue;

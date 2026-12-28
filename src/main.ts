@@ -1,3 +1,4 @@
+import { DeferredFrameWork } from './game/core/deferredFrameWork';
 import { runGameBoot, showGameBootFailure } from './ui/bootFailure.ts';
 import { recordRunActivity, recordRunTransaction } from './game/core/lifetimeStats.ts';
 import { rewardForLevel } from './game/core/questAgenda.ts';
@@ -1055,6 +1056,9 @@ class JuraganKosGame {
   }
 
   /** Cek berkala apakah langit berubah cukup jauh untuk membangun ulang environment map. */
+  private readonly envRefreshGate = new DeferredFrameWork();
+  private readonly zoneReleaseGate = new DeferredFrameWork();
+
   private maybeRefreshEnvironmentMap(dt: number): void {
     // Mode hemat (termasuk default Android): tanpa refresh envMap berkala.
     if (!GRAPHICS_PRESETS[this.graphicsPreset].envRefreshEnabled) return;
@@ -1067,8 +1071,16 @@ class JuraganKosGame {
     const sky = this.world.getSkyEnv();
     if (!sky) return;
     if (this.proceduralEnv.needsRefresh(sky)) {
+      // Cache hits are cheap; defer only a new PMREM GPU convolution while
+      // input is active, for at most one second with the same quality.
+      if (!this.proceduralEnv.hasCachedPhase(sky) &&
+          !this.envRefreshGate.canRun(performance.now(), this.isMobileDevice && this.controls.isInputActive(), 1000)) {
+        this.envRefreshTimer = 0.2;
+        return;
+      }
+      this.envRefreshGate.reset();
       this.rebuildEnvironmentMap();
-    }
+    } else this.envRefreshGate.reset();
   }
 
   /** Render satu frame lewat post-processing (desktop / HP modern sesuai preset) atau langsung. */
@@ -7853,11 +7865,17 @@ class JuraganKosGame {
     if (this.sideZoneIdleCheckTimer < 5) return;
     this.sideZoneIdleCheckTimer = 0;
     const now = Date.now();
-    if (
-      this.leftLotZone &&
-      this.sideZoneDisposer.shouldDispose('left_lot', this.activeZone, this.graphicsPreset, this.isMobileDevice, now,
-        this.resourcePressureUntil > now ? 30_000 : undefined)
-    ) {
+    const pressure = this.resourcePressureUntil > now;
+    const expireLeftLot = this.leftLotZone && this.sideZoneDisposer.shouldDispose(
+      'left_lot', this.activeZone, this.graphicsPreset, this.isMobileDevice, now, pressure ? 30_000 : undefined);
+    const expireMarket = this.marketZone && this.sideZoneDisposer.shouldDispose(
+      'market', this.activeZone, this.graphicsPreset, this.isMobileDevice, now, pressure ? 30_000 : undefined);
+    if (!expireLeftLot && !expireMarket) { this.zoneReleaseGate.reset(); return; }
+    if (!this.zoneReleaseGate.canRun(now, !pressure && this.controls.isInputActive(), 2000)) {
+      this.sideZoneIdleCheckTimer = 4.75;
+      return;
+    }
+    if (expireLeftLot && this.leftLotZone) {
       this.sideZoneOcclusion.clearForScene(this.leftLotZone.scene);
       disposeSideZoneGpuExtras(this.leftLotZone.scene);
       this.leftLotZone.dispose();
@@ -7866,11 +7884,10 @@ class JuraganKosGame {
       this.leftLotWestPortalMarker = null;
       this.sideZoneDisposer.clear('left_lot');
     }
-    if (
-      this.marketZone &&
-      this.sideZoneDisposer.shouldDispose('market', this.activeZone, this.graphicsPreset, this.isMobileDevice, now,
-        this.resourcePressureUntil > now ? 30_000 : undefined)
-    ) {
+    // Never release two large scenes in the same frame. If both expired,
+    // check the second on a later frame; memory pressure still skips the input gate.
+    if (expireLeftLot && expireMarket) { this.sideZoneIdleCheckTimer = 5; return; }
+    if (expireMarket && this.marketZone) {
       this.sideZoneOcclusion.clearForScene(this.marketZone.scene);
       disposeSideZoneGpuExtras(this.marketZone.scene);
       this.marketZone.dispose();

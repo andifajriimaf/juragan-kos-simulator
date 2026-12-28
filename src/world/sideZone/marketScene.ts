@@ -5,6 +5,7 @@ import { addRipples, plantTreeBeds, rainStreak } from './marketFinish.ts';
 import { dressMarketGate } from './marketGateDecor.ts';
 import { marketPaving, dressMarketWalk } from './marketWalk.ts';
 import { streetDecor, eastFence, streetXs, sidewalks } from './marketStreetDecor.ts';
+import { updateParticleBuffer } from '../particleBufferUpdate.ts';
 import { buildMapHorizon, horizonGround } from '../mapHorizon.ts';
 // Mini-Scene 3D "Pasar Kampung RT 04" (transisi dari portal ujung kanan jalan raya KosKita).
 // Dirancang menyerupai suasana jalan raya depan KosKita: jalan aspal dua lajur, zebra cross,
@@ -1304,7 +1305,7 @@ export class MarketZone {
       this.rainPosArr[i * 3 + 2] = Math.random() * 24 - 2;
     }
     const rainGeo = new THREE.BufferGeometry();
-    rainGeo.setAttribute('position', new THREE.BufferAttribute(this.rainPosArr, 3));
+    rainGeo.setAttribute('position', new THREE.BufferAttribute(this.rainPosArr, 3).setUsage(THREE.DynamicDrawUsage));
     const rainMat = new THREE.PointsMaterial({
       map: rainStreak(),
       color: 0xcbe8ff,
@@ -1324,7 +1325,7 @@ export class MarketZone {
       this.snowPosArr[i * 3 + 2] = Math.random() * 24 - 2;
     }
     const snowGeo = new THREE.BufferGeometry();
-    snowGeo.setAttribute('position', new THREE.BufferAttribute(this.snowPosArr, 3));
+    snowGeo.setAttribute('position', new THREE.BufferAttribute(this.snowPosArr, 3).setUsage(THREE.DynamicDrawUsage));
     const snowMat = new THREE.PointsMaterial({
       color: 0xf8fafc,
       map: snowSprite(),
@@ -1507,7 +1508,7 @@ export class MarketZone {
         this.rainPosArr[idx] = x;
         this.rainPosArr[idx + 1] = y;
       }
-      (this.rainPoints.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+      updateParticleBuffer(this.rainPoints.geometry.attributes.position as THREE.BufferAttribute, this.rainPoints.geometry.drawRange.count);
     } else if (this.activeWeather === 'snow' && this.snowPoints.visible) {
       const fall = safeDt * 1.65;
       for (let i = 0; i < SNOW_PARTICLE_COUNT; i++) {
@@ -1520,7 +1521,7 @@ export class MarketZone {
         this.snowPosArr[idx] = x;
         this.snowPosArr[idx + 1] = y;
       }
-      (this.snowPoints.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+      updateParticleBuffer(this.snowPoints.geometry.attributes.position as THREE.BufferAttribute, this.snowPoints.geometry.drawRange.count);
     }
   }
 

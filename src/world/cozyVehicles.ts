@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 import { createGltfLoader } from './gltfLoader';
-import { disposeObject3D } from './disposeObject';
+import { disposeObject3D, registerOwnedGltfTextures } from './disposeObject';
 
 export const COZY_VEHICLES = {
   city: './models/vehicles/cozy-city.glb',
@@ -20,6 +20,7 @@ export async function mountCozyVehicle(
   mobile: boolean
 ): Promise<THREE.Object3D[]> {
   const { scene } = await createGltfLoader().loadAsync(`${COZY_VEHICLES[kind]}?v=3`);
+  registerOwnedGltfTextures(scene);
   const names = kind === 'scooter' ? SCOOTER_WHEELS : CAR_WHEELS;
   const wheels: THREE.Object3D[] = [];
   for (const name of names) {

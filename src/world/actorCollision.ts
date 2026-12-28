@@ -1,3 +1,4 @@
+import { nextColliderIndex } from './staticColliderIndex.ts';
 import * as THREE from 'three';
 import type { GameState } from '../types.ts';
 import type { AABB } from './KosWorld.ts';
@@ -20,7 +21,8 @@ export function resolveNpcColliderPushout(
   if (pos.y > 1.8) return; // Ground-floor yard & veranda props only (never blocks stairs/balcony)
   const r = 0.34;
   const hasKolamMewah = Boolean(state.upgrades.kolam_mewah && state.upgrades.lahan_baru);
-  for (let i = 0; i < colliders.length; i++) {
+  for (let i = nextColliderIndex(colliders, pos.x, pos.z, r, 0); i < colliders.length;
+    i = nextColliderIndex(colliders, pos.x, pos.z, r, i + 1)) {
     const c = colliders[i];
     if (c.floor === 2) continue;
     if (c.maxZ < -2.75) continue; // Keep room interiors & doorways unobstructed for tenant pathing

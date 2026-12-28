@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { disposeObject3D } from './disposeObject';
+import { disposeObject3D, registerOwnedGltfTextures } from './disposeObject';
 
 export const OWNER_ASSET_IDS = [
   'bed', 'desk', 'chair', 'wardrobe', 'rug', 'plant', 'succulent',
@@ -29,6 +29,7 @@ export class OwnerRoomAssets {
     this.loading = Promise.all(OWNER_ASSET_IDS.map(async id => {
       try {
         const model = await readAsset(id);
+        if (!read) registerOwnedGltfTextures(model);
         if (this.disposed) { disposeObject3D(model); return; }
         this.templates.set(id, model);
       } catch (err) {

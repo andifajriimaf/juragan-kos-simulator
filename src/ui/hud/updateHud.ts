@@ -288,7 +288,7 @@ function updateHudStats(host: HudUpdateHost): void {
     cache.profileName = profileName;
     if (els.profileName) els.profileName.textContent = profileName;
   }
-  const moneyStr = formatRupiah(st.money);
+  const moneyStr = st.money === cache.lastMoney && cache.money ? cache.money : formatRupiah(st.money);
   if (moneyStr !== cache.money) {
     const prevMoney = cache.lastMoney;
     cache.money = moneyStr;
@@ -523,7 +523,8 @@ function updateHudObjectiveBanner(host: HudUpdateHost): void {
   const els = host.elements;
   const cache = host.cache;
   // Smart objective banner
-  const activeTrash = st.trashSpots.filter((t) => t.active).length;
+  let activeTrash = 0;
+  for (const spot of st.trashSpots) if (spot.active) activeTrash++;
   const dueTenant = st.rooms.find(
     (r) => r.tenant && (r.tenant.rentStatus === 'due' || r.tenant.rentStatus === 'late')
   );

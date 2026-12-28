@@ -20,9 +20,45 @@ const MATERIAL_TEX_SLOTS = [
 type MaterialWithTexSlots = THREE.Material &
   Partial<Record<(typeof MATERIAL_TEX_SLOTS)[number], THREE.Texture | null | undefined>>;
 
+// Explicit ownership for single-use GLB instances or catalog templates.
+// Never infer it for all GLTFLoader results: SkeletonUtils and texture budgets
+// intentionally share resources. Do not close ImageBitmap (may be shared).
+const gltfTextureOwners = new WeakMap<THREE.Texture, THREE.Object3D>();
+const ambiguousOwners = new WeakSet<THREE.Texture>();
+
+export function registerOwnedGltfTextures(root: THREE.Object3D): void {
+  root.traverse(obj => {
+    const raw = (obj as THREE.Mesh).material;
+    if (!raw || (obj as THREE.SkinnedMesh).isSkinnedMesh) return;
+    for (const mat of Array.isArray(raw) ? raw : [raw]) {
+      if (mat.userData?.shared) continue;
+      const m = mat as MaterialWithTexSlots;
+      for (const slot of MATERIAL_TEX_SLOTS) {
+        const tex = m[slot];
+        if (!tex || tex.userData?.shared || ambiguousOwners.has(tex)) continue;
+        const existing = gltfTextureOwners.get(tex);
+        if (existing && existing !== root) {
+          ambiguousOwners.add(tex);
+          gltfTextureOwners.delete(tex);
+        } else gltfTextureOwners.set(tex, root);
+      }
+    }
+  });
+}
+
+function textureBelongsToTree(tex: THREE.Texture, root: THREE.Object3D): boolean {
+  if (ambiguousOwners.has(tex)) return false;
+  const owner = gltfTextureOwners.get(tex);
+  if (!owner) return tex instanceof THREE.CanvasTexture || tex instanceof THREE.DataTexture;
+  for (let node: THREE.Object3D | null = owner; node; node = node.parent) {
+    if (node === root) return true;
+  }
+  return false;
+}
+
 /**
  * Recursively disposes GPU resources (geometries, materials, and non-shared Canvas/Data textures
- * across all PBR material texture slots) inside an Object3D subtree before or after removing it
+ * and explicitly owned GLB textures across PBR material texture slots) inside an Object3D subtree before or after removing it
  * from the scene.
  *
  * SkinnedMesh geometries/materials/textures are preserved because SkeletonUtils.clone()
@@ -63,7 +99,7 @@ export function disposeObject3D(root: THREE.Object3D | null | undefined, options
           !seenTex.has(tex) &&
           !skip?.has(tex) &&
           !tex.userData?.shared &&
-          (tex instanceof THREE.CanvasTexture || tex instanceof THREE.DataTexture)
+          textureBelongsToTree(tex, root)
         ) {
           seenTex.add(tex);
           tex.dispose();
