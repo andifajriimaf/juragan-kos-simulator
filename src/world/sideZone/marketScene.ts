@@ -1,3 +1,4 @@
+import { prepareMarketShadowTarget } from './marketShadowTarget.ts';
 import { SeasonalSurfaceMaterials } from '../seasonalSurfaceMaterials.ts';
 import { getSeasonGrassTint } from '../../game/core/seasons.ts';
 import { activePointCount } from './lakeRenderPerf.ts';
@@ -276,12 +277,22 @@ export class MarketZone {
     this.scene.onBeforeRender = (renderer, _scene, camera) => {
       this.villagers.prepareRain(camera);
       const shadow = renderer.shadowMap;
-      if (!shadow.enabled || !this.sunLight.castShadow) return;
+      if (!this.sunLight.castShadow) {
+        // Hemat can be selected while this scene is already resident.
+        const sun = this.sunLight.shadow;
+        if (sun.map) {
+          sun.map.dispose();
+          sun.map = null;
+        }
+        return;
+      }
+      if (!shadow.enabled) return;
       // A camera turn can expose a previously skipped shadow even while idle.
       const plants = this.plantShadows.prepare(camera, this.marketTrees,
         this.plantScatter.renderGroup, shadow.autoUpdate || shadow.needsUpdate);
       if (this.villagers.prepareShadows(camera, plants)) {
         if (!plants) this.plantShadows.prepare(camera, this.marketTrees, this.plantScatter.renderGroup, true);
+        prepareMarketShadowTarget(this.sunLight.shadow, shadow.type, renderer.capabilities.reversedDepthBuffer);
         shadow.needsUpdate = true;
       }
     };
