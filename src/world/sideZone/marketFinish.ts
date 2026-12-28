@@ -90,19 +90,21 @@ export function addRipples(group: THREE.Group) {
   }));
   mesh.renderOrder = 1;
   group.add(mesh);
+  const offsets = Array.from({length: count}, (_, i) => 0.105*Math.cos(i*2.7));
   function update(time: number) {
     for (let i = 0; i < count; i++) {
       const center = centers[Math.floor(i/3)];
       const phase = (time*1.32+i*0.37)%1;
       const x = center.x + (i%3-1)*0.32;
-      const z = center.z + 0.105*Math.cos(i*2.7);
+      const z = center.z + offsets[i];
+      const radius = 0.025+phase*0.16;
+      const alpha = 0.68*(1-phase);
       for (let j = 0; j < segments; j++) {
         const v = (i*segments+j)*2;
-        const radius = 0.025+phase*0.16;
         for (let k = 0; k < 2; k++) {
           const r = radius+k*0.011;
           pos.setXYZ(v+k, x+r*unit[j][0], center.y+0.005, z+r*unit[j][1]);
-          colors.setW(v+k, 0.68*(1-phase));
+          colors.setW(v+k, alpha);
         }
       }
     }

@@ -56,6 +56,7 @@ interface MarketVillagerSpec {
 export interface MarketVillagers {
   /** Menunggu karakter GLB selesai dimuat; aman dipanggil sekali saja. */
   load(immediate?: boolean): void;
+  warmRainMaterial(): void;
   prepareRain(camera: THREE.Camera): void;
   prepareShadows(camera: THREE.Camera, refresh: boolean): boolean;
   restoreShadows(): void;
@@ -407,6 +408,18 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
   };
 
   return {
+    warmRainMaterial() {
+      // Three compiles hidden meshes too. One rig covers the shared hardware
+      // and canopy shader variants without creating eleven umbrellas at boot.
+      const first = villagers[0];
+      if (raining || !first || first.rig.group.getObjectByName('marketUmbrella')) return;
+      first.rig.setUmbrella(true, first.umbrellaColor);
+      try {
+        umbrellas.register(host.scene, first.rig.group, MARKET_VILLAGER_SPECS.length);
+      } finally {
+        first.rig.setUmbrella(false, first.umbrellaColor);
+      }
+    },
     prepareRain(camera) { if (raining) umbrellas.prepare(camera); },
     prepareShadows(camera, refresh) {
       shadows.begin(camera);

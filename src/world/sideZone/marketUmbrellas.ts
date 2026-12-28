@@ -4,6 +4,9 @@ import { Camera, Frustum, InstancedMesh, Matrix4, Mesh, Object3D, Scene } from '
 // articulated transform, canopy colour and shadow. Instance only the five
 // identical non-casting hardware meshes across the eleven rigs.
 export class MarketUmbrellas {
+  // The batched market factory uses one fixed dome shape. Every rig is
+  // released together when the market closes. Materials remain per NPC.
+  private dome?: Mesh['geometry'];
   private readonly batches: InstancedMesh[] = [];
   private readonly sources: { root: Object3D; holder: Object3D; parts: Mesh[] }[] = [];
   private readonly frustum = new Frustum();
@@ -16,7 +19,15 @@ export class MarketUmbrellas {
     if (!holder) return;
     const parts: Mesh[] = [];
     holder.traverse(part => {
-      if (part instanceof Mesh && !part.castShadow) parts.push(part);
+      if (!(part instanceof Mesh)) return;
+      if (!part.castShadow) parts.push(part);
+      else if (part.name === 'marketUmbrellaDome') {
+        if (!this.dome) this.dome = part.geometry;
+        else if (this.dome !== part.geometry) {
+          part.geometry.dispose();
+          part.geometry = this.dome;
+        }
+      }
     });
     if (!parts.length || this.sources.length >= capacity) return;
     if (!this.batches.length) {
@@ -69,6 +80,7 @@ export class MarketUmbrellas {
       batch.removeFromParent();
       batch.dispose();
     }
+    this.dome = undefined;
     this.sources.length = this.batches.length = 0;
   }
 }

@@ -78,3 +78,45 @@ test('rain hardware shares draws while canopies and closed shops keep visibility
   rain.dispose();
   assert.equal(scene.children.length, 3);
 });
+
+test('nearby plants join a camera-triggered refresh before entering the view', () => {
+  const camera = new T.PerspectiveCamera(60, 1, 0.1, 100);
+  const plants = new T.Group();
+  for (const x of [10, 12]) {
+    const plant = new T.Mesh(new T.BoxGeometry());
+    plant.position.set(x, 0, -10);
+    plant.castShadow = true;
+    plants.add(plant);
+  }
+  plants.updateMatrixWorld();
+  const shadows = new MarketPlantShadows();
+  assert.ok(shadows.prepare(camera, [], plants, true));
+  assert.ok(plants.children.every(o => !o.castShadow));
+  shadows.restore();
+  camera.position.x = 4;
+  camera.updateMatrixWorld();
+  assert.ok(shadows.prepare(camera, [], plants, false));
+  assert.ok(plants.children.every(o => o.castShadow));
+  shadows.restore();
+  camera.position.x = 6;
+  camera.updateMatrixWorld();
+  assert.equal(shadows.prepare(camera, [], plants, false), false);
+});
+
+test('market umbrella domes reuse geometry while keeping individual materials', () => {
+  const scene = new T.Scene(), rain = new MarketUmbrellas();
+  const domes = [0xff0000, 0x2288ff].map(color => {
+    const holder = new T.Group();
+    holder.name = 'marketUmbrella';
+    const dome = new T.Mesh(new T.SphereGeometry(), new T.MeshBasicMaterial({color}));
+    dome.castShadow = true;
+    dome.name = 'marketUmbrellaDome';
+    holder.add(dome, new T.Mesh());
+    scene.add(holder);
+    rain.register(scene, holder, 2);
+    return dome;
+  });
+  assert.equal(domes[0].geometry, domes[1].geometry);
+  assert.notEqual(domes[0].material, domes[1].material);
+  rain.dispose();
+});
