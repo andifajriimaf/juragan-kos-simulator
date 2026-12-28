@@ -16,6 +16,8 @@ export function interactionUnavailableReason(
 ): string | null {
   const p = probe.player;
 
+  if (info.kind === 'lake_bench') return null;
+
   if (info.kind === 'furniture_slot') return 'Pasang furnitur lewat HP → Toko Online';
 
   if (info.kind === 'elevator') {
@@ -101,7 +103,7 @@ export function interactionUnavailableReason(
   }
 
   if (info.kind === 'left_lot_fishing_spot') {
-    return isPlayerOnFishingPier(p.x, p.z) ? null : 'Berdiri di dek dermaga untuk memancing';
+    return !probe.isSitting && isPlayerOnFishingPier(p.x, p.z) ? null : 'Berdiri di dek dermaga untuk memancing';
   }
 
   return null;

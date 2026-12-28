@@ -1,6 +1,7 @@
 // Upgrade murah awal: rak sepatu & keset teras per kamar/blok, dispenser galon,
 // dan jemuran. Dipisah dari KosWorld; host menyediakan grup tujuan & material.
 
+import { makeRackRow } from './cozyShoeRack';
 import * as THREE from 'three';
 import { makeCanvasTexture, tagInteractable } from './kosUtils';
 import { getPropTexture } from './propTextures';
@@ -37,50 +38,18 @@ export interface CheapUpgradesBuilderHost {
 
 export function buildCheapUpgradesGroup(
   host: CheapUpgradesBuilderHost,
-  woodMat: THREE.Material,
-  darkWoodMat: THREE.Material
+  floor2Y: number
 ): void {
   // 0. UPGRADE MURAH AWAL (Rak Sepatu & Keset Teras merata per kamar & blok, Dispenser Galon) + Sapu & Penyiram Harian
   const fabricMap = getPropTexture('linen');
   const steelMap = getPropTexture('brushedSteel');
-  const shoeMatBlue = host.mat(0x2563eb, 0.75, fabricMap);
-  const shoeMatRed = host.mat(0xdc2626, 0.75, fabricMap);
-  const shoeMatGreen = host.mat(0x16a34a, 0.75, fabricMap);
-  const kesetMat = host.mat(0x92400e, 0.92, fabricMap);
-  const addRoomRackAndMat = (
-    cx: number,
-    baseY: number,
-    pairAlt: boolean,
-    target: THREE.Group
-  ) => {
-    const rx = cx - 1.18;
-    const rz = -3.18;
-    host.addBox(0.72, 0.035, 0.28, rx, baseY + 0.14, rz, woodMat, target);
-    host.addBox(0.72, 0.035, 0.28, rx, baseY + 0.40, rz, woodMat, target);
-    host.addBox(0.72, 0.035, 0.28, rx, baseY + 0.66, rz, woodMat, target);
-    host.addBox(0.045, 0.70, 0.28, rx - 0.34, baseY + 0.35, rz, darkWoodMat, target);
-    host.addBox(0.045, 0.70, 0.28, rx + 0.34, baseY + 0.35, rz, darkWoodMat, target);
-    const s1 = pairAlt ? shoeMatGreen : shoeMatBlue;
-    const s2 = pairAlt ? shoeMatBlue : shoeMatRed;
-    host.addBox(0.10, 0.04, 0.20, rx - 0.18, baseY + 0.18, rz, s1, target);
-    host.addBox(0.10, 0.04, 0.20, rx - 0.06, baseY + 0.18, rz, s1, target);
-    host.addBox(0.10, 0.04, 0.20, rx + 0.08, baseY + 0.44, rz, s2, target);
-    host.addBox(0.10, 0.04, 0.20, rx + 0.20, baseY + 0.44, rz, s2, target);
-    host.addBox(0.75, 0.02, 0.45, cx, baseY + 0.16, -2.55, kesetMat, target);
-  };
-
-  host.rakSepatuGroup.visible = false;
-  host.rakSepatuFloor2Group.visible = false;
-  host.rakSepatuBlockBGroup.visible = false;
-  host.rakSepatuBlockBFloor2Group.visible = false;
-  [-4.0, 0, 4.0].forEach((cx, i) => {
-    addRoomRackAndMat(cx, 0, i % 2 === 1, host.rakSepatuGroup);
-    addRoomRackAndMat(cx, 3.18, i % 2 === 0, host.rakSepatuFloor2Group);
-  });
-  [10.5, 14.5, 18.5].forEach((cx, i) => {
-    addRoomRackAndMat(cx, 0, i % 2 === 0, host.rakSepatuBlockBGroup);
-    addRoomRackAndMat(cx, 3.18, i % 2 === 1, host.rakSepatuBlockBFloor2Group);
-  });
+  const row = makeRackRow();
+  // Surface heights include the marble overlay on both VIP terraces.
+  const marbleTop = 0.2 + 0.025 / 2;
+  row(host.rakSepatuGroup, 0, 0.14);
+  row(host.rakSepatuFloor2Group, 0, floor2Y + 0.11);
+  row(host.rakSepatuBlockBGroup, 14.5, marbleTop);
+  row(host.rakSepatuBlockBFloor2Group, 14.5, floor2Y + marbleTop);
   host.scene.add(host.rakSepatuGroup);
   host.secondFloorGroup.add(host.rakSepatuFloor2Group);
   host.blockBGroup.add(host.rakSepatuBlockBGroup);

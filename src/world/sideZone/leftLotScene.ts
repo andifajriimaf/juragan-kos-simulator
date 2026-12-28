@@ -30,6 +30,7 @@ import { GardenActionAnimator, type GardenAnimTargetCallbacks } from './gardenAc
 import type { GardenActionKind } from '../../game/sideZone/gardenAnimState';
 import { LightningStorm } from '../lightningStorm';
 import { computeLeftLotStreetLampLevels } from './leftLotLighting';
+import { batchLakeGate } from './lakeGateBatch';
 import { buildKampungGateFrame } from './kampungGate';
 import { makeGateSignTexture } from './gateSignBoard';
 import { LeftLotTrees } from './leftLotTrees';
@@ -436,10 +437,10 @@ export class LeftLotZone {
     const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.75 });
     const signGroup = new THREE.Group();
     signGroup.position.set(3.85, 0, 3.85);
-    this.addBox(0.12, 1.45, 0.12, -0.75, 0.72, 0, postMat, signGroup, true, true);
-    this.addBox(0.12, 1.45, 0.12, 0.75, 0.72, 0, postMat, signGroup, true, true);
-    this.addBox(0.18, 0.06, 0.18, -0.75, 1.47, 0, woodMat, signGroup, true, true);
-    this.addBox(0.18, 0.06, 0.18, 0.75, 1.47, 0, woodMat, signGroup, true, true);
+    addLakeBatch(signGroup, new THREE.BoxGeometry(0.12, 1.45, 0.12), postMat,
+      [[-0.75, 0.72, 0], [0.75, 0.72, 0]]);
+    addLakeBatch(signGroup, new THREE.BoxGeometry(0.18, 0.06, 0.18), woodMat,
+      [[-0.75, 1.47, 0], [0.75, 1.47, 0]]);
     this.addBox(1.85, 0.92, 0.1, 0, 1.25, 0, signMat, signGroup, true, true);
     // Bingkai kayu di sekeliling papan
     this.addBox(2.05, 0.09, 0.13, 0, 1.75, 0, woodMat, signGroup, true, true);
@@ -486,7 +487,7 @@ export class LeftLotZone {
 
     // Gapura kayu kampung di ujung kanan gang menuju KosKita (x = +13.5)
     const rx = 13.5;
-    buildKampungGateFrame({
+    const kosGate = buildKampungGateFrame({
       scene: this.scene,
       x: rx,
       z: 7.8,
@@ -497,6 +498,7 @@ export class LeftLotZone {
       materials: gateMaterials,
       sign: { offsetX: 0, z: -0.18, y: 3.15, width: 4.4, height: 0.72 },
     });
+    batchLakeGate(kosGate);
 
     // Papan penunjuk arah "KOSKITA →" panjang & rata tengah gapura, menghadap Lahan Kiri
     const returnSignTex = makeGateSignTexture(4.4, 0.72, { title: 'KOSKITA  →' });
@@ -517,7 +519,7 @@ export class LeftLotZone {
     // Gapura kayu kampung di ujung kiri gang menuju Pasar Kampung RT 04 (x = -13.5).
     // Dicerminkan 180° dari gapura "KOSKITA →" supaya bentuk, tiang, atap genteng, & papan arahnya identik.
     const lx = -13.5;
-    buildKampungGateFrame({
+    const marketGate = buildKampungGateFrame({
       scene: this.scene,
       x: lx,
       z: 7.8,
@@ -528,6 +530,7 @@ export class LeftLotZone {
       materials: gateMaterials,
       sign: { offsetX: 0, z: -0.18, y: 3.15, width: 4.4, height: 0.72 },
     });
+    batchLakeGate(marketGate);
 
     // Papan penunjuk arah "← PASAR" panjang & rata tengah gapura, menghadap Lahan Kiri
     // (gaya sama persis dengan papan "KOSKITA →")
@@ -758,16 +761,15 @@ export class LeftLotZone {
     // Lampu taman pendek di sisi jalan masuk kebun & bahu utara jalan kerikil (di luar badan jalan z = 5.0..10.6)
     const gardenPostMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2e, roughness: 0.86, map: makeWoodTexture('#7a4a26', '#553018') });
     const gardenLampCapMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 });
-    const gardenLampSpots: readonly (readonly [number, number])[] = [
-      [-3.35, 2.6],
-      [3.35, 2.6],
-      [-3.35, 10.9],
-      [3.35, 10.9],
-    ];
-    for (const [lx, lz] of gardenLampSpots) {
-      this.addBox(0.1, 1.1, 0.1, lx, 0.55, lz, gardenPostMat, this.scene, true, true);
-      this.addBox(0.2, 0.16, 0.2, lx, 1.16, lz, this.lampBulbMat, this.scene, false, false);
-      this.addBox(0.28, 0.06, 0.28, lx, 1.28, lz, gardenLampCapMat, this.scene, false, false);
+    // Group each row separately so the other row can still be culled.
+    for (const z of [2.6, 10.9]) {
+      addLakeBatch(this.scene, new THREE.BoxGeometry(0.1, 1.1, 0.1), gardenPostMat,
+        [[-3.35, 0.55, z], [3.35, 0.55, z]]);
+      const bulbs = addLakeBatch(this.scene, new THREE.BoxGeometry(0.2, 0.16, 0.2), this.lampBulbMat,
+        [[-3.35, 1.16, z], [3.35, 1.16, z]], false);
+      const caps = addLakeBatch(this.scene, new THREE.BoxGeometry(0.28, 0.06, 0.28), gardenLampCapMat,
+        [[-3.35, 1.28, z], [3.35, 1.28, z]], false);
+      bulbs.receiveShadow = caps.receiveShadow = false;
     }
 
     // 3 PointLight persisten jangkauan luas (selalu ada sejak awal, hanya .intensity diubah di syncLighting)

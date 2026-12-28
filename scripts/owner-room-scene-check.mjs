@@ -3,6 +3,10 @@
 import { createServer } from 'vite';
 import { Box3, Vector3, Scene, Group } from 'three';
 import assert from 'node:assert/strict';
+import { resolvePlayerCollisions } from '../src/controls/collision.ts';
+
+const PLAYER_RADIUS = 0.3; // PlayerControls.playerRadius
+const state = { upgrades: {}, rooms: [] };
 const nop = () => {};
 globalThis.document = {
   createElement(type) {
@@ -40,23 +44,31 @@ try {
   for (let tier = 1; tier <= 4; tier++) {
     const progress = { house: tier, bed: tier, desk: tier, storage: tier, lounge: tier };
     const room = new OwnerRoomScene(progress);
+    room.group.visible = true; // As when entering the room.
     room.group.updateMatrixWorld(true);
     const size = new Box3().setFromObject(room.group).getSize(new Vector3());
     const bounds = getOwnerRoomWalkBounds(tier);
     let meshes = 0;
-    room.group.traverse((obj) => { if (obj.isMesh) meshes++; });
+    // Batched furniture keeps hidden originals for the decor editor.
+    room.group.traverseVisible((obj) => { if (obj.isMesh) meshes++; });
+    assert.ok(meshes > 0, 'room visible');
     if (tier === 1) baseMeshes = meshes;
     assert.ok(meshes <= baseMeshes + 100, 'annex mesh budget');
     assert.ok(size.x > previousWidth);
     assert.equal(room.getInteractables().length, 4);
     assert.equal(new Set(room.getInteractables()).size, 4);
     assert.ok(room.colliders.every((c) => c.minX < c.maxX && c.minZ < c.maxZ));
-    const collides = (x, z) => room.colliders.some((c) =>
-      x + 0.3 > c.minX && x - 0.3 < c.maxX && z + 0.3 > c.minZ && z - 0.3 < c.maxZ);
+    // Same circle and indoor collision rules as applyPlayerMovement.
+    const collides = (x, z) => resolvePlayerCollisions(
+      { x, y: OWNER_ROOM_ENTRY.y, z }, PLAYER_RADIUS, room.colliders, state, false);
     assert.ok(!collides(OWNER_ROOM_ENTRY.x, OWNER_ROOM_ENTRY.z));
     assert.ok(!collides(OWNER_ROOM_WAKE_SPOT.x, OWNER_ROOM_WAKE_SPOT.z));
-    for (let x = OWNER_ROOM_ORIGIN_X + 3.7; x < bounds.maxX - 0.6; x += 0.1) {
-      assert.ok(!collides(x, OWNER_ROOM_ORIGIN_Z + 0.25), 'annex corridor at ' + x);
+    if (tier > 1) {
+      const z = OWNER_ROOM_ORIGIN_Z + 0.25;
+      for (let x = OWNER_ROOM_ORIGIN_X + 3.7; x < bounds.maxX - 0.6; x += 0.1) {
+        assert.ok(!collides(x, z), `Lv${tier} annex corridor at ${x.toFixed(2)}`);
+      }
+      assert.ok(collides(bounds.maxX, z), `Lv${tier} wardrobe remains solid`);
     }
     assert.equal(room.toggleLamp(), false);
     assert.equal(room.toggleLamp(), true);

@@ -6,6 +6,7 @@ import { readCachedWorldPosition } from '../../world/kosUtils.ts';
 export interface RaycastTargetHost {
   readonly state: GameState;
   readonly started: boolean;
+  readonly isSitting?: boolean;
   readonly modalOpen: boolean;
   /** True selama cutscene/dialog intro Pak RT: sembunyikan prompt & target info. */
   readonly pakRtIntroLocked?: boolean;
@@ -238,6 +239,8 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
         } else if (info.kind === 'lamp') {
           const rm = info.roomIndex !== undefined ? host.state.rooms[info.roomIndex] : undefined;
           bias = rm?.lampBroken ? -0.95 : -0.35;
+        } else if (info.kind === 'lake_bench') {
+          bias = -0.65;
         } else if (info.kind === 'garden_bench') {
           bias = 0.7;
         } else if (info.kind === 'placed_plant') {
@@ -271,6 +274,7 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
     // Label diambil dari state terkini tiap frame (pintu kosong/terisi, lampu rusak/normal)
     // sehingga prompt ikut berubah tanpa perlu keluar-masuk fokus.
     promptLabel = resolveInteractionLabel(found, host.state);
+    if (found.kind === 'lake_bench' && host.isSitting) promptLabel = 'Berdiri';
     if (found.kind === 'street_npc') {
       const dc = host.state.dailyChores;
       const doneToday =

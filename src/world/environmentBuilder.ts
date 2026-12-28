@@ -1,4 +1,6 @@
 import { buildDistantHomes, buildTimberBarrier } from './cozyStreetBackdrop.ts';
+import { makeLotFence, saleBoardTexture } from './tropicalLot';
+import { batchRigidChildren } from './rigidBatches';
 import { buildMapHorizon } from './mapHorizon.ts';
 import { buildDistantCozyTrees } from './distantCozyTrees.ts';
 import { SIDEWALK_WIDTH, NEAR_CURB_Z, ROAD_CENTER_Z, FAR_CURB_Z, NEAR_WALK_Z, FAR_WALK_Z, southZ } from '../game/core/streetLayout.ts';
@@ -316,7 +318,7 @@ function buildLahanUsahaAlley(host: EnvironmentBuilderHost): void {
   const alleyCenterX = -10.2;
   const alleyTex = makeCanvasTexture(512, 512, (ctx, w, h) => {
     // Tekstur jalan batu kerikil perkebunan (selaras dengan jalan utama di Lahan Usaha)
-    ctx.fillStyle = '#9c8365';
+    ctx.fillStyle = '#bb9c77';
     ctx.fillRect(0, 0, w, h);
     let seed = 7319;
     const rand = () => {
@@ -402,13 +404,21 @@ function buildLahanUsahaAlley(host: EnvironmentBuilderHost): void {
   host.addBox(2.35, 0.72, 0.12, 0, 3.15, 0.15, alleySignMat, gateGroup, false, false);
 
   // Dua tiang lentera kampung hangat di sepanjang gang kecil (ikut siklus senja/malam/hujan)
-  const alleyCapMat = host.mat(0x334155, 0.7);
+  const lanterns = new THREE.Group();
   for (const lz of [2.6, -2.6]) {
     const lx = alleyCenterX - 1.32;
-    host.addBox(0.11, 2.25, 0.11, lx, 1.12, lz, postMat, host.scene, false, false);
-    host.addBox(0.24, 0.28, 0.24, lx, 2.35, lz, alleyBulbMat, host.scene, false, false);
-    host.addBox(0.34, 0.08, 0.34, lx, 2.52, lz, alleyCapMat, host.scene, false, false);
+    host.addBox(0.12, 2.25, 0.12, lx, 1.12, lz, postMat, lanterns, false, false);
+    host.addBox(0.24, 0.28, 0.24, lx, 2.35, lz, alleyBulbMat, lanterns, false, false);
+    for (const y of [2.18, 2.52]) {
+      host.addBox(0.34, 0.08, 0.34, lx, y, lz, darkWoodMat, lanterns, false, false);
+    }
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.29, 0.17, 4, 1, true), beamMat);
+    cap.position.set(lx, 2.64, lz);
+    cap.rotation.y = Math.PI / 4;
+    lanterns.add(cap);
   }
+  batchRigidChildren(lanterns);
+  host.scene.add(lanterns);
   const alleyLight = new THREE.PointLight(0xffd28a, 0, 14, 1.8);
   alleyLight.position.set(alleyCenterX, 2.8, 0.0);
   host.scene.add(alleyLight);
@@ -445,27 +455,11 @@ function buildLahanUsahaAlley(host: EnvironmentBuilderHost): void {
 
 function buildExpansionLots(host: EnvironmentBuilderHost): void {
   // Two future-expansion empty lots flanking Kos (Left & Right) with perimeter wood fence & "TANAH DIJUAL" signboards
-  const futureSaleSignTex = makeCanvasTexture(360, 200, (ctx, w, h) => {
-    ctx.fillStyle = '#fef3c7';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#dc2626';
-    ctx.lineWidth = 10;
-    ctx.strokeRect(8, 8, w - 16, h - 16);
-    ctx.fillStyle = '#dc2626';
-    ctx.font = 'bold 42px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('TANAH DIJUAL', w / 2, 74);
-    ctx.fillStyle = '#1e293b';
-    ctx.font = 'bold 22px sans-serif';
-    ctx.fillText('LAHAN EKSPANSI', w / 2, 122);
-    ctx.fillStyle = '#475569';
-    ctx.font = 'bold 18px sans-serif';
-    ctx.fillText('Segera Hadir', w / 2, 160);
-  });
-  const futureLotPostMat = host.mat(0x8a4a1e, 0.9, getPropTexture('wood'));
-  const futureLotRailMat = host.mat(0xb0722c, 0.88, getPropTexture('wood'));
+  const fence = makeLotFence();
+  const futureSaleSignTex = saleBoardTexture();
+  const futureLotPostMat = host.mat(0xaa6935, 0.9, getPropTexture('wood'));
   const futureLotSignMat = new THREE.MeshStandardMaterial({ map: futureSaleSignTex, roughness: 0.55 });
-  const futureLotBackMat = host.mat(0x64748b, 0.78);
+  const futureLotBackMat = futureLotPostMat;
   let futureLotIdx = 0;
   for (const lot of [
     // Dua petak kiri digeser ke -X agar terbuka gang kecil selebar ~3.6 m di samping kiri kos (X = -12..-8.4)
@@ -478,26 +472,7 @@ function buildExpansionLots(host: EnvironmentBuilderHost): void {
   ]) {
     futureLotIdx += 1;
     const lotGroup = new THREE.Group();
-    const minX = lot.cx - lot.w / 2;
-    const maxX = lot.cx + lot.w / 2;
-    const minZ = lot.cz - lot.d / 2;
-    const maxZ = lot.cz + lot.d / 2;
-    const frontZ = lot.faceNegZ ? minZ : maxZ;
-    const backZ = lot.faceNegZ ? maxZ : minZ;
-    // Perimeter wooden posts + horizontal rails (double rails on road-facing front)
-    host.addBox(lot.w, 0.08, 0.08, lot.cx, 0.78, frontZ, futureLotRailMat, lotGroup, false, false);
-    host.addBox(lot.w, 0.08, 0.08, lot.cx, 0.42, frontZ, futureLotRailMat, lotGroup, false, false);
-    host.addBox(lot.w, 0.08, 0.08, lot.cx, 0.78, backZ, futureLotRailMat, lotGroup, false, false);
-    host.addBox(0.08, 0.08, lot.d, minX, 0.78, lot.cz, futureLotRailMat, lotGroup, false, false);
-    host.addBox(0.08, 0.08, lot.d, maxX, 0.78, lot.cz, futureLotRailMat, lotGroup, false, false);
-    for (let px = minX; px <= maxX + 0.01; px += lot.w / 4) {
-      host.addBox(0.14, 1.05, 0.14, px, 0.52, maxZ, futureLotPostMat, lotGroup, false, false);
-      host.addBox(0.14, 1.05, 0.14, px, 0.52, minZ, futureLotPostMat, lotGroup, false, false);
-    }
-    for (let pz = minZ + 3.35; pz < maxZ - 0.5; pz += 3.35) {
-      host.addBox(0.14, 1.05, 0.14, minX, 0.52, pz, futureLotPostMat, lotGroup, false, false);
-      host.addBox(0.14, 1.05, 0.14, maxX, 0.52, pz, futureLotPostMat, lotGroup, false, false);
-    }
+    fence(lotGroup, lot.cx, lot.cz, lot.w, lot.d, lot.faceNegZ);
     // Prominent elevated "TANAH DIJUAL" signboard with posts mounted behind the board (z = -0.10) so zero wood pokes through the text!
     const signPivot = new THREE.Group();
     signPivot.position.set(lot.signX, 0, lot.signZ);
@@ -505,6 +480,7 @@ function buildExpansionLots(host: EnvironmentBuilderHost): void {
     host.addBox(0.12, 2.75, 0.12, -0.88, 1.38, -0.1, futureLotPostMat, signPivot, true, false);
     host.addBox(0.12, 2.75, 0.12, 0.88, 1.38, -0.1, futureLotPostMat, signPivot, true, false);
     host.addBox(2.35, 1.3, 0.09, 0, 2.28, 0, futureLotBackMat, signPivot, true, false);
+    batchRigidChildren(signPivot);
     const face = new THREE.Mesh(new THREE.PlaneGeometry(2.26, 1.22), futureLotSignMat);
     face.position.set(0, 2.28, 0.055);
     signPivot.add(face);

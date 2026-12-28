@@ -1,8 +1,10 @@
+import { makeLotFence, saleBoardTexture } from './tropicalLot';
+import { batchRigidChildren } from './rigidBatches';
 import { batchBuildingParts } from './ownerHouseBatch.ts';
 import { balconyGarden, porchPosts, walnutCanopy } from './cozyVeranda.ts';
 import * as THREE from 'three';
 import type { AABB } from './KosWorld';
-import { makeCanvasTexture, tagInteractable } from './kosUtils';
+import { tagInteractable } from './kosUtils';
 import { LAUNDRY_LOT } from './laundryBounds';
 import { makeAbandonedBrickTexture, makeBrickTexture, makeWallTexture, makeWarmFloorTexture } from './stylized';
 import { getPropTexture } from './propTextures';
@@ -98,49 +100,15 @@ export function buildBlockBExpansionGroup(
   // 4. ADJACENT LAND PLOT ("TANAH DIJUAL") -> Transforms into KOS BLOK B (Rooms 301–303)!
   host.adjacentLotSign.visible = true;
   // Pagar kayu lahan kosong: kayu termakan cuaca (tekstur motif kayu properti yang sudah ada)
-  const postMat = host.mat(0x8a4a1e, 0.9, getPropTexture('wood'));
-  const lotRailMat = host.mat(0xb0722c, 0.88, getPropTexture('wood'));
-  // Perimeter wooden post-and-rail fence matching the left & right expansion lots (disappears when Blok B is built)
-  const lotCx = 15.2;
-  const lotCz = -1.14;
-  const lotW = 13.6;
-  const lotD = 14.32;
-  const lotMinX = lotCx - lotW / 2;
-  const lotMaxX = lotCx + lotW / 2;
-  const lotMinZ = lotCz - lotD / 2;
-  const lotMaxZ = lotCz + lotD / 2;
-  host.addBox(lotW, 0.08, 0.08, lotCx, 0.78, lotMaxZ, lotRailMat, host.adjacentLotSign, false, false);
-  host.addBox(lotW, 0.08, 0.08, lotCx, 0.42, lotMaxZ, lotRailMat, host.adjacentLotSign, false, false);
-  host.addBox(lotW, 0.08, 0.08, lotCx, 0.78, lotMinZ, lotRailMat, host.adjacentLotSign, false, false);
-  host.addBox(0.08, 0.08, lotD, lotMinX, 0.78, lotCz, lotRailMat, host.adjacentLotSign, false, false);
-  host.addBox(0.08, 0.08, lotD, lotMaxX, 0.78, lotCz, lotRailMat, host.adjacentLotSign, false, false);
-  for (let px = lotMinX; px <= lotMaxX + 0.01; px += lotW / 4) {
-    host.addBox(0.14, 1.05, 0.14, px, 0.52, lotMaxZ, postMat, host.adjacentLotSign, false, false);
-    host.addBox(0.14, 1.05, 0.14, px, 0.52, lotMinZ, postMat, host.adjacentLotSign, false, false);
-  }
-  for (let pz = lotMinZ + 3.35; pz < lotMaxZ - 0.5; pz += 3.35) {
-    host.addBox(0.14, 1.05, 0.14, lotMinX, 0.52, pz, postMat, host.adjacentLotSign, false, false);
-    host.addBox(0.14, 1.05, 0.14, lotMaxX, 0.52, pz, postMat, host.adjacentLotSign, false, false);
-  }
+  const postMat = host.mat(0xaa6935, 0.9, getPropTexture('wood'));
+  makeLotFence()(host.adjacentLotSign, 15.2, -1.14, 13.6, 14.32);
   const saleSignPivot = new THREE.Group();
   saleSignPivot.position.set(15.2, 0, 5.15);
   saleSignPivot.rotation.y = 0;
   host.addBox(0.14, 1.9, 0.14, -1.0, 0.95, -0.09, postMat, saleSignPivot);
   host.addBox(0.14, 1.9, 0.14, 1.0, 0.95, -0.09, postMat, saleSignPivot);
-  const saleTex = makeCanvasTexture(360, 180, (ctx, w, h) => {
-    ctx.fillStyle = '#fef3c7';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#b45309';
-    ctx.lineWidth = 10;
-    ctx.strokeRect(5, 5, w - 10, h - 10);
-    ctx.fillStyle = '#dc2626';
-    ctx.font = 'bold 38px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('TANAH DIJUAL', w / 2, 68);
-    ctx.fillStyle = '#1e293b';
-    ctx.font = 'bold 24px sans-serif';
-    ctx.fillText('Cocok Bangun Kos Blok B!', w / 2, 124);
-  });
+  const saleTex = saleBoardTexture(true);
+  batchRigidChildren(saleSignPivot);
   const saleBoard = new THREE.Mesh(
     new THREE.BoxGeometry(2.6, 1.25, 0.12),
     new THREE.MeshStandardMaterial({ map: saleTex, roughness: 0.75 })

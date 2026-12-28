@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { makeCanvasTexture } from '../kosUtils';
+import { makeCanvasTexture } from '../kosUtils.ts';
 
 /** Two draw calls per rustic lantern. The existing zone lighting drives the
  * bulb material; no new PointLight or shadow caster is added. */
@@ -61,4 +61,28 @@ export function buildLakeFishingSign(): THREE.Group {
   // Within the existing solid water collider, not in the dock/ramp corridor.
   group.position.set(5.48,0,-3.78);
   return group;
+}
+
+/** Chamfer the walking edges with 28 triangles, not a high-segment rounded box. */
+export function lakeDeckBoard(width: number, height: number, depth: number): THREE.BufferGeometry {
+  const d = depth / 2, h = height / 2, bevel = Math.min(0.018, h * 0.35, d * 0.35);
+  const profile = new THREE.Shape();
+  profile.moveTo(-d + bevel, -h);
+  profile.lineTo(d - bevel, -h);
+  profile.lineTo(d, -h + bevel);
+  profile.lineTo(d, h - bevel);
+  profile.lineTo(d - bevel, h);
+  profile.lineTo(-d + bevel, h);
+  profile.lineTo(-d, h - bevel);
+  profile.lineTo(-d, -h + bevel);
+  profile.closePath();
+  const geometry = new THREE.ExtrudeGeometry(profile, { depth: width, bevelEnabled: false, steps: 1 });
+  geometry.rotateY(Math.PI / 2).translate(-width / 2, 0, 0);
+  const pos = geometry.getAttribute('position'), normal = geometry.getAttribute('normal'), uv = geometry.getAttribute('uv');
+  for (let i = 0; i < pos.count; i++) {
+    const u = Math.abs(normal.getX(i)) > 0.5 ? pos.getZ(i) / depth + 0.5 : pos.getX(i) / width + 0.5;
+    const v = Math.abs(normal.getY(i)) > 0.5 ? pos.getZ(i) / depth + 0.5 : pos.getY(i) / height + 0.5;
+    uv.setXY(i, u, v);
+  }
+  return geometry;
 }
