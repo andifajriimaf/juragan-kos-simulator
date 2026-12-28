@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { accessError, atOffset, halfDepth, halfWidth, placementError, readLayout, worldPoint,
   type Item } from '../src/game/core/ownerDecor.ts';
-import { OWNER_ROOM_ORIGIN_X, OWNER_ROOM_ORIGIN_Z } from '../src/game/core/ownerRoom.ts';
+import { OWNER_ROOM_ANNEX_WIDTH, OWNER_ROOM_ORIGIN_X, OWNER_ROOM_ORIGIN_Z } from '../src/game/core/ownerRoom.ts';
 
 const bed: Item = { id: 'bed', x: -2.15, z: -1.35, width: 1.28, depth: 2.16, turn: 0, solid: true };
 const chair: Item = { id: 'chair', x: 1.85, z: -1.48, width: 0.46, depth: 0.46, turn: 0, solid: false };
@@ -45,4 +45,17 @@ test('dekor memeriksa jalur keluar dari kasur dan kursi, termasuk setelah diputa
   assert.match(accessError([bed, { ...chair, turn: 2 }, desk], 1), /kursi/);
   const barrier: Item = { ...desk, id: 'wardrobe', x: -1.2, z: 0, width: 0.5, depth: 5 };
   assert.match(accessError([barrier, bed, chair, desk], 1), /saklar/);
+});
+
+test('dekor Level 2–4 menolak sekat penuh di ruang terakhir, tetapi menerima jalur memutar', () => {
+  for (const house of [2, 3, 4]) {
+    const x = 3.2 + (house - 2) * OWNER_ROOM_ANNEX_WIDTH;
+    const wall = [-1.7, -0.1, 1.5].map((z, i): Item => ({
+      id: `owned-${i + 1}`, x, z, width: 0.64, depth: 1.22, turn: 0, solid: true,
+    }));
+    const items = [bed, chair, desk, ...wall];
+    assert.ok(items.every(p => !placementError(p, items, house)));
+    assert.match(accessError(items, house), /ruang tambahan/);
+    assert.equal(accessError(items.slice(0, -1), house), '');
+  }
 });

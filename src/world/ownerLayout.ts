@@ -9,6 +9,7 @@ import type { AABB } from './KosWorld';
 
 export interface Furniture extends Item {
   root: THREE.Group;
+  sku?: FurnitureSku;
   initial: Placement;
   yaw: number;
   collider?: AABB;
@@ -118,6 +119,7 @@ export class OwnerLayout {
     if (!this.factory) return;
     const spec: FurnitureSpec = OWNER_FURNITURE_CATALOG[p.sku];
     const item = this.add(p.id, this.factory(p.sku), pose.x, pose.z, 0, [spec.width, spec.depth], spec.solid);
+    item.sku = p.sku;
     item.flat = spec.flat;
     item.label = spec.name;
     item.mount = spec.mount;
@@ -188,7 +190,9 @@ export class OwnerLayout {
     // Remove attachments first; restoring in two passes prevents orphaned objects.
     for (const item of [...this.items]) {
       if (!isOwnedId(item.id)) continue;
-      if ((item.mount && item.mount !== 'floor') || !layout[item.id] || !this.inventory.items.some(p=>p.id===item.id)) this.store(item.id);
+      // IDs are local to a save slot. Reuse only the same catalogue model.
+      const sameModel = this.inventory.items.some(p => p.id === item.id && p.sku === item.sku);
+      if (!sameModel || !layout[item.id] || (item.mount && item.mount !== 'floor')) this.store(item.id);
     }
     for (const item of this.items) this.move(item, layout[item.id] ?? item.initial);
     const warehouse = [...this.warehouse];
@@ -212,28 +216,48 @@ export class OwnerLayout {
     this.setEditing(false);
   }
 
+  // Prioritaskan dekor tersimpan. Perabot baru bisa menutup akses tanpa menabrak
+  // perabot lain, misalnya kabinet yang menghalangi titik bangun di kaki kasur.
+  private fitNewFurniture(poses: Layout) {
+    const placed = this.items.filter(p => poses[p.id]);
+    // Barang baru tidak bisa membuka jalan yang sudah tertutup di save lama.
+    // Hindari mencoba seluruh grid untuk setiap barang dalam kondisi ini.
+    const mode = accessError(placed, this.house) ? 'restore' : 'edit';
+    if (mode === 'restore' && accessError(placed, this.house, mode)) return;
+    for (const item of this.items) {
+      if (poses[item.id]) continue;
+      const candidate = { ...item };
+      const trial = [...placed, candidate];
+      const fits = () => !placementError(candidate, trial, this.house) &&
+        !placed.some(p => p.mount && p.mount !== 'floor' && placementError(p, trial, this.house)) &&
+        !accessError(trial, this.house, mode);
+      if (!fits()) {
+        outer: for (let z = -2.2; z <= 2.3; z += 0.25) {
+          for (let x = -3; x <= 3 + (this.house - 1) * OWNER_ROOM_ANNEX_WIDTH; x += 0.25) {
+            candidate.x = x;
+            candidate.z = z;
+            if (fits()) {
+              this.move(item, candidate);
+              break outer;
+            }
+          }
+        }
+      }
+      placed.push(item);
+    }
+  }
+
   private applySaved(layout?: Layout) {
     this.saved = layout;
     const poses = readLayout(layout);
     this.restore(poses);
     if (!Object.keys(poses).length) return;
-    // Saat upgrade, utamakan posisi lama dan cari tempat kosong untuk barang baru.
-    for (const item of this.items) {
-      if (poses[item.id] || !placementError(item, this.items, this.house)) continue;
-      const candidate = { ...item };
-      outer: for (let z = -2.2; z <= 2.3; z += 0.25) {
-        for (let x = -3; x <= 3 + (this.house - 1) * OWNER_ROOM_ANNEX_WIDTH; x += 0.25) {
-          candidate.x = x;
-          candidate.z = z;
-          if (!placementError(candidate, this.items, this.house) &&
-            !accessError(this.items.map(p => p === item ? candidate : p), this.house)) {
-            this.move(item, candidate);
-            break outer;
-          }
-        }
-      }
+    const overlaps = () => this.items.some(p => placementError(p, this.items, this.house));
+    if (this.items.some(p => !poses[p.id])) {
+      if (!overlaps() && !accessError(this.items, this.house)) return;
+      this.fitNewFurniture(poses);
     }
-    if (this.items.some(p => placementError(p, this.items, this.house)) || accessError(this.items, this.house)) {
+    if (overlaps() || accessError(this.items, this.house, 'restore')) {
       this.restore({});
       // Invalid legacy/upgrade layouts cannot lose purchased inventory.
       // Restore any extras that still fit the default room; rest stay in storage.

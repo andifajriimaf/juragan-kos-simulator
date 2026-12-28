@@ -112,6 +112,54 @@ try {
   assert.equal(reloaded.layout.warehouse.length, 1);
   assert.deepEqual(reloaded.layout.snapshot(), placed);
   disposeObject3D(reloaded.group);
+
+  // Independent saves can reuse an ID for completely different models.
+  const slots = new OwnerRoomScene(undefined, assets);
+  const slotPose = { ...slots.layout.snapshot(), 'owned-1': { x: 1.1, z: 0, turn: 0 } };
+  const baseColliders = slots.colliders.length;
+  for (const sku of ['chair', 'wardrobe', 'chair']) {
+    const previous = slots.layout.items.find(p => p.id === 'owned-1');
+    slots.layout.load(slotPose, { nextId: 2, items: [{ id: 'owned-1', sku }] });
+    const item = slots.layout.get('owned-1');
+    assert.ok(item.root.getObjectByName('cozy_' + sku), 'loaded model for ' + sku);
+    assert.equal(slots.colliders.length, baseColliders + 1);
+    assert.ok(!slots.colliders.includes(previous?.collider), 'old collider removed');
+    assert.ok(Math.abs(item.collider.maxZ - item.collider.minZ - (sku === 'chair' ? 0.46 : 1.22)) < 1e-6);
+  }
+  disposeObject3D(slots.group);
+
+  // The new cabinet blocks the wake spot without overlapping the rotated bed.
+  const custom = { ...beforeInstall, bed: { x: 0, z: -0.6, turn: 2 }, plant: { x: -2, z: 1.8, turn: 0 } };
+  const upgraded = new OwnerRoomScene({ ...room.progress, storage: 2 }, assets);
+  upgraded.layout.load(custom);
+  const afterUpgrade = upgraded.layout.snapshot();
+  for (const [id, pose] of Object.entries(custom)) assert.deepEqual(afterUpgrade[id], pose, id);
+  assert.equal(accessError(upgraded.layout.items, 1), '');
+  assert.ok(upgraded.layout.items.every(p => !placementError(p, upgraded.layout.items, 1)));
+  upgraded.layout.load(afterUpgrade);
+  assert.deepEqual(upgraded.layout.snapshot(), afterUpgrade);
+  disposeObject3D(upgraded.group);
+
+  // Previously accepted layouts must remain editable without losing furniture.
+  const legacy = new OwnerRoomScene({ ...room.progress, house: 2 }, assets);
+  const blocked = legacy.layout.snapshot();
+  const items = [-1.7, -0.1, 1.5].map((z, i) => {
+    const id = 'owned-' + (i + 1);
+    blocked[id] = { x: 3.2, z, turn: 0 };
+    return { id, sku: 'wardrobe' };
+  });
+  legacy.layout.load(blocked, { nextId: 4, items });
+  assert.deepEqual(legacy.layout.snapshot(), blocked);
+  assert.match(accessError(legacy.layout.items, 2), /ruang tambahan/);
+  const legacyUpgrade = new OwnerRoomScene({ ...legacy.progress, storage: 2 }, assets);
+  legacyUpgrade.layout.load(blocked, { nextId: 4, items });
+  assert.equal(legacyUpgrade.layout.warehouse.length, 0);
+  for (const { id } of items) assert.deepEqual(legacyUpgrade.layout.snapshot()[id], blocked[id]);
+  disposeObject3D(legacyUpgrade.group);
+  legacy.setEditing(true);
+  legacy.layout.store('owned-3');
+  assert.equal(accessError(legacy.layout.items, 2), '');
+  disposeObject3D(legacy.group);
   // Every catalogue model is parsed and normalized to its collision surface.
   const { OWNER_FURNITURE_CATALOG } = await vite.ssrLoadModule('/src/game/core/ownerFurniture.ts');
   const { createCatalogModel } = await vite.ssrLoadModule('/src/world/ownerCatalogModels.ts');
