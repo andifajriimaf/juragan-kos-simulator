@@ -1,3 +1,4 @@
+import { getSeasonGrassTint } from '../../game/core/seasons.ts';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { trimScenery } from './marketScenery.ts';
@@ -5,9 +6,9 @@ import {
   westShoreX, southShoreZ, northShoreZ, eastShoreX, DOCK_SHORE_GAP, lakePlantBaseY,
 } from './lakeShoreLayout.ts';
 
-type Weather = 'sunny' | 'rain' | 'snow';
+type Weather = 'sunny' | 'rain' | 'cloudy';
 type Point = readonly [number, number];
-type Batch = { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>; summer: Float32Array; winter: Float32Array };
+type Batch = { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> };
 
 const rand = (i: number): number => {
   const n = Math.sin(i * 127.1 + 17.57) * 43758.5453;
@@ -17,7 +18,6 @@ const rand = (i: number): number => {
 /** Meshes are baked once, with no per-frame geometry generation or extra lights. */
 class PaletteBatch {
   private readonly pieces: THREE.BufferGeometry[] = [];
-  private readonly snowColors: Float32Array[] = [];
 
   add(geometry: THREE.BufferGeometry, color: number, x=0, y=0, z=0,
     sx=1, sy=1, sz=1, yaw=0, snow=0.6): void {
@@ -26,20 +26,15 @@ class PaletteBatch {
     g.deleteAttribute('uv');
     g.scale(sx, sy, sz).rotateY(yaw).translate(x, y, z);
     const base = new THREE.Color(color);
-    const frozen = new THREE.Color();
-    const snowTint = new THREE.Color(0xeaf2f4);
     const existingColors = g.getAttribute('color');
     const count = g.getAttribute('position').count;
     const colors = new Float32Array(count * 3);
-    const winter = new Float32Array(count * 3);
     for (let i=0; i<count; i++) {
       if (existingColors) base.setRGB(existingColors.getX(i), existingColors.getY(i), existingColors.getZ(i));
       base.toArray(colors, i * 3);
-      frozen.copy(base).lerp(snowTint, snow).toArray(winter, i * 3);
     }
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     this.pieces.push(g);
-    this.snowColors.push(winter);
   }
 
   box(c: number,x: number,y: number,z: number,w: number,h: number,d: number): void {
@@ -84,20 +79,15 @@ class PaletteBatch {
   }
 
   finish(name: string, shadows: boolean, material: THREE.MeshStandardMaterial): Batch {
-    const counts = this.pieces.map(g=>g.getAttribute('position').count);
+    const counts = this.pieces.map(g=>g.getAttribute("position").count);
     const geometry = mergeGeometries(this.pieces);
     if (!geometry) throw new Error('Could not merge lake scenery');
-    const attr = geometry.getAttribute('color');
-    const summer = new Float32Array(attr.array);
-    const winter = new Float32Array(summer.length);
-    let off=0;
-    for (const p of this.snowColors) { winter.set(p,off); off+=p.length; }
     for (const p of this.pieces) p.dispose();
     const mesh = new THREE.Mesh(geometry,material);
     mesh.name=name;
     mesh.receiveShadow=shadows;
     if (counts.length > 6) trimScenery(mesh,counts);
-    return {mesh,summer,winter};
+    return {mesh};
   }
 }
 
@@ -170,10 +160,11 @@ export class LakeCozyTerrain {
   constructor() {
     this.group.name='lake_cozy_terrain';
     const material = new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.95});
+    const flowerMaterial = material.clone();
     const build = (name: string, shadows: boolean, fn: (batch: PaletteBatch) => void): Batch => {
       const batch = new PaletteBatch();
       fn(batch);
-      const result = batch.finish(name, shadows, material);
+      const result = batch.finish(name, shadows, name.startsWith('lake_cozy_flowers') ? flowerMaterial : material);
       result.mesh.userData.noOcclusion = true;
       return result;
     };
@@ -222,20 +213,17 @@ export class LakeCozyTerrain {
     for(const b of [...this.batches,...this.flowers]) this.group.add(b.mesh);
   }
 
-  syncWeather(weather: Weather): void {
-    if(this.weather===weather) return;
-    const wasFrozen=this.weather==='snow', frozen=weather==='snow';
+  private paletteDay = 0;
+
+  syncWeather(weather: Weather, day = 1): void {
+    if(this.weather===weather && this.paletteDay===day) return;
+    this.paletteDay = day;
     this.weather=weather;
     for(const batch of this.batches) {
-      if(wasFrozen!==frozen) {
-        const attr=batch.mesh.geometry.getAttribute('color');
-        (attr.array as Float32Array).set(frozen?batch.winter:batch.summer);
-        attr.needsUpdate=true;
-      }
-      batch.mesh.material.color.setHex(weather==='rain'?0xb7c2ba:0xffffff);
+      batch.mesh.material.color.setHex(getSeasonGrassTint(day, weather));
     }
     for (const flower of this.flowers) {
-      flower.mesh.visible=!frozen;
+      flower.mesh.visible=true;
       flower.mesh.material.color.setHex(weather==='rain'?0xb7c2ba:0xffffff);
     }
   }

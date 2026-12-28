@@ -182,10 +182,10 @@ test('masuk kamar saat hujan mengubah volume & nada hujan tanpa membuat node aud
   assert.ok(Math.abs(drizzleGain.gain.value - RAIN_AMBIENCE_OUTDOOR.drizzleGain) < 1e-9);
   assert.deepEqual(created, nodesAfterRain, 'keluar kamar tidak membuat node audio baru');
 
-  // Salju di dalam kamar memakai mix salju indoor.
-  amb.update(0.1, 12, 'snow', false, true, 'tile');
-  assert.ok(Math.abs(rainGain.gain.value - RAIN_AMBIENCE_INDOOR.snowGain) < 1e-9);
-  assert.ok(Math.abs(rainFilter.frequency.value - RAIN_AMBIENCE_INDOOR.snowFilterHz) < 1e-9);
+  // Mendung tidak menyalakan loop hujan.
+  amb.update(0.1, 12, 'cloudy', false, true, 'tile');
+  assert.ok(Math.abs(rainGain.gain.value - 0.0001) < 1e-9);
+  assert.ok(Math.abs(rainFilter.frequency.value - RAIN_AMBIENCE_INDOOR.rainFilterHz) < 1e-9);
 
   amb.resetNodes();
   core.ctx = null;

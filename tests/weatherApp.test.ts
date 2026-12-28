@@ -20,10 +20,10 @@ import {
 import { renderWeatherApp } from '../src/ui/phone/weatherTab.ts';
 import { renderHomeTab } from '../src/ui/phone/homeTab.ts';
 
-test('ikon & label cuaca: cerah, hujan, salju (default cerah)', () => {
+test('ikon & label cuaca: cerah, hujan, mendung (default cerah)', () => {
   assert.deepEqual(getWeatherMeta('sunny'), { id: 'sunny', icon: '☀️', label: 'Cerah' });
   assert.deepEqual(getWeatherMeta('rain'), { id: 'rain', icon: '🌧️', label: 'Hujan' });
-  assert.deepEqual(getWeatherMeta('snow'), { id: 'snow', icon: '❄️', label: 'Salju' });
+  assert.deepEqual(getWeatherMeta('cloudy'), { id: 'cloudy', icon: '☁️', label: 'Mendung' });
   assert.deepEqual(getWeatherMeta(undefined), { id: 'sunny', icon: '☀️', label: 'Cerah' });
 });
 
@@ -43,7 +43,7 @@ test('perkiraan cuaca 6 jam ke depan mengikuti siklus musim & jam berikutnya', (
   for (const slot of forecast) {
     assert.ok(slot.hour >= 0 && slot.hour < 24);
     const meta = getWeatherMeta(slot.weather);
-    assert.ok(slot.weather === 'sunny' || slot.weather === 'rain' || slot.weather === 'snow');
+    assert.ok(slot.weather === 'sunny' || slot.weather === 'rain' || slot.weather === 'cloudy');
     assert.equal(slot.icon, meta.icon);
     assert.equal(slot.label, meta.label);
   }
@@ -67,7 +67,7 @@ test('perkiraan cuaca 6 jam ke depan mengikuti siklus musim & jam berikutnya', (
   // Musim dingin = hari ke-31..40: hanya salju atau cerah, bukan hujan.
   assert.equal(getSeasonForDay(31).id, 'winter');
   for (const slot of buildWeatherForecast(31, 6.0, 12)) {
-    assert.ok(slot.weather === 'snow' || slot.weather === 'sunny', `musim dingin tidak hujan (${slot.weather})`);
+    assert.ok(slot.weather === 'rain' || slot.weather === 'cloudy' || slot.weather === 'sunny', `cuaca tropis (${slot.weather})`);
   }
   // Musim semi (hari 1..10): hujan atau cerah, tidak pernah salju.
   for (const slot of buildWeatherForecast(2, 6.0, 12)) {
@@ -108,9 +108,9 @@ test('pengaruh cuaca ke kos: lampu teras & lonceng angin mengikuti jam & cuaca',
   assert.match(rainDay.note, /lampu teras menyala/i);
   assert.match(rainDay.note, /lonceng angin lebih jarang/i);
 
-  const snow = getWeatherKosEffects(12, 'snow');
+  const snow = getWeatherKosEffects(12, 'cloudy');
   assert.equal(snow.terraceLightsOn, true);
-  assert.match(snow.note, /salju/i);
+  assert.match(snow.note, /mendung/i);
 
   const sunnyDay = getWeatherKosEffects(12, 'sunny');
   assert.equal(sunnyDay.terraceLightsOn, false);

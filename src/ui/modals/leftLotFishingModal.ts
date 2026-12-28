@@ -228,7 +228,6 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
     ensureLeftLotFishing(st);
     const bag = getBagStatus(st);
     const check = canCastFishingLine(st);
-    const isSnow = host.getWeather() === 'snow';
     const energy = Math.round(st.energy ?? 100);
     const bagColor = bag.isFull ? '#fca5a5' : bag.used >= bag.capacity * 0.8 ? '#fde68a' : '#86efac';
 
@@ -236,11 +235,11 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px;">
         <div style="display:flex;align-items:center;gap:7px;min-width:0;">
           <div style="width:30px;height:30px;border-radius:10px;background:rgba(56,189,248,0.16);border:1px solid rgba(125,211,252,0.35);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;">
-            ${isSnow ? '❄️' : '🎣'}
+            🎣
           </div>
           <div style="min-width:0;">
             <div style="font-size:13px;font-weight:800;letter-spacing:0.2px;color:#e0f2fe;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-              ${isSnow ? 'Mancing di Lubang Es' : 'Mancing di Danau'}
+              Mancing di Danau
             </div>
             <div style="display:flex;gap:6px;font-size:10px;color:#94a3b8;margin-top:1px;">
               <span>⚡ ${energy}</span>
@@ -410,7 +409,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
           </div>
         </div>
         <button id="fi-cast-btn" ${check.ok ? '' : 'disabled'} style="${PRIMARY_BTN_STYLE}min-height:40px;background:${check.ok ? 'linear-gradient(135deg,#0284c7,#10b981)' : '#334155'};color:${check.ok ? '#fff' : '#94a3b8'};cursor:${check.ok ? 'pointer' : 'not-allowed'};box-shadow:${check.ok ? '0 6px 16px rgba(2,132,199,0.32)' : 'none'};">
-          ${!check.ok && !hasOwnedFishingRod(st) ? '🔒 Belum Punya Joran (Beli di Pasar RT 04)' : !check.ok && (st.timeOfDay < 6 || st.timeOfDay >= 18) ? '🌙 Mancing Tutup (Buka 06.00–18.00)' : isSnow ? '❄️ Lempar Kail ke Lubang Es' : '🎣 Lempar Pancing'}
+          ${!check.ok && !hasOwnedFishingRod(st) ? '🔒 Belum Punya Joran (Beli di Pasar RT 04)' : !check.ok && (st.timeOfDay < 6 || st.timeOfDay >= 18) ? '🌙 Mancing Tutup (Buka 06.00–18.00)' : '🎣 Lempar Pancing'}
         </button>
       `;
       bindCommonButtons();
@@ -516,8 +515,8 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
       card.innerHTML = `
         ${headerHtml}
         <div style="display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 8px;border-radius:11px;background:rgba(8,47,73,0.45);border:1px solid rgba(56,189,248,0.25);font-size:12px;color:#bae6fd;font-weight:700;">
-          <span style="font-size:16px;">${phase === 'casting' ? '🌊' : isSnow ? '❄️' : '🎣'}</span>
-          <span>${phase === 'casting' ? 'Melempar pancing ke danau…' : isSnow ? 'Menunggu ikan di lubang es…' : 'Pelampung di air… tunggu sambaran ikan!'}</span>
+          <span style="font-size:16px;">${phase === 'casting' ? '🌊' : '🎣'}</span>
+          <span>${phase === 'casting' ? 'Melempar pancing ke danau…' : 'Pelampung di air… tunggu sambaran ikan!'}</span>
         </div>
       `;
       bindCommonButtons();

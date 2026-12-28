@@ -67,7 +67,7 @@ export class LakeEveningDecor {
     this.points.visible = false;
   }
 
-  public syncWeather(weather: 'sunny' | 'rain' | 'snow'): void {
+  public syncWeather(weather: 'sunny' | 'rain' | 'cloudy'): void {
     this.clear = weather === 'sunny';
     if (!this.clear) this.points.visible = false;
   }

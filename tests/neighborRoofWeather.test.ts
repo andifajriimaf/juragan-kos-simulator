@@ -85,10 +85,10 @@ test('environmentBuilder menandai material genteng & kanopi rumah seberang mutab
     /const hCanopyMat = host\.mat\(0xd5a888,\s*0\.76,\s*roofTex,\s*true\);\s*\n\s*host\.addRainWetExt\?\.\(hCanopyMat\);/,
     'kanopi teras rumah seberang harus mutable=true dan didaftarkan ke addRainWetExt'
   );
-  assert.match(
+  assert.doesNotMatch(
     src,
     /attachNeighborRoofSnowCap\(roof,/,
-    'genteng rumah seberang harus dipasang tutup salju'
+    'genteng rumah seberang tidak memasang tutup salju'
   );
   assert.match(
     src,

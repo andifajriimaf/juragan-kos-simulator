@@ -365,7 +365,7 @@ test('KosWorld & WeatherSkySystem menyambungkan bulan, bintang, keramaian, & liv
   assert.equal(/\bany\b/.test(trafficSrc), false, 'tidak boleh memakai any');
 });
 
-test('F6-07: efek visual (partikel, salju, atmosfer, feedback) sinkron dengan preset grafis', () => {
+test('F6-07: efek visual (partikel, atmosfer, feedback) sinkron dengan preset grafis', () => {
   const hemat = GRAPHICS_PRESETS.hemat.weatherParticleScale;
   const tinggi = GRAPHICS_PRESETS.tinggi.weatherParticleScale;
   assert.ok(hemat < tinggi);
@@ -387,7 +387,7 @@ test('F6-07: efek visual (partikel, salju, atmosfer, feedback) sinkron dengan pr
 
   const kosWorldSrc = readFileSync(resolve(ROOT, 'src/world/KosWorld.ts'), 'utf8');
   assert.ok(kosWorldSrc.includes('this.fxPresetScale = cfg.weatherParticleScale'));
-  assert.ok(kosWorldSrc.includes('this.snowGeo.setDrawRange(0, activeSnow)'));
+  assert.ok(kosWorldSrc.includes('this.rain.setDensityScale(cfg.weatherParticleScale)'));
   assert.ok(kosWorldSrc.includes('this.applyPresetScaledLiveliness()'));
   assert.ok(kosWorldSrc.includes('this.atmosphereFx.setPresetScale(this.fxPresetScale)'));
   assert.ok(kosWorldSrc.includes('this.feedback.spawn(this.scene, pos, kind, this.isMobileGpu, this.fxPresetScale)'));
@@ -398,5 +398,5 @@ test('F6-07: efek visual (partikel, salju, atmosfer, feedback) sinkron dengan pr
 
   const skySrc = readFileSync(resolve(ROOT, 'src/world/weatherSkySystem.ts'), 'utf8');
   assert.ok(skySrc.includes('host.weatherFxEnabled !== false'));
-  assert.ok(skySrc.includes('host.snowGeo.drawRange.count'));
+  assert.ok(!skySrc.includes('host.snowGeo.drawRange.count'));
 });

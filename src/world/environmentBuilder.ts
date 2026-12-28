@@ -555,7 +555,6 @@ function buildNeighborHouses(
     host.addRainWetExt?.(roofMat);
     const roof = buildNeighborRoof(h.w, h.d, h.style, roofMat);
     roof.position.y = h.h + 0.26;
-    neighborSnowCaps.push(attachNeighborRoofSnowCap(roof, roof.geometry));
     g.add(roof);
 
     // Raised tiled front porch (teras) + step + 2 veranda pillars + sloped canopy roof
@@ -567,7 +566,6 @@ function buildNeighborHouses(
     }
     const canopy = host.addBox(h.w * 0.92, 0.12, 1.55, 0, 2.82, frontZ + 0.72, hCanopyMat, g);
     canopy.rotation.x = 0.14;
-    neighborSnowCaps.push(attachNeighborCanopySnowCap(canopy, h.w * 0.88, 1.45));
     attachNeighborHouseRunoff(neighborRunoff, g, h.w, h.h, h.d);
 
     // Wooden front door with white frame, brass handle, & warm porch lamp above

@@ -39,8 +39,8 @@ export function getDailyVillageGossip(state: GameState): string {
     const dName = state.petDogName || 'Pug';
     pool.push(`Info Imut RT: "${cName} & ${dName} jadi duo maskot kesayangan warga yang lewat depan ${kos}!"`);
   }
-  if (state.weather === 'snow') {
-    return `Warta Kampung RT 04: Fenomena langka! Musim salju turun menyelimuti ${state.kosName || 'Kos Berkah'} — warga & anak kos ramai foto bareng pohon pinus bersalju!`;
+  if (state.weather === 'cloudy') {
+    return `Warta Kampung RT 04: Awan mendung menaungi ${state.kosName || 'Kos Berkah'} — warga menyiapkan payung sebelum hujan tiba!`;
   }
   if (state.weather === 'rain') {
     pool.push(`Cuaca Kampung: "Hujan rintik bikin suasana teras ${kos} adem, anak kos pada asyik ngopi di kamar."`);

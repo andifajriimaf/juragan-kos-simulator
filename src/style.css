@@ -12103,7 +12103,7 @@ body.joy-size-large #joystick-knob {
 .hud-weather-chip[data-weather="rain"] {
   border-color: rgba(56, 189, 248, 0.55);
 }
-.hud-weather-chip[data-weather="snow"] {
+.hud-weather-chip[data-weather="cloudy"] {
   border-color: rgba(191, 219, 254, 0.6);
 }
 @media (pointer: coarse) {
@@ -12271,7 +12271,7 @@ body.auto-landscape-rotated .hud-weather-chip {
   background: #e0f2fe;
   border-color: #7dd3fc;
 }
-.weather-hour-card.snow {
+.weather-hour-card.cloudy {
   background: #eff6ff;
   border-color: #bfdbfe;
 }

@@ -193,7 +193,7 @@ function updateRoamIdleMode(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx:
     }
     if (roam.timer <= 0) {
       const hNow = ((state.timeOfDay % 24) + 24) % 24;
-      const isNight = hNow >= 20.5 || hNow < 6.0 || rState?.tenant?.activity === 'sleeping' || (roam.mode === 'hangout' && (state.weather === 'rain' || state.weather === 'snow'));
+      const isNight = hNow >= 20.5 || hNow < 6.0 || rState?.tenant?.activity === 'sleeping' || (roam.mode === 'hangout' && (state.weather === 'rain'));
       if (isNight) {
         if (roam.mode === 'in_room_brief') {
           rv.tenantRoam = undefined;
@@ -555,7 +555,7 @@ function pushLaneWaypoints(
 }
 
 function pickYardSpotForRoam(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx: number, pos: THREE.Vector3, state: GameState): [number, number, number] {
-    const badWeather = state.weather === 'rain' || state.weather === 'snow';
+    const badWeather = state.weather === 'rain';
     const spots: [number, number, number][] = [
       [2.4, 0.3, Math.PI * 0.35],
       [2.8, 3.85, -Math.PI * 0.65],

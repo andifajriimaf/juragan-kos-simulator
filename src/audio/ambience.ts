@@ -108,7 +108,7 @@ export class AmbiencePlayer {
   update(
     dt: number,
     timeOfDay: number,
-    weather: 'sunny' | 'rain' | 'snow',
+    weather: 'sunny' | 'rain' | 'cloudy',
     isWalking: boolean,
     isIndoors: boolean,
     surface: FootstepSurface,
@@ -119,7 +119,7 @@ export class AmbiencePlayer {
     this.timeOfDay = timeOfDay;
     this.zone = zone;
     const rainingNow = weather === 'rain';
-    const snowingNow = weather === 'snow';
+    const snowingNow = false;
     if (rainingNow !== this.isRaining || snowingNow !== this.isSnowing || isIndoors !== this.isIndoors) {
       this.isRaining = rainingNow;
       this.isSnowing = snowingNow;

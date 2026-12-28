@@ -41,7 +41,7 @@ test('one firefly batch uses existing buffers, no shadows, and only clear evenin
     v.fromBufferAttribute(position, i);
     assert.ok(points.geometry.boundingSphere?.containsPoint(v));
   }
-  for (const weather of ['rain', 'snow'] as const) {
+  for (const weather of ['rain', 'cloudy'] as const) {
     decor.syncWeather(weather);
     decor.update(0.016, 21);
     assert.equal(points.visible, false);

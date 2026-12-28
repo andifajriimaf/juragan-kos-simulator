@@ -54,7 +54,7 @@ function moodTone(sat: number): MoodTone {
 
 function weatherLine(weather: GameState['weather'] | undefined): string {
   if (weather === 'rain') return 'Hujan gini enak istirahat di kamar sebentar.';
-  if (weather === 'snow') return 'Udara dingin banget, saya lagi ngadem di dalam.';
+  if (weather === 'cloudy') return 'Langit mendung, sepertinya sebentar lagi hujan.';
   return '';
 }
 

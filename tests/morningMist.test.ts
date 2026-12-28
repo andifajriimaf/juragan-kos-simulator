@@ -67,7 +67,7 @@ test('kabut pagi hanya 05.00–07.30 saat cerah, memuncak pagi & memudar halus',
 
   // Hujan atau salju: kabut pagi tidak muncul.
   assert.equal(computeMorningMist(6, 'rain'), 0);
-  assert.equal(computeMorningMist(6, 'snow'), 0);
+  assert.equal(computeMorningMist(6, 'cloudy'), 0);
   assert.equal(computeMorningMist(6, 'sunny'), 1);
 });
 
@@ -110,7 +110,7 @@ test('kabut pagi mendekatkan fog & memucatkan langit lalu normal lagi siang atau
   assert.ok(Math.abs(fog.far - lightRain.fogFar) < 1e-9);
 
   // Salju di pagi hari (isRaining tetap false): kabut pagi mati, fog mengikuti fog salju biasa.
-  sys.updateDayNightLighting(morning.host, 6, false, 'snow');
+  sys.updateDayNightLighting(morning.host, 6, false, 'cloudy');
   const lightSnow = computeLighting(6, false, true);
   assert.ok(Math.abs(fog.near - lightSnow.fogNear) < 1e-9);
   assert.ok(Math.abs(fog.far - lightSnow.fogFar) < 1e-9);

@@ -16,7 +16,7 @@ const half = () => 0.5;
 function stepUntilStar(
   star: ShootingStar,
   hour: number,
-  weather: 'sunny' | 'rain' | 'snow',
+  weather: 'sunny' | 'rain' | 'cloudy',
   rng: () => number,
   maxSteps = 2000,
   dt = 0.1
@@ -46,7 +46,7 @@ test('bintang jatuh hanya muncul di malam cerah, tidak saat hujan/salju atau sia
   assert.equal(day.alpha, 0);
 
   // Malam hujan & malam salju: tidak muncul.
-  for (const weather of ['rain', 'snow'] as const) {
+  for (const weather of ['rain', 'cloudy'] as const) {
     const bad = new ShootingStar();
     for (let i = 0; i < 600; i++) bad.update(0.1, 21, weather, half);
     assert.equal(bad.active, false, `tidak muncul saat ${weather}`);

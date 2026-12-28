@@ -53,7 +53,7 @@ export function buildLeftLotExpansionPanel(
   const exp = ensureLeftLotExpansion(st);
   const spec = EXPANSION_PLOT_SPECS[plotId];
   const plot = exp.plots[plotId];
-  const isSnow = st.weather === 'snow';
+  const isSnow = st.weather === 'rain';
   const closeBtnHtml = includeCloseButton
     ? '<button id="exp-close-btn" class="btn-secondary" style="width:100%;">Tutup</button>'
     : '';
@@ -167,9 +167,9 @@ export function buildLeftLotExpansionPanel(
     : '';
   const hasFruitReady = exp.plots.fruit_orchard.unlocked && exp.plots.fruit_orchard.readyBatches > 0;
   const weatherBadge = isGreenhouse
-    ? `<span style="color:#15803d;font-weight:700;">❄️ Rumah Kaca aktif — tetap tumbuh cepat tiap hari meski musim salju!</span>`
+    ? `<span style="color:#15803d;font-weight:700;">🌧️ Rumah Kaca aktif — tetap tumbuh cepat tiap hari meski musim hujan!</span>`
     : isSnow && !isSmokehouse
-      ? `<span style="color:#0369a1;">❄️ Musim salju memperlambat tumbuh 50% di luar ruangan.</span>`
+      ? `<span style="color:#0369a1;">🌧️ Hujan deras memperlambat tumbuh 50% di luar ruangan.</span>`
       : `<span style="color:#475569;">Siklus panen: tiap ${spec.daysPerBatch} hari · Total panen: ${plot.totalHarvested}×</span>`;
 
   // Sisa panen save lama (petak yang dulu terpisah) tetap bisa diambil lewat lahan tunggal ini.

@@ -1,8 +1,8 @@
 // Aturan musim dedaunan pohon Pasar RT 04 — memakai resep yang sama persis dengan pohon kos
 // (SeasonalFoliageSystem): tint daun & emissive mengikuti getSeasonForDay, cuaca salju
-// memaksa musim salju, & hujan menggelapkan daun. Tanpa DOM / Three.js agar mudah dites.
+// memaksa musim hujan, & hujan menggelapkan daun. Tanpa DOM / Three.js agar mudah dites.
 
-import { getSeasonForDay, getSeasonMeta, type SeasonId, type WeatherId } from '../core/seasons.ts';
+import { getSeasonForDay, type SeasonId, type WeatherId } from '../core/seasons.ts';
 
 export interface MarketTreeSeasonLook {
   readonly seasonId: SeasonId;
@@ -19,14 +19,13 @@ export interface MarketTreeSeasonLook {
  */
 export function resolveMarketTreeSeason(day: number, weather: WeatherId): MarketTreeSeasonLook {
   const baseSeason = getSeasonForDay(day);
-  const effectiveId: SeasonId = weather === 'snow' ? 'winter' : baseSeason.id;
-  const meta = effectiveId === baseSeason.id ? baseSeason : getSeasonMeta(effectiveId, baseSeason.dayInSeason);
+  const meta = baseSeason;
   const isRain = weather === 'rain';
   return {
     seasonId: meta.id,
     leafColorHex: isRain ? meta.foliageRainTintHex : meta.foliageTintHex,
     leafEmissiveHex: meta.foliageEmissiveHex,
     leafEmissiveIntensity: isRain ? meta.foliageEmissiveIntensity * 0.72 : meta.foliageEmissiveIntensity,
-    showSnowCaps: meta.id === 'winter',
+    showSnowCaps: false,
   };
 }

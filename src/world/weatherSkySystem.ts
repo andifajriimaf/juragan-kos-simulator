@@ -50,7 +50,7 @@ export interface WeatherSkyHost {
   readonly porchBulbMats: THREE.MeshStandardMaterial[];
   readonly sunShaftMats?: THREE.MeshBasicMaterial[];
   readonly vehicleHeadlightMats?: THREE.MeshBasicMaterial[];
-  readonly clouds?: { syncAtmosphere(phase: 'morning' | 'day' | 'evening' | 'dusk' | 'night', t: number, isRaining: boolean, isSnow: boolean): void } | null;
+  readonly clouds?: { syncAtmosphere(phase: 'morning' | 'day' | 'evening' | 'dusk' | 'night', t: number, isRaining: boolean, isCloudy: boolean): void } | null;
   /** Fixture & lampu tepi atap Blok A (menyala saat senja/malam & hujan). */
   readonly roofEdgeLights: RoofEdgeLightRefs | null;
   /** Fixture & lampu taman di sepanjang halaman & dekat gazebo. */
@@ -82,7 +82,8 @@ const TENANT_UMBRELLA_COLORS = [0xec4899, 0x0ea5e9, 0xf59e0b, 0x8b5cf6] as const
  */
 export class WeatherSkySystem {
   public isRaining = false;
-  public isSnowing = false;
+  /** No snowfall in tropical weather. */
+  public readonly isSnowing = false;
   /** Eksposur tone-mapping terakhir yang dihitung dari pencahayaan siang-malam. */
   public exposure = 1.18;
   /** Kekuatan pendar lampu hangat di horizon PMREM saat senja/malam. */
@@ -101,7 +102,7 @@ export class WeatherSkySystem {
   private lastFlashBoost = 0;
 
   private readonly skyColorRain = new THREE.Color(0x64748b);
-  private readonly skyColorSnow = new THREE.Color(0xcde1f5);
+  private readonly skyColorCloudy = new THREE.Color(0x9caebc);
   private readonly skyColorDay = new THREE.Color(0x9bd6f2);
   private readonly skyColorMorning = new THREE.Color(0xffdcb5);
   private readonly skyColorEvening = new THREE.Color(0xf59d67);
@@ -196,34 +197,6 @@ export class WeatherSkySystem {
       host.rain.update(dt, state.activeSeasonEvent?.kind === 'hujan_ekstrem');
     }
 
-    const snowing = state.weather === 'snow';
-    const showSnow = snowing && host.weatherFxEnabled !== false;
-    if (snowing !== this.isSnowing) {
-      this.isSnowing = snowing;
-    }
-    if (host.snowGroup.visible !== showSnow) host.snowGroup.visible = showSnow;
-    if (host.snowCoverGroup.visible !== showSnow) host.snowCoverGroup.visible = showSnow;
-    if (showSnow && host.outdoorVisualsVisible !== false && host.snowGeo && host.snowSpeeds) {
-      const posAttr = host.snowGeo.getAttribute('position') as THREE.BufferAttribute;
-      const arr = posAttr.array as Float32Array;
-      // Jumlah partikel salju mengikuti drawRange preset grafis (Hemat lebih sedikit).
-      const drawCount = host.snowGeo.drawRange.count;
-      const activeSnow = Number.isFinite(drawCount)
-        ? Math.min(host.snowSpeeds.length, Math.max(0, drawCount))
-        : host.snowSpeeds.length;
-      const tSnow = performance.now() * 0.001;
-      for (let i = 0; i < activeSnow; i++) {
-        arr[i * 3] += Math.sin(tSnow * 0.9 + i) * 0.35 * dt;
-        arr[i * 3 + 1] -= host.snowSpeeds[i] * dt;
-        if (arr[i * 3 + 1] < 0.15) {
-          arr[i * 3] = (Math.random() - 0.5) * 48;
-          arr[i * 3 + 1] = 12 + Math.random() * 4;
-          arr[i * 3 + 2] = (Math.random() - 0.5) * 34;
-        }
-      }
-      updateParticleBuffer(posAttr, activeSnow);
-    }
-
     if (refreshNpcUmbrellas) {
       for (let idx = 0; idx < host.rooms.length; idx++) {
         const rv = host.rooms[idx];
@@ -260,8 +233,8 @@ export class WeatherSkySystem {
     this.lastLitRain = isRaining;
     this.lastLitWeather = effWeather;
 
-    const isSnow = !isRaining && effWeather === 'snow';
-    const light = computeLighting(hour, isRaining, isSnow);
+    const isCloudy = !isRaining && effWeather === 'cloudy';
+    const light = computeLighting(hour, isRaining, isCloudy);
     const mist = computeMorningMist(hour, effWeather);
     this.exposure = light.exposure;
     const {
@@ -288,9 +261,9 @@ export class WeatherSkySystem {
 
     if (isRaining) {
       this.currentSky.lerp(this.skyColorRain, 0.52);
-    } else if (isSnow) {
+    } else if (isCloudy) {
       // Sentuhan biru-perak dingin lembut saat cuaca salju.
-      this.currentSky.lerp(this.skyColorSnow, light.phase === 'night' ? 0.16 : 0.36);
+      this.currentSky.lerp(this.skyColorCloudy, light.phase === 'night' ? 0.16 : 0.36);
     }
     // Kabut pagi: langit sedikit lebih pucat di halaman saat pagi cerah.
     if (mist > 0) {
@@ -339,7 +312,7 @@ export class WeatherSkySystem {
         host.vehicleHeadlightMats[i].opacity = beamOp;
       }
     }
-    host.clouds?.syncAtmosphere(light.phase, light.t, isRaining, isSnow);
+    host.clouds?.syncAtmosphere(light.phase, light.t, isRaining, isCloudy);
     updateRoofEdgeLights(host.roofEdgeLights, light);
     updateGardenLamps(host.gardenLamps, light);
 
@@ -359,7 +332,7 @@ export class WeatherSkySystem {
       this.lastShadowSunY = newSunY;
       host.markShadowDirty();
     }
-    const atmo = computeAtmosphereColors(light.phase, light.t, sunIntensity, isRaining, mist, isSnow);
+    const atmo = computeAtmosphereColors(light.phase, light.t, sunIntensity, isRaining, mist, isCloudy);
     host.sunLight.intensity = sunIntensity;
     host.sunLight.color.setHex(light.sunColorHex);
     host.hemiLight.intensity = hemiIntensity;
@@ -391,9 +364,9 @@ export class WeatherSkySystem {
       } else {
         zenith.multiplyScalar(0.76);
       }
-      if (isSnow) {
-        zenith.lerp(this.skyColorSnow, light.phase === 'night' ? 0.14 : 0.24);
-        horizon.lerp(this.skyColorSnow, light.phase === 'night' ? 0.2 : 0.36);
+      if (isCloudy) {
+        zenith.lerp(this.skyColorCloudy, light.phase === 'night' ? 0.14 : 0.24);
+        horizon.lerp(this.skyColorCloudy, light.phase === 'night' ? 0.2 : 0.36);
       }
       if (mist > 0) {
         zenith.lerp(this.mistSkyColor, mist * 0.32);

@@ -27,25 +27,24 @@ function inspect(group: THREE.Group) {
   return { names, triangles };
 }
 
-test('Cozy V3: rotasi empat musim, salju paksa, pulih setelah hujan, maks 800 segitiga', async () => {
+test('Cozy V3: empat fase tropis, tanpa tutup salju, maks 800 segitiga', async () => {
   const { common, pine } = await kit();
   const group = common[0];
   assert.equal(common.length, 3);
   const foliage = new SeasonalFoliageSystem();
   const trees = [{group, scale: 1}, {group: pine, scale: 1}];
-  const seasons = ['spring','summer','autumn','winter'];
   for (const i of [0,1,2,3,0]) {
     foliage.update(0.016, 1, 1 + i * DAYS_PER_SEASON, 'sunny', trees);
     const oak = inspect(group);
-    assert.deepEqual(oak.names, ['cozy_bark', i === 3 ? 'cozy_snow_cap' : 'cozy_leaf_' + seasons[i]]);
+    assert.deepEqual(oak.names, ['cozy_bark', 'cozy_leaf_summer']);
     assert.ok(oak.triangles <= 800 && oak.triangles >= 500);
-    assert.equal(inspect(pine).names.includes('fir_snow_cap'), i === 3);
+    assert.equal(inspect(pine).names.includes('fir_snow_cap'), false);
     assert.ok(inspect(pine).triangles <= 510);
   }
-  foliage.update(0.016, 2, 1, 'snow', trees);
-  assert.deepEqual(inspect(group).names, ['cozy_bark', 'cozy_snow_cap']);
+  foliage.update(0.016, 2, 1, 'cloudy', trees);
+  assert.deepEqual(inspect(group).names, ['cozy_bark', 'cozy_leaf_summer']);
   foliage.update(0.016, 3, 1, 'rain', trees);
-  assert.deepEqual(inspect(group).names, ['cozy_bark', 'cozy_leaf_spring']);
+  assert.deepEqual(inspect(group).names, ['cozy_bark', 'cozy_leaf_summer']);
   foliage.dispose();
 });
 

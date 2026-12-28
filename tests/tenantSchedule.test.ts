@@ -88,8 +88,8 @@ test('outdoor yard tenants return to in_room at 20:30 so the yard stays quiet at
   }
 });
 
-test('F6-14: hujan dan salju menahan kegiatan halaman tanpa membatalkan jadwal kerja', () => {
-  for (const weather of ['rain', 'snow'] as const) {
+test('F6-14: hujan menahan kegiatan halaman tanpa membatalkan jadwal kerja', () => {
+  for (const weather of ['rain'] as const) {
     for (const hour of [8, 12, 17, 19]) {
       const dry = mockScheduleState(hour, ['Sari','Rina','Budi','Dina','Fajar','Laras']);
       const wet = { ...structuredClone(dry), weather };

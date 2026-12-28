@@ -21,10 +21,10 @@ import { escapeHtml } from '../html.ts';
 import { sfx } from '../../audio/index.ts';
 
 const FESTIVAL_LABELS: Readonly<Record<'spring' | 'summer' | 'autumn' | 'winter', string>> = {
-  spring: 'Festival Panen & Sakura',
+  spring: 'Festival Tanam & Gotong Royong',
   summer: 'Pesta Lampion & Bakar Ikan',
-  autumn: 'Pasar Malam & Kenduri Gugur',
-  winter: 'Malam Hangat & Festival Salju',
+  autumn: 'Pasar Malam & Kenduri Panen',
+  winter: 'Malam Hangat & Festival Hujan',
 };
 
 /** Highlight pagi: Hot Item Bang Ucok hari ini & hitung mundur H-X Festival musiman. */

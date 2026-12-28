@@ -390,8 +390,8 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
                       // Tombol jam & lampu hanya alat uji dev: memaksa kondisi malam terang.
                       const isNight = Boolean(input.isNightTime);
                       return `
-              <button id="btn-toggle-weather" class="${input.weather === 'rain' || input.weather === 'snow' ? 'btn-primary' : 'btn-secondary'}">
-                Cuaca: ${input.weather === 'rain' ? 'Hujan' : input.weather === 'snow' ? 'Salju' : 'Cerah'}
+              <button id="btn-toggle-weather" class="${input.weather === 'rain' || input.weather === 'cloudy' ? 'btn-primary' : 'btn-secondary'}">
+                Cuaca: ${input.weather === 'rain' ? 'Hujan' : input.weather === 'cloudy' ? 'Mendung' : 'Cerah'}
               </button>
               <button id="btn-toggle-season" class="btn-secondary">
                 Musim: ${sm.icon} ${sm.shortLabel}

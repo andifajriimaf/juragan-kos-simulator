@@ -17,7 +17,7 @@ import {
 
 export interface LaundryDayInput {
   readonly rating: number;
-  readonly weather: 'sunny' | 'rain' | 'snow';
+  readonly weather: 'sunny' | 'rain' | 'cloudy';
   readonly machineCount: number;
   /** Upgrade Laundry Mewah: tarif naik (+40%) & pengering lebih cepat (0,75×). */
   readonly luxuryUpgrade?: boolean;

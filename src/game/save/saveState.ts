@@ -1,3 +1,4 @@
+import { normalizeWeather } from '../core/seasons.ts';
 import type { GameState, GlobalUpgradeType, LaundryState, PlayerAppearance, RoomState, TrashSpotState } from '../../types.ts';
 import { computeRoomRent, WALL_PAINT_CATALOG } from '../../data/data.ts';
 import { createEmptyFurniture, createEmptyInventory, migrateFurniture, normalizeFurniturePos } from '../core/furniture.ts';
@@ -352,6 +353,7 @@ export function migrateSave(raw: string): GameState | null {
     // Save lawas bisa tidak punya angka dasar ini. Tanpa default, `tenantsServed += 1`
     // di main.ts berubah jadi NaN lalu tersimpan sebagai null (progres rusak).
     parsed.day = Number.isFinite(parsed.day) ? parsed.day : 1;
+    parsed.weather = normalizeWeather(parsed.weather);
     parsed.timeOfDay = Number.isFinite(parsed.timeOfDay) ? parsed.timeOfDay : 7.5;
     parsed.money = Number.isFinite(parsed.money) ? parsed.money : 0;
     parsed.rating = Number.isFinite(parsed.rating) ? parsed.rating : 2;

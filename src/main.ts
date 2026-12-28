@@ -586,7 +586,7 @@ class JuraganKosGame {
   private fpsCap: FpsCap = 'auto';
   /** Mode hemat baterai (OPT-62): memaksa 30 FPS & preset Hemat. */
   private batterySaver = false;
-  /** Efek cuaca visual (OPT-40): mematikan hujan/salju/kilat tanpa mengubah mekanik. */
+  /** Efek cuaca visual (OPT-40): mematikan hujan/kilat tanpa mengubah mekanik. */
   private weatherFxEnabled = true;
   private timeSpeed: 1 | 2 | 3 = 1;
   private started = false;
@@ -2011,7 +2011,7 @@ class JuraganKosGame {
         desc: 'Hujan sering turun — anak kos lebih sering lapar malam & nitip Warung Bu Dewi!',
         dayStarted: this.state.day,
       };
-      if (seasonMeta.id !== 'winter') {
+      if (seasonMeta.id !== 'summer') {
         this.state.weather = Math.random() < 0.75 ? 'rain' : 'sunny';
       }
       if ((this.state.day - 1) % 4 === 0) {
@@ -3966,8 +3966,8 @@ class JuraganKosGame {
         this.marketZone?.setWeatherFxEnabled(this.weatherFxEnabled);
         this.toast(
           this.weatherFxEnabled
-            ? 'Efek cuaca visual: ON (hujan/salju & kilat tampil).'
-            : 'Efek cuaca visual: OFF — hujan & salju disembunyikan, mekanik tetap jalan.'
+            ? 'Efek cuaca visual: ON (hujan & kilat tampil).'
+            : 'Efek cuaca visual: OFF — hujan & kilat disembunyikan, mekanik tetap jalan.'
         );
       },
       applyGraphicsPreset: (preset, showToast) => this.applyGraphicsPreset(preset, showToast),

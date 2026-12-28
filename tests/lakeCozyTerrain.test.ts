@@ -48,22 +48,22 @@ test('cozy lake uses cullable static sectors, no shadow casters, with bounded ge
   }
 });
 
-test('lake winter and rain appearance recovers without new geometry or visible flowers on ice', () => {
+test('lake cloudy and rain appearance uses tropical plants without new geometry', () => {
   const lake=new LakeCozyTerrain();
   const shore=lake.group.getObjectByName('lake_cozy_shore');
   const flowers=lake.group.getObjectByName('lake_cozy_flowers');
   assert.ok(shore instanceof THREE.Mesh);
   assert.ok(flowers instanceof THREE.Mesh);
   const attr=shore.geometry.getAttribute('color'), base=Array.from(attr.array);
-  lake.syncWeather('snow');
-  assert.equal(flowers.visible,false);
-  assert.notDeepEqual(Array.from(attr.array),base);
+  lake.syncWeather('cloudy');
+  assert.equal(flowers.visible,true);
+  assert.deepEqual(Array.from(attr.array),base);
   lake.syncWeather('rain');
   assert.equal(flowers.visible,true);
   assert.deepEqual(Array.from(attr.array),base);
   assert.equal(shore.geometry.getAttribute('color'),attr);
   lake.syncWeather('sunny');
-  assert.equal(shore.material.color.getHex(),0xffffff);
+  assert.equal(shore.material.color.getHex(),0xe2f4bc);
 });
 
 test('water is turquoise on all shores and still changes to ice and back', () => {

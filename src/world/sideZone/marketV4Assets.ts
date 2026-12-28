@@ -107,7 +107,7 @@ interface ShopSwapHost {
   shops: readonly LegacyMarketShop[];
   roofSnowCaps: THREE.Group;
   disposed(): boolean;
-  onSwap(glow: readonly THREE.MeshStandardMaterial[], removed: ReadonlySet<THREE.Material>): void;
+  onSwap(glow: readonly THREE.MeshStandardMaterial[], removed: ReadonlySet<THREE.Material>, exterior: readonly THREE.MeshStandardMaterial[]): void;
 }
 
 /** A single async file, 14 primitives. Fallback shop geometry remains until
@@ -131,6 +131,7 @@ export async function installMarketV4Shops(host: ShopSwapHost): Promise<boolean>
   }
   const old = new THREE.Group();
   const glow = new Set<THREE.MeshStandardMaterial>();
+  const exterior = new Set<THREE.MeshStandardMaterial>();
   const removedMaterials = new Set<THREE.Material>();
   for (const entry of host.shops) {
     // Preserve the existing interactable sign and shared building contact shadow.
@@ -160,21 +161,10 @@ export async function installMarketV4Shops(host: ShopSwapHost): Promise<boolean>
       if (id.endsWith('_glow') && mesh.material instanceof THREE.MeshStandardMaterial) {
         glow.add(mesh.material);
         mesh.material.userData.mutable = true;
+      } else if (mesh.material instanceof THREE.MeshStandardMaterial) {
+        mesh.material.userData.mutable = true;
+        exterior.add(mesh.material);
       }
-    }
-  }
-  // Old flat roof caps do not fit the new pitched roof. Keep the existing
-  // weather toggle and substitute the two roof slopes per shop.
-  for (const cap of [...host.roofSnowCaps.children]) old.add(cap);
-  const snowGeo = new THREE.BoxGeometry(7.12, 0.06, 2.04);
-  const snowMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.7 });
-  for (const { shop, group } of host.shops) {
-    const centerZ = getMarketShopCenterZ(shop);
-    for (const side of [-1, 1]) {
-      const cap = new THREE.Mesh(snowGeo, snowMat);
-      cap.position.set(group.position.x, 4.72, centerZ + side * 0.91);
-      cap.rotation.x = side * 0.28;
-      host.roofSnowCaps.add(cap);
     }
   }
   old.traverse((obj) => {
@@ -185,6 +175,6 @@ export async function installMarketV4Shops(host: ShopSwapHost): Promise<boolean>
   // Old storefront materials/geometries are only used by the discarded shops.
   // Shared decals/textures are explicitly protected by disposeObject3D.
   disposeObject3D(old);
-  host.onSwap([...glow], removedMaterials);
+  host.onSwap([...glow], removedMaterials, [...exterior]);
   return true;
 }

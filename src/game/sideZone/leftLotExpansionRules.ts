@@ -87,7 +87,7 @@ export const EXPANSION_PLOT_SPECS: Readonly<Record<LeftLotExpansionPlotId, Expan
     baseHarvestPrice: 240_000,
     warungPortions: 10,
     harvestLabel: 'Sayur Premium Rumah Kaca',
-    description: 'Rumah kaca luas di sisi kiri tahan hujan & salju + Meja Olahan 2× nilai jual (Ikan Asap & Selai Buah)!',
+    description: 'Rumah kaca luas di sisi kiri tahan cuaca basah + Meja Olahan 2× nilai jual (Ikan Asap & Selai Buah)!',
   },
   fish_smokehouse: {
     id: 'fish_smokehouse',
@@ -647,13 +647,13 @@ export function unlockExpansionPlot(
 
 /**
  * Majukan pertumbuhan harian semua petak ekspansi yang sudah dibuka.
- * - Petak luar ruangan melambat saat musim salju (`+0.5` hari/hari, normal `+1.0`).
- * - **Rumah Kaca (`greenhouse`)** tetap tumbuh cepat (`+1.5`/hari = panen setiap hari!) meski sedang `'snow'`!
+ * - Petak luar ruangan melambat saat musim hujan (`+0.5` hari/hari, normal `+1.0`).
+ * - **Rumah Kaca (`greenhouse`)** tetap tumbuh cepat (`+1.5`/hari = panen setiap hari!) meski sedang `'rain'`!
  */
 export function advanceLeftLotExpansionDay(state: GameState, weather = 'sunny'): void {
   if (!state.leftLotExpansion) return;
   const exp = ensureLeftLotExpansion(state);
-  const isSnow = weather === 'snow';
+  const isSnow = weather === 'rain';
   for (let i = 0; i < ACTIVE_EXPANSION_PLOT_IDS.length; i++) {
     const id = ACTIVE_EXPANSION_PLOT_IDS[i];
     const plot = exp.plots[id];
@@ -663,7 +663,7 @@ export function advanceLeftLotExpansionDay(state: GameState, weather = 'sunny'):
     const spec = EXPANSION_PLOT_SPECS[id];
     let delta: number;
     if (id === 'greenhouse') {
-      // Rumah Kaca kebal musim salju — tetap tumbuh 1.5x sehingga selalu siap panen tiap pagi!
+      // Rumah Kaca kebal musim hujan — tetap tumbuh 1.5x sehingga selalu siap panen tiap pagi!
       delta = 1.5;
     } else {
       delta = isSnow ? 0.5 : 1.0;

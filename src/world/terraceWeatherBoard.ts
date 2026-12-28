@@ -73,7 +73,7 @@ function drawWeatherBoard(
   for (let i = 0; i < forecast.length; i++) {
     const f = forecast[i];
     const y = rowTop + i * (rowH + rowGap);
-    ctx.fillStyle = f.weather === 'rain' ? '#bae6fd' : f.weather === 'snow' ? '#e0e7ff' : '#f0f9ff';
+    ctx.fillStyle = f.weather === 'rain' ? '#bae6fd' : f.weather === 'cloudy' ? '#cbd5e1' : '#f0f9ff';
     ctx.fillRect(14, y, w - 28, rowH);
     ctx.strokeStyle = '#7dd3fc';
     ctx.lineWidth = 2;

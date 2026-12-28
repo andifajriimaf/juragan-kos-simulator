@@ -31,7 +31,7 @@ export function contextualTenantLines(
   else if (tenant.trait === 'jorok') lines.push(`Saya perlu luangin waktu beres-beres kamar. ${moodTail}`);
 
   if (weather === 'rain') lines.push(`Hujan begini enaknya berteduh, Juragan. ${moodTail}`);
-  else if (weather === 'snow') lines.push(`Udara dingin, enaknya menghangatkan diri di kamar. ${moodTail}`);
+  else if (weather === 'cloudy') lines.push(`Langit mendung, semoga nanti tidak hujan. ${moodTail}`);
   if (activity === 'chatting_yard' || activity === 'garden_bench') lines.push(`Lagi cari angin sebentar di luar. ${moodTail}`);
   if (mood.tone === 'positif' && tenant.matchScore > 0) lines.push('Suka banget sama kamar dan dekorasinya, Juragan. Betah deh!');
   return lines;

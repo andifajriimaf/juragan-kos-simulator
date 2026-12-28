@@ -82,7 +82,7 @@ test('jalan barat Lahan Kiri dibuka dengan gapura "← PASAR" dan menembus ke ga
   assert.match(leftLot, /label: '← Pasar Kampung RT 04 \(lewat Gang Kecil\)'/);
   // Batas jalan mencakup mulut gapura barat; salju menutup atap gapura baru.
   assert.match(leftLot, /minX: -12\.8,/);
-  assert.match(leftLot, /pasarRidgeSnow\.position\.set\(-13\.5, 4\.59, 7\.8\)/);
+  assert.doesNotMatch(leftLot, /pasarRidgeSnow\.position\.set\(-13\.5, 4\.59, 7\.8\)/);
 
   // Interaksi memakai spawn gang kecil, dan walkthrough otomatis mengenali gapura barat.
   assert.match(interactions, /case 'zone_portal_market_west': \{[\s\S]*?transitionToZone\('market', 'market_gang_west'\)/);
@@ -151,7 +151,7 @@ test('bentuk toko pasar lebih menarik: lantai atas, lis, jendela, & talang untuk
   assert.ok(calls.length >= 4, `addShopUpperFloor dipakai minimal di empat builder, dapat ${calls.length}`);
   // Atap kios utama ikut naik ke atas lantai baru.
   assert.match(marketScene, /const roof = this\.addBox\(7\.9, 0\.28, 4\.9, 0, 5\.5, 0\.1, roofMat/);
-  assert.match(marketScene, /snowCap\.position\.set\(cx, 5\.7, cz \+ 0\.1\)/);
+  assert.doesNotMatch(marketScene, /snowCap\.position\.set\(cx, 5\.7, cz \+ 0\.1\)/);
 });
 
 test('pohon pasar memakai model kosan nature-pack di sela toko & balik gapura gang', () => {

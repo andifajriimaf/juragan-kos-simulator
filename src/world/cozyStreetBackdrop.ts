@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ColoredParts } from './coloredParts.ts';
 import { hipRoofGeometry } from './cozyPorches.ts';
-import { attachNeighborRoofSnowCap } from './snowDeco.ts';
 import { makeCanvasTexture } from './kosUtils.ts';
 
 // Pasangan barat, tengah dan timur dipangkas secara terpisah oleh frustum kamera.
@@ -47,7 +46,6 @@ export function buildDistantHomes(scene: THREE.Scene, tiles: THREE.Material, sno
     const roof = new THREE.Mesh(mergeGeometries(roofs), tiles);
     for (const piece of roofs) piece.dispose();
     roof.name = 'kampung-distant-tiles';
-    snow.push(attachNeighborRoofSnowCap(roof, roof.geometry));
     scene.add(walls, roof);
   });
 }

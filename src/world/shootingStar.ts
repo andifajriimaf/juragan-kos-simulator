@@ -60,7 +60,7 @@ export class ShootingStar {
   update(
     dt: number,
     hour: number,
-    weather: 'sunny' | 'rain' | 'snow',
+    weather: 'sunny' | 'rain' | 'cloudy',
     random: () => number = Math.random
   ): void {
     const canStar = weather === 'sunny' && isShootingStarNightHour(hour);

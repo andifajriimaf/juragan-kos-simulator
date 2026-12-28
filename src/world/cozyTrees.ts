@@ -1,16 +1,17 @@
 import * as THREE from 'three';
-import type { SeasonId } from '../game/core/seasons.ts';
+import { getSeasonMeta, type SeasonId } from '../game/core/seasons.ts';
 
 export const COZY_TREE_URL = './models/props/cozy-trees-v3.glb';
 
-const BROAD = ['cozy_bark', 'cozy_leaf_spring', 'cozy_leaf_summer', 'cozy_leaf_autumn', 'cozy_snow_cap'];
-const PINE = ['fir_bark', 'fir_pine_boughs', 'fir_snow_cap'];
+const BROAD = ['cozy_bark', 'cozy_leaf_summer'];
+const PINE = ['fir_bark', 'fir_pine_boughs'];
 
-/** Palet & bunga sudah tertanam pada vertex. Jangan kalikan daun hijau dengan tint sakura. */
+/** Gunakan geometri tajuk hijau yang sama, tint material berbeda setiap fase tropis. */
 export function selectCozyLeaves(mat: THREE.MeshStandardMaterial, season: SeasonId, rain: boolean): boolean {
   if (!mat.name.startsWith('cozy_leaf_')) return false;
-  mat.visible = mat.name === 'cozy_leaf_' + season;
-  mat.color.setScalar(rain ? 0.76 : 1);
+  mat.visible = mat.name === 'cozy_leaf_summer';
+  const meta = getSeasonMeta(season);
+  mat.color.setHex(rain ? meta.foliageRainTintHex : meta.foliageTintHex);
   return true;
 }
 

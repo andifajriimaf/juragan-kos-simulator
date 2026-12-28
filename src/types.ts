@@ -780,7 +780,7 @@ export interface GameState {
   money: number;
   day: number;
   timeOfDay: number; // 0..24 (starts 7.0)
-  weather?: 'sunny' | 'rain' | 'snow';
+  weather?: 'sunny' | 'rain' | 'cloudy';
   branchCount?: number; // Nomor cabang Prestige (mulai 1); tidak menambah tarif sewa otomatis.
   runStats?: import("./game/core/lifetimeStats.ts").RunStats;
   monthlyCare?: import("./game/core/monthlyGoals.ts").MonthlyCareProgress;

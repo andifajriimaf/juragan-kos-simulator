@@ -1,5 +1,6 @@
+// Legacy ids are stable save-cycle keys and GLB material identifiers. Display labels are tropical.
 export type SeasonId = 'spring' | 'summer' | 'autumn' | 'winter';
-export type WeatherId = 'sunny' | 'rain' | 'snow';
+export type WeatherId = 'sunny' | 'rain' | 'cloudy';
 
 export const DAYS_PER_SEASON = 10;
 
@@ -26,14 +27,14 @@ const SEASON_ORDER: readonly SeasonId[] = ['spring', 'summer', 'autumn', 'winter
 const SEASON_DEFS: Record<SeasonId, Omit<SeasonMeta, 'dayInSeason'>> = {
   spring: {
     id: 'spring',
-    label: 'Musim Semi',
-    shortLabel: 'Semi',
-    icon: '🌸',
-    foliageTintHex: 0xffc4de,
-    foliageRainTintHex: 0xe6a1c0,
-    foliageEmissiveHex: 0xf472b6,
-    foliageEmissiveIntensity: 0.42,
-    particleColorHex: 0xf9a8d4,
+    label: 'Pancaroba ke Kemarau',
+    shortLabel: 'Pancaroba Kering',
+    icon: '🌱',
+    foliageTintHex: 0xd5efb4,
+    foliageRainTintHex: 0xb4cd99,
+    foliageEmissiveHex: 0x000000,
+    foliageEmissiveIntensity: 0,
+    particleColorHex: 0xbdd88a,
     windSpeed: 1.05,
     windAmp: 0.011,
     applicantChanceBonus: 0.12,
@@ -42,11 +43,11 @@ const SEASON_DEFS: Record<SeasonId, Omit<SeasonMeta, 'dayInSeason'>> = {
   },
   summer: {
     id: 'summer',
-    label: 'Musim Panas',
-    shortLabel: 'Panas',
+    label: 'Musim Kemarau',
+    shortLabel: 'Kemarau',
     icon: '☀️',
-    foliageTintHex: 0xffffff,
-    foliageRainTintHex: 0xbfd4b8,
+    foliageTintHex: 0xf2de9c,
+    foliageRainTintHex: 0xd8cb91,
     foliageEmissiveHex: 0x000000,
     foliageEmissiveIntensity: 0,
     particleColorHex: null,
@@ -58,14 +59,14 @@ const SEASON_DEFS: Record<SeasonId, Omit<SeasonMeta, 'dayInSeason'>> = {
   },
   autumn: {
     id: 'autumn',
-    label: 'Musim Gugur',
-    shortLabel: 'Gugur',
-    icon: '🍂',
-    foliageTintHex: 0xffc069,
-    foliageRainTintHex: 0xd99b4e,
-    foliageEmissiveHex: 0xc2410c,
-    foliageEmissiveIntensity: 0.48,
-    particleColorHex: 0xf97316,
+    label: 'Pancaroba ke Hujan',
+    shortLabel: 'Pancaroba Basah',
+    icon: '🍃',
+    foliageTintHex: 0xd7ce92,
+    foliageRainTintHex: 0xadb77e,
+    foliageEmissiveHex: 0x000000,
+    foliageEmissiveIntensity: 0,
+    particleColorHex: 0xc29c52,
     windSpeed: 1.35,
     windAmp: 0.016,
     applicantChanceBonus: 0,
@@ -74,13 +75,13 @@ const SEASON_DEFS: Record<SeasonId, Omit<SeasonMeta, 'dayInSeason'>> = {
   },
   winter: {
     id: 'winter',
-    label: 'Musim Salju',
-    shortLabel: 'Salju',
-    icon: '❄️',
-    foliageTintHex: 0xdfe9f3,
-    foliageRainTintHex: 0xcbd5e1,
-    foliageEmissiveHex: 0x94b8d8,
-    foliageEmissiveIntensity: 0.24,
+    label: 'Musim Hujan',
+    shortLabel: 'Hujan',
+    icon: '🌧️',
+    foliageTintHex: 0xa8d899,
+    foliageRainTintHex: 0x8fbb84,
+    foliageEmissiveHex: 0x000000,
+    foliageEmissiveIntensity: 0,
     particleColorHex: null,
     windSpeed: 0.9,
     windAmp: 0.009,
@@ -126,7 +127,8 @@ export function getSeasonMeta(id: SeasonId, dayInSeason = 1): SeasonMeta {
 
 /** Tint jarum cemara (pine_boughs) yang sama untuk cemara kosan, pasar, & danau. */
 export function resolvePineNeedleTintHex(seasonId: SeasonId, isRain: boolean): number {
-  if (seasonId === 'winter') return 0xb7d4cc;
+  if (seasonId === 'winter') return isRain ? 0x9ac091 : 0xb4d6a3;
+  if (seasonId === 'summer') return isRain ? 0xd3cb99 : 0xf4dfaa;
   if (isRain) return 0xc2d8c2;
   return 0xffffff;
 }
@@ -139,12 +141,36 @@ export function pickWeatherForSeason(seasonId: SeasonId, roll: number): WeatherI
   const r = Math.max(0, Math.min(0.999999, roll));
   switch (seasonId) {
     case 'spring':
-      return r < 0.25 ? 'rain' : 'sunny';
+      return r < 0.25 ? 'rain' : r < 0.40 ? 'cloudy' : 'sunny';
     case 'summer':
-      return r < 0.22 ? 'rain' : 'sunny';
+      return r < 0.12 ? 'rain' : r < 0.22 ? 'cloudy' : 'sunny';
     case 'autumn':
-      return r < 0.45 ? 'rain' : 'sunny';
+      return r < 0.45 ? 'rain' : r < 0.70 ? 'cloudy' : 'sunny';
     case 'winter':
-      return r < 0.72 ? 'snow' : 'sunny';
+      return r < 0.72 ? 'rain' : r < 0.90 ? 'cloudy' : 'sunny';
   }
+}
+
+/** Tint for existing grass textures in each tropical phase; wet weather darkens, never whitens. */
+const GRASS_DRY: Readonly<Record<SeasonId, number>> = {
+  spring: 0xe2f4bc, summer: 0xe8d07c, autumn: 0xd8ce92, winter: 0xb8dca2,
+};
+const GRASS_WET: Readonly<Record<SeasonId, number>> = {
+  spring: 0xb5cc96, summer: 0xc6b77e, autumn: 0xabb37c, winter: 0x8db982,
+};
+function blendHex(from: number, to: number, amount: number): number {
+  const mix = (shift: number) => Math.round(((from >> shift) & 255) * (1 - amount) + ((to >> shift) & 255) * amount);
+  return (mix(16) << 16) | (mix(8) << 8) | mix(0);
+}
+export function getSeasonGrassTint(day: number, weather: WeatherId): number {
+  const meta = getSeasonForDay(day);
+  const colors = weather === 'rain' ? GRASS_WET : GRASS_DRY;
+  const next = SEASON_ORDER[(SEASON_INDEX[meta.id] + 1) % SEASON_ORDER.length];
+  const progression = Math.max(0, (meta.dayInSeason - 7) / 4);
+  return blendHex(colors[meta.id], colors[next], progression);
+}
+
+/** Older saves stored snow; in the tropical calendar it represents a rainy day. */
+export function normalizeWeather(value: unknown): WeatherId {
+  return value === 'snow' ? 'rain' : value === 'rain' || value === 'cloudy' ? value : 'sunny';
 }

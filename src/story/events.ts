@@ -236,10 +236,10 @@ export const SEASONAL_FESTIVALS: Record<SeasonId, SeasonalFestivalDef> = {
     id: 'festival_semi',
     season: 'spring',
     dayInSeason: SEASONAL_FESTIVAL_DAY,
-    title: '🌸 Festival Musim Semi: Tanam & Gotong Royong RT 04',
+    title: '🌱 Festival Pancaroba ke Kemarau: Tanam & Gotong Royong RT 04',
     speaker: 'Pak RT Hendra',
-    tomorrowHint: 'Besok 🌸 Festival Musim Semi RT 04! Warga & Pak RT Hendra mau gotong royong tanam bunga & bibit di Lahan Kiri.',
-    text: '"Selamat pagi Juragan! Hari ke-7 Musim Semi waktunya Festival Tanam RT 04! Warga & anak kos mau menanam bunga teras dan bibit sayur bareng di Lahan Kiri. Kosanmu ikut patungan bibit & snack pagi?"',
+    tomorrowHint: 'Besok 🌱 Festival Pancaroba ke Kemarau RT 04! Warga & Pak RT Hendra mau gotong royong tanam bunga & bibit di Lahan Kiri.',
+    text: '"Selamat pagi Juragan! Hari ke-7 Pancaroba ke Kemarau waktunya Festival Tanam RT 04! Warga & anak kos mau menanam bunga teras dan bibit sayur bareng di Lahan Kiri. Kosanmu ikut patungan bibit & snack pagi?"',
     optionA: {
       label: 'Patungan bibit bunga & snack pagi (Rp 80.000)',
       sublabel: 'Biaya Rp 80.000 · Rating +0,20★ · Reputasi +16 · Kepuasan +14 · Halaman bersih',
@@ -247,7 +247,7 @@ export const SEASONAL_FESTIVALS: Record<SeasonId, SeasonalFestivalDef> = {
       ratingDelta: 0.2,
       reputationDelta: 16,
       satisfactionAllDelta: 14,
-      outcome: '🌸 Festival Musim Semi berlangsung hangat! Bunga bermekaran di sepanjang trotoar dan halaman kos langsung kinclong.',
+      outcome: '🌱 Festival Pancaroba ke Kemarau berlangsung hangat! Bunga bermekaran di sepanjang trotoar dan halaman kos langsung kinclong.',
     },
     optionB: {
       label: 'Ikut bantu tanam dengan tenaga saja (Gratis)',
@@ -263,10 +263,10 @@ export const SEASONAL_FESTIVALS: Record<SeasonId, SeasonalFestivalDef> = {
     id: 'festival_panas',
     season: 'summer',
     dayInSeason: SEASONAL_FESTIVAL_DAY,
-    title: '☀️ Festival Musim Panas: Lomba 17-an & Pasar Malam',
+    title: '☀️ Festival Musim Kemarau: Lomba 17-an & Pasar Malam',
     speaker: 'Panitia 17-an Kampung',
-    tomorrowHint: 'Besok ☀️ Festival Musim Panas RT 04! Ada lomba 17-an, balap karung, & pasar malam kuliner bareng Bu Dewi.',
-    text: '"Merdeka Juragan! Puncak Musim Panas tiba — sore ini RT 04 gelar lomba 17-an & pasar malam kuliner bareng Warung Bu Dewi! Ikut sponsori hadiah lomba & pasang lampu hias di depan kos?"',
+    tomorrowHint: 'Besok ☀️ Festival Musim Kemarau RT 04! Ada lomba 17-an, balap karung, & pasar malam kuliner bareng Bu Dewi.',
+    text: '"Merdeka Juragan! Puncak Musim Kemarau tiba — sore ini RT 04 gelar lomba 17-an & pasar malam kuliner bareng Warung Bu Dewi! Ikut sponsori hadiah lomba & pasang lampu hias di depan kos?"',
     optionA: {
       label: 'Sponsori hadiah lomba & lampu hias (Rp 120.000)',
       sublabel: 'Biaya Rp 120.000 · Rating +0,24★ · Reputasi +18 · Kepuasan semua +16',
@@ -283,17 +283,17 @@ export const SEASONAL_FESTIVALS: Record<SeasonId, SeasonalFestivalDef> = {
       ratingDelta: 0.06,
       reputationDelta: 5,
       satisfactionAllDelta: 4,
-      outcome: 'Suasana musim panas tetap seru dan meriah bersama anak kos di pinggir lapangan.',
+      outcome: 'Suasana musim kemarau tetap seru dan meriah bersama anak kos di pinggir lapangan.',
     },
   },
   autumn: {
     id: 'festival_gugur',
     season: 'autumn',
     dayInSeason: SEASONAL_FESTIVAL_DAY,
-    title: '🍂 Festival Musim Gugur: Syukuran Panen Lahan Kiri',
+    title: '🍃 Festival Pancaroba ke Hujan: Syukuran Panen Lahan Kiri',
     speaker: 'Bu Dewi',
-    tomorrowHint: 'Besok 🍂 Syukuran Panen Musim Gugur di Lahan Kiri! Bu Dewi & anak kos bakal masak besar bareng warga.',
-    text: '"Juragan! Angin Musim Gugur lagi sejuk banget nih! Warga RT 04 & anak kos ngajak bikin Syukuran Panen di Lahan Kiri — bakar ikan, tumis sayur kebun, & makan lesehan bareng. Ikut sumbang bumbu & tikar?"',
+    tomorrowHint: 'Besok 🍂 Syukuran Panen Pancaroba ke Hujan di Lahan Kiri! Bu Dewi & anak kos bakal masak besar bareng warga.',
+    text: '"Juragan! Angin Pancaroba ke Hujan lagi sejuk banget nih! Warga RT 04 & anak kos ngajak bikin Syukuran Panen di Lahan Kiri — bakar ikan, tumis sayur kebun, & makan lesehan bareng. Ikut sumbang bumbu & tikar?"',
     optionA: {
       label: 'Sumbang bumbu, lauk & tikar lesehan (Rp 95.000)',
       sublabel: 'Biaya Rp 95.000 · Rating +0,22★ · Reputasi +17 · Kepuasan semua +16',
@@ -317,10 +317,10 @@ export const SEASONAL_FESTIVALS: Record<SeasonId, SeasonalFestivalDef> = {
     id: 'festival_salju',
     season: 'winter',
     dayInSeason: SEASONAL_FESTIVAL_DAY,
-    title: '❄️ Festival Musim Salju: Malam Wedang Hangat & Tukar Kado',
+    title: '🌧️ Festival Musim Hujan: Malam Wedang Hangat & Gotong Royong',
     speaker: 'Pak RT Hendra',
-    tomorrowHint: 'Besok ❄️ Malam Wedang Hangat & Tukar Kado Musim Salju! Siapkan suasana cozy di teras kos.',
-    text: '"Brrr, salju langka menyelimuti RT 04 malam ini, Juragan! Warga, Bu Dewi, Kang Ujang, & anak kos mau ngumpul di teras kos minum wedang jahe hangat & tukar kado akhir tahun. Mau sediakan wedang & kue hangat?"',
+    tomorrowHint: 'Besok 🌧️ Malam Wedang Hangat & Gotong Royong Musim Hujan! Siapkan suasana cozy di teras kos.',
+    text: '"Brrr, hujan deras mengguyur RT 04 malam ini, Juragan! Warga, Bu Dewi, Kang Ujang, & anak kos mau ngumpul di teras kos minum wedang jahe hangat & gotong royong saat hujan. Mau sediakan wedang & kue hangat?"',
     optionA: {
       label: 'Sediakan wedang jahe, kue hangat & kado kecil (Rp 100.000)',
       sublabel: 'Biaya Rp 100.000 · Rating +0,24★ · Reputasi +18 · Kepuasan semua +18',
@@ -328,7 +328,7 @@ export const SEASONAL_FESTIVALS: Record<SeasonId, SeasonalFestivalDef> = {
       ratingDelta: 0.24,
       reputationDelta: 18,
       satisfactionAllDelta: 18,
-      outcome: '❄️ Malam bersalju terasa super hangat di teras kos! Tawa anak kos & warga jadi kenangan terindah tahun ini.',
+      outcome: '🌧️ Malam hujan terasa super hangat di teras kos! Tawa anak kos & warga jadi kenangan terindah tahun ini.',
     },
     optionB: {
       label: 'Buka teras buat ngumpul bawa bekal sendiri (Gratis)',
@@ -337,7 +337,7 @@ export const SEASONAL_FESTIVALS: Record<SeasonId, SeasonalFestivalDef> = {
       ratingDelta: 0.08,
       reputationDelta: 6,
       satisfactionAllDelta: 6,
-      outcome: 'Anak kos tetap antusias tukar kado sederhana sambil menikmati pemandangan salju dari teras.',
+      outcome: 'Anak kos tetap antusias berkumpul sederhana sambil menikmati suasana hujan dari teras.',
     },
   },
 };
@@ -363,11 +363,11 @@ export function getUpcomingFestivalTomorrow(day: number): SeasonalFestivalDef | 
   return tomorrow ? tomorrow.festival : null;
 }
 
-/** Pilih event mingguan sesuai musim (hindari Banjir Musim Hujan saat Musim Salju). */
+/** Pilih event mingguan sesuai musim (hindari Banjir Musim Hujan saat kemarau). */
 export function pickWeeklyEventForDay(day: number): WeeklyEventDef {
   const meta = getSeasonForDay(day);
   const pool =
-    meta.id === 'winter'
+    meta.id === 'summer'
       ? WEEKLY_EVENTS.filter((e) => e.id !== 'banjir_kampung')
       : WEEKLY_EVENTS;
   const idx = Math.max(0, Math.floor(day / 7 - 1)) % pool.length;
@@ -377,7 +377,7 @@ export function pickWeeklyEventForDay(day: number): WeeklyEventDef {
 /** Contextual rotation with a three-event cooldown, including compatibility with old saves. */
 export function pickWeeklyEventForState(state: GameState): WeeklyEventDef {
   const recent = state.story?.recentWeeklyEvents ?? [];
-  const eligible = WEEKLY_EVENTS.filter(e => getSeasonForDay(state.day).id !== 'winter' || e.id !== 'banjir_kampung');
+  const eligible = WEEKLY_EVENTS.filter(e => getSeasonForDay(state.day).id !== 'summer' || state.weather === 'rain' || e.id !== 'banjir_kampung');
   const fresh = eligible.filter(e => !recent.slice(-3).includes(e.id));
   const pool = fresh.length ? fresh : eligible;
   const preference = state.weather === 'rain' ? 'banjir_kampung' :

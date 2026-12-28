@@ -19,7 +19,7 @@ export const WALL_CLOCK_DEPTH = 0.05;
 export const WALL_CLOCK_HOUR_MARKS = 24;
 export const WALL_CLOCK_FACE_SIZE = 256;
 
-export type WallClockTickWeather = 'sunny' | 'rain' | 'snow';
+export type WallClockTickWeather = 'sunny' | 'rain' | 'cloudy';
 
 /** Jarak maksimum pemain (meter) agar detak jam terdengar dari teras. */
 export const WALL_CLOCK_TICK_RANGE = 6;

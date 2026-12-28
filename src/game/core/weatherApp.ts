@@ -15,12 +15,12 @@ export interface WeatherMeta {
 const WEATHER_META: Record<WeatherId, WeatherMeta> = {
   sunny: { id: 'sunny', icon: '☀️', label: 'Cerah' },
   rain: { id: 'rain', icon: '🌧️', label: 'Hujan' },
-  snow: { id: 'snow', icon: '❄️', label: 'Salju' },
+  cloudy: { id: 'cloudy', icon: '☁️', label: 'Mendung' },
 };
 
 /** Ikon & label cuaca (default cerah bila data cuaca belum ada). */
 export function getWeatherMeta(weather: WeatherId | undefined): WeatherMeta {
-  return weather === 'rain' || weather === 'snow' ? WEATHER_META[weather] : WEATHER_META.sunny;
+  return weather === 'rain' || weather === 'cloudy' ? WEATHER_META[weather] : WEATHER_META.sunny;
 }
 
 /** Jumlah kartu perkiraan cuaca ke depan di aplikasi Cuaca & Jam. */
@@ -91,7 +91,7 @@ export function isWeatherEveningHour(hour: number): boolean {
 }
 
 export interface WeatherKosEffects {
-  /** Lampu teras & hiasan menyala (senja, malam, hujan, atau salju). */
+  /** Lampu teras & hiasan menyala (senja, malam, hujan, atau mendung). */
   readonly terraceLightsOn: boolean;
   /** Lonceng angin berbunyi lebih jarang saat hujan. */
   readonly windChimeQuieter: boolean;
@@ -109,11 +109,11 @@ export function getWeatherKosEffects(hour: number, weather: WeatherId | undefine
       note: 'Hujan deras: lampu teras menyala & lonceng angin lebih jarang berbunyi.',
     };
   }
-  if (meta.id === 'snow') {
+  if (meta.id === 'cloudy') {
     return {
       terraceLightsOn: true,
       windChimeQuieter: false,
-      note: 'Salju turun: atap & halaman bersalju, lampu teras menyala.',
+      note: 'Mendung: awan menutupi matahari, lampu teras menyala.',
     };
   }
   if (isWeatherEveningHour(hour)) {

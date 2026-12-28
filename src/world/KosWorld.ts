@@ -1,3 +1,4 @@
+import { getSeasonGrassTint } from '../game/core/seasons.ts';
 import { bindStaticColliderPrefix } from './staticColliderIndex.ts';
 import { roomDoorOpenForView, showRoomDetails } from './roomDetailVisibility';
 import { RoomAmbientDetails } from './roomAmbientDetails';
@@ -582,6 +583,8 @@ export class KosWorld {
   ] as const;
   private releaseTreeBatches?: () => void;
   private treeModelMounts: { group: THREE.Group; scale: number }[] = [];
+  private grassSeasonDay = -1;
+  private grassSeasonWeather = '';
   private readonly seasonalFoliage = new SeasonalFoliageSystem();
   private kosanPlantScatter!: SeasonalPlantScatter;
   private kosanPlantScatterSeason: string | null = null;
@@ -997,8 +1000,6 @@ export class KosWorld {
     this.gardenLamps = buildGardenLamps(this.scene, this.isMobileGpu);
     this.buildKosBuilding();
     // Tutup salju di genteng Blok A (Lt.1/Lt.2) & Blok B (Lt.1/Lt.2); ikut naik bersama atapnya.
-    this.roofSnowCaps = buildKosRoofSnowCaps(this.roofGroup);
-    this.blockBRoofSnowCaps = buildBlockBRoofSnowCaps(this.blockBRoof);
     // Untaian lampu hias di tepi atap teras (menyala & berkelip pelan saat malam, tampil setelah dibeli di Toko).
     this.terraceStringLights = buildTerraceStringLights(this.roofGroup);
     // Lonceng angin kecil di tiang teras (tersembunyi sampai dibeli di Toko).
@@ -1196,12 +1197,6 @@ export class KosWorld {
     this.tenantAnimMidDist = cfg.tenantAnimMidDist;
     this.fxPresetScale = cfg.weatherParticleScale;
     this.rain.setDensityScale(cfg.weatherParticleScale);
-    // Partikel salju memakai skala yang sama dengan hujan (drawRange, tanpa alokasi buffer).
-    const snowCount = this.snowSpeeds?.length ?? 0;
-    if (this.snowGeo && snowCount > 0) {
-      const activeSnow = Math.max(1, Math.min(snowCount, Math.round(snowCount * cfg.weatherParticleScale)));
-      this.snowGeo.setDrawRange(0, activeSnow);
-    }
     this.applyPresetScaledLiveliness();
     this.streetWalkers.forEach((w, idx) => {
       w.rig.group.visible = idx < cfg.maxStreetWalkers;
@@ -4200,14 +4195,16 @@ export class KosWorld {
         }
       });
     }
-    this.seasonalFoliage.update(dt, elapsed, state.day, state.weather ?? 'sunny', this.treeModelMounts);
+    const weather = state.weather ?? 'sunny';
+    if (this.grassSeasonDay !== state.day || this.grassSeasonWeather !== weather) {
+      this.grassSeasonDay = state.day;
+      this.grassSeasonWeather = weather;
+      const grass = this.groundPlane.material;
+      if (grass instanceof THREE.MeshStandardMaterial || grass instanceof THREE.MeshLambertMaterial) grass.color.setHex(getSeasonGrassTint(state.day, weather));
+    }
+    this.seasonalFoliage.update(dt, elapsed, state.day, weather, this.treeModelMounts);
     updateRoofRunoff(this.roofRunoffStreams, dt, isRaining);
     updateNeighborRoofRunoff(this.neighborRoofRunoff, dt, isRaining);
-    // Salju di genteng Blok A, Blok B, & rumah tetangga hanya tampil saat cuaca salju (tanpa alokasi per frame).
-    const snowing = state.weather === 'snow';
-    updateSnowRoofCaps(this.roofSnowCaps, snowing);
-    updateSnowRoofCaps(this.blockBRoofSnowCaps, snowing);
-    updateNeighborRoofSnowCaps(this.neighborRoofSnowCaps, snowing);
     return isRaining;
   }
 
@@ -4398,7 +4395,7 @@ export class KosWorld {
     if (typeof timeOfDay === 'number' && Number.isFinite(timeOfDay)) {
       if (!(Math.abs(timeOfDay - this.sharedEnvHour) < 0.05 && weather === this.sharedEnvWeather)) {
         const isRaining = weather === 'rain';
-        const isSnow = weather === 'snow';
+        const isSnow = weather === 'cloudy';
         const light = computeLighting(timeOfDay, isRaining);
         const mist = computeMorningMist(timeOfDay, weather);
         intensity = computeAtmosphereColors(
@@ -4478,13 +4475,13 @@ export class KosWorld {
   private updateDayNightLighting(
     hour: number,
     isRaining = false,
-    weather: 'sunny' | 'rain' | 'snow' = 'sunny'
+    weather: 'sunny' | 'rain' | 'cloudy' = 'sunny'
   ) {
     this.weatherSky.updateDayNightLighting(this.getWeatherSkyHost(), hour, isRaining, weather);
   }
 
   /** Untaian lampu teras: nyala & berkelip pelan saat malam, redup saat hujan, padam siang. */
-  private updateTerraceStringLights(elapsed: number, hour: number, weather: 'sunny' | 'rain' | 'snow') {
+  private updateTerraceStringLights(elapsed: number, hour: number, weather: 'sunny' | 'rain' | 'cloudy') {
     updateTerraceStringLights(this.terraceStringLights, elapsed, hour, weather);
   }
 
@@ -4493,7 +4490,7 @@ export class KosWorld {
     dt: number,
     elapsed: number,
     hour: number,
-    weather: 'sunny' | 'rain' | 'snow',
+    weather: 'sunny' | 'rain' | 'cloudy',
     owned: boolean
   ) {
     updateTerraceWindChime(this.terraceWindChime, elapsed, owned);
@@ -4507,7 +4504,7 @@ export class KosWorld {
     owned: boolean,
     playerX: number,
     playerZ: number,
-    weather: 'sunny' | 'rain' | 'snow'
+    weather: 'sunny' | 'rain' | 'cloudy'
   ) {
     const volume = updateTerraceWallClock(this.terraceWallClock, hour, owned, playerX, playerZ, weather);
     if (volume > 0) this.onClockTick?.(volume);
@@ -4548,7 +4545,7 @@ export class KosWorld {
   }
 
   /** Bintang jatuh sesekali di malam cerah; garis tipis bersama, tanpa alokasi per frame. */
-  private updateShootingStar(dt: number, hour: number, weather: 'sunny' | 'rain' | 'snow') {
+  private updateShootingStar(dt: number, hour: number, weather: 'sunny' | 'rain' | 'cloudy') {
     const star = this.shootingStar;
     star.update(dt, hour, weather);
     const line = this.shootingStarLine;

@@ -3,7 +3,6 @@ import { selectCozyLeaves } from './cozyTrees.ts';
 import * as THREE from 'three';
 import {
   getSeasonForDay,
-  getSeasonMeta,
   resolvePineNeedleTintHex,
   type SeasonId,
   type WeatherId,
@@ -34,7 +33,6 @@ export class SeasonalFoliageSystem {
   private treeCountCheckCooldown = 0;
   private cachedDay = -1;
   private cachedBaseSeason: ReturnType<typeof getSeasonForDay> | null = null;
-  private cachedWinterSeason: ReturnType<typeof getSeasonMeta> | null = null;
 
   private readonly distant: DistantCrowns[] = [];
 
@@ -77,18 +75,10 @@ export class SeasonalFoliageSystem {
     if (day !== this.cachedDay || !this.cachedBaseSeason) {
       this.cachedDay = day;
       this.cachedBaseSeason = getSeasonForDay(day);
-      this.cachedWinterSeason = null;
     }
     const baseSeason = this.cachedBaseSeason;
     if (!baseSeason) return;
-    const effectiveId: SeasonId = weather === 'snow' ? 'winter' : baseSeason.id;
-    let meta = baseSeason;
-    if (effectiveId !== baseSeason.id) {
-      if (!this.cachedWinterSeason) {
-        this.cachedWinterSeason = getSeasonMeta(effectiveId, baseSeason.dayInSeason);
-      }
-      meta = this.cachedWinterSeason ?? baseSeason;
-    }
+    const meta = baseSeason;
     const isRain = weather === 'rain';
 
     // 1. Rebuild foliage mesh cache & apply tint only when season/weather or loaded trees change
@@ -121,7 +111,7 @@ export class SeasonalFoliageSystem {
           const matName = (mat.name || '').toLowerCase();
           if (matName.includes('snow_cap')) {
             // Year-round pine trees: show snow cap layer ONLY in winter/snow
-            mesh.visible = meta.id === 'winter';
+            mesh.visible = false;
             continue;
           }
           if (matName.includes('pine_boughs') || matName.includes('leaves_pine') || matName.includes('leaf_pine')) {
@@ -131,18 +121,7 @@ export class SeasonalFoliageSystem {
             mat.emissiveIntensity = 0;
             continue;
           }
-          const isInnerDark = matName.includes('dark');
-          if (meta.id === 'winter' && isInnerDark) {
-            // Keep lower/inner canopy natural cool evergreen so winter trees aren't solid white
-            mat.color.setHex(0xa8c6be);
-            mat.emissive.setHex(0x1e3a3a);
-            mat.emissiveIntensity = 0.08;
-          } else if (meta.id === 'spring' && isInnerDark) {
-            // Full-bloom sakura pink: inner/lower canopy uses a deeper warm rose-pink for natural canopy depth
-            mat.color.setHex(isRain ? 0xd17da3 : 0xe88db4);
-            mat.emissive.setHex(0xbe185d);
-            mat.emissiveIntensity = isRain ? 0.22 : 0.30;
-          } else {
+          {
             mat.color.setHex(targetHex);
             mat.emissive.setHex(meta.foliageEmissiveHex);
             mat.emissiveIntensity = isRain ? meta.foliageEmissiveIntensity * 0.72 : meta.foliageEmissiveIntensity;

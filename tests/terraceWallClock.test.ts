@@ -190,7 +190,7 @@ test('detak jam: volume lebih pelan saat malam, berhenti saat hujan deras atau p
   assert.equal(computeWallClockTickSoundVolume(12, 'rain', WALL_CLOCK_X, WALL_CLOCK_Z), 0);
   assert.equal(computeWallClockTickSoundVolume(12, 'sunny', WALL_CLOCK_X + 9, WALL_CLOCK_Z), 0);
   assert.equal(computeWallClockTickSoundVolume(12, 'sunny', WALL_CLOCK_X, WALL_CLOCK_Z), 1);
-  assert.equal(computeWallClockTickSoundVolume(21, 'snow', WALL_CLOCK_X, WALL_CLOCK_Z), WALL_CLOCK_TICK_NIGHT_VOLUME);
+  assert.equal(computeWallClockTickSoundVolume(21, 'cloudy', WALL_CLOCK_X, WALL_CLOCK_Z), WALL_CLOCK_TICK_NIGHT_VOLUME);
 });
 
 test('jam berdetak tepat satu kali per menit in-game hanya saat dimiliki & pemain dekat', () => {
@@ -227,7 +227,7 @@ test('jam berdetak tepat satu kali per menit in-game hanya saat dimiliki & pemai
   // Hujan deras: detak berhenti.
   assert.equal(updateTerraceWallClock(refs, 12 + 5 / 60, true, nearX, nearZ, 'rain'), 0);
   // Salju bukan hujan deras: tetap berdetak.
-  assert.equal(updateTerraceWallClock(refs, 12 + 6 / 60, true, nearX, nearZ, 'snow'), 1);
+  assert.equal(updateTerraceWallClock(refs, 12 + 6 / 60, true, nearX, nearZ, 'cloudy'), 1);
 
   // Malam: volume lebih pelan.
   assert.equal(
