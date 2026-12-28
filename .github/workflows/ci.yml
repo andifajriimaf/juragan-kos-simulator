@@ -11,6 +11,15 @@ on:
         description: 'Jalankan juga smoke desktop (opsional)'
         type: boolean
         default: false
+      performance_suite:
+        description: 'Performance validation (diagnostics, not real-device FPS)'
+        type: choice
+        default: smoke
+        options:
+          - smoke
+          - matrix
+          - soak30
+          - soak60
 
 permissions:
   contents: read
@@ -60,3 +69,37 @@ jobs:
       - run: npm run build
       - name: Smoke game and phone
         run: npm run test:e2e -- --skip-build --viewport=${{ matrix.viewport }}
+
+  performance-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    # Keep the short check on PRs to dev. Expensive stress/soak is manual only.
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    env:
+      PERF_SUITE: ${{ github.event_name == 'workflow_dispatch' && inputs.performance_suite || 'smoke' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.18.0
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - name: Validate mobile maps and performance diagnostics
+        shell: bash
+        run: |
+          case "$PERF_SUITE" in
+            smoke) args=(--validation-smoke --transition-cycles=2) ;;
+            matrix) args=(--map-matrix --transition-cycles=34) ;;
+            soak30) args=(--map-matrix --transition-cycles=34 --soak-minutes=30) ;;
+            soak60) args=(--map-matrix --transition-cycles=34 --soak-minutes=60) ;;
+            *) exit 1 ;;
+          esac
+          npm run test:e2e -- --skip-build --viewport=landscape --benchmark --fixed-clock --diagnostic --preset=standar --fps=30 --report=performance-report.json "${args[@]}"
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: performance-report
+          path: performance-report.json
+          if-no-files-found: warn
