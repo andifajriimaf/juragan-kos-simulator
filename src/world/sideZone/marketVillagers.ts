@@ -6,6 +6,7 @@
 // animasi memakai satu `update(dt)` tanpa alokasi per frame.
 
 import { marketPoseStep, type MarketPosition } from './marketAnimation';
+import { MarketUmbrellas } from './marketUmbrellas.ts';
 import { MarketNpcShadow } from './marketNpcShadow';
 import * as THREE from 'three';
 import type { MarketShopId } from '../../types';
@@ -55,6 +56,7 @@ interface MarketVillagerSpec {
 export interface MarketVillagers {
   /** Menunggu karakter GLB selesai dimuat; aman dipanggil sekali saja. */
   load(): void;
+  prepareRain(camera: THREE.Camera): void;
   prepareShadows(camera: THREE.Camera, refresh: boolean): boolean;
   restoreShadows(): void;
   /** Animasi jalan/idle + pejalan yang sampai ujung masuk lagi dari ujung seberang (nol alokasi). */
@@ -298,6 +300,7 @@ interface MarketVillagerEntity {
 
 export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers {
   const villagers: MarketVillagerEntity[] = [];
+  const umbrellas = new MarketUmbrellas();
   const shadows = new MarketNpcShadow();
   let frame = 0;
   let raining = false;
@@ -353,6 +356,7 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
     const umbrellaColor = UMBRELLA_COLORS[index % UMBRELLA_COLORS.length];
     rig.setUmbrella(raining, umbrellaColor);
     host.scene.add(rig.group);
+    if (raining) umbrellas.register(host.scene, rig.group, MARKET_VILLAGER_SPECS.length);
     host.interactables.push(rig.group);
     // Warga solid: pemain tidak bisa menembus pedagang/pejalan pasar.
     const collider: AABB = {
@@ -403,6 +407,7 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
   };
 
   return {
+    prepareRain(camera) { if (raining) umbrellas.prepare(camera); },
     prepareShadows(camera, refresh) {
       shadows.begin(camera);
       if (!refresh) {
@@ -420,6 +425,7 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
       return refresh;
     },
     restoreShadows() {
+      umbrellas.restore();
       shadows.restore();
     },
     load() {
@@ -480,10 +486,12 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
       raining = isRaining;
       for (let i = 0; i < villagers.length; i++) {
         villagers[i].rig.setUmbrella(raining, villagers[i].umbrellaColor);
+        if (raining) umbrellas.register(host.scene, villagers[i].rig.group, MARKET_VILLAGER_SPECS.length);
       }
     },
     dispose() {
       disposed = true;
+      umbrellas.dispose();
       if (loadTimer) {
         window.clearTimeout(loadTimer);
         loadTimer = 0;

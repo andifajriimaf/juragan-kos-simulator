@@ -98,10 +98,12 @@ export function poseBounds(mesh: THREE.SkinnedMesh) {
   };
 }
 
+export const marketPoseBoxes = new WeakMap<THREE.Object3D, ReturnType<typeof poseBounds>>();
 const shopCache = new WeakMap<THREE.Scene, Wall[]>();
 export function installMarketVisibility(mesh: THREE.SkinnedMesh) {
   if (mesh.morphTargetInfluences?.length || mesh.bindMode !== THREE.AttachedBindMode) return;
   const bounds = poseBounds(mesh);
+  marketPoseBoxes.set(mesh, bounds);
   const eye = new THREE.Vector3(), projection = new THREE.Matrix4(), frustum = new THREE.Frustum();
   const sphere = new THREE.Sphere();
   const range = mesh.geometry.drawRange;

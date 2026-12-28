@@ -4,7 +4,8 @@
 // roda, suara mesin, & collider solid. Bedanya hanya batas putar kendaraan mengikuti
 // panjang jalan pasar (`MARKET_TRAFFIC_PROFILE`).
 
-import type * as THREE from 'three';
+import * as THREE from 'three';
+import { trimScenery } from './marketScenery.ts';
 import type { AABB } from '../KosWorld.ts';
 import { buildRealisticCar, type VehicleFactoryHost } from '../vehicleFactory.ts';
 import { mountCozyVehicle } from '../cozyVehicles.ts';
@@ -105,7 +106,18 @@ export class MarketTraffic {
       this.host.colliders.push(collider);
       void mountCozyVehicle(built.group, sp.model, this.host.vehicleHost.isMobileGpu)
         .then((wheels) => {
-          if (wheels.length > 0) v.wheels = wheels;
+          if (!wheels.length) return;
+          v.wheels = wheels;
+          // Keep wheels, collisions and motion independent. The mobile
+          // body has a dedicated index and no depth pass. Reject only
+          // whole triangle runs outside the camera at the road edges.
+          const body = built.group.getObjectByName('Body');
+          if (!(body instanceof THREE.Mesh) || body.castShadow || !body.geometry.index) return;
+          const counts: number[] = [];
+          const count = body.geometry.index.count;
+          const stride = 3 * 128;
+          for (let i = 0; i < count; i += stride) counts.push(Math.min(stride, count - i));
+          trimScenery(body, counts, 0, 1);
         })
         .catch(() => {
           // Tetap pakai mobil prosedural bila GLB gagal dimuat.
