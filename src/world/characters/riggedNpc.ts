@@ -428,7 +428,7 @@ export function createRiggedGlbNpc(
         return;
       }
       if (!umbrella) {
-        umbrella = createPalmUmbrellaMesh(canopyHex, batchUmbrella);
+        umbrella = createPalmUmbrellaMesh(canopyHex, batchUmbrella || 'kos');
         umbrella.group.position.set(-0.18, 0.98, 0.16);
         umbrella.setLift(bHandR ? umbrellaBlend : 1);
         root.add(umbrella.group);

@@ -1,3 +1,4 @@
+import { PropLod } from './propLod.ts';
 import * as THREE from 'three';
 import { attachContactShadow } from './characters/contactShadow.ts';
 
@@ -222,20 +223,21 @@ function buildScooterWheel(
   caliperMat: THREE.Material
 ): THREE.Group {
   const wg = new THREE.Group();
+  const detail = new PropLod(8);
 
   // Smooth rounded pneumatic tire with subtle tread bump
-  const tire = new THREE.Mesh(new THREE.TorusGeometry(0.198, 0.062, 16, 28), tireMat);
+  const tire = new THREE.Mesh(detail.geometry(low => new THREE.TorusGeometry(0.198, 0.062, low ? 8 : 16, low ? 20 : 28)), tireMat);
   tire.rotation.y = Math.PI / 2;
   tire.scale.set(1, 1, 0.88);
   tire.castShadow = true;
   wg.add(tire);
 
   // Machined alloy outer rim + inner lip
-  const rimOuter = new THREE.Mesh(new THREE.TorusGeometry(0.146, 0.015, 10, 24), rimMat);
+  const rimOuter = new THREE.Mesh(detail.geometry(low => new THREE.TorusGeometry(0.146, 0.015, low ? 6 : 10, low ? 16 : 24)), rimMat);
   rimOuter.rotation.y = Math.PI / 2;
   wg.add(rimOuter);
 
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.105, 14), rimMat);
+  const hub = new THREE.Mesh(detail.geometry(low => new THREE.CylinderGeometry(0.044, 0.044, 0.105, low ? 10 : 14)), rimMat);
   hub.rotation.z = Math.PI / 2;
   wg.add(hub);
 
@@ -252,7 +254,7 @@ function buildScooterWheel(
   }
 
   // Vented brake rotor + metallic caliper
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.098, 0.007, 18), discMat);
+  const disc = new THREE.Mesh(detail.geometry(low => new THREE.CylinderGeometry(0.098, 0.098, 0.007, low ? 12 : 18)), discMat);
   disc.rotation.z = Math.PI / 2;
   disc.position.x = 0.046;
   wg.add(disc);
@@ -261,6 +263,7 @@ function buildScooterWheel(
   caliper.position.set(0.05, 0.068, -0.045);
   wg.add(caliper);
 
+  detail.batch(wg);
   return wg;
 }
 
@@ -270,6 +273,7 @@ function buildScooterWheel(
  */
 export function buildOjolScooterMesh(mat: MatFactory): OjolScooterVisual {
   const g = new THREE.Group();
+  const detail = new PropLod(8);
   attachContactShadow(g, 0.56, 1.0, 0.02);
 
   const tireMat = new THREE.MeshStandardMaterial({
@@ -293,6 +297,7 @@ export function buildOjolScooterMesh(mat: MatFactory): OjolScooterVisual {
     metalness: 0.24,
   });
   const darkGreenMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.58, metalness: 0.05 });
+  const treadMat = mat(0x0f172a, 0.95);
   const matteBlackMat = mat(0x18202c, 0.82);
   const seatMat = new THREE.MeshStandardMaterial({
     map: getSeatLeatherTexture(),
@@ -333,7 +338,8 @@ export function buildOjolScooterMesh(mat: MatFactory): OjolScooterVisual {
   wheelFront.position.set(0, 0.26, 0.61);
   g.add(wheelFront);
 
-  const wheelRear = buildScooterWheel(tireMat, rimMat, discMat, caliperMat);
+  // Independent pivots, shared wheel buffers for this scooter.
+  const wheelRear = wheelFront.clone();
   wheelRear.name = 'Wheel_Rear';
   wheelRear.position.set(0, 0.26, -0.57);
   g.add(wheelRear);
@@ -366,14 +372,14 @@ export function buildOjolScooterMesh(mat: MatFactory): OjolScooterVisual {
   deckShape.quadraticCurveTo(0.23, 0.02, 0.17, 0.42);
   deckShape.lineTo(-0.17, 0.42);
   deckShape.quadraticCurveTo(-0.23, 0.02, -0.20, -0.34);
-  const deckGeo = new THREE.ExtrudeGeometry(deckShape, {
+  const deckGeo = detail.geometry(low => new THREE.ExtrudeGeometry(deckShape, {
     depth: 0.07,
     bevelEnabled: true,
     bevelThickness: 0.02,
     bevelSize: 0.018,
-    bevelSegments: 3,
-  });
-  deckGeo.rotateX(Math.PI / 2);
+    bevelSegments: low ? 2 : 3,
+    curveSegments: low ? 6 : 12,
+  }).rotateX(Math.PI / 2));
   const deck = new THREE.Mesh(deckGeo, matteBlackMat);
   deck.position.set(0, 0.285, 0.04);
   deck.castShadow = true;
@@ -381,7 +387,7 @@ export function buildOjolScooterMesh(mat: MatFactory): OjolScooterVisual {
 
   // Ribbed rubber foot tread strips
   for (const sx of [-0.11, 0, 0.11]) {
-    const tread = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.008, 0.44), mat(0x0f172a, 0.95));
+    const tread = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.008, 0.44), treadMat);
     tread.position.set(sx, 0.308, 0.06);
     g.add(tread);
   }
@@ -399,13 +405,14 @@ export function buildOjolScooterMesh(mat: MatFactory): OjolScooterVisual {
   noseShape.quadraticCurveTo(0.12, 0.68, 0.18, 0.52);
   noseShape.quadraticCurveTo(0.21, 0.24, 0.15, 0.0);
   noseShape.closePath();
-  const noseGeo = new THREE.ExtrudeGeometry(noseShape, {
+  const noseGeo = detail.geometry(low => new THREE.ExtrudeGeometry(noseShape, {
     depth: 0.10,
     bevelEnabled: true,
     bevelThickness: 0.045,
     bevelSize: 0.03,
-    bevelSegments: 4,
-  });
+    bevelSegments: low ? 2 : 4,
+    curveSegments: low ? 6 : 12,
+  }));
   const nose = new THREE.Mesh(noseGeo, glossyGreenMat);
   nose.position.set(0, 0.33, 0.41);
   nose.rotation.x = -0.24;
@@ -450,7 +457,7 @@ export function buildOjolScooterMesh(mat: MatFactory): OjolScooterVisual {
   }
 
   // 5. Sleek Handlebar Head Cowl, Tinted Wind Visor, Digital Speedometer, Levers & Mirrors
-  const cowlGeo = new THREE.SphereGeometry(0.15, 16, 12);
+  const cowlGeo = detail.geometry(low => new THREE.SphereGeometry(0.15, low ? 12 : 16, low ? 8 : 12));
   const cowl = new THREE.Mesh(cowlGeo, glossyGreenMat);
   cowl.scale.set(1.15, 0.46, 0.68);
   cowl.position.set(0, 1.04, 0.36);
@@ -484,7 +491,7 @@ export function buildOjolScooterMesh(mat: MatFactory): OjolScooterVisual {
     grip.position.set(sx * 0.295, 1.03, 0.34);
     g.add(grip);
 
-    const barEnd = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), chromeMat);
+    const barEnd = new THREE.Mesh(detail.geometry(low => new THREE.SphereGeometry(0.022, low ? 6 : 8, low ? 4 : 8)), chromeMat);
     barEnd.position.set(sx * 0.36, 1.03, 0.34);
     g.add(barEnd);
 
@@ -499,10 +506,10 @@ export function buildOjolScooterMesh(mat: MatFactory): OjolScooterVisual {
       new THREE.Vector3(sx * 0.19, 1.17, 0.35),
       new THREE.Vector3(sx * 0.24, 1.23, 0.35),
     ]);
-    const stalk = new THREE.Mesh(new THREE.TubeGeometry(stalkCurve, 8, 0.0055, 6, false), matteBlackMat);
+    const stalk = new THREE.Mesh(detail.geometry(low => new THREE.TubeGeometry(stalkCurve, low ? 5 : 8, 0.0055, low ? 4 : 6, false)), matteBlackMat);
     g.add(stalk);
 
-    const mirrorShell = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), matteBlackMat);
+    const mirrorShell = new THREE.Mesh(detail.geometry(low => new THREE.SphereGeometry(0.056, low ? 8 : 12, low ? 6 : 10)), matteBlackMat);
     mirrorShell.scale.set(1.3, 0.72, 0.36);
     mirrorShell.position.set(sx * 0.26, 1.235, 0.35);
     g.add(mirrorShell);
@@ -521,14 +528,14 @@ export function buildOjolScooterMesh(mat: MatFactory): OjolScooterVisual {
   rearShape.quadraticCurveTo(0.42, 0.14, 0.34, 0.32);
   rearShape.lineTo(-0.34, 0.28);
   rearShape.quadraticCurveTo(-0.42, 0.14, -0.32, 0.0);
-  const rearGeo = new THREE.ExtrudeGeometry(rearShape, {
+  const rearGeo = detail.geometry(low => new THREE.ExtrudeGeometry(rearShape, {
     depth: 0.30,
     bevelEnabled: true,
     bevelThickness: 0.045,
     bevelSize: 0.028,
-    bevelSegments: 4,
-  });
-  rearGeo.rotateY(Math.PI / 2);
+    bevelSegments: low ? 2 : 4,
+    curveSegments: low ? 6 : 12,
+  }).rotateY(Math.PI / 2));
   const rearBody = new THREE.Mesh(rearGeo, glossyGreenMat);
   rearBody.position.set(-0.15, 0.37, -0.27);
   rearBody.castShadow = true;
@@ -610,8 +617,18 @@ export function buildOjolScooterMesh(mat: MatFactory): OjolScooterVisual {
   g.add(rack);
 
   const bagTexMat = new THREE.MeshStandardMaterial({ map: getOjolThermalBagTexture(), roughness: 0.62 });
-  const bagMats: THREE.Material[] = [bagTexMat, bagTexMat, darkGreenMat, matteBlackMat, bagTexMat, bagTexMat];
-  const bagBox = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.38, 0.41), bagMats);
+  // The four printed faces share a draw. Keep the lid and bottom colours intact.
+  const bagGeo = new THREE.BoxGeometry(0.44, 0.38, 0.41);
+  const indices = bagGeo.getIndex();
+  if (indices) {
+    const faces = indices.array;
+    bagGeo.setIndex([...faces.slice(0, 12), ...faces.slice(24), ...faces.slice(12, 24)]);
+    bagGeo.clearGroups();
+    bagGeo.addGroup(0, 24, 0);
+    bagGeo.addGroup(24, 6, 1);
+    bagGeo.addGroup(30, 6, 2);
+  }
+  const bagBox = new THREE.Mesh(bagGeo, [bagTexMat, darkGreenMat, matteBlackMat]);
   bagBox.position.set(0, 0.94, -0.66);
   bagBox.castShadow = true;
   g.add(bagBox);
@@ -638,11 +655,13 @@ export function buildOjolScooterMesh(mat: MatFactory): OjolScooterVisual {
   lidZipper.position.set(0, 0.004, 0.205);
   lidPivot.add(lidZipper);
 
-  const lidHandle = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.009, 6, 12, Math.PI), matteBlackMat);
+  const lidHandle = new THREE.Mesh(detail.geometry(low => new THREE.TorusGeometry(0.055, 0.009, low ? 5 : 6, low ? 8 : 12, Math.PI)), matteBlackMat);
   lidHandle.position.set(0, 0.058, 0.205);
   lidPivot.add(lidHandle);
 
+  detail.batch(lidPivot);
   g.add(lidPivot);
+  detail.batch(g);
 
   return { group: g, wheels, bagLid: lidPivot };
 }
