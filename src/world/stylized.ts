@@ -1353,25 +1353,25 @@ export function makeBrickTexture(
  * Tekstur tiang gerbang bata tua/kusam sebelum upgrade cat tembok dibeli:
  * bata pudar belang, mortar kotor retak, rembesan hujan dari atas, & lumut lembap di bawah.
  */
-export function makeAbandonedBrickTexture(repX = 1.5, repY = 3.5): THREE.CanvasTexture {
+export function makeAbandonedBrickTexture(repX = 1, repY = 1): THREE.CanvasTexture {
   return getOrCreateCachedTex(`abandonedBrick|${repX}|${repY}`, () => {
   const texture = createCanvasTex(
     256,
     256,
     (ctx, w, h) => {
-      ctx.fillStyle = '#6f685c';
+      ctx.fillStyle = '#ffedce';
       ctx.fillRect(0, 0, w, h);
       let seed = 8821;
       const rand = () => {
         seed = (seed * 1664525 + 1013904223) >>> 0;
         return seed / 4294967296;
       };
-      const rows = 8;
-      const cols = 4;
+      const rows = 12;
+      const cols = 2;
       const rowH = h / rows;
       const colW = w / cols;
-      const gap = 3.5;
-      const fadedColors = ['#7c5b4b', '#6d5043', '#856554', '#634b3f', '#786355'];
+      const gap = 2.1;
+      const fadedColors = ['#fc985d', '#f08451', '#ffad75', '#db7547', '#f58b59'];
       for (let r = 0; r < rows; r++) {
         const offset = (r % 2) * (colW * 0.5);
         for (let c = -1; c <= cols; c++) {
@@ -1384,7 +1384,7 @@ export function makeAbandonedBrickTexture(repX = 1.5, repY = 3.5): THREE.CanvasT
           ctx.fillRect(bx, by, bw, bh);
           // Beberapa bata gompal / tambalan semen kusam tidak rata
           if (((r * 17 + c * 29) & 7) === 0) {
-            ctx.fillStyle = 'rgba(138,132,118,0.58)';
+            ctx.fillStyle = 'rgba(229,187,149,0.28)';
             ctx.fillRect(bx + 4, by + 3, bw * 0.55, bh * 0.6);
           }
           ctx.fillStyle = 'rgba(32,24,18,0.22)';
@@ -1401,7 +1401,7 @@ export function makeAbandonedBrickTexture(repX = 1.5, repY = 3.5): THREE.CanvasT
         const x = rand() * (w - 6);
         const sh = 42 + rand() * 98;
         const grd = ctx.createLinearGradient(0, 0, 0, sh);
-        grd.addColorStop(0, 'rgba(44,40,32,0.52)');
+        grd.addColorStop(0, 'rgba(94,50,26,0.14)');
         grd.addColorStop(1, 'rgba(44,40,32,0)');
         ctx.fillStyle = grd;
         ctx.fillRect(x, 0, 3 + rand() * 6, sh);
@@ -1409,12 +1409,12 @@ export function makeAbandonedBrickTexture(repX = 1.5, repY = 3.5): THREE.CanvasT
       // Lembap & lumut hijau tua merambat dari bawah tiang
       const moss = ctx.createLinearGradient(0, h * 0.54, 0, h);
       moss.addColorStop(0, 'rgba(48,62,34,0)');
-      moss.addColorStop(0.55, 'rgba(58,68,40,0.46)');
-      moss.addColorStop(1, 'rgba(36,48,24,0.82)');
+      moss.addColorStop(0.55, 'rgba(58,68,40,0.12)');
+      moss.addColorStop(1, 'rgba(36,48,24,0.28)');
       ctx.fillStyle = moss;
       ctx.fillRect(0, h * 0.54, w, h * 0.46);
       // Retakan tipis di plester/mortar tiang
-      ctx.strokeStyle = 'rgba(34,28,22,0.55)';
+      ctx.strokeStyle = 'rgba(34,28,22,0.19)';
       ctx.lineWidth = 1.3;
       for (let k = 0; k < 5; k++) {
         let x = rand() * (w - 16);
@@ -1444,7 +1444,7 @@ export function makeAbandonedWallTexture(): THREE.CanvasTexture {
     256,
     256,
     (ctx, w, h) => {
-      ctx.fillStyle = '#bab3a2';
+      ctx.fillStyle = '#f4dfc1';
       ctx.fillRect(0, 0, w, h);
       let seed = 4219;
       const rand = () => {
@@ -1455,9 +1455,9 @@ export function makeAbandonedWallTexture(): THREE.CanvasTexture {
       for (let i = 0; i < 95; i++) {
         ctx.fillStyle =
           i % 3 === 0
-            ? 'rgba(90,82,66,0.16)'
+            ? 'rgba(90,82,66,0.06)'
             : i % 3 === 1
-              ? 'rgba(65,74,52,0.14)'
+              ? 'rgba(65,74,52,0.045)'
               : 'rgba(215,208,192,0.15)';
         ctx.fillRect(rand() * (w - 20), rand() * (h - 20), 10 + rand() * 34, 8 + rand() * 26);
       }
@@ -1466,7 +1466,7 @@ export function makeAbandonedWallTexture(): THREE.CanvasTexture {
         const x = rand() * (w - 8);
         const sh = 45 + rand() * 110;
         const grd = ctx.createLinearGradient(0, 0, 0, sh);
-        grd.addColorStop(0, 'rgba(56,52,42,0.45)');
+        grd.addColorStop(0, 'rgba(92,65,46,0.12)');
         grd.addColorStop(1, 'rgba(56,52,42,0)');
         ctx.fillStyle = grd;
         ctx.fillRect(x, 0, 3 + rand() * 7, sh);
@@ -1474,15 +1474,15 @@ export function makeAbandonedWallTexture(): THREE.CanvasTexture {
       // Rising damp & moss near bottom
       const bot = ctx.createLinearGradient(0, h * 0.58, 0, h);
       bot.addColorStop(0, 'rgba(54,66,38,0)');
-      bot.addColorStop(0.55, 'rgba(68,72,46,0.44)');
-      bot.addColorStop(1, 'rgba(42,54,28,0.82)');
+      bot.addColorStop(0.55, 'rgba(99,72,46,0.1)');
+      bot.addColorStop(1, 'rgba(79,65,43,0.24)');
       ctx.fillStyle = bot;
       ctx.fillRect(0, h * 0.58, w, h * 0.42);
 
       // Plaster cracks
-      ctx.strokeStyle = 'rgba(44,38,32,0.62)';
+      ctx.strokeStyle = 'rgba(88,55,32,0.23)';
       ctx.lineWidth = 1.4;
-      for (let k = 0; k < 7; k++) {
+      for (let k = 0; k < 3; k++) {
         let x = rand() * (w - 20);
         let y = rand() * (h - 40);
         ctx.beginPath();
@@ -1495,22 +1495,25 @@ export function makeAbandonedWallTexture(): THREE.CanvasTexture {
         ctx.stroke();
       }
 
-      // Exposed raw red-brick peeling plaster spots
-      for (const [px, py, pw, ph] of [
-        [34, 130, 52, 38],
-        [156, 72, 48, 34],
-        [104, 174, 58, 40],
-      ] as const) {
-        ctx.fillStyle = '#6e665a';
-        ctx.fillRect(px - 2, py - 2, pw + 4, ph + 4);
-        ctx.fillStyle = '#8b4228';
-        ctx.fillRect(px, py, pw, ph);
-        ctx.fillStyle = '#a3998b';
-        for (let by = py + 8; by < py + ph; by += 9) {
-          ctx.fillRect(px, by, pw, 1.5);
-          const off = Math.floor((by - py) / 9) % 2 === 0 ? 0 : 8;
-          for (let bx = px + off; bx < px + pw; bx += 16) {
-            ctx.fillRect(bx, by - 8, 1.5, 8);
+      // Satu baris bata di dasar tembok, tetap satu tekstur dengan plester.
+      ctx.fillStyle = '#edc39d';
+      ctx.fillRect(0, h - 18, w, 18);
+      for (let x = 0; x < w; x += 16) {
+        ctx.fillStyle = x % 48 ? '#ce7548' : '#b8613a';
+        ctx.fillRect(x, h - 17, 15, 16);
+      }
+      // Tepi plester mengikuti susunan bata, tanpa bidang transparan tambahan.
+      for (const [x, y, count] of [[28, 180, 3], [168, 104, 2], [143, 216, 3]]) {
+        for (let row = 0; row < 2; row++) {
+          for (let j = 0; j < count - row; j++) {
+            const bx = x + j * 21 + row * 10;
+            const by = y - row * 13;
+            ctx.fillStyle = '#bf9677';
+            ctx.fillRect(bx - 1, by - 1, 22, 14);
+            ctx.fillStyle = (j + row) % 2 ? '#d57b50' : '#c97146';
+            ctx.fillRect(bx, by, 19, 11);
+            ctx.fillStyle = '#efaa7c';
+            ctx.fillRect(bx, by, 19, 1.5);
           }
         }
       }
@@ -1527,7 +1530,7 @@ export function makeCrackedCementTexture(): THREE.CanvasTexture {
     256,
     256,
     (ctx, w, h) => {
-      ctx.fillStyle = '#8e8a82';
+      ctx.fillStyle = '#ddd1bb';
       ctx.fillRect(0, 0, w, h);
       let seed = 7331;
       const rand = () => {
@@ -1538,7 +1541,7 @@ export function makeCrackedCementTexture(): THREE.CanvasTexture {
         ctx.fillStyle = i % 2 === 0 ? 'rgba(65,70,52,0.18)' : 'rgba(165,160,150,0.15)';
         ctx.fillRect(rand() * (w - 20), rand() * (h - 20), 10 + rand() * 34, 8 + rand() * 28);
       }
-      ctx.strokeStyle = 'rgba(42,40,36,0.68)';
+      ctx.strokeStyle = 'rgba(76,56,36,0.38)';
       ctx.lineWidth = 1.6;
       for (let i = 0; i < 8; i++) {
         let x = rand() * (w - 16);

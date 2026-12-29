@@ -34,6 +34,9 @@ function facade(vip: boolean) {
     face(green, 1.45, 0.78, side * 1.275, 0.52, 0.113);
     face(trim, 1.45, 0.045, side * 1.275, 0.93, 0.114);
     face(vip ? 0x263e2b : 0x96a46b, 1.45, 0.075, side * 1.275, 0.19, 0.115);
+  }
+  const paintedIndices = p.indexCount;
+  for (const side of [-1, 1]) {
     p.box(wood, 0.075, 2.18, 0.27, side * 0.56, 1.23, 0);
     p.box(wood, 0.06, 1.22, 0.27, WINDOW_X + side * 0.46, WINDOW_Y, 0);
   }
@@ -59,7 +62,12 @@ function facade(vip: boolean) {
   p.box(0x603d2b, 0.09, 0.18, 0.06, 0.86, 2.83, 0.135);
   p.box(0x603d2b, 0.038, 0.04, 0.21, 0.86, 2.88, 0.25);
   p.box(0x67412b, 0.115, 0.07, 0.115, 0.86, 2.83, 0.34);
-  return p.finish();
+  const paintedEnd = p.indexCount;
+  // Tirai setengah tinggi cukup satu bidang dan tetap mengikuti cutaway kamar.
+  if (!vip) face(0xffe7be, 0.86, 0.55, WINDOW_X, 1.46, 0.084);
+  const geometry = p.finish();
+  geometry.setDrawRange(0, paintedEnd);
+  return { geometry, paintedIndices, paintedEnd };
 }
 
 function door(vip: boolean) {
@@ -155,12 +163,34 @@ function numberPlate(roomNum: number) {
 export class CozyRoomFront {
   readonly rows = new RoomFrontRows();
   private readonly wall = wallGeometry();
+  private readonly paintedUV = this.wall.getAttribute('uv').array.slice();
   private readonly paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.87 });
   private readonly plate = new THREE.PlaneGeometry(0.56, 0.21);
   private readonly glass = new THREE.PlaneGeometry(0.9, 1.18);
   private readonly shade = new THREE.CylinderGeometry(0.066, 0.124, 0.17, 8);
   private readonly linen = new THREE.MeshStandardMaterial({ color: 0xffe6ae, emissive: 0xffb23c, emissiveIntensity: 0 });
   private readonly variants = new Map<boolean, ReturnType<typeof makeVariant>>();
+
+  // Berlaku juga untuk instance kamar yang dipotong kamera, tanpa membuat mesh tambahan.
+  syncPaint(painted: boolean) {
+    const trim = this.variants.get(false)?.trim;
+    if (!trim) return;
+    const { geometry, paintedIndices, paintedEnd } = trim;
+    const total = geometry.index?.count ?? paintedEnd;
+    if ((geometry.drawRange.start === 0) === painted) return;
+    // Satu pola plester menerus pada seluruh bidang kamar, bukan satu per potongan kusen.
+    const uv = this.wall.getAttribute('uv');
+    const pos = this.wall.getAttribute('position');
+    if (painted) {
+      uv.array.set(this.paintedUV);
+    } else {
+      for (let i = 0; i < uv.count; i++) {
+        uv.setXY(i, (pos.getX(i) + 2) / 8, (pos.getY(i) - 0.08) / 3.2);
+      }
+    }
+    uv.needsUpdate = true;
+    geometry.setDrawRange(painted ? 0 : paintedIndices, painted ? paintedEnd : total - paintedIndices);
+  }
 
   build(vip: boolean, roomNum: number, wallMaterial: THREE.Material, glow: THREE.MeshStandardMaterial[]) {
     let kit = this.variants.get(vip);
@@ -179,7 +209,7 @@ export class CozyRoomFront {
     lamp.position.set(0.86, 2.716, 0.34);
     const plaque = new THREE.Mesh(this.plate, numberPlate(roomNum));
     plaque.position.set(0, 2.54, 0.12);
-    const fixed = [wall, new THREE.Mesh(kit.trim, this.paint), window, lamp];
+    const fixed = [wall, new THREE.Mesh(kit.trim.geometry, this.paint), window, lamp];
     front.add(...fixed, plaque);
     const panel = new THREE.Mesh(kit.panel, this.paint);
     panel.position.set(0.52, 1.06, 0);

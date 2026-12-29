@@ -1,16 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
 import {
-  EMBLEM_X,
-  EMBLEM_Y,
-  EMBLEM_Z,
   KOS_UPGRADE_TIER_LOOKS,
   MAX_KOS_UPGRADE_TIER,
-  buildUpgradeLevelEmblem,
   countKosUpgradeMilestones,
   resolveKosUpgradeTier,
-  syncUpgradeLevelEmblem,
   type KosUpgradeTierStateLike,
 } from '../src/world/upgradeLevelEmblem.ts';
 
@@ -87,75 +81,9 @@ test('6.1.2: tingkat kos naik bertahap tiap milestone upgrade & tiap tingkat pun
   );
 });
 
-test('6.1.2: emblem 5 bintang di atas plang gerbang menyala sesuai tingkat tanpa alokasi ulang', () => {
-  const parent = new THREE.Group();
-  const emblem = buildUpgradeLevelEmblem(parent);
-
-  assert.equal(emblem.stars.length, 5);
-  assert.equal(emblem.lastLevel, -1);
-  for (const star of emblem.stars) {
-    assert.equal(star.position.x > -1 && star.position.x < 1, true);
-    assert.ok(Math.abs(star.position.y - EMBLEM_Y) < 1e-6);
-    assert.ok(Math.abs(star.position.z - EMBLEM_Z) < 1e-6);
-    assert.equal(star.material, emblem.dimMat, 'mulai semua redup');
-    assert.equal(star.castShadow, false);
+test('gerbang tidak membuat atau memperbarui papan bintang', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const file of ['yardPropsBuilder', 'layoutFacadeSync', 'KosWorld']) {
+    assert.doesNotMatch(readFileSync('src/world/' + file + '.ts', 'utf8'), /upgradeTierEmblem|UpgradeLevelEmblem/);
   }
-  // Papan emblem tepat di atas bingkai plang gerbang, tidak menutupi teks plang.
-  assert.equal(EMBLEM_X, 0);
-  const plate = parent.children.find(
-    (o) => o instanceof THREE.Mesh && (o as THREE.Mesh).geometry instanceof THREE.BoxGeometry
-  ) as THREE.Mesh | undefined;
-  assert.ok(plate);
-  assert.ok(plate.position.y > 3.2);
-
-  // Kos rintisan: semua bintang tetap redup, aksen abu.
-  syncUpgradeLevelEmblem(emblem, { upgrades: {}, exteriorPaint: 'default' });
-  assert.equal(emblem.lastLevel, 0);
-  for (const star of emblem.stars) assert.equal(star.material, emblem.dimMat);
-  assert.equal(emblem.litMat.color.getHex(), 0x94a3b8);
-
-  // Naik ke tingkat 3 (Fasad Mewah): 3 bintang menyala, sisa redup.
-  const tier3 = syncUpgradeLevelEmblem(emblem, {
-    upgrades: { lantai_2: true, fasad_mewah: true },
-    kosTheme: 'minimalis',
-  });
-  assert.equal(tier3.level, 3);
-  assert.equal(emblem.lastLevel, 3);
-  for (let i = 0; i < emblem.stars.length; i++) {
-    assert.equal(emblem.stars[i].material, i < 3 ? emblem.litMat : emblem.dimMat);
-  }
-  assert.equal(emblem.litMat.color.getHex(), tier3.accentHex);
-  assert.equal(emblem.litMat.emissive.getHex(), tier3.emissiveHex);
-
-  // Tingkat sama tidak menulis ulang material (hemat draw call/kompilasi).
-  const litBefore = emblem.litMat;
-  emblem.litMat.color.setHex(0x123456);
-  syncUpgradeLevelEmblem(emblem, { upgrades: { lantai_2: true, fasad_mewah: true }, kosTheme: 'minimalis' });
-  assert.equal(emblem.litMat, litBefore);
-  assert.equal(emblem.litMat.color.getHex(), 0x123456);
-
-  // Semua milestone -> 5 bintang menyala.
-  const sultan = syncUpgradeLevelEmblem(emblem, {
-    upgrades: {
-      lantai_2: true,
-      fasad_mewah: true,
-      lahan_baru: true,
-      blok_b_lantai_2: true,
-      lift: true,
-    },
-    kosTheme: 'sultan',
-  });
-  assert.equal(sultan.level, 5);
-  for (const star of emblem.stars) assert.equal(star.material, emblem.litMat);
-  assert.ok(emblem.litMat.emissiveIntensity >= 1);
-});
-
-test('6.1.2: emblem & sinkronisasinya terpasang di yardPropsBuilder, layoutFacadeSync, & KosWorld', async () => {
-  const fs = await import('node:fs');
-  const yardSrc = fs.readFileSync('src/world/yardPropsBuilder.ts', 'utf8');
-  assert.ok(yardSrc.includes('buildUpgradeLevelEmblem(host.scene)'));
-  const layoutSrc = fs.readFileSync('src/world/layoutFacadeSync.ts', 'utf8');
-  assert.ok(layoutSrc.includes('syncUpgradeLevelEmblem(host.upgradeTierEmblem, state)'));
-  const worldSrc = fs.readFileSync('src/world/KosWorld.ts', 'utf8');
-  assert.ok(worldSrc.includes('upgradeTierEmblem') && worldSrc.includes('UpgradeLevelEmblemRefs'));
 });

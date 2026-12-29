@@ -105,10 +105,19 @@ export function buildSideTrim(palette: YardPalette) {
   const p = new ColoredParts();
   p.box(teak, 0.42, 0.09, 13.84, 0, 0.67, 0);
   p.box(clay, 0.36, 0.22, 13.74, 0, -0.51, 0);
-  return palette.finish(p);
+  const paintedEnd = p.indexCount;
+  p.box(0xc27c3e, 0.35, 0.055, 13.7, 0, 0.27, 0);
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 43; i++) {
+      p.add(new THREE.PlaneGeometry(0.14, 0.34).rotateY(side * Math.PI / 2),
+        0xbb733c, side * 0.164, 0.46, i * 0.315 - 6.61);
+    }
+  }
+  const trim = palette.finish(p);
+  return { trim, paintedEnd };
 }
 
-export function buildGateTrim(scene: THREE.Scene, palette: YardPalette) {
+export function buildGateTrim(scene: THREE.Object3D, palette: YardPalette) {
   const p = new ColoredParts();
   for (const side of [-1, 1]) {
     const x = side * 1.65;

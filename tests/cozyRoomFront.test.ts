@@ -24,6 +24,22 @@ test('regular and VIP fronts share static buffers, keep room numbers and pivot i
   for (const vip of [false, true]) {
     const a = kit.build(vip, vip ? 301 : 101, wall, glow);
     const b = kit.build(vip, vip ? 401 : 201, wall, glow);
+    const trim = a.fixed[1].geometry;
+    const uv = a.fixed[0].geometry.getAttribute('uv');
+    const paintedUV = uv.array.slice();
+    const paintedRange = { ...trim.drawRange };
+    kit.syncPaint(false);
+    assert.equal(trim, b.fixed[1].geometry);
+    if (!vip) {
+      assert.ok(trim.drawRange.start > 0);
+      assert.notDeepEqual(uv.array, paintedUV);
+      assert.ok(trim.drawRange.start + trim.drawRange.count === trim.index?.count);
+    } else {
+      assert.deepEqual(trim.drawRange, paintedRange);
+    }
+    kit.syncPaint(true);
+    assert.deepEqual(trim.drawRange, paintedRange);
+    assert.deepEqual(uv.array, paintedUV);
     assert.equal(a.panel.geometry, b.panel.geometry);
     assert.equal(a.slippers.geometry, b.slippers.geometry);
     const hinge = new THREE.Group();
