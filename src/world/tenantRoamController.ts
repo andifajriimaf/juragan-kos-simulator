@@ -1,3 +1,4 @@
+import { seatOnBed, seatOnBench, type TenantBeds } from './tenantSeating.ts';
 import * as THREE from 'three';
 import type { GameState, RoomState } from '../types';
 import type { AnimatedFbxCharacter, CharacterGesture } from './QuaterniusCharacterLoader';
@@ -28,6 +29,7 @@ export interface TenantRoamState {
 export interface TenantRoamRoomVisual {
   readonly floor: 1 | 2;
   readonly block: 'A' | 'B';
+  readonly furnitureMeshes?: TenantBeds;
   readonly centerX: number;
   readonly baseY: number;
   readonly door: { targetAngle: number };
@@ -149,10 +151,15 @@ function updateRoamIdleMode(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx:
       roam.mode === 'hangout' &&
       Boolean(roam.sitAtHangout && roam.benchSeat) &&
       Math.hypot(pos.x - roam.benchSeat![0], pos.z - roam.benchSeat![1]) < 0.45;
-    rig.setSitting(atBenchSeat);
+    if (atBenchSeat && roam.benchSeat) {
+      seatOnBench(rig, roam.benchSeat, Boolean(state.upgrades.kolam_mewah));
+    } else if (rig.isSitting) {
+      rig.setSitting(false);
+      if (roam.mode === 'hangout') pos.y = 0;
+    }
     roam.timer -= dt;
     if (roam.mode === 'hangout') {
-      let targetYaw = roam.faceYaw;
+      let targetYaw = atBenchSeat ? roam.benchSeat![2] : roam.faceYaw;
       // F6-15: saat santai dekat penghuni lain, sesekali saling hadap untuk interaksi kecil.
       let socialPeer = false;
       for (let o = 0; o < host.rooms.length; o++) {
@@ -192,6 +199,10 @@ function updateRoamIdleMode(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx:
       }
     }
     if (roam.timer <= 0) {
+      if (atBenchSeat) {
+        rig.setSitting(false);
+        pos.y = 0;
+      }
       const hNow = ((state.timeOfDay % 24) + 24) % 24;
       const isNight = hNow >= 20.5 || hNow < 6.0 || rState?.tenant?.activity === 'sleeping' || (roam.mode === 'hangout' && (state.weather === 'rain'));
       if (isNight) {
@@ -317,15 +328,13 @@ function updateRoamWalking(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx: 
               rig.setSitting(false);
               rig.group.position.set(rv.centerX - 1.07, rv.baseY + 0.68, bedZ + 0.85);
               rig.group.rotation.set(-Math.PI / 2, 0, 0);
+            } else if (rv.furnitureMeshes && rState && !rState.invitedIn &&
+                       (rState.furniture.kasur || rState.furniture.kasur_mewah)) {
+              seatOnBed(rig, rv.furnitureMeshes, rState.furniture.kasur_mewah);
             } else {
-              const chilling = !rState?.invitedIn;
-              rig.setSitting(chilling);
-              rig.group.position.set(
-                rv.centerX - (chilling ? 0.62 : 0.25),
-                rv.baseY + (chilling ? 0.14 : 0.08),
-                chilling ? bedZ + 0.35 : -5.1
-              );
-              rig.group.rotation.set(0, chilling ? Math.PI * 0.45 : 0, 0);
+              rig.setSitting(false);
+              rig.group.position.set(rv.centerX - 0.15, rv.baseY + 0.16, -5.05);
+              rig.group.rotation.set(0, 0, 0);
             }
           } else if (roam.mode === 'walking_to_room') {
             roam.mode = 'in_room_brief';

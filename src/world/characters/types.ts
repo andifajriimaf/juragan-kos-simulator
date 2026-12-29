@@ -23,6 +23,8 @@ export interface AnimatedFbxCharacter {
   group: THREE.Group;
   isWalking: boolean;
   isSitting: boolean;
+  /** Height of the underside of the seated thighs above the character origin. */
+  readonly seatContactY?: number;
   setWalking: (walking: boolean) => void;
   setSprinting?: (sprinting: boolean) => void;
   setHoldingPhone?: (holding: boolean, instant?: boolean) => void;
