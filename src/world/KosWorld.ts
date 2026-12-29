@@ -1,3 +1,5 @@
+import { KosInstancePass } from './kosInstancePass.ts';
+import { KosShadowVolume } from './kosShadowVolume.ts';
 import { installSunShadowTarget } from './sunShadowTarget.ts';
 import { getSeasonGrassTint } from '../game/core/seasons.ts';
 import { bindStaticColliderPrefix } from './staticColliderIndex.ts';
@@ -587,6 +589,8 @@ export class KosWorld {
     { x: 4.6, y: 0.0, z: southZ(19.85) }, // posisi jaga di balik meja pecel
   ] as const;
   private readonly treeBatches: KosTreeBatches;
+  private instances?: KosInstancePass;
+  private shadowVolume?: KosShadowVolume;
   private treeModelMounts: { group: THREE.Group; scale: number }[] = [];
   private grassSeasonDay = -1;
   private grassSeasonWeather = '';
@@ -842,6 +846,11 @@ export class KosWorld {
         () => world.buildStreetLife(),
         () => world.buildWeatherAndInteraction(),
       ], incremental ? yieldWorldFrame : undefined, completed);
+      world.shadowVolume = new KosShadowVolume(world.sunLight, world.scene);
+      world.instances = new KosInstancePass(world.scene, [
+        world.sideBusinessGroup, world.ownerRoomScene.group, world.playerRoot,
+        ...world.trafficVehicles.map(slot => slot.group),
+      ]);
       return world;
     } catch (error) {
       world.dispose();
@@ -3079,6 +3088,7 @@ export class KosWorld {
       this._sideBusinessRebuildHost = host;
     }
     rebuildSideBusinessVisualState(host, type, laundryLuxury, kosName, cacheKey);
+    this.instances?.replaceShop(this.sideBusinessGroup);
   }
 
   private getSideBusinessHost(): SideBusinessHost {
@@ -5282,6 +5292,8 @@ export class KosWorld {
     this.roomAmbient.rows.clear();
     this.kosanPlantScatter.dispose();
     this.sunLight.dispose();
+    this.instances?.dispose();
+    this.shadowVolume?.dispose();
     this.treeBatches.dispose();
     disposeObject3D(this.scene);
     this.kosanPlantScatterMounts.length = 0;

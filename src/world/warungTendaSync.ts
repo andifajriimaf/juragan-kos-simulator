@@ -60,6 +60,9 @@ export function syncWarungTendaVisuals(host: WarungTendaSyncHost): void {
       model.rotation.y = Math.PI;
       model.position.set(ctr.x * sc, -box.min.y * sc, ctr.z * sc);
       model.traverse((obj) => {
+        // Steam, embers and Bu Dewi live outside this fixed GLB.
+        obj.updateMatrix();
+        obj.matrixAutoUpdate = false;
         if (obj instanceof THREE.Mesh) {
           obj.castShadow = true;
           obj.receiveShadow = true;

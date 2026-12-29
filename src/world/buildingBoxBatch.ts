@@ -58,6 +58,7 @@ export function batchBuildingBoxes(parent: THREE.Object3D, start = 0): void {
     batch.receiveShadow = first.receiveShadow;
     batch.renderOrder = first.renderOrder;
     batch.userData.noOcclusion = true;
+    batch.userData.fixedBoxes = true;
     for (const [i, part] of parts.entries()) {
       const { width, height, depth } = part.geometry.parameters;
       if (part.matrixAutoUpdate) part.updateMatrix();

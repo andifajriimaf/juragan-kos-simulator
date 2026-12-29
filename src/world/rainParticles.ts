@@ -1,8 +1,10 @@
+import { ActiveBuffer } from './activeBuffer.ts';
 import * as THREE from 'three';
 
 /** Falling rain streaks drawn as a single LineSegments object. */
 export class RainParticles {
   readonly group = new THREE.Group();
+  private readonly stream = new ActiveBuffer();
   private geo: THREE.BufferGeometry | null = null;
   private velocities: Float32Array | null = null;
   private maxVerts = 0;
@@ -36,7 +38,7 @@ export class RainParticles {
       vels[i] = 13 + Math.random() * 5;
     }
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3).setUsage(THREE.DynamicDrawUsage));
     this.maxVerts = count * 2;
     const mat = new THREE.LineBasicMaterial({
       color: 0xdbeafe,
@@ -74,7 +76,7 @@ export class RainParticles {
         arr[i * 6 + 4] = ny - 0.55;
       }
     }
-    posAttr.needsUpdate = true;
+    this.stream.upload(posAttr, activeVerts);
   }
 
   /** Removes the rain lines from their parent and frees their geometry/material. */

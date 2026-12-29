@@ -33,8 +33,7 @@ function makeLayer() {
 }
 
 export class DistantCrowns extends THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> {
-  private readonly bases: THREE.Matrix4[] = [];
-  private readonly work = new THREE.Matrix4();
+  private nextLayer = 0;
   private readonly tint = new THREE.Color();
 
   constructor(count: number) {
@@ -44,7 +43,7 @@ export class DistantCrowns extends THREE.InstancedMesh<THREE.BufferGeometry, THR
   }
 
   addLayer(matrix: THREE.Matrix4) {
-    this.bases.push(matrix.clone());
+    this.setMatrixAt(this.nextLayer++, matrix);
   }
 
   setSeason(season: SeasonId, rain: boolean) {
@@ -52,12 +51,8 @@ export class DistantCrowns extends THREE.InstancedMesh<THREE.BufferGeometry, THR
       const band = Math.floor((i % layers.length) / 2);
       this.tint.setHex(palette[season][band]).multiplyScalar(rain ? 0.74 : 1);
       this.setColorAt(i, this.tint);
-      this.work.copy(this.bases[i]);
-      this.setMatrixAt(i, this.work);
     }
     if (this.instanceColor) this.instanceColor.needsUpdate = true;
-    this.instanceMatrix.needsUpdate = true;
-    this.boundingSphere = null;
   }
 }
 

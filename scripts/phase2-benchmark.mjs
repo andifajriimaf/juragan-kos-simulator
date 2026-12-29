@@ -138,6 +138,7 @@ export async function benchmark(cdp, androidPort, device) {
     await cdp.waitFor(`qaGame.activeZone === '${zone}' && !qaGame.zoneTransitioning`, zone, 90000);
     report.transitions.push({ from, to: zone, elapsedMs: Math.round(performance.now() - start) });
   };
+  const kosAudit = process.argv.includes('--kos-audit');
   const server = await createServer({
     configFile: false,
     define: { __GIT_BRANCH__: '"qa"', __GIT_VERSION__: '"benchmark"' },
@@ -145,9 +146,17 @@ export async function benchmark(cdp, androidPort, device) {
     plugins: [{
       name: 'phase2-local-test', enforce: 'pre',
       transform(code, id) {
-        if (!id.endsWith('/src/main.ts')) return;
-        const pause = process.argv.includes('--gameplay') ? 'window.qaGame.isBackgrounded = true;' : '';
-        return code.replaceAll('new JuraganKosGame();', 'window.qaGame = new JuraganKosGame();' + pause);
+        // Freeze only the wall-clock sway during synchronous A/B frame pairs.
+        if (kosAudit && id.endsWith('/src/world/mapHorizon.ts')) {
+          return code.replace('performance.now()', '(window.kosFrameTime ?? performance.now())');
+        }
+        if (kosAudit && id.endsWith('/src/world/sideZone/marketScenery.ts')) {
+          return code.replace('if ((camera as THREE.ArrayCamera).isArrayCamera)', 'if (window.kosReference || (camera as THREE.ArrayCamera).isArrayCamera)');
+        }
+        if (kosAudit && id.endsWith('/src/world/KosWorld.ts')) {
+          return code.replace('world.shadowVolume = new KosShadowVolume',
+            'window.baselineHook = world.scene.onBeforeRender; world.shadowVolume = new KosShadowVolume');
+        }
       },
     }],
   });
@@ -155,7 +164,7 @@ export async function benchmark(cdp, androidPort, device) {
     await server.listen();
     const port = server.httpServer.address().port;
     if (!androidPort) {
-      const gardenRegression = process.argv.includes('--garden-transition');
+      const gardenRegression = kosAudit || process.argv.includes('--garden-transition');
       await cdp.send('Emulation.setDeviceMetricsOverride', { width: gardenRegression ? 844 : 480, height: gardenRegression ? 390 : 270, deviceScaleFactor: 1, mobile: true });
       if (gardenRegression) {
         await cdp.send('Network.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36' });
@@ -163,7 +172,15 @@ export async function benchmark(cdp, androidPort, device) {
       }
     }
     await cdp.navigate(`http://127.0.0.1:${androidPort ? androidPort(port) : port}/?seed=42`);
-    await cdp.waitFor('!!window.qaGame', 'boot', 300000);
+    // The menu now imports the runtime lazily. Start it once in this isolated QA tab.
+    await cdp.waitFor("document.querySelector('#start-overlay')?.dataset.ready === '1'", 'title', 60000);
+    await cdp.eval(`(async () => {
+      const game = await import('/src/main.ts');
+      const save = await import('/src/game/save/saveState.ts');
+      window.qaGame = game.startGame(save.loadStateDetailed());
+      if (${process.argv.includes('--gameplay')}) window.qaGame.isBackgrounded = true;
+      return true;
+    })()`);
     report.environment = await cdp.eval(`({
       userAgent: navigator.userAgent,
       viewport: { width: innerWidth, height: innerHeight, devicePixelRatio },
@@ -204,6 +221,12 @@ export async function benchmark(cdp, androidPort, device) {
     console.log({ quality });
     report.quality = quality;
     await cdp.waitFor('framesDrawn > 1', 'render kos', 60000);
+    if (kosAudit) {
+      const { auditKos } = await import('./kos-audit.mjs');
+      report.kos = await auditKos(cdp);
+      report.status = 'passed';
+      return;
+    }
     if (process.argv.includes('--visual-audit')) {
       const { auditMapFrames } = await import('./map-visual-audit.mjs');
       try {

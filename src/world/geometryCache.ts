@@ -21,6 +21,7 @@ export class BoxGeometryCache {
     this.misses++;
     const geo = new THREE.BoxGeometry(w, h, d);
     geo.userData.shared = true;
+    geo.userData.canonicalBox = true;
     this.cache.set(key, geo);
     return geo;
   }

@@ -34,6 +34,11 @@ export async function mountCozyVehicle(
     wheels.push(wheel);
   }
   scene.traverse((node) => {
+    // The slot moves the entire vehicle. Only the named axles spin locally.
+    if (!wheels.includes(node)) {
+      node.updateMatrix();
+      node.matrixAutoUpdate = false;
+    }
     node.castShadow = !mobile;
     node.receiveShadow = true;
   });
