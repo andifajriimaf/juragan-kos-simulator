@@ -14,6 +14,7 @@
  *     Main sampai masuk gameplay & HP Juragan menampilkan data tersebut.
  */
 
+import { pathToFileURL } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -66,7 +67,7 @@ async function waitForHttp(url, timeoutMs = 20_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     try {
-      const res = await fetch(url);
+      const res = await fetch(url, { signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())) });
       if (res.ok) return;
     } catch {
       // server belum siap
@@ -76,18 +77,25 @@ async function waitForHttp(url, timeoutMs = 20_000) {
   throw new Error(`Timeout menunggu server siap di ${url}`);
 }
 
-class CdpClient {
-  constructor(ws) {
+const COMMAND_TIMEOUT_MS = 45_000;
+const SHUTDOWN_MS = 2_000;
+
+export class CdpClient {
+  constructor(ws, commandTimeout = COMMAND_TIMEOUT_MS) {
+    this.commandTimeout = commandTimeout;
     this.ws = ws;
     this.nextId = 1;
     this.pending = new Map();
     this.listeners = new Map();
+    ws.addEventListener('close', () => this.rejectPending('koneksi ditutup'), { once: true });
+    ws.addEventListener('error', () => this.rejectPending('koneksi gagal'), { once: true });
     ws.addEventListener('message', (ev) => {
       const msg = JSON.parse(String(ev.data));
       if (typeof msg.id === 'number') {
         const p = this.pending.get(msg.id);
         if (p) {
           this.pending.delete(msg.id);
+          clearTimeout(p.timer);
           if (msg.error) p.reject(new Error(`CDP ${msg.error.code}: ${msg.error.message}`));
           else p.resolve(msg.result);
         }
@@ -106,20 +114,40 @@ class CdpClient {
     this.listeners.set(method, list);
   }
 
-  send(method, params = {}) {
+  rejectPending(reason) {
+    this.disconnected = reason;
+    for (const { timer, reject, method } of this.pending.values()) {
+      clearTimeout(timer);
+      reject(new Error(`CDP ${method}: ${reason}`));
+    }
+    this.pending.clear();
+  }
+
+  send(method, params = {}, timeout = this.commandTimeout, label = method) {
+    if (this.disconnected) return Promise.reject(new Error(`CDP ${method}: ${this.disconnected}`));
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
-      this.ws.send(JSON.stringify({ id, method, params }));
+      const timer = timeout && setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`Timeout CDP ${method} (${label}, ${timeout} ms)`));
+      }, timeout);
+      this.pending.set(id, { resolve, reject, timer, method });
+      try {
+        this.ws.send(JSON.stringify({ id, method, params }));
+      } catch (err) {
+        clearTimeout(timer);
+        this.pending.delete(id);
+        reject(err);
+      }
     });
   }
 
-  async eval(expression) {
+  async eval(expression, timeout, label) {
     const res = await this.send('Runtime.evaluate', {
       expression,
       awaitPromise: true,
       returnByValue: true,
-    });
+    }, timeout, label);
     if (res.exceptionDetails) {
       throw new Error(`Eval exception: ${res.exceptionDetails.exception?.description || res.exceptionDetails.text || JSON.stringify(res.exceptionDetails)}`);
     }
@@ -130,13 +158,13 @@ class CdpClient {
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
       try {
-        const ok = await this.eval(`Boolean(${predicateExpr})`);
+        const ok = await this.eval(`Boolean(${predicateExpr})`, Math.max(1, deadline - Date.now()), label);
         if (ok) return;
       } catch (err) {
         // CDP may invalidate the execution context while the document is reloading.
         if (!/navigated or closed|execution context was destroyed|cannot find context with specified id/i.test(String(err))) throw err;
       }
-      await sleep(intervalMs);
+      await sleep(Math.min(intervalMs, Math.max(0, deadline - Date.now())));
     }
     throw new Error(`Timeout menunggu kondisi: ${label}`);
   }
@@ -148,7 +176,8 @@ class CdpClient {
    */
   async navigate(url) {
     try {
-      await this.send('Page.navigate', { url });
+      const result = await this.send('Page.navigate', { url });
+      if (result.errorText) throw new Error(`Navigasi ${url} gagal: ${result.errorText}`);
     } catch (err) {
       if (!String(err).includes('navigated or closed')) throw err;
     }
@@ -175,6 +204,7 @@ class CdpClient {
   }
 
   close() {
+    this.rejectPending('sesi berakhir');
     try {
       this.ws.close();
     } catch {
@@ -183,7 +213,7 @@ class CdpClient {
   }
 }
 
-async function connectCdp(cdpPort, targetId) {
+async function connectCdp(cdpPort, targetId, commandTimeout) {
   const listUrl = `http://127.0.0.1:${cdpPort}/json/list`;
   // Chrome di runner CI bersama kadang butuh puluhan detik untuk membuka target pertamanya.
   const deadline = Date.now() + 45_000;
@@ -191,7 +221,7 @@ async function connectCdp(cdpPort, targetId) {
   let lastTargets = [];
   while (Date.now() < deadline) {
     try {
-      const res = await fetch(listUrl);
+      const res = await fetch(listUrl, { signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())) });
       if (res.ok) {
         const targets = await res.json();
         lastTargets = Array.isArray(targets) ? targets.map((t) => `${t.type}:${t.url}`) : [];
@@ -211,11 +241,21 @@ async function connectCdp(cdpPort, targetId) {
   }
 
   const ws = new WebSocket(wsUrl);
-  await new Promise((resolve, reject) => {
-    ws.addEventListener('open', resolve, { once: true });
-    ws.addEventListener('error', reject, { once: true });
-  });
-  return new CdpClient(ws);
+  let timer;
+  try {
+    await new Promise((resolve, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error('Timeout membuka koneksi CDP'));
+        ws.close();
+      }, Math.max(1, deadline - Date.now()));
+      ws.addEventListener('open', resolve, { once: true });
+      ws.addEventListener('error', () => reject(new Error('Gagal membuka CDP')), { once: true });
+      ws.addEventListener('close', () => reject(new Error('CDP ditutup sebelum siap')), { once: true });
+    });
+    return new CdpClient(ws, commandTimeout);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function sampleCanvasNonBlack(cdp) {
@@ -278,11 +318,32 @@ async function sampleCanvasNonBlack(cdp) {
   return { ...stats, ...pixelStats };
 }
 
+async function stopChild(child) {
+  if (!child?.pid || child.exitCode !== null || child.signalCode !== null) return;
+  await new Promise(resolve => {
+    const timer = setTimeout(() => child.kill('SIGKILL'), SHUTDOWN_MS);
+    child.once('exit', () => { clearTimeout(timer); resolve(); });
+    child.kill('SIGTERM');
+  });
+}
+
+// Di laptop, selesaikan HP sebelum WebGL. Di Actions, tumpangkan HP dengan boot game.
+export async function runSmokeStages(runStage, parallel) {
+  if (!parallel) {
+    await runStage('HP');
+    await runStage('gameplay');
+    return;
+  }
+  const results = await Promise.allSettled([runStage('HP'), runStage('gameplay')]);
+  const failures = results.filter(r => r.status === 'rejected');
+  if (failures.length) throw new Error(failures.map(r => r.reason?.message ?? String(r.reason)).join('\n'));
+}
+
 async function run() {
   if (process.argv.includes('--android')) {
     if (!process.argv.includes('--benchmark')) throw Error('--android memerlukan --benchmark');
     const { runAndroid } = await import('./android-benchmark.mjs');
-    return runAndroid(connectCdp);
+    return runAndroid((port, target) => connectCdp(port, target, 0));
   }
   const chromeBin = findChromeBinary();
   if (!chromeBin) {
@@ -290,18 +351,28 @@ async function run() {
     process.exit(1);
   }
 
+  const diagnostic = ['--lake-soak', '--benchmark', '--gameplay'].some(flag => process.argv.includes(flag));
+  if (!diagnostic && process.argv.includes('--phone-only')) return runStage(chromeBin, 'HP');
   if (!SKIP_BUILD) {
     console.log('[1/6] Menjalankan npm run build...');
     const build = spawnSync('npm', ['run', 'build'], { stdio: 'inherit' });
     if (build.status !== 0) process.exit(build.status ?? 1);
   }
 
-  const previewPort = await getFreePort();
+  if (diagnostic) return runStage(chromeBin, 'diagnostik');
+  await runSmokeStages(stage => runStage(chromeBin, stage), process.env.GITHUB_ACTIONS === 'true');
+  console.log('\n✅ E2E SMOKE SUITE LOLOS 100% (gameplay, save, WebGL dan HP).');
+}
+
+async function runStage(chromeBin, stage) {
+  const started = performance.now();
+  const phoneOnly = stage === 'HP';
+  const previewPort = phoneOnly ? null : await getFreePort();
   const cdpPort = await getFreePort();
   const userDataDir = mkdtempSync(join(tmpdir(), 'koskita-e2e-'));
-  const baseUrl = `http://127.0.0.1:${previewPort}`;
+  const baseUrl = phoneOnly ? null : `http://127.0.0.1:${previewPort}`;
 
-  const previewProc = spawn(
+  const previewProc = phoneOnly ? null : spawn(
     process.execPath,
     [
       join(process.cwd(), 'node_modules/vite/bin/vite.js'),
@@ -313,18 +384,21 @@ async function run() {
       '--strictPort',
       '--bypass-lock',
     ],
-    { stdio: 'pipe' }
+    { stdio: 'ignore' }
   );
 
   let chromeProc = null;
   let cdp = null;
   const pageErrors = [];
   const consoleErrors = [];
+  const invalidAssets = new Set();
 
   try {
-    await waitForHttp(baseUrl);
-    console.log(`[2/6] Vite preview aktif di ${baseUrl}, meluncurkan Chrome headless (${VIEWPORT.width}×${VIEWPORT.height})...`);
-
+    if (phoneOnly) console.log('[HP] Chromium terpisah untuk fixture HP');
+    else {
+      await waitForHttp(baseUrl);
+      console.log(`[2/6] Vite preview aktif di ${baseUrl}, meluncurkan Chrome headless (${VIEWPORT.width}×${VIEWPORT.height})...`);
+    }
     chromeProc = spawn(
       chromeBin,
       [
@@ -345,10 +419,11 @@ async function run() {
         `--user-data-dir=${userDataDir}`,
         'about:blank',
       ],
-      { stdio: 'pipe' }
+      { stdio: 'ignore' }
     );
 
-    cdp = await connectCdp(cdpPort);
+    // Benchmark/soak memiliki evaluasi panjang dan deadline sendiri.
+    cdp = await connectCdp(cdpPort, undefined, stage === 'diagnostik' ? 0 : COMMAND_TIMEOUT_MS);
     await cdp.send('Page.enable');
     await cdp.send('Runtime.enable');
     await cdp.send('Network.enable');
@@ -410,9 +485,20 @@ async function run() {
       if (pageErrors.length || consoleErrors.length) throw new Error([...pageErrors, ...consoleErrors].join('\n'));
       return;
     }
-    if (process.argv.includes('--phone-only')) {
+    // Resource Timing hanya menyimpan dokumen saat ini. Dengarkan juga sebelum reload.
+    cdp.on('Network.requestWillBeSent', ({ request }) => {
+      if (request.url.includes('/undefined') && new URL(request.url).pathname.endsWith('/undefined')) {
+        invalidAssets.add(request.url);
+      }
+    });
+    const checkBrowser = async () => {
+      const badPath = await cdp.eval(`performance.getEntriesByType('resource').some(r => new URL(r.name).pathname.endsWith('/undefined'))`);
+      if (badPath || invalidAssets.size) throw new Error(`URL aset tidak valid saat ${stage}: ${[...invalidAssets].join(', ')}`);
+      if (pageErrors.length || consoleErrors.length) throw new Error([...pageErrors, ...consoleErrors].join('\n'));
+    };
+    if (phoneOnly) {
       await checkPhone(cdp, { includeDesktop: viewportArg === 'desktop' });
-      if (pageErrors.length || consoleErrors.length) throw new Error('Error browser saat tes HP');
+      await checkBrowser();
       return;
     }
 
@@ -1151,20 +1237,7 @@ async function run() {
     await cdp.waitFor("!document.querySelector('.decor-ui')", 'Simpan dekor selesai');
     console.log('      ✓ Dekor rumah: kartu bergambar, swipe, pasang/simpan gudang, putar, undo/redo, batal dan simpan.');
 
-    await checkPhone(cdp, { includeDesktop: viewportArg === 'desktop' });
-
-    // --- FINAL GATE: 0 pageerror & 0 console.error ---
-    if (pageErrors.length > 0) {
-      throw new Error(`Ditemukan ${pageErrors.length} pageerror:\n${pageErrors.join('\n')}`);
-    }
-    if (await cdp.eval(`performance.getEntriesByType('resource').some(r => new URL(r.name).pathname.endsWith('/undefined'))`)) {
-      throw new Error('URL aset tidak valid saat gameplay');
-    }
-    if (consoleErrors.length > 0) {
-      throw new Error(`Ditemukan ${consoleErrors.length} console.error:\n${consoleErrors.join('\n')}`);
-    }
-
-    console.log('\n✅ E2E SMOKE SUITE LOLOS 100% (0 pageerror, 0 console.error, glError === 0, kanvas 3D aktif, alur & save terverifikasi).');
+    await checkBrowser();
   } catch (err) {
     if (cdp) {
       try {
@@ -1189,7 +1262,7 @@ async function run() {
             modalBody: (document.getElementById('modal-body')?.textContent || '').slice(0, 200),
             toast: document.getElementById('toast-container')?.textContent?.slice(0, 200),
           };
-        })()`);
+        })()`, SHUTDOWN_MS, 'diagnostik DOM');
         console.error('DOM diagnostics:', diag);
       } catch {
         // ignore diagnostic errors
@@ -1197,11 +1270,11 @@ async function run() {
     }
     if (pageErrors.length > 0) console.error('Captured pageErrors:', pageErrors);
     if (consoleErrors.length > 0) console.error('Captured consoleErrors:', consoleErrors);
-    throw err;
+    throw new Error(`[${stage}] ${err.message ?? err}`, { cause: err });
   } finally {
-    if (cdp) cdp.close();
-    if (chromeProc) chromeProc.kill('SIGTERM');
-    previewProc.kill('SIGTERM');
+    cdp?.close();
+    await Promise.all([stopChild(chromeProc), stopChild(previewProc)]);
+    console.log(`[${stage}] durasi ${((performance.now() - started) / 1000).toFixed(1)} s`);
     try {
       rmSync(userDataDir, { recursive: true, force: true });
     } catch {
@@ -1210,7 +1283,7 @@ async function run() {
   }
 }
 
-run().catch((err) => {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) run().catch((err) => {
   console.error('\n❌ E2E SMOKE SUITE GAGAL:', err instanceof Error ? err.message : err);
   process.exit(1);
 });
