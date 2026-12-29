@@ -9,7 +9,7 @@ import { getCollectionBookSummary } from '../../story/collectionBook.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
 import { escapeHtml } from '../html.ts';
 import { getCalendarDate } from './calendarTab.ts';
-import type { PhoneTheme } from './themeTab.ts';
+import { PHONE_THEME_ENABLED, type PhoneTheme } from './themeTab.ts';
 import { renderQuickActionsCard } from './quickActionsCard.ts';
 import { renderActionRecommendationsCard } from './actionRecommendationsCard.ts';
 
@@ -36,7 +36,7 @@ export const PHONE_GUIDE_STEPS: readonly PhoneGuideStep[] = [
   { appId: 'cuaca', title: 'Cuaca & Jam', desc: 'Cek prakiraan enam jam sebelum keluar kos.' },
   { appId: 'usaha', title: 'Usaha Saya', desc: 'Pantau stok kios dan mesin laundry, lalu isi ulang deterjen.' },
   { appId: 'panduan', title: 'Panduan Juragan', desc: 'Buka petunjuk ini kapan saja untuk menemukan menu.' },
-  { appId: 'theme', title: 'Tema HP', desc: 'Ganti tampilan layar beranda HP sesukamu (Daylight, Glass, atau Superapp).' },
+  ...(PHONE_THEME_ENABLED ? [{ appId: 'theme', title: 'Tema HP', desc: 'Ganti tampilan layar beranda HP sesukamu (Daylight, Glass, atau Superapp).' }] : []),
 ];
 
 export const PHONE_TOUR_SEEN_KEY = 'juragan_kos_phone_tour_v1';
@@ -296,7 +296,7 @@ function renderHomeApps(ctx: HomeSectionCtx): { primary: string; more: string } 
     { id: 'rival', color: 'rival', label: 'Prestasi & Rival', short: 'Prestasi', icon: svgRival, count: claimableAchCount },
     { id: 'usaha', color: 'shop', label: 'Usaha Saya', short: 'Usaha', icon: '🏪' },
     { id: 'panduan', color: 'map', label: 'Panduan Juragan', short: 'Panduan', icon: '📖' },
-    { id: 'theme', color: 'theme', label: 'Tema HP', short: 'Tema HP', icon: svgTheme },
+    ...(PHONE_THEME_ENABLED ? [{ id: 'theme', color: 'theme', label: 'Tema HP', short: 'Tema HP', icon: svgTheme }] : []),
   ];
   // Ikon dikelompokkan per fungsi supaya beranda HP Juragan rapi & gampang dicari (UX-56).
   const sections: { title: string; ids: readonly string[] }[] = [

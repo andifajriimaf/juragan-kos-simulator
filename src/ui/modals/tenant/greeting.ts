@@ -13,6 +13,7 @@ import {
 } from '../../../game/tenant/tenantMemory.ts';
 import { getTenantNegotiationInsight } from '../../../game/tenant/tenantSocialAudit.ts';
 import {
+  type TenantMoodId,
   describeTenantMoodLine,
   resolveTenantMoodForRoom,
 } from '../../../game/tenant/tenantMood.ts';
@@ -143,13 +144,26 @@ const DIALOGUE_TRAIT_COLORS: Record<string, string> = {
   '#15803d': '#86efac',
 };
 
+// Rincian biaya, target dan pesan asli tetap tersedia di panel keluhan.
+const complaintLines: Partial<Record<NonNullable<Tenant['complaint']>['kind'], string>> = {
+  mati_lampu: 'Lampu kamar saya mati, Juragan. Tadi cari charger sampai pakai senter HP. Bisa tolong dicek?',
+  plafon_rusak: 'Juragan, plafon kamar saya retak. Kalau hujan, airnya menetes sampai ke lantai. Bisa minta tolong?',
+  atap_bocor: 'Juragan, atap kamar saya bocor. Sudah saya tadahi pakai ember. Bisa tolong dicek?',
+  pipa_bocor: 'Juragan, pipanya bocor. Lantainya jadi licin. Bisa dibantu perbaiki?',
+  ac_bocor: 'Juragan, air dari AC menetes terus. Barang di bawahnya sudah saya geser. Bisa panggil teknisi?',
+  ac: 'Siang-siang kamar saya gerah, Juragan. Boleh pasang AC? Saya siap kalau sewanya naik.',
+  kasur_mewah: 'Juragan, boleh ganti kasur saya ke springbed? Saya siap kalau sewanya ikut naik.',
+  wifi_pro: 'Juragan, kalau ramai yang pakai, WiFi sering tersendat. Bisa kita ganti ke WiFi Fiber 100 Mbps?',
+  rak_sepatu: 'Tadi saya hampir salah ambil sandal lagi, Juragan. Boleh pasang rak sepatu bersama di teras?',
+};
+
 /** Kalimat pembuka penghuni dan baris info kamar (sewa, sifat, kepuasan, aktivitas). */
 export function tenantGreeting(
   st: GameState,
   room: RoomState,
   t: Tenant,
   rent: number
-): { text: string; metaHtml: string; lineKey: string; line: string } {
+): { text: string; metaHtml: string; lineKey: string; moodId: TenantMoodId; line: string } {
   const sat = Math.round(t.satisfaction ?? 74);
 
   const activityLabels: Record<string, string> = {
@@ -180,15 +194,15 @@ export function tenantGreeting(
   );
   let text = '';
   if (t.rentStatus === 'due') {
-    text = `"Halo Juragan! Ini ${partialPaid > 0 ? 'sisa ' : ''}sewa untuk ${periodText}, ${formatRupiah(remainingDue)}."`;
+    text = `"Juragan, ini ${partialPaid > 0 ? 'sisa ' : ''}sewa untuk ${periodText}, ${formatRupiah(remainingDue)}. Tolong dicek, ya."`;
   } else if (t.rentStatus === 'late') {
-    text = `"Aduh maaf banget Juragan (nunggak ${Math.max(1, t.missedPayments)} hari)... ${t.excuse}"`;
+    text = `"Maaf, Juragan. Saya sudah nunggak sewa ${Math.max(1, t.missedPayments)} hari. ${t.excuse}"`;
   } else if (t.complaint && !t.complaint.resolved) {
-    text = `"${t.complaint.message}"`;
+    text = `"${complaintLines[t.complaint.kind] ?? t.complaint.message}"`;
   } else if (st.wifiBroken && t.wifiSensitive) {
-    text = '"Juragan, WiFi-nya merah nih! Tolong di-restart dong di teras!"';
+    text = '"Juragan, lampu WiFi di teras merah. Boleh minta tolong restart routernya?"';
   } else if (room.lampBroken) {
-    text = '"Lampu kamar saya putus nih Juragan, gelap banget."';
+    text = '"Lampu kamar saya mati, Juragan. Tadi cari charger sampai pakai senter HP. Bisa tolong dicek?"';
   } else if (reply) {
     text = '“' + reply + '”';
   } else {
@@ -213,5 +227,5 @@ export function tenantGreeting(
     const nego = getTenantNegotiationInsight(st, room.id);
     if (nego) metaHtml += `<br/><span style="font-size:10px;color:#5eead4;">${nego.line}</span>`;
   }
-  return { text, metaHtml, lineKey, line: text === "“" + moodLine + "”" ? moodLine : "" };
+  return { text, metaHtml, lineKey, moodId: mood.mood.id, line: text === "“" + moodLine + "”" ? moodLine : "" };
 }

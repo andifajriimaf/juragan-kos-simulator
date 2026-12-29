@@ -1,7 +1,7 @@
-import * as THREE from 'three';
+import type * as THREE from 'three';
 import { PlayerAppearance } from '../types';
 import { sfx } from '../audio';
-import { quaterniusChars, type AnimatedFbxCharacter } from '../world/QuaterniusCharacterLoader';
+import type { AnimatedFbxCharacter } from '../world/QuaterniusCharacterLoader';
 import { escapeHtml as escHtml } from '../ui/html';
 import { renderUiState } from './uiStates.ts';
 
@@ -27,7 +27,8 @@ function isLegacyDefaultPlayerName(name: string): boolean {
   );
 }
 
-function createRoleRig(isIbu: boolean): Promise<AnimatedFbxCharacter> {
+async function createRoleRig(isIbu: boolean): Promise<AnimatedFbxCharacter> {
+  const { quaterniusChars } = await import('../world/QuaterniusCharacterLoader');
   return quaterniusChars.createAsync({
     gender: isIbu ? 'female' : 'male',
     outfitStyle: isIbu ? 'batik' : 'polo',
@@ -41,7 +42,7 @@ function createRoleRig(isIbu: boolean): Promise<AnimatedFbxCharacter> {
   });
 }
 
-function frameCameraToRig(camera: THREE.PerspectiveCamera, group: THREE.Object3D, heightPad = 1.22): void {
+function frameCameraToRig(THREE: typeof import('./creatorThree'), camera: THREE.PerspectiveCamera, group: THREE.Object3D, heightPad = 1.22): void {
   group.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(group);
   const size = box.getSize(new THREE.Vector3());
@@ -60,6 +61,7 @@ async function ensureRoleSnapshots(): Promise<void> {
   if (snapshotPromise) return snapshotPromise;
   snapshotPromise = (async () => {
     try {
+      const THREE = await import('./creatorThree');
       const canvas = document.createElement('canvas');
       const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -86,7 +88,7 @@ async function ensureRoleSnapshots(): Promise<void> {
         rig.group.rotation.y = 0.16;
         rig.update(0.016);
         scene.add(rig.group);
-        frameCameraToRig(camera, rig.group, 1.06);
+        frameCameraToRig(THREE, camera, rig.group, 1.06);
         renderer.render(scene, camera);
         const url = canvas.toDataURL('image/png');
         scene.remove(rig.group);
@@ -273,6 +275,8 @@ export class CharacterCreatorUI {
   private async startLiveSelectedPreview() {
     const token = ++this.liveToken;
     try {
+      const THREE = await import('./creatorThree');
+      if (!this.isOpen || token !== this.liveToken) return;
       if (!this.liveRenderer) {
         const canvas = document.createElement('canvas');
         canvas.style.width = '100%';
@@ -330,7 +334,7 @@ export class CharacterCreatorUI {
       rig.group.rotation.y = 0.16;
       if (!rig.group.parent) this.liveScene.add(rig.group);
       rig.update(0.016);
-      frameCameraToRig(this.liveCamera, rig.group, 1.06);
+      frameCameraToRig(THREE, this.liveCamera, rig.group, 1.06);
       // Play cheerful waving animation whenever selected!
       rig.playGesture?.('wave', 2.4);
 

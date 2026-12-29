@@ -73,7 +73,7 @@ export async function loadMarketV4Npc(asset: string, height: number, createUmbre
   try {
     if (!gltf.animations.some((clip) => clip.name.toLowerCase() === 'idle') ||
         !gltf.animations.some((clip) => clip.name.toLowerCase() === 'walk')) throw new Error('Market NPC missing animation');
-    const rig = createRiggedGlbNpc({ scene: gltf.scene, clips: gltf.animations }, height, undefined, createUmbrella);
+    const rig = createRiggedGlbNpc({ modelUrl: marketV4NpcUrl(asset), scene: gltf.scene, clips: gltf.animations }, height, undefined, createUmbrella);
     setMarketRigBounds(rig.group, height);
     rig.group.traverse(part => {
       if (part instanceof THREE.SkinnedMesh) installMarketVisibility(part);

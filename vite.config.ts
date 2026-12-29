@@ -149,21 +149,16 @@ export default defineConfig({
     chunkSizeWarningLimit: 900,
     rollupOptions: {
       output: {
-        manualChunks(id) {
-          // Preferensi pembuka jangan sampai menarik Three.js dan seluruh HP Juragan.
-          if (id.includes('vite/preload-helper') || id.endsWith('/src/audio/core.ts') || id.endsWith('/src/ui/settings/motionPref.ts')) return 'boot-prefs';
-          if (id.includes('node_modules/three')) return 'three';
-          if (
-            id.includes('/src/story/story.ts') ||
-            id.includes('/src/data/data.ts') ||
-            id.includes('/src/data/economyConfig.ts')
-          ) {
-            return 'game-content';
-          }
-          if (id.includes('/src/ui/phone/')) return 'phone-ui';
-          // Scene samping dan builder turunannya diambil hanya via dynamic import.
-          if (id.includes('/src/world/sideZone/') && !id.endsWith('/sideZonePerf.ts')) return undefined;
-          if (id.includes('/src/world/')) return 'world-3d';
+        // Biarkan utilitas save yang dipakai menu berdiri di luar modul dunia dan HP.
+        codeSplitting: {
+          includeDependenciesRecursively: false,
+          groups: [
+            { name: 'boot-prefs', test: /vite\/preload-helper|src\/(audio\/core|ui\/settings\/motionPref)\.ts$/ },
+            { name: 'three', test: /node_modules\/three/ },
+            { name: 'phone-ui', test: /src\/ui\/phone\// },
+            { name: 'game-ui', test: (id) => id.includes('/src/ui/') && !/\/(phone|settings)\/|\/(titleBoot|creatorThree|CharacterCreator|html|uiStates|mapLoadingScreen|zoneFade|stageViewport|bootFailure|introFilm|introReveal)\.ts$/.test(id) },
+            { name: 'world-3d', test: /src\/world\/(?!sideZone\/(?!sideZonePerf\.ts))/ },
+          ],
         },
       },
     },

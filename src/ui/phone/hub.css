@@ -60,3 +60,40 @@
 .phone-batch-tenant { flex:1; min-width:0; overflow-wrap:anywhere; }
 .phone-batch-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
 .phone-batch-actions .phone-shop-btn { flex:1 1 140px; }
+
+/* Tips ikut bergulir bersama isi, termasuk di grid dua kolom Kamar Kos. */
+.phone-ctx-tip { grid-column: 1 / -1; }
+@container juragan-phone (max-width: 320px) {
+  #phone-screen-body .phone-ctx-tip {
+    flex-direction: column;
+    align-items: stretch;
+    margin: 0;
+    padding: 8px;
+    gap: 5px;
+  }
+  #phone-screen-body .phone-ctx-tip-btn { background: #386651; }
+  #phone-screen-body :is(.wa-chat-name, .wa-chat-sub, .wa-list-name, .wa-list-preview,
+      .rival-vs-lbl, .rival-vs-card .cal-detail-top strong) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    max-height: none;
+    -webkit-line-clamp: unset;
+  }
+  #phone-screen-body .rival-vs-card .cal-detail-top { flex-wrap: wrap; }
+  #phone-screen-body .rival-vs-card .cal-detail-top strong { color: #4c1d95; }
+  #phone-screen-body .rival-vs-grid { grid-template-columns: 1fr; }
+  #phone-screen-body .task-history-strip { grid-template-columns: repeat(auto-fit, minmax(30px, 1fr)); }
+  #phone-screen-body .wa-filter-chips { flex-wrap: wrap; }
+}
+@container juragan-phone (max-width: 270px) {
+  #phone-screen-body .phone-home .phone-app-grid.hp-four {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    row-gap: 6px;
+  }
+  #phone-screen-body .phone-home .hp-tools { gap: 4px; }
+  #phone-screen-body .phone-home .hp-tools button {
+    flex: 1 1 0;
+    font-size: calc(11px * var(--ui-text-scale));
+    padding: 4px 1px;
+  }
+}

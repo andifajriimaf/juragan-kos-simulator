@@ -198,6 +198,27 @@ class SoundEngine {
     this.ambience.updateTraffic(dt, nearRoad, passingVehicle);
   }
 
+  private menuStarted = false;
+
+  // Buka AudioContext dalam gesture yang juga mengaktifkan suara film.
+  public unlockOpeningAudio(): void {
+    try { this.core.ensure(); } catch { /* Perangkat tanpa Web Audio tetap dapat bermain. */ }
+  }
+
+  public startMenuMusic(): void {
+    if (this.menuStarted) return;
+    try {
+      if (!this.core.ensure()) return;
+      this.core.fadeInMenuMusic();
+      this.bgm.start();
+      this.menuStarted = true;
+    } catch { /* Coba lagi pada interaksi berikutnya. */ }
+  }
+
+  public setLoadingKos(active: boolean) {
+    this.bgm.setLoadingKos(active);
+  }
+
   public startBgm() {
     this.bgm.start();
   }
@@ -216,6 +237,7 @@ class SoundEngine {
 
   /** Bersihkan timer & AudioContext saat halaman benar-benar ditutup. */
   public dispose() {
+    this.menuStarted = false;
     this.bgm.dispose();
     this.core.dispose();
     this.ambience.resetNodes();

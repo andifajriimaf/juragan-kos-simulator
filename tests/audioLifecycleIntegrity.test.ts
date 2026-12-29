@@ -296,3 +296,27 @@ test('BGM: phase change waits for a downbeat and restarts the new theme, mute st
   tick();
   assert.equal(pitches.length, 0);
 });
+
+test('audio: loading kos menjadwalkan musik lebih awal tanpa mengulang setelah resume dan masuk game', (t) => {
+  const { core, bgm, ctx, timers } = fixture(t);
+  const scheduled: number[] = [];
+  core.tone = (_hz, _dur, _type, _vol, delay = 0) => { scheduled.push(ctx.currentTime + delay); };
+  core.noiseBurst = () => {};
+  const tick = () => timers.forEach(fn => fn());
+  bgm.start();
+  tick();
+  const initial = scheduled.length;
+  bgm.setLoadingKos(true);
+  tick();
+  assert.ok(scheduled.length > initial);
+  assert.ok(Math.max(...scheduled) > 6);
+  const buffered = scheduled.length;
+  bgm.pauseForBackground();
+  bgm.resumeFromBackground();
+  bgm.setLoadingKos(false);
+  bgm.start();
+  ctx.currentTime = 6;
+  tick();
+  assert.equal(timers.size, 1);
+  assert.equal(scheduled.length, buffered);
+});

@@ -4,7 +4,7 @@ import type { GameState } from '../src/types.ts';
 import { createInitialState } from '../src/game/save/saveState.ts';
 import { ensureLeftLotGarden } from '../src/game/sideZone/gardenRules.ts';
 import {
-  unlockExpansionPlot,
+  ensureLeftLotExpansion,
   upgradeExpansionLand,
 } from '../src/game/sideZone/leftLotExpansionRules.ts';
 import {
@@ -27,21 +27,22 @@ function makePanelHost(state: GameState): LeftLotExpansionPanelHost {
 }
 
 describe('Tab Lahan Ekspansi di halaman Kebun KosKita', () => {
-  it('terkunci menampilkan syarat & tombol beli, lalu terbuka bisa diperluas ke belakang sampai Lv.3', () => {
+  it('terkunci tanpa harga dan tombol beli, save lama bisa diperluas ke belakang sampai Lv.3', () => {
     const st = createInitialState();
     st.money = 10_000_000;
     const panelHost = makePanelHost(st);
 
-    const locked = buildLeftLotExpansionPanel(panelHost, 'extra_veggie');
-    assert.ok(locked.html.includes('id="exp-buy-btn"'));
-    assert.ok(locked.html.includes('bedeng Kebun KosKita awal'));
-    assert.ok(locked.html.includes('Lv.1 → Lv.3'));
-
     for (const p of ensureLeftLotGarden(st).plots) p.unlocked = true;
-    const readyToBuy = buildLeftLotExpansionPanel(panelHost, 'extra_veggie');
-    assert.ok(readyToBuy.html.includes('Beli Lahan'));
+    for (const testMode of [true, false]) {
+      st.testMode = testMode;
+      const locked = buildLeftLotExpansionPanel(panelHost, 'extra_veggie');
+      assert.equal(locked.title, 'Lahan');
+      assert.match(locked.html, /🔒 Belum Bisa Dibeli/);
+      assert.ok(locked.html.includes('Tunggu update selanjutnya.'));
+      assert.doesNotMatch(locked.html, /exp-buy-btn|Rp|Kebun|Ekspansi|Kos|Lv\./);
+    }
 
-    assert.equal(unlockExpansionPlot(st, 'extra_veggie').ok, true);
+    ensureLeftLotExpansion(st).plots.extra_veggie.unlocked = true;
     const unlocked = buildLeftLotExpansionPanel(panelHost, 'extra_veggie');
     assert.ok(unlocked.html.includes('Luas Lahan 1/3'));
     assert.ok(unlocked.html.includes('id="exp-land-upgrade-btn"'));

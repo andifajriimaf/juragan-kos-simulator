@@ -63,20 +63,23 @@ describe('leftLotExpansionRules (Opsi C: Hybrid 2+2 Bertahap)', () => {
     assert.equal(legacyGh.leftLotExpansion?.plots.extra_veggie.unlocked, true);
   });
 
-  it('syarat & urutan buka 4 petak (2 kiri mid-game Rp1,2jt/2jt + 2 seberang late-game >=4.3★ Rp3,8jt/5jt)', () => {
-    const st = makeStubState({ money: 15_000_000, rating: 4.0 });
-    // Awal hanya 2 bedeng kebun terbuka -> belum boleh beli petak ekspansi
-    assert.equal(canUnlockExpansionPlot(st, 'extra_veggie').ok, false);
+  it('Lahan belum dijual meski semua syarat terpenuhi, termasuk Mode Tes', () => {
+    for (const testMode of [false, true]) {
+      const st = makeStubState({ testMode });
+      for (const p of ensureLeftLotGarden(st).plots) p.unlocked = true;
+      for (const id of ['extra_veggie', 'greenhouse', 'fruit_orchard', 'fish_smokehouse'] as const) {
+        assert.equal(canUnlockExpansionPlot(st, id).ok, false);
+        assert.deepEqual(unlockExpansionPlot(st, id), { ok: false, reason: 'Tunggu update selanjutnya.' });
+        assert.equal(ensureLeftLotExpansion(st).plots[id].unlocked, false);
+        assert.equal(st.money, 15_000_000);
+      }
+    }
+  });
 
-    // Buka ke-4 bedeng awal
-    const garden = ensureLeftLotGarden(st);
-    for (const p of garden.plots) p.unlocked = true;
-
-    // Beli Petak Kiri 1 (Rp 1.200.000)
-    const u1 = unlockExpansionPlot(st, 'extra_veggie');
-    assert.equal(u1.ok, true);
-    assert.equal(u1.costPaid, EXPANSION_PLOT_SPECS.extra_veggie.price);
-    assert.equal(st.money, 15_000_000 - 1_200_000);
+  it('save lama dengan lahan utama tetap mendukung petak lanjutan', () => {
+    const st = makeStubState({ money: 15_000_000 - 1_200_000, rating: 4.0 });
+    for (const p of ensureLeftLotGarden(st).plots) p.unlocked = true;
+    ensureLeftLotExpansion(st).plots.extra_veggie.unlocked = true;
 
     // Beli Petak Kiri 2 (Rp 2.000.000)
     const u2 = unlockExpansionPlot(st, 'fruit_orchard');
@@ -99,7 +102,7 @@ describe('leftLotExpansionRules (Opsi C: Hybrid 2+2 Bertahap)', () => {
 
   it('bonus Rumah Kaca saat hujan deras: tetap panen tiap hari (1 hari) sementara petak luar melambat', () => {
     const st = makeStubState({ testMode: true });
-    assert.equal(unlockExpansionPlot(st, 'extra_veggie').ok, true);
+    ensureLeftLotExpansion(st).plots.extra_veggie.unlocked = true;
     assert.equal(unlockExpansionPlot(st, 'greenhouse').ok, true);
 
     // 1 hari hujan deras: Rumah Kaca langsung siap panen 1 batch, petak luar baru 0.5/2
@@ -119,6 +122,7 @@ describe('leftLotExpansionRules (Opsi C: Hybrid 2+2 Bertahap)', () => {
 
   it('Gubuk Olahan & Tambak: Ikan Asap & Selai Buah masuk Kotak Kirim dengan nilai jual 2x', () => {
     const st = makeStubState({ testMode: true });
+    ensureLeftLotExpansion(st).plots.extra_veggie.unlocked = true;
     assert.equal(unlockExpansionPlot(st, 'fruit_orchard').ok, true);
     assert.equal(unlockExpansionPlot(st, 'fish_smokehouse').ok, true);
 
@@ -154,7 +158,7 @@ describe('leftLotExpansionRules (Opsi C: Hybrid 2+2 Bertahap)', () => {
 
     const garden = ensureLeftLotGarden(st);
     for (const p of garden.plots) p.unlocked = true;
-    assert.equal(unlockExpansionPlot(st, 'extra_veggie').ok, true);
+    ensureLeftLotExpansion(st).plots.extra_veggie.unlocked = true;
     const exp = ensureLeftLotExpansion(st);
     assert.equal(getExpansionLandLevel(exp.plots.extra_veggie), 1);
 
@@ -200,7 +204,7 @@ describe('leftLotExpansionRules (Opsi C: Hybrid 2+2 Bertahap)', () => {
 
   it('Mode Tes: perluasan lahan ke belakang gratis & saldo tidak berkurang', () => {
     const st = makeStubState({ testMode: true, money: 0 });
-    assert.equal(unlockExpansionPlot(st, 'extra_veggie').ok, true);
+    ensureLeftLotExpansion(st).plots.extra_veggie.unlocked = true;
     const res = upgradeExpansionLand(st);
     assert.equal(res.ok, true);
     assert.equal(res.costPaid, 0);
@@ -218,21 +222,15 @@ describe('leftLotExpansionRules (Opsi C: Hybrid 2+2 Bertahap)', () => {
     bin.dispose();
   });
 
-  it('guard layout: 1 lahan TANAH DIJUAL lebar di dalam walkBounds & mancing tap-tap adil', () => {
-    // 2) 1 lahan ekspansi tunggal yang dilebarkan (kiri–kanan) berada dalam walkBounds & dekat tepi jalan (Z=13.0)
+  it('guard layout: 1 lahan terkunci memanjang di dalam walkBounds & mancing tap-tap adil', () => {
+    // Sisi depan tetap dekat jalan dan pagar belakang tidak melewati batas peta.
     assert.equal(EXPANSION_PLOT_PLACEMENTS.length, 1);
     const lot = EXPANSION_PLOT_PLACEMENTS[0];
     assert.equal(lot.id, 'extra_veggie');
     assert.equal(lot.x, 0);
-    assert.ok(lot.halfWidth >= 10, `Lahan tunggal harus dilebarkan, halfWidth=${lot.halfWidth}`);
-    assert.ok(
-      lot.x - lot.halfWidth >= -11.5 && lot.x + lot.halfWidth <= 11.5,
-      `Lahan X=${lot.x}±${lot.halfWidth} di luar area pandang`
-    );
-    assert.ok(lot.z >= 12.0 && lot.z <= 14.5, `Lahan Z=${lot.z} terlalu jauh dari jalan`);
-
-    // 2b) Tiap tingkat upgrade memanjangkan lahan ke belakang & menambah bedeng, tetap di dalam walkBounds (maxZ 19.2)
-    assert.equal(EXPANSION_LAND_LEVELS[0].depthMeters, lot.halfDepth * 2);
+    assert.ok(lot.halfDepth > lot.halfWidth);
+    assert.equal(lot.z - lot.halfDepth, 11.3);
+    assert.ok(lot.z + lot.halfDepth <= 19);
     for (let i = 1; i < EXPANSION_LAND_LEVELS.length; i++) {
       assert.ok(
         EXPANSION_LAND_LEVELS[i].depthMeters > EXPANSION_LAND_LEVELS[i - 1].depthMeters,
@@ -247,8 +245,7 @@ describe('leftLotExpansionRules (Opsi C: Hybrid 2+2 Bertahap)', () => {
       lot.z - lot.halfDepth + EXPANSION_LAND_LEVELS[EXPANSION_LAND_LEVELS.length - 1].depthMeters;
     assert.ok(maxBackZ <= 19.0, `Ujung belakang lahan Lv.max (${maxBackZ}) harus di dalam walkBounds`);
 
-    // 3) Penjualan lahan sudah dibuka lewat tab "Lahan Ekspansi" di halaman Kebun KosKita
-    assert.equal(EXPANSION_SALE_OPEN, true);
+    assert.equal(EXPANSION_SALE_OPEN, false);
 
     // 4) Mini-game mancing tap-tap (tanpa zona hijau): common >= fresh >= rare >= 10%
     assert.equal(computeReelTapGain(0.9), 16);

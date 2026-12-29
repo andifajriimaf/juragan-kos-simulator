@@ -1,3 +1,4 @@
+import { attachActorLod } from './characters/actorLod.ts';
 import * as THREE from 'three';
 import { createPetAnimation } from './petAnimation.ts';
 import { makeBadgeSprite } from './kosUtils.ts';
@@ -74,9 +75,11 @@ function mountPetGlb(
       const glbTail = model.getObjectByName('tail') ?? null;
 
       const animation = createPetAnimation(model, gltf.animations);
+      const lod = attachActorLod(root, model, url);
       const release = () => {
         root.removeEventListener('removed', release);
         animation?.dispose();
+        lod?.restore();
         disposePetSkin(model);
       };
       root.addEventListener('removed', release);

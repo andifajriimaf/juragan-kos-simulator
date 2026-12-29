@@ -1,3 +1,4 @@
+import { sfx } from '../audio/index.ts';
 import { AUDIO_PREF_KEY, sanitizeAudioSettings } from '../audio/core.ts';
 
 // Film memuat 7,5 detik animasi. Sisa trek membiarkan bunyi gong memudar di menu interaktif.
@@ -94,8 +95,8 @@ export function playOpeningFilm(overlay: HTMLElement, loadGame: () => void, fall
       overlay.style.display = 'none';
       overlay.classList.remove('show', 'intro-hide');
     }, FADE_MS);
-    // Jangan timpa musik gameplay jika pemain langsung memilih Mulai.
-    document.addEventListener('click', release, { capture: true, once: true, signal });
+    // Ekor gong tetap berjalan hingga ended, juga ketika menu segera diketuk.
+    if (!video.muted) sfx.startMenuMusic();
   }
   function fail(): void {
     if (signal.aborted) return;
@@ -114,6 +115,10 @@ export function playOpeningFilm(overlay: HTMLElement, loadGame: () => void, fall
       loadGame();
       if (overlay.dataset.gameReady === '1') dismiss();
     }
+    if (entered && !video.muted && Number.isFinite(video.duration)) {
+      const tail = Math.max(0, (video.duration - video.currentTime) / (video.duration - HANDOFF_SECONDS));
+      video.volume = volume * Math.min(1, tail);
+    }
     if (!video.paused) watch(STALL_LIMIT_MS);
   }
   async function resume(): Promise<void> {
@@ -131,6 +136,7 @@ export function playOpeningFilm(overlay: HTMLElement, loadGame: () => void, fall
   }
   overlay.addEventListener('click', () => {
     if (entered || !volume || !video.muted || !url) return;
+    sfx.unlockOpeningAudio();
     video.muted = false;
     sound.hidden = true;
     void resume();

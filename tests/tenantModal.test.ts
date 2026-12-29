@@ -143,3 +143,51 @@ test('membatalkan titipan lewat dialog langsung juga tidak mengirim WA', () => {
   assert.equal(st.money, 80_000);
   assert.equal(calls.includes('pushWaSimple'), false);
 });
+
+test('obrolan memakai hati penghuni kamar yang tepat dan kembali ke menu semula', async () => {
+  const { addNpcAffinity, getTenantAffinityKey } = await import('../src/story/friendship.ts');
+  const { st, pick, currentDialogue, dialogue } = open(s => {
+    s.day = 3;
+    const room = s.rooms[0];
+    room.tenant = tenant({ daysStayed: 2, satisfaction: 90 });
+    room.lampBroken = false;
+    addNpcAffinity(s, getTenantAffinityKey('Rina', room.id, 1), 75);
+  });
+  const before = structuredClone(st);
+  pick(/^Ngobrol sebentar/);
+  assert.match(currentDialogue().text, /pulang ke kos/);
+  currentDialogue().choices[0].onSelect();
+  currentDialogue().choices[0].onSelect();
+  assert.equal(currentDialogue(), dialogue);
+  assert.deepEqual(st, before);
+});
+
+test('tagihan tetap didahulukan dan biaya tukang sesuai keluhan setelah obrolan', () => {
+  const { st, dialogue, pick } = open(s => {
+    s.money = 150_000;
+    s.rooms[0].lampBroken = true;
+    s.rooms[0].tenant = tenant({
+      rentStatus: 'due', partialRentPaid: 50_000,
+      complaint: { id: 'lamp', kind: 'mati_lampu', resolved: false, message: 'MCB turun', rewardMoney: 0, repairCost: 90_000 },
+    });
+  });
+  assert.match(dialogue.text, /sisa sewa.*250.000/);
+  assert.match(dialogue.metaHtml ?? '', /MCB turun/);
+  pick(/^Panggil tukang/);
+  assert.equal(st.money, 60_000);
+  assert.equal(st.rooms[0].lampBroken, false);
+  assert.equal(st.rooms[0].tenant?.complaint?.resolved, true);
+});
+
+test('sapaan lampu padam dan tempo tetap sesuai keadaan penghuni', () => {
+  const lamp = open(s => {
+    s.rooms[0].tenant = tenant({ complaint: { id: 'lamp', kind: 'mati_lampu', resolved: false, message: 'MCB turun', rewardMoney: 0, repairCost: 90_000 } });
+  });
+  assert.match(lamp.dialogue.text, /senter HP/);
+  const { st, dialogue, pick } = open(s => {
+    s.rooms[0].tenant = tenant({ rentStatus: 'late', missedPayments: 2 });
+  });
+  assert.match(dialogue.text, /nunggak sewa 2 hari.*Belum gajian/);
+  pick(/^2\. Aku kasih tempo/);
+  assert.equal(st.rooms[0].tenant?.politePayDay, st.day + 3);
+});

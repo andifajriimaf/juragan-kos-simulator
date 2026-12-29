@@ -1129,10 +1129,11 @@ export class LeftLotZone {
     const p =
       EXPANSION_PLOT_PLACEMENTS.find((it) => it.id === plotId) ?? EXPANSION_PLOT_PLACEMENTS[0];
     if (!p) return null;
-    this.gardenAnimator.trigger(kind, p.x, p.z, -1, colorHex, playerRoot);
+    const targetZ = p.z - p.halfDepth + 1.1;
+    this.gardenAnimator.trigger(kind, p.x, targetZ, -1, colorHex, playerRoot);
     if (!playerRoot) return null;
     const dx = p.x - playerRoot.position.x;
-    const dz = p.z - playerRoot.position.z;
+    const dz = targetZ - playerRoot.position.z;
     return dx * dx + dz * dz > 0.001 ? Math.atan2(dx, dz) : null;
   }
 

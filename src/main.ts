@@ -1,7 +1,8 @@
 import { DeferredFrameWork } from './game/core/deferredFrameWork';
 import { FirstKosLoad } from './ui/firstKosLoad';
 import { yieldWorldFrame } from './world/worldBuildStages';
-import { runGameBoot, showGameBootFailure } from './ui/bootFailure.ts';
+import { syncStageViewport } from './ui/stageViewport';
+import { APP_VERSION, titleFade, lockTitleLandscape, type FirstChoice } from './ui/titleBoot';
 import { recordRunActivity, recordRunTransaction } from './game/core/lifetimeStats.ts';
 import { rewardForLevel } from './game/core/questAgenda.ts';
 import './ui/phone/hub.css';
@@ -20,7 +21,7 @@ import {
   type NotificationLevel,
 } from './ui/notifications/notificationCenter';
 import { isNotificationEnabled, type NotificationCategory } from './ui/settings/notificationPrefs';
-import { ZoneFadeOverlay } from './ui/zoneFade';
+
 import { StabilityMonitor, type StabilityIssue } from './game/core/stabilityMonitor';
 import { RuntimeRecoveryScreen } from './ui/runtimeRecoveryScreen';
 import { bindTransactionTapGuard } from './ui/transactionTapGuard';
@@ -36,7 +37,6 @@ import {
 
 import * as THREE from 'three';
 import './style.css';
-import './ui/settings/accessibility.css';
 import { bindAccessibility } from './ui/settings/accessibility';
 import { setMaxProceduralTextureSize, setTextureMaxAnisotropy, setTextureQualityScale } from './world/stylized';
 import { createAndroidFxaa } from './world/androidFxaa';
@@ -116,7 +116,7 @@ import {
   WeeklyChallengeState,
   YardDecorId,
 } from './types';
-import { createDefaultLaundryState, createDefaultRiskState, createInitialState, createRoom, loadStateDetailed, type SaveLoadSource } from './game/save/saveState';
+import { createDefaultLaundryState, createDefaultRiskState, createInitialState, createRoom, type SaveLoadResult, type SaveLoadSource } from './game/save/saveState';
 import {
   canUseKosTheme,
   groundFloorFullyOccupied,
@@ -138,8 +138,6 @@ import {
 } from './game/save/dayAdvanceTransaction';
 import {
   getDefaultSaveStorage,
-  hydrateDefaultSaveStorage,
-  isCapacitorNativePlatform,
   setSaveWriteErrorHandler,
 } from './game/save/saveStorage';
 import {
@@ -147,7 +145,7 @@ import {
   type CapacitorLifecycleHandle,
 } from './native/capacitorLifecycle';
 import { clearCheckpoint, readCheckpoint, writeCheckpoint } from './game/save/checkpoint';
-import { listSaveSlots } from './game/save/saveSlots';
+
 import {
   acceptWaBuDewiRequest,
   cancelAcceptedBuDewiOrder,
@@ -245,7 +243,7 @@ import { createPhoneCallbacks, type PhoneCallbacksHost } from './ui/phone/phoneC
 import { bindMainHudButtons, bindPauseMenuButtons, type HudBindingsHost } from './ui/hudButtonBindings';
 import { bindCameraPresetButtons, bindHudTopButtons, syncCameraPresetUi, type HudTopBindingsHost } from './ui/hudTopBindings';
 import { bindKeyboardShortcuts, bindTouchButtons, bindWorldClick, type WorldInputBindingsHost } from './ui/worldInputBindings';
-import { bindTitleScreenButtons, type TitleScreenBindingsHost } from './ui/titleScreenBindings';
+import { confirmNewGame, bindTitleScreenButtons, type TitleScreenBindingsHost } from './ui/titleScreenBindings';
 import { QuaterniusCharOptions } from './world/QuaterniusCharacterLoader';
 import { playCinematic } from './ui/dialogue/cinematic';
 import {
@@ -335,7 +333,7 @@ import { applyHudSizeToBody, getHudSizeId } from './ui/settings/hudSize';
 import { applyControlButtonSizeToBody, getControlButtonSizeId } from './ui/settings/controlButtonSize';
 import { isReducedMotionActive } from './ui/settings/motionPref';
 import { clearErrorLog, formatErrorReport, loadErrorLog, recordRuntimeError } from './game/core/errorLog';
-import { installSeededRandomFromQuery } from './game/core/rng';
+
 import { isInteractionSkipped, type InteractionProbe } from './game/core/interactionRules';
 import { interactionUnavailableReason } from './game/core/interactionUnavailable';
 import { pickTouchInteractable, type TouchPickHost } from './ui/interactions/touchPick';
@@ -497,7 +495,7 @@ import {
 const GFX_PRESET_KEY = 'juragan_kos_gfx_preset_v1';
 /** Preferensi efek cuaca visual (OPT-40). */
 const WEATHER_FX_KEY = 'juragan_kos_weather_fx_v1';
-const APP_VERSION = '0.2.0';
+
 /** Batas frame layar judul (~12 FPS) & dialog (30 FPS) khusus mobile — kelipatan vsync via `framePacing`. */
 const TITLE_SCREEN_FRAME_MS = 75;
 const DIALOGUE_FRAME_MS = 33;
@@ -555,7 +553,7 @@ class JuraganKosGame {
   /** Penanda asal masuk Pasar dari gapura barat Lahan Kiri, agar gapura gang kembali ke gapura yang sama. */
   private marketEnteredFromWestGate = false;
   private sideZoneIdleCheckTimer = 0;
-  private readonly zoneFade = new ZoneFadeOverlay();
+  private readonly zoneFade = titleFade;
   private modalOpen = false;
   private modalBackToPause = false;
   private lastFocusedBeforeModal: HTMLElement | null = null;
@@ -738,7 +736,7 @@ class JuraganKosGame {
   private lastSavedClockText = '';
   private lastSavedAtMs = 0;
 
-  constructor() {
+  constructor(loaded: SaveLoadResult, creator?: CharacterCreatorUI) {
     this.isMobileDevice =
       window.matchMedia?.('(pointer: coarse)').matches ||
       /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
@@ -762,13 +760,9 @@ class JuraganKosGame {
     if (this.batterySaver) this.graphicsPreset = 'hemat';
     this.graphicsLite = this.graphicsPreset === 'hemat';
 
-    // Environment badge: label the build by git branch (dev/test/main) + version/sha.
     const envBadge = document.getElementById('env-badge');
     if (envBadge) {
       const branch = __GIT_BRANCH__;
-      const envName = branch === 'dev' ? 'DEV' : branch === 'test' ? 'TEST' : 'MAIN';
-      envBadge.className = `env-badge env-${envName.toLowerCase()}`;
-      envBadge.textContent = [envName, __GIT_VERSION__].filter(Boolean).join(' · ');
       if (branch === 'dev') {
         // Build dev: F3 (desktop) atau ketuk badge 3× (HP) membuka overlay performa.
         window.addEventListener('keydown', (ev) => {
@@ -806,7 +800,6 @@ class JuraganKosGame {
         'danger'
       );
     });
-    const loaded = loadStateDetailed();
     const saved = loaded.state;
     this.hasExistingSave = saved !== null;
     // FINAL-01: bila aplikasi sempat mati di tengah ganti hari, save berisi snapshot valid
@@ -817,29 +810,12 @@ class JuraganKosGame {
       if (!saved.player) saved.player = { ...DEFAULT_APPEARANCE };
       this.state = saved;
       this.ensureRoomsAligned();
-      document.getElementById('btn-reset-save')?.classList.remove('hidden');
-      document.getElementById('btn-load-slot-title')?.classList.remove('hidden');
-      const playBtn = document.getElementById('btn-play')!;
-      playBtn.classList.add('is-continue');
-      const playLbl = document.getElementById('title-play-lbl');
-      if (playLbl) playLbl.textContent = '▶ Lanjutkan Main';
-      const playSub = document.getElementById('title-play-sub');
-      if (playSub) {
-        playSub.textContent = `${saved.kosName || 'Kos Berkah'} · Hari ${saved.day} · ★${(saved.rating ?? 2).toFixed(1)} · ${formatRupiah(saved.money ?? 0)}`;
-      }
     } else {
       this.state = createInitialState(loadDifficultyPreference(localStorage));
-      if (loaded.source === 'corrupt') {
-        // Save ada tetapi semua salinannya tak terbaca: jangan diam-diam mulai dari nol.
-        document.getElementById('btn-reset-save')?.classList.remove('hidden');
-      }
-      if (listSaveSlots(getDefaultSaveStorage()).some(Boolean)) {
-        document.getElementById('btn-load-slot-title')?.classList.remove('hidden');
-      }
     }
     this.showSaveRecoveryNotice(loaded.source);
 
-    this.creator = new CharacterCreatorUI();
+    this.creator = creator ?? new CharacterCreatorUI();
     this.dialogue = new NpcDialogueUI();
     this.phone = new JuraganPhoneUI(this.createPhoneCallbacks());
     this.bindTitleScreenButtons();
@@ -848,20 +824,12 @@ class JuraganKosGame {
     this.registerModalFocusTrap();
     const versionEl = document.getElementById('app-version');
     if (versionEl) versionEl.textContent = `v${APP_VERSION}`;
-    const titleVersionEl = document.getElementById('title-version');
-    if (titleVersionEl) titleVersionEl.textContent = `Versi ${APP_VERSION}`;
     if (new URLSearchParams(window.location.search).get('selftest') === '1') {
       window.setTimeout(() => {
         const results = runSelfTests();
         const rows = showSelfTestResults(results, (msg, variant) => this.toast(msg, variant));
         this.openModal('Self-test Logika', rows);
       }, 1200);
-    }
-    this.elStartOverlay.dataset.ready = '1';
-    const splash = document.getElementById('intro-overlay');
-    if (splash) {
-      splash.dataset.gameReady = '1';
-      splash.dispatchEvent(new Event('game-ready'));
     }
   }
 
@@ -1199,27 +1167,9 @@ class JuraganKosGame {
     let lastViewportH = 0;
     let lastAppliedDpr = 0;
     const syncViewportSize = () => {
-      const vv = window.visualViewport;
-      const vw = Math.max(1, Math.round(vv?.width ?? window.innerWidth));
-      const vh = Math.max(1, Math.round(vv?.height ?? window.innerHeight));
-      const isPhonePortrait = this.isMobileDevice && vh > vw && Math.min(vw, vh) <= 560;
-      document.body.classList.toggle('auto-landscape-rotated', isPhonePortrait);
-      const container = document.getElementById('game-container') || document.body;
-      const w = isPhonePortrait ? vh : Math.max(1, container.clientWidth || vw);
-      const h = isPhonePortrait ? vw : Math.max(1, container.clientHeight || vh);
+      const { w, h } = syncStageViewport(this.isMobileDevice);
       this.stageWidth = w;
       this.stageHeight = h;
-      if (isPhonePortrait) {
-        document.body.style.width = `${w}px`;
-        document.body.style.height = `${h}px`;
-        document.body.style.top = `${Math.round(vv?.offsetTop ?? 0)}px`;
-        document.body.style.left = `${Math.round((vv?.offsetLeft ?? 0) + vw)}px`;
-      } else {
-        document.body.style.width = '';
-        document.body.style.height = '';
-        document.body.style.top = '';
-        document.body.style.left = '';
-      }
       if (!this.camera || !this.renderer) return;
       const nextDpr = (this.basePixelRatio = this.calcPixelRatio());
       if (w !== lastViewportW || h !== lastViewportH || Math.abs(nextDpr - lastAppliedDpr) > 0.001) {
@@ -2422,18 +2372,7 @@ class JuraganKosGame {
   }
 
   private lockLandscapeNow(): void {
-      if (!this.isMobileDevice) return;
-      const docEl = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> };
-      const reqFs = docEl.requestFullscreen?.bind(docEl) ?? docEl.webkitRequestFullscreen?.bind(docEl);
-      const tryOrient = () => {
-        const orient = screen.orientation as unknown as { lock?: (m: string) => Promise<void> };
-        orient?.lock?.('landscape').catch(() => {});
-      };
-      if (reqFs && !document.fullscreenElement) {
-        Promise.resolve(reqFs()).then(tryOrient).catch(tryOrient);
-      } else {
-        tryOrient();
-      }
+    if (this.isMobileDevice) lockTitleLandscape();
   }
 
   private enterGame(): void {
@@ -2633,6 +2572,12 @@ class JuraganKosGame {
   }
 
   /** Wiring tombol layar judul ada di `./ui/titleScreenBindings.ts`. */
+  async playFromTitle(choice: FirstChoice): Promise<void> {
+    const host = this.titleScreenBindingsHost();
+    if (choice) await confirmNewGame(host, choice.appearance, choice.kosName);
+    else if (await host.prepareWorld()) host.enterGame();
+  }
+
   private bindTitleScreenButtons(): void {
     bindTitleScreenButtons(this.titleScreenBindingsHost());
   }
@@ -6264,8 +6209,8 @@ class JuraganKosGame {
     this.elPauseOverlay.classList.add('hidden');
     this.controls.clearWalkTarget();
     this.controls.setEnabled(false);
-    sfx.setGamePaused(true);
-    sfx.setDucking(true);
+    sfx.setGamePaused(false);
+    sfx.setDucking(false);
     this.hasExistingSave = true;
     syncReturnToTitleDom(this.state, this.elStartOverlay);
     // Kembalikan refleksi sunset layar judul (cache hit di ProceduralEnvMap) untuk mode Lite juga.
@@ -8423,20 +8368,6 @@ class JuraganKosGame {
   }
 }
 
-export function startGame(): void {
-  requestAnimationFrame(() => requestAnimationFrame(launchGame));
-}
-
-function launchGame(): void {
-  // `?seed=123` membuat urutan acak bisa diulang untuk reproduksi bug; tanpa seed tidak berubah apa pun.
-  installSeededRandomFromQuery(window.location.search);
-  if (isCapacitorNativePlatform()) {
-    void hydrateDefaultSaveStorage()
-      .catch(() => {})
-      .finally(() => {
-        runGameBoot(() => { new JuraganKosGame(); }, showGameBootFailure);
-      });
-  } else {
-    runGameBoot(() => { new JuraganKosGame(); }, showGameBootFailure);
-  }
+export function startGame(loaded: SaveLoadResult, creator?: CharacterCreatorUI) {
+  return new JuraganKosGame(loaded, creator);
 }

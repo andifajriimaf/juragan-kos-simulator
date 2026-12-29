@@ -293,7 +293,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, tab: Garden
   const readyCount = plotTabs.filter((t) => t.isReady).length;
   const expansionPlot = ensureLeftLotExpansion(st).plots[MAIN_EXPANSION_PLOT_ID];
   const expansionTabIcon = !expansionPlot.unlocked
-    ? '🪧'
+    ? '🔒'
     : expansionPlot.readyBatches > 0
       ? '🌾'
       : '🌿';
@@ -305,10 +305,10 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, tab: Garden
         ${plotTabs.filter(t=>t.index<field.count).map(t=>`<option value="${t.index}" ${t.index===plotIndex?'selected':''}>${t.icon} Petak #${t.num}</option>`).join('')}
       </select>
       ${field.level<5?`<button class="garden-plot-tab" data-garden-tab="${field.count}">Perluas</button>`:''}
-      <button class="garden-plot-tab garden-plot-tab-expansion" data-garden-tab="${GARDEN_EXPANSION_TAB}">${expansionTabIcon} Lahan seberang</button>
+      <button class="garden-plot-tab garden-plot-tab-expansion" data-garden-tab="${GARDEN_EXPANSION_TAB}">${expansionTabIcon} Lahan</button>
     </div>
     <div style="font-size:12px;color:#496342;font-weight:700;">${field.name} · ${field.count}/${GARDEN_FIELD_MAX} petak</div>` : `
-    <div class="garden-plot-tabs" role="tablist" aria-label="Pilih bedeng kebun & lahan ekspansi">
+    <div class="garden-plot-tabs" role="tablist" aria-label="Pilih bedeng kebun & lahan">
       ${plotTabs
         .map(
           (t) => `<button type="button" class="garden-plot-tab${!isExpansionTab && t.index === plotIndex ? ' active' : ''}" data-garden-tab="${t.index}" aria-selected="${!isExpansionTab && t.index === plotIndex ? 'true' : 'false'}">${t.icon} #${t.num}</button>`
@@ -342,7 +342,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, tab: Garden
         </div>`;
 
   host.openModal(
-    isExpansionTab ? 'Kebun KosKita · Lahan Ekspansi' : `Kebun KosKita · ${field?'Petak':'Bedeng'} #${plotNum}`,
+    isExpansionTab ? 'Lahan' : `Kebun KosKita · ${field?'Petak':'Bedeng'} #${plotNum}`,
     `
       <div style="display:flex;flex-direction:column;gap:8px;">
         ${tabsHtml}

@@ -9,8 +9,9 @@ test('8.01: empat aplikasi harian paling relevan tampil pertama tanpa menghilang
   const html = renderHomeTab(createInitialState(), { phoneTheme: 'daylight', showPhoneGuide: false });
   const ids = [...html.matchAll(/class="phone-app-icon[^"]*" data-app="([^"]+)"/g)].map(m => m[1]);
   assert.deepEqual(ids.slice(0, 4), ['wa', 'billing', 'rooms', 'tugas']);
-  assert.equal(ids.length, 16);
-  assert.equal(new Set(ids).size, 16);
+  const expected = ['wa', 'billing', 'rooms', 'tugas', 'bank', 'laporan', 'calendar', 'peta',
+    'shop', 'renovasi', 'staf', 'usaha', 'rival', 'cuaca', 'panduan'];
+  assert.deepEqual(ids.sort(), expected.sort());
 });
 
 test('8.04: agenda menampilkan progres cerita dan kelompok yang bisa dilipat tanpa kehilangan isi', () => {

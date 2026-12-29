@@ -1,5 +1,6 @@
-import lakeArt from '../assets/map-loading/lake.webp';
-import marketArt from '../assets/map-loading/market.webp';
+// Resolve artwork in this module before creating MAP_INFO, even in a cyclic chunk graph.
+const lakeArt = new URL('../assets/map-loading/lake.webp', import.meta.url).href;
+const marketArt = new URL('../assets/map-loading/market.webp', import.meta.url).href;
 
 export type LoadingMap = 'kos' | 'left_lot' | 'market';
 
