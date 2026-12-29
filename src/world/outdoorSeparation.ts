@@ -120,34 +120,26 @@ export function updateOutdoorSeparationState(host: OutdoorSeparationHost): void 
       const b = host.outdoorRigPool[j];
       if (!a.movable && !b.movable) continue;
       if (Math.abs(a.pos.y - b.pos.y) > 0.6) continue;
-      let dx = b.pos.x - a.pos.x;
-      let dz = b.pos.z - a.pos.z;
-      let dist = Math.hypot(dx, dz);
+      const dx = b.pos.x - a.pos.x;
+      const dz = b.pos.z - a.pos.z;
+      const dist = Math.hypot(dx, dz);
       if (dist < minSep) {
-        if (dist < 0.001) {
-          dx = 0.7;
-          dz = 0.7;
-          dist = 1;
-        }
-        const push = (minSep - dist) * 0.54;
-        const ux = dx / dist;
-        const uz = dz / dist;
+        // Jika berimpit, gunakan arah tetap tanpa mengganti jarak penetrasi.
+        const push = (minSep - dist) * (a.movable && b.movable ? 0.5 : 1);
+        const ux = dist > 0 ? dx / dist : 1;
+        const uz = dist > 0 ? dz / dist : 0;
         // Tambah geseran lateral ke kanan agar 2 NPC yang papasan adu kepala selalu saling minggir, tidak deadlock.
         const lx = -uz * push * 0.42;
         const lz = ux * push * 0.42;
         const nx = ux * push;
         const nz = uz * push;
-        if (a.movable && b.movable) {
-          a.pos.x -= nx - lx;
-          a.pos.z -= nz - lz;
+        if (a.movable) {
+          a.pos.x -= nx + lx;
+          a.pos.z -= nz + lz;
+        }
+        if (b.movable) {
           b.pos.x += nx + lx;
           b.pos.z += nz + lz;
-        } else if (a.movable) {
-          a.pos.x -= nx * 1.45 - lx * 1.35;
-          a.pos.z -= nz * 1.45 - lz * 1.35;
-        } else if (b.movable) {
-          b.pos.x += nx * 1.45 + lx * 1.35;
-          b.pos.z += nz * 1.45 + lz * 1.35;
         }
       }
     }

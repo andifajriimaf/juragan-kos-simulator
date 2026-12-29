@@ -59,7 +59,7 @@ import {
   ZonePortalWalkthroughTracker,
   type PortalFloorMarker,
 } from './world/zonePortalWalkthrough';
-import { performGardenFieldAction } from './ui/interactions/gardenFieldAction';
+import { performGardenFieldAction, performPumpAction } from './ui/interactions/gardenFieldAction';
 import { advanceLeftLotGardenDay, enableGardenField, syncRainAutoWater } from './game/sideZone/gardenRules';
 import { isPlayerOnFishingPier } from './game/sideZone/gardenAnimState';
 import {
@@ -231,6 +231,7 @@ import { AABB, FLOOR2_Y, isFemaleTenantName, KosWorld, pickDynamicTenantGlb, pic
 import { CONSTRUCTION_DURATION_SEC, type ConstructionKind } from './world/constructionAnimation';
 import { pickAvailableSideSeat } from './world/tenantRoam';
 import { makeSpeakerIconDataUrl, resolveNonHumanSpeakerIcon, resolveStreetNpcPortraitProfile } from './world/streetWalkers';
+import { alignStreetEntryCamera } from './controls/camera';
 import { PlayerControls } from './controls/PlayerControls';
 import { CharacterCreatorUI, DEFAULT_APPEARANCE } from './ui/CharacterCreator';
 import { runUnlockAllForTesting, runCustomTestScenario, type TestModeUnlockHost } from './game/testModeUnlock';
@@ -3542,10 +3543,9 @@ class JuraganKosGame {
       playerXZ: () => ({ x: this.controls.playerPos.x, y: this.controls.playerPos.y, z: this.controls.playerPos.z }),
       isSitting: () => this.controls.isSitting,
       standUp: () => this.controls.standUp(),
-      sitAt: (x, y, z, rot) => this.controls.sitAt(x, y, z, rot),
       sitDownAt: (x, y, z, rot) => this.controls.sitDownAt(x, y, z, rot),
       teleportTo: (x, y, z, rot) => this.controls.teleportTo(x, y, z, rot),
-      setPlayerSitting: (sitting) => this.world.setPlayerSitting(sitting),
+      setPlayerSitting: (sitting, seat) => this.world.setPlayerSitting(sitting, seat),
       getOccupiedBenchSeats: () => this.world.getOccupiedBenchSeats(),
       findSeatedTenantNear: (x, z) => this.world.findSeatedTenantNear(x, z),
       setElevatorTargetFloor: (floor) => this.world.setElevatorTargetFloor(floor),
@@ -3664,6 +3664,7 @@ class JuraganKosGame {
         enterOwnerRoom: () => this.enterOwnerRoom(),
         exitOwnerRoom: () => this.exitOwnerRoom(),
         transitionToZone: (zone) => this.transitionToZone(zone),
+        refillGardenCan: () => performPumpAction(this.leftLotGardenHost()),
         openLeftLotGarden: (plotIndex) => {
           this.rememberIntroVisit('kebun');
           performGardenFieldAction(this.leftLotGardenHost(), plotIndex);
@@ -4539,7 +4540,7 @@ class JuraganKosGame {
         if (woke) return;
         woke = true;
         this.isSleepingWalk = false;
-        // Layar sudah gelap: lepas pose berbaring & selimut, lalu bangun tetap di dalam kamar.
+        // Layar sudah gelap: lepas pose berbaring, lalu bangun tetap di dalam kamar.
         this._sleepCutscene?.stop();
         this.wakeInOwnerRoomImmediate();
         this.advanceToNextDay();
@@ -6838,7 +6839,7 @@ class JuraganKosGame {
     } else {
       isSprintingNow = this.updatePlayerAudioAndEnergy(dt, prevPx, prevPz);
     }
-    // Animasi tidur di kasur Rumah Juragan: pose naik ke kasur, selimut, & "Zzz".
+    // Animasi tidur di kasur Rumah Juragan: pose naik ke kasur dan "Zzz".
     if (!photoModeNow) this._sleepCutscene?.update(dt);
     const onTitleScreen = !this.started && !this.elStartOverlay.classList.contains('hidden');
     const savedTime = this.state.timeOfDay;
@@ -7975,7 +7976,9 @@ class JuraganKosGame {
     } else if (target === 'market' && !this.marketZone) {
       const { MarketZone } = await import('./world/sideZone/marketScene');
       if (this.disposed || this.marketZone) return;
-      this.marketZone = new MarketZone();
+      const zone = await MarketZone.build(this.state.day, () => this.disposed || !!this.marketZone);
+      if (!zone) return;
+      this.marketZone = zone;
       this.marketPortalMarker = createPortalFloorMarker(-20.85, 0.06, 6.1, -Math.PI / 2, 0x38bdf8);
       this.marketZone.scene.add(this.marketPortalMarker.group);
       applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment, this.isMobileDevice);
@@ -7998,6 +8001,7 @@ class JuraganKosGame {
     this.controls.walkTarget = null;
     this.world.scene.add(this.world.playerRoot);
     if (prevZone === 'market') {
+      alignStreetEntryCamera(this.controls, 'kos');
       this.controls.playerPos.set(33.5, 0, 6.25);
       this.controls.charFacingYaw = -Math.PI / 2;
     } else {
@@ -8299,6 +8303,8 @@ class JuraganKosGame {
           this.controls.playerPos.set(-10.4, 0, -3.2);
           this.controls.charFacingYaw = 0;
           this.marketEnteredFromWestGate = true;
+        } else {
+          alignStreetEntryCamera(this.controls, 'market');
         }
         this.toast('🏪 Pasar Kampung RT 04 — 7 ruko belanja tanpa ongkir (cek jam buka tiap ruko ya)!', 'ok');
         this.rememberIntroVisit('pasar');
@@ -8309,6 +8315,7 @@ class JuraganKosGame {
         this.controls.customWalkBounds = null;
         this.controls.customGroundY = null;
         if (prevZone === 'market') {
+          alignStreetEntryCamera(this.controls, 'kos');
           this.controls.playerPos.set(33.5, 0, 6.25);
           this.controls.charFacingYaw = -Math.PI / 2;
           this.toast('🏠 Kembali ke KosKita (Ujung Jalan Kanan)', 'ok');

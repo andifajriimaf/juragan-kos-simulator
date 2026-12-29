@@ -136,7 +136,8 @@ export function updateStreetWalkersSystem(
     if (
       w.pecelPhase === 'walk' &&
       warungOpenNow &&
-      w.laneZ > ROAD_CENTER_Z &&
+      // Hanya lajur sisi warung yang boleh mampir agar tidak memotong arus lawan.
+      w.laneZ > ROAD_CENTER_Z && w.dir === 1 &&
       w.pecelCooldown <= 0 &&
       warungOccupants === 0 &&
       Math.abs(w.rig.group.position.x - 4.7) < 1.15

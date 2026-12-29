@@ -1,3 +1,4 @@
+import { warmActorLod } from '../characters/actorLod.ts';
 // Warga & pedagang di Pasar Kampung RT 04: satu penjual berdiri di depan tiap kios/ruko
 // (pembelian lewat obrolan dengan penjualnya), sisanya warga yang berjalan satu arah
 // di trotoar utara & selatan pasar lalu masuk lagi dari ujung seberang saat sampai ujung
@@ -5,6 +6,7 @@
 // Karakter memakai loader yang sama dengan pejalan kaki depan kos, dan pembaruan
 // animasi memakai satu `update(dt)` tanpa alokasi per frame.
 
+import { activeActorCount, computeStreetCrowdLevels } from '../streetCrowdSchedule.ts';
 import { marketPoseStep, type MarketPosition } from './marketAnimation';
 import { MarketUmbrellas } from './marketUmbrellas.ts';
 import { MarketNpcShadow } from './marketNpcShadow';
@@ -51,12 +53,15 @@ interface MarketVillagerSpec {
   maxX: number;
   /** Toko Pasar RT 04 yang dijaga penjual ini (khusus pedagang yang berdiri). */
   marketShop?: MarketShopId;
+  /** Urutan masuk saat ramai, bergantian antar trotoar meski model dimuat asinkron. */
+  walkRank?: number;
 }
 
 export interface MarketVillagers {
   /** Menunggu karakter GLB selesai dimuat; aman dipanggil sekali saja. */
   load(immediate?: boolean): void;
   warmRainMaterial(): void;
+  warmIndices(): Promise<unknown>;
   prepareRain(camera: THREE.Camera): void;
   prepareShadows(camera: THREE.Camera, refresh: boolean): boolean;
   restoreShadows(): void;
@@ -77,7 +82,7 @@ const UMBRELLA_COLORS = [0xef4444, 0x3b82f6, 0xf59e0b, 0x10b981] as const;
  * Satu penjual per toko: Bibit & Tani, Pancing & Tas, Furnitur & Mebel, Elektronik,
  * Sanitasi, Cat/Dekor/Material, & Pet Shop.
  * Posisi mengikuti tata letak pasar (pedagang berdiri di depan ruko pada trotoar masing-masing,
- * pejalan di trotoar utara z≈6.9 & selatan z≈15.2).
+ * pejalan memakai dua lajur terpisah di tiap trotoar).
  */
 const MARKET_VILLAGER_SPECS: readonly MarketVillagerSpec[] = [
   {
@@ -225,7 +230,8 @@ const MARKET_VILLAGER_SPECS: readonly MarketVillagerSpec[] = [
     skin: 0xe8bd93,
     hair: 0x1f2937,
     x: -14,
-    z: 6.9,
+    walkRank: 1,
+    z: 5.85,
     yaw: Math.PI / 2,
     speed: 1.25,
     minX: -20.5,
@@ -243,6 +249,7 @@ const MARKET_VILLAGER_SPECS: readonly MarketVillagerSpec[] = [
     skin: 0xd6a271,
     hair: 0x111827,
     x: 6,
+    walkRank: 3,
     z: 6.9,
     yaw: -Math.PI / 2,
     speed: 1.15,
@@ -261,7 +268,8 @@ const MARKET_VILLAGER_SPECS: readonly MarketVillagerSpec[] = [
     skin: 0xc98f5f,
     hair: 0x292524,
     x: -8,
-    z: 15.25,
+    walkRank: 4,
+    z: 15.6,
     yaw: Math.PI / 2,
     speed: 1.1,
     minX: -18,
@@ -279,7 +287,8 @@ const MARKET_VILLAGER_SPECS: readonly MarketVillagerSpec[] = [
     skin: 0xe2b98d,
     hair: 0x0b0b0b,
     x: 12,
-    z: 15.25,
+    walkRank: 2,
+    z: 16.65,
     yaw: -Math.PI / 2,
     speed: 1.3,
     minX: -18,
@@ -307,10 +316,14 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
   let frame = 0;
   let raining = false;
   let disposed = false;
+  const indices: Promise<void>[] = [];
   let loadTimer = 0;
   let started = false;
   let lastOpenMinute = -1;
   let currentTimeOfDay = 9;
+  const walkerCount = MARKET_VILLAGER_SPECS.filter(spec => spec.walkRank !== undefined).length;
+  const walkerLimit = () => activeActorCount(walkerCount, computeStreetCrowdLevels(currentTimeOfDay, raining).pedestrianDensity);
+  let activeWalkers = walkerLimit();
 
   const attachCollider = (collider: AABB): void => {
     if (host.colliders.indexOf(collider) < 0) host.colliders.push(collider);
@@ -322,12 +335,23 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
     v.present = present;
     v.rig.group.visible = present;
     if (present) {
-      v.rig.group.position.set(v.spec.x, getMarketGroundY(v.spec.x, v.spec.z), v.spec.z);
+      const x = v.spec.speed === 0 ? v.spec.x : v.dir === 1 ? v.spec.minX : v.spec.maxX;
+      v.rig.group.position.set(x, getMarketGroundY(x, v.spec.z), v.spec.z);
+      v.collider.minX = x - VILLAGER_COLLIDER_HALF;
+      v.collider.maxX = x + VILLAGER_COLLIDER_HALF;
       v.rig.group.rotation.y = v.spec.yaw;
       attachCollider(v.collider);
     } else {
       const idx = host.colliders.indexOf(v.collider);
       if (idx >= 0) host.colliders.splice(idx, 1);
+    }
+  };
+
+  const syncWalkers = () => {
+    activeWalkers = walkerLimit();
+    for (const v of villagers) {
+      // Saat sepi, biarkan mereka menyelesaikan lintasan sebelum pulang.
+      if (v.spec.walkRank !== undefined && v.spec.walkRank <= activeWalkers) setVillagerPresent(v, true);
     }
   };
 
@@ -337,9 +361,15 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
       else rig.dispose?.();
       return;
     }
+    // Allocate the animation texture under the loader instead of at first visibility.
+    rig.group.traverse(node => {
+      if (node instanceof THREE.SkinnedMesh && !node.skeleton.boneTexture) node.skeleton.computeBoneTexture();
+    });
+    const pending = warmActorLod(rig.group);
+    if (pending) indices.push(pending);
     // Penjual hanya datang saat jam buka tokonya; di luar jam buka dia sudah pulang.
     const sellerShop = spec.marketShop;
-    const present = !sellerShop || isMarketShopOpen(sellerShop, currentTimeOfDay);
+    const present = sellerShop ? isMarketShopOpen(sellerShop, currentTimeOfDay) : (spec.walkRank ?? 1) <= activeWalkers;
     rig.group.position.set(spec.x, getMarketGroundY(spec.x, spec.z), spec.z);
     rig.group.rotation.y = spec.yaw;
     rig.group.visible = present;
@@ -409,6 +439,7 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
   };
 
   return {
+    warmIndices: () => Promise.all(indices),
     warmRainMaterial() {
       // Three compiles hidden meshes too. One rig covers the shared hardware
       // and canopy shader variants without creating eleven umbrellas at boot.
@@ -495,6 +526,10 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
         g.position.x += step;
         // Sampai di ujung trotoar: warga hilang & masuk lagi dari ujung seberang,
         // bukan berbalik arah (sama seperti pejalan kaki depan kos).
+        if (wraps && v.spec.walkRank !== undefined && v.spec.walkRank > activeWalkers) {
+          setVillagerPresent(v, false);
+          continue;
+        }
         if (wraps) g.position.x = v.dir === 1 ? v.spec.minX : v.spec.maxX;
         v.collider.minX = g.position.x - VILLAGER_COLLIDER_HALF;
         v.collider.maxX = g.position.x + VILLAGER_COLLIDER_HALF;
@@ -507,6 +542,7 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
       if (minute === lastOpenMinute) return;
       lastOpenMinute = minute;
       currentTimeOfDay = normalized;
+      syncWalkers();
       for (let i = 0; i < villagers.length; i++) {
         const v = villagers[i];
         const shop = v.spec.marketShop;
@@ -517,6 +553,7 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
     setRaining(isRaining: boolean) {
       if (raining === isRaining) return;
       raining = isRaining;
+      syncWalkers();
       shadows.invalidateRain();
       for (let i = 0; i < villagers.length; i++) {
         villagers[i].rig.setUmbrella(raining, villagers[i].umbrellaColor);

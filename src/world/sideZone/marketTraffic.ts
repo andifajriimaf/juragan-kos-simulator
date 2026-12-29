@@ -5,7 +5,9 @@
 // panjang jalan pasar (`MARKET_TRAFFIC_PROFILE`).
 
 import * as THREE from 'three';
-import { trimScenery } from './marketScenery.ts';
+import { trimMarketMesh } from './marketScenery.ts';
+import { marketAxles } from './marketAxles.ts';
+import { loadMarketModel } from './marketModels';
 import type { AABB } from '../KosWorld.ts';
 import { buildRealisticCar, type VehicleFactoryHost } from '../vehicleFactory.ts';
 import { mountCozyVehicle } from '../cozyVehicles.ts';
@@ -47,6 +49,8 @@ const MARKET_VEHICLE_SPECS: readonly MarketVehicleSpec[] = [
 interface MarketTrafficVehicle extends TrafficVehicleEntity {
   /** Collider solid kendaraan, diperbarui tiap frame tanpa alokasi baru. */
   readonly collider: AABB;
+  pendingTravel: number;
+  axles: THREE.Object3D[];
 }
 
 export interface MarketTrafficHost {
@@ -56,6 +60,10 @@ export interface MarketTrafficHost {
 }
 
 export class MarketTraffic {
+  private readonly frustum = new THREE.Frustum();
+  private readonly projection = new THREE.Matrix4();
+  private readonly carBounds = new THREE.Sphere(new THREE.Vector3(), 3.5);
+  private readonly parked: THREE.Object3D[] = [];
   private readonly vehicles: MarketTrafficVehicle[] = [];
   private readonly ctx: TrafficUpdateContext;
   private readonly host: MarketTrafficHost;
@@ -76,7 +84,7 @@ export class MarketTraffic {
   private buildVehicles(): void {
     for (let i = 0; i < MARKET_VEHICLE_SPECS.length; i++) {
       const sp = MARKET_VEHICLE_SPECS[i];
-      const built = buildRealisticCar(this.host.vehicleHost, sp.color, sp.isMpv);
+      const built = { group: new THREE.Group(), wheels: [] as THREE.Object3D[] };
       built.group.position.set(sp.x, 0.02, sp.z);
       built.group.rotation.y = sp.dir === 1 ? 0 : Math.PI;
       this.host.scene.add(built.group);
@@ -90,7 +98,7 @@ export class MarketTraffic {
       const v: MarketTrafficVehicle = {
         kind: sp.isMpv ? 'mpv' : 'car',
         group: built.group,
-        wheels: built.wheels,
+        wheels: built.wheels, axles: built.wheels, pendingTravel: 0,
         baseSpeed: sp.speed,
         currentSpeed: sp.speed,
         dir: sp.dir,
@@ -104,30 +112,39 @@ export class MarketTraffic {
       };
       this.vehicles.push(v);
       this.host.colliders.push(collider);
-      void mountCozyVehicle(built.group, sp.model, this.host.vehicleHost.isMobileGpu)
-        .then((wheels) => {
-          if (!wheels.length) return;
-          v.wheels = wheels;
-          // Keep wheels, collisions and motion independent. The mobile
-          // body has a dedicated index and no depth pass. Reject only
-          // whole triangle runs outside the camera at the road edges.
+      const fallback = () => {
+        if (!built.group.parent) return;
+        const car = buildRealisticCar(this.host.vehicleHost, sp.color, sp.isMpv);
+        built.group.add(...car.group.children);
+        v.wheels = car.wheels;
+      };
+      void mountCozyVehicle(built.group, sp.model, this.host.vehicleHost.isMobileGpu, loadMarketModel)
+        .then(wheels => {
+          if (!wheels.length) return fallback();
+          v.wheels = v.axles = marketAxles(wheels);
+          // The market has no headlight registry. Its old beam was permanently transparent.
           const body = built.group.getObjectByName('Body');
-          if (!(body instanceof THREE.Mesh) || body.castShadow || !body.geometry.index) return;
-          const counts: number[] = [];
-          const count = body.geometry.index.count;
-          const stride = 3 * 128;
-          for (let i = 0; i < count; i += stride) counts.push(Math.min(stride, count - i));
-          trimScenery(body, counts, 0, 1);
-        })
-        .catch(() => {
-          // Tetap pakai mobil prosedural bila GLB gagal dimuat.
-        });
+          if (body instanceof THREE.Mesh) trimMarketMesh(body, 64);
+        }, fallback);
     }
   }
 
   /** Update kendaraan pasar: rem, zebra cross, antre, putar roda, & collider (nol alokasi). */
-  update(dt: number, playerPos?: TrafficPlayerPosition | null): void {
+  update(dt: number, playerPos?: TrafficPlayerPosition | null, camera?: THREE.Camera): void {
     if (!Number.isFinite(dt) || dt <= 0) return;
+    // Mobile vehicles cast no shadows. Accumulate wheel travel outside the frame;
+    // motion, wrapping, audio, braking and collider updates still run normally.
+    if (camera && this.host.vehicleHost.isMobileGpu) {
+      camera.updateWorldMatrix(true, false);
+      this.frustum.setFromProjectionMatrix(this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    }
+    for (const car of this.vehicles) {
+      if (!car.axles.length) continue;
+      this.carBounds.center.copy(car.group.position);
+      this.carBounds.center.y += 1;
+      car.wheels = camera && this.host.vehicleHost.isMobileGpu && !this.frustum.intersectsSphere(this.carBounds)
+        ? this.parked : car.axles;
+    }
     this.ctx.ojolHonkCooldown = updateTrafficSystem(
       this.ctx,
       dt,
@@ -139,6 +156,15 @@ export class MarketTraffic {
     );
     for (let i = 0; i < this.vehicles.length; i++) {
       const v = this.vehicles[i];
+      if (v.wheels === this.parked) v.pendingTravel += v.currentSpeed * dt;
+      if (v.pendingTravel && camera) {
+        this.carBounds.center.copy(v.group.position);
+        this.carBounds.center.y += 1;
+      }
+      if (v.pendingTravel && (v.wheels !== this.parked || !camera || this.frustum.intersectsSphere(this.carBounds))) {
+        for (const wheel of v.axles) wheel.rotation.z -= v.pendingTravel * wheel.userData.radiansPerMeter;
+        v.pendingTravel = 0;
+      }
       const x = v.group.position.x;
       const c = v.collider;
       c.minX = x - CAR_HALF_LEN;
@@ -165,6 +191,7 @@ export class MarketTraffic {
 
   dispose(): void {
     for (let i = 0; i < this.vehicles.length; i++) {
+      this.vehicles[i].group.removeFromParent();
       const idx = this.host.colliders.indexOf(this.vehicles[i].collider);
       if (idx >= 0) this.host.colliders.splice(idx, 1);
     }

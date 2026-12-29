@@ -123,11 +123,13 @@ export function installMarketVisibility(mesh: THREE.SkinnedMesh) {
   marketPoseBoxes.set(mesh, bounds);
   const eye = new THREE.Vector3(), projection = new THREE.Matrix4(), frustum = new THREE.Frustum();
   const sphere = new THREE.Sphere();
-  const range = mesh.geometry.drawRange;
+  let range = mesh.geometry.drawRange;
   let saved = 0;
   // The normal render pass runs after shadow maps. Keep animation, shadows,
   // raycast proxies and the original draw range for every other pass intact.
   mesh.onBeforeRender = (_, scene, camera) => {
+    // LOD swaps geometry, so the startup range is not necessarily the one being drawn.
+    range = mesh.geometry.drawRange;
     saved = range.count;
     const view = camera as THREE.PerspectiveCamera;
     if (!view.isPerspectiveCamera || (camera as THREE.ArrayCamera).isArrayCamera || scene.overrideMaterial) return;
@@ -151,19 +153,21 @@ export function installMarketVisibility(mesh: THREE.SkinnedMesh) {
       return;
     }
     if (street) return;
-    let walls = shopCache.get(scene);
-    if (!walls) {
-      const shops = scene.getObjectByName('marketV4Shops');
-      if (!(shops instanceof THREE.Group)) return;
-      walls = shopWalls(shops);
-      shopCache.set(scene, walls);
-    }
-    for (const wall of walls) {
-      if (wall.mesh.layers.test(camera.layers) && behindWall(wall, eye, box, view.near)) {
-        range.count = 0;
-        return;
-      }
-    }
+    if (hiddenByShop(scene, view, eye, box)) range.count = 0;
   };
   mesh.onAfterRender = () => { range.count = saved; };
+}
+
+export function hiddenByShop(scene: THREE.Scene, view: THREE.PerspectiveCamera, eye: THREE.Vector3, box: THREE.Box3) {
+  let walls = shopCache.get(scene);
+  if (!walls) {
+    const shops = scene.getObjectByName('marketV4Shops');
+    if (!(shops instanceof THREE.Group)) return false;
+    walls = shopWalls(shops);
+    shopCache.set(scene, walls);
+  }
+  for (const wall of walls) {
+    if (wall.mesh.layers.test(view.layers) && behindWall(wall, eye, box, view.near)) return true;
+  }
+  return false;
 }

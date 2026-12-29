@@ -232,3 +232,16 @@ test('tidur di kasur: napas pelan saat berbaring & selesai tepat di SLEEP_TOTAL_
   assert.ok(Math.abs(pose.y - OWNER_BED_SLEEP_POSE.y) <= SLEEP_BREATH_RISE + 1e-6);
   assert.equal(pose.lieAngle, OWNER_BED_SLEEP_POSE.lieAngle);
 });
+
+test('tidur di kasur: pinggul bergeser bertahap sebelum badan telentang', () => {
+  const pose = newPose();
+  let lastHip = BED_Z + 1;
+  const frames = Math.round(SLEEP_RECLINE_SEC * 60);
+  for (let i = 0; i <= frames; i++) {
+    writeSleepCutscenePose(pose, SIT_END + i / frames * SLEEP_RECLINE_SEC, BED_X, 0, BED_Z + 2, 0);
+    const hip = pose.z + (0.9 - 0.41 * pose.sitBlend) * Math.sin(pose.lieAngle);
+    assert.ok(hip <= lastHip + 1e-6 && lastHip - hip < 0.04, 'geser satu arah, di bawah 4 cm per frame');
+    if (i === Math.floor(frames / 2)) assert.ok(hip < BED_Z + 0.98);
+    lastHip = hip;
+  }
+});
