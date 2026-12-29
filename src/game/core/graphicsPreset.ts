@@ -95,6 +95,12 @@ export function resolvePostProcessEnabled(
   return cfg.postProcessMobile;
 }
 
+/** Android memakai FXAA saja, tanpa composer, jitter atau pemeriksaan aktor bergerak. */
+export function resolveKosRenderMode(preset: GraphicsPresetId, isMobile: boolean, isAndroid: boolean) {
+  if (isAndroid) return preset === 'hemat' ? 'direct' : 'fxaa';
+  return resolvePostProcessEnabled(preset, isMobile, isAndroid) ? 'composer' : 'direct';
+}
+
 export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPresetId, GraphicsPresetConfig>> = {
   hemat: {
     id: 'hemat',
