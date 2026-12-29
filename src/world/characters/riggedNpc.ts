@@ -38,6 +38,8 @@ function getSharedNpcHitbox(): { geo: THREE.CylinderGeometry; mat: THREE.MeshBas
   }
   if (!sharedNpcHitboxMat) {
     sharedNpcHitboxMat = new THREE.MeshBasicMaterial({
+      // Mesh.raycast still tests the cylinder. Skip its transparent GPU draw.
+      visible: false,
       colorWrite: false,
       depthWrite: false,
       transparent: true,

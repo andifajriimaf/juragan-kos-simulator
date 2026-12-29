@@ -128,7 +128,7 @@ export function syncWarungTendaVisuals(host: WarungTendaSyncHost): void {
   g.add(buDewi);
 
   quaterniusChars
-    .createAsync({
+    .createKosNpc({
       gender: 'female',
       outfitStyle: 'batik',
       accessory: 'none',

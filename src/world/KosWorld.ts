@@ -181,6 +181,7 @@ import { updateElevatorSystem, type ElevatorSystemHost } from './elevatorSystem'
 import { buildCheapUpgradesGroup } from './cheapUpgradesBuilder';
 import { buildLuxuryFacadeGroup } from './luxuryFacadeBuilder';
 import { buildFloor2BlockAGroup } from './floor2Builder';
+import type { StarterWeeds } from './starterWeeds.ts';
 import { buildStarterKumuhDetailsGroup } from './starterKumuhBuilder';
 import { syncLayoutFacadeState, type LayoutFacadeSyncHost } from './layoutFacadeSync';
 import { syncRoomShellState, syncTenantPlacementState, type RoomTenantSyncHost } from './roomTenantSync';
@@ -376,7 +377,7 @@ export class KosWorld {
   private playerReqId = 0;
   private roofGroup!: THREE.Group;
   private starterKumuhGroup = new THREE.Group();
-  private starterWeedGroups = new Map<string, THREE.Group>();
+  private starterWeeds: StarterWeeds | null = null;
   private starterRoofPatchGroup = new THREE.Group();
   private starterRenovatedGroup = new THREE.Group();
   private starterWallMat: THREE.MeshStandardMaterial | null = null;
@@ -1945,14 +1946,13 @@ export class KosWorld {
   /** Detail kos terbengkalai (Stage 1) & renovasi rapi (Stage 2) — isinya di `./starterKumuhBuilder.ts`. */
   private buildStarterKumuhDetails() {
     const self = this;
-    buildStarterKumuhDetailsGroup({
+    this.starterWeeds = buildStarterKumuhDetailsGroup({
       scene: this.scene,
       interactables: this.interactables,
       roofGroup: this.roofGroup,
       starterKumuhGroup: this.starterKumuhGroup,
       starterRoofPatchGroup: this.starterRoofPatchGroup,
       starterRenovatedGroup: this.starterRenovatedGroup,
-      starterWeedGroups: this.starterWeedGroups,
       get starterWallMat() { return self.starterWallMat; },
       get starterVerandaMat() { return self.starterVerandaMat; },
       get starterAbandonedWallTex() { return self.starterAbandonedWallTex; },
@@ -2558,7 +2558,7 @@ export class KosWorld {
         get jemuranGroup() { return self.jemuranGroup; },
         get roofAccentTiles() { return self.roofAccentTiles; },
         get starterKumuhGroup() { return self.starterKumuhGroup; },
-        get starterWeedGroups() { return self.starterWeedGroups; },
+        get starterWeeds() { return self.starterWeeds; },
         get starterRoofPatchGroup() { return self.starterRoofPatchGroup; },
         get starterRenovatedGroup() { return self.starterRenovatedGroup; },
         get fasadMewahGroup() { return self.fasadMewahGroup; },

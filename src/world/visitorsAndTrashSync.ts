@@ -173,7 +173,7 @@ function syncProspectiveVisual(host: VisitorsAndTrashSyncHost, state: GameState)
       const customGlb = pickDynamicTenantGlb(pt.name, female, pt.archetype, usedRoomGlbs);
       host.prospectiveGlb = customGlb;
       quaterniusChars
-        .createAsync({
+        .createKosNpc({
           gender: female ? 'female' : 'male',
           outfitStyle,
           bodyBuild,
@@ -218,7 +218,7 @@ function syncNightGuestVisual(host: VisitorsAndTrashSyncHost, state: GameState):
     const rx = host.rooms[state.nightGuest.roomIndex]?.centerX ?? 0;
     const guestName = state.nightGuest.name;
     quaterniusChars
-      .createAsync({
+      .createKosNpc({
         gender: 'male',
         outfitStyle: 'hoodie',
         bodyBuild: 68,

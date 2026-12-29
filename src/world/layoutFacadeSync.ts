@@ -2,6 +2,7 @@
 // rak sepatu, tema cat/sprei, atap Blok A & B, Lantai 2, Blok B, lift, papan nama,
 // & bangunan usaha sampingan. Dipisah dari KosWorld; host menyediakan objek & aksi.
 
+import type { StarterWeeds } from './starterWeeds.ts';
 import type * as THREE from 'three';
 import type { GameState } from '../types';
 import { EXTERIOR_PAINT_CATALOG, KOS_THEME_CATALOG } from '../data/data';
@@ -62,7 +63,7 @@ export interface LayoutFacadeSyncHost {
   readonly jemuranGroup: THREE.Group;
   readonly roofAccentTiles: RoofAccentTiles | null;
   readonly starterKumuhGroup: THREE.Group;
-  readonly starterWeedGroups: Map<string, THREE.Group>;
+  readonly starterWeeds: StarterWeeds | null;
   readonly starterRoofPatchGroup: THREE.Group;
   readonly starterRenovatedGroup: THREE.Group;
   readonly fasadMewahGroup: THREE.Group;
@@ -173,10 +174,7 @@ export function syncLayoutFacadeState(host: LayoutFacadeSyncHost, state: GameSta
   const roofTrimTheme = activeTheme ?? (isCleanedUp ? CLASSIC_KOS_THEME : null);
   host.fasadMewahGroup.visible = hasLuxFacade;
   host.starterKumuhGroup.visible = !isCleanedUp;
-  const pulledWeeds = state.pulledWeedIds;
-  host.starterWeedGroups.forEach((grp, weedId) => {
-    grp.visible = !isCleanedUp && !(pulledWeeds && pulledWeeds.includes(weedId));
-  });
+  host.starterWeeds?.sync(!isCleanedUp, state.pulledWeedIds);
   host.starterRoofPatchGroup.visible = !isCleanedUp;
   host.starterRenovatedGroup.visible = isCleanedUp && !hasLuxFacade;
   if (host.starterWallMat) {
