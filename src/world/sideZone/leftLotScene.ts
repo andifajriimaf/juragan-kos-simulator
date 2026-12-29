@@ -41,6 +41,7 @@ import { LightningStorm } from '../lightningStorm';
 import { computeLeftLotStreetLampLevels } from './leftLotLighting';
 import { batchLakeGate } from './lakeGateBatch';
 import { buildKampungGateFrame } from './kampungGate';
+import { buildMarketSignpost } from './marketSignpost.ts';
 import { makeGateSignTexture } from './gateSignBoard';
 import { LeftLotTrees } from './leftLotTrees';
 import { SeasonalPlantScatter } from '../seasonalPlantScatter';
@@ -405,50 +406,7 @@ export class LeftLotZone {
     addLakeBatch(this.scene, new THREE.CylinderGeometry(0.085, 0.1, 1.02, 8), postMat, posts);
     addLakeBatch(this.scene, new THREE.CylinderGeometry(0.07, 0.125, 0.09, 8), woodMat, caps);
 
-    // Papan nama kayu cozy di samping pintu masuk
-    const signTex = makeCanvasTexture(380, 190, (ctx, w, h) => {
-      const grad = ctx.createLinearGradient(0, 0, w, h);
-      grad.addColorStop(0, '#fff7e6');
-      grad.addColorStop(1, '#f2dcb4');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#b45309';
-      ctx.lineWidth = 10;
-      ctx.strokeRect(8, 8, w - 16, h - 16);
-      ctx.fillStyle = '#7c2d12';
-      ctx.font = 'bold 34px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('KEBUN & DANAU', w / 2, 74);
-      ctx.fillStyle = '#44403c';
-      ctx.font = 'bold 21px sans-serif';
-      ctx.fillText('TANAM SAYUR & MANCING', w / 2, 128);
-      // Sentuhan daun kecil di bawah teks
-      ctx.strokeStyle = 'rgba(101, 163, 13, 0.65)';
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.moveTo(w / 2 - 22, 158);
-      ctx.quadraticCurveTo(w / 2, 142, w / 2 + 22, 158);
-      ctx.stroke();
-    });
-    const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.75 });
-    const signGroup = new THREE.Group();
-    signGroup.position.set(3.85, 0, 3.85);
-    addLakeBatch(signGroup, new THREE.BoxGeometry(0.12, 1.45, 0.12), postMat,
-      [[-0.75, 0.72, 0], [0.75, 0.72, 0]]);
-    addLakeBatch(signGroup, new THREE.BoxGeometry(0.18, 0.06, 0.18), woodMat,
-      [[-0.75, 1.47, 0], [0.75, 1.47, 0]]);
-    this.addBox(1.85, 0.92, 0.1, 0, 1.25, 0, signMat, signGroup, true, true);
-    // Bingkai kayu di sekeliling papan
-    this.addBox(2.05, 0.09, 0.13, 0, 1.75, 0, woodMat, signGroup, true, true);
-    this.addBox(2.05, 0.09, 0.13, 0, 0.75, 0, woodMat, signGroup, true, true);
-    this.addBox(0.09, 1.09, 0.13, -0.98, 1.25, 0, woodMat, signGroup, true, true);
-    this.addBox(0.09, 1.09, 0.13, 0.98, 1.25, 0, woodMat, signGroup, true, true);
-    // Atap genteng kecil peneduh papan nama (ikut basah saat hujan & bersalju saat salju)
-    const signRoofFront = this.addBox(2.26, 0.08, 0.42, 0, 1.9, 0.17, this.roofMat, signGroup, true, true);
-    signRoofFront.rotation.x = 0.28;
-    const signRoofBack = this.addBox(2.26, 0.08, 0.42, 0, 1.9, -0.17, this.roofMat, signGroup, true, true);
-    signRoofBack.rotation.x = -0.28;
-    this.scene.add(signGroup);
+    this.scene.add(buildMarketSignpost());
   }
 
   private buildReturnPortal(): void {
