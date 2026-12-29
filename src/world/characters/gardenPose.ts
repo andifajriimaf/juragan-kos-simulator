@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { gestureEnvelope } from './socialGesturePose.ts';
 import type { GardenActionKind } from '../../game/sideZone/gardenAnimState.ts';
 
 type Joint = THREE.Object3D | null;
@@ -23,6 +24,14 @@ export function ownerPose(player?: THREE.Object3D | null) {
 export class GardenPose {
   private saved?: {joint: THREE.Object3D; rotation: THREE.Quaternion}[];
   private active = false;
+  private savedHips: THREE.Object3D | null = null;
+  private savedHipY = 0;
+  private readonly leftFootWorld = new THREE.Quaternion();
+  private readonly rightFootWorld = new THREE.Quaternion();
+  private readonly parentRotation = new THREE.Quaternion();
+  private poseWeight = 0;
+  private readonly aimBlended: Aim = (joint, child, x, y, z, weight = 1) =>
+    this.aim(joint, child, x, y, z, weight * this.poseWeight);
   private readonly bones: Arms;
   private readonly aim: Aim;
   private readonly scratch = new THREE.Vector3();
@@ -38,6 +47,8 @@ export class GardenPose {
   restore(): void {
     if (!this.active || !this.saved) return;
     for (const {joint,rotation} of this.saved) joint.quaternion.copy(rotation);
+    if (this.savedHips) this.savedHips.position.y = this.savedHipY;
+    this.savedHips = null;
     this.active = false;
   }
 
@@ -47,13 +58,39 @@ export class GardenPose {
     result.addScaledVector(this.scratch.subVectors(result,this.scratch),.34);
   }
 
+  private footHeight(): number {
+    const { bFootL, bFootR } = this.bones;
+    if (!bFootL || !bFootR) return 0;
+    return Math.min(bFootL.getWorldPosition(this.scratch).y, bFootR.getWorldPosition(this.scratch).y);
+  }
+
+  private preserveFootOrientation(foot: Joint, world: THREE.Quaternion) {
+    if (!foot?.parent) return;
+    foot.parent.getWorldQuaternion(this.parentRotation);
+    foot.quaternion.copy(this.parentRotation.invert().multiply(world));
+  }
+
   apply(kind: GardenActionKind, t: number) {
     this.restore();
-    const b = this.bones, aim = this.aim;
-    this.saved ??= [b.bArmR,b.bForeR,b.bArmL,b.bForeL,b.bSpine,b.bHead,b.bThighR,b.bThighL,b.bShinR,b.bShinL]
+    t = Number.isFinite(t) ? Math.max(0, Math.min(1, t)) : 0;
+    this.poseWeight = gestureEnvelope(t);
+    const b = this.bones, aim = this.aimBlended;
+    if (!b.bHandR || !b.bForeR || !b.bHandL || !b.bForeL) return;
+    this.saved ??= [b.bArmR,b.bForeR,b.bArmL,b.bForeL,b.bSpine,b.bHead,b.bThighR,b.bThighL,b.bShinR,b.bShinL,b.bFootR,b.bFootL]
       .flatMap(joint => joint ? [{joint,rotation:new THREE.Quaternion()}] : []);
     for (const {joint,rotation} of this.saved) rotation.copy(joint.quaternion);
     this.active = true;
+    // The hips, not the whole actor/collider, follow the crouch. Preserve ankle
+    // orientation and the original support height without computing skinned bounds.
+    const hips = b.bThighL?.parent;
+    const ground = Boolean(hips?.parent && hips === b.bThighR?.parent && b.bFootL && b.bFootR);
+    const supportHeight = ground ? this.footHeight() : 0;
+    if (ground && hips) {
+      this.savedHips = hips;
+      this.savedHipY = hips.position.y;
+      b.bFootL?.getWorldQuaternion(this.leftFootWorld);
+      b.bFootR?.getWorldQuaternion(this.rightFootWorld);
+    }
     const wave = Math.sin(Math.PI*t);
     const dip = kind==='hoe' ? Math.sin(Math.min(t/.9,1)*Math.PI) : wave;
     const bend = dip*(kind==='water' ? .12 : kind==='harvest' ? .44 : .52);
@@ -82,7 +119,14 @@ export class GardenPose {
       aim(b.bArmL,b.bForeL,.31,-.86,.24);
       aim(b.bForeL,b.bHandL,-.12,-.55,.77);
     }
-    this.palm(b.bHandR!,b.bForeR!,this.right);
-    this.palm(b.bHandL!,b.bForeL!,this.left);
+    if (ground && hips?.parent) {
+      this.preserveFootOrientation(b.bFootL, this.leftFootWorld);
+      this.preserveFootOrientation(b.bFootR, this.rightFootWorld);
+      const difference = supportHeight - this.footHeight();
+      const scaleY = hips.parent.getWorldScale(this.scratch).y;
+      if (scaleY > 0.001) hips.position.y += THREE.MathUtils.clamp(difference / scaleY, -0.35, 0.15);
+    }
+    this.palm(b.bHandR,b.bForeR,this.right);
+    this.palm(b.bHandL,b.bForeL,this.left);
   }
 }

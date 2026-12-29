@@ -3,6 +3,7 @@ import { GardenPose } from './gardenPose.ts';
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { AnimatedFbxCharacter, CarryStyle, CharacterGesture, FishingPose, RiggedGlbBundle } from './types';
+import { applySocialGesture, gestureEnvelope } from './socialGesturePose';
 import { getRigTemplate } from './rigTemplate';
 import { createPalmUmbrellaMesh } from '../handPropMeshes';
 import {
@@ -162,9 +163,10 @@ function createAimBoneToward(root: THREE.Group) {
 function setupRigAnimations(cloned: THREE.Group, bundle: RiggedGlbBundle, bones: ReturnType<typeof findRigBones>, root: THREE.Group, baseClonedY: number) {
   const { bThighL, bThighR, bShinL, bShinR, bArmL, bArmR, bForeL, bForeR, footLBone, footRBone } = bones;
   const mixer = new THREE.AnimationMixer(cloned);
-  const { explicitIdle, clipWalk, hasSpecialClip } = getRigTemplate(bundle, cloned);
+  const { explicitIdle, clipWalk, clipRun } = getRigTemplate(bundle, cloned);
   const actIdle = explicitIdle ? mixer.clipAction(explicitIdle) : null;
   const actWalk = clipWalk ? mixer.clipAction(clipWalk) : null;
+  const actRun = clipRun ? mixer.clipAction(clipRun) : null;
 
   const animState: { current: THREE.AnimationAction | null } = { current: null };
   const switchAction = (next: THREE.AnimationAction | null, fade = 0.22) => {
@@ -179,7 +181,10 @@ function setupRigAnimations(cloned: THREE.Group, bundle: RiggedGlbBundle, bones:
       }
       return;
     }
+    const previous = animState.current;
+    const phase = previous && (previous === actWalk || previous === actRun) && (next === actWalk || next === actRun) ? previous.time / previous.getClip().duration : 0;
     next.reset().setEffectiveWeight(1).play();
+    next.time = (phase % 1) * next.getClip().duration;
     next.paused = false;
     if (animState.current) animState.current.crossFadeTo(next, fade, false);
     animState.current = next;
@@ -228,7 +233,7 @@ function setupRigAnimations(cloned: THREE.Group, bundle: RiggedGlbBundle, bones:
   const restArmRX = bArmR?.rotation.x ?? 0;
   const restForeLX = bForeL?.rotation.x ?? 0;
   const restForeRX = bForeR?.rotation.x ?? 0;
-  return { mixer, actIdle, actWalk, hasSpecialClip, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX };
+  return { baseClonedY, mixer, actIdle, actWalk, actRun, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX };
 }
 
 export interface RiggedSitPoseOptions {
@@ -244,7 +249,7 @@ export function createRiggedGlbNpc(
 ): AnimatedFbxCharacter {
   let sitDropY = sitPose?.dropY ?? 0.23;
   const sitHandsOnThighs = sitPose?.handsOnThighs === true;
-  const { root, cloned, baseClonedY, sc } = prepareRiggedClone(bundle, targetHeight);
+  const { root, cloned, baseClonedY: initialClonedY, sc } = prepareRiggedClone(bundle, targetHeight);
   const bones = findRigBones(cloned);
   const { bThighL, bThighR, bShinL, bShinR, bArmL, bArmR, bForeL, bForeR, bHandL, bHandR, bFootL, bFootR, bSpine, bHead, footLBone, footRBone, isMixamoRig } = bones;
   const { aimBoneToward, _vA, _vB } = createAimBoneToward(root);
@@ -254,7 +259,7 @@ export function createRiggedGlbNpc(
     root.worldToLocal(_vA);
     sitDropY = Math.max(sitDropY, _vA.y - targetHeight * 0.293);
   }
-  const { mixer, actIdle, actWalk, hasSpecialClip, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX } = setupRigAnimations(cloned, bundle, bones, root, baseClonedY);
+  const { baseClonedY, mixer, actIdle, actWalk, actRun, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX } = setupRigAnimations(cloned, bundle, bones, root, initialClonedY);
   const farming = new GardenPose(root,bones,aimBoneToward);
   let walking = false;
   let sprinting = false;
@@ -274,7 +279,6 @@ export function createRiggedGlbNpc(
   let sleepLieBlend = 0;
   let carryBlend = 0;
   let umbrellaBlend = 0;
-  let sprintBlend = 0;
   let phoneBlend = 0;
   let rideBlend = 0;
   let wasSitting = false;
@@ -311,7 +315,7 @@ export function createRiggedGlbNpc(
   const applyWalkState = (w: boolean) => {
     if (actIdle) {
       // Never fade to nothing when a walk clip is missing: stay in Idle instead of T-pose.
-      switchAction(w && actWalk ? actWalk : actIdle, 0.2);
+      switchAction(w ? (sprinting && actRun ? actRun : actWalk) ?? actIdle : actIdle, 0.2);
     } else if (actWalk) {
       if (w) {
         actWalk.reset().setEffectiveWeight(1).play();
@@ -331,6 +335,12 @@ export function createRiggedGlbNpc(
     isSitting: false,
     setWalking(w: boolean) {
       if (walking === w) return;
+      // Movement wins over stand-up blending; never glide away from a bench while seated.
+      if (w && !sitting && sitBlend > 0) {
+        sitBlend = 0;
+        wasSitting = false;
+        cloned.position.y = baseClonedY;
+      }
       walking = w;
       character.isWalking = w;
       if (w && gestureTimer > 0) {
@@ -338,10 +348,12 @@ export function createRiggedGlbNpc(
         gestureTimer = 0;
         gestureKind = null;
       }
-      if (gestureTimer <= 0) applyWalkState(w);
+      if (gestureTimer <= 0) applyWalkState(w && !sitting);
     },
     setSprinting(s: boolean) {
+      if (sprinting === s) return;
       sprinting = s;
+      if (walking && !sitting) applyWalkState(true);
     },
     setHoldingPhone(holding: boolean, instant = false) {
       holdingPhone = holding;
@@ -377,7 +389,7 @@ export function createRiggedGlbNpc(
       character.isSitting = s;
       if (s) {
         applyWalkState(false);
-      } else if (was) {
+      } else if (was && walking) {
         // Snap immediately back to standing pose when getting up so the character
         // never floats/glides off the bench in a sitting pose before standing.
         sitBlend = 0;
@@ -394,6 +406,7 @@ export function createRiggedGlbNpc(
           if (bArmR) bArmR.rotation.x = restArmRX;
         }
       }
+      if (!s && walking) applyWalkState(true);
     },
     setSleepPose(sit: number, lie: number) {
       sleepSitBlend = Number.isFinite(sit) ? Math.max(0, Math.min(1, sit)) : 0;
@@ -445,8 +458,8 @@ export function createRiggedGlbNpc(
       // While walking, keep the locomotion clip: swapping it for a gesture makes the feet slide.
       if (walking) return;
       gestureKind = gesture;
-      gestureDuration = Math.max(0.2, duration);
-      gestureTimer = duration;
+      gestureDuration = Number.isFinite(duration) ? Math.max(0.2, duration) : 1.6;
+      gestureTimer = gestureDuration;
     },
     getHandPosition(side: 'left' | 'right', out: THREE.Vector3): boolean {
       const handBone = side === 'left' ? bHandL : bHandR;
@@ -478,20 +491,23 @@ export function createRiggedGlbNpc(
           applyWalkState(walking && !sitting);
         }
       }
-      // Match walk cycle speed to actual world displacement so feet never slide!
+      // The player rig is nested under playerRoot; measure world (not local) motion.
+      // Clamp exaggerated arcade-speed steps and ignore teleports.
       if (walking && !sitting && actWalk && safeDt > 0.001) {
+        root.getWorldPosition(_vA);
         if (hasLastPos) {
-          const moved = Math.hypot(root.position.x - lastPosX, root.position.z - lastPosZ);
+          const moved = Math.hypot(_vA.x - lastPosX, _vA.z - lastPosZ);
           const speed = moved / safeDt;
-          if (speed > 0.12) {
-            const sprintBoost = sprinting ? 1.12 : 1.0;
-            const targetTs = Math.max(0.72, Math.min(2.4, (speed / 1.48) * sprintBoost));
+          if (speed > 0.12 && speed < 12) {
+            const running = sprinting && actRun !== null && actIdle !== null;
+            const targetTs = Math.max(0.72, Math.min(2.4, speed / (running ? 2.65 : 1.48)));
             walkTimeScale += (targetTs - walkTimeScale) * Math.min(1, safeDt * 8);
             actWalk.setEffectiveTimeScale(walkTimeScale);
+            actRun?.setEffectiveTimeScale(walkTimeScale);
           }
         }
-        lastPosX = root.position.x;
-        lastPosZ = root.position.z;
+        lastPosX = _vA.x;
+        lastPosZ = _vA.z;
         hasLastPos = true;
       } else {
         hasLastPos = false;
@@ -527,7 +543,6 @@ export function createRiggedGlbNpc(
       sitBlend += ((sitting ? 1 : 0) - sitBlend) * Math.min(1, safeDt * 6.5);
       carryBlend += ((!sitting && carrying ? 1 : 0) - carryBlend) * Math.min(1, safeDt * 10);
       umbrellaBlend += ((hasUmbrella ? 1 : 0) - umbrellaBlend) * Math.min(1, safeDt * 10);
-      sprintBlend += ((walking && sprinting && !sitting ? 1 : 0) - sprintBlend) * Math.min(1, safeDt * 9);
       const wantsPhonePose = holdingPhone && !walking && !sitting && !carrying && gestureTimer <= 0;
       phoneBlend += ((wantsPhonePose ? 1 : 0) - phoneBlend) * Math.min(1, safeDt * 10);
       rideBlend += ((riding && sitting ? 1 : 0) - rideBlend) * Math.min(1, safeDt * 8);
@@ -597,7 +612,7 @@ export function createRiggedGlbNpc(
       // - Rain only: RIGHT hand holds umbrella up
       // - Procedural prop gestures (sweep, water, sip): natural two-hand/one-hand action poses
       const activePropGesture =
-        !sitting &&
+        (!sitting || gestureKind === 'sip') &&
         !sleepEngaged &&
         gestureTimer > 0 &&
         (gestureKind === 'sweep' ||
@@ -611,6 +626,8 @@ export function createRiggedGlbNpc(
           ? gestureKind
           : null;
       // Postur tetap tegak menapak lantai; membungkuk hanya lewat tulang pinggang (bSpine) agar kaki tidak pernah tenggelam.
+      const gestureProgress = 1 - gestureTimer / Math.max(0.2, gestureDuration);
+      const propWeight = gestureEnvelope(gestureProgress);
       let desiredSpineBend = 0;
       let desiredHeadPitch = phoneBlend * 0.22;
       const fishingBranchActive =
@@ -703,10 +720,10 @@ export function createRiggedGlbNpc(
         const sw = Math.sin(idleClock * 8.0);
         // Right hand grips upper broom handle near center-chest, left hand grips lower handle near waist/thigh
         // so the broom stands steeply (~70°) with bristles sweeping right across the floor!
-        aimBoneToward(bArmR, bForeR, -0.04 + sw * 0.14, -0.44, 0.88, 1);
-        aimBoneToward(bForeR, bHandR, 0.48 + sw * 0.14, 0.18, 0.85, 1);
-        aimBoneToward(bArmL, bForeL, 0.08 + sw * 0.16, -0.86, 0.48, 1);
-        aimBoneToward(bForeL, bHandL, -0.42 + sw * 0.20, -0.48, 0.76, 1);
+        aimBoneToward(bArmR, bForeR, -0.04 + sw * 0.14, -0.44, 0.88, propWeight);
+        aimBoneToward(bForeR, bHandR, 0.48 + sw * 0.14, 0.18, 0.85, propWeight);
+        aimBoneToward(bArmL, bForeL, 0.08 + sw * 0.16, -0.86, 0.48, propWeight);
+        aimBoneToward(bForeL, bHandL, -0.42 + sw * 0.20, -0.48, 0.76, propWeight);
       } else if (activePropGesture === 'sip') {
         wasCarrying = true;
         const progress = 1 - gestureTimer / Math.max(0.2, gestureDuration);
@@ -719,8 +736,8 @@ export function createRiggedGlbNpc(
               : Math.max(0, (1 - progress) / 0.32);
         const s = sipLift * sipLift * (3 - 2 * sipLift);
         // Keep forearm horizontal-ish near chin/side so fingers grip the C-handle from the side (never dipping into the rim!)
-        aimBoneToward(bArmR, bForeR, -0.18 + s * 0.06, -0.78 + s * 0.42, 0.58 + s * 0.30, 1);
-        aimBoneToward(bForeR, bHandR, 0.28 + s * 0.48, 0.04 + s * 0.36, 0.92 - s * 0.32, 1);
+        aimBoneToward(bArmR, bForeR, -0.18 + s * 0.06, -0.78 + s * 0.42, 0.58 + s * 0.30, propWeight);
+        aimBoneToward(bForeR, bHandR, 0.28 + s * 0.48, 0.04 + s * 0.36, 0.92 - s * 0.32, propWeight);
       } else if (activePropGesture === 'serve_coffee') {
         // Animasi khusus menyerahkan kopi ke NPC: tangan kanan mengulurkan gelas ke depan setinggi dada,
         // tangan kiri menopang sopan & kepala sedikit mengangguk ramah (berbeda dari minum sendiri / celebrate).
@@ -734,34 +751,34 @@ export function createRiggedGlbNpc(
               : Math.max(0, (1 - progress) / 0.28);
         const offer = rawOffer * rawOffer * (3 - 2 * rawOffer);
         desiredHeadPitch = 0.14 * offer;
-        aimBoneToward(bArmR, bForeR, -0.1 + 0.04 * offer, -0.68 + 0.42 * offer, 0.72 + 0.26 * offer, 1);
-        aimBoneToward(bForeR, bHandR, 0.16 * offer, -0.06 + 0.14 * offer, 0.98, 1);
-        aimBoneToward(bArmL, bForeL, 0.12 - 0.04 * offer, -0.76 + 0.3 * offer, 0.62 + 0.28 * offer, 1);
-        aimBoneToward(bForeL, bHandL, -0.22 * offer, -0.12 + 0.14 * offer, 0.95, 1);
+        aimBoneToward(bArmR, bForeR, -0.1 + 0.04 * offer, -0.68 + 0.42 * offer, 0.72 + 0.26 * offer, propWeight);
+        aimBoneToward(bForeR, bHandR, 0.16 * offer, -0.06 + 0.14 * offer, 0.98, propWeight);
+        aimBoneToward(bArmL, bForeL, 0.12 - 0.04 * offer, -0.76 + 0.3 * offer, 0.62 + 0.28 * offer, propWeight);
+        aimBoneToward(bForeL, bHandL, -0.22 * offer, -0.12 + 0.14 * offer, 0.95, propWeight);
       } else if (activePropGesture === 'water') {
         wasCarrying = true;
         const pour = 0.5 + 0.5 * Math.sin(idleClock * 6.0);
-        aimBoneToward(bArmR, bForeR, -0.12, -0.62 + pour * 0.12, 0.76, 1);
-        aimBoneToward(bForeR, bHandR, 0.08, -0.12 + pour * 0.10, 0.98, 1);
+        aimBoneToward(bArmR, bForeR, -0.12, -0.62 + pour * 0.12, 0.76, propWeight);
+        aimBoneToward(bForeR, bHandR, 0.08, -0.12 + pour * 0.10, 0.98, propWeight);
       } else if (activePropGesture === 'router') {
         // Animasi khusus perbaiki Router WiFi: tangan kiri menopang bodi router setinggi bahu,
         // tangan kanan mengetuk tombol reset & menyetel antena berirama (berbeda dari saklar lampu).
         wasCarrying = true;
         const tap = Math.sin(idleClock * 11.5);
         const antenna = Math.sin(idleClock * 5.2);
-        aimBoneToward(bArmL, bForeL, 0.14, -0.22, 0.96, 1);
-        aimBoneToward(bForeL, bHandL, -0.22, 0.42, 0.88, 1);
-        aimBoneToward(bArmR, bForeR, -0.12 + antenna * 0.12, -0.06 + tap * 0.12, 0.98, 1);
-        aimBoneToward(bForeR, bHandR, 0.18 + antenna * 0.18, 0.56 + tap * 0.22, 0.78, 1);
+        aimBoneToward(bArmL, bForeL, 0.14, -0.22, 0.96, propWeight);
+        aimBoneToward(bForeL, bHandL, -0.22, 0.42, 0.88, propWeight);
+        aimBoneToward(bArmR, bForeR, -0.12 + antenna * 0.12, -0.06 + tap * 0.12, 0.98, propWeight);
+        aimBoneToward(bForeR, bHandR, 0.18 + antenna * 0.18, 0.56 + tap * 0.22, 0.78, propWeight);
       } else if (activePropGesture === 'bulb') {
         // Animasi khusus ganti bohlam: tangan kanan menjangkau tinggi ke atas memutar bohlam, kepala mendongak.
         wasCarrying = true;
         const twist = Math.sin(idleClock * 10.5);
-        desiredHeadPitch = -0.26;
-        aimBoneToward(bArmR, bForeR, -0.1 + twist * 0.06, 0.74, 0.66, 1);
-        aimBoneToward(bForeR, bHandR, 0.12 + twist * 0.16, 0.94, 0.28, 1);
-        aimBoneToward(bArmL, bForeL, 0.14, -0.78, 0.58, 1);
-        aimBoneToward(bForeL, bHandL, -0.18, -0.12, 0.96, 1);
+        desiredHeadPitch = -0.26 * propWeight;
+        aimBoneToward(bArmR, bForeR, -0.1 + twist * 0.06, 0.74, 0.66, propWeight);
+        aimBoneToward(bForeR, bHandR, 0.12 + twist * 0.16, 0.94, 0.28, propWeight);
+        aimBoneToward(bArmL, bForeL, 0.14, -0.78, 0.58, propWeight);
+        aimBoneToward(bForeL, bHandL, -0.18, -0.12, 0.96, propWeight);
       } else if (activePropGesture === 'drop') {
         // Animasi khusus taruh paket/kresek di depan pintu: membungkuk halus lalu letakkan ke lantai dengan 2 tangan.
         wasCarrying = true;
@@ -775,10 +792,10 @@ export function createRiggedGlbNpc(
         const dip = rawDip * rawDip * (3 - 2 * rawDip);
         desiredSpineBend = 0.34 * dip;
         desiredHeadPitch = 0.24 * dip;
-        aimBoneToward(bArmL, bForeL, 0.1, -0.78 - 0.14 * dip, 0.62 - 0.08 * dip, 1);
-        aimBoneToward(bForeL, bHandL, -0.18, -0.58 - 0.22 * dip, 0.78 - 0.12 * dip, 1);
-        aimBoneToward(bArmR, bForeR, -0.1, -0.78 - 0.14 * dip, 0.62 - 0.08 * dip, 1);
-        aimBoneToward(bForeR, bHandR, 0.18, -0.58 - 0.22 * dip, 0.78 - 0.12 * dip, 1);
+        aimBoneToward(bArmL, bForeL, 0.1, -0.78 - 0.14 * dip, 0.62 - 0.08 * dip, propWeight);
+        aimBoneToward(bForeL, bHandL, -0.18, -0.58 - 0.22 * dip, 0.78 - 0.12 * dip, propWeight);
+        aimBoneToward(bArmR, bForeR, -0.1, -0.78 - 0.14 * dip, 0.62 - 0.08 * dip, propWeight);
+        aimBoneToward(bForeR, bHandR, 0.18, -0.58 - 0.22 * dip, 0.78 - 0.12 * dip, propWeight);
       } else if (activePropGesture === 'pet') {
         // Animasi khusus mengelus peliharaan: pinggang (bSpine) membungkuk ramah, kaki tetap menapak lantai, & tangan kanan mengusap kepala peliharaan.
         wasCarrying = true;
@@ -793,10 +810,10 @@ export function createRiggedGlbNpc(
         const stroke = Math.sin(idleClock * 11.5);
         desiredSpineBend = 0.38 * dip;
         desiredHeadPitch = 0.3 * dip;
-        aimBoneToward(bArmR, bForeR, -0.06 + stroke * 0.05 * dip, -0.86 - 0.08 * dip, 0.48 + 0.1 * dip, 1);
-        aimBoneToward(bForeR, bHandR, 0.12 + stroke * 0.18 * dip, -0.72 - 0.12 * dip, 0.64 + stroke * 0.1 * dip, 1);
-        aimBoneToward(bArmL, bForeL, 0.16, -0.9, 0.32, 1);
-        aimBoneToward(bForeL, bHandL, -0.1, -0.7, 0.56, 1);
+        aimBoneToward(bArmR, bForeR, -0.06 + stroke * 0.05 * dip, -0.86 - 0.08 * dip, 0.48 + 0.1 * dip, propWeight);
+        aimBoneToward(bForeR, bHandR, 0.12 + stroke * 0.18 * dip, -0.72 - 0.12 * dip, 0.64 + stroke * 0.1 * dip, propWeight);
+        aimBoneToward(bArmL, bForeL, 0.16, -0.9, 0.32, propWeight);
+        aimBoneToward(bForeL, bHandL, -0.1, -0.7, 0.56, propWeight);
       } else if (!sleepEngaged && poseSitWeight < 0.2 && phoneBlend > 0.01 && carryBlend <= 0.01 && umbrellaBlend <= 0.01) {
         // Pose pegang & melihat HP Juragan saat layar HP sedang dibuka.
         wasCarrying = true;
@@ -827,7 +844,7 @@ export function createRiggedGlbNpc(
         } else if (umbrellaBlend > 0.01) {
           poseUmbrellaArm();
         }
-      } else if (!sitting && !sleepEngaged && gestureTimer > 0 && (gestureKind === 'wave' || !hasSpecialClip)) {
+      } else if ((!sitting || gestureKind === 'nod' || gestureKind === 'wave') && !sleepEngaged && gestureTimer > 0 && gestureKind !== null) {
         wasCarrying = true;
         if (gestureKind === 'wave') {
           // Lambaian tangan realistis (prosedural, rig-agnostic): angkat lengan atas ke samping,
@@ -852,8 +869,8 @@ export function createRiggedGlbNpc(
             weight
           );
         } else {
-          if (bArmR) bArmR.rotation.x = (isMixamoRig ? 1.25 : restArmRX - 1.35) + Math.sin(idleClock * 11) * 0.22;
-          if (bForeR) bForeR.rotation.x = isMixamoRig ? 0.45 : restForeRX - 0.5;
+          desiredHeadPitch = applySocialGesture(gestureKind, gestureProgress, bones, aimBoneToward);
+          if (gestureKind === 'repair') desiredSpineBend = 0.12 * propWeight;
         }
       } else if (wasCarrying && !sitting && !sleepEngaged) {
         wasCarrying = false;
@@ -951,7 +968,7 @@ export function createRiggedGlbNpc(
     dispose() {
       // Release this clone's mixer bindings; shared GLB geometry/materials belong to the cached template.
       mixer.stopAllAction();
-      mixer.uncacheRoot(root);
+      mixer.uncacheRoot(cloned);
       // SkeletonUtils clones own their bone textures, unlike the shared mesh buffers.
       const skeletons = new Set<THREE.Skeleton>();
       cloned.traverse(obj => {

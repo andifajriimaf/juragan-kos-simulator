@@ -17,8 +17,8 @@ export function createPetAnimation(model: THREE.Object3D, clips: THREE.Animation
       const action = actions.get(pose);
       if (!action) return;
       if (action !== active) {
-        action.reset();
-        if (active) action.crossFadeFrom(active, 0.16, false);
+        action.reset().setEffectiveWeight(1);
+        if (active) action.crossFadeFrom(active, pose === 'Sleep' || pose === 'Sit' ? 0.36 : 0.22, false);
         active = action.play();
       }
       action.timeScale = cyclesPerSecond === undefined ? 1 : action.getClip().duration * cyclesPerSecond;
