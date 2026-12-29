@@ -13316,18 +13316,29 @@ body.reduce-motion .ui-state-loading .ui-state-icon { animation: none; }
   z-index: 439; pointer-events: none;
 }
 .village-cinematic {
-  position: fixed; z-index: 460; bottom: max(10px, env(safe-area-inset-bottom));
-  left: 50%; transform: translateX(-50%); width: min(620px, 92vw);
-  box-sizing: border-box; padding: 10px 16px; border-radius: 14px;
-  background: rgba(24, 32, 27, .94); color: #fff9e9;
-  border: 1px solid #a9a68a; font-size: 14px; line-height: 1.35;
+  position: fixed; z-index: 460; bottom: max(12px, env(safe-area-inset-bottom));
+  left: 50%; transform: translateX(-50%);
+  width: min(620px, 92vw, 100vw - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right)));
+  box-sizing: border-box; padding: 10px 16px;
+  font-size: 14px; line-height: 1.35;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 7px 12px;
 }
-.village-cinematic-speaker { font-weight: 800; color: #fcd991; font-size: 12px; }
-.village-cinematic p { margin: 4px 0 8px; }
-.village-cinematic-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.village-cinematic-speaker {
+  font-size: 13px; font-weight: 800; padding: 4px 12px;
+}
+.village-cinematic p { width: 100%; margin: 0; }
+.village-cinematic-actions { display: flex; gap: 8px; margin-left: auto; }
 .village-cinematic-actions button {
-  min-height: 38px; border: 1px solid #bcbd9d; border-radius: 8px;
-  padding: 5px 14px; color: #fff9e9; background: #394b3b; font: inherit; cursor: pointer;
+  min-height: 40px; padding: 5px 16px; border-radius: 20px;
+  border: 1px solid #deac69; color: inherit; background: #ffe4ac;
+  font: inherit; font-weight: 700; cursor: pointer;
+}
+#village-cinematic-next {
+  background: #32664e; color: #fffce7; border-color: #204433;
+}
+.village-cinematic-actions button:active { transform: translateY(1px); }
+@media (max-height: 360px) {
+  .village-cinematic { padding: 7px 12px; row-gap: 5px; font-size: 13px; }
 }
 body.village-cinematic-active #hud-obj-arrow { display: none !important; }
 
@@ -13373,7 +13384,8 @@ body.village-cinematic-active #hud-obj-arrow { display: none !important; }
 .map-loading-progress span { font-size: 14px; font-weight: 700; min-width: 38px; text-align: right; }
 
 /* Percakapan di halaman kos. Panel rincian tetap gelap untuk warna angka dan status. */
-#rpg-dialogue-overlay .rpg-dialogue-box {
+#rpg-dialogue-overlay .rpg-dialogue-box,
+.village-cinematic {
   background: linear-gradient(110deg, #fffdf0, #fff3d6);
   border: 2px solid #fff;
   border-radius: 20px;
@@ -13381,14 +13393,16 @@ body.village-cinematic-active #hud-obj-arrow { display: none !important; }
   box-shadow: 0 3px #bf8754, 0 7px 14px #432a2540;
   backdrop-filter: none;
 }
-.rpg-dialogue-box .rpg-speaker-name {
+.rpg-dialogue-box .rpg-speaker-name,
+.village-cinematic-speaker {
   background: #32664e;
   color: #fffce7;
   border: 1px solid #fff9dd;
   border-radius: 24px;
   box-shadow: 0 2px #204433;
 }
-.rpg-speaker-name::before {
+.rpg-speaker-name::before,
+.village-cinematic-speaker::before {
   content: '';
   display: inline-block;
   width: .65em;
