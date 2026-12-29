@@ -58,7 +58,7 @@ export function checkExpansionReminders(host: StoryReminderHost): void {
   host.save();
   sfx.playCash();
 
-  const kosName = host.kosNameOr('KosKita');
+  const kosName = host.kosNameOr('Kos Berkah');
   const playerName = host.playerNameOr('Juragan');
   const choices: DialogueChoice[] = [
     {

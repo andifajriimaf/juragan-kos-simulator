@@ -174,7 +174,7 @@ export const CORE_LEVELS: StoryChapter[] = [
     id: 4,
     title: 'Level 4: Lengkapi Isi Kamar & Panen Perdana',
     narrative:
-      'Suasana kos makin hangat, tapi beberapa anak kos curhat kalau meja belajar & lemari belum lengkap. Sekalian tengok Kebun KosKita di Lahan Kiri dan petik panen sayur pertamamu!',
+      'Suasana kos makin hangat, tapi beberapa anak kos curhat kalau meja belajar & lemari belum lengkap. Sekalian tengok Kebun Juragan di Lahan Kiri dan petik panen sayur pertamamu!',
     objectiveLabel: 'Lengkapi 5 pokok di 2 kamar, Rating 3.2, & panen 1 sayur',
     rewardMoney: 220_000,
     rewardRating: 0.2,
@@ -193,7 +193,7 @@ export const CORE_LEVELS: StoryChapter[] = [
       },
       {
         id: 'l4_harvest',
-        label: 'Panen 1 sayur pertama di Kebun KosKita, Lahan Kiri (beli bibit sayur di Kios Bibit & Tani Pasar RT 04 dulu)',
+        label: 'Panen 1 sayur pertama di Kebun Juragan, Lahan Kiri (beli bibit sayur di Kios Bibit & Tani Pasar RT 04 dulu)',
         progressText: (st) => `${Math.min(1, st.leftLotGarden?.totalHarvested ?? 0)}/1`,
         isDone: (st) => (st.leftLotGarden?.totalHarvested ?? 0) >= 1,
       },
@@ -341,7 +341,7 @@ export const CORE_LEVELS: StoryChapter[] = [
     id: 11,
     title: 'Level 11: Isi Lantai 2 & Kebun Produktif',
     narrative:
-      'Tangga menuju Lantai 2 akhirnya ramai langkah kaki! Sambut penghuni baru di lantai atas sambil rutin memanen sayur segar di Kebun KosKita.',
+      'Tangga menuju Lantai 2 akhirnya ramai langkah kaki! Sambut penghuni baru di lantai atas sambil rutin memanen sayur segar di Kebun Juragan.',
     objectiveLabel: 'Isi min. 2 kamar Lantai 2 & panen total 3 sayur',
     rewardMoney: 320_000,
     rewardRating: 0.2,
@@ -354,7 +354,7 @@ export const CORE_LEVELS: StoryChapter[] = [
       },
       {
         id: 'l11_harvest',
-        label: 'Panen total minimal 3 sayur di Kebun KosKita',
+        label: 'Panen total minimal 3 sayur di Kebun Juragan',
         progressText: (st) => `${Math.min(3, st.leftLotGarden?.totalHarvested ?? 0)}/3`,
         isDone: (st) => (st.leftLotGarden?.totalHarvested ?? 0) >= 3,
       },

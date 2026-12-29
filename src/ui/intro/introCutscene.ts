@@ -156,9 +156,10 @@ export function runIntroCutscene(host: IntroCutsceneHost): void {
   const renderLetter = (keepScroll = false) => {
     const body = document.getElementById('modal-body');
     const scrollTop = keepScroll ? body?.scrollTop ?? 0 : 0;
-    const parentScroll = keepScroll ? body?.parentElement?.scrollTop ?? 0 : 0;
+    const noteScroll = keepScroll ? body?.querySelector('.welcome-note')?.scrollTop ?? 0 : 0;
+    const choicesScroll = keepScroll ? body?.querySelector('.welcome-choices')?.scrollTop ?? 0 : 0;
     host.openModal(
-      'Surat Wasiat Orang Tua',
+      'Surat dari Ayah dan Ibu',
       renderIntroLetterModalHtml(host.state.player.name, selectedTrait, motivation, traitLocked)
     );
     document.querySelectorAll<HTMLButtonElement>('#intro-trait-list .intro-trait-btn').forEach((btn) => {
@@ -182,7 +183,10 @@ export function runIntroCutscene(host: IntroCutsceneHost): void {
     document.getElementById('btn-start-intro-walk')?.addEventListener('click', beginWalk, { once: true });
     if (body && keepScroll) {
       body.scrollTop = scrollTop;
-      if (body.parentElement) body.parentElement.scrollTop = parentScroll;
+      const note = body.querySelector('.welcome-note');
+      const choices = body.querySelector('.welcome-choices');
+      if (note) note.scrollTop = noteScroll;
+      if (choices) choices.scrollTop = choicesScroll;
     }
   };
 

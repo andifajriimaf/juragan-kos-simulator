@@ -77,7 +77,7 @@ export async function checkGardenTransition(cdp) {
       return { visible: !!el && !el.hidden, title: el?.querySelector('h2')?.textContent, art: el?.style.backgroundImage };
     })()`);
     assert.ok(splash.visible && splash.art.includes('url('), 'map-specific splash not activated');
-    assert.ok(splash.title.includes(zone === 'left_lot' ? 'Danau & Kebun' : zone === 'market' ? 'Pasar RT 04' : 'KosKita'));
+    assert.ok(splash.title.includes(zone === 'left_lot' ? 'Danau & Kebun' : zone === 'market' ? 'Pasar RT 04' : 'Kos'));
     await cdp.waitFor(`qaGame.activeZone === '${zone}' && !qaGame.zoneTransitioning && window.__gardenFrames > ${before}`, zone, 90_000);
     assert.equal(await cdp.eval('qaGame.renderer.getContext().getError()'), 0);
     assert.equal(await cdp.eval('qaGame.contextLost'), false);

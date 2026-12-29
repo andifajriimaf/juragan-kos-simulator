@@ -587,7 +587,7 @@ export const CHARACTER_ARCS: Record<NamedArcId, CharacterArcDef> = {
         waTeaser: 'JURAGAN! Saya lolos final lomba debat antar kampus! Boleh Juragan dukung & pasang banner kos di acara?',
         minDaysStayed: 5,
         dialogIntro: () =>
-          `"Juragan, saya Bayu! Alhamdulillah lolos final lomba debat antar kampus. Boleh kos kita jadi sponsor kecil & Juragan datang nonton?"`,
+          `"Juragan, saya Bayu! Alhamdulillah lolos final lomba debat antar kampus. Boleh minta sponsor untuk lombanya? Juragan juga datang nonton, ya!"`,
         optionA: {
           label: 'Dukung & pasang banner kos (Rp 40.000)',
           sublabel: 'Biaya Rp 40.000 · +Rp 120.000 hadiah · Rating +0,28★ · Reputasi +12',
@@ -855,7 +855,7 @@ export const CHARACTER_ARCS: Record<NamedArcId, CharacterArcDef> = {
         waTeaser: 'JURAGAN! Saya ikut lomba kreator kampung & pakai kos sebagai latar! Boleh dukung voting?',
         minDaysStayed: 6,
         dialogIntro: () =>
-          `"Juragan, saya ikut lomba kreator kampung. Kos kita mau jadi latar video? Kalau menang, nama kos makin dikenal se-kecamatan!"`,
+          `"Juragan, saya ikut lomba kreator kampung. Boleh syuting di kos? Kalau menang, nama kos makin dikenal se-kecamatan!"`,
         optionA: {
           label: 'Dukung lomba & bantu properti video (Rp 45.000)',
           sublabel: 'Biaya Rp 45.000 · +Rp 150.000 hadiah · Rating +0,28★ · Reputasi +14',

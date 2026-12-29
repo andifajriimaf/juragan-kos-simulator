@@ -16,7 +16,7 @@ export interface FurnitureShopHost {
   back(): void;
 }
 type Tab = 'catalog' | 'warehouse';
-const TITLE = 'Toko Furnitur KosKita';
+const TITLE = 'Toko Furnitur Juragan';
 const categories = ['Furnitur', 'Elektronik', 'Dekorasi', 'Dinding'] as const;
 const icons: Record<FurnitureSku, string> = { bed:'🛏️', desk:'🪵', chair:'🪑', wardrobe:'🚪', nightstand:'🗄️', bookshelf:'📚', fan:'🌬️', tv:'📺', desk_lamp:'💡', ac:'❄️', radio:'📻', laptop:'💻', plant:'🪴', rug:'🧶', hamper:'🧺', bin:'🗑️', beanbag:'🛋️', shoe_rack:'👟', wall_clock:'🕰️', family_photo:'🖼️', mirror:'🪞', curtains:'🪟', wall_shelf:'📚', painting:'🎨' };
 const mountLabel = { floor:'Lantai', surface:'Atas meja/nakas belanja', wall:'Dinding', window:'Jendela utama' };

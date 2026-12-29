@@ -189,7 +189,7 @@ export function advanceDayClockAndStreak(ctx: AdvanceDayCtx): void {
   const deliveryRes = deliverPendingOnlineOrdersMorning(st);
   if (deliveryRes.delivered) {
     events.push(
-      `📦 Kurir Paket Toko Online tiba! ${escapeHtml(deliveryRes.summaryLines.join(', '))} (${deliveryRes.totalItems} item) sudah masuk stok gudang KosKita.`
+      `📦 Kurir Paket Toko Online tiba! ${escapeHtml(deliveryRes.summaryLines.join(', '))} (${deliveryRes.totalItems} item) sudah masuk stok gudang kos.`
     );
   }
   host.ensureWeeklyChallenge();

@@ -456,7 +456,7 @@ export class LeftLotZone {
     batchLakeGate(kosGate);
 
     // Papan penunjuk arah "KOSKITA →" panjang & rata tengah gapura, menghadap Lahan Kiri
-    const returnSignTex = makeGateSignTexture(4.4, 0.72, { title: 'KOSKITA  →' });
+    const returnSignTex = makeGateSignTexture(4.4, 0.72, { title: 'PULANG KE KOS  →' });
     const returnSignMat = new THREE.MeshStandardMaterial({ map: returnSignTex, roughness: 0.68 });
     const rg = new THREE.Group();
     rg.position.set(rx, 0, 0);
@@ -467,7 +467,7 @@ export class LeftLotZone {
     const triggerMat = new THREE.MeshBasicMaterial({ visible: false });
     const trigger = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.4, 5.4), triggerMat);
     trigger.position.set(rx - 1.05, 1.2, LAKE_ROAD_SOUTH_Z);
-    tagInteractable(trigger, { id: 'zone_portal_kos', kind: 'zone_portal_kos', label: 'Pulang ke KosKita →' });
+    tagInteractable(trigger, { id: 'zone_portal_kos', kind: 'zone_portal_kos', label: 'Pulang ke Kos →' });
     this.scene.add(trigger);
     this.interactables.push(trigger);
 

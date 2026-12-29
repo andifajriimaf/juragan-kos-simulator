@@ -126,7 +126,7 @@ test('semua gapura kampung memakai papan nama panjang & rata tengah dari resep y
 
   // Gapura KOSKITA & PASAR: papan panjang 4,4 m rata tengah (bukan kotak kecil di sisi kanan).
   assert.match(leftLot, /sign: \{ offsetX: 0, z: -0\.18, y: 3\.15, width: 4\.4, height: 0\.72 \}/);
-  assert.match(leftLot, /makeGateSignTexture\(4\.4, 0\.72, \{ title: 'KOSKITA  →' \}\)/);
+  assert.match(leftLot, /makeGateSignTexture\(4\.4, 0\.72, \{ title: 'PULANG KE KOS  →' \}\)/);
   assert.match(leftLot, /this\.addBox\(0\.12, 0\.72, 4\.4, -0\.18, 3\.15, LAKE_ROAD_SOUTH_Z, returnSignMat/);
 
   // Gapura Pasar RT 04, gapura barat Pasar, & gapura gang memakai resep papan yang sama.
@@ -225,7 +225,7 @@ test('semua objek padat di pasar punya collider solid: mobil, gapura, tiang lent
   assert.match(villagers, /host\.colliders\.splice\(idx, 1\)/);
 });
 
-test('kendaraan pasar memakai aturan kendaraan jalan KosKita: klakson, rem, zebra cross, & suara', () => {
+test('kendaraan pasar memakai aturan kendaraan jalan Kos: klakson, rem, zebra cross, & suara', () => {
   // Mesin lalu lintas KosKita dipakai ulang dengan profil batas jalan Pasar.
   assert.match(marketTraffic, /updateTrafficSystem/);
   assert.match(marketTraffic, /MARKET_TRAFFIC_PROFILE/);

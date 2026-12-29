@@ -5,7 +5,7 @@ const marketArt = new URL('../assets/map-loading/market.webp', import.meta.url).
 export type LoadingMap = 'kos' | 'left_lot' | 'market';
 
 const MAP_INFO: Record<LoadingMap, { label: string; art: string; icon: string }> = {
-  kos: { label: 'KosKita', art: './title-courtyard.webp', icon: '🏠' },
+  kos: { label: 'Kos', art: './title-courtyard.webp', icon: '🏠' },
   left_lot: { label: 'Danau & Kebun', art: lakeArt, icon: '🎣' },
   market: { label: 'Pasar RT 04', art: marketArt, icon: '🛍️' },
 };

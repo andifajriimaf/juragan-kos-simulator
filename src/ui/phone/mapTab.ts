@@ -227,7 +227,7 @@ export function renderMapTab(st: GameState, view?: MapTabView): string {
       <div class="phone-scroll-body phone-clean-body map-body">
         ${pin ? `<button class="hp-card" data-app="tugas">📌 ${escapeHtml(pin.hint)}${targetRoom ? ` · Lantai ${targetRoom.floor}` : target ? ` · ${escapeHtml(target.label)}` : ''}</button>` : ''}
         <div class="map-canvas" data-map-key="${map.key}">
-          <div class="map-board" role="group" aria-label="Peta ilustrasi KosKita">
+          <div class="map-board" role="group" aria-label="Peta Juragan Kampung">
             ${illustrationHtml}
             <div class="map-floor-list">${floorsHtml}</div>
             ${fastPinsHtml}
