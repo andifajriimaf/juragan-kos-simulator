@@ -1,3 +1,4 @@
+import { ActiveBuffer } from './activeBuffer.ts';
 import * as THREE from 'three';
 import type { SeasonId } from '../game/core/seasons.ts';
 
@@ -56,6 +57,10 @@ function makeRainbowTexture(): THREE.CanvasTexture | null {
  * - Kawanan burung melintas tinggi (`InstancedMesh`, 1 draw call) + 8 daun gugur sore
  */
 export class WorldAtmosphereFx {
+  private readonly leavesStream = new ActiveBuffer();
+  private readonly birdsStream = new ActiveBuffer();
+  private readonly opacityStream = new ActiveBuffer();
+  private readonly splashesStream = new ActiveBuffer();
   // 1. Pelangi pasca-hujan
   private readonly rainbowMesh: THREE.Mesh;
   private readonly rainbowMat: THREE.MeshBasicMaterial;
@@ -362,8 +367,8 @@ export class WorldAtmosphereFx {
         this.splashGroup.setMatrixAt(i, this.tmpObj.matrix);
         this.splashAlpha.setX(i, (1 - p) * 0.45);
       }
-      this.splashGroup.instanceMatrix.needsUpdate = true;
-      this.splashAlpha.needsUpdate = true;
+      this.splashesStream.upload(this.splashGroup.instanceMatrix, activeSplashes);
+      this.opacityStream.upload(this.splashAlpha, activeSplashes);
     }
 
     // 3. Kunang-kunang malam cerah
@@ -418,7 +423,7 @@ export class WorldAtmosphereFx {
           this.birdsInst.setMatrixAt(i * 2 + wing, this.tmpObj.matrix);
         }
       }
-      this.birdsInst.instanceMatrix.needsUpdate = true;
+      this.birdsStream.upload(this.birdsInst.instanceMatrix, this.birdsInst.count);
       if (this.birdPassX > 72) {
         this.birdActive = false;
         this.birdsInst.visible = false;
@@ -447,7 +452,7 @@ export class WorldAtmosphereFx {
         this.tmpObj.updateMatrix();
         this.leafGroup.setMatrixAt(i, this.tmpObj.matrix);
       }
-      this.leafGroup.instanceMatrix.needsUpdate = true;
+      this.leavesStream.upload(this.leafGroup.instanceMatrix, activeLeaves);
     }
   }
 

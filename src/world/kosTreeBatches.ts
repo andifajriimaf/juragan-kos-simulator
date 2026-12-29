@@ -1,3 +1,4 @@
+import { ActiveBuffer } from './activeBuffer.ts';
 import * as THREE from 'three';
 
 type Part = THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
@@ -6,7 +7,7 @@ type Part = THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
  * seasonal visibility. Each layer shares its tint within this map. */
 export class KosTreeBatches {
   private readonly scene: THREE.Scene;
-  private readonly batches: { mesh: THREE.InstancedMesh; parts: Part[] }[] = [];
+  private readonly batches: { mesh: THREE.InstancedMesh; parts: Part[]; stream: ActiveBuffer; outside: Uint8Array }[] = [];
   private readonly projection = new THREE.Matrix4();
   private readonly frustum = new THREE.Frustum();
   private disposed = false;
@@ -92,7 +93,7 @@ export class KosTreeBatches {
         mesh.count = mesh.userData.shadowCount;
       };
       mesh.onAfterShadow = () => { mesh.count = cameraCount; };
-      this.batches.push({ mesh, parts });
+      this.batches.push({ mesh, parts, stream: new ActiveBuffer(), outside: new Uint8Array(parts.length) });
       this.scene.add(mesh);
     }
     for (const mount of mounts) mount.visible = false;
@@ -111,12 +112,16 @@ export class KosTreeBatches {
     if (this.suspended || this.disposed) return;
     this.frustum.setFromProjectionMatrix(this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (let i = 0; i < this.batches.length; i++) {
-      const { mesh, parts } = this.batches[i];
+      const { mesh, parts, stream, outside } = this.batches[i];
       let count = 0;
       for (let j = 0; j < parts.length; j++) {
         const part = parts[j];
+        outside[j] = 0;
         if (!part.visible || !part.material.visible) continue;
-        if (part.frustumCulled && !this.frustum.intersectsObject(part)) continue;
+        if (part.frustumCulled && !this.frustum.intersectsObject(part)) {
+          outside[j] = 1;
+          continue;
+        }
         mesh.setMatrixAt(count++, part.matrixWorld);
       }
       mesh.count = count;
@@ -125,14 +130,14 @@ export class KosTreeBatches {
         // The shadow pass runs first. Include off-camera casters there only.
         for (let j = 0; j < parts.length; j++) {
           const part = parts[j];
-          if (part.visible && part.material.visible && part.frustumCulled && !this.frustum.intersectsObject(part)) {
+          if (outside[j]) {
             mesh.setMatrixAt(count++, part.matrixWorld);
           }
         }
         mesh.visible = count > 0;
       }
       mesh.userData.shadowCount = count;
-      if (count > 0) mesh.instanceMatrix.needsUpdate = true;
+      if (count > 0) stream.upload(mesh.instanceMatrix, count);
     }
   }
 }

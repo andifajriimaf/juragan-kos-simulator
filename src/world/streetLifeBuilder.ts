@@ -1,3 +1,4 @@
+import { trimScenery } from './sideZone/marketScenery.ts';
 import { setRigBounds } from './rigBounds.ts';
 import { ROAD_CENTER_Z, FAR_CURB_Z, NEAR_WALK_Z } from '../game/core/streetLayout.ts';
 import * as THREE from 'three';
@@ -32,7 +33,16 @@ export function buildStreetLifeWorld(host: StreetLifeHost): void {
       if (!slot.group.parent || !host.trafficVehicles.includes(slot)) continue;
       try {
         const wheels = await mountCozyVehicle(slot.group, slot.kind === 'bike' ? 'scooter' : 'city', host.isMobileGpu);
-        if (wheels.length) slot.wheels = wheels;
+        if (!wheels.length) continue;
+        slot.wheels = wheels;
+        // Only the dedicated, rigid body index. Axles, rider and beam are independent.
+        const body = slot.group.getObjectByName('Body');
+        if (!(body instanceof THREE.Mesh) || body.castShadow || !body.geometry.index) continue;
+        const count = body.geometry.index.count;
+        const stride = 3 * 128;
+        const runs: number[] = [];
+        for (let i = 0; i < count; i += stride) runs.push(Math.min(stride, count - i));
+        trimScenery(body, runs, 0, 1);
       } catch {
         // Pertahankan kendaraan prosedural bila GLB gagal dimuat.
       }

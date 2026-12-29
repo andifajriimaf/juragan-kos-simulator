@@ -54,7 +54,13 @@ function getSharedNpcHitbox(): { geo: THREE.CylinderGeometry; mat: THREE.MeshBas
 function prepareRiggedClone(bundle: RiggedGlbBundle, targetHeight: number) {
   const root = new THREE.Group();
   const cloned = SkeletonUtils.clone(bundle.scene) as THREE.Group;
+  const skins: THREE.SkinnedMesh[] = [];
+  const skeletons = new Set<THREE.Skeleton>();
   cloned.traverse((obj) => {
+    if (obj instanceof THREE.SkinnedMesh) {
+      skins.push(obj);
+      if (obj.skeleton) skeletons.add(obj.skeleton);
+    }
     const m = obj as THREE.Mesh;
     if (m.isMesh) {
       m.castShadow = true;
@@ -81,9 +87,9 @@ function prepareRiggedClone(bundle: RiggedGlbBundle, targetHeight: number) {
   let baseClonedY = -box.min.y * sc;
   cloned.scale.setScalar(sc);
   cloned.position.set(-center.x * sc, baseClonedY, -center.z * sc);
-  attachActorLod(root, cloned, bundle.modelUrl);
+  attachActorLod(root, cloned, bundle.modelUrl, skins);
   root.add(cloned);
-  return { root, cloned, baseClonedY, sc };
+  return { root, cloned, baseClonedY, sc, skeletons };
 }
 
 function findRigBones(cloned: THREE.Group) {
@@ -164,7 +170,7 @@ function createAimBoneToward(root: THREE.Group) {
   return { aimBoneToward, _vA, _vB };
 }
 
-function setupRigAnimations(cloned: THREE.Group, bundle: RiggedGlbBundle, bones: ReturnType<typeof findRigBones>, root: THREE.Group, baseClonedY: number) {
+function setupRigAnimations(cloned: THREE.Group, bundle: RiggedGlbBundle, bones: ReturnType<typeof findRigBones>, root: THREE.Group, baseClonedY: number, skeletons: ReadonlySet<THREE.Skeleton>) {
   const { bThighL, bThighR, bShinL, bShinR, bArmL, bArmR, bForeL, bForeR, footLBone, footRBone } = bones;
   const mixer = new THREE.AnimationMixer(cloned);
   const { explicitIdle, clipWalk, clipRun } = getRigTemplate(bundle, cloned);
@@ -194,11 +200,7 @@ function setupRigAnimations(cloned: THREE.Group, bundle: RiggedGlbBundle, bones:
     animState.current = next;
   };
   const resetToStandPose = () => {
-    cloned.traverse((obj) => {
-      if (obj instanceof THREE.SkinnedMesh && obj.skeleton) {
-        obj.skeleton.pose();
-      }
-    });
+    for (const skeleton of skeletons) skeleton.pose();
   };
 
   if (actIdle) {
@@ -253,7 +255,7 @@ export function createRiggedGlbNpc(
 ): AnimatedFbxCharacter {
   let sitDropY = sitPose?.dropY ?? 0.23;
   const sitHandsOnThighs = sitPose?.handsOnThighs === true;
-  const { root, cloned, baseClonedY: initialClonedY, sc } = prepareRiggedClone(bundle, targetHeight);
+  const { root, cloned, baseClonedY: initialClonedY, sc, skeletons } = prepareRiggedClone(bundle, targetHeight);
   const bones = findRigBones(cloned);
   const { bThighL, bThighR, bShinL, bShinR, bArmL, bArmR, bForeL, bForeR, bHandL, bHandR, bFootL, bFootR, bSpine, bHead, footLBone, footRBone, isMixamoRig } = bones;
   const { aimBoneToward, _vA, _vB } = createAimBoneToward(root);
@@ -270,7 +272,7 @@ export function createRiggedGlbNpc(
       seatContactY = _vA.y - sitDropY - 0.37 * _vA.distanceTo(_vB);
     }
   }
-  const { baseClonedY, mixer, actIdle, actWalk, actRun, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX } = setupRigAnimations(cloned, bundle, bones, root, initialClonedY);
+  const { baseClonedY, mixer, actIdle, actWalk, actRun, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX } = setupRigAnimations(cloned, bundle, bones, root, initialClonedY, skeletons);
   const farming = new GardenPose(root,bones,aimBoneToward);
   let walking = false;
   let sprinting = false;
@@ -984,10 +986,6 @@ export function createRiggedGlbNpc(
       mixer.stopAllAction();
       mixer.uncacheRoot(cloned);
       // SkeletonUtils clones own their bone textures, unlike the shared mesh buffers.
-      const skeletons = new Set<THREE.Skeleton>();
-      cloned.traverse(obj => {
-        if (obj instanceof THREE.SkinnedMesh && obj.skeleton) skeletons.add(obj.skeleton);
-      });
       for (const skeleton of skeletons) skeleton.dispose();
     },
   };

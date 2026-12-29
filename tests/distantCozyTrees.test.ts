@@ -19,6 +19,7 @@ test('latar Cozy memakai dua batch, berubah warna dan pulih setelah hujan tanpa 
   system.init(scene);
   const trunk = bark.instanceMatrix.array.slice();
   const full = crowns.instanceMatrix.array.slice();
+  const version = crowns.instanceMatrix.version;
   const colors = new Set<number>();
   const color = new THREE.Color();
   for (let i = 0; i < 4; i++) {
@@ -31,5 +32,6 @@ test('latar Cozy memakai dua batch, berubah warna dan pulih setelah hujan tanpa 
   system.update(1, 1, 1, 'rain', []);
   assert.deepEqual(crowns.instanceMatrix.array, full);
   assert.deepEqual(bark.instanceMatrix.array, trunk);
+  assert.equal(crowns.instanceMatrix.version, version);
   system.dispose();
 });

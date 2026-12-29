@@ -55,7 +55,9 @@ function mountPetGlb(
       model.scale.setScalar(targetScale);
       const cast = !isMobileGpu();
       const interactableTag = root.userData.interactable;
+      const skins: THREE.SkinnedMesh[] = [];
       model.traverse((obj) => {
+        if (obj instanceof THREE.SkinnedMesh) skins.push(obj);
         const mesh = obj as THREE.Mesh;
         if (mesh.isMesh) {
           mesh.castShadow = cast;
@@ -75,7 +77,7 @@ function mountPetGlb(
       const glbTail = model.getObjectByName('tail') ?? null;
 
       const animation = createPetAnimation(model, gltf.animations);
-      const lod = attachActorLod(root, model, url);
+      const lod = attachActorLod(root, model, url, skins);
       const release = () => {
         root.removeEventListener('removed', release);
         animation?.dispose();

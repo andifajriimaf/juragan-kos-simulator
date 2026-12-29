@@ -1,0 +1,83 @@
+import * as THREE from 'three';
+
+// A directional shadow can reach the screen even when the caster is behind
+// the camera. Clip the entire swept sphere, without assuming a ground height.
+export function reachesView(view: THREE.Frustum, sphere: THREE.Sphere, ray: THREE.Vector3, margin: number): boolean {
+  let enter = 0, leave = Infinity;
+  for (let i = 0; i < 6; ++i) {
+    const plane = view.planes[i];
+    const distance = plane.distanceToPoint(sphere.center) + sphere.radius + margin;
+    const speed = plane.normal.dot(ray);
+    if (speed === 0) {
+      if (distance < 0) return false;
+    } else if (speed > 0) enter = Math.max(enter, -distance / speed);
+    else leave = Math.min(leave, -distance / speed);
+    if (leave < enter) return false;
+  }
+  return true;
+}
+
+// Only the Kos sun owns this frustum. The normal Three light-volume test
+// still runs first. Retain the omitted volumes at the pose of the cached
+// shadow map so turning or zooming can invalidate it before exposing a gap.
+export class KosShadowVolume {
+  private readonly skipped = Array.from({ length: 384 }, () => new THREE.Sphere());
+  private count = 0;
+  private readonly ray = new THREE.Vector3();
+  private readonly view = new THREE.Frustum();
+  private readonly matrix = new THREE.Matrix4();
+  private active = false;
+  private margin = 0;
+  readonly dispose: () => void;
+
+  constructor(sun: THREE.DirectionalLight, scene: THREE.Scene) {
+    const lightView = sun.shadow.getFrustum();
+    const original = lightView.intersectsSphere;
+    const previous = scene.onBeforeRender;
+    const volume = this;
+    scene.onBeforeRender = function (renderer, world, camera, geometry, material, group) {
+      volume.prepare(sun, renderer.shadowMap, camera);
+      previous.call(this, renderer, world, camera, geometry, material, group);
+    };
+    lightView.intersectsSphere = sphere => {
+      if (!original.call(lightView, sphere)) return false;
+      if (!this.active || this.count === this.skipped.length ||
+          reachesView(this.view, sphere, this.ray, this.margin + 1.5)) return true;
+      this.skipped[this.count++].copy(sphere);
+      return false;
+    };
+    this.dispose = () => {
+      lightView.intersectsSphere = original;
+      scene.onBeforeRender = previous;
+    };
+  }
+
+  private prepare(sun: THREE.DirectionalLight, map: THREE.WebGLShadowMap, camera: THREE.Camera): void {
+    const shadow = sun.shadow;
+    const supported = sun.castShadow && map.enabled && map.type === THREE.PCFShadowMap &&
+      camera instanceof THREE.PerspectiveCamera && !('isArrayCamera' in camera);
+    this.active = false;
+    if (this.count && !supported) {
+      map.needsUpdate = true;
+      this.count = 0;
+    }
+    if (!supported) return;
+    this.view.setFromProjectionMatrix(this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    if (!map.autoUpdate && !map.needsUpdate) {
+      for (let i = 0; i < this.count; i++) {
+        if (reachesView(this.view, this.skipped[i], this.ray, this.margin)) {
+          map.needsUpdate = true;
+          break;
+        }
+      }
+    }
+    if (!map.autoUpdate && !map.needsUpdate) return;
+    this.count = 0;
+    this.ray.subVectors(sun.target.position, sun.position).normalize();
+    const c = shadow.camera;
+    const texel = Math.max((c.right - c.left) / shadow.mapSize.x, (c.top - c.bottom) / shadow.mapSize.y) / c.zoom;
+    // Pad for the full PCF kernel, depth offset and normal bias.
+    this.margin = 2 * (shadow.radius + 2) * texel + Math.abs(shadow.normalBias) + Math.abs(shadow.bias) * (c.far - c.near);
+    this.active = this.ray.lengthSq() > 0;
+  }
+}

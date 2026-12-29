@@ -1,0 +1,87 @@
+import * as THREE from 'three';
+import { ActiveBuffer } from './activeBuffer.ts';
+
+// Rows span both ends of the map. Keep the authored order, UVs and seasonal
+// colors, packing only visible members into a render-only copy when needed.
+export class KosSceneryRow {
+  private readonly source: THREE.InstancedMesh;
+  private readonly draw: THREE.InstancedMesh;
+  private readonly bounds: THREE.Sphere[] = [];
+  private readonly indices: Int32Array;
+  private readonly world = new THREE.Sphere();
+  private readonly matrices = new ActiveBuffer();
+  private readonly colors = new ActiveBuffer();
+  private matrixVersion = -1;
+  private colorVersion = -1;
+  private swapped = false;
+  private readonly transform = new THREE.Matrix4();
+
+  constructor(source: THREE.InstancedMesh) {
+    this.source = source;
+    const draw = this.draw = new THREE.InstancedMesh(source.geometry, source.material, source.count);
+    this.indices = new Int32Array(source.count).fill(-1);
+    for (let i = 0; i < source.count; i++) this.bounds.push(new THREE.Sphere());
+    draw.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    if (source.instanceColor) {
+      draw.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(source.count * 3), 3);
+      draw.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    }
+    draw.name = 'visible-' + source.name;
+    draw.visible = draw.matrixAutoUpdate = draw.frustumCulled = false;
+    draw.raycast = () => {};
+    draw.userData.noOcclusion = true;
+  }
+
+  mount(scene: THREE.Scene): void {
+    scene.add(this.draw);
+  }
+
+  sync(view: THREE.Frustum, refresh: boolean): void {
+    const { source, draw } = this;
+    if (source.castShadow && refresh || !source.visible || source.count > this.bounds.length ||
+        source.material !== draw.material || source.layers.mask !== 1 || !source.intersectsFrustum(view)) return;
+    for (let parent = source.parent; parent; parent = parent.parent) if (!parent.visible) return;
+    if (!source.parent) return;
+    const dirty = this.matrixVersion !== source.instanceMatrix.version;
+    const tinted = this.colorVersion !== source.instanceColor?.version;
+    if (dirty) {
+      if (!source.geometry.boundingSphere) source.geometry.computeBoundingSphere();
+      const sphere = source.geometry.boundingSphere;
+      if (!sphere) return;
+      for (let i = 0; i < source.count; i++) {
+        source.getMatrixAt(i, this.transform);
+        this.bounds[i].copy(sphere).applyMatrix4(this.transform);
+      }
+      this.matrixVersion = source.instanceMatrix.version;
+    }
+    let n = 0, changed = false;
+    for (let i = 0; i < source.count; ++i) {
+      if (!view.intersectsSphere(this.world.copy(this.bounds[i]).applyMatrix4(source.matrixWorld))) continue;
+      const moved = this.indices[n] !== i;
+      if (dirty || moved) draw.instanceMatrix.copyAt(n, source.instanceMatrix, i);
+      if ((tinted || moved) && draw.instanceColor && source.instanceColor) draw.instanceColor.copyAt(n, source.instanceColor, i);
+      this.indices[n++] = i;
+      changed ||= moved;
+    }
+    this.colorVersion = source.instanceColor?.version ?? -1;
+    if (dirty || changed || n > draw.count) this.matrices.upload(draw.instanceMatrix, n);
+    if (draw.instanceColor && (tinted || changed || n > draw.count)) this.colors.upload(draw.instanceColor, n);
+    draw.count = n;
+    draw.receiveShadow = source.receiveShadow;
+    draw.matrixWorld.copy(source.matrixWorld);
+    draw.visible = n !== 0;
+    source.visible = false;
+    this.swapped = true;
+  }
+
+  restore(): void {
+    if (this.swapped) this.source.visible = true;
+    this.swapped = this.draw.visible = false;
+  }
+
+  dispose(): void {
+    this.restore();
+    this.draw.removeFromParent();
+    this.draw.dispose();
+  }
+}

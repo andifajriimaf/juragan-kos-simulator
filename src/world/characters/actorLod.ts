@@ -20,7 +20,9 @@ function decode(data: ArrayBuffer, originals: Geometry[]): Geometry[] {
         !reduced || reduced > count || reduced % 3) throw new Error('Incompatible actor LOD');
     const compact = new Uint16Array(reduced);
     MeshoptDecoder.decodeIndexBuffer(new Uint8Array(compact.buffer), reduced, 2, new Uint8Array(data, offset, bytes));
-    if (compact.some(i => i >= vertices)) throw new Error('Invalid actor index');
+    for (let i = 0; i < compact.length; i++) {
+      if (compact[i] >= vertices) throw new Error('Invalid actor index');
+    }
     offset += bytes;
     return compact;
   });
@@ -59,6 +61,8 @@ class ActorLod extends THREE.LOD {
 
   constructor(meshes: THREE.SkinnedMesh[], path: string, threshold: number) {
     super();
+    // The selector is fixed at the origin of its animated parent.
+    this.matrixAutoUpdate = false;
     this.meshes = meshes;
     this.near = meshes.map(mesh => mesh.geometry);
     this.path = path;
@@ -103,11 +107,11 @@ class ActorLod extends THREE.LOD {
   }
 }
 
-export function attachActorLod(root: THREE.Group, model: THREE.Group, url?: string) {
+export function attachActorLod(root: THREE.Group, model: THREE.Group, url?: string, collected?: THREE.SkinnedMesh[]) {
   const match = url?.match(/(?:^|\/)models\/(characters|smooth|npcs|warga|pets|market-v4)\/([\w-]+)\.glb(?:[?#].*)?$/);
   if (!match) return;
-  const meshes: THREE.SkinnedMesh[] = [];
-  model.traverse(node => {
+  const meshes = collected ?? [];
+  if (!collected) model.traverse(node => {
     if (node instanceof THREE.SkinnedMesh) meshes.push(node);
   });
   if (!meshes.length) return;
