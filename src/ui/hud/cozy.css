@@ -270,3 +270,88 @@ body:not(.on-title-screen) #env-badge.env-dev { pointer-events: auto; }
   #hud-topbar #hud-money-val { font-size: 12px; }
   #hud-topbar #hud-weather-ico, #hud-topbar #btn-time-speed { width: 32px; }
 }
+
+/* Kontrol bawah berbagi satu garis dasar dan ruang untuk HP di sisi luar. */
+@media (orientation: landscape) {
+  body {
+    --dock-bottom: max(14px, calc(env(safe-area-inset-bottom) + 6px));
+    --dock-left: max(14px, calc(env(safe-area-inset-left) + 6px));
+    --dock-right: max(14px, calc(env(safe-area-inset-right) + 6px));
+    --dock-key: max(44px, calc(46px * var(--ctrl-btn-scale)));
+    --dock-height: calc(var(--dock-key) + 12px);
+    --dock-above: calc(var(--dock-bottom) + var(--dock-height) + 12px);
+  }
+
+  body #hud-dock {
+    bottom: var(--dock-bottom);
+    right: calc(var(--dock-right) + var(--dock-key) + 8px);
+    gap: 6px;
+    padding: 5px;
+    border-radius: 21px;
+    background: var(--kos-paper);
+    border-color: #f1aa60;
+    box-shadow: var(--kos-edge);
+  }
+  body #hud-dock .dock-btn,
+  body:is(.ctrl-btn-kecil, .ctrl-btn-besar) #hud-dock > button.dock-btn {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 2px 6px;
+    min-width: calc(var(--dock-key) + 6px);
+    height: var(--dock-key);
+    font-size: calc(11px * var(--ui-text-scale) * var(--ctrl-btn-scale));
+    line-height: 1.1;
+    white-space: nowrap;
+    border-radius: 16px;
+    background: var(--kos-wood);
+    color: #fff9e9;
+    border-color: #ffcb84;
+    box-shadow: var(--kos-edge);
+  }
+  #hud-dock .dock-ico { font-size: calc(18px * var(--ctrl-btn-scale)); }
+  #btn-hud-bag[data-bag-state="ok"]::after { content: "Tas"; }
+  body #hud-dock #btn-cam-menu[aria-expanded="true"],
+  body #touch-sprint-btn.active {
+    background: linear-gradient(#508645, #295630);
+    border-color: #d4ed99;
+  }
+  body #btn-phone {
+    bottom: var(--dock-bottom);
+    right: var(--dock-right);
+    width: var(--dock-key);
+    height: var(--dock-height);
+  }
+  body #touch-controls #touch-sprint-btn {
+    bottom: calc(var(--dock-bottom) + 6px);
+    left: var(--dock-left);
+    min-height: var(--dock-key);
+    border-radius: 16px;
+    box-shadow: var(--kos-edge);
+  }
+  body #touch-interact-btn, body #camera-panel {
+    bottom: var(--dock-above);
+    right: var(--dock-right);
+    border-radius: 16px;
+    border-color: #ffcb84;
+    box-shadow: var(--kos-edge);
+  }
+  body #touch-controls #touch-interact-btn {
+    min-height: var(--dock-key);
+    background: linear-gradient(#ce601d, #a23d0b);
+  }
+  body #camera-panel { background: var(--kos-wood); }
+  #camera-panel:not(.hidden) ~ #touch-controls #touch-interact-btn { visibility: hidden; }
+
+  html body.controls-left-handed #hud-dock {
+    left: calc(var(--dock-left) + var(--dock-key) + 8px) !important;
+    flex-direction: row-reverse;
+  }
+  html body.controls-left-handed #btn-phone,
+  html body.controls-left-handed #touch-interact-btn,
+  html body.controls-left-handed #camera-panel {
+    right: auto !important;
+    left: var(--dock-left) !important;
+  }
+  html body.controls-left-handed #touch-sprint-btn { right: var(--dock-right) !important; }
+}
