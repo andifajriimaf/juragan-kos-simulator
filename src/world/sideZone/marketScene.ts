@@ -8,7 +8,7 @@ import { marketMarkings, patioTiles, curbStone } from './marketPolish.ts';
 import { addRipples, plantTreeBeds, rainStreak } from './marketFinish.ts';
 import { dressMarketGate } from './marketGateDecor.ts';
 import { marketPaving, dressMarketWalk } from './marketWalk.ts';
-import { streetDecor, eastFence, streetXs, sidewalks } from './marketStreetDecor.ts';
+import { streetDecor, patioFence, eastFence, streetXs, sidewalks } from './marketStreetDecor.ts';
 import { updateParticleBuffer } from '../particleBufferUpdate.ts';
 import { buildMapHorizon, horizonGround } from '../mapHorizon.ts';
 import { sealStaticColliderPrefix } from '../staticColliderIndex.ts';
@@ -1120,6 +1120,7 @@ export class MarketZone {
 
     // Palang batas visual di ujung kanan Pasar (X = +22.4)
     eastFence(this.scene);
+    patioFence(this.scene, this.colliders, this.walkBounds);
 
     // Tiang & palang batas ujung timur juga solid (termasuk bila batas jalan diperlebar).
     for (const postZ of [4.6, 7.8, 14.7, 17.6]) {
