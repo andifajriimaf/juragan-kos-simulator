@@ -204,6 +204,15 @@ export async function benchmark(cdp, androidPort, device) {
     console.log({ quality });
     report.quality = quality;
     await cdp.waitFor('framesDrawn > 1', 'render kos', 60000);
+    if (process.argv.includes('--visual-audit')) {
+      const { auditMapFrames } = await import('./map-visual-audit.mjs');
+      try {
+        await auditMapFrames(cdp);
+      } finally {
+        await cdp.eval('clearInterval(dismissMilestones)');
+      }
+      return;
+    }
     // Optional independent per-map matrix. Do not mix these samples into the
     // same-location memory soak baseline; weather intentionally changes resources.
     if (process.argv.includes('--map-matrix') || validationSmoke) {

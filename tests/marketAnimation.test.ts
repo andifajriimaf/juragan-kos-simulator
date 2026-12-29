@@ -31,3 +31,23 @@ test('warga jauh bergiliran dan segera mengejar pose saat pemain mendekat', () =
   assert.equal(slow, 0.06);
   assert.ok(Math.abs(marketPoseStep(far, far, 3, 0.06 - slow + dt, dt) - dt) < 1e-9);
 });
+
+test('offscreen mixers accumulate time and flush on the first visible frame', () => {
+  const far = { x: 0, z: 24 };
+  for (const fps of [30, 45, 60, 120]) {
+    let pending = 0, elapsed = 0, calls = 0;
+    const dt = 1 / fps;
+    for (let frame = 0; frame < fps; frame++) {
+      pending += dt;
+      const step = marketPoseStep(far, origin, frame, pending, dt, true);
+      if (step > 0) calls++;
+      assert.ok(step <= .1 + 1e-9);
+      pending -= step;
+      elapsed += step;
+    }
+    assert.ok(calls < fps);
+    const entry = marketPoseStep(far, origin, 1, pending + dt, dt, false, true);
+    assert.ok(Math.abs(elapsed + entry - 1 - dt) < 1e-9);
+  }
+  assert.equal(marketPoseStep(far, origin, 1, .15, .15, true), .15);
+});

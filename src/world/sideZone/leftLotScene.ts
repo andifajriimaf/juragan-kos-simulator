@@ -1,3 +1,4 @@
+import { installSunShadowTarget } from '../sunShadowTarget.ts';
 import { prepareLakeMaps, warmLakeDraws, type LakeMaps } from './lakeWarmup';
 import { getSeasonGrassTint } from '../../game/core/seasons.ts';
 import { sealStaticColliderPrefix } from '../staticColliderIndex.ts';
@@ -145,6 +146,10 @@ export class LeftLotZone {
     return prepareLakeMaps(maps => new LeftLotZone(maps), cancelled);
   }
 
+  public compileLightingVariants(renderer: THREE.WebGLRenderer, camera: THREE.Camera): Promise<unknown> {
+    return this.lakeLights.compileVariants(renderer, this.scene, camera);
+  }
+
   private warmed = false;
   public warmEntry(renderer: THREE.WebGLRenderer, camera: THREE.Camera): void {
     if (this.warmed) return;
@@ -173,6 +178,7 @@ export class LeftLotZone {
     this.sunLight.shadow.bias = -0.0006;
     this.sunLight.shadow.normalBias = 0.025;
     this.scene.add(this.sunLight);
+    installSunShadowTarget(this.scene, this.sunLight);
 
     // Satu tekstur plester & genteng dipakai ulang agar hemat memori HP.
     const plasterTex = makeWallTexture();
@@ -850,6 +856,7 @@ export class LeftLotZone {
   /** Opsi "Efek cuaca" OFF: sembunyikan hujan & salju zona ini (mekanik tetap jalan). */
   public setWeatherFxEnabled(enabled: boolean): void {
     this.weatherFxEnabled = enabled;
+    this.lastLightingBucket = -1;
     if (!enabled) {
       this.rainPoints.visible = false;
       // Bersihkan kilatan petir yang sedang menyala di langit/kabut zona ini.

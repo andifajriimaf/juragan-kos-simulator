@@ -91,10 +91,16 @@ export function rotateStreetWalkerFor(host: StreetWalkerSwapHost, w: StreetWalke
     })
     .then((newRig) => {
       w.swapping = false;
-      if (host.talkingStreetNpcId === w.id) return;
+      if (host.talkingStreetNpcId === w.id || !host.streetWalkers.includes(w)) {
+        newRig.dispose?.();
+        return;
+      }
       applyWalkerTintColor(newRig.group, spec.tint);
       // Remove previous rig cleanly (dispose only cloned materials; geometries & textures are shared in cache)
       const oldGroup = w.rig.group;
+      // Each clone owns the mixer and skeleton texture, even when every
+      // character in the pool has already been cached.
+      w.rig.dispose?.();
       host.removeInteractable(oldGroup);
       oldGroup.remove(w.kresekMesh);
       host.scene.remove(oldGroup);

@@ -608,6 +608,10 @@ export function createPalmUmbrellaMesh(canopyHex: number, batch: boolean | 'stre
     }
   }
   holder.add(group);
+  return bindPalmUmbrella(holder, crown, canopyMat);
+}
+
+export function bindPalmUmbrella(holder: THREE.Group, crown: THREE.Group, canopyMat: THREE.MeshStandardMaterial) {
   const setLift = (lift: number) => {
     // Raise the folded umbrella beside the head before tilting it inwards.
     const open = THREE.MathUtils.smoothstep(lift, 0.72, 0.98);

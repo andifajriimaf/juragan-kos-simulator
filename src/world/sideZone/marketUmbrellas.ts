@@ -1,4 +1,5 @@
-import { Camera, Frustum, InstancedMesh, Matrix4, Mesh, Object3D, Scene } from 'three';
+import { bindPalmUmbrella, createPalmUmbrellaMesh } from '../handPropMeshes.ts';
+import { Camera, Group, MeshStandardMaterial, Frustum, InstancedMesh, Matrix4, Mesh, Object3D, Scene } from 'three';
 
 // All market umbrellas come from the same batched factory. Keep each
 // articulated transform, canopy colour and shadow. Instance only the five
@@ -7,6 +8,36 @@ export class MarketUmbrellas {
   // The batched market factory uses one fixed dome shape. Every rig is
   // released together when the market closes. Materials remain per NPC.
   private dome?: Mesh['geometry'];
+  private template?: Group;
+  private readonly owned = new Set<{ dispose(): void }>();
+
+  // Build and merge the hardware once per market, before the first rain.
+  // Each NPC keeps independent joints and fabric colour. The pool owns
+  // geometry and rigid materials. The prop library owns the two textures.
+  readonly create = (hex: number): ReturnType<typeof createPalmUmbrellaMesh> => {
+    if (!this.template) {
+      const { group } = createPalmUmbrellaMesh(hex, true);
+      group.traverse(part => {
+        // Object3D.clone serializes userData. Never serialize a canvas texture.
+        delete part.userData.canopyMat;
+        if (!(part instanceof Mesh)) return;
+        part.geometry.userData.shared = true;
+        this.owned.add(part.geometry);
+        this.owned.add(part.material);
+        if (part.name !== 'marketUmbrellaDome') part.material.userData.shared = true;
+      });
+      this.template = group;
+    }
+    const holder = this.template.clone();
+    const dome = holder.getObjectByName('marketUmbrellaDome');
+    if (!(dome instanceof Mesh) || !(dome.parent instanceof Group) || !(dome.material instanceof MeshStandardMaterial)) {
+      throw new Error('Invalid market umbrella template');
+    }
+    const fabric = dome.material.clone();
+    fabric.color.setHex(hex);
+    dome.material = fabric;
+    return bindPalmUmbrella(holder, dome.parent, fabric);
+  };
   private readonly batches: InstancedMesh[] = [];
   private readonly sources: { root: Object3D; holder: Object3D; parts: Mesh[] }[] = [];
   private readonly frustum = new Frustum();
@@ -80,6 +111,9 @@ export class MarketUmbrellas {
       batch.removeFromParent();
       batch.dispose();
     }
+    for (const resource of this.owned) resource.dispose();
+    this.owned.clear();
+    this.template = undefined;
     this.dome = undefined;
     this.sources.length = this.batches.length = 0;
   }

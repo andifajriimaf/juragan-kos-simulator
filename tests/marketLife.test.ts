@@ -26,7 +26,7 @@ test('pasar punya warga: pedagang berdiri & pejalan satu arah, animasi lewat upd
 
   // Pasar membangun warga sekali, memperbaruinya di update(), & membersihkannya di dispose().
   assert.match(marketScene, /buildMarketVillagers\(\{[\s\S]*?scene: this\.scene,[\s\S]*?interactables: this\.interactables,[\s\S]*?colliders: this\.colliders,[\s\S]*?\}\)/);
-  assert.match(marketScene, /this\.villagers\.update\(safeDt, playerPos\)/);
+  assert.match(marketScene, /this\.villagers\.update\(safeDt, playerPos, camera\)/);
   assert.match(marketScene, /this\.villagers\.setRaining\(isRain\)/);
   assert.match(marketScene, /this\.villagers\.dispose\(\)/);
 });
@@ -34,14 +34,9 @@ test('pasar punya warga: pedagang berdiri & pejalan satu arah, animasi lewat upd
 test('pejalan pasar hilang di ujung trotoar & masuk lagi dari ujung seberang, bukan berbalik arah', () => {
   // Sama seperti pejalan kaki depan kos: arah tetap, tidak diputar balik di ujung.
   assert.match(villagers, /dir: spec\.yaw > 0 \? 1 : -1/);
-  assert.match(
-    villagers,
-    /if \(v\.dir === 1 && g\.position\.x >= v\.spec\.maxX\) \{\s*g\.position\.x = v\.spec\.minX;/
-  );
-  assert.match(
-    villagers,
-    /else if \(v\.dir === -1 && g\.position\.x <= v\.spec\.minX\) \{\s*g\.position\.x = v\.spec\.maxX;/
-  );
+  assert.match(villagers, /const step = v\.spec\.speed \* dt \* v\.dir/);
+  assert.match(villagers, /const wraps = step > 0 \? pos\.x \+ step >= v\.spec\.maxX : step < 0 && pos\.x \+ step <= v\.spec\.minX/);
+  assert.match(villagers, /if \(wraps\) g\.position\.x = v\.dir === 1 \? v\.spec\.minX : v\.spec\.maxX/);
   assert.doesNotMatch(villagers, /v\.dir = /);
   assert.doesNotMatch(villagers, /g\.rotation\.y =/);
 });
@@ -208,9 +203,9 @@ test('semua objek padat di pasar punya collider solid: mobil, gapura, tiang lent
   assert.match(marketTraffic, /c\.minX = x - CAR_HALF_LEN;/);
   assert.match(marketTraffic, /c\.maxX = x \+ CAR_HALF_LEN;/);
   // Mobil mengerem untuk pemain di depan bumper supaya tidak menembus pemain yang diam.
-  assert.match(marketScene, /public update\(dt: number, playerPos\?: \{ readonly x: number; readonly z: number \}\): void/);
+  assert.match(marketScene, /public update\(dt: number, playerPos\?: \{ readonly x: number; readonly z: number \}, camera\?: THREE\.Camera\): void/);
   assert.match(marketScene, /this\.traffic\.update\(safeDt, playerPos\)/);
-  assert.match(main, /this\.marketZone\.update\(photoModeNow \? 0 : dt, this\.controls\.playerPos\)/);
+  assert.match(main, /this\.marketZone\.update\(photoModeNow \? 0 : dt, this\.controls\.playerPos, this\.camera\)/);
 
   // Empat tiang gapura barat (trotoar utara s/d trotoar selatan), tiang gapura timur, tiang lentera gang, & tiang gapura gang semuanya solid.
   assert.match(marketScene, /const westPostZs = \[4\.4, 7\.8, 14\.7, 17\.9\] as const;/);

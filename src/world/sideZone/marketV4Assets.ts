@@ -1,3 +1,4 @@
+import type { MarketUmbrellas } from './marketUmbrellas.ts';
 import { installMarketVisibility } from './marketVisibility.ts';
 import { setMarketRigBounds } from './marketRigBounds.ts';
 // Approved cozy V4 assets are scoped to the market. Keep the original scene's
@@ -67,12 +68,12 @@ function disposeNpcTemplate(scene: THREE.Object3D): void {
   }
 }
 
-export async function loadMarketV4Npc(asset: string, height: number): Promise<MarketV4Npc> {
+export async function loadMarketV4Npc(asset: string, height: number, createUmbrella: MarketUmbrellas['create']): Promise<MarketV4Npc> {
   const gltf = await createGltfLoader().loadAsync(marketV4NpcUrl(asset));
   try {
     if (!gltf.animations.some((clip) => clip.name.toLowerCase() === 'idle') ||
         !gltf.animations.some((clip) => clip.name.toLowerCase() === 'walk')) throw new Error('Market NPC missing animation');
-    const rig = createRiggedGlbNpc({ scene: gltf.scene, clips: gltf.animations }, height, undefined, true);
+    const rig = createRiggedGlbNpc({ scene: gltf.scene, clips: gltf.animations }, height, undefined, createUmbrella);
     setMarketRigBounds(rig.group, height);
     rig.group.traverse(part => {
       if (part instanceof THREE.SkinnedMesh) installMarketVisibility(part);
