@@ -640,6 +640,7 @@ export interface LeftLotGardenPlotState {
 }
 
 export interface LeftLotGardenState {
+  waterRemaining?: number;
   /** Tingkat lahan kebun tepi danau 1–5; tidak ada pada save lama. */
   fieldLevel?: number;
   plots: LeftLotGardenPlotState[];
@@ -1045,6 +1046,7 @@ export interface InteractableInfo {
     | 'zone_portal_left_top'
     | 'zone_portal_market_west'
     | 'street_end_locked'
+    | 'left_lot_water_pump'
     | 'left_lot_garden_plot'
     | 'left_lot_fishing_spot'
     | 'lake_bench'

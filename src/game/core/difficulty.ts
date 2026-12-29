@@ -29,7 +29,7 @@ export const DIFFICULTY_PRESETS: Record<DifficultyId, DifficultyPreset> = {
   santai: {
     id: 'santai',
     label: 'Santai',
-    desc: 'Modal awal lebih besar, tagihan ringan, penghuni jarang telat. Cocok buat main cerita tanpa tekanan.',
+    desc: 'Tagihan ringan, penghuni jarang telat bayar.',
     startingMoney: 600_000,
     billMultiplier: 0.75,
     lateChanceMultiplier: 0.6,
@@ -41,7 +41,7 @@ export const DIFFICULTY_PRESETS: Record<DifficultyId, DifficultyPreset> = {
   normal: {
     id: 'normal',
     label: 'Normal',
-    desc: 'Keseimbangan standar game: modal pas-pasan, tagihan & penghuni telat apa adanya.',
+    desc: 'Tagihan dan risiko telat bayar seimbang.',
     startingMoney: 350_000,
     billMultiplier: 1,
     lateChanceMultiplier: 1,
@@ -53,7 +53,7 @@ export const DIFFICULTY_PRESETS: Record<DifficultyId, DifficultyPreset> = {
   ketat: {
     id: 'ketat',
     label: 'Ketat',
-    desc: 'Modal tipis, tagihan lebih besar, penghuni lebih sering menunggak. Buat yang mau tantangan.',
+    desc: 'Tagihan tinggi, penghuni sering telat bayar.',
     startingMoney: 200_000,
     billMultiplier: 1.25,
     lateChanceMultiplier: 1.4,

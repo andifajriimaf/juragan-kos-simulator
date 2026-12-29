@@ -1134,7 +1134,10 @@ export class KosWorld {
     this.talkingTenantRoomIndex = roomIndex;
   }
 
-  public setPlayerSitting(sitting: boolean) {
+  private reservedPlayerSeat?: [number, number, number];
+
+  public setPlayerSitting(sitting: boolean, seat?: [number, number, number]) {
+    if (!sitting || seat) this.reservedPlayerSeat = seat;
     this.playerRig?.setSitting(sitting);
   }
 
@@ -1165,7 +1168,9 @@ export class KosWorld {
         seats.push([rv.tenantRig.group.position.x, rv.tenantRig.group.position.z, 0]);
       }
     });
-    if (includePlayer && this.playerRig?.isSitting) {
+    if (includePlayer && this.reservedPlayerSeat) {
+      seats.push(this.reservedPlayerSeat);
+    } else if (includePlayer && this.playerRig?.isSitting) {
       seats.push([this.playerRoot.position.x, this.playerRoot.position.z, 0]);
     }
     return seats;

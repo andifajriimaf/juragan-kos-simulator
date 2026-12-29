@@ -11,8 +11,7 @@ import { calculateShippingBinPayout } from '../../game/sideZone/shippingBinRules
 import { tagInteractable } from '../kosUtils.ts';
 import { disposeObject3D } from '../disposeObject.ts';
 
-const BIN_X = -6.03;
-const BIN_Z = 3.25;
+import { LAKE_SHIPPING_BIN } from '../../game/sideZone/lakeMapLayout.ts';
 
 export class ShippingBinBuilder {
   public readonly group = new THREE.Group();
@@ -27,7 +26,9 @@ export class ShippingBinBuilder {
   private lastHotItemKey = '';
 
   constructor() {
-    this.group.position.set(BIN_X, 0, BIN_Z);
+    const {x, z, yaw} = LAKE_SHIPPING_BIN;
+    this.group.position.set(x, 0, z);
+    this.group.rotation.y = yaw;
 
     const timber = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.86});
     const crate = new Kit(this.group,timber);
@@ -108,18 +109,19 @@ export class ShippingBinBuilder {
       this.hotItemTex = null;
     }
 
+    // Project the lid and front emblem onto world axes after rotation.
+    const c = Math.abs(Math.cos(yaw)), s = Math.abs(Math.sin(yaw));
+    const dx = .66*c + .50*s, dz = .66*s + .50*c;
     this.colliders.push({
-      minX: BIN_X - 0.72,
-      maxX: BIN_X + 0.72,
-      minZ: BIN_Z - 0.52,
-      maxZ: BIN_Z + 0.52,
+      minX: x - dx, maxX: x + dx,
+      minZ: z - dz, maxZ: z + dz,
       floor: 1,
     });
 
     // Trigger interaktif kotak kirim
     const triggerMat = new THREE.MeshBasicMaterial({ visible: false });
-    this.trigger = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.7, 1.9), triggerMat);
-    this.trigger.position.set(0.25, 0.85, 0.15);
+    this.trigger = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.25, 1.08), triggerMat);
+    this.trigger.position.set(0, .625, .04);
     tagInteractable(this.trigger, {
       id: 'left_lot_shipping_bin',
       kind: 'left_lot_shipping_bin',

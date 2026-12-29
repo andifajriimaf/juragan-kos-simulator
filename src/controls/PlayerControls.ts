@@ -166,14 +166,6 @@ export class PlayerControls {
     else this.walkTarget = new THREE.Vector3(target.x, 0, target.z);
   }
 
-  public sitAt(x: number, y: number, z: number, facingYaw: number) {
-    stopSeatTransition(this.seatTransition);
-    this.walkTarget = null;
-    this.isSitting = true;
-    this.playerPos.set(x, y, z);
-    this.charFacingYaw = facingYaw;
-  }
-
   /** Duduk dengan animasi singkat: badan meluncur ke dudukan sambil pose duduk rig menyusul. */
   public sitDownAt(x: number, y: number, z: number, facingYaw: number) {
     this.walkTarget = null;
@@ -508,7 +500,7 @@ export class PlayerControls {
       // Animasi duduk: badan meluncur ke dudukan tanpa dipotong input gerak sesaat.
       this.walkTarget = null;
       this.isSprinting = false;
-      this.onWalkState(false);
+      this.moveVec.movingSpeed = 0;
       stepSeatTransition(this.seatTransition, dt, this.seatPose);
       this.playerPos.set(this.seatPose.x, this.seatPose.y, this.seatPose.z);
       this.charFacingYaw = this.seatPose.yaw;

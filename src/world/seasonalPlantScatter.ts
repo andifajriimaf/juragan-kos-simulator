@@ -137,13 +137,23 @@ export class SeasonalPlantScatter {
 
     // Queue lake templates together so the asset barrier sees the entire season.
     // Keep the original mount order and per-slot fallback on failed downloads.
-    if (this.zoneId === 'danau') {
+    if (this.zoneId === 'danau' || this.zoneId === 'pasar') {
       const ids = new Set<string>();
       for (const slot of zone.slots) {
         const id = slot.picks[season];
         if (id) ids.add(id);
       }
-      void preloadNaturePack([...ids], loader).catch(() => {});
+      const queue = [...ids];
+      if (this.zoneId === 'pasar') {
+        // Keep at most three new templates in flight alongside the two NPC lanes.
+        const lane = async () => {
+          while (queue.length && token === this.loadToken) {
+            await preloadNaturePack([queue.shift()!], loader).catch(() => {});
+          }
+        };
+        await Promise.all([lane(), lane(), lane()]);
+        if (token !== this.loadToken) return;
+      } else void preloadNaturePack(queue, loader).catch(() => {});
     }
     for (const slot of zone.slots) {
       const id = slot.picks[season];
@@ -164,7 +174,7 @@ export class SeasonalPlantScatter {
         mount = null;
       }
       if (token !== this.loadToken) {
-        if (mount && this.zoneId === 'danau') disposeObject3D(mount.group);
+        if (mount && this.zoneId !== 'kosan') disposeObject3D(mount.group);
         return;
       }
       if (!mount) continue;
