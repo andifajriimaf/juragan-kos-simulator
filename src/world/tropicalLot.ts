@@ -1,6 +1,8 @@
 import * as THREE from 'three';
-import { getPropTexture } from './propTextures';
-import { makeCanvasTexture } from './kosUtils';
+import { getPropTexture } from './propTextures.ts';
+import { makeCanvasTexture } from './kosUtils.ts';
+
+import { LAND_STATUS } from '../game/sideZone/leftLotExpansionRules.ts';
 
 export function saleBoardTexture(blockB = false) {
   return makeCanvasTexture(384, 208, (ctx, w, h) => {
@@ -28,15 +30,48 @@ export function saleBoardTexture(blockB = false) {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ad4522';
     ctx.font = 'bold 40px sans-serif';
-    ctx.fillText('TANAH DIJUAL', w / 2, 91, 318);
-    ctx.fillStyle = '#335339';
-    ctx.font = 'bold 23px sans-serif';
-    ctx.fillText(blockB ? 'Cocok Bangun Kos Blok B!' : 'LAHAN EKSPANSI', w / 2, 130, 305);
-    if (!blockB) {
-      ctx.font = 'bold 18px sans-serif';
-      ctx.fillText('Segera Hadir', w / 2, 161);
+    if (blockB) {
+      ctx.fillText('TANAH DIJUAL', w / 2, 91, 318);
+      ctx.fillStyle = '#335339';
+      ctx.font = 'bold 23px sans-serif';
+      ctx.fillText('Cocok Bangun Kos Blok B!', w / 2, 130, 305);
+      return;
     }
+    ctx.font = '900 52px sans-serif';
+    ctx.fillText('LAHAN', w / 2, 97);
+    ctx.fillStyle = ctx.strokeStyle = '#335339';
+    ctx.font = 'bold 27px sans-serif';
+    ctx.fillText(LAND_STATUS, w / 2 + 17, 151, 264);
+    // Gembok vektor tetap terbaca tanpa font emoji.
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(57, 135, 8, Math.PI, 2 * Math.PI);
+    ctx.stroke();
+    ctx.fillRect(44, 135, 26, 18);
+    ctx.fillStyle = '#ffda77';
+    ctx.fillRect(55, 141, 4, 7);
   });
+}
+
+export function makeLockedSign() {
+  const wood = new THREE.MeshStandardMaterial({ color: 0xaa6935, roughness: 0.9, map: getPropTexture('wood') });
+  const board = new THREE.MeshStandardMaterial({ map: saleBoardTexture(), roughness: 0.55 });
+  const box = new THREE.BoxGeometry();
+  const face = new THREE.PlaneGeometry(2.26, 1.22);
+  return (x: number, z: number, angle: number) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, 0, z);
+    pivot.rotation.y = angle;
+    const frame = new THREE.InstancedMesh(box, wood, 3);
+    const matrix = new THREE.Matrix4();
+    frame.setMatrixAt(0, matrix.makeScale(0.12, 2.75, 0.12).setPosition(-0.88, 1.38, -0.1));
+    frame.setMatrixAt(1, matrix.setPosition(0.88, 1.38, -0.1));
+    frame.setMatrixAt(2, matrix.makeScale(2.35, 1.3, 0.09).setPosition(0, 2.28, 0));
+    const label = new THREE.Mesh(face, board);
+    label.position.set(0, 2.28, 0.055);
+    pivot.add(frame, label);
+    return pivot;
+  };
 }
 
 // Batch each parcel separately so the laundry and Block B can replace their own fence.

@@ -108,7 +108,9 @@ describe('E2E Integration Smoke — Lahan Usaha, Save/Reload, & Kompatibilitas S
     assert.equal(unlockGardenPlot(st, 2).ok, true);
     assert.equal(unlockGardenPlot(st, 3).ok, true);
     const unlockRes = unlockExpansionPlot(st, 'extra_veggie');
-    assert.equal(unlockRes.ok, true);
+    assert.equal(unlockRes.ok, false);
+    // Simulasikan save yang sudah membeli lahan sebelum penjualan ditutup.
+    ensureLeftLotExpansion(st).plots.extra_veggie.unlocked = true;
     for (let d = 0; d < 4; d++) {
       advanceLeftLotExpansionDay(st, 'sunny');
     }

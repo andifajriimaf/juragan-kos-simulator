@@ -10,7 +10,7 @@ import {
   ARTISAN_PRODUCTS,
   EXPANSION_LAND_MAX_LEVEL,
   EXPANSION_PLOT_SPECS,
-  EXPANSION_SALE_OPEN,
+  EXPANSION_SALE_OPEN, LAND_STATUS, LAND_MESSAGE,
   MAX_READY_BATCHES_PER_PLOT,
   canUnlockExpansionPlot,
   canUpgradeExpansionLand,
@@ -59,25 +59,13 @@ export function buildLeftLotExpansionPanel(
     : '';
 
   if (!plot.unlocked) {
-    if (!EXPANSION_SALE_OPEN && !st.testMode) {
-      const html = `
-        <div style="display:flex;flex-direction:column;gap:8px;">
-          <div style="padding:9px 10px;border-radius:10px;background:#fef3c7;border:1px solid #f59e0b;font-size:12px;color:#78350f;">
-            <b>🌿 Lahan Ekspansi — ${spec.name}</b>
-            <div style="margin-top:3px;">${spec.description}</div>
-          </div>
-          <div style="padding:8px 10px;border-radius:10px;background:#f8fafc;border:1px solid #cbd5e1;font-size:11.5px;color:#334155;">
-            🔒 Lahan ini <b>belum dibuka untuk dijual</b>. Masih disiapkan untuk pembaruan berikutnya — tunggu yaaaa!
-            <div style="margin-top:3px;">Nanti lahan bisa <b>diperluas ke belakang</b> bertahap sampai Lv.${EXPANSION_LAND_MAX_LEVEL} biar makin luas.</div>
-          </div>
-          ${
-            includeCloseButton
-              ? '<button id="exp-close-btn" class="btn-secondary" style="width:100%;">Oke, Siap!</button>'
-              : ''
-          }
-        </div>
-      `;
-      return { title: `🌿 ${spec.name}`, html };
+    if (!EXPANSION_SALE_OPEN) {
+      return {
+        title: 'Lahan',
+        html: `<div style="padding:12px;text-align:center;color:#78350f;background:#fef3c7;border-radius:10px;">
+          <b>🔒 ${LAND_STATUS}</b><div>${LAND_MESSAGE}</div>
+        </div>${closeBtnHtml}`,
+      };
     }
     const check = canUnlockExpansionPlot(st, plotId);
     const gardenPlots = st.leftLotGarden?.plots ?? [];

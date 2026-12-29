@@ -1,6 +1,6 @@
 import { batchBuildingBoxes } from './buildingBoxBatch.ts';
 import { buildDistantHomes, buildTimberBarrier } from './cozyStreetBackdrop.ts';
-import { makeLotFence, saleBoardTexture } from './tropicalLot';
+import { makeLotFence, makeLockedSign } from './tropicalLot';
 import { batchRigidChildren } from './rigidBatches';
 import { buildMapHorizon } from './mapHorizon.ts';
 import { buildDistantCozyTrees } from './distantCozyTrees.ts';
@@ -20,7 +20,6 @@ import {
   makeWarmFloorTexture,
   makeWoodTexture,
 } from './stylized';
-import { getPropTexture } from './propTextures';
 import { OWNER_HOME_FACADE_NAME } from './ownerHouseFacade';
 import { OWNER_HOME_HOUSE } from '../game/core/ownerRoom';
 import { buildGangAlleyDressing, KOS_SIDE_ALLEY_DRESSING } from './gangAlleyDressing';
@@ -455,12 +454,8 @@ function buildLahanUsahaAlley(host: EnvironmentBuilderHost): void {
 }
 
 function buildExpansionLots(host: EnvironmentBuilderHost): void {
-  // Two future-expansion empty lots flanking Kos (Left & Right) with perimeter wood fence & "TANAH DIJUAL" signboards
   const fence = makeLotFence();
-  const futureSaleSignTex = saleBoardTexture();
-  const futureLotPostMat = host.mat(0xaa6935, 0.9, getPropTexture('wood'));
-  const futureLotSignMat = new THREE.MeshStandardMaterial({ map: futureSaleSignTex, roughness: 0.55 });
-  const futureLotBackMat = futureLotPostMat;
+  const lockedSign = makeLockedSign();
   let futureLotIdx = 0;
   for (const lot of [
     // Dua petak kiri digeser ke -X agar terbuka gang kecil selebar ~3.6 m di samping kiri kos (X = -12..-8.4)
@@ -474,21 +469,11 @@ function buildExpansionLots(host: EnvironmentBuilderHost): void {
     futureLotIdx += 1;
     const lotGroup = new THREE.Group();
     fence(lotGroup, lot.cx, lot.cz, lot.w, lot.d, lot.faceNegZ);
-    // Prominent elevated "TANAH DIJUAL" signboard with posts mounted behind the board (z = -0.10) so zero wood pokes through the text!
-    const signPivot = new THREE.Group();
-    signPivot.position.set(lot.signX, 0, lot.signZ);
-    signPivot.rotation.y = lot.rotY;
-    host.addBox(0.12, 2.75, 0.12, -0.88, 1.38, -0.1, futureLotPostMat, signPivot, true, false);
-    host.addBox(0.12, 2.75, 0.12, 0.88, 1.38, -0.1, futureLotPostMat, signPivot, true, false);
-    host.addBox(2.35, 1.3, 0.09, 0, 2.28, 0, futureLotBackMat, signPivot, true, false);
-    batchRigidChildren(signPivot);
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(2.26, 1.22), futureLotSignMat);
-    face.position.set(0, 2.28, 0.055);
-    signPivot.add(face);
+    const signPivot = lockedSign(lot.signX, lot.signZ, lot.rotY);
     tagInteractable(signPivot, {
       id: `future_lot_sale_${futureLotIdx}`,
       kind: 'future_lot_sale',
-      label: 'Papan Tanah Dijual — Lahan Ekspansi',
+      label: 'Lahan',
     });
     host.interactables.push(signPivot);
     lotGroup.add(signPivot);
