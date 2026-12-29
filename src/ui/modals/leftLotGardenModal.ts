@@ -8,6 +8,7 @@ import { formatRp as formatRupiah } from '../../data/data.ts';
 import { sfx } from '../../audio/index.ts';
 import { playActionJuice } from '../hud/actionJuice.ts';
 import {
+  CAN_CAPACITY, EMPTY_CAN_HINT, gardenWater,
   GARDEN_CROP_LIST,
   GARDEN_CROPS,
   applyFertilizerToPlot,
@@ -106,6 +107,7 @@ export function waterAllGardenPlots(st: GameState): { wateredIndices: number[] }
     const plot = garden.plots[i];
     const stage = getPlotVisualStage(plot);
     if (stage === 'locked' || stage === 'empty' || stage === 'ready' || plot.wateredToday) continue;
+    if (!gardenWater(garden)) break;
     const res = waterGardenPlot(st, i);
     if (res.ok) wateredIndices.push(i);
   }
@@ -338,6 +340,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, tab: Garden
     : `
         <div style="font-size:12px;color:#57534e;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
           <span>Saldo: <b>${formatRupiah(st.money)}</b></span>
+          <span>💧 Air <b>${gardenWater(garden)}/${CAN_CAPACITY}</b></span>
           <span>🎒 Tas: <b>${bag.used}/${bag.capacity}</b> · Panen: <b>${garden.totalHarvested}×</b></span>
         </div>`;
 
@@ -388,7 +391,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, tab: Garden
     const res = waterAllGardenPlots(st);
     if (res.wateredIndices.length === 0) {
       sfx.playAlert();
-      host.toast('Semua bedeng aktif sudah disiram hari ini!', 'warn');
+      host.toast(gardenWater(garden) ? 'Semua petak aktif sudah disiram hari ini!' : EMPTY_CAN_HINT, 'warn');
       return;
     }
     sfx.playWaterPlant();
@@ -397,7 +400,8 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, tab: Garden
       host.playGardenAnim?.('water', idx, 0x38bdf8);
     }
     host.syncAndSave();
-    host.toast(`💧 ${res.wateredIndices.length} bedeng disiram sekaligus!`);
+    const count = res.wateredIndices.length;
+    host.toast(`💧 ${count} petak disiram. ${count < waterableCount ? EMPTY_CAN_HINT : ''}`);
     openLeftLotGardenModal(host, plotIndex);
   });
 

@@ -23,4 +23,6 @@ export const SALE_LOT = {
 export const LAKE_WATER_NORTH = -25.3;
 export const LAKE_WATER_SOUTH = 3.75;
 export const PIER_RAMP_LENGTH = 1.1;
-export const LAKE_SHIPPING_BIN = { x: -6.03, z: 3.25 } as const;
+export const GARDEN_PUMP = { x: -8.45, z: 2.38 } as const;
+export const GARDEN_FENCE_END = -10.8;
+export const LAKE_SHIPPING_BIN = { x: FIELD_GATE_LEFT - .9, z: FIELD_FRONT_Z - .55, yaw: 35 * Math.PI / 180 } as const;

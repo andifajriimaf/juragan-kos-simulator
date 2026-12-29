@@ -1,6 +1,6 @@
-import { marketPoseBoxes } from './marketVisibility.ts';
+import { hiddenByShop, marketPoseBoxes } from './marketVisibility.ts';
 import { shadowInView } from './marketCaster.ts';
-import { SkinnedMesh, type Box3, Frustum, Matrix4, Vector3, type Camera, type Object3D } from 'three';
+import { SkinnedMesh, Box3, PerspectiveCamera, Scene, Frustum, Matrix4, Vector3, type Camera, type Object3D } from 'three';
 
 // Market walkers only move on X. At 1.1–1.3 m/s this allows about three
 // updates per second when idle. Player and camera passes reset the distance.
@@ -10,6 +10,9 @@ const WALKER_SHADOW_STEP = 0.4;
 // from the top of the rig to below street level, plus room for PCF taps,
 // animation and camera motion between shadow updates.
 export class MarketNpcShadow {
+  private camera?: PerspectiveCamera;
+  private readonly eye = new Vector3();
+  private readonly swept = new Box3();
   private readonly corner = new Vector3();
   private readonly measures = new WeakMap<Object3D, () => Box3>();
   private readonly fallback = new WeakSet<Object3D>();
@@ -28,7 +31,18 @@ export class MarketNpcShadow {
       if (measure && skins === 1) this.measures.set(group, measure);
       else { this.fallback.add(group); return true; }
     }
-    return !measure || shadowInView(this.view, measure(), this.corner);
+    if (!measure) return true;
+    const box = measure();
+    if (!shadowInView(this.view, box, this.corner)) return false;
+    // Outside the street, reject only a fully hidden body AND its entire shadow.
+    if (!this.camera || !(group.parent instanceof Scene) || group.parent.overrideMaterial ||
+        (this.eye.z >= 3 && this.eye.z <= 18)) return true;
+    const drop = Math.max(0, box.max.y + 0.15);
+    this.swept.copy(box).expandByScalar(0.35);
+    this.swept.min.x -= drop * 16 / 28;
+    this.swept.min.y -= drop;
+    this.swept.min.z -= drop * 18 / 28;
+    return !hiddenByShop(group.parent, this.camera, this.eye, this.swept);
   }
   private readonly view = new Frustum();
   private readonly projection = new Matrix4();
@@ -36,6 +50,8 @@ export class MarketNpcShadow {
   private readonly hidden: Object3D[] = [];
 
   begin(camera: Camera): void {
+    this.camera = camera instanceof PerspectiveCamera && !('isArrayCamera' in camera) ? camera : undefined;
+    this.eye.setFromMatrixPosition(camera.matrixWorld);
     this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.view.setFromProjectionMatrix(this.projection);
   }

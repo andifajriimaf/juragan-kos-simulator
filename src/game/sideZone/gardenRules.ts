@@ -196,12 +196,28 @@ function createDefaultPlot(index: number): LeftLotGardenPlotState {
   };
 }
 
+export const CAN_CAPACITY = 10;
+export const EMPTY_CAN_HINT = 'Air habis. Isi ulang di pompa sebelah kiri pintu kebun.';
+
+export function gardenWater(garden: LeftLotGardenState): number {
+  const n = garden.waterRemaining;
+  return typeof n === 'number' && Number.isFinite(n)
+    ? Math.max(0, Math.min(CAN_CAPACITY, Math.floor(n))) : CAN_CAPACITY;
+}
+
+export function refillGardenCan(state: GameState): boolean {
+  const garden = ensureLeftLotGarden(state);
+  if (gardenWater(garden) === CAN_CAPACITY) return false;
+  garden.waterRemaining = CAN_CAPACITY;
+  return true;
+}
+
 export function createInitialLeftLotGarden(): LeftLotGardenState {
   const plots: LeftLotGardenPlotState[] = [];
   for (let i = 0; i < GARDEN_PLOT_COUNT; i++) {
     plots.push(createDefaultPlot(i));
   }
-  return { plots, totalHarvested: 0 };
+  return { plots, totalHarvested: 0, waterRemaining: CAN_CAPACITY };
 }
 
 /** Pastikan `state.leftLotGarden` selalu valid & lengkap 4 bedeng (kompatibel save lama). */
@@ -211,6 +227,7 @@ export function ensureLeftLotGarden(state: GameState): LeftLotGardenState {
     return state.leftLotGarden;
   }
   const garden = state.leftLotGarden;
+  garden.waterRemaining = gardenWater(garden);
   if (garden.fieldLevel !== undefined) normalizeGardenField(garden);
   while (garden.plots.length < GARDEN_PLOT_COUNT) {
     garden.plots.push(createDefaultPlot(garden.plots.length));
@@ -682,6 +699,9 @@ export function waterGardenPlot(state: GameState, plotIndex: number): GardenActi
   if (plot.wateredToday) {
     return { ok: false, reason: 'Bedeng ini sudah disiram hari ini.' };
   }
+  const water = gardenWater(garden);
+  if (!water) return { ok: false, reason: EMPTY_CAN_HINT };
+  garden.waterRemaining = water - 1;
   plot.wateredToday = true;
   plot.careCount = (plot.careCount ?? 0) + 1;
   return { ok: true, crop: GARDEN_CROPS[plot.crop] };

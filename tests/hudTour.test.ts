@@ -8,8 +8,8 @@ import {
   setHudTourHighlight,
 } from '../src/ui/help/hudTour.ts';
 
-test('the tour has five steps, each pointing at a HUD element', () => {
-  assert.equal(HUD_TOUR_STEPS.length, 5);
+test('the tour has seven steps, each pointing at a HUD element', () => {
+  assert.equal(HUD_TOUR_STEPS.length, 7);
   for (const step of HUD_TOUR_STEPS) {
     assert.match(step.selector, /^#/);
     assert.ok(step.title.length > 0);
@@ -20,12 +20,12 @@ test('the tour has five steps, each pointing at a HUD element', () => {
 
 test('the card shows the step number and a next button until the last step', () => {
   const first = renderHudTourCard(HUD_TOUR_STEPS[0], 0, HUD_TOUR_STEPS.length);
-  assert.match(first, /Panduan Awal \(1\/5\)/);
+  assert.match(first, /Panduan Awal \(1\/7\)/);
   assert.match(first, /Lanjut →/);
   assert.match(first, /id="hud-tour-skip"/);
 
-  const last = renderHudTourCard(HUD_TOUR_STEPS[4], 4, HUD_TOUR_STEPS.length);
-  assert.match(last, /Panduan Awal \(5\/5\)/);
+  const last = renderHudTourCard(HUD_TOUR_STEPS[6], 6, HUD_TOUR_STEPS.length);
+  assert.match(last, /Panduan Awal \(7\/7\)/);
   assert.match(last, /Siap Main!/);
   assert.doesNotMatch(last, /Lanjut →/);
 });
@@ -101,4 +101,23 @@ test('the Lari step spotlights the sprint button above the tour backdrop with th
 
   const mainSrc = readFileSync(resolve('src/main.ts'), 'utf8');
   assert.ok(mainSrc.includes("backdrop.classList.toggle('hud-tour-card-top', s.cardPlacement === 'top')"));
+});
+
+test('profil, jam dan keuangan ikut terangkat, progres mengikuti langkah', () => {
+  const html = readFileSync(resolve('index.html'), 'utf8');
+  for (const [i, step] of HUD_TOUR_STEPS.entries()) {
+    assert.ok(html.includes(`id="${step.selector.split(' ')[0].slice(1)}"`));
+    const card = renderHudTourCard(step, i, HUD_TOUR_STEPS.length);
+    assert.equal(card.match(/class="filled"/g)?.length, i + 1);
+  }
+  const host = { classList: { toggle: (_name: string, on: boolean) => { raised = on; } } };
+  let raised = false;
+  const target = {
+    classList: { toggle: () => {} },
+    closest: (selector: string) => selector.includes('#hud-topbar') ? host : null,
+  } as unknown as HTMLElement;
+  setHudTourHighlight(target, true);
+  assert.equal(raised, true);
+  setHudTourHighlight(target, false);
+  assert.equal(raised, false);
 });

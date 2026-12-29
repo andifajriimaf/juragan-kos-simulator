@@ -6,7 +6,8 @@ import { setMarketRigBounds } from './marketRigBounds.ts';
 import * as THREE from 'three';
 import type { MarketShopId } from '../../types';
 import { getMarketShopAssetOffsetZ, getMarketShopCenterZ, getMarketShopFacing } from './marketGround';
-import { createGltfLoader } from '../gltfLoader';
+import { loadMarketModel } from './marketModels';
+import { trimMarketMesh } from './marketScenery';
 import { disposeObject3D, registerOwnedGltfTextures } from '../disposeObject';
 import { createRiggedGlbNpc } from '../characters/riggedNpc';
 import { attachContactShadow } from '../characters/contactShadow';
@@ -69,7 +70,7 @@ function disposeNpcTemplate(scene: THREE.Object3D): void {
 }
 
 export async function loadMarketV4Npc(asset: string, height: number, createUmbrella: MarketUmbrellas['create']): Promise<MarketV4Npc> {
-  const gltf = await createGltfLoader().loadAsync(marketV4NpcUrl(asset));
+  const gltf = await loadMarketModel(marketV4NpcUrl(asset));
   try {
     if (!gltf.animations.some((clip) => clip.name.toLowerCase() === 'idle') ||
         !gltf.animations.some((clip) => clip.name.toLowerCase() === 'walk')) throw new Error('Market NPC missing animation');
@@ -116,7 +117,7 @@ interface ShopSwapHost {
 export async function installMarketV4Shops(host: ShopSwapHost): Promise<boolean> {
   let model: THREE.Group;
   try {
-    model = (await createGltfLoader().loadAsync(ASSET_ROOT + 'shops.glb')).scene;
+    model = (await loadMarketModel(ASSET_ROOT + 'shops.glb')).scene;
   } catch {
     return false;
   }
@@ -159,6 +160,7 @@ export async function installMarketV4Shops(host: ShopSwapHost): Promise<boolean>
       mesh.matrixAutoUpdate = false;
       mesh.castShadow = false;
       mesh.receiveShadow = true;
+      trimMarketMesh(mesh);
       if (id.endsWith('_glow') && mesh.material instanceof THREE.MeshStandardMaterial) {
         glow.add(mesh.material);
         mesh.material.userData.mutable = true;
