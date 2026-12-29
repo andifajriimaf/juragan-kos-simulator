@@ -1227,7 +1227,7 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
 
 /* Intro 2 tahap (gaya splash gim mobile sinematik): Baby Ze Presents -> Juragan Kampung. */
 .intro-overlay.opening {
-  background: #132f46 !important;
+  background: #10213e !important;
   transform: none;
   transition: opacity 0.44s ease-in-out;
 }
@@ -1247,7 +1247,7 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
   right: max(14px, env(safe-area-inset-right));
   min-height: 44px;
   padding: 8px 16px;
-  background: #10392be6;
+  background: #10213ee6;
   color: #fff8d5;
   border: 1px solid #f8d38d;
   border-radius: 30px;
@@ -1262,7 +1262,7 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
   display: none;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(ellipse at 50% 42%, #352519 0%, #1d140e 58%, #0c0805 100%);
+  background: radial-gradient(ellipse at 50% 42%, #345b81, #10213e 75%);
   opacity: 1;
   transform: scale(1);
   transition: opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1), transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
@@ -1543,31 +1543,26 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
   85% { transform: translateY(-2px) scale(1.02) rotate(0.2deg); opacity: 1; }
   100% { transform: translateY(0) scale(1) rotate(0deg); opacity: 1; }
 }
-.intro-logo-shimmer {
-  position: absolute;
-  top: -20%;
-  bottom: -20%;
-  left: -45%;
-  width: 34%;
-  background: linear-gradient(
-    105deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.62) 48%,
-    rgba(254, 240, 138, 0.38) 56%,
-    transparent 100%
-  );
-  mix-blend-mode: screen;
-  transform: skewX(-22deg) translateX(0);
-  opacity: 0;
+.title-logo-emblem.gold-reveal { display: grid; grid-template-columns: max-content; }
+.gold-reveal .title-logo-img, .gold-reveal::after { grid-area: 1 / 1; }
+.gold-reveal::after, .intro-logo-shimmer {
+  content: "";
   pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(112deg, transparent 42%, #ffbd4438 47%, #fff4bba8 50%, #ffce612b 53%, transparent 58%) 100% 50% / 300% 100% no-repeat;
+  mask: url('/juragan-kampung.webp') center / contain no-repeat;
+  mix-blend-mode: screen;
 }
-.intro-stage-game.active .intro-logo-shimmer {
-  animation: introLogoShimmer 0.9s ease-out 0.56s forwards;
+.gold-reveal::after { position: relative; place-self: stretch; }
+.intro-logo-shimmer { position: absolute; inset: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .gold-reveal::after { animation: introLogoShimmer 1.15s ease-in-out 0.86s; }
+  .intro-stage-game.active .intro-logo-shimmer { animation: introLogoShimmer 1.15s ease-in-out 0.58s; }
 }
 @keyframes introLogoShimmer {
-  0% { transform: skewX(-22deg) translateX(0); opacity: 0; }
-  20% { opacity: 1; }
-  100% { transform: skewX(-22deg) translateX(480%); opacity: 0; }
+  0% { background-position: 100% 50%; opacity: 0; }
+  38%, 62% { opacity: 0.85; }
+  100% { background-position: 0% 50%; opacity: 0; }
 }
 .intro-spark {
   position: absolute;

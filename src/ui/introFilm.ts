@@ -88,6 +88,7 @@ export function playOpeningFilm(overlay: HTMLElement, loadGame: () => void, fall
     entered = true;
     sound.hidden = true;
     animateTitle(overlay);
+    document.querySelector('.title-logo-emblem')?.classList.add('gold-reveal');
     overlay.classList.add('intro-hide');
     window.setTimeout(() => {
       overlay.style.display = 'none';
@@ -134,7 +135,7 @@ export function playOpeningFilm(overlay: HTMLElement, loadGame: () => void, fall
     sound.hidden = true;
     void resume();
   }, { signal });
-  video.addEventListener('playing', () => { started = true; progress(); }, { signal });
+  video.addEventListener('playing', () => { started = true; overlay.classList.add('intro-started'); progress(); }, { signal });
   video.addEventListener('timeupdate', progress, { signal });
   overlay.addEventListener('game-ready', progress, { signal });
   video.addEventListener('ended', () => {
