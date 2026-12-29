@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { Kit } from './gardenKit.ts';
+import type { AABB } from '../KosWorld';
+import type { ZoneWalkBounds } from './leftLotScene';
+import { MARKET_GANG_CENTER_X, MARKET_GANG_WIDTH, MARKET_PATIO_CENTER_Z, MARKET_PATIO_DEPTH } from './marketGround.ts';
 
 const wood = 0xa76038, oak = 0xd79353, brass = 0xf4ba58, trim = 0x58362a, jade = 0x30756a;
 export const streetXs = [-12.5, -0.4, 12];
@@ -104,4 +107,32 @@ export function eastFence(scene: THREE.Scene) {
     }
   }
   kit.finish();
+}
+
+// Close the back of the patio up to the existing alley walls, leaving the gravel path clear.
+export function patioFence(scene: THREE.Scene, colliders: AABB[], bounds: ZoneWalkBounds) {
+  const group = new THREE.Group();
+  group.name = 'marketPatioFence';
+  const kit = timber(group);
+  const z = MARKET_PATIO_CENTER_Z - MARKET_PATIO_DEPTH / 2;
+  const halfPost = 0.1;
+  const halfPath = MARKET_GANG_WIDTH / 2;
+  const maxSpan = 2.4;
+  for (const [start, end] of [
+    [bounds.minX, MARKET_GANG_CENTER_X - halfPath - halfPost],
+    [MARKET_GANG_CENTER_X + halfPath + halfPost, bounds.maxX],
+  ]) {
+    const width = end - start;
+    const spans = Math.ceil(width / maxSpan);
+    for (let i = 0; i <= spans; i++) {
+      const x = start + width * i / spans;
+      kit.box(wood, x, 0.52, z, halfPost * 2, 1.04, halfPost * 2);
+      kit.box(jade, x, 1.05, z, 0.23, 0.08, 0.23);
+    }
+    for (const y of [0.36, 0.8]) kit.box(oak, (start + end) / 2, y, z, width, 0.16, 0.1);
+    colliders.push({ minX: start - halfPost, maxX: end + halfPost,
+      minZ: z - halfPost, maxZ: z + halfPost, floor: 1 });
+  }
+  kit.finish();
+  scene.add(group);
 }
