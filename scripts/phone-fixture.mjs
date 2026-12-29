@@ -54,6 +54,11 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
     check(device.offsetWidth <= device.offsetHeight * 0.65, 'Beranda HP terlalu lebar');
     const buttons = [...body.querySelectorAll('.phone-app-icon[data-app], .hp-tools [data-app]')];
     const ids = new Set(buttons.map(b => b.dataset.app));
+    for (const grid of body.querySelectorAll('.phone-app-grid.hp-four')) {
+      const icons = [...grid.querySelectorAll('.phone-app-icon')];
+      check(icons.every(icon => icon.offsetTop === icons[0].offsetTop), 'Ikon aplikasi turun baris');
+      check(icons.every(icon => icon.offsetWidth >= 44 && icon.offsetHeight >= 44), 'Area ketuk ikon terlalu kecil');
+    }
     check(!ids.has('theme') && body.querySelector('.phone-home.theme-daylight'), 'Tema HP belum dinonaktifkan');
     check(localStorage.getItem(PHONE_THEME_KEY) === 'glass', 'Preferensi tema lama tertimpa');
     for (const id of required) check(ids.has(id), 'Aplikasi hilang: ' + id);

@@ -85,15 +85,54 @@
   #phone-screen-body .task-history-strip { grid-template-columns: repeat(auto-fit, minmax(30px, 1fr)); }
   #phone-screen-body .wa-filter-chips { flex-wrap: wrap; }
 }
+
+/* Ikon ringkas, bidang sentuh tetap setinggi 44px. */
+#phone-screen-body .phone-home .phone-app-section { gap: 1px; margin: 0; }
+#phone-screen-body .phone-home .phone-app-grid.hp-four {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  padding: 0;
+  gap: 0;
+}
+#phone-screen-body .phone-home .phone-rec-card { margin: 2px 0; padding: 6px 8px; }
+#phone-screen-body .phone-home .phone-app-icon {
+  min-height: 44px;
+  gap: 2px;
+  padding: 2px 0;
+}
 @container juragan-phone (max-width: 270px) {
-  #phone-screen-body .phone-home .phone-app-grid.hp-four {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    row-gap: 6px;
+  #phone-screen-body .phone-home.theme-daylight {
+    padding: 4px clamp(3px, (100cqw - 176px) / 2, 8px);
+    gap: 3px;
+  }
+  #phone-screen-body .phone-home .phone-hero-widget {
+    min-height: 56px;
+    padding: 5px 8px !important;
+    background-size: 38% auto;
+  }
+  body #phone-screen-body .phone-home.theme-daylight .phone-hero-bal {
+    font-size: calc(14px * var(--ui-text-scale)) !important;
   }
   #phone-screen-body .phone-home .hp-tools { gap: 4px; }
   #phone-screen-body .phone-home .hp-tools button {
     flex: 1 1 0;
-    font-size: calc(11px * var(--ui-text-scale));
-    padding: 4px 1px;
+    font-size: calc(10px * var(--ui-text-scale));
+    padding: 2px 1px;
+    border-radius: 11px;
   }
+  #phone-screen-body .phone-home .phone-app-section-title {
+    font-size: calc(10px * var(--ui-text-scale));
+    padding-inline: 4px;
+  }
+  #phone-screen-body .phone-home .phone-app-glyph {
+    width: 26px;
+    height: 26px;
+    border-radius: 10px;
+  }
+  #phone-screen-body .phone-home .phone-app-glyph svg { width: 16px; height: 16px; }
+  #phone-screen-body .phone-home.theme-daylight .phone-app-label {
+    font-size: calc(9px * var(--ui-text-scale));
+    line-height: 1.2;
+  }
+  #phone-screen-body .phone-home .hp-new { font-size: 8px; padding: 1px 3px; }
+  #phone-screen-body .phone-home :is(.hp-new, .phone-app-badge) { right: 0; top: 0; }
 }
