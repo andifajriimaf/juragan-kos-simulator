@@ -1,3 +1,4 @@
+import { LAKE_MARKET_SPAWN, LAKE_KOS_SPAWN, LAKE_ROAD_NORTH_Z } from './game/sideZone/lakeMapLayout.ts';
 import { DeferredFrameWork } from './game/core/deferredFrameWork';
 import { FirstKosLoad } from './ui/firstKosLoad';
 import { yieldWorldFrame } from './world/worldBuildStages';
@@ -7963,7 +7964,7 @@ class JuraganKosGame {
       this.leftLotZone = zone;
       this.leftLotPortalMarker = createPortalFloorMarker(11.85, 0.05, 7.8, Math.PI / 2, 0xfbbf24);
       this.leftLotZone.scene.add(this.leftLotPortalMarker.group);
-      this.leftLotWestPortalMarker = createPortalFloorMarker(-12.15, 0.05, 9.35, -Math.PI / 2, 0x38bdf8);
+      this.leftLotWestPortalMarker = createPortalFloorMarker(11.85, 0.05, LAKE_ROAD_NORTH_Z, Math.PI / 2, 0x38bdf8);
       this.leftLotZone.scene.add(this.leftLotWestPortalMarker.group);
       this.leftLotZone.onLightningThunder = (distance, pan) => {
         sfx.playThunder(distance, pan);
@@ -8262,13 +8263,13 @@ class JuraganKosGame {
         this.controls.customWalkBounds = this.leftLotZone.walkBounds;
         this.controls.customGroundY = (x, z) =>
           this.leftLotZone ? this.leftLotZone.getGroundY(x, z) : 0;
-        this.controls.playerPos.set(11.4, 0, 6.25);
+        this.controls.playerPos.set(LAKE_KOS_SPAWN.x, 0, LAKE_KOS_SPAWN.z);
         this.controls.charFacingYaw = -Math.PI / 2;
         if (spawn === 'lake_top') {
-          // Kembali dari gang kecil pasar lewat gapura barat -> mendarat di depan gapura barat Lahan Kiri.
+          // Kembali dari gang kecil pasar -> jalan utara Lahan Kiri.
           this.marketEnteredFromWestGate = false;
-          this.controls.playerPos.set(-10.6, 0, 7.8);
-          this.controls.charFacingYaw = Math.PI / 2;
+          this.controls.playerPos.set(LAKE_MARKET_SPAWN.x, 0, LAKE_MARKET_SPAWN.z);
+          this.controls.charFacingYaw = -Math.PI / 2;
         }
         this.toast('🌱 Kebun & Danau KosKita — siap tanam & panen!', 'ok');
       } else if (target === 'market') {

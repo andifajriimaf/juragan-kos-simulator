@@ -1,12 +1,12 @@
-import { PIER_NORTH, PIER_SOUTH, PIER_WEST, onLongDeck } from './pierLayout.ts';
+import { PIER_DECK_NORTH, PIER_DECK_SOUTH, PIER_WEST, onLongDeck } from './pierLayout.ts';
 
 export const LAKE_BOARDWALK_SPANS = [
-  [-3.14, -1.26, true],
-  [-1.26, PIER_SOUTH, false],
-  [-4.4, -3.14, false],
-  [-9.4, -4.4, false],
-  [-14.4, -9.4, false],
-  [PIER_NORTH, -14.4, false],
+  [PIER_DECK_NORTH, -21.4, false],
+  [-21.4, -16.4, false],
+  [-16.4, -11.4, false],
+  [-11.4, -6.4, false],
+  [-6.4, -1.4, false],
+  [-1.4, PIER_DECK_SOUTH, false],
 ] as const;
 
 export const LAKE_BENCH_X = PIER_WEST + 0.34;

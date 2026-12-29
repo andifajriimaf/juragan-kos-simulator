@@ -1,5 +1,7 @@
 // Lahan kosong memanjang ke belakang. Save lama mempertahankan lebar bedeng asli.
 import { makeLotFence, makeLockedSign } from '../tropicalLot.ts';
+import { SALE_LOT } from '../../game/sideZone/lakeMapLayout.ts';
+import { makeGateSignTexture } from './gateSignBoard.ts';
 import * as THREE from 'three';
 import { Kit } from './gardenKit.ts';
 import { expansionRows, expansionFence } from './expansionGarden.ts';
@@ -26,19 +28,18 @@ export interface ExpansionLotPlacement {
 
 const SIGN_OFFSET = 0.87;
 const SIGN_WIDTH = 2.35;
-const OWNED_HALF_WIDTH = 11.2;
+const OWNED_HALF_WIDTH = (SALE_LOT.maxX - SALE_LOT.minX) / 2;
 export const EXPANSION_PLOT_PLACEMENTS: readonly ExpansionLotPlacement[] = [
-  { id: MAIN_EXPANSION_PLOT_ID, x: 0, z: 15, halfWidth: 3, halfDepth: 3.7 },
+  { id: MAIN_EXPANSION_PLOT_ID, x: (SALE_LOT.minX + SALE_LOT.maxX) / 2, z: (SALE_LOT.minZ + SALE_LOT.maxZ) / 2, halfWidth: OWNED_HALF_WIDTH, halfDepth: (SALE_LOT.maxZ - SALE_LOT.minZ) / 2 },
 ];
 
 const BED_ROW_MARGIN = 0.68;
 const BED_ROW_FALLBACK_SPACING = 1.02;
-const TRIGGER_FRONT_OVERHANG = 0.3;
-const TRIGGER_DEPTH_PADDING = 0.4;
 
 interface PlotVisualHandle {
   readonly id: LeftLotExpansionPlotId;
   readonly lockedGroup: THREE.Group;
+  readonly permanent: THREE.Group;
   readonly unlockedLevelGroups: readonly THREE.Group[];
   readonly readyBeacon: THREE.Mesh;
   readonly trigger: THREE.Mesh;
@@ -75,7 +76,22 @@ export class LeftLotExpansionBuilder {
 
       const lockedGroup = new THREE.Group();
       makeLotFence()(lockedGroup, 0, 0, hw * 2, hd * 2, true);
-      lockedGroup.add(makeLockedSign()(0, -hd + SIGN_OFFSET, Math.PI));
+      const saleSign = makeLockedSign()(0, -hd + SIGN_OFFSET, Math.PI);
+      const label = saleSign.children.find(child => child instanceof THREE.Mesh && !(child instanceof THREE.InstancedMesh));
+      if (label instanceof THREE.Mesh && label.material instanceof THREE.MeshStandardMaterial) {
+        label.material.map?.dispose();
+        label.material.map = makeGateSignTexture(2.26, 1.22, { title: 'TANAH DIJUAL', subtitle: 'Lahan Usaha' });
+        label.material.needsUpdate = true;
+      }
+      lockedGroup.add(saleSign);
+      // Permanent lot perimeter also separates the main field after purchase.
+      const permanent = new THREE.Group();
+      const lotBoundary = new Kit(permanent, mat);
+      expansionFence(lotBoundary, hw, -hd, hd);
+      for (const y of [.32,.61]) lotBoundary.box(0xd89a57,0,y,-hd,hw*2,.094,.08);
+      lotBoundary.finish();
+      plotRoot.add(permanent);
+      permanent.visible = false;
       plotRoot.add(lockedGroup);
 
       // --- B. Tampilan sesudah dibeli: Full Lahan Tanah berjenjang (makin luas ke belakang) ---
@@ -90,7 +106,7 @@ export class LeftLotExpansionBuilder {
 
         const field = new Kit(levelGroup,mat);
         field.box(0xba8959,0,.04,frontZ+depth/2,OWNED_HALF_WIDTH*2-.2,.08,depth-.1);
-        expansionFence(field,OWNED_HALF_WIDTH,frontZ+.1,frontZ+depth-.1);
+
         field.finish();
         const rowSpacing = rows > 1 ? (depth - BED_ROW_MARGIN * 2) / (rows - 1) : BED_ROW_FALLBACK_SPACING;
         const frames = new THREE.InstancedMesh(beds,mat,rows);
@@ -98,6 +114,7 @@ export class LeftLotExpansionBuilder {
         for (let r=0;r<rows;r++) {
           scratch.position.set(0,0,frontZ+BED_ROW_MARGIN+r*rowSpacing);
           scratch.rotation.y = r%2 ? Math.PI : 0;
+          scratch.scale.set(OWNED_HALF_WIDTH / 11.2,1,1);
           scratch.updateMatrix();
           frames.setMatrixAt(r,scratch.matrix);
           crops.setMatrixAt(r,scratch.matrix);
@@ -145,6 +162,7 @@ export class LeftLotExpansionBuilder {
       this.handles.push({
         id: place.id,
         lockedGroup,
+        permanent,
         unlockedLevelGroups,
         readyBeacon,
         trigger,
@@ -168,6 +186,7 @@ export class LeftLotExpansionBuilder {
           expansion?.plots?.fish_smokehouse?.unlocked
       );
       h.lockedGroup.visible = !unlocked;
+      h.permanent.visible = unlocked;
       const level = unlocked ? getExpansionLandLevel(plot) : 0;
       for (let lv = 0; lv < h.unlockedLevelGroups.length; lv++) {
         h.unlockedLevelGroups[lv].visible = unlocked && lv === level - 1;
@@ -183,14 +202,13 @@ export class LeftLotExpansionBuilder {
         h.lastAppliedLevel = level;
         const place = EXPANSION_PLOT_PLACEMENTS[i];
         const width = unlocked ? OWNED_HALF_WIDTH : place.halfWidth;
-        const depth = unlocked ? getExpansionLandLevelSpec(level).depthMeters : place.halfDepth * 2;
         h.trigger.userData.interactable.kind = unlocked ? 'left_lot_expansion_plot' : 'future_lot_sale';
-        h.trigger.position.z = h.frontWorldZ + (unlocked ? depth / 2 - TRIGGER_FRONT_OVERHANG : SIGN_OFFSET);
-        h.trigger.scale.x = unlocked ? width * 2 / SIGN_WIDTH : 1;
-        h.trigger.scale.z = unlocked ? depth + TRIGGER_DEPTH_PADDING : 1;
+        h.trigger.position.z = h.frontWorldZ + SIGN_OFFSET;
+        h.trigger.scale.x = unlocked ? Math.min(4, width * 2 / SIGN_WIDTH) : 1;
+        h.trigger.scale.z = 1;
         h.collider.minX = place.x - width - 0.04;
         h.collider.maxX = place.x + width + 0.04;
-        h.collider.maxZ = h.frontWorldZ + depth + 0.02;
+        h.collider.maxZ = SALE_LOT.maxZ + 0.02;
       }
     }
   }

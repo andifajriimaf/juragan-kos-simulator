@@ -1,4 +1,4 @@
-import { onLongDeck } from './pierLayout.ts';
+import { onLongDeck, PIER_WEST, PIER_EAST, PIER_NORTH, PIER_SOUTH, PIER_DECK_NORTH, PIER_DECK_SOUTH } from './pierLayout.ts';
 // State machine murni untuk animasi 3D Kebun Lahan Kiri (Tanam, Siram, & Panen).
 // Nol alokasi di loop update(dt), bebas DOM & Three.js, mudah diuji unit test.
 
@@ -138,34 +138,15 @@ export function computeSproutPopScale(t: number): number {
 }
 
 export const DOCK_DECK_Y = 0.34;
-export const DOCK_RAMP_START_X = 3.95;
-export const DOCK_DECK_START_X = 4.78;
-export const DOCK_DECK_END_X = 6.92;
-export const DOCK_MIN_Z = -3.22;
-export const DOCK_MAX_Z = -1.18;
 
-/** Tinggi permukaan Y yang bisa dinaiki pemain di dermaga mancing Lahan Kiri (ramp mulus 0 -> 0.315 m). */
+/** Continuous walkable ramps at both ends; no access from the garden. */
 export function getDockWalkableY(x: number, z: number): number {
-  if (onLongDeck(x,z)) return DOCK_DECK_Y;
-  if (z < DOCK_MIN_Z || z > DOCK_MAX_Z) return 0;
-  if (x >= DOCK_DECK_START_X && x <= DOCK_DECK_END_X) return DOCK_DECK_Y;
-  if (x >= DOCK_RAMP_START_X && x < DOCK_DECK_START_X) {
-    const t = (x - DOCK_RAMP_START_X) / (DOCK_DECK_START_X - DOCK_RAMP_START_X);
-    return t * DOCK_DECK_Y;
-  }
-  return 0;
+  if (x < PIER_WEST || x > PIER_EAST || z < PIER_NORTH || z > PIER_SOUTH) return 0;
+  if (z < PIER_DECK_NORTH) return DOCK_DECK_Y * (z - PIER_NORTH) / (PIER_DECK_NORTH - PIER_NORTH);
+  if (z > PIER_DECK_SOUTH) return DOCK_DECK_Y * (PIER_SOUTH - z) / (PIER_SOUTH - PIER_DECK_SOUTH);
+  return DOCK_DECK_Y;
 }
 
-/**
- * True hanya saat pemain sudah naik / berdiri di atas dek jembatan dermaga mancing.
- * Mencegah tombol Mancing muncul saat pemain masih di rumput atau jauh dari danau.
- */
 export function isPlayerOnFishingPier(x: number, z: number): boolean {
-  if (onLongDeck(x,z)) return true;
-  return (
-    x >= DOCK_DECK_START_X &&
-    x <= DOCK_DECK_END_X &&
-    z >= DOCK_MIN_Z &&
-    z <= DOCK_MAX_Z
-  );
+  return onLongDeck(x, z);
 }

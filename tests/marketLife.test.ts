@@ -66,35 +66,35 @@ test('gang kecil di antara dua toko awal menembus ke Kebun & Danau, dan sebalikn
   assert.match(main, /activeZone === 'market' && autoZoneTarget === 'left_lot'[\s\S]*?transitionToZone\('left_lot', 'lake_top'\)/);
 });
 
-test('jalan barat Lahan Kiri dibuka dengan gapura "← PASAR" dan menembus ke gang kecil Pasar RT 04', () => {
+test('jalan utara Lahan Kiri dibuka dengan gapura "PASAR →" dan menembus ke gang kecil Pasar RT 04', () => {
   // Pagar penutup lama dihapus, diganti gapura kayu beratap genteng kembar gapura KOSKITA.
   assert.doesNotMatch(leftLot, /Pagar kayu penutup ujung gang kiri/);
-  assert.match(leftLot, /const lx = -13\.5;/);
-  assert.match(leftLot, /makeGateSignTexture\(4\.4, 0\.72, \{ title: '←  PASAR' \}\)/);
-  assert.match(leftLot, /this\.addBox\(0\.12, 0\.72, 4\.4, 0\.18, 3\.15, 7\.8, pasarSignMat/);
+  assert.match(leftLot, /const lx = LAKE_GATE_X;/);
+  assert.match(leftLot, /makeGateSignTexture\(4\.4, 0\.72, \{ title: 'PASAR  →' \}\)/);
+  assert.match(leftLot, /this\.addBox\(0\.12, 0\.72, 4\.4, -0\.18, 3\.15, LAKE_ROAD_NORTH_Z, pasarSignMat/);
   assert.match(leftLot, /id: 'zone_portal_market_west'/);
   assert.match(leftLot, /kind: 'zone_portal_market_west'/);
-  assert.match(leftLot, /label: '← Pasar Kampung RT 04 \(lewat Gang Kecil\)'/);
+  assert.match(leftLot, /label: 'Pasar Kampung RT 04 →'/);
   // Batas jalan mencakup mulut gapura barat; salju menutup atap gapura baru.
-  assert.match(leftLot, /minX: -12\.8,/);
+  assert.match(leftLot, /walkBounds: ZoneWalkBounds = LAKE_WALK_BOUNDS/);
   assert.doesNotMatch(leftLot, /pasarRidgeSnow\.position\.set\(-13\.5, 4\.59, 7\.8\)/);
 
   // Interaksi memakai spawn gang kecil, dan walkthrough otomatis mengenali gapura barat.
   assert.match(interactions, /case 'zone_portal_market_west': \{[\s\S]*?transitionToZone\('market', 'market_gang_west'\)/);
   const walkthrough = readFileSync(resolve('src/world/zonePortalWalkthrough.ts'), 'utf8');
   assert.match(walkthrough, /id: 'left_lot_west_to_market'/);
-  assert.match(walkthrough, /minX: -12\.9,[\s\S]*?maxX: -12\.05,[\s\S]*?minZ: 5\.0,[\s\S]*?maxZ: 10\.6,/);
+  assert.match(walkthrough, /id: \'left_lot_west_to_market\',[\s\S]*?minX: 12\.1,[\s\S]*?maxX: 12\.9,[\s\S]*?minZ: LAKE_ROAD_NORTH_Z/);
 
   // Muncul di gang kecil pasar; pulang lewat gang pasar selalu mendarat di depan gapura barat Lahan Kiri.
   assert.match(main, /spawn === 'market_gang_west'\)[\s\S]*?this\.controls\.playerPos\.set\(-10\.4, 0, -3\.2\)/);
   assert.match(main, /this\.marketEnteredFromWestGate = true;/);
   assert.match(
     main,
-    /spawn === 'lake_top'\) \{[\s\S]*?this\.marketEnteredFromWestGate = false;[\s\S]*?this\.controls\.playerPos\.set\(-10\.6, 0, 7\.8\)/
+    /spawn === 'lake_top'\) \{[\s\S]*?this\.marketEnteredFromWestGate = false;[\s\S]*?this\.controls\.playerPos\.set\(LAKE_MARKET_SPAWN.x, 0, LAKE_MARKET_SPAWN.z\)/
   );
   // Gapura kecil di kebun bagian atas sudah dihapus: tidak ada lagi mendarat di kebun bagian atas.
   assert.doesNotMatch(main, /playerPos\.set\(-1\.8, 0, -4\.4\)/);
-  assert.match(main, /createPortalFloorMarker\(-12\.15, 0\.05, 9\.35, -Math\.PI \/ 2, 0x38bdf8\)/);
+  assert.match(main, /createPortalFloorMarker\(11\.85, 0\.05, LAKE_ROAD_NORTH_Z, Math\.PI \/ 2, 0x38bdf8\)/);
 });
 
 test('gapura & jalan gang Pasar sama persis dengan gang samping kos', () => {
@@ -127,7 +127,7 @@ test('semua gapura kampung memakai papan nama panjang & rata tengah dari resep y
   // Gapura KOSKITA & PASAR: papan panjang 4,4 m rata tengah (bukan kotak kecil di sisi kanan).
   assert.match(leftLot, /sign: \{ offsetX: 0, z: -0\.18, y: 3\.15, width: 4\.4, height: 0\.72 \}/);
   assert.match(leftLot, /makeGateSignTexture\(4\.4, 0\.72, \{ title: 'KOSKITA  →' \}\)/);
-  assert.match(leftLot, /this\.addBox\(0\.12, 0\.72, 4\.4, -0\.18, 3\.15, 7\.8, returnSignMat/);
+  assert.match(leftLot, /this\.addBox\(0\.12, 0\.72, 4\.4, -0\.18, 3\.15, LAKE_ROAD_SOUTH_Z, returnSignMat/);
 
   // Gapura Pasar RT 04, gapura barat Pasar, & gapura gang memakai resep papan yang sama.
   assert.match(pasarGate, /makeGateSignTexture\(BOARD_WIDTH, BOARD_HEIGHT, \{/);

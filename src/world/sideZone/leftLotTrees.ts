@@ -21,35 +21,14 @@ const TREE_COLLIDER_HALF = 0.3;
 
 /** Pohon biasa di tepi lahan + tepi barat/selatan danau: [x, z, skala]. */
 const REGULAR_TREE_SPOTS: readonly [number, number, number][] = [
-  [-15.5, -6.5, 1.05],
-  [-15.2, 1.2, 0.95],
-  [-8.5, -12.2, 1.15],
-  [0.5, -12.5, 1.0],
-  [3.6, -11.8, 1.08],
-  [-12.2, 19.4, 1.0],
-  [-2.2, 19.6, 1.12],
-  [10.2, 19.5, 0.96],
-  // Tepi barat & selatan danau: rindang di sisi air, senada pohon kos.
-  [4.35, -10.55, 0.95],
-  [7.55, 4.32, 0.86],
+  [-14.6,-25.1,1.05],[-14.8,-21.5,.95],[-14.5,-17.7,1.15],
+  [-14.9,-14.0,1.0],[-14.6,-10.4,1.08],[-14.7,-6.8,1.0],
+  [-14.5,-3.2,1.12],[-14.8,.4,.96],
 ];
-
-/** Cemara hijau abadi di tepi danau belakang kebun & sisi jalan: model & skala sama seperti cemara kosan. */
 const PINE_TREE_SPOTS: readonly [number, number, number][] = [
-  [4.55, -13.6, 0.8],
-  [3.0, -16.6, 0.76],
-  [4.7, -19.6, 0.82],
-  [-4.6, -12.5, 0.78],
-  [4.5, -5.75, 0.74],
-  [12.05, 4.3, 0.78],
+  [11.6,4.15,.78],[12.2,-25.1,.8],
 ];
-
-/** Pohon yang berdiri di area jalan pemain & perlu collider batang. */
-const COLLIDABLE_TREE_SPOTS: readonly (readonly [number, number, number])[] = [
-  [7.55, 4.32, 0.86],
-  [4.5, -5.75, 0.74],
-  [12.05, 4.3, 0.78],
-];
+const COLLIDABLE_TREE_SPOTS = PINE_TREE_SPOTS;
 
 export class LeftLotTrees {
   public readonly group = new THREE.Group();

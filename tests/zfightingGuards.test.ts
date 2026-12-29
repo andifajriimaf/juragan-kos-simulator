@@ -20,8 +20,8 @@ test('main PerspectiveCamera keeps near >= 0.35 for mobile depth-buffer precisio
 test('GardenPlotBuilder natural soil sits above the ground and locked plots are not rendered', () => {
   const builder = new GardenPlotBuilder();
   try {
-    const soil = builder.group.children.find(o => o instanceof THREE.InstancedMesh && o.count === 6);
-    assert.ok(soil instanceof THREE.InstancedMesh, 'one compact batch contains the six starting plots');
+    const soil = builder.group.children.find(o => o instanceof THREE.InstancedMesh && o.count === 10);
+    assert.ok(soil instanceof THREE.InstancedMesh, 'one compact batch contains the ten starting plots');
     const matrix = new THREE.Matrix4();
     const position = new THREE.Vector3();
     for (let i = 0; i < soil.count; i++) {
@@ -29,7 +29,7 @@ test('GardenPlotBuilder natural soil sits above the ground and locked plots are 
       position.setFromMatrixPosition(matrix);
       assert.ok(position.y >= 0.025, 'tilled soil should sit above the grass plane, not coplanar');
     }
-    assert.equal(builder.interactables.filter(o => o.visible).length, 7, 'six plots plus next upgrade');
+    assert.equal(builder.interactables.filter(o => o.visible).length, 11, 'ten plots plus next upgrade');
     assert.equal(builder.colliders.length, 0, 'natural ground remains walkable');
     assert.equal(builder.group.children.filter(o => o instanceof THREE.InstancedMesh).length, 2,
       'empty garden allocates only soil and sparkle batches, not 18 crop geometries');

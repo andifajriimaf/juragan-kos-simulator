@@ -102,6 +102,6 @@ test('tombol Mancing hanya muncul saat pemain sudah naik di atas dek jembatan de
   assert.equal(isInteractionSkipped(fishingSpot, st, probe({ player: { x: 5.8, y: 0, z: -3.8 } })), true);
   assert.equal(isInteractionSkipped(fishingSpot, st, probe({ player: { x: 5.8, y: 0, z: -0.6 } })), true);
   // Sudah berdiri di atas dek jembatan dermaga -> aktif
-  assert.equal(isInteractionSkipped(fishingSpot, st, probe({ player: { x: 5.2, y: 0.34, z: -2.2 } })), false);
-  assert.equal(isInteractionSkipped(fishingSpot, st, probe({ player: { x: 6.5, y: 0.34, z: -2.0 } })), false);
+  assert.equal(isInteractionSkipped(fishingSpot, st, probe({ player: { x: 8.0, y: 0.34, z: -2.2 } })), false);
+  assert.equal(isInteractionSkipped(fishingSpot, st, probe({ player: { x: 8.8, y: 0.34, z: -2.0 } })), false);
 });

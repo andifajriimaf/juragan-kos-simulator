@@ -11,7 +11,7 @@ import { calculateShippingBinPayout } from '../../game/sideZone/shippingBinRules
 import { tagInteractable } from '../kosUtils.ts';
 import { disposeObject3D } from '../disposeObject.ts';
 
-const BIN_X = -3.45;
+const BIN_X = -6.03;
 const BIN_Z = 3.25;
 
 export class ShippingBinBuilder {

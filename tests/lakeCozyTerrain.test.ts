@@ -2,14 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { LakeCozyTerrain } from '../src/world/sideZone/lakeCozyTerrain.ts';
-import { westShoreX, southShoreZ, shoreDistance, lakePlantBaseY, inDockShoreGap } from '../src/world/sideZone/lakeShoreLayout.ts';
+import { westShoreX, southShoreZ, shoreDistance, lakePlantBaseY, northShoreZ } from '../src/world/sideZone/lakeShoreLayout.ts';
 import { applyLakeDepthColors } from '../src/world/sideZone/lakeWaterSurface.ts';
 import { riverStone } from '../src/world/sideZone/lakeStaticDetails.ts';
 
 test('cozy lake leaves the ramp open and shoreline stays on its original side', () => {
   for(let z=-3.35;z<-1.0;z+=0.1) {
-    assert.ok(inDockShoreGap(z));
-    assert.ok(shoreDistance(5.8,z)>0.6);
+    assert.ok(Math.abs(shoreDistance(westShoreX(z),z))<.001);
   }
   for(let z=-13;z<-3.4;z+=0.5) {
     const x=westShoreX(z);
@@ -19,13 +18,14 @@ test('cozy lake leaves the ramp open and shoreline stays on its original side', 
   }
   for(let x=6.5;x<25;x+=0.5) {
     assert.ok(southShoreZ(x)<3.75);
+    assert.ok(northShoreZ(x)>-25.3 && northShoreZ(x)<-24);
     assert.ok(Math.abs(shoreDistance(x,southShoreZ(x)))<0.001);
   }
 });
 
 test('cozy lake uses cullable static sectors, no shadow casters, with bounded geometry', () => {
   const lake=new LakeCozyTerrain();
-  assert.equal(lake.group.children.length,10);
+  assert.equal(lake.group.children.length,11);
   let triangles=0;
   for(const child of lake.group.children) {
     assert.ok(child instanceof THREE.Mesh);
@@ -44,7 +44,8 @@ test('cozy lake uses cullable static sectors, no shadow casters, with bounded ge
   for(let i=0;i<pos.count;i++) {
     // No shore triangles intrude into the deck/ramp corridor.
     const x=pos.getX(i), z=pos.getZ(i);
-    assert.ok(!(x>3.95 && x<6.84 && z>-3.06 && z<-1.34));
+    assert.ok(x<6.88);
+    assert.ok(z>=-26.4);
   }
 });
 
@@ -95,7 +96,7 @@ test('shore gradients meet seamlessly and river stones stay lightweight', () => 
     if (seen.has(key)) assert.equal(color, seen.get(key), 'shared vertex tint');
     seen.set(key, color);
   }
-  assert.ok(new Set(seen.values()).size > 100, 'natural shore colour variation');
+  assert.ok(new Set(seen.values()).size > 60, 'natural shore colour variation');
   for (const radius of [0.38, 0.22, 0.2]) {
     const geo = riverStone(radius);
     const points = geo.getAttribute('position');

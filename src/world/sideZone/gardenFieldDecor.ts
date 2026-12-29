@@ -1,14 +1,13 @@
 // Dekorasi V3: jalur tanah, gudang, pagar, peralatan dan bunga. Static mesh per tahap.
 import * as THREE from 'three';
+import { FIELD_CENTER_X, FIELD_WEST_X, FIELD_EAST_X, FIELD_PATH_WIDTH, FIELD_REAR_Z, FIELD_FRONT_Z } from '../../game/sideZone/lakeMapLayout.ts';
 import { Kit } from './gardenKit.ts';
 import type { AABB } from '../KosWorld';
 import { FIELD_BACK_Z as BACK_Z, gardenUpgradePosition, isGardenAreaCleared } from '../../game/sideZone/gardenField.ts';
 import { disposeObject3D } from '../disposeObject.ts';
 
 const WOOD=0x95613b, LIGHT=0xc79456, DARK=0x543522, ROOF=0xab593d, GREEN=0x527b51, IRON=0x62766f;
-const FRONT_Z=-4.4;
-
-const LEFT=-12.8, RIGHT=5.35;
+const LEFT=FIELD_WEST_X, RIGHT=FIELD_EAST_X;
 const pathY=.012;
 function fence(k:Kit,x1:number,z1:number,x2:number,z2:number):void{
   const dx=x2-x1,dz=z2-z1,L=Math.hypot(dx,dz),a=Math.atan2(-dz,dx),n=Math.ceil(L/1.7);
@@ -99,26 +98,25 @@ export class GardenFieldDecor {
     for(let i=0;i<5;i++){const g=new THREE.Group(),boundary=new THREE.Group();this.group.add(g,boundary);this.levels.push(g);this.boundaries.push(boundary);this.fences.push([])}
     const base=new Kit(this.levels[0],this.mat);
     shelter(base,-10.0,2.85);barrel(base,-8.15,3.31);basket(base,-8.6,2.3,true);basket(base,-8.0,2.32,false);
-    lantern(base,-6.27,1.98);for(const [x,z] of [[-11.75,2.1],[-11.5,3.9],[-6.12,3.62],[-7.8,4.02]])flowers(base,x,z,x);
-    dirtPath(base,-2.5,3.18,-6.08,1.22,.92);dirtPath(base,-6.1,1.22,-9.15,1.22,.88);
-    dirtPath(base,-5.58,1.30,-5.58,-4.35,.84);dirtPath(base,-10.25,-1.84,-5.6,-1.84,.77);
-    flowers(base,-7.35,2.87,1);
-    flowers(base,-6.85,2.78,3);
+    lantern(base,-7.3,1.98);for(const [x,z] of [[-11.75,2.1],[-11.5,3.9],[-7.5,3.9]])flowers(base,x,z,x);
+    dirtPath(base,FIELD_CENTER_X,FIELD_FRONT_Z,FIELD_CENTER_X,FIELD_REAR_Z,FIELD_PATH_WIDTH);
+    // Cozy garden sign above the side entrance, clear of the center path.
+    for (const y of [.82,1.48]) base.box(WOOD,-7.6,y,2.85,1.82,.061,.13);
+    for (const x of [-8.47,-6.73]) base.box(WOOD,x,1.15,2.85,.065,.64,.13);
+    for (const side of [-1,1]) base.box(ROOF,-7.6,1.56,2.85+side*.105,1.97,.064,.25,side*.42);
+    base.box(0xd58955,-7.6,1.63,2.85,2,.065,.085);
     base.finish();
-    const phase2=new Kit(this.levels[1],this.mat);dirtPath(phase2,-5.58,-1.84,3.67,-1.84,.77);phase2.finish();
     for(let i=0;i<5;i++){
       const boundary=new Kit(this.boundaries[i],this.mat);
-      fence(boundary,LEFT,BACK_Z[i],RIGHT,BACK_Z[i]);boundary.finish();
-      this.fences[i].push(collider(LEFT,BACK_Z[i],RIGHT,BACK_Z[i]));
-      if(i<2)continue;
-      const front=i===2?FRONT_Z:BACK_Z[i-1],back=BACK_Z[i],mid=(front+back)/2;
+      // Last fence is the permanent sale-lot boundary, built by the lot itself.
+      if(i<4){
+        fence(boundary,LEFT,BACK_Z[i],RIGHT,BACK_Z[i]);boundary.finish();
+        this.fences[i].push(collider(LEFT,BACK_Z[i],RIGHT,BACK_Z[i]));
+      }
+      if(i===0)continue;
       const k=new Kit(this.levels[i],this.mat);
-
-      dirtPath(k,-5.58,front,-5.58,back,.84);dirtPath(k,-10.25,mid,3.67,mid,.77);
-      lantern(k,3.95,front-.8);for(let j=0;j<3;j++)flowers(k,-11.08,front-.9-j*1.3,j);
-      if(i===4){barrel(k,-11.0,back+.7);basket(k,-10.62,back+.4,true)}
-      k.finish();
-
+      // Small flowers along the outer edge instead of in the new bed rows.
+      flowers(k,FIELD_WEST_X+.22,BACK_Z[i]+.28,i);k.finish();
     }
   }
   /** Call only when tier changes. Locked land retains its natural scatter. */
@@ -131,7 +129,7 @@ export class GardenFieldDecor {
     this.activeColliders.length=0;
     for(let i=0;i<5;i++){
       this.levels[i].visible=i<level;this.boundaries[i].visible=i===level-1;
-      if(i===level-1)this.activeColliders.push(this.fences[i][0]);
+      if(i===level-1)this.activeColliders.push(...this.fences[i]);
 
     }
     this.activeColliders.push(collider(-11.32,1.92,-8.68,3.76));
