@@ -642,6 +642,14 @@ function handlePhoneWaSection(ctx: PhoneClickCtx): boolean {
           host.activeTab = 'shop';
         }
         host.render();
+        if (kind === 'paint') {
+          // Setelah render memulihkan scroll lama, prioritaskan permintaan WA sebelum layar tampil.
+          const list = host.screenEl.querySelector<HTMLElement>('.phone-shop-body');
+          const paint = list?.querySelector('[data-shop-paint].shop-requested');
+          if (paint) paint.scrollIntoView({ behavior: 'instant', block: 'center' });
+          else if (list) list.scrollTop = 0;
+          break;
+        }
         requestAnimationFrame(() => {
           const hl = host.screenEl.querySelector('.shop-requested');
           if (hl) hl.scrollIntoView({ behavior: 'smooth', block: 'center' });

@@ -151,6 +151,27 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
       document.getElementById('phone-home-bar').click();
     }
     await checkPhase8bPhone(phone, st, body, check);
+    const paintState = createInitialState('normal');
+    paintState.rooms[1].tenant = {
+      name: 'Sari', archetypeLabel: 'Mahasiswa',
+      complaint: { id: 'qa-paint', kind: 'paint', targetPaint: 'sage', message: 'Minta cat sage', resolved: false },
+    };
+    phone.open(paintState, 'shop');
+    phone.shopRoomIdx = 1;
+    phone.shopCategory = 'dekor_cat';
+    phone.render();
+    const oldList = body.querySelector('.phone-shop-body');
+    oldList.scrollTop = oldList.scrollHeight;
+    phone.open(paintState, 'wa');
+    phone.shopRoomIdx = 0;
+    body.querySelector('[data-mid]').click();
+    body.querySelector('[data-wa-action="shop"]').click();
+    await frame();
+    const list = body.querySelector('.phone-shop-body').getBoundingClientRect();
+    const chip = body.querySelector('[data-shop-paint="sage"].shop-requested').getBoundingClientRect();
+    check(chip.height > 0 && chip.top + chip.height / 2 >= list.top && chip.top + chip.height / 2 <= list.bottom,
+      'Buka Toko dari WA tidak menampilkan cat yang diminta');
+    phone.open(st, 'home');
     body.querySelector('.phone-app-icon[data-app="wa"]').click();
     body.querySelector('[data-mid]').click();
     check(body.querySelector('#wa-thread-scroll'), 'Percakapan WA tidak terbuka');
