@@ -265,3 +265,34 @@ test('obrolan santai penghuni menjaga identitas, menu asal dan kondisi penghuni'
     assert.deepEqual(t, before);
   }
 });
+
+test('obrolan tujuh profil mengikuti suasana hati dan tingkat kedekatan', async () => {
+  const { openTenantChat } = await import('../src/ui/dialogue/tenantChat.ts');
+  const topics = new Set<string>();
+  for (const archetype of ['mahasiswa', 'karyawan', 'anak_rantau', 'desainer', 'kreator', 'gamer', 'wfh'] as const) {
+    const t = tenant({ archetype, satisfaction: 75 });
+    const before = structuredClone(t);
+    for (const mood of TENANT_MOOD_IDS) {
+      for (const hearts of [0, 2, 4]) {
+        for (let day = 1; day <= 4; day++) {
+          const dialogs: import('../src/ui/dialogue/NpcDialogueUI.ts').DialogueOpenConfig[] = [];
+          openTenantChat(t, day, 101, { speakerName: t.name, text: 'Halo', choices: [] },
+            cfg => dialogs.push(cfg), () => {}, { mood, hearts });
+          const chat = dialogs[0];
+          assert.equal(chat.choices.length, 2);
+          for (const choice of chat.choices) choice.onSelect();
+          assert.notEqual(dialogs[1].text, dialogs[2].text);
+          if (day === 1 && mood === 'tenang') topics.add(chat.text);
+          if (day === 3 && mood === 'tenang') {
+            assert.match(chat.text, hearts >= 4 ? /pulang ke kos/ : hearts >= 2 ? /foto kos/ : /goreng bawang/);
+          }
+          if (mood === 'lelah') assert.match(chat.text, /teh|menguap/);
+          if (mood === 'kesal' || mood === 'kecewa') assert.match(chat.text, /ketus|cerita/);
+          if (mood === 'ceria' && day === 4) assert.match(chat.text, /saku celana/);
+        }
+      }
+    }
+    assert.deepEqual(t, before);
+  }
+  assert.equal(topics.size, 7);
+});

@@ -4,6 +4,7 @@
 // punya modul sendiri; teks, pilihan, & urutannya tidak diubah.
 
 import { computeRoomRent } from '../../data/data.ts';
+import { getHeartLevel, getNpcAffinity, getTenantAffinityKey } from '../../story/friendship.ts';
 import { openTenantChat } from '../dialogue/tenantChat.ts';
 import type { DialogueChoice, DialogueOpenConfig } from '../dialogue/NpcDialogueUI.ts';
 import type { TenantChoiceCtx, TenantModalHost } from './tenant/context.ts';
@@ -26,7 +27,7 @@ export function openTenantModal(host: TenantModalHost, roomIndex: number): void 
   if (!t) return;
   const rent = t.agreedRent || computeRoomRent(room.furniture, room.wallPaint, st.upgrades.fasad_mewah, st.kosTheme);
 
-  const { text, metaHtml, lineKey, line } = tenantGreeting(st, room, t, rent);
+  const { text, metaHtml, lineKey, moodId, line } = tenantGreeting(st, room, t, rent);
   // 6.5.7: ingat kalimat sapaan yang baru dipakai supaya tidak berulang saat dibuka lagi.
   rememberTenantLine(st, lineKey, line);
   const choices: DialogueChoice[] = [];
@@ -49,7 +50,12 @@ export function openTenantModal(host: TenantModalHost, roomIndex: number): void 
   if (t.activity !== 'sleeping' && t.activity !== 'out') {
     const chat: DialogueChoice = {
       label: 'Ngobrol sebentar, yuk.',
-      onSelect: () => openTenantChat(t, st.day, room.id, menu, cfg => host.openRpgDialogue(cfg), () => host.closeModal()),
+      onSelect: () => {
+        const key = getTenantAffinityKey(t.name, room.id, st.day - (t.daysStayed ?? 0));
+        openTenantChat(t, st.day, room.id, menu, cfg => host.openRpgDialogue(cfg), () => host.closeModal(), {
+          mood: moodId, hearts: getHeartLevel(getNpcAffinity(st, key)),
+        });
+      },
     };
     // Tagihan, keluhan dan perbaikan tetap didahulukan.
     if (line) choices.unshift(chat);
