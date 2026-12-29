@@ -400,3 +400,10 @@ test('F6-07: efek visual (partikel, atmosfer, feedback) sinkron dengan preset gr
   assert.ok(skySrc.includes('host.weatherFxEnabled !== false'));
   assert.ok(!skySrc.includes('host.snowGeo.drawRange.count'));
 });
+
+test('empat pejalan menyusut satu per tahap malam di kos dan pasar', () => {
+  const counts = [18, 19, 20, 22, 0, 4].map(hour =>
+    activeActorCount(4, computeStreetCrowdLevels(hour).pedestrianDensity)
+  );
+  assert.deepEqual(counts, [4, 3, 2, 1, 1, 1]);
+});
