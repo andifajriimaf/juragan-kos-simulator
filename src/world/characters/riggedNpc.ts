@@ -248,11 +248,18 @@ export function createRiggedGlbNpc(
   const bones = findRigBones(cloned);
   const { bThighL, bThighR, bShinL, bShinR, bArmL, bArmR, bForeL, bForeR, bHandL, bHandR, bFootL, bFootR, bSpine, bHead, footLBone, footRBone, isMixamoRig } = bones;
   const { aimBoneToward, _vA, _vB } = createAimBoneToward(root);
+  let seatContactY: number | undefined;
   if (sitHandsOnThighs && bThighL) {
     root.updateMatrixWorld(true);
     bThighL.getWorldPosition(_vA);
     root.worldToLocal(_vA);
     sitDropY = Math.max(sitDropY, _vA.y - targetHeight * 0.293);
+    if (bShinL) {
+      // Estimate clothed thigh depth once from the scaled skeleton, without skinning vertices.
+      bShinL.getWorldPosition(_vB);
+      root.worldToLocal(_vB);
+      seatContactY = _vA.y - sitDropY - 0.37 * _vA.distanceTo(_vB);
+    }
   }
   const { mixer, actIdle, actWalk, hasSpecialClip, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX } = setupRigAnimations(cloned, bundle, bones, root, baseClonedY);
   const farming = new GardenPose(root,bones,aimBoneToward);
@@ -327,6 +334,7 @@ export function createRiggedGlbNpc(
 
   const character: AnimatedFbxCharacter = {
     group: root,
+    seatContactY,
     isWalking: false,
     isSitting: false,
     setWalking(w: boolean) {

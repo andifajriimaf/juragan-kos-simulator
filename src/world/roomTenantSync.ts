@@ -2,6 +2,7 @@
 // penghuni, penempatan aktivitas (tidur, taman, kios, halaman), badge emosi, & HP.
 // Dipisah dari KosWorld; host menyediakan state aktor & aksi pemanggil.
 
+import { seatOnBed } from './tenantSeating.ts';
 import * as THREE from 'three';
 import type { FurnitureType, GameState } from '../types';
 import { ALL_FURNITURE_TYPES } from '../game/core/furniture';
@@ -219,11 +220,9 @@ export function syncRoomShellState(
               : rState.block === 'B'
               ? host.blockBGroup
               : host.scene;
-          const bedZ = rState.block === 'B' ? -8.3 : -7.1;
-          if ((rState.tenant?.activity || 'in_room') === 'in_room' && !rState.invitedIn) {
-            rig.setSitting(true);
-            rig.group.position.set(rv.centerX - 0.44, rv.baseY + 0.16, bedZ + 0.05);
-            rig.group.rotation.set(0, Math.PI / 2, 0);
+          if ((rState.tenant?.activity || 'in_room') === 'in_room' && !rState.invitedIn &&
+              (rState.furniture.kasur || rState.furniture.kasur_mewah)) {
+            seatOnBed(rig, rv.furnitureMeshes, rState.furniture.kasur_mewah);
           }
           if (host.movingInTenant && host.movingInTenant.roomIndex === idx) {
             rig.group.visible = false;
@@ -379,14 +378,20 @@ export function syncTenantPlacementState(
       rv.tenantRig.group.visible = true;
       rv.tenantRig.group.rotation.x = 0;
       rv.tenantRig.group.rotation.z = 0;
+      if (rv.tenantRig.isSitting) {
+        const pos = rv.tenantRig.group.position;
+        pos.y = pos.z < -3.5 ? rv.baseY + 0.16 : 0;
+      }
       rv.tenantRig.setSitting(false);
       rv.tenantRig.setWalking(true);
       const phoneProp = rv.tenantRig.group.getObjectByName('tenant_phone_prop');
       if (phoneProp) phoneProp.visible = false;
     } else {
       rv.tenantRig.group.visible = true;
-      const chillingOnBed = act === 'in_room' && !rState.invitedIn;
-      rv.tenantRig.setSitting(act === 'garden_bench' || chillingOnBed);
+      const chillingOnBed = act === 'in_room' && !rState.invitedIn &&
+        Boolean(rState.furniture.kasur || rState.furniture.kasur_mewah);
+      // The roam controller owns the bench pose until the tenant leaves the yard.
+      if (act !== 'garden_bench' && !chillingOnBed) rv.tenantRig.setSitting(false);
       rv.tenantRig.setWalking(act === 'strolling_yard');
       syncTenantPhonePropFor(host, rv, chillingOnBed);
       if (act === 'sleeping') {
@@ -407,11 +412,8 @@ export function syncTenantPlacementState(
               ? host.blockBGroup
               : host.scene;
         if (rv.tenantRig.group.parent !== parentObj) parentObj.add(rv.tenantRig.group);
-        const bedZ = rState.block === 'B' ? -8.3 : -7.1;
         if (chillingOnBed) {
-          // Awake tenant chills sitting right on the side edge of the mattress (aligned to Blok A & Blok B beds!)
-          rv.tenantRig.group.position.set(rv.centerX - 0.44, rv.baseY + 0.16, bedZ + 0.05);
-          rv.tenantRig.group.rotation.set(0, Math.PI / 2, 0);
+          seatOnBed(rv.tenantRig, rv.furnitureMeshes, rState.furniture.kasur_mewah);
         } else {
           // Once Juragan has been invited in, tenant stands up politely facing Juragan / doorway!
           rv.tenantRig.group.position.set(rv.centerX - 0.15, rv.baseY + 0.16, -5.05);
