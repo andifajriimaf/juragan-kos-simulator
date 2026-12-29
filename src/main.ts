@@ -4541,7 +4541,7 @@ class JuraganKosGame {
         if (woke) return;
         woke = true;
         this.isSleepingWalk = false;
-        // Layar sudah gelap: lepas pose berbaring & selimut, lalu bangun tetap di dalam kamar.
+        // Layar sudah gelap: lepas pose berbaring, lalu bangun tetap di dalam kamar.
         this._sleepCutscene?.stop();
         this.wakeInOwnerRoomImmediate();
         this.advanceToNextDay();
@@ -6840,7 +6840,7 @@ class JuraganKosGame {
     } else {
       isSprintingNow = this.updatePlayerAudioAndEnergy(dt, prevPx, prevPz);
     }
-    // Animasi tidur di kasur Rumah Juragan: pose naik ke kasur, selimut, & "Zzz".
+    // Animasi tidur di kasur Rumah Juragan: pose naik ke kasur dan "Zzz".
     if (!photoModeNow) this._sleepCutscene?.update(dt);
     const onTitleScreen = !this.started && !this.elStartOverlay.classList.contains('hidden');
     const savedTime = this.state.timeOfDay;
