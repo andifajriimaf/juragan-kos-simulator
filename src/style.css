@@ -631,7 +631,7 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  /* Di atas modal (60) & menu Pause (65) supaya notifikasi tidak ketutup/blur backdrop saat overlay terbuka. */
+  /* Di atas modal biasa (60); disembunyikan khusus saat menu Pause terbuka. */
   z-index: 120;
   pointer-events: none;
   max-width: 280px;
@@ -12857,6 +12857,11 @@ body.auto-landscape-rotated .phone-app-section-title { font-size: 9px; }
   line-height: 1.32;
 }
 .notif-banner.hidden { display: none; }
+/* Menu Pause harus tetap bebas dari toast/banner, termasuk yang baru masuk
+   selama simulasi dijeda. Timer UI tetap berjalan dan riwayat tetap tersimpan. */
+body:has(#pause-overlay:not(.hidden)) :is(#toast-container, #notif-banner) {
+  display: none;
+}
 .notif-banner.notif-banner-kritis {
   background: rgba(127, 29, 29, 0.95);
   border-color: rgba(248, 113, 113, 0.85);

@@ -690,6 +690,28 @@ async function run() {
     // Tunggu streaming aset ketika simulasi masih aktif; pause/modal dapat menahan
     // antrean loader sehingga menunggu stabil di dalam modal tidak mencerminkan gameplay.
     await waitForAssets();
+    // A synthetic warning exercises the real notification center and banner timer,
+    // without waiting for a specific in-game event (e.g. Laundry closing).
+    const pauseWarning = 'E2E banner pause';
+    await cdp.eval(`window.dispatchEvent(new ErrorEvent('error', { message: ${JSON.stringify(pauseWarning)} }))`);
+    await cdp.waitFor(`document.querySelector('#notif-banner:not(.hidden)')?.textContent.includes(${JSON.stringify(pauseWarning)})`, 'banner peringatan aktif', 15_000);
+    await cdp.click('#btn-settings', 'Menu Pause');
+    await cdp.waitFor(`getComputedStyle(document.getElementById('notif-banner')).display === 'none'
+      && getComputedStyle(document.getElementById('toast-container')).display === 'none'`, 'notifikasi tidak menutupi pause');
+    await cdp.waitFor("document.getElementById('notif-banner')?.classList.contains('hidden')", 'banner kedaluwarsa selama pause', 10_000);
+    // A warning arriving while paused must also remain invisible and expire.
+    const pausedWarning = 'E2E banner baru saat pause';
+    await cdp.eval(`window.dispatchEvent(new ErrorEvent('error', { message: ${JSON.stringify(pausedWarning)} }))`);
+    await cdp.waitFor(`document.querySelector('#notif-banner:not(.hidden)')?.textContent.includes(${JSON.stringify(pausedWarning)})`, 'banner baru saat pause');
+    if (await cdp.eval("getComputedStyle(document.getElementById('notif-banner')).display !== 'none'")) {
+      throw new Error('Banner baru menutupi menu Pause');
+    }
+    await cdp.waitFor("document.getElementById('notif-banner')?.classList.contains('hidden')", 'banner baru kedaluwarsa selama pause', 10_000);
+    await cdp.click('#btn-pause-resume', 'Lanjutkan Main');
+    if (await cdp.eval("getComputedStyle(document.getElementById('notif-banner')).display !== 'none'")) {
+      throw new Error('Banner kedaluwarsa muncul kembali setelah resume');
+    }
+    console.log('      ✓ Notifikasi tidak menutupi Pause & timer tetap berjalan');
     await cdp.click('#btn-settings', 'Menu Pause');
     await cdp.click('#btn-pause-save', 'Simpan Game');
     await cdp.waitFor("!document.getElementById('modal-backdrop')?.classList.contains('hidden')", 'modal pengaturan save');
