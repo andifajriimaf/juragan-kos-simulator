@@ -123,11 +123,9 @@ export const ACTIVE_EXPANSION_PLOT_IDS: readonly LeftLotExpansionPlotId[] = [
 /** Petak utama lahan ekspansi tunggal di Kebun & Danau (lahan lebar di seberang jalan). */
 export const MAIN_EXPANSION_PLOT_ID: LeftLotExpansionPlotId = 'extra_veggie';
 
-/**
- * Status penjualan lahan ekspansi tunggal: sudah dibuka dan dibeli lewat
- * tab "Lahan Ekspansi" di halaman Kebun KosKita (Kebun & Danau).
- */
-export const EXPANSION_SALE_OPEN: boolean = true;
+export const EXPANSION_SALE_OPEN: boolean = false;
+export const LAND_STATUS = 'Belum Bisa Dibeli';
+export const LAND_MESSAGE = 'Tunggu update selanjutnya.';
 
 export interface ArtisanProductSpec {
   readonly id: ArtisanProductId;
@@ -585,6 +583,10 @@ export function canUnlockExpansionPlot(
   const exp = ensureLeftLotExpansion(state);
   if (exp.plots[plotId].unlocked) {
     return { ok: false, reason: 'Petak lahan ini sudah dimiliki.' };
+  }
+  // Jangan izinkan petak lain membuka lahan utama lewat migrasi save.
+  if (!EXPANSION_SALE_OPEN && !exp.plots[MAIN_EXPANSION_PLOT_ID].unlocked) {
+    return { ok: false, reason: LAND_MESSAGE };
   }
   if (state.testMode) return { ok: true };
 

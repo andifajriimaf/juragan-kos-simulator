@@ -3,6 +3,7 @@
 // `main.ts` supaya tiap kelompok interaksi punya modul sendiri; semua syarat,
 // harga, teks, & efeknya tidak diubah.
 
+import { LAND_STATUS, LAND_MESSAGE } from '../../game/sideZone/leftLotExpansionRules.ts';
 import type { GameState } from '../../types.ts';
 import { formatRp as formatRupiah, GLOBAL_UPGRADES } from '../../data/data.ts';
 import { createRoom } from '../../game/save/saveState.ts';
@@ -41,13 +42,12 @@ export interface LotAndBannerHost {
   scheduleFirstProspectiveAfterLamp(): void;
 }
 
-/** Papan "Tanah Dijual" lahan ekspansi yang belum dibuka (segera hadir). */
 export function performFutureLotInteraction(host: LotAndBannerHost): void {
   sfx.playClick();
   host.openBlockingDialogue({
-    speakerName: 'Papan Tanah Dijual — Lahan Ekspansi',
-    speakerRole: 'Segera Hadir',
-    text: 'Lahan ekspansi ini masih disiapkan. Tunggu upgrade berikutnya yaaaa!',
+    speakerName: 'Lahan',
+    speakerRole: `🔒 ${LAND_STATUS}`,
+    text: LAND_MESSAGE,
     choices: [
       {
         label: 'Oke, Siap!',

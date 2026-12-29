@@ -3,39 +3,21 @@ import { Kit } from './gardenKit.ts';
 
 const timber = 0x975934, honey = 0xd89a57, cream = 0xffd58a;
 
-export function expansionFence(k: Kit, hw: number, front: number, back: number, sale: boolean): void {
+export function expansionFence(k: Kit, hw: number, front: number, back: number): void {
   const w = hw - .12;
   const post = (x: number, z: number) => {
     k.box(timber,x,.38,z,.135,.8,.135);
     k.cyl(honey,x,.81,z,.075,.133,.09,4,0,Math.PI/4);
     k.cyl(cream,x,.87,z,.04,.078,.04,4,0,Math.PI/4);
   };
-  for (const z of [back,front]) {
-    if (!sale && z===front) continue;
-    for (let i=0;i<=10;i++) post(-w+2*w*i/10,z);
-    for (const y of [.32,.61]) k.box(honey,0,y,z,2*w,.094,.08);
-  }
+  for (let i=0;i<=10;i++) post(-w+2*w*i/10,back);
+  for (const y of [.32,.61]) k.box(honey,0,y,back,2*w,.094,.08);
   for (const x of [-w,w]) {
-    if (!sale) post(x,front);
+    post(x,front);
     const n = Math.ceil((back-front)/2);
     for (let i=1;i<n;i++) post(x,front+(back-front)*i/n);
     for (const y of [.32,.61]) k.box(honey,x,y,(front+back)/2,.08,.094,back-front);
   }
-}
-
-export function saleSignTrim(k: Kit, z: number): void {
-  for (const x of [-1.06,1.06]) k.box(timber,x,1.12,z+.07,.145,2.25,.14);
-  for (const y of [1.08,2.22]) k.box(honey,0,y,z,2.39,.095,.18);
-  for (const side of [-1,1]) {
-    k.box(0xb35433,0,2.35,z+side*.22,2.68,.084,.5,side*.41);
-    k.box(timber,side*1.14,1.65,z,.09,1.12,.14);
-    for (let i=0;i<8;i++) {
-      const x=side*(1.44+i*.25), h=.23+.12*Math.sin(i*4);
-      k.ball(i%2 ? 0x739941:0x548448,x,.15,z,.22,.2,.21);
-      k.ball(i%3 ? 0xffbb55:0xffebe3,x,.2+h,z-.08,.095,.085,.095);
-    }
-  }
-  k.box(0xdd8049,0,2.47,z,2.76,.085,.105);
 }
 
 // Four short beds, seven plants per bed. Shared across all three sizes.
