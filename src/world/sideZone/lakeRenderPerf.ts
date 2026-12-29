@@ -51,6 +51,7 @@ export class LakeLightPool {
     this.lights = this.anchors.map(a => {
       const light = new THREE.PointLight(0xffe09e, 0, a.w, 1.15);
       light.position.set(a.x,a.y,a.z);
+      light.visible = false;
       parent.add(light);
       return light;
     });
@@ -60,14 +61,30 @@ export class LakeLightPool {
     this.count = preset === 'hemat' ? Math.min(2, this.lights.length) : this.lights.length;
     for (let i = 0; i < this.lights.length; i++) {
       const light = this.lights[i], a = this.anchors[i];
-      light.visible = i < this.count;
+      light.visible = this.intensity > 0 && i < this.count;
       light.position.set(a.x,a.y,a.z);
       light.distance = a.w;
     }
   }
   setIntensity(value: number): void {
     this.intensity = value;
-    for (const light of this.lights) light.intensity = value;
+    for (let i = 0; i < this.lights.length; i++) {
+      this.lights[i].intensity = value;
+      this.lights[i].visible = value > 0 && i < this.count;
+    }
+  }
+
+  // Three gathers visible lights synchronously. Warm both shader counts
+  // without ever rendering the alternate state or changing any intensity.
+  compileVariants(renderer: Pick<THREE.WebGLRenderer, 'compileAsync'>, scene: THREE.Scene, camera: THREE.Camera): Promise<unknown> {
+    let alternate: Promise<unknown>;
+    try {
+      for (let i = 0; i < this.count; i++) this.lights[i].visible = this.intensity === 0;
+      alternate = renderer.compileAsync(scene, camera);
+    } finally {
+      for (let i = 0; i < this.count; i++) this.lights[i].visible = this.intensity > 0;
+    }
+    return Promise.all([alternate, renderer.compileAsync(scene, camera)]);
   }
   update(x: number, z: number): void {
     if (this.count === this.lights.length || this.intensity <= 0) return;

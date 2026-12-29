@@ -172,6 +172,8 @@ export class SideZoneLightOcclusion {
 
   private rebuildCandidates(scene: THREE.Scene, playerRoot: THREE.Object3D): void {
     this.restoreAll();
+    this.hitsScratch.length = 0;
+    this.filtered.length = 0;
     this.candidates.length = 0;
     this.candidateBounds.length = 0;
     this.cachedScene = scene;
@@ -358,6 +360,7 @@ export class SideZoneLightOcclusion {
       this.candidates.length = 0;
       this.candidateBounds.length = 0;
       this.filtered.length = 0;
+      this.hitsScratch.length = 0;
       this.cachedRevision = -1;
       this.cachedScene = null;
     }

@@ -240,7 +240,7 @@ export function createRiggedGlbNpc(
   bundle: RiggedGlbBundle,
   targetHeight = 1.7,
   sitPose?: RiggedSitPoseOptions,
-  batchUmbrella: boolean | 'street' = false
+  batchUmbrella: boolean | 'street' | ((hex: number) => ReturnType<typeof createPalmUmbrellaMesh>) = false
 ): AnimatedFbxCharacter {
   let sitDropY = sitPose?.dropY ?? 0.23;
   const sitHandsOnThighs = sitPose?.handsOnThighs === true;
@@ -428,7 +428,9 @@ export function createRiggedGlbNpc(
         return;
       }
       if (!umbrella) {
-        umbrella = createPalmUmbrellaMesh(canopyHex, batchUmbrella);
+        umbrella = typeof batchUmbrella === 'function'
+          ? batchUmbrella(canopyHex)
+          : createPalmUmbrellaMesh(canopyHex, batchUmbrella);
         umbrella.group.position.set(-0.18, 0.98, 0.16);
         umbrella.setLift(bHandR ? umbrellaBlend : 1);
         root.add(umbrella.group);

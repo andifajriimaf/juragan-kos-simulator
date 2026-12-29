@@ -1108,8 +1108,9 @@ class JuraganKosGame {
   /** Render satu frame lewat post-processing (desktop / HP modern sesuai preset) atau langsung. */
   private renderScene(): void {
     if (
+      // Use the real output chain under the loading overlay too. The first
+      // visible frame then reuses the HDR, bloom and AA programs and targets.
       this.activeZone === 'kos' &&
-      !this.zoneTransitioning &&
       resolvePostProcessEnabled(this.graphicsPreset, this.isMobileDevice, this.isAndroidDevice) &&
       !this.postProcessDisabled
     ) {
@@ -6923,7 +6924,7 @@ class JuraganKosGame {
       const zoneWeather = this.state.weather ?? 'sunny';
       this.marketZone.syncLighting(this.state.timeOfDay, zoneWeather, this.state.day);
       this.world.syncSharedEnvironmentIntensity(this.marketZone.scene, this.state.timeOfDay, zoneWeather);
-      this.marketZone.update(photoModeNow ? 0 : dt, this.controls.playerPos);
+      this.marketZone.update(photoModeNow ? 0 : dt, this.controls.playerPos, this.camera);
       if (this.marketPortalMarker) {
         pulsePortalFloorMarker(this.marketPortalMarker, this.elapsed);
       }
@@ -8365,8 +8366,9 @@ class JuraganKosGame {
       const assets = await waitForMapAssets(assetStart, report, loadAbort.signal);
       if (this.disposed) return;
       this.zoneFade.mapStage('Menyiapkan tampilan…', 96);
-      await warmMapShaders(() => target === 'market' && this.marketZone
-        ? this.marketZone.compileLightingVariants(this.renderer, this.camera)
+      const lighting = target === 'market' ? this.marketZone : target === 'left_lot' ? this.leftLotZone : null;
+      await warmMapShaders(() => lighting
+        ? lighting.compileLightingVariants(this.renderer, this.camera)
         : this.renderer.compileAsync(this.scene(), this.camera), loadAbort.signal);
       if (this.disposed) return;
       if (this.contextLost) throw new Error('WebGL context unavailable');

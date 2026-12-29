@@ -1,4 +1,4 @@
-import { prepareMarketShadowTarget } from './marketShadowTarget.ts';
+import { prepareSunShadowTarget } from '../sunShadowTarget.ts';
 import { SeasonalSurfaceMaterials } from '../seasonalSurfaceMaterials.ts';
 import { getSeasonGrassTint } from '../../game/core/seasons.ts';
 import { activePointCount } from './lakeRenderPerf.ts';
@@ -292,7 +292,7 @@ export class MarketZone {
         this.plantScatter.renderGroup, shadow.autoUpdate || shadow.needsUpdate);
       if (this.villagers.prepareShadows(camera, plants)) {
         if (!plants) this.plantShadows.prepare(camera, this.marketTrees, this.plantScatter.renderGroup, true);
-        prepareMarketShadowTarget(this.sunLight.shadow, shadow.type, renderer.capabilities.reversedDepthBuffer);
+        prepareSunShadowTarget(this.sunLight.shadow, shadow.type, renderer.capabilities.reversedDepthBuffer);
         shadow.needsUpdate = true;
       }
     };
@@ -1461,6 +1461,7 @@ export class MarketZone {
     if (!enabled) {
       this.rainPoints.visible = false;
       this.puddleGroup.visible = false;
+      this.ripples.mesh.visible = false;
       this.roofSnowCaps.visible = false;
       this.plantShadows.invalidate();
       for (let i = 0; i < this.treeSnowCaps.length; i++) {
@@ -1478,13 +1479,13 @@ export class MarketZone {
     return getMarketGroundY(x, z);
   }
 
-  public update(dt: number, playerPos?: { readonly x: number; readonly z: number }): void {
+  public update(dt: number, playerPos?: { readonly x: number; readonly z: number }, camera?: THREE.Camera): void {
     if (!Number.isFinite(dt) || dt <= 0) return;
     const safeDt = dt < 0.2 ? dt : 0.016;
     this.animPhase += safeDt;
 
     // Warga & pedagang pasar: animasi jalan/idle + mondar-mandir di trotoar.
-    this.villagers.update(safeDt, playerPos);
+    this.villagers.update(safeDt, playerPos, camera);
 
     // Umbul-umbul berkibar pelan tertiup angin (nol alokasi)
     this.street.update(this.animPhase);

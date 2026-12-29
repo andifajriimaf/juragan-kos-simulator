@@ -1,3 +1,4 @@
+import { installSunShadowTarget } from './sunShadowTarget.ts';
 import { getSeasonGrassTint } from '../game/core/seasons.ts';
 import { bindStaticColliderPrefix } from './staticColliderIndex.ts';
 import { buildWorldStages, yieldWorldFrame } from './worldBuildStages';
@@ -1003,6 +1004,7 @@ export class KosWorld {
     this.sunLight.shadow.normalBias = 0.028;
     this.sunLight.shadow.radius = 3.5;
     this.scene.add(this.sunLight);
+    installSunShadowTarget(this.scene, this.sunLight);
 
     this.fillLight = new THREE.DirectionalLight(0xaac8e8, 0.14);
     this.fillLight.position.set(-16, 14, -12);
@@ -5268,6 +5270,7 @@ export class KosWorld {
     this.roomFrontKit.rows.clear();
     this.roomAmbient.rows.clear();
     this.kosanPlantScatter.dispose();
+    this.sunLight.dispose();
     this.treeBatches.dispose();
     disposeObject3D(this.scene);
     this.kosanPlantScatterMounts.length = 0;

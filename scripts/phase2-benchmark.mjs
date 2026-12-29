@@ -153,6 +153,10 @@ export async function benchmark(cdp, androidPort) {
       }
       return;
     }
+    await cdp.waitFor("document.querySelector('#start-overlay')?.dataset.ready === '1'", 'menu siap', 60000);
+    assert.equal(await cdp.eval('qaGame.titleScreenBindingsHost().prepareWorld()'), true);
+    await cdp.eval('qaGame.titleScreenBindingsHost().enterGame()');
+    await cdp.waitFor('qaGame.started && qaGame.renderFrameToken', 'dunia 3D siap', 150000);
     const result = await cdp.eval(`(${prepare})(${process.argv.includes('--fixed-clock')}, ${JSON.stringify(preset)}, ${fpsCap}).catch(e => e.stack)`);
     assert.equal(result, 12);
     console.log('12 penghuni + 2 GLB OK');
@@ -160,6 +164,15 @@ export async function benchmark(cdp, androidPort) {
     assert.equal(quality.preset, preset);
     console.log({ quality });
     await cdp.waitFor('framesDrawn > 1', 'render kos', 60000);
+    if (process.argv.includes('--visual-audit')) {
+      const { auditMapFrames } = await import('./map-visual-audit.mjs');
+      try {
+        await auditMapFrames(cdp);
+      } finally {
+        await cdp.eval('clearInterval(dismissMilestones)');
+      }
+      return;
+    }
     // Optional independent per-map matrix. Do not mix these samples into the
     // same-location memory soak baseline; weather intentionally changes resources.
     if (process.argv.includes('--map-matrix')) {
@@ -169,7 +182,7 @@ export async function benchmark(cdp, androidPort) {
         for (const zone of ['kos', 'market', 'left_lot']) {
           await cdp.eval(`qaGame.activeZone !== '${zone}' && qaGame.transitionToZone('${zone}')`);
           await cdp.waitFor(`qaGame.activeZone === '${zone}' && !qaGame.zoneTransitioning`, zone, 90000);
-          for (const [hour, weather] of [[12, 'sunny'], [21, 'sunny'], [12, 'rain'], [12, 'snow']]) {
+          for (const [hour, weather] of [[12, 'sunny'], [21, 'sunny'], [12, 'rain'], [21, 'rain']]) {
             await cdp.eval(`qaGame.state.timeOfDay=${hour};qaGame.state.weather=${JSON.stringify(weather)}`);
             await cdp.eval('new Promise(r => setTimeout(r, 1000))');
             await sample(cdp, `${zone}:${hour}:${weather}`);

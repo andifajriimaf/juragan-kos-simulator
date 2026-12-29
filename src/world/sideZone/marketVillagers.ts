@@ -61,7 +61,7 @@ export interface MarketVillagers {
   prepareShadows(camera: THREE.Camera, refresh: boolean): boolean;
   restoreShadows(): void;
   /** Animasi jalan/idle + pejalan yang sampai ujung masuk lagi dari ujung seberang (nol alokasi). */
-  update(dt: number, playerPos?: MarketPosition): void;
+  update(dt: number, playerPos?: MarketPosition, camera?: THREE.Camera): void;
   /** Penjual datang saat tokonya buka & pulang (sembunyi) saat tokonya tutup. */
   syncOpenHours(timeOfDay: number): void;
   /** Payung muncul saat hujan, sama seperti pejalan kaki depan kos. */
@@ -289,6 +289,7 @@ const MARKET_VILLAGER_SPECS: readonly MarketVillagerSpec[] = [
 
 interface MarketVillagerEntity {
   poseElapsed: number;
+  outside: boolean;
   rig: AnimatedFbxCharacter;
   release?: () => void;
   spec: MarketVillagerSpec;
@@ -370,12 +371,12 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
     if (present) attachCollider(collider);
     // Hadapan +π/2 berarti menghadap +X (jalan ke +X), -π/2 menghadap -X.
     // Pejalan kaki berjalan searah hadapannya, tanpa berbalik arah di ujung.
-    villagers.push({ poseElapsed: 0, rig, release, spec, dir: spec.yaw > 0 ? 1 : -1, umbrellaColor, collider, present });
+    villagers.push({ poseElapsed: 0, outside: false, rig, release, spec, dir: spec.yaw > 0 ? 1 : -1, umbrellaColor, collider, present });
   };
 
   const spawn = async (spec: MarketVillagerSpec, index: number): Promise<void> => {
     try {
-      const loaded = await loadMarketV4Npc(spec.asset, spec.height);
+      const loaded = await loadMarketV4Npc(spec.asset, spec.height, umbrellas.create);
       mount(loaded.rig, spec, index, loaded.release);
       return;
     } catch {
@@ -458,9 +459,15 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
         loadTimer = window.setTimeout(begin, 1200);
       }
     },
-    update(dt: number, playerPos?: MarketPosition) {
+    update(dt: number, playerPos?: MarketPosition, camera?: THREE.Camera) {
       if (dt <= 0) return;
       frame++;
+      // Controls have already moved the camera. Use this frame's frustum,
+      // including the entire swept shadow, even in the no-shadow preset.
+      if (camera) {
+        camera.updateWorldMatrix(true, false);
+        shadows.begin(camera);
+      }
       for (let i = 0; i < villagers.length; i++) {
         const v = villagers[i];
         if (!v.rig.group.visible) continue;
@@ -473,23 +480,22 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
           v.collider.maxZ = pos.z + VILLAGER_COLLIDER_HALF;
         }
         v.poseElapsed += dt;
-        const poseDt = marketPoseStep(v.rig.group.position, playerPos, frame + i, v.poseElapsed, dt);
+        const step = v.spec.speed * dt * v.dir;
+        const wraps = step > 0 ? pos.x + step >= v.spec.maxX : step < 0 && pos.x + step <= v.spec.minX;
+        const outside = !!camera && !wraps && !shadows.intersects(pos);
+        const poseDt = marketPoseStep(pos, playerPos, frame + i, v.poseElapsed, dt, outside, v.outside);
+        v.outside = outside;
         if (poseDt > 0) {
           v.rig.update(poseDt);
           v.poseElapsed -= poseDt;
         }
         // Gerak dan tabrakan harus tetap sinkron setiap frame.
         if (v.spec.speed <= 0) continue;
-        const step = v.spec.speed * dt * v.dir;
         const g = v.rig.group;
         g.position.x += step;
         // Sampai di ujung trotoar: warga hilang & masuk lagi dari ujung seberang,
         // bukan berbalik arah (sama seperti pejalan kaki depan kos).
-        if (v.dir === 1 && g.position.x >= v.spec.maxX) {
-          g.position.x = v.spec.minX;
-        } else if (v.dir === -1 && g.position.x <= v.spec.minX) {
-          g.position.x = v.spec.maxX;
-        }
+        if (wraps) g.position.x = v.dir === 1 ? v.spec.minX : v.spec.maxX;
         v.collider.minX = g.position.x - VILLAGER_COLLIDER_HALF;
         v.collider.maxX = g.position.x + VILLAGER_COLLIDER_HALF;
       }
