@@ -1,0 +1,103 @@
+/* HUD kayu dan kertas. Pertahankan ukuran kontrol dan layout responsif di style.css. */
+:root {
+  --kos-paper: linear-gradient(#fff9e9, #ffe3b8);
+  --kos-wood: linear-gradient(#975739, #603524);
+  --kos-edge: inset 0 1px 0 #fff5cf, inset 0 -2px 0 #b96a324a,
+    0 0 0 1px #863f24, 0 3px 0 #783f29, 0 5px 6px #411c1538;
+}
+
+#hud-topbar :is(#hud-reputation-card, #hud-rating-chip),
+#onboarding-guide-backdrop .onboarding-guide-card,
+body .hud-tour-card {
+  position: relative;
+  border-color: #f1aa60;
+  border-radius: 18px;
+  background: var(--kos-paper);
+  box-shadow: var(--kos-edge);
+  color: #572d20;
+  backdrop-filter: none;
+}
+
+body:not(.hud-tour-active) #hud-topbar :is(.stat-label, #hud-level-val, #hud-xp-val, #hud-rating-val) {
+  color: #70371f;
+  text-shadow: none;
+}
+#hud-rating-chip .hud-stat-money { border-top-color: #ba794e69; }
+body:not(.hud-tour-active) #hud-rating-chip #hud-money-val { color: #14633d; text-shadow: none; }
+#hud-reputation-card :is(.energy-track, .hud-xp-track) { background: #895137; }
+#hud-reputation-card .hud-profile-ico {
+  background: #ffdda8;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #e1a164;
+}
+
+/* Dua helai daun, tanpa gambar atau elemen interaktif tambahan. */
+#hud-reputation-card::after,
+.onboarding-guide-card::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 5px;
+  width: 12px;
+  height: 8px;
+  border-radius: 90% 10%;
+  background: linear-gradient(155deg, #bace50 47%, #668125 50%);
+  box-shadow: -7px 4px 0 -1px #839931;
+  pointer-events: none;
+}
+
+#hud-topbar :is(#hud-clock-card, #hud-rooms-pill, #btn-settings),
+#hud-left-stack #hud-objective:not(.obj-ready),
+#hud-dock :is(#btn-cam-menu, #btn-hud-bag[data-bag-state="ok"]):not([aria-expanded="true"]):enabled,
+#touch-sprint-btn:not(.active),
+body #hud-notif-history {
+  background: var(--kos-wood);
+  border-color: #ffcb84;
+  border-radius: 16px;
+  color: #fff9e9;
+  box-shadow: var(--kos-edge);
+  backdrop-filter: none;
+}
+#hud-clock-card :is(#hud-clock-val, .clock-sub, #hud-phase-badge) { color: #fff5d9; }
+#hud-clock-card :is(#hud-season-badge, #hud-weather-day, #btn-time-speed) {
+  color: #66351d;
+  background: #ffe4b7;
+  border-radius: 12px;
+  text-shadow: none;
+}
+#hud-clock-card #btn-time-speed.fast { background: #ffac46; }
+/* Chip cuaca mengabaikan sentuhan. Tombol kecepatan tetap punya target sendiri. */
+body:not(.hud-tour-active) #hud-weather-chip #btn-time-speed:enabled {
+  pointer-events: auto;
+}
+#hud-left-stack #hud-zone-badge[data-zone="kos"] {
+  background: var(--kos-wood);
+  color: #fff9e9;
+  border-color: #ffcb84;
+}
+#hud-clock-card #hud-weather-ico { order: -1; }
+#hud-right-stack .hud-alert-pill.gate,
+#hud-left-stack #hud-objective.obj-ready {
+  background: linear-gradient(#387c48, #205335);
+  color: #fffcec;
+  border-color: #ffdc92;
+  box-shadow: var(--kos-edge);
+  backdrop-filter: none;
+}
+#phoneBodyGrad stop:first-child { stop-color: #ffdd99; }
+#phoneBodyGrad stop:nth-child(2) { stop-color: #9a5130; }
+#phoneBodyGrad stop:last-child { stop-color: #efae56; }
+
+body .hud-tour-title { color: #542719; }
+body .hud-tour-desc { color: #593728; }
+body .hud-tour-step { color: #974213; }
+body .hud-tour-actions button {
+  border-radius: 16px;
+  border-color: #cf8952;
+  box-shadow: inset 0 1px #fff6d9, 0 2px #a45129;
+}
+body .hud-tour-actions button:last-child:enabled {
+  background: linear-gradient(#ff9132, #dc4b05);
+  color: white;
+  text-shadow: 0 1px 2px #85310e;
+}
