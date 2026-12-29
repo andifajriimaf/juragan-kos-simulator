@@ -33,6 +33,8 @@ export interface WeatherSkyHost {
   readonly weatherFxEnabled?: boolean;
   /** Exterior particle geometry is hidden while the owner room is entered. */
   readonly outdoorVisualsVisible?: boolean;
+  /** Outdoor fog remains up to date even while detached for the owner interior. */
+  readonly outdoorFog?: THREE.Fog;
   readonly skyDomeMat: THREE.ShaderMaterial;
   readonly sunLight: THREE.DirectionalLight;
   readonly hemiLight: THREE.HemisphereLight;
@@ -316,12 +318,13 @@ export class WeatherSkySystem {
     updateRoofEdgeLights(host.roofEdgeLights, light);
     updateGardenLamps(host.gardenLamps, light);
 
-    host.scene.background = this.currentSky;
-    if (host.scene.fog instanceof THREE.Fog) {
-      host.scene.fog.color.copy(this.currentSky);
+    if (host.outdoorVisualsVisible !== false) host.scene.background = this.currentSky;
+    const fog = host.outdoorFog ?? host.scene.fog;
+    if (fog instanceof THREE.Fog) {
+      fog.color.copy(this.currentSky);
       // Kabut pagi mendekatkan jarak fog agar halaman terlihat berkabut tipis (fog salju sudah di computeLighting).
-      host.scene.fog.near = light.fogNear * (1 - mist * 0.45);
-      host.scene.fog.far = light.fogFar * (1 - mist * 0.38);
+      fog.near = light.fogNear * (1 - mist * 0.45);
+      fog.far = light.fogFar * (1 - mist * 0.38);
     }
 
     const newSunX = Math.cos(sunAngle) * 20;

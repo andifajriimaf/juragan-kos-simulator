@@ -10,6 +10,7 @@ export class KosTreeBatches {
   private readonly projection = new THREE.Matrix4();
   private readonly frustum = new THREE.Frustum();
   private disposed = false;
+  private suspended = false;
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;
@@ -84,6 +85,7 @@ export class KosTreeBatches {
       mesh.frustumCulled = false;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.count = 0;
+      mesh.visible = !this.suspended;
       let cameraCount = 0;
       mesh.onBeforeShadow = () => {
         cameraCount = mesh.count;
@@ -96,7 +98,17 @@ export class KosTreeBatches {
     for (const mount of mounts) mount.visible = false;
   }
 
+  /** Owner-room isolation takes precedence over the render-time frustum sync. */
+  setSuspended(suspended: boolean): void {
+    if (this.suspended === suspended) return;
+    this.suspended = suspended;
+    if (suspended) {
+      for (const { mesh } of this.batches) mesh.visible = false;
+    }
+  }
+
   sync(camera: THREE.Camera, refreshShadows: boolean): void {
+    if (this.suspended || this.disposed) return;
     this.frustum.setFromProjectionMatrix(this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (let i = 0; i < this.batches.length; i++) {
       const { mesh, parts } = this.batches[i];
