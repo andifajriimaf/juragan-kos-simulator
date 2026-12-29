@@ -252,3 +252,16 @@ test('celah antar toko pasar ditanami pohon, bukan bangunan pintu; gang kerikil 
   // Gang kerikil tetap di x = -10,4, yaitu di antara Kios Bibit & Toko Pancing.
   assert.match(marketScene, /const cx = MARKET_GANG_CENTER_X;[\s\S]*?g\.position\.set\(cx, 0, 0\);/);
 });
+
+test('jalur pasar berjarak dari arus lawan, lampu dan penjual di kedua trotoar', () => {
+  const walkers = [...villagers.matchAll(/walkRank: (\d+),\s+z: ([\d.]+),/g)]
+    .map(([, rank, z]) => ({ rank: Number(rank), z: Number(z) }));
+  assert.deepEqual(walkers.map(w => w.rank).sort(), [1, 2, 3, 4]);
+  for (const [low, high] of [[4.45, 7.65], [14.85, 17.55]]) {
+    const lanes = walkers.filter(w => w.z > low && w.z < high).sort((a, b) => a.z - b.z);
+    assert.equal(lanes.length, 2);
+    assert.ok(lanes[1].z - lanes[0].z >= 1);
+    assert.ok(lanes[0].z - low > 0.56 && high - lanes[1].z > 0.56);
+    assert.equal(lanes.filter(w => w.rank <= 2).length, 1);
+  }
+});

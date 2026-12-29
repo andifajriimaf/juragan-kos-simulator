@@ -90,3 +90,17 @@ test('calon penghuni yang menghampiri gerbang dari trotoar tidak memotong pagar 
   assert.ok(minZ >= FRONT_SIDEWALK_LANE.minZ - 1e-6, `masuk pagar lahan, minZ=${minZ}`);
   assert.ok(rig.group.position.x > -10, 'tetap berjalan menuju gerbang');
 });
+
+test('NPC halaman yang berimpit atau berpapasan bergeser ke sisi berbeda', () => {
+  for (const gap of [0, 0.4]) {
+    const a = fakeRig(0, 0, 3);
+    const b = fakeRig(gap, 0, 3);
+    const host = {
+      outdoorRigCount: 0, outdoorRigPool: [], rooms: [], streetWalkers: [{ rig: b, pecelPhase: "walk" }],
+      staffRig: a,
+    } as unknown as OutdoorSeparationHost;
+    updateOutdoorSeparationState(host);
+    assert.ok(a.group.position.distanceTo(b.group.position) >= 0.78);
+    assert.ok(a.group.position.z < 3 && b.group.position.z > 3);
+  }
+});
