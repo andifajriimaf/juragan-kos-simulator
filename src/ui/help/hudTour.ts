@@ -10,7 +10,7 @@ export const HUD_TOUR_STEPS: HudTourStep[] = [
   {
     selector: '#touch-sprint-btn',
     title: '1. Jalan, Kamera & Tombol Lari',
-    desc: 'Geser sisi kiri untuk jalan, sisi kanan untuk putar kamera, cubit 2 jari untuk zoom. Ketuk tombol 🏃 Lari di kiri bawah (atau Shift di PC) untuk berlari.',
+    desc: 'Geser sisi kiri untuk jalan, sisi kanan untuk putar kamera, cubit 2 jari untuk zoom. Ketuk 🏃 Lari lalu geser joystick untuk berlari. Lepas joystick untuk berhenti.',
     cardPlacement: 'top',
   },
   {

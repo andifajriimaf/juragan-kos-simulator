@@ -144,7 +144,7 @@ export function updatePlayerAudioAndEnergyState(
     host.elJoyBase?.classList.toggle('sprinting', isSprintingNow);
     host.elJoyKnob?.classList.toggle('sprinting', isSprintingNow);
     // Sprint berhenti otomatis karena stamina habis → beri feedback singkat.
-    if (prevSprint && !isSprintingNow && host.isStarted && host.controls.sprintLocked) {
+    if (prevSprint && !isSprintingNow && host.isStarted && !host.controls.canSprint) {
       host.staminaLowFeedback?.();
     }
   }
