@@ -227,10 +227,11 @@ describe('leftLotExpansionRules (Opsi C: Hybrid 2+2 Bertahap)', () => {
     assert.equal(EXPANSION_PLOT_PLACEMENTS.length, 1);
     const lot = EXPANSION_PLOT_PLACEMENTS[0];
     assert.equal(lot.id, 'extra_veggie');
-    assert.equal(lot.x, 0);
-    assert.ok(lot.halfDepth > lot.halfWidth);
-    assert.equal(lot.z - lot.halfDepth, 11.3);
-    assert.ok(lot.z + lot.halfDepth <= 19);
+    assert.equal(lot.x - lot.halfWidth, -12.4);
+    assert.ok(Math.abs(lot.x + lot.halfWidth - 5.05)<1e-8);
+    assert.ok(lot.halfDepth > 7);
+    assert.equal(lot.z - lot.halfDepth, -26.4);
+    assert.ok(lot.z + lot.halfDepth <= -10.875);
     for (let i = 1; i < EXPANSION_LAND_LEVELS.length; i++) {
       assert.ok(
         EXPANSION_LAND_LEVELS[i].depthMeters > EXPANSION_LAND_LEVELS[i - 1].depthMeters,
@@ -243,7 +244,7 @@ describe('leftLotExpansionRules (Opsi C: Hybrid 2+2 Bertahap)', () => {
     }
     const maxBackZ =
       lot.z - lot.halfDepth + EXPANSION_LAND_LEVELS[EXPANSION_LAND_LEVELS.length - 1].depthMeters;
-    assert.ok(maxBackZ <= 19.0, `Ujung belakang lahan Lv.max (${maxBackZ}) harus di dalam walkBounds`);
+    assert.ok(maxBackZ <= -10.875, `Ujung belakang lahan Lv.max (${maxBackZ}) harus di dalam walkBounds`);
 
     assert.equal(EXPANSION_SALE_OPEN, false);
 

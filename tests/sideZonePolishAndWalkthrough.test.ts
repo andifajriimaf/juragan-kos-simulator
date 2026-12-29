@@ -53,7 +53,7 @@ test('ZonePortalWalkthroughTracker menghubungkan gang Pasar & gapura barat Lahan
 
   // Gapura barat jalan Lahan Kiri (← PASAR) juga menembus ke pasar lewat gang kecil.
   const fromWestRoad = new ZonePortalWalkthroughTracker();
-  assert.equal(fromWestRoad.update(PORTAL_WALKTHROUGH_DWELL_SEC, 'left_lot', -12.25, 7.8, true), 'market');
+  assert.equal(fromWestRoad.update(PORTAL_WALKTHROUGH_DWELL_SEC, 'left_lot', 12.25, -29.2, true), 'market');
 });
 
 test('ZonePortalWalkthroughTracker mendukung gapura Pasar RT 04 & reset dwell saat modal terbuka', () => {
@@ -88,7 +88,7 @@ test('pita portal sempit & semua titik spawn aman di luar pita portal pulang (an
     { zone: 'kos', x: -10.2, z: 4.4 }, // pulang dari Lahan Kiri (gang samping)
     { zone: 'kos', x: 33.5, z: 6.25 }, // pulang dari Pasar (ujung jalan kanan)
     { zone: 'left_lot', x: 11.4, z: 6.25 }, // masuk dari Kos (default)
-    { zone: 'left_lot', x: -10.6, z: 7.8 }, // pulang dari gang Pasar (lake_top)
+    { zone: 'left_lot', x: 10.6, z: -29.2 }, // pulang dari gang Pasar (lake_top)
     { zone: 'market', x: -18.8, z: 6.1 }, // masuk dari Kos (default)
     { zone: 'market', x: -10.4, z: -3.2 }, // masuk dari gapura barat Lahan Kiri
   ];

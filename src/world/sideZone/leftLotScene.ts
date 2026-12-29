@@ -5,7 +5,10 @@ import { sealStaticColliderPrefix } from '../staticColliderIndex.ts';
 import { updateParticleBuffer } from '../particleBufferUpdate.ts';
 import type { GardenCropId } from '../../types';
 import { addLakeBatch, lakeStone, type Placement } from './lakeStaticDetails';
-import { buildLakeApproachPath } from './lakeApproachPath';
+import { buildLakeLockedEnds } from './lakeMapBoundaries.ts';
+import { LAKE_ROAD_WIDTH, LAKE_ROAD_NORTH_Z, LAKE_ROAD_SOUTH_Z, LAKE_ROAD_NORTH_EDGE, LAKE_ROAD_SOUTH_EDGE,
+  LAKE_WALK_BOUNDS, LAKE_GATE_X, FIELD_CENTER_X, FIELD_GATE_LEFT, FIELD_GATE_RIGHT,
+  FIELD_FRONT_Z, FIELD_WEST_X, FIELD_EAST_X, FIELD_PATH_WIDTH, SALE_LOT } from '../../game/sideZone/lakeMapLayout.ts';
 import { buildMapHorizon, horizonGround } from '../mapHorizon.ts';
 // Mini-Scene 3D "Lahan Kiri" (transisi pindah layar ala Harvest Moon dari portal ujung kiri trotoar).
 // Dibangun sebagai THREE.Scene terpisah yang ringan & lazy-initialized agar saat pemain masuk ke sini,
@@ -79,12 +82,7 @@ export class LeftLotZone {
   public readonly interactables: THREE.Object3D[] = [];
   /** Guntur lembut dipicu setelah kilatan petir saat hujan (jarak 0..1 & pan -0.7..0.7). */
   public onLightningThunder: ((distance: number, pan: number) => void) | null = null;
-  public readonly walkBounds: ZoneWalkBounds = {
-    minX: -12.8,
-    maxX: 12.8,
-    minZ: -20.35,
-    maxZ: 19.2,
-  };
+  public readonly walkBounds: ZoneWalkBounds = LAKE_WALK_BOUNDS;
 
   private readonly hemiLight: THREE.HemisphereLight;
   private readonly sunLight: THREE.DirectionalLight;
@@ -209,6 +207,7 @@ export class LeftLotZone {
     this.buildGroundAndVillagePath(plasterTex);
     this.buildEmptyLotFenceAndSign();
     this.buildReturnPortal();
+    buildLakeLockedEnds(this.scene,this.colliders,this.interactables);
     this.leftLotTrees = new LeftLotTrees(() => { this.scene.userData.lakeOcclusionRevision++; });
     this.scene.add(this.leftLotTrees.group);
     this.colliders.push(...this.leftLotTrees.colliders);
@@ -285,9 +284,9 @@ export class LeftLotZone {
   private buildGroundAndVillagePath(plasterTex: THREE.Texture): void {
     const grassTex = makeGrassTexture(14, 12);
     this.grassMat = new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.95 });
-    const ground = new THREE.Mesh(horizonGround(76, 62), this.grassMat);
+    const ground = new THREE.Mesh(horizonGround(76, LAKE_ROAD_SOUTH_Z - LAKE_ROAD_NORTH_Z + LAKE_ROAD_WIDTH), this.grassMat);
     ground.rotation.x = -Math.PI / 2;
-    ground.position.set(0, -0.04, 4);
+    ground.position.set(0, -0.04, (LAKE_ROAD_SOUTH_Z + LAKE_ROAD_NORTH_Z) / 2);
     ground.receiveShadow = true;
     this.scene.add(ground);
     buildMapHorizon(this.scene, 'garden');
@@ -339,27 +338,12 @@ export class LeftLotZone {
 
     // Badan jalan batu kerikil perkebunan Z = 5.0..10.6 (permukaan atas Y = +0.03, jelas di atas rumput -0.04)
     this.pavingMat = new THREE.MeshStandardMaterial({ map: gravelTex, roughness: 0.94 });
-    this.addBox(64, 0.06, 5.6, 0, 0.0, 7.8, this.pavingMat, this.scene, false, true);
-
-    // Bahu jalan tanah perkebunan rapi tanpa batu-batu menumpuk di pinggir jalan (nol z-fighting)
-    const shoulderMat = new THREE.MeshStandardMaterial({ color: 0x9c7f5b, roughness: 0.97, map: plasterTex });
-    this.addBox(64, 0.04, 0.4, 0, -0.015, 4.8, shoulderMat, this.scene, false, true);
-    this.addBox(64, 0.04, 0.6, 0, -0.015, 10.9, shoulderMat, this.scene, false, true);
-
-    // Border batu tepi jalan masuk (rapi, senada gang kampung)
-    const borderMat = new THREE.MeshStandardMaterial({ color: 0xb8aa96, roughness: 0.92, map: plasterTex });
-    const border: Placement[] = [];
-    for (const side of [-1, 1]) {
-      const edgeX = side * 2.95;
-      for (let z = 1.8; z <= 10.3; z += 0.62) {
-        const wobble = ((Math.abs(z * 13 + side * 7) % 5) - 2) * 0.025;
-        const w = 0.24 + (Math.abs((z * 9) | 0) % 3) * 0.03;
-        border.push([edgeX + wobble, 0.035, z, w, 0.11, 0.32, z * side]);
-      }
+    for (const z of [LAKE_ROAD_SOUTH_Z, LAKE_ROAD_NORTH_Z]) {
+      this.addBox(64, 0.06, LAKE_ROAD_WIDTH, 0, 0, z, this.pavingMat, this.scene, false, true);
     }
-    addLakeBatch(this.scene, lakeStone(), borderMat, border, false);
-    // Jalur batu kali cozy menuju ramp, masih satu batch tanpa collider baru.
-    this.scene.add(buildLakeApproachPath());
+    const shoulderMat = new THREE.MeshStandardMaterial({ color: 0x9c7f5b, roughness: 0.97, map: plasterTex });
+    this.addBox(64, 0.04, 0.4, 0, -0.015, LAKE_ROAD_SOUTH_EDGE - .2, shoulderMat, this.scene, false, true);
+    this.addBox(64, 0.04, 0.4, 0, -0.015, LAKE_ROAD_NORTH_EDGE + .2, shoulderMat, this.scene, false, true);
   }
 
   private buildEmptyLotFenceAndSign(): void {
@@ -374,7 +358,7 @@ export class LeftLotZone {
       map: makeWoodTexture('#7a4a26', '#553018'),
     });
     // Area masuk kerikil menyatu mulus dengan badan jalan kerikil utama (Z = 1.6..5.0, nol strip aspal abu-abu)
-    this.addBox(5.6, 0.04, 3.4, 0, 0.0, 3.3, this.pavingMat, this.scene, false, true);
+    this.addBox(FIELD_PATH_WIDTH, 0.04, LAKE_ROAD_SOUTH_EDGE - FIELD_FRONT_Z, FIELD_CENTER_X, 0, (FIELD_FRONT_Z + LAKE_ROAD_SOUTH_EDGE) / 2, this.pavingMat, this.scene, false, true);
 
     // Pagar kayu keliling lahan (x = -12.4..9.4, z = -8.8..4.65) dengan pintu terbuka x = -2.8..2.8
     const rails: Placement[] = [];
@@ -410,9 +394,12 @@ export class LeftLotZone {
 
     // Pagar kayu memagari sisi barat, selatan (kiri & tepi gerbang), dan utara area kebun,
     // lalu terbuka alami menghadap Danau Pancing penuh di sisi timur-utara.
-    addFenceSpan(-12.4, 4.65, -2.8, 4.65);
-    addFenceSpan(2.8, 4.65, 5.1, 4.65);
-    addFenceSpan(-12.4, -8.8, -12.4, 4.65);
+    addFenceSpan(FIELD_WEST_X, FIELD_FRONT_Z, FIELD_GATE_LEFT, FIELD_FRONT_Z);
+    addFenceSpan(FIELD_GATE_RIGHT, FIELD_FRONT_Z, FIELD_EAST_X, FIELD_FRONT_Z);
+    addFenceSpan(FIELD_WEST_X, LAKE_ROAD_NORTH_EDGE, FIELD_WEST_X, FIELD_FRONT_Z);
+    // Close the two short western gaps between the fence and locked street ends.
+    addFenceSpan(-LAKE_GATE_X,LAKE_ROAD_NORTH_EDGE,FIELD_WEST_X,LAKE_ROAD_NORTH_EDGE);
+    addFenceSpan(-LAKE_GATE_X,FIELD_FRONT_Z,FIELD_WEST_X,FIELD_FRONT_Z);
 
     addLakeBatch(this.scene, new THREE.BoxGeometry(), woodMat, rails);
     addLakeBatch(this.scene, new THREE.CylinderGeometry(0.085, 0.1, 1.02, 8), postMat, posts);
@@ -495,11 +482,11 @@ export class LeftLotZone {
     };
 
     // Gapura kayu kampung di ujung kanan gang menuju KosKita (x = +13.5)
-    const rx = 13.5;
+    const rx = LAKE_GATE_X;
     const kosGate = buildKampungGateFrame({
       scene: this.scene,
       x: rx,
-      z: 7.8,
+      z: LAKE_ROAD_SOUTH_Z,
       rotY: Math.PI / 2,
       span: 5.7,
       beamLength: 6.2,
@@ -514,25 +501,25 @@ export class LeftLotZone {
     const returnSignMat = new THREE.MeshStandardMaterial({ map: returnSignTex, roughness: 0.68 });
     const rg = new THREE.Group();
     rg.position.set(rx, 0, 0);
-    this.addBox(0.12, 0.72, 4.4, -0.18, 3.15, 7.8, returnSignMat, rg, false, false);
+    this.addBox(0.12, 0.72, 4.4, -0.18, 3.15, LAKE_ROAD_SOUTH_Z, returnSignMat, rg, false, false);
     this.scene.add(rg);
 
     // Trigger interaktif untuk pulang ke KosKita: pita tipis di ambang gapura (bukan menyapu jalan).
     const triggerMat = new THREE.MeshBasicMaterial({ visible: false });
     const trigger = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.4, 5.4), triggerMat);
-    trigger.position.set(rx - 1.05, 1.2, 7.8);
+    trigger.position.set(rx - 1.05, 1.2, LAKE_ROAD_SOUTH_Z);
     tagInteractable(trigger, { id: 'zone_portal_kos', kind: 'zone_portal_kos', label: 'Pulang ke KosKita →' });
     this.scene.add(trigger);
     this.interactables.push(trigger);
 
     // Gapura kayu kampung di ujung kiri gang menuju Pasar Kampung RT 04 (x = -13.5).
     // Dicerminkan 180° dari gapura "KOSKITA →" supaya bentuk, tiang, atap genteng, & papan arahnya identik.
-    const lx = -13.5;
+    const lx = LAKE_GATE_X;
     const marketGate = buildKampungGateFrame({
       scene: this.scene,
       x: lx,
-      z: 7.8,
-      rotY: -Math.PI / 2,
+      z: LAKE_ROAD_NORTH_Z,
+      rotY: Math.PI / 2,
       span: 5.7,
       beamLength: 6.2,
       roofLength: 6.55,
@@ -543,20 +530,20 @@ export class LeftLotZone {
 
     // Papan penunjuk arah "← PASAR" panjang & rata tengah gapura, menghadap Lahan Kiri
     // (gaya sama persis dengan papan "KOSKITA →")
-    const pasarSignTex = makeGateSignTexture(4.4, 0.72, { title: '←  PASAR' });
+    const pasarSignTex = makeGateSignTexture(4.4, 0.72, { title: 'PASAR  →' });
     const pasarSignMat = new THREE.MeshStandardMaterial({ map: pasarSignTex, roughness: 0.68 });
     const lg = new THREE.Group();
     lg.position.set(lx, 0, 0);
-    this.addBox(0.12, 0.72, 4.4, 0.18, 3.15, 7.8, pasarSignMat, lg, false, false);
+    this.addBox(0.12, 0.72, 4.4, -0.18, 3.15, LAKE_ROAD_NORTH_Z, pasarSignMat, lg, false, false);
     this.scene.add(lg);
 
     // Trigger interaktif menuju Pasar Kampung RT 04 lewat gang kecilnya: pita tipis di ambang gapura barat.
     const pasarTrigger = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.3, 5.4), triggerMat);
-    pasarTrigger.position.set(lx + 1.05, 1.15, 7.8);
+    pasarTrigger.position.set(lx - 1.05, 1.15, LAKE_ROAD_NORTH_Z);
     tagInteractable(pasarTrigger, {
       id: 'zone_portal_market_west',
       kind: 'zone_portal_market_west',
-      label: '← Pasar Kampung RT 04 (lewat Gang Kecil)',
+      label: 'Pasar Kampung RT 04 →',
     });
     this.scene.add(pasarTrigger);
     this.interactables.push(pasarTrigger);
@@ -601,25 +588,10 @@ export class LeftLotZone {
     };
 
     // Tepi dalam pagar: hindari bedeng kebun, danau/dermaga pancing, jalan masuk kerikil, batu pijakan, & papan nama.
-    const inGardenBed = (x: number, z: number) =>
-      (Math.abs(x + 5.2) < 1.95 || Math.abs(x - 1.6) < 1.95) &&
-      (Math.abs(z + 0.4) < 1.3 || Math.abs(z + 4.8) < 1.3);
-    const inFishingLake = (x: number, z: number) => x > 4.45 && z < 4.45;
-    const onSteppingStones = (x: number, z: number) =>
-      x > -0.2 && x < 4.75 && z > -2.35 && z < 1.4;
-    scatter(110, -12.0, 4.6, -8.4, 4.2, (x, z) => {
-      if (Math.abs(x) < 3.3 && z > 1.1) return false;
-      if (Math.abs(x - 3.85) < 1.4 && Math.abs(z - 3.85) < 0.8) return false;
-      // Area kotak panen (shipping bin) di kiri pintu masuk
-      if (x > -4.4 && x < -1.9 && z > 2.5 && z < 4.0) return false;
-      if (inGardenBed(x, z) || inFishingLake(x, z) || onSteppingStones(x, z)) return false;
-      return true;
-    });
-    // Padang rumput belakang pagar sisi kebun (kecuali danau luas di sisi timur) & seberang jalan gang.
-    scatter(60, -19, 4.5, -15.5, -9.6, () => true);
-    // Kelilingi lahan ekspansi yang bisa memanjang ke belakang (sampai Z = 18.7 saat Lv.3) agar rumput tidak menembus tanah.
-    scatter(55, -19, 15, 17.9, 21.8, (x, z) => !(x > -11.5 && x < 11.5 && z < 19.0));
-    scatter(30, -17.5, -13.4, -8.5, 4.4, () => true);
+    // Unopened stages are decorated; the permanent central lane stays clear.
+    scatter(110, FIELD_WEST_X+.4, FIELD_EAST_X-.45, -10.4, 4.2, (x,z) =>
+      Math.abs(x-FIELD_CENTER_X)>FIELD_PATH_WIDTH/2+.35 && z<-.85);
+    scatter(65, -19, -13.4, LAKE_ROAD_NORTH_EDGE+.45, FIELD_FRONT_Z-.45, () => true);
 
     const inst = new THREE.InstancedMesh(bladeGeo, tuftMat, positions.length);
     inst.name = 'left-lot-wild-grass';
@@ -653,9 +625,8 @@ export class LeftLotZone {
       [-14.2, 1.6, 0.42, 0.26, 0.38],
       [-6.6, -10.6, 0.5, 0.3, 0.44],
       [2.4, -11.0, 0.42, 0.26, 0.36],
-      [6.8, 19.6, 0.45, 0.27, 0.38],
-      [-15.3, 19.6, 0.55, 0.34, 0.45],
-      [-10.2, 19.45, 0.38, 0.24, 0.34],
+      [-15.3, -23.6, 0.55, 0.34, 0.45],
+      [-14.2, -18.5, 0.38, 0.24, 0.34],
     ];
     const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rockSpots.length);
     rocks.name = 'left-lot-rocks';
@@ -684,16 +655,18 @@ export class LeftLotZone {
     const streetLampSpots: readonly [number, number, number, number][] = [
       [10.2, 4.75, 0, 1],
       [3.2, 4.75, 0, 1],
-      [-4.6, 4.75, 0, 1],
+      [10.2, -26.15, 0, -1],
+      [-10.5, -26.15, 0, -1],
+      [-5.3, 4.45, 0, 1],
       [-11.2, 4.75, 0, 1],
-      [-1.8, 0.9, 0, -1],
-      [4.88, -0.86, 1, 0],
+      [-11.9, 1.1, 0, -1],
+      [4.88, 1.2, 1, 0],
     ];
     const glowGeo = new THREE.CircleGeometry(2.6, 16);
     const cozyLamps: LakeLanternPlacement[] = [];
     const glows: Placement[] = [];
     for (const [lx, lz, dx, dz] of streetLampSpots) {
-      if ((lx === 4.88 && lz === -0.86) || lx === -1.8 || lx === -11.2 || lx === -4.6) {
+      if ((lx === 4.88 && lz === 1.2) || lx === -11.9 || lx === -11.2 || lx === -4.6) {
         cozyLamps.push([lx, 0, lz]);
         glows.push([lx, 0.048, lz]);
         continue;
@@ -731,13 +704,13 @@ export class LeftLotZone {
     const gardenPostMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2e, roughness: 0.86, map: makeWoodTexture('#7a4a26', '#553018') });
     const gardenLampCapMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 });
     // Group each row separately so the other row can still be culled.
-    for (const z of [2.6, 10.9]) {
+    for (const z of [2.6, -26.15]) {
       addLakeBatch(this.scene, new THREE.BoxGeometry(0.1, 1.1, 0.1), gardenPostMat,
-        [[-3.35, 0.55, z], [3.35, 0.55, z]]);
+        [[-5.3, 0.55, z], [3.35, 0.55, z]]);
       const bulbs = addLakeBatch(this.scene, new THREE.BoxGeometry(0.2, 0.16, 0.2), this.lampBulbMat,
-        [[-3.35, 1.16, z], [3.35, 1.16, z]], false);
+        [[-5.3, 1.16, z], [3.35, 1.16, z]], false);
       const caps = addLakeBatch(this.scene, new THREE.BoxGeometry(0.28, 0.06, 0.28), gardenLampCapMat,
-        [[-3.35, 1.28, z], [3.35, 1.28, z]], false);
+        [[-5.3, 1.28, z], [3.35, 1.28, z]], false);
       bulbs.receiveShadow = caps.receiveShadow = false;
     }
 
@@ -747,7 +720,7 @@ export class LeftLotZone {
       [-4.2, 4.5, 2.2, 38],
       [4.5, 4.3, -2.0, 34],
       [0, 2.2, 3.2, 14],
-      [0, 2.2, 9.0, 14],
+      [8.0, 3.8, -28.8, 30],
     ];
     this.lakeLights = new LakeLightPool(this.scene, lightCoords);
   }
@@ -789,12 +762,12 @@ export class LeftLotZone {
       [0.9, 1.0, -5.3],
       [2.4, 1.55, -4.2],
       // 6 titik di sekitar lahan ekspansi lebar ([0, 13.0])
-      [-6.8, 1.2, 12.1],
-      [-5.1, 1.85, 13.4],
-      [-3.5, 1.05, 14.2],
-      [3.6, 1.15, 12.3],
-      [5.3, 1.7, 13.6],
-      [6.7, 0.95, 14.1],
+      [-6.8, 1.2, -23.1],
+      [-5.1, 1.85, -22.4],
+      [-3.5, 1.05, -21.2],
+      [3.6, 1.15, -23.3],
+      [5.3, 1.7, -22.6],
+      [6.7, 0.95, -21.1],
     ];
     for (let i = 0; i < POLLEN_PARTICLE_COUNT; i++) {
       const [px, py, pz] = pollenAnchors[i];

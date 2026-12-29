@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { trimScenery } from './marketScenery.ts';
 import {
-  westShoreX, southShoreZ, northShoreZ, eastShoreX, DOCK_SHORE_GAP, lakePlantBaseY,
+  westShoreX, southShoreZ, northShoreZ, eastShoreX, lakePlantBaseY,
 } from './lakeShoreLayout.ts';
 
 type Weather = 'sunny' | 'rain' | 'cloudy';
@@ -171,17 +171,19 @@ export class LakeCozyTerrain {
     // Split long banks and north/east scenery at natural boundaries. Every
     // sector keeps identical geometry/tints; frustum culling can skip the rest.
     const near = [
-      build('lake_cozy_shore', true, b => bank(b,sample(-31,DOCK_SHORE_GAP[0],0.75,z=>[westShoreX(z),z]),1,0)),
-      build('lake_cozy_shore_landing', true, b => bank(b,sample(DOCK_SHORE_GAP[1],3.1,0.75,z=>[westShoreX(z),z]),1,0)),
-      build('lake_cozy_shore_south', true, b => bank(b,sample(5.75,31.6,0.75,x=>[x,southShoreZ(x)]),0,-1)),
+      build('lake_cozy_shore', true, b => bank(b,sample(-24.45,-12,0.75,z=>[westShoreX(z),z]),1,0)),
+      build('lake_cozy_shore_landing', true, b => bank(b,sample(-12,3.1,0.75,z=>[westShoreX(z),z]),1,0)),
+      build('lake_cozy_shore_south', true, b => bank(b,sample(5.75,6.7,0.4,x=>[x,southShoreZ(x)]),0,-1)),
+      build('lake_cozy_shore_south_east', true, b => bank(b,sample(9.35,31.6,0.75,x=>[x,southShoreZ(x)]),0,-1)),
     ];
     const north = build('lake_cozy_horizon', false, b => {
-      bank(b,sample(5,33,0.9,x=>[x,northShoreZ(x)]),0,1,true);
+      bank(b,sample(5,6.7,.4,x=>[x,northShoreZ(x)]),0,1);
+      bank(b,sample(9.35,33,.9,x=>[x,northShoreZ(x)]),0,1);
       b.box(0x87a96b,22,-0.14,-36.9,45,0.39,10.1);
       ridge(b,22,-38.7,true,1);
     });
     const east = build('lake_cozy_horizon_east', false, b => {
-      bank(b,sample(-31.5,3.1,0.9,z=>[eastShoreX(z),z]),-1,0,true);
+      bank(b,sample(-24.45,3.1,0.9,z=>[eastShoreX(z),z]),-1,0,true);
       b.box(0x87a96b,37,-0.14,-14.3,10,0.39,45);
       ridge(b,38.8,-15,false,4);
     });
@@ -189,7 +191,7 @@ export class LakeCozyTerrain {
     const trees = [
       build('lake_horizon_trees_north', false, b => {
         for (let i=0; i<19; i++)
-          tree(b,6+i*1.49+(rand(i+93)-0.5)*0.7,-31.1-rand(i+44)*2.8,0.68+rand(i+21)*0.62,i);
+          tree(b,6+i*1.49+(rand(i+93)-0.5)*0.7,-34.2-rand(i+44)*2.8,0.68+rand(i+21)*0.62,i);
       }),
       build('lake_horizon_trees_east', false, b => {
         for (let i=0; i<19; i++)
@@ -203,10 +205,10 @@ export class LakeCozyTerrain {
     };
     this.flowers = [
       build('lake_cozy_flowers', false, b => {
-        for(let i=0;i<19;i++){const z=-4.6-i*1.1; flower(b,westShoreX(z)-0.16,z,i);}
+        for(let i=0;i<19;i++){const z=-3.8-i*1.1; flower(b,westShoreX(z)-0.16,z,i);}
       }),
       build('lake_cozy_flowers_south', false, b => {
-        for(let i=0;i<16;i++){const x=6.5+i*1.36;flower(b,x,southShoreZ(x)+0.18,i);}
+        for(let i=0;i<16;i++){const x=6.5+i*1.36;if(x<6.5||x>9.6) flower(b,x,southShoreZ(x)+0.18,i);}
       }),
     ];
     this.batches=[...near,north,east,corner,...trees];

@@ -11,9 +11,7 @@ import { PIER_WEST } from '../src/game/sideZone/pierLayout.ts';
 
 test('six waterfront lanterns share only two draw batches, preserving exact position, scale, and shared night material', () => {
   const evening = new LakeEveningDecor();
-  const walk = new LakeBoardwalk(new THREE.MeshStandardMaterial(), evening.lanternMaterial, [
-    [6.75, 0.29, -3.04, 0.78], [5.35, 0.29, -3.04],
-  ]);
+  const walk = new LakeBoardwalk(new THREE.MeshStandardMaterial(), evening.lanternMaterial);
   const lamps = walk.group.getObjectByName('lake_lantern_batch');
   assert.ok(lamps instanceof THREE.Group);
   assert.equal(lamps.children.length, 2);
@@ -26,8 +24,7 @@ test('six waterfront lanterns share only two draw batches, preserving exact posi
   const matrix = new THREE.Matrix4();
   const position = new THREE.Vector3();
   const scale = new THREE.Vector3();
-  const expected = [[6.75, .29, -3.04, .78], [5.35, .29, -3.04, 1],
-    ...LAKE_BOARDWALK_SPANS.filter(([a,b,entrance]) => !entrance && b-a >= 2)
+  const expected = [...LAKE_BOARDWALK_SPANS.filter(([a,b,entrance]) => !entrance && b-a >= 2)
       .map(([a]) => [PIER_WEST+.12,.315,a+.44,1])];
   expected.forEach(([x,y,z,s],i) => {
     frames.getMatrixAt(i, matrix);

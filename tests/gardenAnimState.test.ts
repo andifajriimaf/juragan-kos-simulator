@@ -77,11 +77,13 @@ test('gardenAnimState: kurva crouch, sapuan gembor air, dan pop-in tunas bibit m
   assert.ok(Math.abs(computeSproutPopScale(1) - 1) < 0.02);
 });
 
-test('getDockWalkableY: dermaga mancing bisa dinaiki mulus lewat ramp (0 -> 0.315 m)', async () => {
+test('getDockWalkableY: dermaga mancing bisa dinaiki mulus lewat ramp (both road ramps)', async () => {
   const { DOCK_DECK_Y, getDockWalkableY } = await import('../src/game/sideZone/gardenAnimState.ts');
   assert.equal(getDockWalkableY(3.5, -2.2), 0);
-  const midRampY = getDockWalkableY(4.43, -2.2);
+  const midRampY = getDockWalkableY(8, -25.85);
   assert.ok(midRampY > 0.1 && midRampY < DOCK_DECK_Y);
-  assert.equal(getDockWalkableY(5.8, -2.2), DOCK_DECK_Y);
+  assert.equal(getDockWalkableY(8, -2.2), DOCK_DECK_Y);
   assert.equal(getDockWalkableY(5.8, -5.0), 0);
+  assert.ok(getDockWalkableY(8,4.45) > .1 && getDockWalkableY(8,4.45)<DOCK_DECK_Y);
+  assert.equal(getDockWalkableY(8,5),0);
 });

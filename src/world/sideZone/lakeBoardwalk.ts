@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { AABB } from '../KosWorld';
-import { PIER_WEST, PIER_EAST, PIER_NORTH, PIER_SOUTH } from '../../game/sideZone/pierLayout.ts';
-import { LAKE_MAX_Z, LAKE_MIN_Z } from './lakeShoreLayout.ts';
+import { PIER_WEST, PIER_EAST, PIER_NORTH, PIER_SOUTH, PIER_DECK_NORTH, PIER_DECK_SOUTH } from '../../game/sideZone/pierLayout.ts';
+import { DOCK_DECK_Y, getDockWalkableY } from '../../game/sideZone/gardenAnimState.ts';
 import { LAKE_BENCHES, LAKE_BENCH_SEAT_TOP, LAKE_BOARDWALK_SPANS } from '../../game/sideZone/lakeBenchLayout.ts';
 import { tagInteractable } from '../kosUtils.ts';
 import { Kit } from './gardenKit.ts';
@@ -11,8 +11,7 @@ import { buildLakeLanternBatch, lakeDeckBoard, type LakeLanternPlacement } from 
 // One shared plank batch, plus one merged trim mesh for the entire deck.
 export class LakeBoardwalk {
   readonly group = new THREE.Group();
-  readonly north: AABB = {minX: PIER_WEST, maxX: PIER_EAST, minZ: LAKE_MIN_Z, maxZ: PIER_NORTH, floor: 1};
-  readonly south: AABB = {minX: PIER_WEST, maxX: PIER_EAST, minZ: PIER_SOUTH, maxZ: LAKE_MAX_Z + .15, floor: 1};
+  readonly sideColliders: AABB[] = [];
   readonly furniture: AABB[] = [];
   readonly interactables: THREE.Object3D[] = [];
 
@@ -32,7 +31,7 @@ export class LakeBoardwalk {
       const count = Math.ceil(length/.33), step = length/count;
       for (let i=0;i<count;i++) {
         boards.push(new THREE.Matrix4().makeScale(1,1,(step-.014)/.33)
-          .setPosition(center,.28,from+(i+.5)*step));
+          .setPosition(center,DOCK_DECK_Y-.035,from+(i+.5)*step));
       }
       for (const x of [PIER_WEST+.1, PIER_EAST-.1]) {
         kit.box(0x784329,x,.19,mid,.13,.10,length);
@@ -81,7 +80,22 @@ export class LakeBoardwalk {
       this.group.add(hit);
       this.interactables.push(hit);
     };
-    // Leave the landing clear, then repeat seats and lamps along the shore.
+    // Both ramps share the same plank batch. Keep the entire width clear.
+    for (const [from,to] of [[PIER_NORTH,PIER_DECK_NORTH],[PIER_DECK_SOUTH,PIER_SOUTH]]) {
+      const length=to-from, step=length/5;
+      const angle=Math.atan2(DOCK_DECK_Y,length)*(from===PIER_NORTH?-1:1);
+      for(let i=0;i<5;i++){
+        const z=from+(i+.5)*step;
+        boards.push(new THREE.Matrix4().makeRotationX(angle)
+          .scale(new THREE.Vector3(1,1,(step/Math.cos(angle)-.009)/.33))
+          .setPosition(center,getDockWalkableY(center,z)-.035,z));
+      }
+      for (const x of [PIER_WEST, PIER_EAST]) {
+        this.sideColliders.push({minX:x-.07,maxX:x+.07,minZ:from,maxZ:to,floor:1});
+        const kit=kits[from===PIER_NORTH?0:1];
+        kit.box(0x94613c,x,(DOCK_DECK_Y/2)+.10,(from+to)/2,.10,.14,length/Math.cos(angle),angle);
+      }
+    }
     for (const [from,to,entrance] of LAKE_BOARDWALK_SPANS) span(from,to,entrance);
     for (const kit of kits) kit.finish();
     const deck = new THREE.InstancedMesh(lakeDeckBoard(width,.07,.33),wood,boards.length);

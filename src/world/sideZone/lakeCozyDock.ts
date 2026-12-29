@@ -100,7 +100,7 @@ function createLakeFishingSignTexture(): THREE.CanvasTexture {
 export function buildLakeFishingSign(texture: THREE.Texture = createLakeFishingSignTexture()): THREE.Group {
   const group = new THREE.Group();
   group.name = 'lake_fishing_sign';
-  group.position.set(5.48,0,-3.85);
+  group.position.set(10.45,0,4.1);
   const trim = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9});
   const kit = new Kit(group,trim);
   for (const z of [-.43,.43]) {

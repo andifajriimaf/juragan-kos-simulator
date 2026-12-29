@@ -3,9 +3,8 @@ import { LakeBoardwalk } from './lakeBoardwalk';
 import type { GraphicsPresetId } from '../../game/core/graphicsPreset';
 import { LakeGeometryVariants } from './lakeRenderPerf';
 import { LakeAnimatedParts } from './lakeEffectBatches';
-import { batchRigidChildren } from '../rigidBatches';
-import { PIER_WEST, PIER_EAST, fishingWaterX, onLongDeck, PIER_NORTH, PIER_SOUTH } from '../../game/sideZone/pierLayout.ts';
-import { addLakeBatch, riverStone } from './lakeStaticDetails';
+import { PIER_WEST, PIER_EAST, fishingWaterX, PIER_DECK_NORTH, PIER_DECK_SOUTH } from '../../game/sideZone/pierLayout.ts';
+import { riverStone } from './lakeStaticDetails';
 // Visual 3D Danau & Aliran Sungai Penuh sampai pojok timur-utara Lahan Kiri (seberang bedeng kebun).
 // Seluruh lapisan horizontal dipisahkan ketinggiannya secara tegas (rumput -0.04, dasar danau +0.01,
 // tebing tepi +0.06..+0.18, permukaan air +0.09, dermaga kayu +0.28) agar nol z-fighting.
@@ -30,7 +29,7 @@ import { LakeNatureDecor } from './lakeNatureBuilder';
 import { LakeEveningDecor } from './lakeEveningDecor';
 import { LakeAmbientFishBatch } from './lakeAmbientFishBatch';
 import { LakeCozyTerrain } from './lakeCozyTerrain';
-import { buildLakeFishingSign, lakeDeckBoard } from './lakeCozyDock';
+import { buildLakeFishingSign } from './lakeCozyDock';
 import { LAKE_MIN_X, LAKE_MAX_X, LAKE_MIN_Z, LAKE_MAX_Z } from './lakeShoreLayout';
 import { createFishSilhouetteMesh } from '../fishModels';
 
@@ -45,9 +44,7 @@ const WATER_WIDTH = LAKE_MAX_X - LAKE_MIN_X - 0.12;
 const WATER_LENGTH = LAKE_MAX_Z - LAKE_MIN_Z - 0.12;
 
 import {
-  DOCK_DECK_START_X,
   DOCK_DECK_Y,
-  DOCK_RAMP_START_X,
   getDockWalkableY,
   isPlayerOnFishingPier,
 } from '../../game/sideZone/gardenAnimState';
@@ -172,9 +169,6 @@ export class FishingPondBuilder {
       [5.18, 1.35, 1.22],
       [5.42, 3.0, 1.28],
       // Sepanjang tepi selatan hingga pojok kanan
-      [6.48, 3.74, 1.2],
-      [7.75, 3.92, 0.95],
-      [9.15, 3.8, 1.32],
       [10.85, 3.88, 1.05],
       [12.65, 3.76, 1.35],
       [14.85, 3.9, 1.2],
@@ -263,120 +257,12 @@ export class FishingPondBuilder {
     });
     this.group.add(this.nature.group);
 
-    // 6. Dermaga kayu cozy menjorok ke danau di tepi barat (X = 4.75 .. 6.85, Z = -3.15 .. -1.25)
+    // V7: one continuous end-access boardwalk, batched planks and trim.
     this.dockPlankMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.84,
-      map: makeWoodTexture('#c29462', '#9e7349'),
+      color: 0xffffff, roughness: 0.84, map: makeWoodTexture('#c29462', '#9e7349'),
     });
-    const plankMat = this.dockPlankMat;
-    const postMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.88,
-      map: makeWoodTexture('#6b4423', '#452a14'),
-    });
-    const dockGroup = new THREE.Group();
-    dockGroup.position.set(5.8, 0, -2.2);
-
-    // 6 tiang penyangga dermaga menancap ke dasar danau
-    const postGeo = new THREE.CylinderGeometry(0.075, 0.088, 0.62, 7);
-    const postOffsets: readonly [number, number][] = [
-      [-0.95, -0.84],
-      [0.0, -0.84],
-      [0.95, -0.84],
-      [-0.95, 0.84],
-      [0.0, 0.84],
-      [0.95, 0.84],
-    ];
-    addLakeBatch(dockGroup, postGeo, postMat, postOffsets.map(([x, z]) => [x, 0.25, z]));
-
-    // Garis basah berlumut di tiang dermaga tepat di permukaan air (1 InstancedMesh)
-    const stainGeo = new THREE.CylinderGeometry(0.088, 0.093, 0.13, 7);
-    const stainMat = new THREE.MeshStandardMaterial({ color: 0x3b4a35, roughness: 0.96 });
-    const stainInst = new THREE.InstancedMesh(stainGeo, stainMat, postOffsets.length);
-    const stainScratch = new THREE.Object3D();
-    for (let i = 0; i < postOffsets.length; i++) {
-      stainScratch.position.set(postOffsets[i][0], 0.125, postOffsets[i][1]);
-      stainScratch.updateMatrix();
-      stainInst.setMatrixAt(i, stainScratch.matrix);
-    }
-    stainInst.instanceMatrix.needsUpdate = true;
-    dockGroup.add(stainInst);
-
-    // Papan dermaga kayu di Y = +0.28 (jauh di atas permukaan air Y = +0.09 -> nol z-fighting)
-    const plankGeo = lakeDeckBoard(0.32, 0.07, 1.88);
-    const planks = new THREE.InstancedMesh(plankGeo, plankMat, 12);
-    const colors = [new THREE.Color(0xfff6e7), new THREE.Color(0xe7d3b6), new THREE.Color(0xf3e4ca)];
-    for (let p = 0; p < 6; p++) {
-      scratch.position.set(-0.92 + p * 0.37, 0.28, 0);
-      scratch.rotation.set(0, 0, 0);
-      scratch.scale.set(1, 1, 1);
-      scratch.updateMatrix();
-      planks.setMatrixAt(p, scratch.matrix);
-      planks.setColorAt(p, colors[p % colors.length]);
-    }
-    planks.castShadow = true;
-    planks.receiveShadow = true;
-    dockGroup.add(planks);
-
-    // Ramp kayu landai lebar di pangkal barat dermaga (X = 3.95..4.78) agar pemain bisa naik mulus
-    const rampLen = DOCK_DECK_START_X - DOCK_RAMP_START_X;
-    const rampWidth = rampLen + 0.08;
-    const rampAngle = Math.atan2(DOCK_DECK_Y, rampLen);
-    const rampCenterX = (DOCK_RAMP_START_X + DOCK_DECK_START_X) * 0.5 - 5.8;
-    const rampCenterY = DOCK_DECK_Y * 0.46;
-    // Width is the extrusion axis. Changing X scale retains bevels, normals and normalized UVs.
-    scratch.scale.set((rampWidth / 6 - 0.009) / 0.32, 1, 1);
-    for (let i = 0; i < 6; i++) {
-      const u = -rampWidth / 2 + rampWidth * (i + 0.5) / 6;
-      scratch.position.set(rampCenterX + u * Math.cos(rampAngle), rampCenterY + u * Math.sin(rampAngle), 0);
-      scratch.rotation.set(0, 0, rampAngle);
-      scratch.updateMatrix();
-      planks.setMatrixAt(i + 6, scratch.matrix);
-      planks.setColorAt(i + 6, colors[i % colors.length]);
-    }
-    scratch.scale.set(1, 1, 1);
-    planks.instanceMatrix.needsUpdate = true;
-
-    // Pagar sandaran kayu rendah di sisi utara dermaga + tiang lentera hangat
-    addLakeBatch(dockGroup, new THREE.CylinderGeometry(0.055, 0.065, 0.72, 8), postMat,
-      [-0.95, 0, 0.95].map(x => [x, 0.64, -0.84]));
-    const railBar = new THREE.Mesh(lakeDeckBoard(2.04, 0.08, 0.08), plankMat);
-    railBar.position.set(0, 0.92, -0.84);
-    railBar.castShadow = true;
-    dockGroup.add(railBar);
-
-    const lanternGlowMat = this.evening.lanternMaterial;
-    this.group.add(this.evening.points);
-
-    // Ember kayu di ujung dermaga menghadap danau (joran dipegang pemain saat memancing)
-    const bucketMat = new THREE.MeshStandardMaterial({ color: 0xb87342, roughness: 0.8, side: THREE.DoubleSide });
-    const bucket = new THREE.Mesh(new THREE.LatheGeometry([
-      new THREE.Vector2(0, -0.14), new THREE.Vector2(0.13, -0.14),
-      new THREE.Vector2(0.16, 0.14), new THREE.Vector2(0.14, 0.14),
-      new THREE.Vector2(0.11, -0.12), new THREE.Vector2(0, -0.12),
-    ], 12), bucketMat);
-    addLakeBatch(bucket, new THREE.CylinderGeometry(0.162, 0.16, 0.026, 12, 1, true), postMat,
-      [[0, 0.103, 0], [0, -0.09, 0, 0.88, 1, 0.88]]);
-    bucket.position.set(0.62, 0.45, -0.52);
-    bucket.castShadow = true;
-    dockGroup.add(bucket);
-
-    const handle = new THREE.Mesh(new THREE.TorusGeometry(.148,.013,5,14,Math.PI),postMat);
-    handle.position.set(0,.13,0);
-    bucket.add(handle);
-
-    // Three coils share one geometry/material and one draw call.
-    const ropeMat = new THREE.MeshStandardMaterial({ color: 0xc7a97a, roughness: 0.95 });
-    addLakeBatch(dockGroup,new THREE.TorusGeometry(.11,.018,6,16).rotateX(Math.PI/2),ropeMat,[
-      [.18,.335,-.52], [.18,.36,-.52,.82,1,.82], [.18,.38,-.52,.64,1,.64],
-    ],false);
-
-    this.boardwalk = new LakeBoardwalk(plankMat, lanternGlowMat, [
-      [6.75, 0.29, -3.04, 0.78], [5.35, 0.29, -3.04],
-    ]);
-    batchRigidChildren(dockGroup);
-    this.group.add(dockGroup, buildLakeFishingSign(), this.boardwalk.group);
+    this.boardwalk = new LakeBoardwalk(this.dockPlankMat, this.evening.lanternMaterial);
+    this.group.add(this.evening.points, buildLakeFishingSign(), this.boardwalk.group);
     this.interactables.push(...this.boardwalk.interactables);
 
     // 8. Animator 3D aksi memancing (joran lentur, tali melengkung, pelampung, & ikan melompat)
@@ -444,7 +330,8 @@ export class FishingPondBuilder {
     const triggerMat = new THREE.MeshBasicMaterial({ visible: false });
     const trigger = new THREE.Mesh(new THREE.BoxGeometry(2.05, 1.8, 1.72), triggerMat);
     this.fishingTrigger = trigger;
-    trigger.position.set(5.81, 1.15, -2.2);
+    trigger.position.set(PIER_EAST - .30, 1.15, -2.2);
+    trigger.scale.x = .35;
     tagInteractable(trigger, {
       id: 'left_lot_fishing_spot',
       kind: 'left_lot_fishing_spot',
@@ -453,12 +340,11 @@ export class FishingPondBuilder {
     this.group.add(trigger);
     this.interactables.push(trigger);
 
-    // Water on both sides keeps the entrance bridge the only access to the deck.
+    // Continuous water barriers and ramp sides: no opening toward the garden.
     this.colliders.push(
-      { minX: 5.05, maxX: PIER_WEST, minZ: LAKE_MIN_Z, maxZ: -3.06, floor: 1 },
-      { minX: 5.05, maxX: PIER_WEST, minZ: -1.34, maxZ: LAKE_MAX_Z + .15, floor: 1 },
+      { minX: 5.05, maxX: PIER_WEST, minZ: LAKE_MIN_Z, maxZ: 4.65, floor: 1 },
       { minX: PIER_EAST, maxX: LAKE_MAX_X, minZ: LAKE_MIN_Z, maxZ: LAKE_MAX_Z + .15, floor: 1 },
-      this.boardwalk.north, this.boardwalk.south, ...this.boardwalk.furniture
+      ...this.boardwalk.sideColliders, ...this.boardwalk.furniture,
     );
   }
 
@@ -525,10 +411,8 @@ export class FishingPondBuilder {
   /** Posisikan joran mengikuti tangan pemancing di dermaga (nol alokasi). */
   public setAnglerPose(x: number, y: number, z: number, yaw: number): void {
     if (!isPlayerOnFishingPier(x, z)) return;
-    this.castZ = Math.max(PIER_NORTH, Math.min(PIER_SOUTH, z));
-    const longDeck = onLongDeck(x, z);
-    this.fishingTrigger.scale.x = longDeck ? .35 : 1;
-    this.fishingTrigger.position.set(longDeck ? PIER_EAST - .30 : Math.max(5.81, Math.min(PIER_EAST, x)), 1.15, this.castZ);
+    this.castZ = Math.max(PIER_DECK_NORTH, Math.min(PIER_DECK_SOUTH, z));
+    this.fishingTrigger.position.set(PIER_EAST - .30, 1.15, this.castZ);
     this.fishingAnim.setAnglerPose(x, y, z, yaw);
   }
 

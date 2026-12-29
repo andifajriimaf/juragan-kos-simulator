@@ -56,15 +56,15 @@ const DANAU_SLOTS: readonly ScatterSlot[] = [
   S(-9.9, 2.6, 0.75, 100, { spring: 'Bush_Common_Flowers', summer: 'Bush_Common', autumn: 'Mushroom_Common', winter: 'Bush_Common_Flowers' }),
   S(-9.8, -0.9, 0.55, 101, { spring: 'Flower_3_Group', summer: 'Grass_Common_Tall', autumn: 'Petal_1', winter: 'Fern_1' }),
   S(-5.4, -7.4, 0.65, 102, { spring: 'Fern_1', summer: 'Grass_Wispy_Tall', autumn: 'Petal_3', winter: 'Fern_1' }),
-  S(-13.6, 13.0, 0.80, 103, { spring: 'Bush_Common', summer: 'Bush_Common', autumn: 'Bush_Common', winter: 'Bush_Common_Flowers' }),
-  S(13.2, 13.0, 0.60, 104, { spring: 'Flower_4_Group', summer: 'Plant_1_Big', autumn: 'Mushroom_Laetiporus', winter: 'Plant_1_Big' }),
-  S(4.6, 20.3, 0.75, 105, { spring: 'Bush_Common_Flowers', summer: 'Bush_Common', autumn: 'Petal_5', winter: 'Bush_Common_Flowers' }),
-  S(8.2, 20.4, 0.55, 106, { spring: 'Clover_1', summer: 'Grass_Common_Short', autumn: 'Petal_2', winter: 'Fern_1' }),
+  S(-13.6, -21.0, 0.80, 103, { spring: 'Bush_Common', summer: 'Bush_Common', autumn: 'Bush_Common', winter: 'Bush_Common_Flowers' }),
+  S(-14.3, -18.0, 0.60, 104, { spring: 'Flower_4_Group', summer: 'Plant_1_Big', autumn: 'Mushroom_Laetiporus', winter: 'Plant_1_Big' }),
+  S(-14.8, -15.0, 0.75, 105, { spring: 'Bush_Common_Flowers', summer: 'Bush_Common', autumn: 'Petal_5', winter: 'Bush_Common_Flowers' }),
+  S(-13.8, -12.0, 0.55, 106, { spring: 'Clover_1', summer: 'Grass_Common_Short', autumn: 'Petal_2', winter: 'Fern_1' }),
   S(2.0, -7.4, 0.70, 107, { spring: 'Fern_1', summer: 'Grass_Wispy_Short', autumn: 'Mushroom_Common', winter: 'Fern_1' }),
   S(-11.2, -3.5, 0.60, 110, { spring: 'Grass_Common_Tall', summer: 'Grass_Wispy_Tall', autumn: 'Rock_Medium_2', winter: 'Fern_1' }),
   S(-10.5, -6.5, 0.50, 111, { spring: 'Flower_4_Single', summer: 'Plant_7', autumn: 'Petal_4', winter: 'Plant_7' }),
   S(-1.5, -7.5, 0.45, 120, { spring: 'Clover_2', summer: 'Plant_1', autumn: 'Petal_1', winter: 'Plant_1' }),
-  S(0.8, 20.0, 0.45, 121, { spring: 'Flower_3_Single', summer: 'Clover_1', autumn: 'Petal_3', winter: 'Clover_1' }),
+  S(-13.9, -2.0, 0.45, 121, { spring: 'Flower_3_Single', summer: 'Clover_1', autumn: 'Petal_3', winter: 'Clover_1' }),
 ];
 
 // Semua titik dipilih di luar trotoar pasar (trotoar utara z = 3,9..8,0 & selatan z = 14,5..18,1):

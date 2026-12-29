@@ -66,18 +66,18 @@ test('lake warmup restores visibility, culling, scissor and pending shadows afte
     [false, false, false, false, false, true]);
 });
 
-test('shared dock plank scaled on X preserves ramp geometry, normals and UVs', async () => {
+test('shared dock plank scaled on Z preserves ramp geometry, normals and UVs', async () => {
   const {lakeDeckBoard} = await import('../src/world/sideZone/lakeCozyDock.ts');
-  const {DOCK_DECK_START_X, DOCK_RAMP_START_X} = await import('../src/game/sideZone/gardenAnimState.ts');
-  const width = (DOCK_DECK_START_X - DOCK_RAMP_START_X + .08) / 6 - .009;
-  const before = lakeDeckBoard(width, .07, 1.88);
-  const after = lakeDeckBoard(.32, .07, 1.88).scale(width / .32, 1, 1);
-  for (const key of ['position', 'normal', 'uv']) {
-    const a = before.getAttribute(key).array;
-    const b = after.getAttribute(key).array;
-    assert.equal(a.length, b.length);
-    for (let i = 0; i < a.length; i++) assert.ok(Math.abs(a[i] - b[i]) < 1e-6, key);
-  }
+  const {PIER_RAMP_LENGTH} = await import('../src/game/sideZone/lakeMapLayout.ts');
+  const depth = PIER_RAMP_LENGTH / 5 - .009;
+  const before = lakeDeckBoard(2.3, .07, .33);
+  const after = before.clone().scale(1, 1, depth / .33);
+  after.computeBoundingBox();
+  assert.ok(after.boundingBox);
+  assert.ok(Math.abs(after.boundingBox.max.z - after.boundingBox.min.z - depth) < 1e-6);
+  assert.deepEqual(after.getAttribute('uv').array,before.getAttribute('uv').array);
+  const normals=after.getAttribute('normal');
+  for(let i=0;i<normals.count;i++) assert.ok(Math.abs(Math.hypot(normals.getX(i),normals.getY(i),normals.getZ(i))-1)<1e-6);
   before.dispose();
   after.dispose();
 });

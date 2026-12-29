@@ -3,7 +3,7 @@
 // dipakai bersama supaya bentuk papan, huruf, & ukurannya sama di semua gapura.
 
 import * as THREE from 'three';
-import { makeCanvasTexture } from '../kosUtils';
+import { makeCanvasTexture } from '../kosUtils.ts';
 
 /** Isi papan nama gapura kampung: judul besar & subjudul kecil (opsional). */
 export interface GateSignText {

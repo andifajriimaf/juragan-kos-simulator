@@ -15,10 +15,10 @@ import { pickTouchInteractable } from '../src/ui/interactions/touchPick.ts';
 import { performLakeBenchInteraction, type LakeBenchHost } from '../src/ui/interactions/lakeBench.ts';
 import type { InteractableInfo } from '../src/types.ts';
 
-test('all four benches are accessible on deck and standing exits into a clear corridor', () => {
+test('all six benches are accessible on deck and standing exits into a clear corridor', () => {
   const wood = new THREE.MeshStandardMaterial(), bulb = new THREE.MeshStandardMaterial();
   const walk = new LakeBoardwalk(wood, bulb);
-  assert.equal(LAKE_BENCHES.length, 4);
+  assert.equal(LAKE_BENCHES.length, 6);
   assert.equal(walk.interactables.length, LAKE_BENCHES.length);
   for (const bench of LAKE_BENCHES) {
     assert.equal(getLakeBench(bench.id), bench);
