@@ -4,7 +4,8 @@
 // punya modul sendiri; teks, pilihan, & urutannya tidak diubah.
 
 import { computeRoomRent } from '../../data/data.ts';
-import type { DialogueChoice } from '../dialogue/NpcDialogueUI.ts';
+import { openTenantChat } from '../dialogue/tenantChat.ts';
+import type { DialogueChoice, DialogueOpenConfig } from '../dialogue/NpcDialogueUI.ts';
 import type { TenantChoiceCtx, TenantModalHost } from './tenant/context.ts';
 import { tenantGreeting } from './tenant/greeting.ts';
 import { rememberTenantLine } from '../../game/tenant/tenantDialogueRotation.ts';
@@ -35,9 +36,8 @@ export function openTenantModal(host: TenantModalHost, roomIndex: number): void 
   addSocialChoices(ctx);
   addInteractionChoices(ctx);
   addRentChoices(ctx);
-  addEvictionChoices(ctx);
 
-  host.openRpgDialogue({
+  const menu: DialogueOpenConfig = {
     speakerName: t.name,
     speakerRole: `Kamar ${room.id} · ${t.archetypeLabel}`,
     text,
@@ -45,5 +45,16 @@ export function openTenantModal(host: TenantModalHost, roomIndex: number): void 
     portrait: host.portraitForTenant(t, roomIndex),
     portraitImage: host.portraitImageForTenant(t),
     choices,
-  });
+  };
+  if (t.activity !== 'sleeping' && t.activity !== 'out') {
+    const chat: DialogueChoice = {
+      label: 'Ngobrol sebentar, yuk.',
+      onSelect: () => openTenantChat(t, st.day, room.id, menu, cfg => host.openRpgDialogue(cfg), () => host.closeModal()),
+    };
+    // Tagihan, keluhan dan perbaikan tetap didahulukan.
+    if (line) choices.unshift(chat);
+    else choices.push(chat);
+  }
+  addEvictionChoices(ctx);
+  host.openRpgDialogue(menu);
 }

@@ -180,15 +180,15 @@ export function performStaffNpcInteraction(host: PlantsPetsAndNpcsHost): void {
     },
     text:
       dirtyNow > 0
-        ? `"Siap Juragan! Ini masih ada ${dirtyNow} titik sampah. Mau saya bereskan semua sekarang juga biar kosan kinclong?"`
+        ? `"Juragan, tadi saya lihat sampah di ${dirtyNow} titik. Mau saya sapu sekalian?"`
         : preventiveDaysLeft > 0
           ? `"Aman terkendali, Juragan! Servis Preventif Mingguan masih aktif (${preventiveDaysLeft} hari lagi) — instalasi listrik, plafon, & furnitur terpantau aman!"`
-          : `"Aman terkendali, Juragan! Halaman bersih, gerbang aman, anak kos juga betah semua hari ini!"`,
+          : `"Halaman sudah bersih, gerbang juga aman. Juragan sudah sempat duduk santai hari ini?"`,
     choices: [
       ...(dirtyNow > 0
         ? [
             {
-              label: 'Bereskan semua sampah sekarang, Kang!',
+              label: 'Tolong bereskan semua, ya, Kang.',
               sublabel: 'Gratis (tugas staf) · Halaman & kamar langsung bersih',
               tone: 'success' as const,
               onSelect: () => {
@@ -308,7 +308,7 @@ export function performStaffNpcInteraction(host: PlantsPetsAndNpcsHost): void {
         };
       })(),
       {
-        label: 'Mantap Kang, lanjutkan patrolinya!',
+        label: 'Makasih, Kang. Jangan lupa istirahat, ya.',
         tone: 'primary',
         onSelect: () => host.closeModal(),
       },
@@ -343,9 +343,9 @@ export function performStreetNpcInteraction(host: PlantsPetsAndNpcsHost, target:
       ? 'Kios 24 jam di lahan sebelah membantu banget buat belanja malam-malam!'
       : 'Kalau lahan sebelahnya dibuka usaha laundry pasti makin rame nih!';
   const lines = [
-    `Halo Juragan! ${kosName} makin rapi dan enak dilihat aja nih dari depan jalan.`,
+    `Eh, Juragan! Tiap lewat ${kosName}, saya suka lihat-lihat halamannya. Adem rasanya.`,
     `Permisi Juragan ${kosName}, denger-denger kamar di sini nyaman ya? Temen saya lagi cari kosan nih!`,
-    `Selamat beraktivitas Juragan! ${bizHint}`,
+    `Eh, ketemu Juragan! ${bizHint}`,
     `Hati-hati kalau nyebrang jalan raya depan ya Juragan, mobil sama angkot lumayan kenceng lewat sini.`,
   ];
   const hasReadyRoom = st.rooms.some((r) => !r.tenant && roomHasBed(r));
@@ -357,7 +357,7 @@ export function performStreetNpcInteraction(host: PlantsPetsAndNpcsHost, target:
   const greeting = sellerShop
     ? getMarketSellerGreeting(sellerShop)
     : alreadyInteractedNpc
-      ? `Tadi kita sudah ngobrol & beres ya Juragan ${kosName}! Sampai ketemu besok ya.`
+      ? `Ketemu lagi, Juragan! Makasih buat tadi, ya. Besok kita sambung lagi.`
       : lines[Math.floor(Math.random() * lines.length)];
   const canHelpToday = !alreadyInteractedNpc && (streetChores.streetHelpCount ?? 0) < 4;
   const canPromoteNpc = !alreadyInteractedNpc;
@@ -396,7 +396,7 @@ export function performStreetNpcInteraction(host: PlantsPetsAndNpcsHost, target:
       ...buildStreetDealChoice(host, st, target, streetChores, canStreetDeal, dealItem, dealPrice),
       ...buildHelpStreetNpcChoice(host, st, target, npcName, streetChores),
       {
-        label: 'Pamit dulu, lanjut beraktivitas',
+        label: 'Aku pamit dulu, ya. Hati-hati di jalan!',
         onSelect: () => {
           sfx.playClick();
           host.closeModal();

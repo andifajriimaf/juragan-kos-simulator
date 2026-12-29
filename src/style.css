@@ -13368,3 +13368,74 @@ body.village-cinematic-active #hud-obj-arrow { display: none !important; }
 .map-loading-progress progress::-webkit-progress-value { background: #f2d88b; border-radius: 99px; }
 .map-loading-progress progress::-moz-progress-bar { background: #f2d88b; border-radius: 99px; }
 .map-loading-progress span { font-size: 14px; font-weight: 700; min-width: 38px; text-align: right; }
+
+/* Percakapan di halaman kos. Panel rincian tetap gelap untuk warna angka dan status. */
+#rpg-dialogue-overlay .rpg-dialogue-box {
+  background: linear-gradient(110deg, #fffdf0, #fff3d6);
+  border: 2px solid #fff;
+  border-radius: 20px;
+  color: #553921;
+  box-shadow: 0 3px #bf8754, 0 7px 14px #432a2540;
+  backdrop-filter: none;
+}
+.rpg-dialogue-box .rpg-speaker-name {
+  background: #32664e;
+  color: #fffce7;
+  border: 1px solid #fff9dd;
+  border-radius: 24px;
+  box-shadow: 0 2px #204433;
+}
+.rpg-speaker-name::before {
+  content: '';
+  display: inline-block;
+  width: .65em;
+  height: .85em;
+  margin-right: .55em;
+  background: #d8ec98;
+  border-radius: 100% 0;
+  box-shadow: .25em -.08em #ffda75;
+}
+.rpg-dialogue-box .rpg-speaker-role,
+.rpg-dialogue-box .rpg-close-btn:not(:hover) {
+  background: #ffe4ac;
+  color: #553921;
+  border-color: #deac69;
+}
+#rpg-dialogue-text { color: #553921; }
+#rpg-dialogue-meta { background: #392f29; }
+#rpg-dialogue-choices {
+  gap: 7px;
+  padding: 2px 3px 5px;
+}
+#rpg-dialogue-choices .rpg-choice-btn {
+  background: #ffe4ac;
+  color: #553921;
+  border: 1px solid #deac69;
+  box-shadow: 0 2px #c08b50;
+  border-radius: 16px;
+  align-items: center;
+  min-height: 44px;
+  flex-shrink: 0;
+}
+#rpg-dialogue-choices :is(.tone-primary, .tone-success) {
+  background: #386c50;
+  color: #fffdf0;
+  border-color: #33644d;
+  box-shadow: 0 2px #244c39;
+}
+#rpg-dialogue-choices .tone-danger {
+  background: #ffe1d6;
+  color: #84291e;
+  border-color: #c67460;
+}
+#rpg-dialogue-choices :is(.rpg-choice-arrow, .rpg-choice-label, .rpg-choice-sub, .rpg-choice-consequence) {
+  color: inherit;
+}
+#rpg-dialogue-choices .rpg-choice-btn:active:not(:disabled) { transform: translateY(2px); }
+@media (orientation: landscape) and (min-width: 620px) {
+  #rpg-dialogue-choices:has(> .rpg-choice-btn:nth-child(2):last-child):not(:has(.rpg-choice-sub, .rpg-choice-consequence)) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: none;
+  }
+}
