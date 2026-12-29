@@ -16,16 +16,16 @@ interface Shot {
 /** Original RT 04 views in the existing side-zone coordinate systems. */
 export const VILLAGE_SHOTS: readonly Shot[] = [
   { zone: 'left_lot', title: 'Kebun belakang kos',
-    text: 'Dulu ibumu sering merawat tanaman di kebun ini. Kamu bisa menanam dan memanen sendiri.',
+    text: 'Dulu ibumu merawat kebun ini. Sekarang kamu bisa tanam dan panen sendiri, Nak.',
     from: [2, 7, 7], to: [-2, 6, 6], look: [-2, 0, -2.5], seconds: 6 },
   { zone: 'left_lot', title: 'Danau',
-    text: 'Kalau ingin bersantai, mampirlah ke danau. Kamu juga bisa memancing dari dermaga.',
+    text: 'Mau santai sebentar? Coba mancing di dermaga, Nak.',
     from: [1, 5, 5], to: [4, 5.5, 4], look: [13, 0, -6], seconds: 6 },
   { zone: 'market', title: 'Pasar RT 04',
-    text: 'Di pasar ada ruko untuk membeli kebutuhan kos. Jangan lupa menyapa pedagang dan cek jam buka.',
+    text: 'Di sini kamu bisa belanja keperluan kos. Cek jam buka rukonya, ya.',
     from: [-14, 6, 12], to: [-7, 5, 12], look: [0, 2, 2], seconds: 6 },
   { zone: 'kos', title: 'Kembali ke kos',
-    text: 'Tidak perlu mengerjakan semuanya hari ini. Pelan-pelan saja. Selamat pulang, Nak.',
+    text: 'Pelan-pelan saja, Nak. Selamat pulang.',
     from: [2.8, 2.1, 6.4], to: [2.2, 1.8, 5.9], look: [0, 1.2, 3.4], seconds: 4 },
 ];
 
