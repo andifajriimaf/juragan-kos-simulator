@@ -5255,6 +5255,8 @@ export class KosWorld {
     for (const room of this.rooms) room.tenantRig?.dispose?.();
     this.playerRig?.dispose?.();
     this.staffRig?.dispose?.();
+    for (const walker of this.streetWalkers) walker.rig.dispose?.();
+    this.streetWalkers.length = 0;
     this.feedback.dispose(this.scene);
     this.clouds.dispose();
     this.atmosphereFx.dispose();

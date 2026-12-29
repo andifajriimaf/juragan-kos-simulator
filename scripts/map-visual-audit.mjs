@@ -70,6 +70,12 @@ export async function auditMapFrames(cdp) {
     ['left_lot', 'kebun', [-7, 4, 4], [-7, 0, -3]],
     ['left_lot', 'danau', [3, 3, 1], [12, 0, -6]],
   ];
+  await cdp.waitFor('qaGame.world.streetWalkers.length === 4 && qaGame.world.streetWalkers.every(w => !w.swapping)', 'empat warga siap', 60000);
+  const rotation = await cdp.eval(`(${checkWalkerRelease})()`);
+  console.log('Street walker resources', rotation);
+  assert.equal(rotation.walkers, 4);
+  assert.equal(rotation.geometryDisposals, 0);
+  assert.equal(rotation.released, rotation.allocated);
   const rows = [];
   await cdp.eval('qaGame.timeSpeed = 0');
   for (const [zone, name, eye, target] of views) {
@@ -98,4 +104,48 @@ export async function auditMapFrames(cdp) {
   assert.equal(rows.length, 16);
   assert.ok(rows.every(r => r.changed === 0 && r.triangles === r.originalTriangles), 'Visual regression in map audit');
   assert.equal(rows.filter(r => r.zeroLights === 5).length, 2, 'Expected five inactive daytime lights in both views');
+}
+
+// Force several rotations in this isolated QA session. GPU bone textures
+// belong to each clone, whereas the GLB vertex buffers are cached by model.
+async function checkWalkerRelease() {
+  const { world, renderer } = window.qaGame;
+  const slot = world.streetWalkers[0];
+  let allocated = 0, released = 0, geometryDisposals = 0;
+  const geometries = new Set(), textures = new Set();
+  const onGeometry = () => geometryDisposals++;
+  const onTexture = () => released++;
+  try {
+    for (let n = 0; n < 12; n++) {
+      const old = slot.rig;
+      const skeletons = new Set();
+      old.group.traverse(mesh => {
+        if (!mesh.isSkinnedMesh) return;
+        geometries.add(mesh.geometry);
+        mesh.geometry.addEventListener('dispose', onGeometry);
+        skeletons.add(mesh.skeleton);
+      });
+      if (!skeletons.size) throw Error('Missing street walker skeleton');
+      for (const skeleton of skeletons) {
+        if (!skeleton.boneTexture) skeleton.computeBoneTexture();
+        renderer.initTexture(skeleton.boneTexture);
+        textures.add(skeleton.boneTexture);
+        skeleton.boneTexture.addEventListener('dispose', onTexture);
+        allocated++;
+      }
+      world.lastWalkerRotateAt = -Infinity;
+      world.rotateStreetWalker(slot, slot.rig.group.position.x);
+      const deadline = performance.now() + 15000;
+      while (slot.swapping && performance.now() < deadline) {
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+      if (slot.rig === old || old.group.parent || slot.kresekMesh.parent !== slot.rig.group) {
+        throw Error('Street walker replacement failed');
+      }
+    }
+  } finally {
+    for (const geometry of geometries) geometry.removeEventListener('dispose', onGeometry);
+    for (const texture of textures) texture.removeEventListener('dispose', onTexture);
+  }
+  return { allocated, released, geometryDisposals, walkers: world.streetWalkers.length };
 }
