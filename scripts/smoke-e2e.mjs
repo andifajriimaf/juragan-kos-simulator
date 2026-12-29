@@ -398,6 +398,12 @@ async function run() {
       }
     });
 
+    if (process.argv.includes('--lake-soak')) {
+      const { lakeSoak } = await import('./lake-soak.mjs');
+      await lakeSoak(cdp, baseUrl);
+      if (pageErrors.length || consoleErrors.length) throw new Error([...pageErrors, ...consoleErrors].join('\n'));
+      return;
+    }
     if (process.argv.includes('--benchmark') || process.argv.includes('--gameplay')) {
       const { benchmark } = await import('./phase2-benchmark.mjs');
       await benchmark(cdp);
