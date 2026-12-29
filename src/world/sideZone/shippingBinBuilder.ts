@@ -1,26 +1,18 @@
 import { Kit } from './gardenKit.ts';
 // Visual 3D ringan untuk Kotak Kirim (Shipping Bin ala Harvest Moon) di Lahan Kiri.
 // Berdiri di samping pintu masuk kebun, lengkap dengan tutup kotak yang membuka sedikit
-// + bungkusan panen/ikan saat terisi, papan tanda kayu "KOTAK KIRIM", nol z-fighting,
+// + bungkusan panen/ikan saat terisi, label bonus di tutup, nol z-fighting,
 // zero-allocation di syncState(), dan dispose() bersih.
 
 import * as THREE from 'three';
 import type { AABB } from '../KosWorld';
 import type { LeftLotShippingBinState } from '../../types';
 import { calculateShippingBinPayout } from '../../game/sideZone/shippingBinRules.ts';
-import { makeCanvasTexture, tagInteractable } from '../kosUtils.ts';
+import { tagInteractable } from '../kosUtils.ts';
 import { disposeObject3D } from '../disposeObject.ts';
 
 const BIN_X = -3.45;
 const BIN_Z = 3.25;
-
-/** Konstanta tata letak untuk menjamin papan "KOTAK KIRIM" tidak pernah menabrak badan/tutup kotak. */
-export const SHIPPING_BIN_LAYOUT = {
-  crateHalfWidth: 0.62,
-  lidHalfWidth: 0.66,
-  signCenterX: 1.56,
-  signHalfWidth: 0.45,
-} as const;
 
 export class ShippingBinBuilder {
   public readonly group = new THREE.Group();
@@ -38,7 +30,6 @@ export class ShippingBinBuilder {
     this.group.position.set(BIN_X, 0, BIN_Z);
 
     const timber = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.86});
-    const darkTrimMat = new THREE.MeshStandardMaterial({color:0x744327, roughness:.88});
     const crate = new Kit(this.group,timber);
     const rim = 0x73442a, brass = 0xeab962, strap = 0x355953;
     crate.box(0x502f22,0,.48,0,1.21,.76,.81);
@@ -98,43 +89,7 @@ export class ShippingBinBuilder {
     lid.finish(true);
     this.group.add(this.lidPivot);
 
-    // Papan tanda kayu "KOTAK KIRIM" berdiri terpisah rapi di samping kotak (clearance +0.45 m dari tutup kotak)
-    const signX = SHIPPING_BIN_LAYOUT.signCenterX;
-    const signPost = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.15, 0.09), darkTrimMat);
-    signPost.position.set(signX, 0.575, -0.05);
-    signPost.castShadow = true;
-    this.group.add(signPost);
-
-    const signTex = makeCanvasTexture(280, 140, (ctx, w, h) => {
-      ctx.fillStyle = '#fef3c7';
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#92400e';
-      ctx.lineWidth = 8;
-      ctx.strokeRect(6, 6, w - 12, h - 12);
-      ctx.fillStyle = '#78350f';
-      ctx.font = 'bold 30px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('KOTAK KIRIM', w / 2, 56);
-      ctx.fillStyle = '#15803d';
-      ctx.font = 'bold 20px sans-serif';
-      ctx.fillText('Jemput Pagi · +15–25%', w / 2, 102);
-    });
-    const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.72 });
-    const signBoard = new THREE.Mesh(
-      new THREE.BoxGeometry(SHIPPING_BIN_LAYOUT.signHalfWidth * 2, 0.48, 0.07),
-      signMat
-    );
-    signBoard.position.set(signX, 1.05, -0.01);
-    signBoard.castShadow = true;
-    this.group.add(signBoard);
-
-    // Papan kanvas 3D "🔥 Hot Item Hari Ini" (pre-allocated, nol alokasi di sync)
-    const hotX = -1.42;
-    const hotPost = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.25, 0.08), darkTrimMat);
-    hotPost.position.set(hotX, 0.625, -0.05);
-    hotPost.castShadow = true;
-    this.group.add(hotPost);
-
+    // Label ikut berputar bersama tutup, di antara kedua sabuk dan di belakang gagang.
     if (typeof document !== 'undefined') {
       const c = document.createElement('canvas');
       c.width = 320;
@@ -143,33 +98,23 @@ export class ShippingBinBuilder {
       this.hotItemTex = new THREE.CanvasTexture(c);
       this.hotItemTex.colorSpace = THREE.SRGBColorSpace;
       const hotMat = new THREE.MeshStandardMaterial({ map: this.hotItemTex, roughness: 0.68 });
-      const hotBoard = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.56, 0.07), hotMat);
-      hotBoard.position.set(hotX, 1.16, -0.01);
-      hotBoard.castShadow = true;
-      this.group.add(hotBoard);
+      const sticker = new THREE.Mesh(new THREE.PlaneGeometry(.84, .42), hotMat);
+      sticker.rotation.x = -Math.PI / 2;
+      sticker.position.set(0, .112, .39);
+      this.lidPivot.add(sticker);
       this.syncHotItem('🔥', 'Cek Kotak Kirim');
     } else {
       this.hotItemCanvas = null;
       this.hotItemTex = null;
     }
 
-    // Collider terpisah & pas badan untuk kotak kayu dan tiang papan (nol penghalang tak terlihat di depan papan)
-    this.colliders.push(
-      {
-        minX: BIN_X - 0.72,
-        maxX: BIN_X + 0.72,
-        minZ: BIN_Z - 0.52,
-        maxZ: BIN_Z + 0.52,
-        floor: 1,
-      },
-      {
-        minX: BIN_X + 0.72,
-        maxX: BIN_X + signX + SHIPPING_BIN_LAYOUT.signHalfWidth + 0.04,
-        minZ: BIN_Z - 0.14,
-        maxZ: BIN_Z + 0.14,
-        floor: 1,
-      }
-    );
+    this.colliders.push({
+      minX: BIN_X - 0.72,
+      maxX: BIN_X + 0.72,
+      minZ: BIN_Z - 0.52,
+      maxZ: BIN_Z + 0.52,
+      floor: 1,
+    });
 
     // Trigger interaktif kotak kirim
     const triggerMat = new THREE.MeshBasicMaterial({ visible: false });
@@ -200,7 +145,7 @@ export class ShippingBinBuilder {
     }
   }
 
-  /** Perbarui papan 3D "🔥 Hot Item Hari Ini" tanpa alokasi GPU baru (hanya gambar ulang bila item berganti). */
+  /** Perbarui label "🔥 Hot Item Hari Ini" tanpa alokasi GPU baru (hanya gambar ulang bila item berganti). */
   public syncHotItem(emoji: string, label: string): void {
     const key = `${emoji}|${label}`;
     if (key === this.lastHotItemKey || !this.hotItemCanvas || !this.hotItemTex) return;
@@ -209,23 +154,23 @@ export class ShippingBinBuilder {
     if (!ctx) return;
     const w = this.hotItemCanvas.width;
     const h = this.hotItemCanvas.height;
-    ctx.fillStyle = '#fff7ed';
+    ctx.fillStyle = '#ffedbc';
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#ea580c';
+    ctx.fillStyle = '#426548';
     ctx.fillRect(8, 8, w - 16, 48);
-    ctx.strokeStyle = '#9a3412';
+    ctx.strokeStyle = '#794829';
     ctx.lineWidth = 8;
     ctx.strokeRect(4, 4, w - 8, h - 8);
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 24px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('🔥 HOT ITEM HARI INI', w / 2, 41);
+    ctx.fillText('KOTAK KIRIM', w / 2, 41);
     ctx.fillStyle = '#7c2d12';
     ctx.font = 'bold 26px sans-serif';
-    ctx.fillText(`${emoji} ${label.slice(0, 18)}`, w / 2, 98);
+    ctx.fillText(`${emoji} ${label}`, w / 2, 98, w - 24);
     ctx.fillStyle = '#15803d';
     ctx.font = 'bold 22px sans-serif';
-    ctx.fillText('Bonus +35% Bang Ucok!', w / 2, 136);
+    ctx.fillText('Hot Item +35%', w / 2, 136);
     this.hotItemTex.needsUpdate = true;
   }
 
