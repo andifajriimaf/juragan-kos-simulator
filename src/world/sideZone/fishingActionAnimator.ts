@@ -227,6 +227,7 @@ export class FishingActionAnimator {
         transparent: true,
         opacity: 0,
         side: THREE.DoubleSide,
+        forceSinglePass: true, // Flat ripple rings.
         depthWrite: false,
       });
       const ring = new THREE.Mesh(ringGeo, mat);

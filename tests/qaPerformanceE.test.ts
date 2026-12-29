@@ -220,10 +220,13 @@ test('E-39: simulasi 5 tahun seluruh fitur aktif deterministik, buku kas cocok, 
 
 test('E: skrip benchmark memakai audit soak & FPS (E-37/E-38) dan wiring modul terpasang', () => {
   const bench = readFileSync(resolve('scripts/phase2-benchmark.mjs'), 'utf8');
-  assert.ok(bench.includes("import('/src/game/core/soakAudit.ts')"));
+  assert.ok(bench.includes("from '../src/game/core/soakAudit.ts'"));
   assert.ok(bench.includes('analyzeSoakSamples('));
-  assert.ok(bench.includes("import('/src/game/core/fpsStability.ts')"));
-  assert.ok(bench.includes('analyzeFrameTimes('));
+  assert.ok(bench.includes("from './performance-validation.ts'"));
+  assert.ok(bench.includes('summarizeFrameWindow('));
+  const validation = readFileSync(resolve('scripts/performance-validation.ts'), 'utf8');
+  assert.ok(validation.includes("from '../src/game/core/fpsStability.ts'"));
+  assert.ok(validation.includes('analyzeFrameTimes('));
   assert.ok(bench.includes('soak.leaked'));
   assert.ok(bench.includes('__fpsProbe'));
   assert.ok(bench.includes('--soak-minutes='));

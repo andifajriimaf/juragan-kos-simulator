@@ -237,6 +237,10 @@ export class SideZoneLightOcclusion {
       mesh.userData.__sideOccFadeMat = fade;
     }
     if (mesh.material !== fade) {
+      // A cached canopy can outlive a season or rain tint change.
+      if (orig instanceof THREE.MeshStandardMaterial && fade instanceof THREE.MeshStandardMaterial) {
+        fade.color.copy(orig.color);
+      }
       fade.opacity = 1;
       mesh.material = fade;
     }
@@ -348,6 +352,9 @@ export class SideZoneLightOcclusion {
     }
     this.occluding.clear();
     this.desired.clear();
+    // A hit retains its mesh and parent scene even when no new raycast runs.
+    this.hitsScratch.length = 0;
+    this.filtered.length = 0;
   }
 
   /**

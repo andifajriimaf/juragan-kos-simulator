@@ -30,6 +30,7 @@ export function buildOwnerFan(m: OwnerRoomMaterials): THREE.Group {
   addCylinder(g, 0.2, 0.24, 0.06, 0, 0.03, 0, m.fabricGreen, 12);
   addCylinder(g, 0.028, 0.036, 1.04, 0, 0.58, 0, m.woodMid, 8);
   addCylinder(g, 0.095, 0.095, 0.2, 0, 1.1, 0, m.fabricGreen, 10).rotation.x = Math.PI / 2;
+  addTorus(g, 0.17, 0.009, 0, 1.1, 0.16, m.fabricGreen, 3, 12);
   addTorus(g, 0.32, 0.021, 0, 1.1, 0.14, m.fabricGreen, 4, 16);
   for (let i = 0; i < 3; i++) {
     const angle = i * Math.PI * 2 / 3;
@@ -47,9 +48,10 @@ export function buildOwnerPlant(m: OwnerRoomMaterials): THREE.Group {
   addCylinder(g, 0.21, 0.16, 0.36, 0, 0.18, 0, m.terracotta, 10);
   addCylinder(g, 0.225, 0.225, 0.045, 0, 0.36, 0, m.terracotta, 10, false, false);
   addCylinder(g, 0.185, 0.185, 0.02, 0, 0.365, 0, m.soil, 8, false, false);
+  addCylinder(g, 0.202, 0.195, 0.045, 0, 0.257, 0, m.linenBeige, 10, false, true, true);
   for (let i = 0; i < 6; i++) {
     const ang = (i / 6) * Math.PI * 2 + 0.3;
-    const height = 0.5 + (i % 3) * 0.14;
+    const height = 0.42 + (i % 3) * 0.17;
     const leaf = addCushion(
       g,
       0.19,
@@ -60,7 +62,7 @@ export function buildOwnerPlant(m: OwnerRoomMaterials): THREE.Group {
       Math.cos(ang) * 0.12,
       i % 2 === 0 ? m.leaf : m.leafDark
     );
-    leaf.rotation.set(0.52, ang, 0, 'YXZ');
+    leaf.rotation.set(0.33 + (i % 3) * 0.18, ang, 0, 'YXZ');
   }
   return g;
 }
@@ -80,6 +82,10 @@ export function buildOwnerHamper(m: OwnerRoomMaterials): THREE.Group {
   const g = new THREE.Group();
   addCylinder(g, 0.24, 0.2, 0.52, 0, 0.26, 0, m.linenBeige, 10);
   addCylinder(g, 0.25, 0.25, 0.04, 0, 0.52, 0, m.woodMid, 10);
+  for (const y of [0.12, 0.39]) {
+    const r = 0.204 + y * 0.077;
+    addCylinder(g, r, r, 0.028, 0, y, 0, m.woodMid, 10, true, true, true);
+  }
   addBox(g, 0.3, 0.09, 0.24, 0.03, 0.555, 0.02, m.fabricBlue, false, false).rotation.y = 0.2;
   addBox(g, 0.24, 0.07, 0.19, -0.05, 0.605, -0.03, m.fabricCream, false, false).rotation.y = -0.3;
   return g;

@@ -1,0 +1,15 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 130 90'>
+  <circle cx='80' cy='39' r='16' fill='#ffda88'/>
+  <path fill='#688c66' d='M0 90Q58 22 137 54V90'/>
+  <path fill='#9fba76' d='M0 90Q66 78 130 37V90'/>
+  <path fill='#497854' d='M41 74Q25 20 13 74M123 70Q107 0 99 70'/>
+  <path fill='#ffdeb2' d='M40 74V53L60 35L81 53V74'/>
+  <path fill='#edb47c' d='M80 53H107V74H80'/>
+  <path fill='#ce6744' d='M58 34H94L112 55H80'/>
+  <path fill='none' stroke='#ffa16d' stroke-width='5' d='M35 56L59 34L82 56'/>
+  <path fill='#744a36' d='M54 74V57H66V74M88 59H99V68H88'/>
+  <circle cx='60' cy='48' r='4' fill='#b76847'/>
+  <path fill='#7fa55d' d='M0 77Q31 64 68 75T130 61V90H0'/>
+  <path fill='#ffdb98' d='M54 73Q40 78 68 90H93Q49 79 66 73'/>
+  <path fill='#ffe48e' d='M18 77h4v3h-4M32 81h4v3h-4M102 77h4v3h-4M115 70h4v3h-4'/>
+</svg>

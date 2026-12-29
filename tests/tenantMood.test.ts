@@ -237,3 +237,31 @@ test('F6-12/13: sapaan profesi, sifat, waktu, dan cuaca bergilir lalu bertahan l
   assert.match(urgent.text, /nunggak/);
   assert.equal(urgent.line, '');
 });
+
+test('obrolan santai penghuni menjaga identitas, menu asal dan kondisi penghuni', async () => {
+  const { openTenantChat } = await import('../src/ui/dialogue/tenantChat.ts');
+  for (const archetype of ['mahasiswa', 'gamer', 'karyawan'] as const) {
+    const t = tenant({ archetype, satisfaction: 80 });
+    const before = structuredClone(t);
+    const lines = new Set<string>();
+    for (let day = 1; day <= 3; day++) {
+      const replies = new Set<string>();
+      for (const index of [0, 1]) {
+        const menu = { speakerName: t.name, speakerRole: 'Kamar 101', text: 'Halo', choices: [] };
+        const dialogs: import('../src/ui/dialogue/NpcDialogueUI.ts').DialogueOpenConfig[] = [];
+        let closed = false;
+        openTenantChat(t, day, 101, menu, cfg => dialogs.push(cfg), () => { closed = true; });
+        lines.add(dialogs[0].text);
+        dialogs[0].choices[index].onSelect();
+        assert.equal(dialogs[1].speakerName, t.name);
+        replies.add(dialogs[1].text);
+        dialogs[1].choices[index].onSelect();
+        if (index === 0) assert.equal(dialogs[2], menu);
+        assert.equal(closed, index === 1);
+      }
+      assert.equal(replies.size, 2);
+    }
+    assert.equal(lines.size, 3);
+    assert.deepEqual(t, before);
+  }
+});

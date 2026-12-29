@@ -3,7 +3,7 @@ import type { KosTreeBatches } from './kosTreeBatches.ts';
 import { cacheVegetationTransforms } from './vegetationTransforms';
 import { disposeObject3D } from './disposeObject';
 import { createGltfLoader } from './gltfLoader';
-import { spawnNaturePlant, type NaturePlantMount } from './seasonalPlantLoader';
+import { preloadNaturePack, spawnNaturePlant, type NaturePlantMount } from './seasonalPlantLoader';
 import type { PlantSeason } from './seasonalPlantManifest';
 
 export type ScatterZoneId = 'kosan' | 'danau' | 'pasar';
@@ -44,22 +44,8 @@ function S(x: number, z: number, scale: number, seed: number, picks: ScatterSlot
 
 // Aset tropis yang sama dipakai lintas musim, tanpa pohon gundul atau batu salju.
 const KOSAN_SLOTS: readonly ScatterSlot[] = [
-  S(-6.2, 3.8, 0.85, 10, { spring: 'Bush_Common_Flowers', summer: 'Bush_Common', autumn: 'Mushroom_Common', winter: 'Bush_Common_Flowers' }),
-  S(-5.2, 4.6, 0.55, 11, { spring: 'Grass_Common_Tall', summer: 'Grass_Common_Tall', autumn: 'Petal_2', winter: 'Fern_1' }),
-  S(-4.1, 4.2, 0.45, 12, { spring: 'Flower_3_Single', summer: 'Plant_1', autumn: 'Petal_4', winter: 'Plant_1' }),
-  S(-7.0, 2.2, 0.65, 13, { spring: 'Grass_Wispy_Short', summer: 'Grass_Wispy_Short', autumn: 'Mushroom_Laetiporus', winter: 'Fern_1' }),
-  S(6.1, 3.9, 0.85, 20, { spring: 'Bush_Common_Flowers', summer: 'Bush_Common', autumn: 'Mushroom_Common', winter: 'Bush_Common_Flowers' }),
-  S(5.1, 4.7, 0.55, 21, { spring: 'Grass_Common_Tall', summer: 'Grass_Common_Tall', autumn: 'Petal_1', winter: 'Fern_1' }),
-  S(4.0, 4.1, 0.45, 22, { spring: 'Flower_3_Single', summer: 'Plant_7', autumn: 'Petal_5', winter: 'Plant_7' }),
-  S(7.0, 2.3, 0.65, 23, { spring: 'Grass_Common_Short', summer: 'Grass_Common_Short', autumn: 'Mushroom_Common', winter: 'Fern_1' }),
-  S(-2.6, 5.0, 0.50, 30, { spring: 'Flower_3_Single', summer: 'Plant_1_Big', autumn: 'Petal_3', winter: 'Plant_1_Big' }),
-  S(2.6, 5.0, 0.50, 31, { spring: 'Flower_3_Single', summer: 'Plant_7_Big', autumn: 'Petal_2', winter: 'Plant_7_Big' }),
-  S(-8.2, -1.5, 0.80, 40, { spring: 'Bush_Common_Flowers', summer: 'Bush_Common', autumn: 'Bush_Common', winter: 'Bush_Common_Flowers' }),
-  S(-8.8, 1.0, 0.60, 41, { spring: 'Grass_Wispy_Tall', summer: 'Grass_Wispy_Tall', autumn: 'Mushroom_Laetiporus', winter: 'Fern_1' }),
-  S(-8.5, -4.0, 0.55, 42, { spring: 'Flower_3_Single', summer: 'Plant_1_Big', autumn: 'Petal_1', winter: 'Plant_1_Big' }),
-  S(8.2, -1.5, 0.80, 50, { spring: 'Bush_Common_Flowers', summer: 'Bush_Common', autumn: 'Bush_Common', winter: 'Bush_Common_Flowers' }),
-  S(8.8, 1.0, 0.60, 51, { spring: 'Grass_Wispy_Tall', summer: 'Grass_Wispy_Tall', autumn: 'Mushroom_Common', winter: 'Fern_1' }),
-  S(8.5, -4.2, 0.55, 52, { spring: 'Flower_3_Single', summer: 'Plant_7_Big', autumn: 'Petal_4', winter: 'Plant_7_Big' }),
+  // Hanya di belakang bangunan. Biarkan paving halaman dan jalur ke Blok B
+  // bebas dari dekorasi musiman agar rumput yang bisa dicabut mudah dikenali.
   S(-7.0, -12.5, 0.70, 60, { spring: 'Bush_Common_Flowers', summer: 'Bush_Common', autumn: 'Rock_Medium_1', winter: 'Bush_Common_Flowers' }),
   S(7.2, -12.8, 0.70, 61, { spring: 'Bush_Common_Flowers', summer: 'Bush_Common', autumn: 'Rock_Medium_2', winter: 'Bush_Common_Flowers' }),
 ];
@@ -149,6 +135,16 @@ export class SeasonalPlantScatter {
     if (!zone) return;
     const loader = createGltfLoader();
 
+    // Queue lake templates together so the asset barrier sees the entire season.
+    // Keep the original mount order and per-slot fallback on failed downloads.
+    if (this.zoneId === 'danau') {
+      const ids = new Set<string>();
+      for (const slot of zone.slots) {
+        const id = slot.picks[season];
+        if (id) ids.add(id);
+      }
+      void preloadNaturePack([...ids], loader).catch(() => {});
+    }
     for (const slot of zone.slots) {
       const id = slot.picks[season];
       if (!id) continue;

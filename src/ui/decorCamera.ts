@@ -17,7 +17,7 @@ export function decorCamera(room: OwnerRoomScene, width: number, center: THREE.V
     // Project the floor diagonal and 3 m walls, reserving space for both toolbars.
     const diagonal = (width + 2 * OWNER_ROOM_HALF_DEPTH) / Math.SQRT2;
     const height = diagonal * Math.sin(tilt) + 3 * Math.cos(tilt);
-    const half = Math.max(height / Math.max(0.9, 2 - 244 / h), (diagonal + 0.5) / (2 * aspect));
+    const half = Math.max(height / Math.max(0.9, 2 - 144 / h), (diagonal + 0.5) / (2 * aspect));
     camera.left = -half * aspect;
     camera.right = half * aspect;
     camera.top = half;

@@ -17,7 +17,13 @@ test('lake warmup restores visibility, culling, scissor and pending shadows afte
   action.add(rod, ring);
   const fixed = new THREE.Mesh();
   fixed.frustumCulled = false;
-  scene.add(action, rain, rings, fixed);
+  const batch = new THREE.Mesh();
+  batch.visible = false;
+  rings.add(batch);
+  fixed.layers.enable(2);
+  const leaves = new THREE.MeshStandardMaterial({name: 'cozy_leaf_summer', side: THREE.DoubleSide});
+  const tree = new THREE.Mesh(new THREE.BoxGeometry(), leaves);
+  scene.add(action, rain, rings, fixed, tree);
   const scissor = new THREE.Vector4(1, 2, 3, 4);
   let enabled = false;
   let calls = 0;
@@ -33,6 +39,10 @@ test('lake warmup restores visibility, culling, scissor and pending shadows afte
     },
     render: () => {
       calls++;
+      assert.equal(fixed.layers.mask, 0);
+      assert.ok(batch.visible && !batch.frustumCulled);
+      assert.ok(tree.material.transparent && !tree.material.depthWrite);
+      assert.notEqual(tree.material, leaves);
       assert.ok(action.visible && ring.visible && rain.visible && rings.visible && enabled);
       assert.equal(rod.frustumCulled, false);
       assert.deepEqual(scissor.toArray(), [0, 0, 0, 0]);
@@ -45,8 +55,29 @@ test('lake warmup restores visibility, culling, scissor and pending shadows afte
   renderer.shadowMap.needsUpdate = false;
   assert.throws(run, /simulated GL failure/);
   assert.equal(calls, 1);
+  assert.equal(fixed.layers.mask, 5);
+  assert.equal(tree.material, leaves);
+  assert.equal(leaves.transparent, false);
+  assert.equal(batch.visible, false);
+  assert.equal(batch.frustumCulled, true);
   assert.equal(ring.visible, false);
   assert.deepEqual(scissor.toArray(), [1, 2, 3, 4]);
   assert.deepEqual([enabled, action.visible, rain.visible, rings.visible, fixed.frustumCulled, rod.frustumCulled],
     [false, false, false, false, false, true]);
+});
+
+test('shared dock plank scaled on X preserves ramp geometry, normals and UVs', async () => {
+  const {lakeDeckBoard} = await import('../src/world/sideZone/lakeCozyDock.ts');
+  const {DOCK_DECK_START_X, DOCK_RAMP_START_X} = await import('../src/game/sideZone/gardenAnimState.ts');
+  const width = (DOCK_DECK_START_X - DOCK_RAMP_START_X + .08) / 6 - .009;
+  const before = lakeDeckBoard(width, .07, 1.88);
+  const after = lakeDeckBoard(.32, .07, 1.88).scale(width / .32, 1, 1);
+  for (const key of ['position', 'normal', 'uv']) {
+    const a = before.getAttribute(key).array;
+    const b = after.getAttribute(key).array;
+    assert.equal(a.length, b.length);
+    for (let i = 0; i < a.length; i++) assert.ok(Math.abs(a[i] - b[i]) < 1e-6, key);
+  }
+  before.dispose();
+  after.dispose();
 });

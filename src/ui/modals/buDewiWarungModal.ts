@@ -1,3 +1,5 @@
+import { openWarungChat } from '../dialogue/warungChat.ts';
+import type { DialogueOpenConfig } from '../dialogue/NpcDialogueUI.ts';
 // Modal "Warung Pecel Bu Dewi": panel warung seberang kos — jajan untuk isi
 // energi Juragan, beli & bungkus titipan anak kos, plus pintu cerita pribadi
 // Bu Dewi. Saat warung tutup (di luar 17:00–03:00) tampil kartu "Warung
@@ -29,6 +31,7 @@ export interface BuDewiWarungModalHost {
   adjustTenantSatisfaction(t: WarungTenant, delta: number): void;
   /** Buka ulang modal warung (mis. setelah jajan, energi berubah). */
   openBuDewiWarungModal(): void;
+  openRpgDialogue(config: DialogueOpenConfig): void;
   /** Obrolan cerita pribadi Bu Dewi (episode 1–3). */
   openBuDewiStoryEpisode(ep: number): void;
   /** Dialog kasih bingkisan & Heart Events Bu Dewi. */
@@ -142,6 +145,7 @@ export function openBuDewiWarungModal(host: BuDewiWarungModalHost): void {
         <div class="dialog-bubble" style="margin-bottom:10px;">
           <b>Bu Dewi:</b> "Monggo Juragan! Baru goreng ayam & bakar sate usus hangat nih. Mau makan buat isi energi (sekarang <b>${curEnergy}%⚡</b>) atau beli titipan anak kos?"
         </div>
+        <button id="btn-budewi-chat" class="btn-success" style="width:100%;margin-bottom:10px;">Ngobrol sebentar sama Bu Dewi</button>
         ${dewiStoryHtml}
         ${dewiGiftHtml}
         ${errandHtml}
@@ -149,6 +153,10 @@ export function openBuDewiWarungModal(host: BuDewiWarungModalHost): void {
         <div class="shop-list">${itemsHtml}</div>
       `
   );
+
+  document.getElementById('btn-budewi-chat')?.addEventListener('click', () => {
+    openWarungChat(host, st.day);
+  });
 
   document.getElementById('btn-budewi-story')?.addEventListener('click', () => {
     host.openBuDewiStoryEpisode(dewiEp);

@@ -39,6 +39,7 @@ import './style.css';
 import './ui/settings/accessibility.css';
 import { bindAccessibility } from './ui/settings/accessibility';
 import { setMaxProceduralTextureSize, setTextureMaxAnisotropy, setTextureQualityScale } from './world/stylized';
+import { createAndroidFxaa } from './world/androidFxaa';
 import { createPostProcess, type PostProcessRig } from './world/postProcess';
 import { configureGltfKtx2Support } from './world/gltfLoader';
 import { ProceduralEnvMap, syncSceneMetalnessFallback } from './world/proceduralEnvMap';
@@ -406,6 +407,7 @@ import {
   parseGraphicsPreset,
   resolvePixelRatioCap,
   resolvePostProcessEnabled,
+  resolveKosRenderMode,
   resolveTextureBudget,
   type GraphicsPresetId,
 } from './game/core/graphicsPreset';
@@ -1107,21 +1109,24 @@ class JuraganKosGame {
 
   /** Render satu frame lewat post-processing (desktop / HP modern sesuai preset) atau langsung. */
   private renderScene(): void {
+    const mode = resolveKosRenderMode(this.graphicsPreset, this.isMobileDevice, this.isAndroidDevice);
     if (
       // Use the real output chain under the loading overlay too. The first
       // visible frame then reuses the HDR, bloom and AA programs and targets.
       this.activeZone === 'kos' &&
-      resolvePostProcessEnabled(this.graphicsPreset, this.isMobileDevice, this.isAndroidDevice) &&
+      !this.zoneTransitioning &&
+      mode !== 'direct' &&
       !this.postProcessDisabled
     ) {
       if (!this.postProcess) {
         try {
-          this.postProcess = createPostProcess(this.renderer, this.scene(), this.camera, {
-            mobile: this.isMobileDevice,
-          });
+          this.postProcess = mode === 'fxaa'
+            ? createAndroidFxaa(this.renderer, this.scene(), this.camera)
+            : createPostProcess(this.renderer, this.scene(), this.camera, { mobile: this.isMobileDevice });
           const size = this.renderer.getSize(new THREE.Vector2());
           this.postProcess.resize(size.x, size.y, this.renderer.getPixelRatio());
         } catch {
+          this.postProcess?.dispose();
           this.postProcess = null;
           this.postProcessDisabled = true;
         }
@@ -1643,7 +1648,7 @@ class JuraganKosGame {
   private readonly _notifications: NotificationCenter = createNotificationCenter();
   private readonly _notifOut: NotificationEntry[] = [];
   private _notifBannerEl: HTMLElement | null = null;
-  private _notifBannerUntil = 0;
+  private _notifBannerTimer: number | null = null;
   private _notifHistoryBtn: HTMLButtonElement | null = null;
   private _notifHistoryPanel: HTMLElement | null = null;
   private _dailyAlertDay = -1;
@@ -1682,7 +1687,7 @@ class JuraganKosGame {
   private renderNotification(entry: NotificationEntry, nowMs: number) {
     sfx.playBell();
     if (isBannerLevel(entry.level)) {
-      this.showNotificationBanner(entry, nowMs);
+      this.showNotificationBanner(entry);
     } else {
       this.appendToastEl(entry.level, entry.level === 'pencapaian' ? `✨ ${entry.message}` : entry.message);
     }
@@ -1702,7 +1707,7 @@ class JuraganKosGame {
   }
 
   /** Banner atas untuk peringatan & kritis (hilang sendiri). */
-  private showNotificationBanner(entry: NotificationEntry, nowMs: number) {
+  private showNotificationBanner(entry: NotificationEntry) {
     let el = this._notifBannerEl;
     if (!el) {
       el = document.createElement('div');
@@ -1715,15 +1720,23 @@ class JuraganKosGame {
     el.textContent = `${entry.level === 'kritis' ? '⛔' : '⚠️'} ${entry.message}`;
     el.classList.toggle('notif-banner-kritis', entry.level === 'kritis');
     el.classList.remove('hidden');
-    this._notifBannerUntil = nowMs + TOAST_VISIBLE_MS * 1.6;
+    // Timer UI tidak boleh bergantung pada game loop yang berhenti saat Pause/HP terbuka.
+    if (this._notifBannerTimer !== null) window.clearTimeout(this._notifBannerTimer);
+    this._notifBannerTimer = window.setTimeout(() => {
+      this.hideNotificationBanner();
+    }, TOAST_VISIBLE_MS * 1.6);
+  }
+
+  private hideNotificationBanner() {
+    if (this._notifBannerTimer !== null) {
+      window.clearTimeout(this._notifBannerTimer);
+      this._notifBannerTimer = null;
+    }
+    this._notifBannerEl?.classList.add('hidden');
   }
 
   private tickNotifications(nowMs: number) {
     this.flushNotifications(nowMs);
-    const banner = this._notifBannerEl;
-    if (banner && !banner.classList.contains('hidden') && nowMs >= this._notifBannerUntil) {
-      banner.classList.add('hidden');
-    }
   }
 
   /** Tombol "riwayat" + panel notifikasi yang bisa dibuka kembali (UX-93). */
@@ -1780,8 +1793,7 @@ class JuraganKosGame {
     this._notifHistoryBtn = null;
     this._notifHistoryPanel?.remove();
     this._notifHistoryPanel = null;
-    this._notifBannerEl?.classList.add('hidden');
-    this._notifBannerUntil = 0;
+    this.hideNotificationBanner();
     this.elToastContainer.replaceChildren();
     this._dailyAlertDay = -1;
     this._dailyAlertKeys.clear();
@@ -3918,7 +3930,7 @@ class JuraganKosGame {
       this.aaResetPending = true;
     }
     // Post-processing hanya untuk perangkat yang sanggup; selain itu composer dibuang.
-    if (!resolvePostProcessEnabled(preset, this.isMobileDevice, this.isAndroidDevice) && this.postProcess) {
+    if (resolveKosRenderMode(preset, this.isMobileDevice, this.isAndroidDevice) === 'direct' && this.postProcess) {
       this.postProcess.dispose();
       this.postProcess = null;
       // Matikan jitter subpiksel temporal AA agar proyeksi kamera kembali normal.
@@ -4252,6 +4264,7 @@ class JuraganKosGame {
       clampRating: (delta, source) => this.clampRating(delta, source),
       adjustTenantSatisfaction: (t, delta) => this.adjustTenantSatisfaction(t, delta),
       openBuDewiWarungModal: () => this.openBuDewiWarungModal(),
+      openRpgDialogue: (cfg) => this.openRpgDialogue(cfg),
       openBuDewiStoryEpisode: (ep) => this.openBuDewiStoryEpisode(ep),
       openBuDewiGiftDialogue: () => this.openNpcGiftDialogue('bu_dewi'),
       playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
@@ -6723,6 +6736,7 @@ class JuraganKosGame {
       window.clearTimeout(this.autosaveDotTimer);
       this.autosaveDotTimer = null;
     }
+    this.hideNotificationBanner();
     void this.capacitorLifecycle?.dispose();
     this.capacitorLifecycle = null;
     this.viewportResizeObserver?.disconnect();
@@ -8274,6 +8288,7 @@ class JuraganKosGame {
       if (target !== 'kos') await withMapBuildDeadline(() => this.buildSideZone(target), loadAbort.signal);
       if (this.disposed) return;
       if (target === 'market') this.marketZone?.prepareForEntry();
+      if (target === 'left_lot') this.leftLotZone?.preparePlants(this.state.day);
       // Wait before reparenting the player; on timeout the previous map stays usable.
       await waitForMapAssets(assetStart, report, loadAbort.signal);
       if (this.disposed) return;

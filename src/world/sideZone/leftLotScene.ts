@@ -902,6 +902,14 @@ export class LeftLotZone {
   ): void {
     this.fishingPond.setFishingAnimState(phase, rarityColorHex, reelTension, catchId);
   }
+  public preparePlants(safeDay: number): void {
+    const seasonId = getSeasonForDay(safeDay).id;
+    if (seasonId !== this.plantScatterSeason) {
+      this.plantScatterSeason = seasonId;
+      void this.plantScatter.setSeason(seasonId).then(() => { this.scene.userData.lakeOcclusionRevision++; });
+    }
+  }
+
   /** Sinkronkan warna langit, kabut, matahari, partikel, musim pohon, & nuansa cuaca ('sunny' | 'rain' | 'cloudy'). */
   public syncLighting(timeOfDay: number, weather: string, day = 1): void {
     const safeHour = Number.isFinite(timeOfDay) ? timeOfDay : 10;
@@ -910,11 +918,7 @@ export class LeftLotZone {
     const w: LeftLotWeather = weather === 'rain' ? 'rain' : weather === 'cloudy' ? 'cloudy' : 'sunny';
     // Pohon biasa & cemara kebun/danau mengikuti musim, sama seperti pohon kos & pasar.
     this.leftLotTrees.applySeason(safeDay, w, this.weatherFxEnabled);
-    const seasonId = getSeasonForDay(safeDay).id;
-    if (seasonId !== this.plantScatterSeason) {
-      this.plantScatterSeason = seasonId;
-      void this.plantScatter.setSeason(seasonId).then(() => { this.scene.userData.lakeOcclusionRevision++; });
-    }
+    this.preparePlants(safeDay);
     const isRain = w === 'rain';
     const isCloudy = w === 'cloudy';
     const isNight = safeHour < 5.5 || safeHour >= 19.2;

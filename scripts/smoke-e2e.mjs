@@ -121,7 +121,7 @@ class CdpClient {
       returnByValue: true,
     });
     if (res.exceptionDetails) {
-      throw new Error(`Eval exception: ${res.exceptionDetails.text || JSON.stringify(res.exceptionDetails)}`);
+      throw new Error(`Eval exception: ${res.exceptionDetails.exception?.description || res.exceptionDetails.text || JSON.stringify(res.exceptionDetails)}`);
     }
     return res.result ? res.result.value : undefined;
   }
@@ -398,6 +398,12 @@ async function run() {
       }
     });
 
+    if (process.argv.includes('--lake-soak')) {
+      const { lakeSoak } = await import('./lake-soak.mjs');
+      await lakeSoak(cdp, baseUrl);
+      if (pageErrors.length || consoleErrors.length) throw new Error([...pageErrors, ...consoleErrors].join('\n'));
+      return;
+    }
     if (process.argv.includes('--benchmark') || process.argv.includes('--gameplay')) {
       const { benchmark } = await import('./phase2-benchmark.mjs');
       await benchmark(cdp);
@@ -684,6 +690,28 @@ async function run() {
     // Tunggu streaming aset ketika simulasi masih aktif; pause/modal dapat menahan
     // antrean loader sehingga menunggu stabil di dalam modal tidak mencerminkan gameplay.
     await waitForAssets();
+    // A synthetic warning exercises the real notification center and banner timer,
+    // without waiting for a specific in-game event (e.g. Laundry closing).
+    const pauseWarning = 'E2E banner pause';
+    await cdp.eval(`window.dispatchEvent(new ErrorEvent('error', { message: ${JSON.stringify(pauseWarning)} }))`);
+    await cdp.waitFor(`document.querySelector('#notif-banner:not(.hidden)')?.textContent.includes(${JSON.stringify(pauseWarning)})`, 'banner peringatan aktif', 15_000);
+    await cdp.click('#btn-settings', 'Menu Pause');
+    await cdp.waitFor(`getComputedStyle(document.getElementById('notif-banner')).display === 'none'
+      && getComputedStyle(document.getElementById('toast-container')).display === 'none'`, 'notifikasi tidak menutupi pause');
+    await cdp.waitFor("document.getElementById('notif-banner')?.classList.contains('hidden')", 'banner kedaluwarsa selama pause', 10_000);
+    // A warning arriving while paused must also remain invisible and expire.
+    const pausedWarning = 'E2E banner baru saat pause';
+    await cdp.eval(`window.dispatchEvent(new ErrorEvent('error', { message: ${JSON.stringify(pausedWarning)} }))`);
+    await cdp.waitFor(`document.querySelector('#notif-banner:not(.hidden)')?.textContent.includes(${JSON.stringify(pausedWarning)})`, 'banner baru saat pause');
+    if (await cdp.eval("getComputedStyle(document.getElementById('notif-banner')).display !== 'none'")) {
+      throw new Error('Banner baru menutupi menu Pause');
+    }
+    await cdp.waitFor("document.getElementById('notif-banner')?.classList.contains('hidden')", 'banner baru kedaluwarsa selama pause', 10_000);
+    await cdp.click('#btn-pause-resume', 'Lanjutkan Main');
+    if (await cdp.eval("getComputedStyle(document.getElementById('notif-banner')).display !== 'none'")) {
+      throw new Error('Banner kedaluwarsa muncul kembali setelah resume');
+    }
+    console.log('      ✓ Notifikasi tidak menutupi Pause & timer tetap berjalan');
     await cdp.click('#btn-settings', 'Menu Pause');
     await cdp.click('#btn-pause-save', 'Simpan Game');
     await cdp.waitFor("!document.getElementById('modal-backdrop')?.classList.contains('hidden')", 'modal pengaturan save');
@@ -993,6 +1021,46 @@ async function run() {
     console.log(`      ✓ Lanjut Main masuk gameplay (${hudAfter.dayText}, ${hudAfter.moneyText}, kamar ${hudAfter.roomsText}, ${hudAfter.zoneText}) & HP memuat penghuni/tunggakan, Bab 2, fokus, Laundry`);
 
     await waitForAssets();
+    // Real-game decor UI: compact default, progressive disclosure and existing history.
+    await cdp.click('#btn-phone', 'HP untuk dekor rumah');
+    await cdp.click('button.phone-app-icon[data-app="peta"]', 'Peta Kos');
+    await cdp.click('[data-map-pin="rumah_juragan"]', 'Pin Rumah Juragan');
+    await cdp.click('[data-map-owner-room]', 'Masuk Rumah Juragan');
+    await cdp.waitFor("!document.getElementById('btn-owner-decor')?.classList.contains('hidden')", 'Dekor tersedia', 30_000);
+    await cdp.waitFor("!document.getElementById('zone-transition-overlay')?.classList.contains('visible') && Number(getComputedStyle(document.getElementById('zone-transition-overlay')).opacity) === 0", 'Transisi rumah selesai', 30_000);
+    await sleep(400);
+    await cdp.click('#btn-owner-decor', 'Buka dekor');
+    await cdp.waitFor("document.querySelector('.decor-ui')", 'Editor dekor terbuka');
+    const decorDefault = await cdp.eval(`(() => {
+      const ui = document.querySelector('.decor-ui');
+      return ui.querySelector('.decor-inventory').hidden &&
+        ui.querySelector('.decor-options').hidden && ui.querySelector('.decor-selection').hidden &&
+        [...ui.querySelectorAll('button')].filter(b => b.getClientRects().length).length === 8;
+    })()`);
+    if (!decorDefault) throw new Error('Dekor: kontrol lanjutan harus disembunyikan saat masuk.');
+    await cdp.click('.decor-catalog-toggle', 'Buka katalog');
+    await cdp.waitFor("!document.querySelector('.decor-inventory').hidden", 'Katalog terbuka');
+    await cdp.eval(`(() => {
+      const select = document.querySelector('.decor-inventory select');
+      select.value = 'chair'; select.dispatchEvent(new Event('change'));
+    })()`);
+    await cdp.waitFor("document.querySelector('.decor-inventory').hidden && !document.querySelector('.decor-selection').hidden", 'Aksi kursi muncul');
+    await cdp.click('[aria-label="Putar 90°"]', 'Putar kursi');
+    await cdp.waitFor("!document.querySelector('[aria-label=Urungkan]').disabled", 'Undo aktif');
+    await cdp.click('[aria-label="Urungkan"]', 'Undo dekor');
+    await cdp.click('[aria-label="Ulangi"]', 'Redo dekor');
+    await cdp.click('[aria-label="Urungkan"]', 'Kembalikan tata letak');
+    await cdp.click('[aria-label="Opsi dekorasi"]', 'Buka opsi');
+    await cdp.waitFor("!document.querySelector('.decor-options').hidden", 'Opsi terbuka');
+    await cdp.click('.decor-catalog-toggle', 'Buka gudang dari opsi');
+    await cdp.waitFor("document.querySelector('.decor-options').hidden && !document.querySelector('.decor-inventory').hidden", 'Panel tidak bertumpuk');
+    await cdp.click('[aria-label="Batal"]', 'Keluar dekor');
+    await cdp.waitFor("!document.querySelector('.decor-ui') && !document.body.classList.contains('decor-open')", 'HUD pulih');
+    await cdp.click('#btn-owner-decor', 'Buka ulang dekor');
+    await cdp.click('.decor-save', 'Simpan dekor');
+    await cdp.waitFor("!document.querySelector('.decor-ui')", 'Simpan dekor selesai');
+    console.log('      ✓ Dekor rumah: toolbar ringkas, katalog, putar, undo/redo, opsi, batal dan simpan.');
+
     await checkPhone(cdp, { includeDesktop: viewportArg === 'desktop' });
 
     // --- FINAL GATE: 0 pageerror & 0 console.error ---

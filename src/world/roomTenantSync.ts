@@ -186,7 +186,7 @@ export function syncRoomShellState(
       host.tenantGlbByRoom[idx] = customGlb;
       const request = startTenantVisualRequest(rv);
       quaterniusChars
-        .createAsync({
+        .createKosNpc({
           gender: female ? 'female' : 'male',
           outfitStyle,
           bodyBuild,

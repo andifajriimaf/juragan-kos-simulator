@@ -37,3 +37,59 @@ test('camera turn requests a refresh and only original casters are restored', ()
   assert.equal(body.castShadow, true);
   assert.equal(shadows.prepare(group, false), false);
 });
+
+test('idle camera follows moving shadows and reuses scheduled player passes', () => {
+  const shadows = new MarketNpcShadow();
+  shadows.begin(new PerspectiveCamera(60, 1, 0.1, 100));
+  const walker = new Group();
+  walker.position.z = -10;
+  const draw = () => {
+    shadows.reset();
+    shadows.prepare(walker, true);
+    shadows.restore();
+  };
+  draw();
+  let passes = 0;
+  for (let i = 0; i < 60; i++) {
+    walker.position.x += 1.3 / 60;
+    if (shadows.prepare(walker, false)) {
+      passes++;
+      draw();
+    }
+  }
+  assert.equal(passes, 3);
+  walker.position.x += 0.3;
+  draw();
+  walker.position.x += 0.15;
+  assert.equal(shadows.prepare(walker, false), false);
+  walker.position.x = -25;
+  assert.equal(shadows.prepare(walker, false), true);
+  draw();
+  for (let i = 0; i < 10; i++) {
+    walker.position.x += 0.5;
+    assert.equal(shadows.prepare(walker, false), false);
+  }
+});
+
+test('late arrivals, shop hours and umbrella changes invalidate visible shadows once', () => {
+  const shadows = new MarketNpcShadow();
+  shadows.begin(new PerspectiveCamera(60, 1, 0.1, 100));
+  const seller = new Group();
+  seller.position.z = -10;
+  function checkRefresh() {
+    assert.equal(shadows.prepare(seller, false), true);
+    shadows.reset();
+    shadows.prepare(seller, true);
+    shadows.restore();
+    assert.equal(shadows.prepare(seller, false), false);
+  }
+  checkRefresh();
+  shadows.invalidateRain();
+  checkRefresh();
+  seller.visible = false;
+  checkRefresh();
+  shadows.invalidateRain();
+  assert.equal(shadows.prepare(seller, false), false);
+  seller.visible = true;
+  checkRefresh();
+});

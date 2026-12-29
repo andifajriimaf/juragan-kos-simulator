@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { setRigBounds } from './rigBounds.ts';
 import { createGltfLoader } from './gltfLoader';
 import { applyGltfTextureBudget, getGltfTextureMaxSize } from './gltfTextureBudget';
 import { AsyncLoadCache } from './asyncLoadCache.ts';
@@ -115,6 +116,16 @@ class QuaterniusCharacterManager {
 
   private loadRiggedGlb(modelUrl: string): Promise<RiggedGlbBundle> {
     return this.glbCache.get(characterAssetUrl(modelUrl));
+  }
+
+  // Only upright Kos actors opt in. Rider, portrait and player rigs have their
+  // own framing and pose rules. Keep the hitbox and carried props independent.
+  public async createKosNpc(
+    opts: QuaterniusCharOptions & { customGlbUrl: string; customGlbHeight: number },
+  ): Promise<AnimatedFbxCharacter> {
+    const rig = await this.createAsync(opts);
+    setRigBounds(rig.group, opts.customGlbHeight);
+    return rig;
   }
 
   public async createAsync(opts: QuaterniusCharOptions): Promise<AnimatedFbxCharacter> {

@@ -2,6 +2,7 @@
 // keramik) + helper pembuat mesh sederhana. Semua material dibuat sekali lalu dibagi
 // ke seluruh perabot supaya hemat memori GPU & konsisten secara visual.
 
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as THREE from 'three';
 import { getPropTexture } from './propTextures';
 import { getRoomSurfaceTexture } from './roomSurfaceTextures';
@@ -231,11 +232,26 @@ export function ownerWood(m: OwnerRoomMaterials, tier: number): THREE.Material {
   return tier === 4 ? m.woodDark : tier === 3 ? m.woodMid : m.woodLight;
 }
 
-/** Profil oktagon pipih untuk sudut kain empuk. Hanya 28 segitiga per bantalan. */
+/** One bevel segment with smooth normals. Keep the original size and pivot. */
+export function addRoundedBox(
+  parent: THREE.Object3D, w: number, h: number, d: number,
+  x: number, y: number, z: number, mat: THREE.Material, radius = 0.025, cast = true
+): THREE.Mesh {
+  const geometry = new RoundedBoxGeometry(w, h, d, 1, Math.min(radius, w * .4, h * .4, d * .4));
+  const mesh = new THREE.Mesh(geometry, mat);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = cast;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
 export function addCushion(
   parent: THREE.Object3D, w: number, h: number, d: number,
   x: number, y: number, z: number, mat: THREE.Material
 ): THREE.Mesh {
+  // Small leaves and narrow trim keep a flat profile.
+  if (d >= 0.06 && w >= 0.15) return addRoundedBox(parent, w, h, d, x, y, z, mat, 0.065, false);
   const a = w / 2, b = h / 2;
   const r = Math.min(a * 0.32, b * 0.32, 0.055);
   const shape = new THREE.Shape();

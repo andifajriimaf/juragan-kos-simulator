@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import type { RiggedGlbBundle } from './types.ts';
 import { computeSkinnedBox3 } from './modelUtils.ts';
+import { createJogClip } from './jogClip.ts';
 import { polishWalkClipVerticalBob } from './walkBobPolish.ts';
 
 // Hanya data sebelum penskalaan dan pose. Mixer, action dan tulang tetap per aktor.
@@ -25,7 +26,8 @@ function prepareTemplate(bundle: RiggedGlbBundle, clone: THREE.Group) {
   const clipWalk = prepareClip(bundle.clips.find(c => /walk/i.test(c.name)));
   if (clipWalk) polishWalkClipVerticalBob(clipWalk);
   const hasSpecialClip = bundle.clips.some(c => /wave|lookphone|lookaround|talk|greet/i.test(c.name));
-  return { box, explicitIdle, clipWalk, hasSpecialClip };
+  const clipRun = prepareClip(bundle.clips.find(c => /^(run|jog)/i.test(c.name))) ?? (clipWalk ? createJogClip(clone, clipWalk) : null);
+  return { box, explicitIdle, clipWalk, clipRun, hasSpecialClip };
 }
 
 export function getRigTemplate(bundle: RiggedGlbBundle, clone: THREE.Group) {
