@@ -84,12 +84,15 @@ export function buildOwnerDesk(m: OwnerRoomMaterials, ledgerMat: THREE.Material,
     // Alas tulis kulit dengan lis kuningan.
     addBox(g, 1.03, 0.008, 0.37, 0, top, 0.1, m.leather, false);
     addBox(g, 0.66, 0.012, 0.02, 0, top, 0.282, m.brass, false);
-    addBox(g, 0.88, 0.12, 0.41, 0, 0.638, 0.04, wood);
+    for (const side of [-1, 1]) {
+      addBox(g, 0.012, 0.004, 0.32, side * 0.49, top + 0.005, 0.1, m.brass, false);
+    }
+    addRoundedBox(g, 0.88, 0.12, 0.41, 0, 0.638, 0.04, wood);
     addBox(g, tier === 4 ? 0.18 : 0.05, 0.032, 0.04, 0, 0.64, 0.26, m.brass, false);
   }
   if (tier >= 3) {
     for (const x of [-0.52, 0.52]) addBox(g, 0.05, 0.34, 0.17, x, 0.928, -0.21, wood);
-    addBox(g, 1.1, 0.05, 0.18, 0, 1.123, -0.21, wood);
+    addRoundedBox(g, 1.1, 0.05, 0.18, 0, 1.123, -0.21, wood);
     for (let i = 0; i < 3; i++) {
       const h = 0.23 + 0.025 * i;
       addBox(g, 0.065, h, 0.14, -0.44 + i * 0.073, top + h / 2, -0.21, m.bookCovers[i], false);

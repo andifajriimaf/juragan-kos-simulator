@@ -80,8 +80,8 @@
       1.044,
       0.718
     ],
-    "triangles": 1734,
-    "bytes": 47072
+    "triangles": 1334,
+    "bytes": 28944
   },
   {
     "id": "succulent",
@@ -94,8 +94,8 @@
       0.48,
       0.33
     ],
-    "triangles": 1728,
-    "bytes": 47104
+    "triangles": 1330,
+    "bytes": 29044
   },
   {
     "id": "ledger",
@@ -136,8 +136,8 @@
       0.386,
       0.107
     ],
-    "triangles": 1596,
-    "bytes": 53512
+    "triangles": 1066,
+    "bytes": 24868
   },
   {
     "id": "calendar",
@@ -206,8 +206,8 @@
       1.447,
       0.199
     ],
-    "triangles": 2690,
-    "bytes": 100124
+    "triangles": 1664,
+    "bytes": 58396
   },
   {
     "id": "books",
