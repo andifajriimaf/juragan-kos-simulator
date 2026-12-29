@@ -8273,6 +8273,7 @@ class JuraganKosGame {
       if (target !== 'kos') await withMapBuildDeadline(() => this.buildSideZone(target), loadAbort.signal);
       if (this.disposed) return;
       if (target === 'market') this.marketZone?.prepareForEntry();
+      if (target === 'left_lot') this.leftLotZone?.preparePlants(this.state.day);
       // Wait before reparenting the player; on timeout the previous map stays usable.
       await waitForMapAssets(assetStart, report, loadAbort.signal);
       if (this.disposed) return;

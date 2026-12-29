@@ -3,7 +3,7 @@ import type { KosTreeBatches } from './kosTreeBatches.ts';
 import { cacheVegetationTransforms } from './vegetationTransforms';
 import { disposeObject3D } from './disposeObject';
 import { createGltfLoader } from './gltfLoader';
-import { spawnNaturePlant, type NaturePlantMount } from './seasonalPlantLoader';
+import { preloadNaturePack, spawnNaturePlant, type NaturePlantMount } from './seasonalPlantLoader';
 import type { PlantSeason } from './seasonalPlantManifest';
 
 export type ScatterZoneId = 'kosan' | 'danau' | 'pasar';
@@ -149,6 +149,16 @@ export class SeasonalPlantScatter {
     if (!zone) return;
     const loader = createGltfLoader();
 
+    // Queue lake templates together so the asset barrier sees the entire season.
+    // Keep the original mount order and per-slot fallback on failed downloads.
+    if (this.zoneId === 'danau') {
+      const ids = new Set<string>();
+      for (const slot of zone.slots) {
+        const id = slot.picks[season];
+        if (id) ids.add(id);
+      }
+      void preloadNaturePack([...ids], loader).catch(() => {});
+    }
     for (const slot of zone.slots) {
       const id = slot.picks[season];
       if (!id) continue;

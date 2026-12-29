@@ -305,7 +305,7 @@ export class FishingPondBuilder {
 
     // Papan dermaga kayu di Y = +0.28 (jauh di atas permukaan air Y = +0.09 -> nol z-fighting)
     const plankGeo = lakeDeckBoard(0.32, 0.07, 1.88);
-    const planks = new THREE.InstancedMesh(plankGeo, plankMat, 6);
+    const planks = new THREE.InstancedMesh(plankGeo, plankMat, 12);
     const colors = [new THREE.Color(0xfff6e7), new THREE.Color(0xe7d3b6), new THREE.Color(0xf3e4ca)];
     for (let p = 0; p < 6; p++) {
       scratch.position.set(-0.92 + p * 0.37, 0.28, 0);
@@ -315,7 +315,6 @@ export class FishingPondBuilder {
       planks.setMatrixAt(p, scratch.matrix);
       planks.setColorAt(p, colors[p % colors.length]);
     }
-    planks.instanceMatrix.needsUpdate = true;
     planks.castShadow = true;
     planks.receiveShadow = true;
     dockGroup.add(planks);
@@ -326,19 +325,18 @@ export class FishingPondBuilder {
     const rampAngle = Math.atan2(DOCK_DECK_Y, rampLen);
     const rampCenterX = (DOCK_RAMP_START_X + DOCK_DECK_START_X) * 0.5 - 5.8;
     const rampCenterY = DOCK_DECK_Y * 0.46;
-    const ramp = new THREE.InstancedMesh(lakeDeckBoard(rampWidth / 6 - 0.009, 0.07, 1.88), plankMat, 6);
+    // Width is the extrusion axis. Changing X scale retains bevels, normals and normalized UVs.
+    scratch.scale.set((rampWidth / 6 - 0.009) / 0.32, 1, 1);
     for (let i = 0; i < 6; i++) {
       const u = -rampWidth / 2 + rampWidth * (i + 0.5) / 6;
       scratch.position.set(rampCenterX + u * Math.cos(rampAngle), rampCenterY + u * Math.sin(rampAngle), 0);
       scratch.rotation.set(0, 0, rampAngle);
       scratch.updateMatrix();
-      ramp.setMatrixAt(i, scratch.matrix);
-      ramp.setColorAt(i, colors[i % colors.length]);
+      planks.setMatrixAt(i + 6, scratch.matrix);
+      planks.setColorAt(i + 6, colors[i % colors.length]);
     }
-    ramp.instanceMatrix.needsUpdate = true;
-    ramp.castShadow = true;
-    ramp.receiveShadow = true;
-    dockGroup.add(ramp);
+    scratch.scale.set(1, 1, 1);
+    planks.instanceMatrix.needsUpdate = true;
 
     // Pagar sandaran kayu rendah di sisi utara dermaga + tiang lentera hangat
     addLakeBatch(dockGroup, new THREE.CylinderGeometry(0.055, 0.065, 0.72, 8), postMat,
@@ -411,6 +409,7 @@ export class FishingPondBuilder {
       transparent: true,
       opacity: 0.68,
       side: THREE.DoubleSide,
+      forceSinglePass: true, // Flat wings have no second surface.
       depthWrite: false,
     });
     const dfColors = [0x0ea5e9, 0x10b981] as const;
@@ -482,32 +481,25 @@ export class FishingPondBuilder {
   }
 
   public syncWeather(weather: LakeWeatherMode, day = 1): void {
+    // Rain changes uniforms only. Both geometries keep the same thawed palette and texture.
     if (weather === 'rain') {
       this.isFrozen = false;
       this.isRaining = true;
-      this.waterMat.map = this.waterTex;
       this.waterMat.color.setHex(0x93a8b5);
       this.waterMat.roughness = 0.15;
       this.waterMat.metalness = 0.12;
       this.waterMat.opacity = 0.93;
       this.waterMat.normalScale.set(0.7, 0.7);
-      applyLakeDepthColors(this.waterGeo, WATER_WIDTH, WATER_LENGTH, 'thawed');
-      applyLakeDepthColors(this.lowWaterGeo, WATER_WIDTH, WATER_LENGTH, 'thawed');
-      this.waterMat.needsUpdate = true;
       this.cloudBaseOpacity = 0.07;
       this.flowSpeed = 0.2;
     } else {
       this.isFrozen = false;
       this.isRaining = false;
-      this.waterMat.map = this.waterTex;
       this.waterMat.color.setHex(0xffffff);
       this.waterMat.roughness = 0.64;
       this.waterMat.metalness = 0.02;
       this.waterMat.opacity = 0.9;
       this.waterMat.normalScale.set(0.22, 0.22);
-      applyLakeDepthColors(this.waterGeo, WATER_WIDTH, WATER_LENGTH, 'thawed');
-      applyLakeDepthColors(this.lowWaterGeo, WATER_WIDTH, WATER_LENGTH, 'thawed');
-      this.waterMat.needsUpdate = true;
       this.cloudBaseOpacity = 0.22;
       this.flowSpeed = 0.14;
     }
