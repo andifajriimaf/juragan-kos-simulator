@@ -903,12 +903,19 @@ export function createRiggedGlbNpc(
         // lain selonjor di sisi badan. Arah memakai ruang lokal karakter (root sudah
         // diputar -90° oleh cutscene), jadi +z lokal = menghadap langit.
         const w = sleepLieBlend;
-        aimBoneToward(bThighL, bShinL, 0.08, -0.99, 0.02, w);
-        aimBoneToward(bThighR, bShinR, -0.08, -0.99, 0.02, w);
-        aimBoneToward(bShinL, bFootL, 0.04, -0.99, 0.04, w);
-        aimBoneToward(bShinR, bFootR, -0.04, -0.99, 0.04, w);
+        // Kompensasi putaran badan agar lutut terangkat dulu, lalu tumit
+        // turun ke kasur. Arah absolut mencegah akumulasi rotasi antarframe.
+        const lift = Math.sin(Math.PI * w);
+        const tilt = Math.PI / 2 * w;
+        const thigh = tilt - 0.48 * lift + 0.04 * (1 - w);
+        const shin = tilt + 1.45 * (1 - w) ** 2 + 0.15 * lift;
+        const spread = 0.04 + 0.04 * w;
+        aimBoneToward(bThighL, bShinL, spread, -Math.sin(thigh), Math.cos(thigh));
+        aimBoneToward(bThighR, bShinR, -spread, -Math.sin(thigh), Math.cos(thigh));
+        aimBoneToward(bShinL, bFootL, 0.04 * w, -Math.sin(shin), Math.cos(shin));
+        aimBoneToward(bShinR, bFootR, -0.04 * w, -Math.sin(shin), Math.cos(shin));
         aimBoneToward(bArmL, bForeL, 0.3, -0.92, 0.16, w);
-        aimBoneToward(bForeL, bHandL, -0.62, -0.5, 0.6, w);
+        aimBoneToward(bForeL, bHandL, -0.86, -0.44, 0.24, w);
         aimBoneToward(bArmR, bForeR, -0.26, -0.95, 0.14, w);
         aimBoneToward(bForeR, bHandR, 0.1, -0.96, 0.24, w);
       }
@@ -922,7 +929,7 @@ export function createRiggedGlbNpc(
       }
       // Natural clamped head look-at (±35°) & gentle pitch (phone/bulb/drop)
       if (bHead) {
-        let desiredYaw = 0;
+        let desiredYaw = 0.16 * sleepLieBlend ** 3;
         if (lookTarget && !sleepEngaged) {
           root.getWorldPosition(_vA);
           const dx = lookTarget.x - _vA.x;

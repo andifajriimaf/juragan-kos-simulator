@@ -20,16 +20,16 @@ export const SLEEP_TURN_SEC = 0.28;
 /** Lama menurunkan badan duduk di tepi kasur (detik). */
 export const SLEEP_SIT_SEC = 0.55;
 /** Lama merebahkan badan & meluruskan kaki ke kasur (detik). */
-export const SLEEP_RECLINE_SEC = 1.1;
+export const SLEEP_RECLINE_SEC = 1.4;
 /** Total fase masuk ke kasur sebelum tidur tenang (detik). */
 export const SLEEP_CLIMB_SEC = SLEEP_WALK_SEC + SLEEP_TURN_SEC + SLEEP_SIT_SEC + SLEEP_RECLINE_SEC;
 /** Lama Juragan tidur berbaring sebelum layar menggelap & ganti hari (detik). */
 export const SLEEP_LIE_SEC = 3.2;
 /** Total animasi tidur sebelum ganti hari (detik). */
 export const SLEEP_TOTAL_SEC = SLEEP_CLIMB_SEC + SLEEP_LIE_SEC;
-/** Satu siklus napas saat tidur (detik) — dipakai badan, rig, & selimut agar seirama. */
+/** Satu siklus napas saat tidur (detik). */
 export const SLEEP_BREATH_PERIOD_SEC = 1.6;
-/** Naik-turun halus badan/selimut mengikuti napas saat berbaring (meter). */
+/** Naik-turun halus badan mengikuti napas saat berbaring (meter). */
 export const SLEEP_BREATH_RISE = 0.006;
 
 const BED_CENTER_X = OWNER_ROOM_ORIGIN_X + OWNER_ROOM_BED_LOCAL.x;
@@ -57,7 +57,7 @@ const STAND_Z = BED_CENTER_Z + BED_HALF_LENGTH + BED_WALK_CLEARANCE;
 const CORNER_Z = STAND_Z;
 const CORNER_X_OFFSET = BED_HALF_WIDTH + BED_WALK_CLEARANCE;
 /** Awal pergeseran pinggul ke tengah kasur (0..1 dari fase rebah). */
-const HIP_SLIDE_START = 0.55;
+const HIP_SLIDE_START = 0.42;
 
 /**
  * Posisi dunia saat Juragan berbaring di kasur Rumah Juragan. Titik origin
@@ -93,11 +93,11 @@ export interface SleepCutscenePose {
   lieAngle: number;
   /** 0..1 pose duduk di tepi kasur untuk rig (fase duduk → perlahan lepas saat rebah). */
   sitBlend: number;
-  /** 0..1 pose telentang penuh (dipakai rig, selimut, & Zzz). */
+  /** 0..1 pose telentang penuh (dipakai rig dan Zzz). */
   lieBlend: number;
   /** True saat rig harus memutar klip jalan (fase mendekat ke kasur). */
   walking: boolean;
-  /** Getaran napas -1..1 saat berbaring (selimut ikut naik-turun). */
+  /** Getaran napas -1..1 saat berbaring. */
   breath: number;
   /** 0..1 progres keseluruhan animasi tidur. */
   progress: number;
@@ -250,7 +250,7 @@ export function writeSleepCutscenePose(
     const sitP = smooth01((t - PHASE_TURN_END) / SLEEP_SIT_SEC);
     out.x = STAND_X;
     out.z = lerp(STAND_Z, SIT_HIP_Z, sitP);
-    out.y = SIT_ROOT_Y * sitP;
+    out.y = lerp(startY, SIT_ROOT_Y, sitP);
     out.yaw = 0;
     out.lieAngle = 0;
     out.sitBlend = sitP;
