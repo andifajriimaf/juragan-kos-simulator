@@ -510,7 +510,8 @@ export class JuraganPhoneUI {
     if (this.activeTab !== 'home') {
       const tipHtml = renderPhoneContextTip(this.activeTab);
       if (tipHtml) {
-        this.screenEl.insertAdjacentHTML('afterbegin', tipHtml);
+        const content = this.screenEl.querySelector('.phone-scroll-body, .wa-list, .wa-thread') ?? this.screenEl;
+        content.insertAdjacentHTML('afterbegin', tipHtml);
       }
     }
 

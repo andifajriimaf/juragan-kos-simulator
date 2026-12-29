@@ -47,6 +47,8 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
     check(innerWidth === expectedWidth && innerHeight === expectedHeight, 'Ukuran viewport berbeda');
     const scale = getComputedStyle(document.body).getPropertyValue('--ui-text-scale');
     check(Number(scale) === (large ? 1.15 : 1), 'Skala teks tidak diterapkan');
+    const device = document.getElementById('phone-device');
+    check(device.offsetWidth <= device.offsetHeight * 0.65, 'Beranda HP terlalu lebar');
     const buttons = [...body.querySelectorAll('.phone-app-icon[data-app], .hp-tools [data-app]')];
     const ids = new Set(buttons.map(b => b.dataset.app));
     for (const id of required) check(ids.has(id), 'Aplikasi hilang: ' + id);
@@ -65,6 +67,13 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
       await frame();
       check(phone.activeTab === id && !body.querySelector('.phone-app-grid') &&
         body.innerText.trim().length >= 10, 'Layar gagal dibuka: ' + id);
+      check(body.scrollWidth <= body.clientWidth + 1, 'Isi melebar keluar layar: ' + id);
+      const tip = body.querySelector('.phone-ctx-tip');
+      if (tip) {
+        const scroll = tip.closest('.phone-scroll-body, .wa-list, .wa-thread');
+        check(scroll && scroll.clientHeight >= 44 && scroll.scrollWidth <= scroll.clientWidth + 1,
+          'Tips atau area gulir terpotong: ' + id);
+      }
       document.getElementById('phone-nav-back').click();
       check(phone.visible && phone.activeTab === 'home', 'Gagal kembali: ' + id);
     }

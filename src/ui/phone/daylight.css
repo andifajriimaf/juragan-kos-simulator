@@ -92,9 +92,6 @@ div.phone-device[data-phone-theme="daylight"] {
 .theme-daylight .phone-app-badge { background: #bf4937; box-shadow: none; }
 
 @media (max-height: 600px) {
-  .phone-device[data-phone-theme="daylight"]:not(.phone-landscape) {
-    width: min(300px, 84vw);
-  }
   .phone-device .phone-home.theme-daylight { gap: 5px; padding: 6px 10px; }
   .phone-device .phone-home.theme-daylight .phone-hero-widget { min-height: 72px; }
 }
