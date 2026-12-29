@@ -211,7 +211,6 @@ import {
 import { syncWarungTendaVisuals } from './warungTendaSync';
 import { syncVisitorsAndTrashVisuals } from './visitorsAndTrashSync';
 import { buildYardPropsAndEarlyPolish } from './yardPropsBuilder';
-import type { UpgradeLevelEmblemRefs } from './upgradeLevelEmblem';
 import type { RoomStatusIndicatorRefs } from './roomStatusIndicator';
 export { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom };
 import {
@@ -381,7 +380,6 @@ export class KosWorld {
   private roofGroup!: THREE.Group;
   private starterKumuhGroup = new THREE.Group();
   private starterWeeds: StarterWeeds | null = null;
-  private starterRoofPatchGroup = new THREE.Group();
   private starterRenovatedGroup = new THREE.Group();
   private starterWallMat: THREE.MeshStandardMaterial | null = null;
   private starterAbandonedWallTex: THREE.Texture | null = null;
@@ -557,7 +555,6 @@ export class KosWorld {
   private questMarker = new THREE.Group();
   private gateBannerMesh: THREE.Object3D | null = null;
   private gateBannerPlaceholder: THREE.Mesh | null = null;
-  private kumuhDecalGroup = new THREE.Group();
   private bonsaiTemplate: THREE.Group | null = null;
   private mapleTemplate: THREE.Group | null = null;
   private snowGroup = new THREE.Group();
@@ -697,7 +694,6 @@ export class KosWorld {
   private gateSignStyleKey = '';
   /** Tema kos yang dipakai kain spanduk "TERIMA KOS" (awal: palet klasik). */
   private gateBannerThemeId = 'klasik';
-  private upgradeTierEmblem: UpgradeLevelEmblemRefs | null = null;
   private resSignMesh!: THREE.Mesh;
   private currentKosName = 'Kos Berkah';
   private sunLight: THREE.DirectionalLight;
@@ -1960,9 +1956,7 @@ export class KosWorld {
     this.starterWeeds = buildStarterKumuhDetailsGroup({
       scene: this.scene,
       interactables: this.interactables,
-      roofGroup: this.roofGroup,
       starterKumuhGroup: this.starterKumuhGroup,
-      starterRoofPatchGroup: this.starterRoofPatchGroup,
       starterRenovatedGroup: this.starterRenovatedGroup,
       get starterWallMat() { return self.starterWallMat; },
       get starterVerandaMat() { return self.starterVerandaMat; },
@@ -2386,7 +2380,6 @@ export class KosWorld {
       interactables: this.interactables,
       customPlantsGroup: this.customPlantsGroup,
       questMarker: this.questMarker,
-      kumuhDecalGroup: this.kumuhDecalGroup,
       currentKosName: this.currentKosName,
       get exteriorFenceMat() { return self.exteriorFenceMat; },
       set exteriorFenceMat(v) { self.exteriorFenceMat = v; self.addRainWetExt(v); },
@@ -2408,8 +2401,6 @@ export class KosWorld {
       set gateBannerMesh(v) { self.gateBannerMesh = v; },
       get gateBannerPlaceholder() { return self.gateBannerPlaceholder; },
       set gateBannerPlaceholder(v) { self.gateBannerPlaceholder = v; },
-      get upgradeTierEmblem() { return self.upgradeTierEmblem; },
-      set upgradeTierEmblem(v) { self.upgradeTierEmblem = v; },
       mat: (c, r, m, mutable?: boolean) => this.mat(c, r, m, mutable),
       addBox: (w, h, d, x, y, z, mat, parent, cs, rs) => this.addBox(w, h, d, x, y, z, mat, parent, cs, rs),
       makeGateSignTexture: (name) => this.makeGateSignTexture(name),
@@ -2559,8 +2550,6 @@ export class KosWorld {
         get yardUnderStairsPot() { return self.yardUnderStairsPot; },
         get gateBannerMesh() { return self.gateBannerMesh; },
         get gateBannerPlaceholder() { return self.gateBannerPlaceholder; },
-        get upgradeTierEmblem() { return self.upgradeTierEmblem; },
-        get kumuhDecalGroup() { return self.kumuhDecalGroup; },
         get rakSepatuGroup() { return self.rakSepatuGroup; },
         get rakSepatuFloor2Group() { return self.rakSepatuFloor2Group; },
         get rakSepatuBlockBGroup() { return self.rakSepatuBlockBGroup; },
@@ -2570,7 +2559,6 @@ export class KosWorld {
         get roofAccentTiles() { return self.roofAccentTiles; },
         get starterKumuhGroup() { return self.starterKumuhGroup; },
         get starterWeeds() { return self.starterWeeds; },
-        get starterRoofPatchGroup() { return self.starterRoofPatchGroup; },
         get starterRenovatedGroup() { return self.starterRenovatedGroup; },
         get fasadMewahGroup() { return self.fasadMewahGroup; },
         get secondFloorGroup() { return self.secondFloorGroup; },
@@ -2988,6 +2976,7 @@ export class KosWorld {
     if (key === this.gateSignStyleKey) return;
     this.gateSignStyleKey = key;
     this.syncYardPaint?.(painted);
+    this.roomFrontKit.syncPaint(painted);
     this.gateSignPainted = painted;
     this.gateSignThemeId = theme;
     const mats = this.gateSignMesh.material as THREE.Material[];

@@ -18,6 +18,11 @@ export class ColoredParts {
     this.add(new THREE.BoxGeometry(w, h, d), color, x, y, z);
   }
 
+  // Batas drawRange untuk detail opsional yang berbagi buffer dengan bagian tetap.
+  get indexCount() {
+    return this.pieces.reduce((count, part) => count + (part.index?.count ?? 0), 0);
+  }
+
   finish() {
     const result = mergeGeometries(this.pieces);
     for (const piece of this.pieces) piece.dispose();

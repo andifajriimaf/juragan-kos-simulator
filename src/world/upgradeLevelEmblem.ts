@@ -1,19 +1,5 @@
-// Emblem "Tingkat Kos" di atas plang gerbang: 5 bintang yang menyala bertahap
-// mengikuti upgrade kos (rapi/dicat -> Fasad Mewah -> Blok B -> Lt.2 Blok B ->
-// Lift/Laundry Premium). Tiap tingkat punya warna aksen berbeda supaya kelas kos
-// langsung terbaca dari gerbang.
-
-import * as THREE from 'three';
-
+// Milestone perkembangan kos disimpan terpisah dari tampilan gerbang.
 export const MAX_KOS_UPGRADE_TIER = 5;
-export const EMBLEM_X = 0;
-export const EMBLEM_Y = 3.36;
-export const EMBLEM_Z = 5.9;
-
-const STAR_COUNT = MAX_KOS_UPGRADE_TIER;
-const STAR_SPACING = 0.28;
-const STAR_RADIUS = 0.075;
-
 export interface KosUpgradeTierStateLike {
   readonly upgrades?: Readonly<Partial<Record<string, boolean | undefined>>>;
   readonly kosTheme?: string;
@@ -58,72 +44,4 @@ export function countKosUpgradeMilestones(state: KosUpgradeTierStateLike): numbe
 /** Tampilan tingkat kos untuk emblem gerbang (warna aksen & jumlah bintang). */
 export function resolveKosUpgradeTier(state: KosUpgradeTierStateLike): KosUpgradeTierLook {
   return TIER_LOOKS[countKosUpgradeMilestones(state)];
-}
-
-export interface UpgradeLevelEmblemRefs {
-  readonly stars: ReadonlyArray<THREE.Mesh>;
-  readonly litMat: THREE.MeshStandardMaterial;
-  readonly dimMat: THREE.MeshStandardMaterial;
-  readonly plateMat: THREE.MeshStandardMaterial;
-  lastLevel: number;
-}
-
-/** Bangun papan bintang tingkat kos tepat di atas plang gerbang (sekali saja). */
-export function buildUpgradeLevelEmblem(parent: THREE.Object3D): UpgradeLevelEmblemRefs {
-  const plateMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.42, metalness: 0.5 });
-  const trimMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.3, metalness: 0.8 });
-  const litMat = new THREE.MeshStandardMaterial({
-    color: 0x334155,
-    emissive: 0x0f172a,
-    emissiveIntensity: 0.4,
-    roughness: 0.28,
-    metalness: 0.65,
-  });
-  const dimMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.25 });
-
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.26, 0.05), plateMat);
-  plate.position.set(EMBLEM_X, EMBLEM_Y, EMBLEM_Z);
-  plate.castShadow = false;
-  plate.receiveShadow = false;
-  parent.add(plate);
-
-  const trim = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.022, 0.056), trimMat);
-  trim.position.set(EMBLEM_X, EMBLEM_Y - 0.11, EMBLEM_Z);
-  parent.add(trim);
-
-  for (const mx of [-0.78, 0.78]) {
-    const rod = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 0.05), trimMat);
-    rod.position.set(EMBLEM_X + mx, EMBLEM_Y - 0.16, EMBLEM_Z);
-    parent.add(rod);
-  }
-
-  const starGeo = new THREE.OctahedronGeometry(STAR_RADIUS, 0);
-  const stars: THREE.Mesh[] = [];
-  for (let i = 0; i < STAR_COUNT; i++) {
-    const star = new THREE.Mesh(starGeo, dimMat);
-    star.position.set(EMBLEM_X + (i - (STAR_COUNT - 1) / 2) * STAR_SPACING, EMBLEM_Y, EMBLEM_Z);
-    star.scale.set(1, 1.22, 0.92);
-    star.castShadow = false;
-    star.receiveShadow = false;
-    parent.add(star);
-    stars.push(star);
-  }
-  return { stars, litMat, dimMat, plateMat, lastLevel: -1 };
-}
-
-/** Nyalakan bintang sesuai tingkat kos; hanya menulis material saat level berubah. */
-export function syncUpgradeLevelEmblem(
-  emblem: UpgradeLevelEmblemRefs,
-  state: KosUpgradeTierStateLike
-): KosUpgradeTierLook {
-  const tier = resolveKosUpgradeTier(state);
-  if (emblem.lastLevel === tier.level) return tier;
-  emblem.lastLevel = tier.level;
-  for (let i = 0; i < emblem.stars.length; i++) {
-    emblem.stars[i].material = i < tier.stars ? emblem.litMat : emblem.dimMat;
-  }
-  emblem.litMat.color.setHex(tier.accentHex);
-  emblem.litMat.emissive.setHex(tier.emissiveHex);
-  emblem.litMat.emissiveIntensity = tier.level >= 4 ? 1.05 : 0.85;
-  return tier;
 }

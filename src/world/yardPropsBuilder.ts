@@ -1,10 +1,10 @@
 import { buildGateTrim, buildSideTrim, buildTeakBench, YardPalette } from './tropicalYard.ts';
+import { buildStarterGate } from './starterExterior.ts';
 import * as THREE from 'three';
 import { makeAbandonedBrickTexture, makeBrickTexture, makeWallTexture } from './stylized';
 import { getPropTexture } from './propTextures';
 import { tagInteractable } from './kosUtils';
 import { addPropContactShadow } from './buildingContactShadows';
-import { buildUpgradeLevelEmblem, type UpgradeLevelEmblemRefs } from './upgradeLevelEmblem';
 import { buildYardAmbientDetails } from './yardAmbientDetails';
 import { makeKosBannerTexture } from './signTextures';
 
@@ -23,7 +23,6 @@ export interface YardPropsBuilderHost {
   readonly interactables: THREE.Object3D[];
   readonly customPlantsGroup: THREE.Group;
   readonly questMarker: THREE.Group;
-  readonly kumuhDecalGroup: THREE.Group;
   readonly currentKosName: string;
   exteriorFenceMat: THREE.MeshStandardMaterial | null;
   gatePillarMat: THREE.MeshStandardMaterial | null;
@@ -36,7 +35,6 @@ export interface YardPropsBuilderHost {
   yardUnderStairsPot: THREE.Group | null;
   gateBannerMesh: THREE.Object3D | null;
   gateBannerPlaceholder: THREE.Mesh | null;
-  upgradeTierEmblem?: UpgradeLevelEmblemRefs | null;
   mat(color: number, roughness?: number, map?: THREE.Texture, mutable?: boolean): THREE.MeshStandardMaterial;
   addBox(
     w: number,
@@ -71,7 +69,7 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost) {
     host.gatePillarMat = host.mat(0xb8aea0, 0.94, host.gatePillarAbandonedTex, true);
   }
   const brickMat = host.gatePillarMat;
-  const sideTrim = buildSideTrim(palette);
+  const { trim: sideTrim, paintedEnd } = buildSideTrim(palette);
   host.addBox(0.3, 1.25, 13.8, -8.0, 0.62, -0.8, wallFenceMat);
   const leftTrim = sideTrim.clone();
   leftTrim.position.set(-8, 0.62, -0.8);
@@ -89,7 +87,11 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost) {
   const pillars = [-1.65, 1.65].map(x =>
     host.addBox(0.48, 2.14, 0.48, x, 1.07, 5.9, brickMat)
   );
-  buildGateTrim(host.scene, palette);
+  const renovatedTrim = new THREE.Group();
+  buildGateTrim(renovatedTrim, palette);
+  const starterTrim = buildStarterGate();
+  renovatedTrim.visible = false;
+  host.scene.add(starterTrim, renovatedTrim);
   host.colliders.push({ minX: -1.95, maxX: -1.35, minZ: 5.60, maxZ: 6.20 });
   host.colliders.push({ minX: 1.35, maxX: 1.95, minZ: 5.60, maxZ: 6.20 });
 
@@ -116,8 +118,6 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost) {
   signBoard.castShadow = true;
   host.gateSignMesh = signBoard;
   host.scene.add(signBoard);
-  // Emblem 5 bintang "Tingkat Kos" di atas plang gerbang; menyala bertahap sesuai upgrade.
-  host.upgradeTierEmblem = buildUpgradeLevelEmblem(host.scene);
 
   const bench = new THREE.Group();
   bench.position.set(-4.3, 0, 4.15);
@@ -137,7 +137,7 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost) {
 
   host.scene.add(host.customPlantsGroup);
 
-  // Early game polish: bobbing quest arrow, banner mount, initial kumuh decals
+  // Penanda misi dan dudukan spanduk.
   const arrowMat = new THREE.MeshStandardMaterial({
     color: 0xfacc15,
     emissive: 0xea580c,
@@ -201,31 +201,14 @@ export function buildYardPropsAndEarlyPolish(host: YardPropsBuilderHost) {
   host.interactables.push(hitBox);
   host.scene.add(bannerMount);
 
-  const mossMat = new THREE.MeshStandardMaterial({
-    color: 0x4d5d42,
-    roughness: 0.95,
-    transparent: true,
-    opacity: 0.48,
-  });
-  const stainMat = new THREE.MeshStandardMaterial({
-    color: 0x78716c,
-    roughness: 0.98,
-    transparent: true,
-    opacity: 0.42,
-  });
-  for (const px of [-7.28, -2.5, 2.5, 7.28]) {
-    const moss = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.52), mossMat);
-    moss.position.set(px, 0.42, -3.41);
-    host.kumuhDecalGroup.add(moss);
-    const stain = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.44), stainMat);
-    stain.position.set(px, 2.55, -3.41);
-    host.kumuhDecalGroup.add(stain);
-  }
-  host.scene.add(host.kumuhDecalGroup);
   // Detail dekorasi lingkungan: kotak surat di tiang gerbang & pot hias di sudut halaman.
   buildYardAmbientDetails(host, palette);
   palette.sync(false);
   return (painted: boolean) => {
+    // Kiri dan kanan berbagi geometri. Sisi kanan tetap mengikuti visibilitas Blok B.
+    sideTrim.geometry.setDrawRange(0, painted ? paintedEnd : Infinity);
+    starterTrim.visible = !painted;
+    renovatedTrim.visible = painted;
     palette.sync(painted);
     for (const pillar of pillars) pillar.material = painted ? wallFenceMat : brickMat;
   };

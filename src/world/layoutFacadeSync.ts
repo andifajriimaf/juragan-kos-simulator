@@ -14,7 +14,6 @@ import { setRoofAccentTheme, type RoofAccentTiles } from './roofAccentTiles';
 import { blockBRoofTrimFor } from './blockBRoofTrim';
 import { LAUNDRY_LOT } from './laundryBounds';
 import type { SultanThemeFx } from './sultanThemeFx';
-import { syncUpgradeLevelEmblem, type UpgradeLevelEmblemRefs } from './upgradeLevelEmblem';
 
 const CLASSIC_KOS_THEME = KOS_THEME_CATALOG.find((theme) => theme.id === 'klasik')!;
 
@@ -53,8 +52,6 @@ export interface LayoutFacadeSyncHost {
   readonly yardUnderStairsPot: THREE.Object3D | null;
   readonly gateBannerMesh: THREE.Object3D | null;
   readonly gateBannerPlaceholder: THREE.Mesh | null;
-  readonly upgradeTierEmblem: UpgradeLevelEmblemRefs | null;
-  readonly kumuhDecalGroup: THREE.Group;
   readonly rakSepatuGroup: THREE.Group;
   readonly rakSepatuFloor2Group: THREE.Group;
   readonly rakSepatuBlockBGroup: THREE.Group;
@@ -64,7 +61,6 @@ export interface LayoutFacadeSyncHost {
   readonly roofAccentTiles: RoofAccentTiles | null;
   readonly starterKumuhGroup: THREE.Group;
   readonly starterWeeds: StarterWeeds | null;
-  readonly starterRoofPatchGroup: THREE.Group;
   readonly starterRenovatedGroup: THREE.Group;
   readonly fasadMewahGroup: THREE.Group;
   readonly secondFloorGroup: THREE.Group;
@@ -142,8 +138,6 @@ export function syncLayoutFacadeState(host: LayoutFacadeSyncHost, state: GameSta
     host.gateBannerPlaceholder.name = 'gateBannerPlaceholder';
     host.gateBannerPlaceholder.visible = bannerUnlocked && !state.bannerInstalled && hasEmptyRoomForBanner;
   }
-  host.kumuhDecalGroup.visible =
-    !state.upgrades.fasad_mewah && (!state.exteriorPaint || state.exteriorPaint === 'default');
   host.syncCustomPlants(state.customPlants ?? []);
   const hasRakSepatu = Boolean(state.upgrades.rak_sepatu);
   host.rakSepatuGroup.visible = hasRakSepatu;
@@ -175,7 +169,6 @@ export function syncLayoutFacadeState(host: LayoutFacadeSyncHost, state: GameSta
   host.fasadMewahGroup.visible = hasLuxFacade;
   host.starterKumuhGroup.visible = !isCleanedUp;
   host.starterWeeds?.sync(!isCleanedUp, state.pulledWeedIds);
-  host.starterRoofPatchGroup.visible = !isCleanedUp;
   host.starterRenovatedGroup.visible = isCleanedUp && !hasLuxFacade;
   if (host.starterWallMat) {
     const targetWallMap = !isCleanedUp
@@ -214,8 +207,6 @@ export function syncLayoutFacadeState(host: LayoutFacadeSyncHost, state: GameSta
   host.syncGateSignAppearance(isCleanedUp, activeTheme?.id);
   host.syncBlockBSignAppearance(isCleanedUp, activeTheme?.id);
   host.syncGateBannerAppearance(activeTheme?.id);
-  // Emblem "Tingkat Kos" di atas plang gerbang: 5 bintang menyala per milestone upgrade.
-  if (host.upgradeTierEmblem) syncUpgradeLevelEmblem(host.upgradeTierEmblem, state);
   if (host.starterVerandaMat) {
     const targetVerandaMap = isCleanedUp ? host.starterCleanVerandaTex : host.starterAbandonedVerandaTex;
     if (targetVerandaMap) swapFacadeTexture(host.starterVerandaMat, targetVerandaMap);
@@ -232,30 +223,30 @@ export function syncLayoutFacadeState(host: LayoutFacadeSyncHost, state: GameSta
         : activeTheme?.id === 'industrial'
           ? 0x53565a
           : activeTheme?.roofHex;
-    host.starterRoofMat.color.setHex(roofTint ?? (isCleanedUp ? 0xffffff : 0x7d604e));
+    host.starterRoofMat.color.setHex(roofTint ?? (isCleanedUp ? 0xffffff : 0xffeee0));
     host.starterRoofMat.roughness =
       activeTheme?.id === 'sultan' ? 0.34 : activeTheme?.id === 'japandi' ? 0.52 : activeTheme?.id === 'industrial' ? 0.65 : 0.82;
     host.starterRoofMat.metalness = activeTheme?.id === 'sultan' ? 0.28 : activeTheme?.id === 'minimalis' ? 0.12 : 0.04;
   }
   if (host.starterRibMat) {
     host.starterRibMat.color.setHex(
-      roofTrimTheme ? (roofTrimTheme.ribHex ?? roofTrimTheme.trimHex) : isCleanedUp ? 0xd45a2c : 0x654533
+      roofTrimTheme ? (roofTrimTheme.ribHex ?? roofTrimTheme.trimHex) : isCleanedUp ? 0xd45a2c : 0xc66637
     );
     host.starterRibMat.roughness = activeTheme?.id === 'sultan' ? 0.25 : activeTheme?.id === 'japandi' ? 0.5 : 0.78;
     host.starterRibMat.metalness = activeTheme?.id === 'sultan' ? 0.62 : activeTheme?.id === 'industrial' ? 0.22 : 0.05;
   }
   if (host.starterRidgeMat) {
-    host.starterRidgeMat.color.setHex(roofTrimTheme?.ridgeHex ?? (isCleanedUp ? 0x9e3514 : 0x654533));
+    host.starterRidgeMat.color.setHex(roofTrimTheme?.ridgeHex ?? (isCleanedUp ? 0x9e3514 : 0xc66637));
     host.starterRidgeMat.roughness = activeTheme?.id === 'sultan' ? 0.25 : activeTheme?.id === 'japandi' ? 0.5 : 0.72;
     host.starterRidgeMat.metalness = activeTheme?.id === 'sultan' ? 0.58 : activeTheme?.id === 'industrial' ? 0.18 : 0.05;
   }
   if (host.starterGutterMat) {
-    host.starterGutterMat.color.setHex(roofTrimTheme?.gutterHex ?? 0x64748b);
+    host.starterGutterMat.color.setHex(roofTrimTheme?.gutterHex ?? 0x895033);
     host.starterGutterMat.roughness = activeTheme?.id === 'sultan' ? 0.24 : 0.42;
     host.starterGutterMat.metalness = activeTheme?.id === 'sultan' ? 0.72 : activeTheme?.id === 'japandi' ? 0.25 : 0.45;
   }
   if (host.starterFasciaMat) {
-    host.starterFasciaMat.color.setHex(roofTrimTheme?.fasciaHex ?? 0x451a03);
+    host.starterFasciaMat.color.setHex(roofTrimTheme?.fasciaHex ?? 0x804222);
     host.starterFasciaMat.roughness = activeTheme?.id === 'sultan' ? 0.32 : activeTheme?.id === 'japandi' ? 0.52 : 0.78;
     host.starterFasciaMat.metalness = activeTheme?.id === 'sultan' ? 0.55 : activeTheme?.id === 'industrial' ? 0.16 : 0.04;
   }

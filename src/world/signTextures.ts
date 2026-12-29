@@ -94,7 +94,7 @@ function gateSignFont(size: number, length: number): string {
   return `bold ${length > 12 ? size * 0.78 : size}px "Plus Jakarta Sans", system-ui, sans-serif`;
 }
 
-/** Plang kosan lapuk: papan kayu pudar, sisa cat lama mengelupas, huruf pudar & berkarat. */
+/** Plang kosan lapuk: papan kayu berurat dengan huruf krem. */
 function drawWeatheredGateSign(
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -103,9 +103,9 @@ function drawWeatheredGateSign(
 ): void {
   const rand = createSeededRandom(9137);
   const base = ctx.createLinearGradient(0, 0, 0, h);
-  base.addColorStop(0, '#7a6a57');
-  base.addColorStop(0.58, '#6c5c49');
-  base.addColorStop(1, '#584a3a');
+  base.addColorStop(0, '#965a32');
+  base.addColorStop(0.58, '#804726');
+  base.addColorStop(1, '#65381f');
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, w, h);
 
@@ -130,62 +130,21 @@ function drawWeatheredGateSign(
     ctx.fillRect(0, ty - 3.5, w, 2);
   }
 
-  // Sisa cat merah kusam yang mengelupas — tidak menutupi seluruh papan.
-  for (let i = 0; i < 26; i++) {
-    const px = rand() * w;
-    const py = rand() * h;
-    const pr = 18 + rand() * 70;
-    ctx.globalAlpha = 0.10 + rand() * 0.16;
-    ctx.fillStyle = '#7d352a';
-    ctx.beginPath();
-    ctx.ellipse(px, py, pr, pr * 0.42, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-
-  // Lumut kehijauan di bagian bawah & aliran air kotor dari atas.
-  for (let i = 0; i < 16; i++) {
-    const px = rand() * w;
-    const py = h * 0.62 + rand() * h * 0.4;
-    const pr = 14 + rand() * 42;
-    ctx.globalAlpha = 0.10 + rand() * 0.10;
-    ctx.fillStyle = '#56683f';
-    ctx.beginPath();
-    ctx.ellipse(px, py, pr, pr * 0.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-  for (const sx of [0.12, 0.38, 0.66, 0.86]) {
-    ctx.fillStyle = 'rgba(60, 45, 30, 0.15)';
-    ctx.fillRect(w * sx, 0, 6 + rand() * 12, 30 + rand() * 70);
-  }
-
-  // Huruf lama: pudar, tulisan tangan papan reklame sekadarnya.
-  const upper = text.title;
+  // Sisakan tepi untuk siku kayu dan sulur. Nama panjang tetap di dalam papan.
   ctx.save();
-  ctx.globalAlpha = 0.66;
-  ctx.fillStyle = '#efe3c9';
-  ctx.font = gateSignFont(54, upper.length);
+  ctx.font = gateSignFont(56, text.title.length);
   ctx.textAlign = 'center';
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillText(upper, w / 2, 76);
-  ctx.globalAlpha = 0.4;
-  ctx.font = 'bold 20px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText(text.subtitle, w / 2, 126, w - 40);
-  ctx.restore();
-
-  // Cat huruf terkelupas: bintik papan menutupi sebagian huruf.
-  for (let i = 0; i < 90; i++) {
-    ctx.fillStyle = `rgba(96, 82, 64, ${0.35 + rand() * 0.5})`;
-    ctx.fillRect(rand() * w, 30 + rand() * (h - 44), 2 + rand() * 9, 2 + rand() * 7);
+  ctx.textBaseline = 'middle';
+  const y = text.subtitle ? h * 0.4 : h * 0.52;
+  ctx.fillStyle = '#452414';
+  ctx.fillText(text.title, w / 2, y + 4, w - 96);
+  ctx.fillStyle = '#fff0ce';
+  ctx.fillText(text.title, w / 2, y, w - 96);
+  if (text.subtitle) {
+    ctx.font = 'bold 22px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillText(text.subtitle, w / 2, h * 0.76, w - 48);
   }
-
-  // Bingkai cat emas yang hampir habis.
-  ctx.strokeStyle = 'rgba(216, 169, 75, 0.34)';
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.roundRect(11, 11, w - 22, h - 22, 12);
-  ctx.stroke();
+  ctx.restore();
 
   // Paku berkarat di keempat sudut + aliran karat ke bawah.
   for (const [nx, ny] of [
@@ -328,7 +287,7 @@ function drawSignBoard(
 
 /**
  * Plang nama kos di gerbang Blok A. Sebelum kos dicat, plangnya papan kayu lapuk
- * dengan sisa cat mengelupas (`painted = false`); setelah upgrade cat / tema /
+ * dengan nama kos saja (`painted = false`); setelah upgrade cat / tema /
  * fasad mewah dipakai, plangnya ikut rapi & warnanya menyatu dengan tema kos.
  */
 export function makeGateSignTexture(
@@ -337,7 +296,8 @@ export function makeGateSignTexture(
   themeId?: string | null
 ): THREE.CanvasTexture {
   return makeCanvasTexture(512, 160, (ctx, w, h) => {
-    drawSignBoard(ctx, w, h, gateSignText(name), painted, themeId);
+    const text = gateSignText(name);
+    drawSignBoard(ctx, w, h, painted ? text : { ...text, subtitle: '' }, painted, themeId);
   });
 }
 
