@@ -26,7 +26,7 @@ export function syncStaffActorsVisual(host: StaffActorSyncHost, state: GameState
   if (state.staffHired && !host.staffRig && !host.staffSpawning) {
     host.staffSpawning = true;
     quaterniusChars
-      .createAsync({
+      .createKosNpc({
         gender: 'male',
         outfitStyle: 'polo',
         accessory: 'cap',
@@ -70,7 +70,7 @@ export function syncStaffActorsVisual(host: StaffActorSyncHost, state: GameState
   if (somadShouldVisit && !host.rivalSomadRig && !host.rivalSomadSpawning) {
     host.rivalSomadSpawning = true;
     quaterniusChars
-      .createAsync({
+      .createKosNpc({
         gender: 'male',
         outfitStyle: 'batik',
         accessory: 'glasses',
@@ -121,7 +121,7 @@ export function syncStaffActorsVisual(host: StaffActorSyncHost, state: GameState
   if (showLaundryStaff && !host.laundryStaffRig && !host.laundryStaffSpawning) {
     host.laundryStaffSpawning = true;
     quaterniusChars
-      .createAsync({
+      .createKosNpc({
         gender: 'female',
         outfitStyle: 'polo',
         accessory: 'none',

@@ -1,3 +1,4 @@
+import { StarterWeeds } from './starterWeeds.ts';
 import { ColoredParts } from './coloredParts';
 import { batchRigidChildren } from './rigidBatches';
 // Detail "Kos Warisan Terbengkalai" (Stage 1): plester kelupas, lumut, seng karat &
@@ -17,7 +18,6 @@ export interface StarterKumuhBuilderHost {
   readonly starterKumuhGroup: THREE.Group;
   readonly starterRoofPatchGroup: THREE.Group;
   readonly starterRenovatedGroup: THREE.Group;
-  readonly starterWeedGroups: Map<string, THREE.Group>;
   readonly starterWallMat: THREE.MeshStandardMaterial | null;
   readonly starterVerandaMat: THREE.MeshStandardMaterial | null;
   starterAbandonedWallTex: THREE.Texture | null;
@@ -89,7 +89,7 @@ function makeWeedRand(seed: number): () => number {
   };
 }
 
-export function buildStarterKumuhDetailsGroup(host: StarterKumuhBuilderHost): void {
+export function buildStarterKumuhDetailsGroup(host: StarterKumuhBuilderHost): StarterWeeds {
   // Stage 1 (Hari 1): Kosan Warisan Terbengkalai — plester kelupas bata, lumut, seng karat + terpal biru,
   // palang jendela 103, papan miring pudar, sulur liar di tiang, semen retak, & rumput liar.
   // Stage 2 (Cat Eksterior): Semua hilang -> starterRenovatedGroup (papan Tamu Wajib Lapor, keran air).
@@ -228,7 +228,7 @@ export function buildStarterKumuhDetailsGroup(host: StarterKumuhBuilderHost): vo
       weedSpots.push([x, z]);
     }
   }
-  const clump = weedTemplate();
+  const weeds = new StarterWeeds(host.starterKumuhGroup, weedTemplate(), foliageMat, weedSpots.length);
   weedSpots.forEach(([wx, wz], wIdx) => {
     const weedId = `weed_${wIdx}`;
     const weedGrp = new THREE.Group();
@@ -236,15 +236,13 @@ export function buildStarterKumuhDetailsGroup(host: StarterKumuhBuilderHost): vo
     // Tiap rumpun sedikit berbeda besar & arah hadapnya (tidak seragam).
     weedGrp.scale.setScalar(0.86 + (wIdx % 5) * 0.07);
     weedGrp.rotation.y = (wIdx * 1.7) % (Math.PI * 2);
-    weedGrp.add(new THREE.Mesh(clump, foliageMat));
+    weeds.add(weedId, weedGrp);
     tagInteractable(weedGrp, {
       id: weedId,
       kind: 'weed',
       weedId,
       label: '🌿 Cabut Rumput Liar',
     });
-    host.starterKumuhGroup.add(weedGrp);
-    host.starterWeedGroups.set(weedId, weedGrp);
     host.interactables.push(weedGrp);
   });
 
@@ -281,4 +279,5 @@ export function buildStarterKumuhDetailsGroup(host: StarterKumuhBuilderHost): vo
   host.addBox(0.04, 0.04, 0.15, -5.58, 0.74, -3.28, host.mat(0x334155, 0.4), host.starterRenovatedGroup, false, false);
   host.starterRenovatedGroup.visible = false;
   host.scene.add(host.starterRenovatedGroup);
+  return weeds;
 }

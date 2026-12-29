@@ -159,7 +159,7 @@ export function syncLaundryCustomersVisuals(
 
       const custGlb = pickDynamicTenantGlb(cust.name, cust.isFemale);
       void quaterniusChars
-        .createAsync({
+        .createKosNpc({
           gender: cust.isFemale ? 'female' : 'male',
           shirtColor: cust.shirtColor,
           pantsColor: cust.pantsColor,
