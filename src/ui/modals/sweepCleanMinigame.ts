@@ -1,3 +1,4 @@
+import { openChore } from './cozyChore.ts';
 import { sfx } from '../../audio/index.ts';
 
 export interface SweepCleanMinigameHost {
@@ -69,144 +70,28 @@ export function launchSweepCleanMinigame(
   onDone: (sweptManually: boolean) => void
 ): void {
   const spots = createSweepSpots();
-  const ac = new AbortController();
-  let cleanedCount = 0;
-  let dragging = false;
-  let finished = false;
-  let finishTimer: number | null = null;
-
-  const spotsHtml = spots
-    .map(
-      (s) =>
-        `<div id="sweep-spot-${s.id}" class="sweep-spot" style="left:${s.xPct}%;top:${s.yPct}%;" aria-hidden="true">${s.icon}</div>`
-    )
-    .join('');
-
-  host.openModal(
-    title,
-    `
-      <div style="font-size:12px;color:#44403c;margin-bottom:6px;line-height:1.35;">${desc}</div>
-      <div style="font-size:11.5px;color:#15803d;font-weight:700;margin-bottom:6px;text-align:center;">
-        Usap layar atau ketuk <strong>4 titik kotoran</strong> (+0,03★ bonus sapu manual)!
-      </div>
-      <div id="sweep-pad" class="sweep-pad">
-        ${spotsHtml}
-        <div id="sweep-broom" class="sweep-broom" aria-hidden="true">🧹</div>
-      </div>
-      <div class="sweep-progress-track">
-        <div id="sweep-bar-fill" class="sweep-progress-fill" style="width:0%;"></div>
-      </div>
-      <div class="btn-row" style="gap:6px;align-items:center;">
-        <div id="sweep-status" style="flex:1;font-size:11.5px;font-weight:700;color:#0f766e;">
-          Bersihkan kotoran: 0 / ${spots.length}
-        </div>
-        <button id="btn-sweep-skip" class="btn-secondary" style="font-size:12px;padding:7px 12px;">
-          Lewati (Cepat)
-        </button>
-      </div>
-    `
-  );
-
-  const pad = document.getElementById('sweep-pad') as HTMLElement | null;
-  const broom = document.getElementById('sweep-broom') as HTMLElement | null;
-  const bar = document.getElementById('sweep-bar-fill') as HTMLElement | null;
-  const statusEl = document.getElementById('sweep-status') as HTMLElement | null;
-  const skipBtn = document.getElementById('btn-sweep-skip') as HTMLButtonElement | null;
-
-  const finish = (manual: boolean) => {
-    if (finished) return;
-    finished = true;
-    if (finishTimer !== null) {
-      window.clearTimeout(finishTimer);
-      finishTimer = null;
-    }
-    ac.abort();
-    host.closeModal();
-    host.recordWeeklyProgress('repair_or_clean', 1);
-    if (manual) {
-      host.clampRating(0.03, 'cleanliness');
-    }
+  const debris = [
+    '<path fill="#db7823" d="M4 37Q0 6 35 5Q34 38 4 37M31 39Q36 13 56 25Q53 50 31 39"/>',
+    '<path fill="#fff9f0" d="M4 25L22 4L42 9L54 34L28 48L9 40Z"/><path fill="#ddd1c3" d="M4 25L26 27L42 9L33 34L28 48Z"/>',
+    '<path fill="white" d="M13 13H46L42 49H18Z"/><path fill="#c64828" d="M14 20H45L44 34H16Z"/><path d="M30 14V5L44 2" fill="none"/>',
+    '<path fill="#c9ad91" d="M10 40Q-7 20 14 19Q24-5 40 18Q62 18 50 40Z"/>',
+  ];
+  const art = spots.map(s => `<svg style="left:${s.xPct}%;top:${s.yPct}%" viewBox="0 0 60 52" stroke="#895333" stroke-width="3">${debris[s.id]}</svg>`).join('') + '<i></i>';
+  const { board, drag, meter, finish } = openChore(host, 'sweep', title, desc, art, manual => {
+    if (manual) host.clampRating(0.03, 'cleanliness');
     onDone(manual);
-  };
-
-  const handlePointerAt = (clientX: number, clientY: number) => {
-    if (finished || !pad || !host.modalOpen) return;
-    const rect = pad.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    const xPct = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
-    const yPct = Math.max(0, Math.min(100, ((clientY - rect.top) / rect.height) * 100));
-
-    if (broom) {
-      broom.style.left = `${xPct.toFixed(1)}%`;
-      broom.style.top = `${yPct.toFixed(1)}%`;
-      broom.classList.add('active');
-    }
-
-    const newlyCleaned = sweepSpotsAtPoint(xPct, yPct, spots, 18);
-    if (newlyCleaned.length === 0) return;
-
-    sfx.playSweep();
-    for (const s of newlyCleaned) {
-      cleanedCount += 1;
-      sfx.playComboStep(cleanedCount);
-      const el = document.getElementById(`sweep-spot-${s.id}`);
-      if (el) {
-        el.textContent = '✨';
-        el.classList.add('cleaned');
-      }
-    }
-
-    const pct = Math.round((cleanedCount / spots.length) * 100);
-    if (bar) bar.style.width = `${pct}%`;
-    if (statusEl) {
-      statusEl.textContent =
-        cleanedCount >= spots.length
-          ? '✨ Kinclong sempurna! (+0,03★ Bonus)'
-          : `Bersihkan kotoran: ${cleanedCount} / ${spots.length}`;
-    }
-
-    if (cleanedCount >= spots.length) {
-      sfx.playCash();
-      finishTimer = window.setTimeout(() => finish(true), 140);
-    }
-  };
-
-  if (pad) {
-    pad.addEventListener(
-      'pointerdown',
-      (ev: PointerEvent) => {
-        dragging = true;
-        try {
-          pad.setPointerCapture(ev.pointerId);
-        } catch {
-          // Ignore browsers that reject pointer capture on synthetic events
-        }
-        handlePointerAt(ev.clientX, ev.clientY);
-      },
-      { signal: ac.signal }
-    );
-    pad.addEventListener(
-      'pointermove',
-      (ev: PointerEvent) => {
-        if (!dragging) return;
-        handlePointerAt(ev.clientX, ev.clientY);
-      },
-      { signal: ac.signal }
-    );
-    const stopDrag = () => {
-      dragging = false;
-      broom?.classList.remove('active');
-    };
-    pad.addEventListener('pointerup', stopDrag, { signal: ac.signal });
-    pad.addEventListener('pointercancel', stopDrag, { signal: ac.signal });
-  }
-
-  skipBtn?.addEventListener(
-    'click',
-    () => {
+  });
+  const broom = board.querySelector('i')!;
+  const items = board.querySelectorAll('svg');
+  let count = 0;
+  drag((x, y) => {
+    broom.style.left = x + '%';
+    broom.style.top = y + '%';
+    for (const spot of sweepSpotsAtPoint(x, y, spots)) {
+      items[spot.id].classList.add('swept');
       sfx.playSweep();
-      finish(false);
-    },
-    { signal: ac.signal }
-  );
+      meter.value = ++count / spots.length;
+    }
+    if (count === spots.length) finish();
+  });
 }

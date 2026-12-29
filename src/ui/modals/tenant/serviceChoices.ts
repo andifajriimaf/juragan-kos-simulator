@@ -198,9 +198,9 @@ function addComplaintChoices(ctx: TenantChoiceCtx): void {
         host.closeModal();
       };
       choices.push({
-        label: `🔧 Aku coba perbaiki, ya. (4 detik · sempurna hemat 40%)`,
+        label: `🔧 Aku coba perbaiki, ya. (kencangkan baut · hemat 40%)`,
         sublabel: canAffordPerfect
-          ? `Ketuk zona hijau: biaya turun jadi ${formatRupiah(computeRepairCostWithTiming(c.repairCost, true))} & lebih awet`
+          ? `Servis sendiri, biaya turun jadi ${formatRupiah(computeRepairCostWithTiming(c.repairCost, true))} & lebih awet`
           : 'Saldo belum cukup!',
         tone: 'primary',
         disabled: !canAffordPerfect,
@@ -208,7 +208,7 @@ function addComplaintChoices(ctx: TenantChoiceCtx): void {
           host.closeRpgDialogue();
           host.openQuickRepairMinigame(
             `Servis Darurat Kamar ${room.id}`,
-            `Putar katup / sambung kabel dalam 4 detik! Sempurna = hemat 40% biaya (${formatRupiah(computeRepairCostWithTiming(c.repairCost!, true))}) & durabilitas lebih awet.`,
+            `Servis sendiri ${formatRupiah(computeRepairCostWithTiming(c.repairCost!, true))} (hemat 40%) · Lewati ${formatRupiah(c.repairCost!)}`,
             (perfect) => settleEmergency(Boolean(perfect))
           );
         },
