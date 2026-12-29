@@ -198,7 +198,7 @@ function addComplaintChoices(ctx: TenantChoiceCtx): void {
         host.closeModal();
       };
       choices.push({
-        label: `🔧 Servis Sendiri (Mini-Game 4 dtk — Sempurna Hemat 40%!)`,
+        label: `🔧 Aku coba perbaiki, ya. (4 detik · sempurna hemat 40%)`,
         sublabel: canAffordPerfect
           ? `Ketuk zona hijau: biaya turun jadi ${formatRupiah(computeRepairCostWithTiming(c.repairCost, true))} & lebih awet`
           : 'Saldo belum cukup!',
@@ -214,15 +214,15 @@ function addComplaintChoices(ctx: TenantChoiceCtx): void {
         },
       });
       choices.push({
-        label: `Panggil tukang — Bayar Instan (−${formatRupiah(c.repairCost)})`,
+        label: `Panggil tukang sekarang, ya. (−${formatRupiah(c.repairCost)})`,
         sublabel: canAfford ? 'Langsung beres tanpa mini-game (+0,15★ Rating)' : 'Saldo belum cukup!',
         tone: 'danger',
         disabled: !canAfford,
         onSelect: () => settleEmergency(false),
       });
       choices.push({
-        label: 'Tunda perbaikan dulu (−0.15 Rating)',
-        sublabel: 'Penghuni agak kecewa karena kendala belum diperbaiki',
+        label: 'Maaf, perbaikannya aku tunda dulu, ya. (−0,15★)',
+        sublabel: 'Penghuni kecewa · Kerusakan belum teratasi',
         onSelect: () => {
           sfx.playAlert();
           host.clampRating(-0.15);

@@ -103,8 +103,8 @@ export function addRentChoices(ctx: TenantChoiceCtx): void {
     const remainingLateRent = Math.max(0, rent - (t.partialRentPaid ?? 0));
     if (!alreadyGivenGrace) {
       choices.push({
-        label: '1. Tagih baik-baik (janji bayar besok, bisa dicicil)',
-        sublabel: 'Kepuasan tetap · Kalau besok tidak bayar, dia dipersilakan keluar',
+        label: '1. Besok bisa dilunasi, ya? Boleh cicil dulu.',
+        sublabel: 'Kepuasan tetap · Jika besok belum lunas, penghuni harus pindah',
         tone: 'primary',
         onSelect: () => {
           // Idempotensi: janji tempo/cicilan hanya diberikan sekali per hari.
@@ -129,8 +129,8 @@ export function addRentChoices(ctx: TenantChoiceCtx): void {
         },
       });
       choices.push({
-        label: '2. Kasih tempo +3 hari (peluang tip & review bagus)',
-        sublabel: `Kepuasan +${cc.graceSatisfactionGain} · Rating +${cc.graceRatingGain.toFixed(2)}★`,
+        label: `2. Aku kasih tempo ${cc.graceExtraDays} hari lagi, ya.`,
+        sublabel: `Peluang tip dan ulasan baik · Kepuasan +${cc.graceSatisfactionGain} · Rating +${cc.graceRatingGain.toFixed(2)}★`,
         tone: 'success',
         onSelect: () => {
           t.politePayDay = st.day + cc.graceExtraDays;
