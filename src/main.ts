@@ -1642,7 +1642,7 @@ class JuraganKosGame {
   private readonly _notifications: NotificationCenter = createNotificationCenter();
   private readonly _notifOut: NotificationEntry[] = [];
   private _notifBannerEl: HTMLElement | null = null;
-  private _notifBannerUntil = 0;
+  private _notifBannerTimer: number | null = null;
   private _notifHistoryBtn: HTMLButtonElement | null = null;
   private _notifHistoryPanel: HTMLElement | null = null;
   private _dailyAlertDay = -1;
@@ -1681,7 +1681,7 @@ class JuraganKosGame {
   private renderNotification(entry: NotificationEntry, nowMs: number) {
     sfx.playBell();
     if (isBannerLevel(entry.level)) {
-      this.showNotificationBanner(entry, nowMs);
+      this.showNotificationBanner(entry);
     } else {
       this.appendToastEl(entry.level, entry.level === 'pencapaian' ? `✨ ${entry.message}` : entry.message);
     }
@@ -1701,7 +1701,7 @@ class JuraganKosGame {
   }
 
   /** Banner atas untuk peringatan & kritis (hilang sendiri). */
-  private showNotificationBanner(entry: NotificationEntry, nowMs: number) {
+  private showNotificationBanner(entry: NotificationEntry) {
     let el = this._notifBannerEl;
     if (!el) {
       el = document.createElement('div');
@@ -1714,15 +1714,23 @@ class JuraganKosGame {
     el.textContent = `${entry.level === 'kritis' ? '⛔' : '⚠️'} ${entry.message}`;
     el.classList.toggle('notif-banner-kritis', entry.level === 'kritis');
     el.classList.remove('hidden');
-    this._notifBannerUntil = nowMs + TOAST_VISIBLE_MS * 1.6;
+    // Timer UI tidak boleh bergantung pada game loop yang berhenti saat Pause/HP terbuka.
+    if (this._notifBannerTimer !== null) window.clearTimeout(this._notifBannerTimer);
+    this._notifBannerTimer = window.setTimeout(() => {
+      this.hideNotificationBanner();
+    }, TOAST_VISIBLE_MS * 1.6);
+  }
+
+  private hideNotificationBanner() {
+    if (this._notifBannerTimer !== null) {
+      window.clearTimeout(this._notifBannerTimer);
+      this._notifBannerTimer = null;
+    }
+    this._notifBannerEl?.classList.add('hidden');
   }
 
   private tickNotifications(nowMs: number) {
     this.flushNotifications(nowMs);
-    const banner = this._notifBannerEl;
-    if (banner && !banner.classList.contains('hidden') && nowMs >= this._notifBannerUntil) {
-      banner.classList.add('hidden');
-    }
   }
 
   /** Tombol "riwayat" + panel notifikasi yang bisa dibuka kembali (UX-93). */
@@ -1779,8 +1787,7 @@ class JuraganKosGame {
     this._notifHistoryBtn = null;
     this._notifHistoryPanel?.remove();
     this._notifHistoryPanel = null;
-    this._notifBannerEl?.classList.add('hidden');
-    this._notifBannerUntil = 0;
+    this.hideNotificationBanner();
     this.elToastContainer.replaceChildren();
     this._dailyAlertDay = -1;
     this._dailyAlertKeys.clear();
@@ -6722,6 +6729,7 @@ class JuraganKosGame {
       window.clearTimeout(this.autosaveDotTimer);
       this.autosaveDotTimer = null;
     }
+    this.hideNotificationBanner();
     void this.capacitorLifecycle?.dispose();
     this.capacitorLifecycle = null;
     this.viewportResizeObserver?.disconnect();
