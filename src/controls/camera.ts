@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import type { GameState } from '../types';
+import type { CameraDistancePreset, GameState } from '../types';
 import type { MutablePoint } from './collision';
 import { isOwnerRoomWalkBounds, OWNER_ROOM_HALF_WIDTH, OWNER_ROOM_HALF_DEPTH, OWNER_ROOM_WALK_BOUNDS } from '../game/core/ownerRoom.ts';
 import { isPointInsideLaundryInterior } from '../world/laundryBounds.ts';
@@ -107,8 +107,10 @@ export function computeDesiredCamera(view: CameraView, insideLaundry: boolean, o
   const maxCameraX = view.customWalkBounds && isOwnerRoomWalkBounds(view.customWalkBounds)
     ? Math.max(36, view.customWalkBounds.maxX + 3.5)
     : 36;
+  // Trotoar barat pasar berada di luar batas X kamera kos.
+  const minCameraX = Math.min(-11.5, view.customWalkBounds?.minX ?? -11.5);
   pos.set(
-    Math.max(-11.5, Math.min(maxCameraX, view.playerPos.x + sinY * cosP * dist + cosY * 0.25)),
+    Math.max(minCameraX, Math.min(maxCameraX, view.playerPos.x + sinY * cosP * dist + cosY * 0.25)),
     Math.max(
       view.playerPos.y + 0.9,
       Math.min(view.playerPos.y + (inRoom ? 2.85 : 6.2), view.playerPos.y + 1.55 - sinP * dist)
@@ -121,4 +123,24 @@ export function computeDesiredCamera(view: CameraView, insideLaundry: boolean, o
     view.playerPos.z - cosY * 3.0
   );
   return out;
+}
+
+/** Reset hanya saat melintasi gapura jalan raya. Orbit dari sisi jalan
+ * menjaga garis pandang di samping atap, termasuk pada zoom lebar. */
+export function alignStreetEntryCamera(view: {
+  isoYaw: number;
+  isoPitch: number;
+  yaw: number;
+  pitch: number;
+  cancelAutoCamera(): void;
+  cameraPreset: CameraDistancePreset;
+  setCameraPreset(preset: CameraDistancePreset, instant: boolean): void;
+}, destination: 'market' | 'kos'): void {
+  const side = destination === 'market' ? -1 : 1;
+  view.cancelAutoCamera();
+  view.setCameraPreset(view.cameraPreset, true);
+  view.isoYaw = side * 0.22;
+  view.isoPitch = 0.92;
+  view.yaw = side * Math.PI / 2;
+  view.pitch = -0.16;
 }
