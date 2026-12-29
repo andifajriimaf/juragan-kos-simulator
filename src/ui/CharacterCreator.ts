@@ -374,23 +374,23 @@ export class CharacterCreatorUI {
     const isWanita = this.selectedRole === 'ibu_daster';
     const isPria = this.selectedRole === 'bapak';
     this.controlsHost.innerHTML = `
-      <p class="picker-sub">Pilih tampilan karakter untuk memulai perjalanan di <b>KosKita</b>.</p>
+      ${isEdit ? '' : '<p class="picker-sub">Siapa yang akan kamu mainkan di <b>Juragan Kampung</b>?</p>'}
       <div class="picker-grid">
-        <button type="button" class="picker-card ${isWanita ? 'active' : ''}" data-role="ibu_daster">
+        <button type="button" aria-pressed="${isWanita}" class="picker-card ${isWanita ? 'active' : ''}" data-role="ibu_daster">
           ${isWanita ? '<span class="picker-card-badge">Dipilih ✓</span>' : ''}
           <div class="picker-img-wrap" id="picker-wrap-ibu">
             ${cachedIbuSnapshot ? `<img id="picker-img-ibu" src="${cachedIbuSnapshot}" alt="${ROLE_DISPLAY_NAME.ibu_daster}" />` : loadingPlaceholder}
           </div>
           <div class="picker-card-title">${ROLE_DISPLAY_NAME.ibu_daster}</div>
-          <div class="picker-card-desc">Ramah, telaten, &amp; sigap merawat tiap sudut kos.</div>
+          <div class="picker-card-desc">Ramah dan telaten merawat kos.</div>
         </button>
-        <button type="button" class="picker-card ${isPria ? 'active' : ''}" data-role="bapak">
+        <button type="button" aria-pressed="${isPria}" class="picker-card ${isPria ? 'active' : ''}" data-role="bapak">
           ${isPria ? '<span class="picker-card-badge">Dipilih ✓</span>' : ''}
           <div class="picker-img-wrap" id="picker-wrap-bapak">
             ${cachedBapakSnapshot ? `<img id="picker-img-bapak" src="${cachedBapakSnapshot}" alt="${ROLE_DISPLAY_NAME.bapak}" />` : loadingPlaceholder}
           </div>
           <div class="picker-card-title">${ROLE_DISPLAY_NAME.bapak}</div>
-          <div class="picker-card-desc">Santai, cekatan, &amp; jago mengatur urusan kos.</div>
+          <div class="picker-card-desc">Santai dan cekatan mengurus kos.</div>
         </button>
       </div>
       <div class="picker-name-row">
@@ -399,7 +399,7 @@ export class CharacterCreatorUI {
       </div>
       ${
         isEdit
-          ? `<div class="picker-name-row" style="margin-top:8px;">
+          ? `<div class="picker-name-row">
         <label for="picker-kos-input">Nama Kosanmu</label>
         <input id="picker-kos-input" type="text" maxlength="18" value="${escHtml(this.customKosName)}" placeholder="Contoh: Kos Melati / Kos Berkah" />
       </div>`
