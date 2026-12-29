@@ -198,6 +198,7 @@ export interface HudCache {
   xpKey?: string;
   /** Nama Juragan terakhir di kartu profil. */
   profileName?: string;
+  portrait?: string;
 }
 
 const MAX_HUD_FLOAT_DELTAS = 6;
@@ -284,6 +285,11 @@ function updateHudStats(host: HudUpdateHost): void {
   const els = host.elements;
   const cache = host.cache;
   const profileName = (st.player?.name || 'Juragan').trim() || 'Juragan';
+  const portrait = st.player?.useIbuKosModel || st.player?.gender === 'female' ? 'ibu' : 'bapak';
+  if (portrait !== cache.portrait) {
+    cache.portrait = portrait;
+    if (els.profileName) els.profileName.dataset.portrait = portrait;
+  }
   if (profileName !== cache.profileName) {
     cache.profileName = profileName;
     if (els.profileName) els.profileName.textContent = profileName;
@@ -339,7 +345,7 @@ function updateHudStats(host: HudUpdateHost): void {
   }
   const lvl = getJuraganLevel(st);
   const levelStr = `Lv.${lvl.level}`;
-  const ratingStr = `★ ${st.rating.toFixed(1)} / 5.0`;
+  const ratingStr = `⭐ ${st.rating.toFixed(1)}/5`;
   const statsKey = `${levelStr}|${ratingStr}`;
   if (statsKey !== cache.rating) {
     const prevRating = cache.lastRating;

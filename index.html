@@ -173,12 +173,10 @@
   <header id="hud-topbar">
     <div class="hud-left">
       <div id="hud-reputation-card" class="stat-block hud-profile-card" role="button" tabindex="0" title="Klik untuk lihat Profil Juragan, Level, Syarat Naik Level, &amp; Energi">
-        <div class="hud-profile-row">
-          <span class="hud-profile-ico" aria-hidden="true">👤</span>
-          <div class="hud-profile-copy">
-            <div id="hud-profile-name" class="stat-label">Juragan</div>
-            <div id="hud-level-val" class="hud-level-val">Lv.1</div>
-          </div>
+        <span class="hud-profile-ico" aria-hidden="true"></span>
+        <div class="hud-profile-copy">
+          <div id="hud-profile-name" class="stat-label">Juragan</div>
+          <div id="hud-level-val" class="hud-level-val">Lv.1</div>
         </div>
         <div id="hud-xp-bar" class="hud-xp-row" role="progressbar" aria-label="Progres level" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0" aria-valuetext="Progres level">
           <div class="hud-xp-track"><div id="hud-xp-fill" class="hud-xp-fill" style="width:0%"></div></div>
@@ -201,28 +199,27 @@
             <button id="btn-time-speed" class="time-speed-btn" type="button" title="Percepat Waktu (1× / 2× / 3×)" aria-label="Percepat waktu">1×</button>
           </div>
           <div class="clock-sub">
-            <span id="hud-day-val">Hari 1</span> &bull; <span id="hud-phase-badge">Pagi</span>
-            <span id="hud-season-badge" class="hud-season-pill" data-season="spring">🌸 Semi · H1</span>
-            <span id="hud-weather-day" class="hud-weather-day">Senin</span>
+            <span id="hud-weather-day" class="hud-weather-day">Senin</span> ·
+            <span id="hud-day-val">Hari 1</span> · <span id="hud-phase-badge">Pagi</span>
           </div>
+          <span id="hud-season-badge" class="hud-season-pill" data-season="spring">🌸 Semi · H1</span>
         </div>
         <span id="hud-weather-time" class="hidden" aria-hidden="true">07.30</span>
       </div>
     </div>
 
     <div class="hud-right">
-      <button type="button" id="hud-rooms-pill" class="hud-rooms-pill" aria-label="Kamar terisi 0 dari 3 — ketuk untuk buka Kamar Kos" title="Kamar terisi — ketuk untuk buka Kamar Kos">
-        <span aria-hidden="true">🏠</span> <span id="hud-rooms-val">0/3</span><span class="hud-rooms-word"> kamar</span>
-      </button>
-      <div id="hud-rating-chip" class="stat-block hud-rating-chip hud-stat-stack" role="button" tabindex="0" title="Rating kos &amp; saldo juragan — ketuk untuk lihat Reputasi &amp; Level">
-        <div class="hud-stat-row">
-          <div class="stat-label">RATING KOS</div>
-          <div id="hud-rating-val" class="stat-rating">★ 3.0 / 5.0</div>
+      <div class="hud-finance">
+        <div id="hud-rating-chip" class="stat-block hud-rating-chip hud-stat-stack" role="button" tabindex="0" title="Rating kos &amp; saldo juragan — ketuk untuk lihat Reputasi &amp; Level">
+          <div class="money-block hud-stat-row hud-stat-money">
+            <span aria-hidden="true" class="hud-coin"></span>
+            <div id="hud-money-val">Rp 1.200.000</div>
+          </div>
+          <div id="hud-rating-val" class="stat-rating">⭐ 3.0/5</div>
         </div>
-        <div class="money-block hud-stat-row hud-stat-money">
-          <div class="stat-label">SALDO JURAGAN</div>
-          <div id="hud-money-val">Rp 1.200.000</div>
-        </div>
+        <button type="button" id="hud-rooms-pill" class="hud-rooms-pill" aria-label="Kamar terisi 0 dari 3 — ketuk untuk buka Kamar Kos" title="Kamar terisi — ketuk untuk buka Kamar Kos">
+          <span aria-hidden="true">🏠</span> <span id="hud-rooms-val">0/3</span>
+        </button>
       </div>
       <button id="btn-settings" class="icon-menu-btn" title="Jeda / Menu Pause (Esc)" aria-label="Menu Pause">⏸</button>
     </div>
