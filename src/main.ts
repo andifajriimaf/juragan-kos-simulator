@@ -39,6 +39,7 @@ import './style.css';
 import './ui/settings/accessibility.css';
 import { bindAccessibility } from './ui/settings/accessibility';
 import { setMaxProceduralTextureSize, setTextureMaxAnisotropy, setTextureQualityScale } from './world/stylized';
+import { createAndroidFxaa } from './world/androidFxaa';
 import { createPostProcess, type PostProcessRig } from './world/postProcess';
 import { configureGltfKtx2Support } from './world/gltfLoader';
 import { ProceduralEnvMap, syncSceneMetalnessFallback } from './world/proceduralEnvMap';
@@ -406,6 +407,7 @@ import {
   parseGraphicsPreset,
   resolvePixelRatioCap,
   resolvePostProcessEnabled,
+  resolveKosRenderMode,
   resolveTextureBudget,
   type GraphicsPresetId,
 } from './game/core/graphicsPreset';
@@ -1107,20 +1109,22 @@ class JuraganKosGame {
 
   /** Render satu frame lewat post-processing (desktop / HP modern sesuai preset) atau langsung. */
   private renderScene(): void {
+    const mode = resolveKosRenderMode(this.graphicsPreset, this.isMobileDevice, this.isAndroidDevice);
     if (
       this.activeZone === 'kos' &&
       !this.zoneTransitioning &&
-      resolvePostProcessEnabled(this.graphicsPreset, this.isMobileDevice, this.isAndroidDevice) &&
+      mode !== 'direct' &&
       !this.postProcessDisabled
     ) {
       if (!this.postProcess) {
         try {
-          this.postProcess = createPostProcess(this.renderer, this.scene(), this.camera, {
-            mobile: this.isMobileDevice,
-          });
+          this.postProcess = mode === 'fxaa'
+            ? createAndroidFxaa(this.renderer, this.scene(), this.camera)
+            : createPostProcess(this.renderer, this.scene(), this.camera, { mobile: this.isMobileDevice });
           const size = this.renderer.getSize(new THREE.Vector2());
           this.postProcess.resize(size.x, size.y, this.renderer.getPixelRatio());
         } catch {
+          this.postProcess?.dispose();
           this.postProcess = null;
           this.postProcessDisabled = true;
         }
@@ -3924,7 +3928,7 @@ class JuraganKosGame {
       this.aaResetPending = true;
     }
     // Post-processing hanya untuk perangkat yang sanggup; selain itu composer dibuang.
-    if (!resolvePostProcessEnabled(preset, this.isMobileDevice, this.isAndroidDevice) && this.postProcess) {
+    if (resolveKosRenderMode(preset, this.isMobileDevice, this.isAndroidDevice) === 'direct' && this.postProcess) {
       this.postProcess.dispose();
       this.postProcess = null;
       // Matikan jitter subpiksel temporal AA agar proyeksi kamera kembali normal.

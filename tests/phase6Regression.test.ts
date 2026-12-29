@@ -8,6 +8,7 @@ import {
   parseGraphicsPreset,
   resolvePixelRatioCap,
   resolvePostProcessEnabled,
+  resolveKosRenderMode,
   resolveTextureBudget,
 } from '../src/game/core/graphicsPreset.ts';
 import { AmbiencePlayer } from '../src/audio/ambience.ts';
@@ -100,4 +101,15 @@ test('Phase 6 ambience default lebih pelan (tidak menutup BGM/SFX)', () => {
   assert.equal(core.settings.master, 0.8);
   assert.equal(core.settings.sfx, 0.85);
   assert.equal(core.settings.bgm, 0.45);
+});
+
+test('Kos Android hanya menambah FXAA di Standar dan Tinggi tanpa mengaktifkan composer', () => {
+  for (const preset of GRAPHICS_PRESET_ORDER) {
+    assert.equal(resolvePostProcessEnabled(preset, true, true), false);
+    assert.equal(resolveKosRenderMode(preset, true, true), preset === 'hemat' ? 'direct' : 'fxaa');
+    assert.equal(resolveKosRenderMode(preset, true, false), preset === 'hemat' ? 'direct' : 'composer');
+    assert.equal(resolveKosRenderMode(preset, false, false), preset === 'tinggi' ? 'composer' : 'direct');
+  }
+  assert.equal(resolvePixelRatioCap('standar', true, true), 1.25);
+  assert.equal(resolvePixelRatioCap('tinggi', true, true), 1.5);
 });
