@@ -66,7 +66,7 @@ const BITE_WAIT_SPREAD_MS = 900;
 const BITE_AUTO_REEL_MS = 2100;
 
 const CARD_STYLE =
-  'pointer-events:auto;width:min(430px,96vw);background:linear-gradient(180deg,rgba(15,23,42,0.94),rgba(9,16,32,0.96));' +
+  'pointer-events:auto;width:min(430px,96vw);max-height:100%;overflow-y:auto;background:linear-gradient(180deg,rgba(15,23,42,0.94),rgba(9,16,32,0.96));' +
   'color:#f8fafc;border:1px solid rgba(125,211,252,0.3);border-radius:16px;padding:10px 12px 11px;' +
   'box-shadow:0 14px 34px rgba(0,0,0,0.5);backdrop-filter:blur(8px);font-family:inherit;';
 const PRIMARY_BTN_STYLE =
@@ -113,7 +113,7 @@ function buildOddsHtml(state: GameState, sweetSpotHit: boolean, baitId: FishingB
   }
   return `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
-      <span style="font-size:10px;font-weight:800;color:#7dd3fc;letter-spacing:0.2px;">📊 Peluang Tangkapan</span>
+      <span style="font-size:10px;font-weight:800;color:#7dd3fc;letter-spacing:0.2px;">📊 Total</span>
       <span style="font-size:9.5px;font-weight:700;color:#94a3b8;">🐟 Ikan ${Math.round(fishPct)}% · 🗑️ Sampah ${Math.round(trashPct)}%</span>
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:3px;margin-bottom:3px;">${fishChips.join('')}</div>
@@ -262,10 +262,10 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
           <div style="width:40px;height:40px;border-radius:12px;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;">💨</div>
           <div style="flex:1;min-width:0;">
             <div style="font-size:12.5px;font-weight:800;color:#fef3c7;line-height:1.25;">
-              Waduh! ${activeCatch.name} terlalu licin dan lepas di ujung joran!
+              ${activeCatch.name} lepas!
             </div>
             <div style="font-size:10.5px;color:#fde68a;margin-top:2px;">
-              Kuota tidak berkurang (${check.remainingCasts}/${FISHING_MAX_CASTS_PER_DAY}). Coba lempar lagi!
+              Kuota tetap.
             </div>
           </div>
         </div>
@@ -305,12 +305,12 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
               ${trophyBadge}${recordBadge}
             </div>
             <div style="font-size:11px;color:#cbd5e1;margin-top:3px;line-height:1.3;">
-              Berat <b>${activeWeightKg.toFixed(1)} kg</b> · ${activeCatch.flavor}
+              <b>${activeWeightKg.toFixed(1)} kg</b>
             </div>
           </div>
         </div>
         <button id="fi-store-bag" style="${PRIMARY_BTN_STYLE}background:linear-gradient(135deg,#0284c7,#0ea5e9);box-shadow:0 6px 16px rgba(2,132,199,0.3);">
-          🎒 Simpan ke Tas (${bag.used + 1}/${bag.capacity})
+          🎒 Simpan ke Tas
         </button>
       `;
       bindCommonButtons();
@@ -323,11 +323,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
           return;
         }
         sfx.playPlace();
-        const afterBag = getBagStatus(st);
-        host.toast(
-          `${activeCatch.emoji} ${activeCatch.name} (${activeWeightKg.toFixed(1)} kg) masuk Tas (${afterBag.used}/${afterBag.capacity})!`,
-          'ok'
-        );
+        host.toast(`${activeCatch.emoji} ${activeCatch.name} masuk tas!`, 'ok');
         activeCatch = null;
         phase = 'cast';
         host.setFishingAnimState('idle');
@@ -340,7 +336,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
     if (phase === 'cast') {
       const fullWarningHtml = bag.isFull
         ? `<div style="padding:7px 9px;border-radius:10px;background:rgba(127,29,29,0.5);border:1px solid rgba(252,165,165,0.45);font-size:10.5px;color:#fecaca;margin-bottom:7px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <span>Tas penuh (${bag.used}/${bag.capacity})! Setor dulu ke Kotak Kirim atau upgrade Tas.</span>
+            <span>Tas penuh! Setor ke Kotak Kirim.</span>
             ${
               bag.nextLevel
                 ? `<button id="fi-upgrade-shop" style="flex-shrink:0;padding:4px 8px;border-radius:8px;border:none;background:#f59e0b;color:#0f172a;font-size:10px;font-weight:800;cursor:pointer;">🛒 Upgrade</button>`
@@ -354,8 +350,8 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
       const goldenActive = isFishingGoldenHour(st.timeOfDay);
       const rainActive = host.getWeather() === 'rain';
       const bonusBadges: string[] = [];
-      if (goldenActive) bonusBadges.push('✨ Golden Hour: peluang langka +35%');
-      if (rainActive) bonusBadges.push('🌧️ Hujan: ikan lebih besar');
+      if (goldenActive) bonusBadges.push('✨ Ikan langka +35%');
+      if (rainActive) bonusBadges.push('🌧️ Ikan lebih besar');
       const bonusBarHtml =
         bonusBadges.length > 0
           ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;">${bonusBadges
@@ -395,13 +391,15 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
         ${bonusBarHtml}
         ${baitPillsHtml}
         ${fullWarningHtml}
-        <div style="border-radius:11px;background:rgba(2,6,23,0.55);border:1px solid rgba(56,189,248,0.24);padding:6px 8px 7px;margin-bottom:7px;">
+        <details style="margin-bottom:6px;font-size:12px;color:#bae6fd;">
+          <summary style="cursor:pointer;padding:5px 0;">Peluang tangkapan</summary>
+          <div style="margin-bottom:4px;">Zona emas meningkatkan peluang ikan langka dan mengurangi sampah.</div>
           <div id="fi-odds">${normalOddsHtml}</div>
-        </div>
+        </details>
         <div style="margin-bottom:7px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:10px;color:#94a3b8;margin-bottom:3px;">
-            <span id="fi-zone-hint" style="font-weight:600;">Zona Emas: peluang langka naik, sampah −50%</span>
-            <span style="white-space:nowrap;">Biaya −${FISHING_ENERGY_COST} ⚡</span>
+            <span id="fi-zone-hint" style="font-weight:600;">Bidik zona emas</span>
+            <span style="white-space:nowrap;">−${FISHING_ENERGY_COST} ⚡</span>
           </div>
           <div style="position:relative;height:15px;border-radius:999px;background:#1e293b;border:1px solid #334155;overflow:hidden;">
             <div style="position:absolute;left:${(POWER_SWEET_MIN * 100).toFixed(0)}%;width:${((POWER_SWEET_MAX - POWER_SWEET_MIN) * 100).toFixed(0)}%;top:0;bottom:0;background:linear-gradient(180deg,rgba(250,204,21,0.6),rgba(245,158,11,0.5));border-left:1px solid #fde047;border-right:1px solid #fde047;"></div>
@@ -409,7 +407,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
           </div>
         </div>
         <button id="fi-cast-btn" ${check.ok ? '' : 'disabled'} style="${PRIMARY_BTN_STYLE}min-height:40px;background:${check.ok ? 'linear-gradient(135deg,#0284c7,#10b981)' : '#334155'};color:${check.ok ? '#fff' : '#94a3b8'};cursor:${check.ok ? 'pointer' : 'not-allowed'};box-shadow:${check.ok ? '0 6px 16px rgba(2,132,199,0.32)' : 'none'};">
-          ${!check.ok && !hasOwnedFishingRod(st) ? '🔒 Belum Punya Joran (Beli di Pasar RT 04)' : !check.ok && (st.timeOfDay < 6 || st.timeOfDay >= 18) ? '🌙 Mancing Tutup (Buka 06.00–18.00)' : '🎣 Lempar Pancing'}
+          ${!check.ok && !hasOwnedFishingRod(st) ? '🔒 Perlu Joran' : !check.ok && (st.timeOfDay < 6 || st.timeOfDay >= 18) ? '🌙 Tutup' : '🎣 Lempar Pancing'}
         </button>
       `;
       bindCommonButtons();
@@ -429,17 +427,22 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
 
       const markerEl = card.querySelector<HTMLDivElement>('#fi-power-marker');
       const oddsEl = card.querySelector<HTMLDivElement>('#fi-odds');
+      const detailsEl = card.querySelector('details');
       const hintEl = card.querySelector<HTMLSpanElement>('#fi-zone-hint');
       const castBtn = card.querySelector<HTMLButtonElement>('#fi-cast-btn');
       if (check.ok && markerEl) {
         const marker = markerEl;
         let zoneActive = powerPos >= POWER_SWEET_MIN && powerPos <= POWER_SWEET_MAX;
+        const syncOdds = () => {
+          if (detailsEl?.open && oddsEl) oddsEl.innerHTML = zoneActive ? sweetOddsHtml : normalOddsHtml;
+        };
+        detailsEl?.addEventListener('toggle', syncOdds);
         const applyZoneUi = (inZone: boolean) => {
-          if (oddsEl) oddsEl.innerHTML = inZone ? sweetOddsHtml : normalOddsHtml;
+          syncOdds();
           if (hintEl) {
             hintEl.textContent = inZone
-              ? '✨ Zona Emas aktif: langka naik, sampah −50%'
-              : 'Zona Emas: peluang langka naik, sampah −50%';
+              ? '✨ Lempar sekarang!'
+              : 'Bidik zona emas';
             hintEl.style.color = inZone ? '#fde047' : '#94a3b8';
             hintEl.style.fontWeight = inZone ? '800' : '600';
           }
@@ -516,7 +519,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
         ${headerHtml}
         <div style="display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 8px;border-radius:11px;background:rgba(8,47,73,0.45);border:1px solid rgba(56,189,248,0.25);font-size:12px;color:#bae6fd;font-weight:700;">
           <span style="font-size:16px;">${phase === 'casting' ? '🌊' : '🎣'}</span>
-          <span>${phase === 'casting' ? 'Melempar pancing ke danau…' : 'Pelampung di air… tunggu sambaran ikan!'}</span>
+          <span>${phase === 'casting' ? 'Melempar…' : 'Menunggu sambaran…'}</span>
         </div>
       `;
       bindCommonButtons();
@@ -550,23 +553,19 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
       const tapGain = computeReelTapGain(activeCatch.reelAgility);
       const escapeChance = computeFishingEscapeChance(activeCatch, getFishingRodTier(host.state), activeBaitUsed);
       const escapePct = Math.round(escapeChance * 100);
-      const riskText = activeCatch.isTrash ? '🧹 Rongsokan tidak bisa lepas' : `⚠️ Risiko lepas ${escapePct}%`;
+      const riskText = activeCatch.isTrash ? '🧹 Rongsokan' : `⚠️ Risiko lepas ${escapePct}%`;
 
       card.innerHTML = `
         ${headerHtml}
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:10.5px;color:#cbd5e1;margin-bottom:4px;">
-          <span>Tarik terus <b>🎣 TARIK!</b> sampai bar penuh</span>
+          <span>${riskText}</span>
           <span id="fi-prog-label" style="font-weight:800;color:#4ade80;">${REEL_START_PROGRESS}%</span>
         </div>
         <div style="height:14px;border-radius:999px;background:#0f172a;border:1px solid #475569;overflow:hidden;margin-bottom:5px;">
           <div id="fi-prog-fill" style="height:100%;width:${REEL_START_PROGRESS}%;background:linear-gradient(90deg,#22c55e,#38bdf8);transition:width 60ms linear;"></div>
         </div>
-        <div style="display:flex;justify-content:space-between;gap:6px;font-size:10px;color:#94a3b8;margin-bottom:8px;">
-          <span>Jaga tali tetap kencang!</span>
-          <span>${riskText}</span>
-        </div>
         <button id="fi-reel-btn" style="${PRIMARY_BTN_STYLE}min-height:44px;background:linear-gradient(135deg,#0284c7,#2563eb);font-weight:900;font-size:14.5px;touch-action:manipulation;user-select:none;-webkit-user-select:none;">
-          🎣 TAP TARIK!
+          🎣 Ketuk terus untuk menarik
         </button>
       `;
       bindCommonButtons();
@@ -592,7 +591,6 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
           sfx.playFishEscape();
           phase = 'escaped';
           host.setFishingAnimState('idle');
-          host.toast('💨 Waduh! Ikan terlalu licin dan berhasil lepas di ujung joran!', 'warn');
           host.syncAndSave();
           render();
           return;
@@ -642,7 +640,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
       };
       handleTapReel = onTap;
 
-      reelBtn?.addEventListener('pointerdown', (e) => {
+      reelBtn?.addEventListener('click', (e) => {
         e.preventDefault();
         onTap();
       });
