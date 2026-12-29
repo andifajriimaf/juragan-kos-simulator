@@ -723,7 +723,7 @@ export class KosWorld {
     coll: { ref: AABB; minX: number; maxX: number; minZ: number; maxZ: number }[];
   }>();
   /** Interior Rumah Juragan (kamar pribadi pemilik kos) — tersembunyi sampai pemain masuk. */
-  private readonly ownerRoomAssets = new OwnerRoomAssets();
+  private readonly ownerRoomAssets = new OwnerRoomAssets(undefined, () => { this.shadowDirty = true; });
   private ownerRoomScene = new OwnerRoomScene();
   private readonly ownerRoomEffects = new THREE.Group();
   private ownerRoomActive = false;

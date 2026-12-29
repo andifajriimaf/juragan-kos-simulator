@@ -38,6 +38,14 @@ try {
   let previousWidth = 0;
   let baseMeshes = 0;
   const scene = new Scene();
+  const { buildOwnerHomeEntrance } = await vite.ssrLoadModule('/src/world/ownerRoomDoor.ts');
+  const entries = [];
+  const gate = buildOwnerHomeEntrance(scene, entries);
+  assert.equal(entries[0], gate);
+  assert.equal(gate.children.length, 2);
+  assert.equal(gate.getObjectByName('ownerHomePlaque').userData.interactable.id, 'owner_room_entry_door');
+  scene.remove(gate);
+  disposeObject3D(gate);
   const facade = new Group();
   facade.name = OWNER_HOME_FACADE_NAME;
   scene.add(facade);
@@ -75,6 +83,9 @@ try {
     syncOwnerHouseFacade(scene, tier);
     assert.equal(facade.children.length, tier === 1 ? 0 : 1);
     const current = facade.children[0];
+    let facadeMeshes = 0;
+    current?.traverseVisible(obj => { if (obj.isMesh) facadeMeshes++; });
+    if (tier > 1) assert.ok(facadeMeshes > 0 && facadeMeshes <= 6, 'batched facade');
     syncOwnerHouseFacade(scene, tier);
     assert.equal(facade.children[0], current, 'unchanged facade reused');
     console.log('Lv' + tier + ': ' + meshes + ' meshes, ' + room.colliders.length + ' colliders, width ' + size.x.toFixed(2) + 'm');

@@ -17,12 +17,23 @@ export function buildOwnerWardrobe(m: OwnerRoomMaterials, tier: OwnerHouseTier):
       if (boutique) addCushion(g, 0.405, 1.55, 0.018, -0.325, 1.01, z, m.brass).rotation.y = -Math.PI / 2;
       addCushion(g, 0.37, 1.51, 0.025, -0.329, 1.01, z, m.mirror).rotation.y = -Math.PI / 2;
     } else if (tier > 1) {
+      // Kisi rotan di tengah panel tanpa menambah material per bilah.
+      for (let i = -3; i <= 3; i++) {
+        addBox(g, 0.012, 0.044, 0.32, -0.324, 1.43 + i * 0.065, z, m.woodLight);
+      }
       for (const offset of [-0.195, 0.195]) {
         addBox(g, 0.025, 1.54, 0.035, -0.327, 1.01, z + offset, wood);
       }
       for (const y of [0.25, 1.77]) addBox(g, 0.025, 0.035, 0.35, -0.327, y, z, wood);
     }
     addBox(g, 0.04, boutique ? 0.29 : 0.065, 0.04, -0.337, 1.01, side * 0.056, m.brass, false);
+  }
+  if (tier > 1) {
+    // Sisi luar terlihat dari pintu masuk dan dari kamera dekor.
+    for (const z of [-0.59, 0.59]) {
+      for (const y of [0.19, 1.85]) addBox(g, 0.54, 0.044, 0.02, 0, y, z, m.woodLight);
+      for (const x of [-0.22, 0.22]) addBox(g, 0.035, 1.64, 0.02, x, 1.02, z, wood);
+    }
   }
   return g;
 }
