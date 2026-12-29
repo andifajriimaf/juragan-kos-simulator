@@ -151,8 +151,8 @@ test('style.css: layout tengah atas, alert kanan tengah, target tengah bawah, in
 test('rating & saldo satu kartu; strip misi dan notifikasi mulai di bawah tinggi topbar sebenarnya', () => {
   const html = readFileSync(resolve('index.html'), 'utf8');
   const right = html.match(/<div class="hud-right">[\s\S]*<\/header>/)?.[0] ?? '';
-  // Saldo jadi baris bawah di dalam kartu rating (rating di atas, saldo di bawah).
-  assert.match(right, /id="hud-rating-chip"[\s\S]*id="hud-rating-val"[\s\S]*id="hud-money-val"/);
+  // Saldo di atas rating, pintasan kamar tetap tombol terpisah.
+  assert.match(right, /id="hud-rating-chip"[\s\S]*id="hud-money-val"[\s\S]*id="hud-rating-val"[\s\S]*<button[^>]*id="hud-rooms-pill"/);
   assert.match(right, /id="hud-rating-chip"[^>]*class="[^"]*hud-stat-stack/);
   assert.match(right, /class="money-block hud-stat-row hud-stat-money"/);
   // Saldo tidak lagi berdiri sebagai kartu terpisah di kolom kanan.
@@ -172,7 +172,7 @@ test('updateHUD: profil & level dipisah dari rating; badge zona hanya tampil di 
   updateHUD(host);
   assert.equal(profileName.textContent, 'Pria');
   assert.equal(levelVal.textContent, 'Lv.1');
-  assert.equal(rating.textContent, '★ 2.0 / 5.0');
+  assert.equal(rating.textContent, '⭐ 2.0/5');
   assert.equal(zoneBadge.classes.has('hidden'), true, 'badge zona disembunyikan di KosKita');
 
   // Nama Juragan berubah → hanya nama yang ditulis ulang.
@@ -192,4 +192,15 @@ test('updateHUD: profil & level dipisah dari rating; badge zona hanya tampil di 
   setZone('kos');
   updateHUD(host);
   assert.equal(zoneBadge.classes.has('hidden'), true);
+});
+
+test('potret HUD mengikuti karakter meski nama tidak berubah', () => {
+  const { host, st, profileName } = makeHost();
+  st.player.gender = 'male';
+  st.player.useIbuKosModel = false;
+  updateHUD(host);
+  assert.equal(profileName.dataset.portrait, 'bapak');
+  st.player.gender = 'female';
+  updateHUD(host);
+  assert.equal(profileName.dataset.portrait, 'ibu');
 });

@@ -12430,7 +12430,7 @@ body.hud-size-besar { --ui-hud-scale: 1.12; }
 
 /* UX-27: mode HUD Ringkas & Sembunyi */
 body.hud-mode-ringkas #hud-left-stack,
-body.hud-mode-ringkas .hud-weather-chip,
+body.hud-mode-ringkas #hud-season-badge,
 body.hud-mode-ringkas #hud-obj-arrow,
 body.hud-mode-ringkas #hud-autosave-dot,
 body.hud-mode-ringkas .room-door-label {
@@ -12613,7 +12613,7 @@ body.hud-size-besar #touch-sprint-btn { font-size: calc(13px * var(--ui-text-sca
 .hud-rating-chip {
   text-align: right;
 }
-/* Rating & saldo jadi satu kartu: rating di atas, saldo di bawah. */
+/* Rating & saldo jadi satu kartu: saldo di atas, rating di bawah. */
 .hud-stat-stack {
   display: flex;
   flex-direction: column;
