@@ -355,3 +355,96 @@ body:not(.on-title-screen) #env-badge.env-dev { pointer-events: auto; }
   }
   html body.controls-left-handed #touch-sprint-btn { right: var(--dock-right) !important; }
 }
+
+/* Tur HUD saja. Kartu penghuni pertama memakai beberapa kelas yang sama. */
+body #hud-tour-backdrop {
+  background: #25191099;
+  padding-inline: max(14px, env(safe-area-inset-left)) max(14px, env(safe-area-inset-right));
+}
+#hud-tour-backdrop .hud-tour-card {
+  width: min(448px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 14px 18px;
+  border: 2px solid #d59a59;
+  background: linear-gradient(#fffdf3, #fff1d4);
+  box-shadow: inset 0 0 0 3px #fffaf0, var(--kos-edge);
+}
+#hud-tour-backdrop .hud-tour-step {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #376044;
+  letter-spacing: .7px;
+}
+#hud-tour-backdrop .hud-tour-step::before {
+  content: "";
+  width: 15px;
+  height: 10px;
+  border-radius: 95% 5%;
+  background: linear-gradient(145deg, #79a95c 48%, #41764a 49%);
+}
+.hud-tour-progress {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.hud-tour-progress span {
+  width: 12px;
+  height: 6px;
+  border-radius: 6px;
+  background: #e7d6b8;
+}
+.hud-tour-progress .filled { background: #477b4e; }
+#hud-tour-backdrop .hud-tour-title {
+  font-size: 19px;
+  margin: 7px 0 4px;
+}
+#hud-tour-backdrop .hud-tour-desc {
+  font-size: 14px;
+  line-height: 1.4;
+  margin-bottom: 12px;
+}
+#hud-tour-backdrop button {
+  min-height: 42px;
+  padding: 6px 16px;
+  font-size: 14px;
+}
+#hud-tour-backdrop #hud-tour-skip {
+  background: #fff8e8;
+  color: #704030;
+}
+#hud-tour-backdrop #hud-tour-next {
+  background: linear-gradient(#49835b, #2b6240);
+  border-color: #27573b;
+  box-shadow: inset 0 1px #a3cca2, 0 3px #20442e;
+  text-shadow: 0 1px #20442e;
+}
+#hud-topbar.hud-tour-highlight-host > div:not(.hud-tour-highlight):not(:has(.hud-tour-highlight)) {
+  opacity: .4;
+}
+body.hud-tour-active #hud-topbar :is(.stat-label, #hud-level-val, #hud-xp-val, #hud-rating-val, #hud-money-val) {
+  color: #603823;
+  text-shadow: none;
+}
+#hud-topbar .hud-tour-highlight {
+  background-color: revert !important;
+  background-image: var(--kos-paper) !important;
+  box-shadow: 0 0 0 3px #fff4c3, 0 0 0 6px #efa840 !important;
+}
+#hud-topbar #hud-clock-card.hud-tour-highlight { background-image: var(--kos-wood) !important; }
+@media (max-height: 390px), (max-width: 680px) {
+  #hud-tour-backdrop .hud-tour-card { padding: 10px 14px; }
+  #hud-tour-backdrop .hud-tour-title { font-size: 17px; margin: 4px 0; }
+  #hud-tour-backdrop .hud-tour-desc { font-size: 13px; margin-bottom: 8px; }
+  #hud-tour-backdrop button { min-height: 38px; }
+  body:has(#btn-phone.hud-tour-highlight) #hud-tour-backdrop {
+    padding-right: max(100px, env(safe-area-inset-right));
+  }
+}
+@media (max-height: 350px) {
+  body #hud-tour-backdrop:not(.hud-tour-card-top) {
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  #hud-tour-backdrop .hud-tour-card { padding-block: 7px; }
+}

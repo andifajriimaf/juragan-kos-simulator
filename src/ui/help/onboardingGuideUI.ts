@@ -2,6 +2,7 @@
 // modal penjelasan siklus sewa & utang, serta panduan fitur baru terbuka.
 // Logikanya ada di `src/game/core/onboardingGuide.ts`; modul ini hanya merender & mengikat klik.
 
+import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
 import { sfx } from '../../audio/index.ts';
 import { escapeHtml } from '../html.ts';
 import {
@@ -42,34 +43,22 @@ export function renderFirstTenantGuideCard(
 /** Modal penjelasan siklus sewa tiap 10 hari (tampil sekali saat penghuni pertama masuk). */
 export function showRentCycleGuideModal(host: OnboardingGuideHost): void {
   const facts = rentCycleFacts();
+  const { fleeAfterLateDays, depositMonths } = ECONOMY_CONFIG.rentAndArrears;
   host.openModal(
-    '📅 Cara Kerja Sewa Kos',
+    'Yuk, Kelola Sewa!',
     `
-      <div class="dialog-bubble" style="margin-bottom:8px;">
-        <strong>🗓️ Sewa ditagih tiap ${facts.cycleDays} hari</strong>
-        <p style="margin:4px 0 0;font-size:12.5px;line-height:1.45;">
-          Semua penghuni membayar di siklus yang sama: jatuh tempo hari ke-${facts.firstDueDay},
-          ${facts.nextDueDay}, dan seterusnya. Nominal sewa tampil di kartu tiap kamar.
-        </p>
-      </div>
-      <div class="dialog-bubble" style="margin-bottom:8px;">
-        <strong>📱 Tagih lewat WA &amp; Tagihan Kos</strong>
-        <p style="margin:4px 0 0;font-size:12.5px;line-height:1.45;">
-          Saat tagihan jatuh tempo atau menunggak, buka <b>HP → WhatsApp</b> atau
-          <b>HP → Tagihan</b> lalu kirim pengingat sekali ketuk. Penghuni yang ditagih
-          baik-baik akan langsung transfer.
-        </p>
-      </div>
-      <div class="dialog-bubble" style="margin-bottom:10px;">
-        <strong>🏦 Uang masuk ke m-Banking</strong>
-        <p style="margin:4px 0 0;font-size:12.5px;line-height:1.45;">
-          Pembayaran sewa masuk ke saldo <b>m-Banking</b> di HP Juragan. Tunggakan
-          lebih dari 15 hari membuat penghuni keluar—deposit 1 bulan jadi pengaman.
-        </p>
-      </div>
-      <button id="btn-rent-guide-close" class="btn-primary" style="width:100%;">
-        Mengerti, siap kelola sewa!
-      </button>
+      <ul class="rent-guide">
+        <li><span aria-hidden="true">🗓️</span>
+          <p>Sewa jatuh tempo <b>tiap ${facts.cycleDays} hari</b>, mulai hari ke-${facts.firstDueDay}.</p>
+        </li>
+        <li><span aria-hidden="true">📱</span>
+          <p>Tagih lewat <b>WhatsApp</b> atau <b>Tagihan</b> di HP. Cek uang masuk di <b>m-Banking</b>.</p>
+        </li>
+        <li><span aria-hidden="true">🔑</span>
+          <p>Penghuni keluar kalau menunggak <b>${fleeAfterLateDays} hari</b>. Deposit ${depositMonths} bulan jadi jaminan.</p>
+        </li>
+      </ul>
+      <button type="button" id="btn-rent-guide-close" class="btn-primary">Sip, paham!</button>
     `
   );
   document.getElementById('btn-rent-guide-close')?.addEventListener('click', () => {

@@ -85,6 +85,10 @@ class ActorLod extends THREE.LOD {
     this.detail = detail;
   }
 
+  warm() {
+    return this.detail.pending ??= load(this.detail, this.near, this.path);
+  }
+
   override update(camera: THREE.Camera): void {
     const a = this.matrixWorld.elements;
     const b = camera.matrixWorld.elements;
@@ -94,7 +98,7 @@ class ActorLod extends THREE.LOD {
     this.distant = x * x + y * y + z * z >= limit * limit;
     if (!this.distant || this.detail.disposed) return this.restore();
     if (this.applied) return;
-    this.detail.pending ??= load(this.detail, this.near, this.path);
+    void this.warm();
     if (!this.detail.far) return;
     for (let i = 0; i < this.meshes.length; i++) this.meshes[i].geometry = this.detail.far[i];
     this.applied = true;
@@ -118,4 +122,9 @@ export function attachActorLod(root: THREE.Group, model: THREE.Group, url?: stri
   const lod = new ActorLod(meshes, './models/lod/' + match[1] + '-' + match[2] + '.bin', match[1] === 'pets' ? 8 : 11);
   root.add(lod);
   return lod;
+}
+
+/** Market loading overlaps the optional indices with the next NPC download. */
+export function warmActorLod(root: THREE.Object3D) {
+  for (const child of root.children) if (child instanceof ActorLod) return child.warm();
 }

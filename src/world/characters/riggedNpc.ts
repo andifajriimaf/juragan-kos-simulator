@@ -1,3 +1,4 @@
+import { advanceSeatPhase, hipDrop, kneeWeight, lapWeight, seatLean } from './seatMotion.ts';
 import { attachActorLod } from './actorLod.ts';
 import { boundedPoseDelta } from '../../game/core/simulationTiming';
 import { GardenPose } from './gardenPose.ts';
@@ -260,6 +261,7 @@ export function createRiggedGlbNpc(
   const { bThighL, bThighR, bShinL, bShinR, bArmL, bArmR, bForeL, bForeR, bHandL, bHandR, bFootL, bFootR, bSpine, bHead, footLBone, footRBone, isMixamoRig } = bones;
   const { aimBoneToward, _vA, _vB } = createAimBoneToward(root);
   let seatContactY: number | undefined;
+  let lapSlope = -0.52;
   if (sitHandsOnThighs && bThighL) {
     root.updateMatrixWorld(true);
     bThighL.getWorldPosition(_vA);
@@ -269,7 +271,21 @@ export function createRiggedGlbNpc(
       // Estimate clothed thigh depth once from the scaled skeleton, without skinning vertices.
       bShinL.getWorldPosition(_vB);
       root.worldToLocal(_vB);
-      seatContactY = _vA.y - sitDropY - 0.37 * _vA.distanceTo(_vB);
+      const thighLength = _vA.distanceTo(_vB);
+      seatContactY = _vA.y - sitDropY - 0.37 * thighLength;
+      // Match wrist height to the lap even on rigs with longer arms.
+      if (bArmL && bForeL && bHandL) {
+        const wristY = _vA.y + 0.37 * thighLength;
+        bArmL.getWorldPosition(_vA);
+        root.worldToLocal(_vA);
+        bForeL.getWorldPosition(_vB);
+        root.worldToLocal(_vB);
+        const elbowY = _vA.y - 0.94 * _vA.distanceTo(_vB);
+        bHandL.getWorldPosition(_vA);
+        root.worldToLocal(_vA);
+        const reach = _vA.distanceTo(_vB);
+        if (reach > 0.001) lapSlope = THREE.MathUtils.clamp((wristY - elbowY) / reach, -0.65, -0.12);
+      }
     }
   }
   const { baseClonedY, mixer, actIdle, actWalk, actRun, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX } = setupRigAnimations(cloned, bundle, bones, root, initialClonedY, skeletons);
@@ -287,7 +303,7 @@ export function createRiggedGlbNpc(
   let fishingTension = 0;
   let fishingClock = 0;
   let fishingBlend = 0;
-  let sitBlend = 0;
+  let seatPhase = 0;
   let sleepSitBlend = 0;
   let sleepLieBlend = 0;
   let carryBlend = 0;
@@ -350,8 +366,8 @@ export function createRiggedGlbNpc(
     setWalking(w: boolean) {
       if (walking === w) return;
       // Movement wins over stand-up blending; never glide away from a bench while seated.
-      if (w && !sitting && sitBlend > 0) {
-        sitBlend = 0;
+      if (w && !sitting && seatPhase > 0) {
+        seatPhase = 0;
         wasSitting = false;
         cloned.position.y = baseClonedY;
       }
@@ -406,7 +422,7 @@ export function createRiggedGlbNpc(
       } else if (was && walking) {
         // Snap immediately back to standing pose when getting up so the character
         // never floats/glides off the bench in a sitting pose before standing.
-        sitBlend = 0;
+        seatPhase = 0;
         wasSitting = false;
         cloned.position.y = baseClonedY;
         if (!walking && !actIdle) {
@@ -555,8 +571,10 @@ export function createRiggedGlbNpc(
         cloned.scale.setScalar(sc);
       }
 
-      // Smooth blends for sitting (~0.38s), carrying, umbrella, sprinting, & holding phone so limbs never pop abruptly!
-      sitBlend += ((sitting ? 1 : 0) - sitBlend) * Math.min(1, safeDt * 6.5);
+      // Smooth blends for sitting, carrying, umbrella, sprinting, & holding phone so limbs never pop abruptly!
+      const chair = !sleepEngaged && !riding && rideBlend <= 0.01;
+      if (chair) seatPhase = advanceSeatPhase(seatPhase, sitting, safeDt);
+      else seatPhase += ((sitting ? 1 : 0) - seatPhase) * Math.min(1, safeDt * 6.5);
       carryBlend += ((!sitting && carrying ? 1 : 0) - carryBlend) * Math.min(1, safeDt * 10);
       umbrellaBlend += ((hasUmbrella ? 1 : 0) - umbrellaBlend) * Math.min(1, safeDt * 10);
       const wantsPhonePose = holdingPhone && !walking && !sitting && !carrying && gestureTimer <= 0;
@@ -564,33 +582,37 @@ export function createRiggedGlbNpc(
       rideBlend += ((riding && sitting ? 1 : 0) - rideBlend) * Math.min(1, safeDt * 8);
       const wantsFishingPose = fishingWanted && fishingPose !== null && !sitting && !walking && !sleepEngaged;
       fishingBlend += ((wantsFishingPose ? 1 : 0) - fishingBlend) * Math.min(1, safeDt * 10);
-      const poseSitWeight = Math.max(sitBlend, sleepSitBlend);
+      const poseSitWeight = chair ? kneeWeight(seatPhase) : Math.max(seatPhase, sleepSitBlend);
+      const lean = chair && seatPhase > 0 ? seatLean(seatPhase, idleClock) : 0;
 
       if (poseSitWeight > 0.01) {
         wasSitting = true;
-        // Bench/chair seat tops sit at y ≈ 0.46–0.48m; drop hips by 0.23m (not 0.34m)
-        // and keep thighs nearly level so pelvis & thighs rest cleanly ON TOP of the slats
-        // instead of clipping through the seat wood.
-        cloned.position.y = baseClonedY - sitDropY * poseSitWeight;
-        aimBoneToward(bThighL, bShinL, 0.04, -0.04, 0.99, poseSitWeight);
-        aimBoneToward(bThighR, bShinR, -0.04, -0.04, 0.99, poseSitWeight);
-        aimBoneToward(bShinL, bFootL, 0.0, -0.99, 0.12, poseSitWeight);
-        aimBoneToward(bShinR, bFootR, 0.0, -0.99, 0.12, poseSitWeight);
+        const drop = chair ? hipDrop(poseSitWeight) : poseSitWeight;
+        cloned.position.y = baseClonedY - sitDropY * drop;
+        // Counter the thigh rotation early so the feet don't kick out.
+        const shinWeight = chair ? Math.min(1, poseSitWeight * 5) : poseSitWeight;
+        const armWeight = chair ? lapWeight(seatPhase) : poseSitWeight;
+        const spread = chair ? 0.09 : 0.04;
+        const inward = chair ? 0.28 : 0.12;
+        aimBoneToward(bThighL, bShinL, spread, -0.04, 0.99, poseSitWeight);
+        aimBoneToward(bThighR, bShinR, -spread, -0.04, 0.99, poseSitWeight);
+        aimBoneToward(bShinL, bFootL, 0.0, -0.99, chair ? 0.12 * poseSitWeight : 0.12, shinWeight);
+        aimBoneToward(bShinR, bFootR, 0.0, -0.99, chair ? 0.12 * poseSitWeight : 0.12, shinWeight);
         if (sitHandsOnThighs) {
-          aimBoneToward(bArmL, bForeL, 0.06, -0.94, 0.34, poseSitWeight);
-          aimBoneToward(bForeL, bHandL, -0.12, -0.52, 0.85, poseSitWeight);
+          aimBoneToward(bArmL, bForeL, 0.06, -0.94, 0.34, armWeight);
+          aimBoneToward(bForeL, bHandL, -inward, chair ? lapSlope : -0.52, 0.85, armWeight);
           if (umbrellaBlend <= 0.01) {
-            aimBoneToward(bArmR, bForeR, -0.06, -0.94, 0.34, poseSitWeight);
-            aimBoneToward(bForeR, bHandR, 0.12, -0.52, 0.85, poseSitWeight);
+            aimBoneToward(bArmR, bForeR, -0.06, -0.94, 0.34, armWeight);
+            aimBoneToward(bForeR, bHandR, inward, chair ? lapSlope : -0.52, 0.85, armWeight);
           } else {
             poseUmbrellaArm();
           }
         } else {
-          aimBoneToward(bArmL, bForeL, 0.12, -0.82, 0.55, poseSitWeight);
-          aimBoneToward(bForeL, bHandL, -0.22, -0.35, 0.91, poseSitWeight);
+          aimBoneToward(bArmL, bForeL, 0.12, -0.82, 0.55, armWeight);
+          aimBoneToward(bForeL, bHandL, -0.22, -0.35, 0.91, armWeight);
           if (umbrellaBlend <= 0.01) {
-            aimBoneToward(bArmR, bForeR, -0.12, -0.82, 0.55, poseSitWeight);
-            aimBoneToward(bForeR, bHandR, 0.22, -0.35, 0.91, poseSitWeight);
+            aimBoneToward(bArmR, bForeR, -0.12, -0.82, 0.55, armWeight);
+            aimBoneToward(bForeR, bHandR, 0.22, -0.35, 0.91, armWeight);
           } else {
             poseUmbrellaArm();
           }
@@ -903,26 +925,34 @@ export function createRiggedGlbNpc(
         // lain selonjor di sisi badan. Arah memakai ruang lokal karakter (root sudah
         // diputar -90° oleh cutscene), jadi +z lokal = menghadap langit.
         const w = sleepLieBlend;
-        aimBoneToward(bThighL, bShinL, 0.08, -0.99, 0.02, w);
-        aimBoneToward(bThighR, bShinR, -0.08, -0.99, 0.02, w);
-        aimBoneToward(bShinL, bFootL, 0.04, -0.99, 0.04, w);
-        aimBoneToward(bShinR, bFootR, -0.04, -0.99, 0.04, w);
+        // Kompensasi putaran badan agar lutut terangkat dulu, lalu tumit
+        // turun ke kasur. Arah absolut mencegah akumulasi rotasi antarframe.
+        const lift = Math.sin(Math.PI * w);
+        const tilt = Math.PI / 2 * w;
+        const thigh = tilt - 0.48 * lift + 0.04 * (1 - w);
+        const shin = tilt + 1.45 * (1 - w) ** 2 + 0.15 * lift;
+        const spread = 0.04 + 0.04 * w;
+        aimBoneToward(bThighL, bShinL, spread, -Math.sin(thigh), Math.cos(thigh));
+        aimBoneToward(bThighR, bShinR, -spread, -Math.sin(thigh), Math.cos(thigh));
+        aimBoneToward(bShinL, bFootL, 0.04 * w, -Math.sin(shin), Math.cos(shin));
+        aimBoneToward(bShinR, bFootR, -0.04 * w, -Math.sin(shin), Math.cos(shin));
         aimBoneToward(bArmL, bForeL, 0.3, -0.92, 0.16, w);
-        aimBoneToward(bForeL, bHandL, -0.62, -0.5, 0.6, w);
+        aimBoneToward(bForeL, bHandL, -0.86, -0.44, 0.24, w);
         aimBoneToward(bArmR, bForeR, -0.26, -0.95, 0.14, w);
         aimBoneToward(bForeR, bHandR, 0.1, -0.96, 0.24, w);
       }
       if (bSpine) {
         const targetSpine = poseSitWeight <= 0.01 && !sleepEngaged ? desiredSpineBend : 0;
         spineBendCur += (targetSpine - spineBendCur) * Math.min(1, safeDt * 12);
-        if (Math.abs(spineBendCur) > 0.005) {
-          bSpine.rotation.x += spineBendCur;
-          prevAppliedSpineBend = spineBendCur;
+        const bend = spineBendCur + lean;
+        if (Math.abs(bend) > 0.005) {
+          bSpine.rotation.x += bend;
+          prevAppliedSpineBend = bend;
         }
       }
       // Natural clamped head look-at (±35°) & gentle pitch (phone/bulb/drop)
       if (bHead) {
-        let desiredYaw = 0;
+        let desiredYaw = 0.16 * sleepLieBlend ** 3;
         if (lookTarget && !sleepEngaged) {
           root.getWorldPosition(_vA);
           const dx = lookTarget.x - _vA.x;
@@ -939,7 +969,7 @@ export function createRiggedGlbNpc(
         headYawCur += (desiredYaw - headYawCur) * Math.min(1, safeDt * 7);
         headPitchCur += (desiredHeadPitch - headPitchCur) * Math.min(1, safeDt * 10);
         prevAppliedHeadYaw = Math.abs(headYawCur) > 0.005 ? headYawCur : 0;
-        prevAppliedHeadPitch = Math.abs(headPitchCur) > 0.005 ? headPitchCur : 0;
+        prevAppliedHeadPitch = (Math.abs(headPitchCur) > 0.005 ? headPitchCur : 0) - lean * 0.55;
         if (prevAppliedHeadYaw !== 0 || prevAppliedHeadPitch !== 0) {
           const r = bHead.rotation;
           r.set(r.x + prevAppliedHeadPitch, r.y + prevAppliedHeadYaw, r.z, r.order);

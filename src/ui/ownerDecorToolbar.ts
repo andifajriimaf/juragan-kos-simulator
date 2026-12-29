@@ -1,3 +1,5 @@
+import { createDecorCatalog } from './ownerDecorCatalog';
+
 // DOM-only controls for the decor editor. The canvas remains the main interaction surface.
 export function createDecorToolbar() {
   const ui = document.createElement('div');
@@ -45,16 +47,8 @@ export function createDecorToolbar() {
   cameraLabel.textContent = 'Kamera';
   camera.append(leftView, cameraLabel, rightView);
 
-  const inventoryBar = group('decor-inventory decor-panel');
-  inventoryBar.id = 'decor-inventory';
-  const select = document.createElement('select');
-  select.setAttribute('aria-label', 'Pilih perabot');
-  const storage = document.createElement('select');
-  storage.setAttribute('aria-label', 'Barang dalam gudang');
-  const install = button('Pasang');
-  const warehouse = group('decor-warehouse');
-  warehouse.append(storage, install);
-  inventoryBar.append(select, warehouse);
+  const furnitureCatalog = createDecorCatalog(closePanels);
+  const inventoryBar = furnitureCatalog.panel;
 
   const contextual = group('decor-selection');
   contextual.hidden = true;
@@ -70,7 +64,7 @@ export function createDecorToolbar() {
     more.setAttribute('aria-expanded', 'false');
     catalog.setAttribute('aria-expanded', 'false');
     catalog.textContent = 'Perabot ▴';
-    ui.classList.remove('decor-panel-open');
+    ui.classList.remove('decor-panel-open', 'decor-catalog-open');
   }
   function toggle(panel: HTMLElement, trigger: HTMLButtonElement) {
     const opening = panel.hidden;
@@ -78,7 +72,10 @@ export function createDecorToolbar() {
     if (!opening) return;
     panel.hidden = false;
     trigger.setAttribute('aria-expanded', 'true');
-    if (trigger === catalog) catalog.textContent = 'Perabot ▾';
+    if (trigger === catalog) {
+      catalog.textContent = 'Perabot ▾';
+      ui.classList.add('decor-catalog-open');
+    }
     ui.classList.add('decor-panel-open');
   }
   more.setAttribute('aria-controls', options.id);
@@ -87,6 +84,6 @@ export function createDecorToolbar() {
   catalog.onclick = () => toggle(inventoryBar, catalog);
   closePanels();
   ui.append(top, options, inventoryBar, status, contextual, dock, camera);
-  return { ui, status, select, storage, install, store, undo, redo, reset, cancel, save,
+  return { ui, status, furnitureCatalog, store, undo, redo, reset, cancel, save,
     leftView, rightView, rotate, move, place, contextual, name, closePanels };
 }

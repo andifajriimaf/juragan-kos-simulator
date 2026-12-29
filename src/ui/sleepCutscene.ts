@@ -1,6 +1,6 @@
 // Animasi tidur Juragan di kasur Rumah Juragan (dipisah dari main.ts):
 // Juragan berjalan ke tepi kasur, berputar, duduk, lalu rebah telentang dengan
-// selimut menutupi kaki & balon "Zzz", beberapa detik kemudian layar menggelap
+// balon "Zzz", beberapa detik kemudian layar menggelap
 // untuk ganti hari. Pose dihitung di `game/core/sleepCutscene.ts` (zero-allocation).
 
 import type * as THREE from 'three';
@@ -30,8 +30,8 @@ export interface SleepCutsceneHost {
 
 /** Nama mesh bayangan kontak di kaki karakter (lihat `characters/contactShadow`). */
 const CONTACT_SHADOW_NAME = '__contactShadow';
-/** Ambang `lieBlend` saat selimut & efek kasur mulai ditampilkan. */
-const BED_FX_SHOW_BLEND = 0.5;
+/** Ambang `lieBlend` saat efek kasur mulai ditampilkan. */
+const BED_FX_SHOW_BLEND = 0.95;
 
 export class SleepCutscene {
   private readonly host: SleepCutsceneHost;
@@ -124,7 +124,7 @@ export class SleepCutscene {
       pose.sitBlend <= 0.001 && pose.lieBlend <= 0.001 && pose.lieAngle === 0
     );
     this.fx.setVisible(pose.lieBlend > BED_FX_SHOW_BLEND);
-    this.fx.update(dt, pose.lieBlend, pose.breath);
+    this.fx.update(dt, pose.lieBlend);
     if (pose.done && !this.doneNotified) {
       this.doneNotified = true;
       const done = this.onDone;
