@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { computeManualMoveVelocity, type PlayerMovementHost } from '../src/controls/playerMovement.ts';
 import { resolvePlayerCollisions } from '../src/controls/collision.ts';
 import { clampToUpperFloor, targetGroundY } from '../src/controls/floorGuards.ts';
 import { isInsideLaundryArea } from '../src/controls/camera.ts';
@@ -61,4 +62,30 @@ test('laundry interior uses front kiosk before laundry_mewah and adjacent lot af
   assert.equal(isInsideLaundryArea(insideLux, state({ lahan_baru: true, laundry_mewah: true }, { sideBusiness: 'laundry' } as Partial<GameState>)), true);
   assert.equal(isInsideLaundryArea(insideBasic, state({ lahan_baru: true, laundry_mewah: true }, { sideBusiness: 'laundry' } as Partial<GameState>)), false);
   assert.equal(isInsideLaundryArea(insideLux, state({ lahan_baru: true })), false);
+});
+
+test('Lari changes joystick speed without creating movement or cancelling on release', () => {
+  const host = {
+    keys: new Set<string>(), cameraMode: 'third_person', yaw: 0,
+    autoYawTarget: null, autoPitchTarget: null, moveSpeed: 4,
+    joyX: 0, joyY: 1, canSprint: true, sprintLocked: false, isSprinting: false,
+    isSitting: false, walkTarget: null, standUp() {}, isInsideLaundry: () => false,
+  } as unknown as PlayerMovementHost;
+  const out = { vx: 0, vz: 0, movingSpeed: 0 };
+  const move = () => computeManualMoveVelocity(host, 0.25, state(), out);
+  assert.equal(move().vz, 1);
+  assert.equal(host.isSprinting, false);
+  host.joyY = 0;
+  host.sprintLocked = true;
+  assert.deepEqual(move(), { vx: 0, vz: 0, movingSpeed: 0 });
+  host.joyY = 1;
+  assert.equal(move().vz, 1.38);
+  assert.equal(host.isSprinting, true);
+  host.joyY = 0;
+  assert.deepEqual(move(), { vx: 0, vz: 0, movingSpeed: 0 });
+  assert.equal(host.isSprinting, false);
+  host.joyX = -1;
+  assert.equal(move().vx, -1.38);
+  host.sprintLocked = false;
+  assert.equal(move().vx, -1);
 });

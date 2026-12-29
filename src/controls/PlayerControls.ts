@@ -237,7 +237,6 @@ export class PlayerControls {
     if (!this.canSprint && !this.sprintLocked) return false;
     this.sprintLocked = !this.sprintLocked;
     if (this.sprintLocked) {
-      this.standUpForward();
       this.walkTarget = null;
     } else {
       this.isSprinting = false;
@@ -290,8 +289,7 @@ export class PlayerControls {
       this.keys.size > 0 ||
       Math.abs(this.joyX) > 0.05 ||
       Math.abs(this.joyY) > 0.05 ||
-      this.walkTarget !== null ||
-      this.sprintLocked
+      this.walkTarget !== null
     );
   }
 

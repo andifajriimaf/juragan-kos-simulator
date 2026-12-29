@@ -10,7 +10,7 @@ export const HUD_TOUR_STEPS: HudTourStep[] = [
   {
     selector: '#touch-sprint-btn',
     title: 'Yuk, keliling kos!',
-    desc: 'Geser sisi kiri untuk jalan, sisi kanan untuk memutar kamera. Cubit layar untuk mengatur jarak. Ketuk 🏃 Lari untuk berlari, ketuk lagi untuk berjalan.',
+    desc: 'Geser sisi kiri untuk jalan, sisi kanan untuk putar kamera, cubit 2 jari untuk zoom. Ketuk 🏃 Lari lalu geser joystick untuk berlari. Lepas joystick untuk berhenti.',
     cardPlacement: 'top',
   },
   {

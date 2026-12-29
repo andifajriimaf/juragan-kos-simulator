@@ -18,7 +18,7 @@ export function renderHelpModalHtml(active: HelpTab): string {
           <div class="guide-card">
             <div class="guide-ico">🕹️</div>
             <div class="guide-title">Bergerak, Jalan &amp; Lari</div>
-            <div class="guide-desc">Gunakan <b>WASD</b> (PC), <b>Joystick sisi kiri</b> (HP), atau <b>tap tanah</b> untuk jalan santai. Ketuk tombol <b>🏃 Lari</b> (HP) atau tahan <b>Shift</b> (PC) untuk lari.</div>
+            <div class="guide-desc">Gunakan <b>WASD</b> (PC), <b>Joystick sisi kiri</b> (HP), atau <b>tap tanah</b> untuk jalan santai. Ketuk <b>🏃 Lari</b> lalu geser joystick untuk berlari. Lepas joystick untuk berhenti. Ketuk lagi untuk kembali berjalan. Di PC, tahan <b>Shift</b> sambil bergerak.</div>
           </div>
           <div class="guide-card">
             <div class="guide-ico">🔍</div>

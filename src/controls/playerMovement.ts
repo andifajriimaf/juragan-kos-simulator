@@ -7,11 +7,11 @@ import { NEAR_CURB_Z, FAR_CURB_Z } from '../game/core/streetLayout.ts';
 import type * as THREE from 'three';
 import type { AABB } from '../world/KosWorld';
 import type { GameState } from '../types';
-import { clampPlayerPosition } from '../world/walkArea';
-import { resolvePlayerCollisions } from './collision';
-import { blockStairClipping, clampToUpperFloor } from './floorGuards';
+import { clampPlayerPosition } from '../world/walkArea.ts';
+import { resolvePlayerCollisions } from './collision.ts';
+import { blockStairClipping, clampToUpperFloor } from './floorGuards.ts';
 import type { CameraMode, LaundryCamView } from './camera';
-import { updateCameraAutoAlign, type CameraAutoAlignHost } from './cameraAutoAlign';
+import { updateCameraAutoAlign, type CameraAutoAlignHost } from './cameraAutoAlign.ts';
 
 const clampScratch = { x: 0, z: 0 };
 
@@ -105,20 +105,11 @@ export function computeManualMoveVelocity(
   forward -= host.joyY;
   strafe += host.joyX;
 
-  // PUBG-style Auto-Sprint lock: hands-free forward run when idle, or sprint in any 360° direction you steer!
-  if (host.sprintLocked) {
-    const pullBackIn3p =
-      host.cameraMode !== 'isometric' &&
-      (forward < -0.25 || host.keys.has('KeyS') || host.keys.has('ArrowDown'));
-    if (!host.canSprint || pullBackIn3p) {
-      host.sprintLocked = false;
-    } else if (Math.hypot(forward, strafe) < 0.08) {
-      forward = 1;
-    }
-  }
-
+  // Mode lari hanya mengubah kecepatan joystick, tanpa memberi arah gerak.
+  if (!host.canSprint) host.sprintLocked = false;
+  const joystickActive = Math.hypot(host.joyX, host.joyY) > 0.05;
   const shiftHeld = host.keys.has('ShiftLeft') || host.keys.has('ShiftRight');
-  const wantsSprint = host.canSprint && !host.isSitting && (shiftHeld || host.sprintLocked);
+  const wantsSprint = host.canSprint && !host.isSitting && (shiftHeld || (host.sprintLocked && joystickActive));
 
   const inputLen = Math.hypot(forward, strafe);
   if (inputLen > 0.05) {
