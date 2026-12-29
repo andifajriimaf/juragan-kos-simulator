@@ -231,6 +231,7 @@ import { AABB, FLOOR2_Y, isFemaleTenantName, KosWorld, pickDynamicTenantGlb, pic
 import { CONSTRUCTION_DURATION_SEC, type ConstructionKind } from './world/constructionAnimation';
 import { pickAvailableSideSeat } from './world/tenantRoam';
 import { makeSpeakerIconDataUrl, resolveNonHumanSpeakerIcon, resolveStreetNpcPortraitProfile } from './world/streetWalkers';
+import { alignStreetEntryCamera } from './controls/camera';
 import { PlayerControls } from './controls/PlayerControls';
 import { CharacterCreatorUI, DEFAULT_APPEARANCE } from './ui/CharacterCreator';
 import { runUnlockAllForTesting, runCustomTestScenario, type TestModeUnlockHost } from './game/testModeUnlock';
@@ -7998,6 +7999,7 @@ class JuraganKosGame {
     this.controls.walkTarget = null;
     this.world.scene.add(this.world.playerRoot);
     if (prevZone === 'market') {
+      alignStreetEntryCamera(this.controls, 'kos');
       this.controls.playerPos.set(33.5, 0, 6.25);
       this.controls.charFacingYaw = -Math.PI / 2;
     } else {
@@ -8299,6 +8301,8 @@ class JuraganKosGame {
           this.controls.playerPos.set(-10.4, 0, -3.2);
           this.controls.charFacingYaw = 0;
           this.marketEnteredFromWestGate = true;
+        } else {
+          alignStreetEntryCamera(this.controls, 'market');
         }
         this.toast('🏪 Pasar Kampung RT 04 — 7 ruko belanja tanpa ongkir (cek jam buka tiap ruko ya)!', 'ok');
         this.rememberIntroVisit('pasar');
@@ -8309,6 +8313,7 @@ class JuraganKosGame {
         this.controls.customWalkBounds = null;
         this.controls.customGroundY = null;
         if (prevZone === 'market') {
+          alignStreetEntryCamera(this.controls, 'kos');
           this.controls.playerPos.set(33.5, 0, 6.25);
           this.controls.charFacingYaw = -Math.PI / 2;
           this.toast('🏠 Kembali ke KosKita (Ujung Jalan Kanan)', 'ok');
