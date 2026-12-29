@@ -1,0 +1,117 @@
+import * as THREE from 'three';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+
+type Geometry = THREE.BufferGeometry;
+type Detail = { far?: Geometry[]; pending?: Promise<void>; disposed: boolean };
+
+// SkeletonUtils clones share the template's vertex buffers and distant indices.
+const cache = new WeakMap<Geometry, Detail>();
+
+function decode(data: ArrayBuffer, originals: Geometry[]): Geometry[] {
+  const header = new DataView(data);
+  let offset = 0;
+  const indices = originals.map(geo => {
+    const vertices = header.getUint32(offset, true);
+    const count = header.getUint32(offset + 4, true);
+    const reduced = header.getUint32(offset + 8, true);
+    const bytes = header.getUint32(offset + 12, true);
+    offset += 16;
+    if (vertices !== geo.attributes.position.count || vertices > 65536 || count !== geo.index?.count ||
+        !reduced || reduced > count || reduced % 3) throw new Error('Incompatible actor LOD');
+    const compact = new Uint16Array(reduced);
+    MeshoptDecoder.decodeIndexBuffer(new Uint8Array(compact.buffer), reduced, 2, new Uint8Array(data, offset, bytes));
+    if (compact.some(i => i >= vertices)) throw new Error('Invalid actor index');
+    offset += bytes;
+    return compact;
+  });
+  if (offset !== data.byteLength) throw new Error('Unexpected actor LOD data');
+  return originals.map((source, i) => {
+    const geo = new THREE.BufferGeometry();
+    for (const [name, attr] of Object.entries(source.attributes)) geo.setAttribute(name, attr);
+    geo.setIndex(new THREE.BufferAttribute(indices[i], 1));
+    geo.boundingBox = source.boundingBox;
+    geo.boundingSphere = source.boundingSphere;
+    return geo;
+  });
+}
+
+async function load(detail: Detail, near: Geometry[], path: string): Promise<void> {
+  try {
+    const response = await fetch(path, { priority: 'low' });
+    if (!response.ok || detail.disposed) return;
+    const [data] = await Promise.all([response.arrayBuffer(), MeshoptDecoder.ready]);
+    if (!detail.disposed) detail.far = decode(data, near);
+  } catch {
+    // Optional sidecar missing, stale or offline. Keep rendering the original rig.
+  }
+}
+
+// Three calls LOD.update before projecting subsequent siblings. Switching only
+// the index geometry keeps animation bindings, picking and shadow poses intact.
+class ActorLod extends THREE.LOD {
+  private distant = false;
+  private applied = false;
+  private readonly meshes: THREE.SkinnedMesh[];
+  private readonly near: Geometry[];
+  private readonly detail: Detail;
+  private readonly path: string;
+  private readonly threshold: number;
+
+  constructor(meshes: THREE.SkinnedMesh[], path: string, threshold: number) {
+    super();
+    this.meshes = meshes;
+    this.near = meshes.map(mesh => mesh.geometry);
+    this.path = path;
+    this.threshold = threshold;
+    const key = this.near[0];
+    let detail = cache.get(key);
+    if (!detail) {
+      const entry: Detail = { disposed: false };
+      cache.set(key, entry);
+      const release = () => {
+        key.removeEventListener('dispose', release);
+        cache.delete(key);
+        entry.disposed = true;
+        entry.far?.forEach(geo => geo.dispose());
+        entry.far = undefined;
+      };
+      key.addEventListener('dispose', release);
+      detail = entry;
+    }
+    this.detail = detail;
+  }
+
+  override update(camera: THREE.Camera): void {
+    const a = this.matrixWorld.elements;
+    const b = camera.matrixWorld.elements;
+    const x = a[12] - b[12], y = a[13] - b[13], z = a[14] - b[14];
+    const zoom = camera instanceof THREE.PerspectiveCamera || camera instanceof THREE.OrthographicCamera ? camera.zoom : 1;
+    const limit = this.threshold * zoom * (this.distant ? 0.82 : 1);
+    this.distant = x * x + y * y + z * z >= limit * limit;
+    if (!this.distant || this.detail.disposed) return this.restore();
+    if (this.applied) return;
+    this.detail.pending ??= load(this.detail, this.near, this.path);
+    if (!this.detail.far) return;
+    for (let i = 0; i < this.meshes.length; i++) this.meshes[i].geometry = this.detail.far[i];
+    this.applied = true;
+  }
+
+  restore(): void {
+    if (!this.applied) return;
+    for (let i = 0; i < this.meshes.length; i++) this.meshes[i].geometry = this.near[i];
+    this.applied = false;
+  }
+}
+
+export function attachActorLod(root: THREE.Group, model: THREE.Group, url?: string) {
+  const match = url?.match(/(?:^|\/)models\/(characters|smooth|npcs|warga|pets|market-v4)\/([\w-]+)\.glb(?:[?#].*)?$/);
+  if (!match) return;
+  const meshes: THREE.SkinnedMesh[] = [];
+  model.traverse(node => {
+    if (node instanceof THREE.SkinnedMesh) meshes.push(node);
+  });
+  if (!meshes.length) return;
+  const lod = new ActorLod(meshes, './models/lod/' + match[1] + '-' + match[2] + '.bin', match[1] === 'pets' ? 8 : 11);
+  root.add(lod);
+  return lod;
+}
