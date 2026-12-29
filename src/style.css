@@ -13408,6 +13408,7 @@ body.village-cinematic-active #hud-obj-arrow { display: none !important; }
 }
 #rpg-dialogue-text { color: #553921; }
 #rpg-dialogue-meta { background: #392f29; }
+.rpg-dialogue-box:has(.prospective-budget) :is(#rpg-dialogue-text, #rpg-dialogue-meta) { flex-shrink: 0; margin-bottom: 5px; }
 #rpg-dialogue-choices {
   gap: 7px;
   padding: 2px 3px 5px;
