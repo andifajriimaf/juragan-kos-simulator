@@ -794,6 +794,7 @@ async function run() {
       st.runStats = { activeSeconds: 180, bestRating: 4.25, transactions: 12, trackingSinceDay: 1 };
       st.monthlyCare = { month: 1, qualifyingDays: 3, lastDay: 3, badges: 0 };
       st.money = 1234000;
+      st.ownerFurniture = { nextId: 9, items: Array.from({ length: 8 }, (_, i) => ({ id: 'owned-' + (i + 1), sku: 'plant' })) };
       st.kosName = 'Kos Harmoni E2E';
       st.timeOfDay = 9.5;
       st.rooms[0].tenant = {
@@ -1101,10 +1102,17 @@ async function run() {
     if (!decorDefault) throw new Error('Dekor: kontrol lanjutan harus disembunyikan saat masuk.');
     await cdp.click('.decor-catalog-toggle', 'Buka katalog');
     await cdp.waitFor("!document.querySelector('.decor-inventory').hidden", 'Katalog terbuka');
-    await cdp.eval(`(() => {
-      const select = document.querySelector('.decor-inventory select');
-      select.value = 'chair'; select.dispatchEvent(new Event('change'));
+    const cardsReady = await cdp.eval(`(() => {
+      const panel = document.querySelector('.decor-inventory');
+      const cards = [...panel.querySelectorAll('.decor-furniture-card')];
+      return !panel.querySelector('select') && cards.length >= 6 &&
+        cards.every(card => {
+          const thumbnail = card.querySelector('.decor-card-thumbnail');
+          return thumbnail && getComputedStyle(thumbnail).backgroundImage !== 'none';
+        });
     })()`);
+    if (!cardsReady) throw new Error('Dekor: katalog harus memakai kartu dengan thumbnail, tanpa dropdown.');
+    await cdp.click('.decor-furniture-card[data-piece="chair"]', 'Pilih kartu kursi');
     await cdp.waitFor("document.querySelector('.decor-inventory').hidden && !document.querySelector('.decor-selection').hidden", 'Aksi kursi muncul');
     await cdp.click('[aria-label="Putar 90°"]', 'Putar kursi');
     await cdp.waitFor("!document.querySelector('[aria-label=Urungkan]').disabled", 'Undo aktif');
@@ -1115,12 +1123,33 @@ async function run() {
     await cdp.waitFor("!document.querySelector('.decor-options').hidden", 'Opsi terbuka');
     await cdp.click('.decor-catalog-toggle', 'Buka gudang dari opsi');
     await cdp.waitFor("document.querySelector('.decor-options').hidden && !document.querySelector('.decor-inventory').hidden", 'Panel tidak bertumpuk');
+    await cdp.click('.decor-catalog-tabs button:nth-child(2)', 'Tab Gudang');
+    const swipe = await cdp.eval(`(() => {
+      const strip = document.querySelector('.decor-card-strip');
+      const r = strip.getBoundingClientRect();
+      return { x: Math.round(r.left + r.width * .75), y: Math.round(r.top + r.height * .45),
+        count: strip.querySelectorAll('.decor-furniture-card').length, overflow: strip.scrollWidth > strip.clientWidth };
+    })()`);
+    if (swipe.count !== 8 || !swipe.overflow) throw new Error('Dekor: kartu gudang tidak bisa digeser.');
+    if (viewportArg === 'landscape') {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: swipe.x, y: swipe.y }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: swipe.x - 120, y: swipe.y }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await cdp.waitFor("document.querySelector('.decor-card-strip').scrollLeft > 20 && !document.querySelector('.decor-inventory').hidden", 'Swipe katalog tanpa memasang barang');
+    }
+    await cdp.click('.decor-furniture-card[data-piece="owned-1"]', 'Pasang tanaman dari kartu');
+    await cdp.waitFor("document.querySelector('.decor-inventory').hidden && !document.querySelector('.decor-selection').hidden", 'Barang dari gudang terpasang');
+    await cdp.click('[aria-label="Ke gudang"]', 'Kembalikan tanaman');
+    await cdp.click('.decor-catalog-toggle', 'Buka lagi gudang');
+    await cdp.waitFor("document.querySelectorAll('.decor-furniture-card').length === 8", 'Gudang kembali delapan barang');
+    await cdp.click('.decor-catalog-header > button', 'Tutup kartu');
+    await cdp.waitFor("document.querySelector('.decor-inventory').hidden", 'Katalog tertutup');
     await cdp.click('[aria-label="Batal"]', 'Keluar dekor');
     await cdp.waitFor("!document.querySelector('.decor-ui') && !document.body.classList.contains('decor-open')", 'HUD pulih');
     await cdp.click('#btn-owner-decor', 'Buka ulang dekor');
     await cdp.click('.decor-save', 'Simpan dekor');
     await cdp.waitFor("!document.querySelector('.decor-ui')", 'Simpan dekor selesai');
-    console.log('      ✓ Dekor rumah: toolbar ringkas, katalog, putar, undo/redo, opsi, batal dan simpan.');
+    console.log('      ✓ Dekor rumah: kartu bergambar, swipe, pasang/simpan gudang, putar, undo/redo, batal dan simpan.');
 
     await checkPhone(cdp, { includeDesktop: viewportArg === 'desktop' });
 

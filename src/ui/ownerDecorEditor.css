@@ -50,11 +50,39 @@ body.auto-landscape-rotated > .decor-ui { position: absolute; }
   flex-direction: column; align-items: stretch;
 }
 .decor-inventory {
-  bottom: calc(var(--decor-bottom-inset) + 60px); left: 50%; transform: translateX(-50%);
-  max-width: calc(100% - 24px); flex-wrap: wrap; justify-content: center;
+  box-sizing: border-box;
+  bottom: var(--decor-bottom-inset); left: 50%; transform: translateX(-50%);
+  width: min(710px, calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  flex-direction: column; align-items: stretch; gap: 5px; padding: 6px;
 }
-.decor-inventory select { max-width: min(260px, 40vw); }
-.decor-warehouse { display: flex; gap: 4px; min-width: 0; }
+.decor-catalog-open .decor-dock, .decor-catalog-open .decor-camera { visibility: hidden; }
+.decor-catalog-header, .decor-catalog-tabs {
+  display: flex; align-items: center; gap: 4px;
+}
+.decor-catalog-header { justify-content: space-between; }
+.decor-catalog-header button { padding: 4px 12px; font-size: 12px; }
+.decor-catalog-tabs button[aria-pressed=true] { border-color: #8aa477; background: #e0ebd3; color: #34552e; }
+.decor-card-strip {
+  display: flex; gap: 6px; width: 100%; overflow-x: auto; overflow-y: hidden;
+  padding: 2px 2px 5px; box-sizing: border-box; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: #b5c99f transparent;
+}
+.decor-ui .decor-furniture-card {
+  flex: 0 0 96px; width: 96px; min-width: 0; min-height: 94px; padding: 3px 4px;
+  display: flex; flex-direction: column; justify-content: flex-start; align-items: center;
+  gap: 1px; border-radius: 10px; background: #fffdf5;
+}
+.decor-ui .decor-furniture-card[aria-pressed=true] { border-color: #72965e; background: #e4efd7; box-shadow: inset 0 0 0 1px #72965e; }
+.decor-card-thumbnail {
+  display: block; width: 58px; height: 58px; flex: 0 0 58px; pointer-events: none;
+  background-repeat: no-repeat;
+}
+.decor-card-label {
+  display: block; font-size: 11px; line-height: 1.15; text-align: center;
+  overflow-wrap: anywhere; pointer-events: none;
+}
+.decor-card-install { color: #426739; font-size: 10px; font-weight: 750; pointer-events: none; }
+.decor-catalog-empty { margin: 0; width: 100%; min-height: 94px; display: grid; place-items: center; font-size: 12px; }
 .decor-selection {
   position: absolute; transform: translate(-50%, -100%); gap: 3px;
   max-width: min(280px, 70%); flex-wrap: wrap; justify-content: center;
@@ -78,4 +106,9 @@ body.auto-landscape-rotated > .decor-ui { position: absolute; }
   .decor-top-actions { gap: 0; }
   .decor-camera span { display: none; }
   .decor-dock { left: max(8px, env(safe-area-inset-left)); transform: none; }
+}
+
+@media (max-height: 360px) {
+  .decor-ui .decor-furniture-card { flex-basis: 88px; width: 88px; min-height: 80px; }
+  .decor-card-thumbnail { width: 48px; height: 48px; flex-basis: 48px; }
 }
