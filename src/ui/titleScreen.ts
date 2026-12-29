@@ -177,21 +177,21 @@ export function openNewGameDifficultyModal(host: TitleScreenHost): void {
   let chosenDiff: DifficultyId = loadDifficultyPreference(localStorage);
   const cardsHtml = DIFFICULTY_ORDER.map((id) => {
     const p = DIFFICULTY_PRESETS[id];
-    return `<button type="button" data-newgame-diff="${id}" class="btn-secondary newgame-diff-btn${id === chosenDiff ? ' active' : ''}">
-      <span class="newgame-diff-title">${p.label} — Modal ${formatRupiah(p.startingMoney)} · ★${p.startingRating.toFixed(1)}</span>
+    return `<button type="button" data-newgame-diff="${id}" aria-pressed="${id === chosenDiff}" class="btn-secondary newgame-diff-btn${id === chosenDiff ? ' active' : ''}">
+      <span class="newgame-diff-title">${p.label}</span>
+      <span class="newgame-diff-stats">Modal ${formatRupiah(p.startingMoney)} · ★ ${p.startingRating.toFixed(1)}</span>
       <span class="newgame-diff-desc">${p.desc}</span>
     </button>`;
   }).join('');
 
   host.openModal(
-    'Mulai Permainan Baru',
-    `<div class="setting-card">
-      <div class="setting-card-head">Pilih Tingkat Kesulitan (berlaku untuk run baru ini)</div>
+    'Pilih Tingkat Kesulitan',
+    `<div class="newgame-picker">
       <div id="newgame-diff-list" class="newgame-diff-list">${cardsHtml}</div>
-      <p class="setting-hint">Autosave aktif akan diganti saat karakter selesai dipilih (Slot 1–3 manual tetap aman).</p>
+      <p class="setting-hint">Setelah pilih karakter, autosave lama diganti. Slot 1–3 tetap aman.</p>
       <div class="newgame-diff-actions">
         <button id="btn-newgame-cancel" class="btn-secondary" type="button">Batal</button>
-        <button id="btn-newgame-confirm" class="btn-primary" type="button">Lanjut Pilih Karakter →</button>
+        <button id="btn-newgame-confirm" class="btn-primary" type="button">Pilih Karakter →</button>
       </div>
     </div>`
   );
@@ -204,7 +204,9 @@ export function openNewGameDifficultyModal(host: TitleScreenHost): void {
       sfx.playClick();
       chosenDiff = picked;
       for (const b of diffBtns) {
-        b.classList.toggle('active', b.dataset.newgameDiff === chosenDiff);
+        const active = b.dataset.newgameDiff === chosenDiff;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-pressed', String(active));
       }
     });
   }
