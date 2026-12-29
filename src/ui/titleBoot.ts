@@ -1,4 +1,4 @@
-import { CharacterCreatorUI, DEFAULT_APPEARANCE } from './CharacterCreator';
+import type { CharacterCreatorUI } from './CharacterCreator';
 import { ZoneFadeOverlay } from './zoneFade';
 import type { PlayerAppearance } from '../types';
 import { sfx } from '../audio/index.ts';
@@ -129,11 +129,13 @@ export async function prepareTitle(): Promise<void> {
     sfx.playClick();
     if (mobile) lockTitleLandscape();
     if (loaded.state) return void launch(undefined, null);
-    title.classList.add('hidden');
-    creator ??= new CharacterCreatorUI();
-    creator.open(DEFAULT_APPEARANCE, false,
-      (appearance, kosName) => void launch(undefined, { appearance, kosName }),
-      'Kos Berkah', () => title.classList.remove('hidden'));
+    void import('./CharacterCreator').then(({ CharacterCreatorUI: Creator, DEFAULT_APPEARANCE }) => {
+      title.classList.add('hidden');
+      creator ??= new Creator();
+      creator.open(DEFAULT_APPEARANCE, false,
+        (appearance, kosName) => void launch(undefined, { appearance, kosName }),
+        'Kos Berkah', () => title.classList.remove('hidden'));
+    }).catch(showGameBootFailure);
   }, { capture: true, signal });
   title.dataset.ready = '1';
   const splash = document.getElementById('intro-overlay');

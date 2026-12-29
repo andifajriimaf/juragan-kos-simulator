@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from 'vite';
+﻿import { defineConfig, type Plugin } from 'vite';
 import { execSync } from 'node:child_process';
 import os from 'node:os';
 import fs from 'node:fs';
@@ -149,18 +149,29 @@ export default defineConfig({
     chunkSizeWarningLimit: 900,
     rollupOptions: {
       output: {
-        // Biarkan utilitas save yang dipakai menu berdiri di luar modul dunia dan HP.
-        codeSplitting: {
-          includeDependenciesRecursively: false,
-          groups: [
-            { name: 'boot-prefs', test: /vite\/preload-helper|src\/(audio\/core|ui\/settings\/motionPref)\.ts$/ },
-            { name: 'three', test: /node_modules\/three/ },
-            { name: 'phone-ui', test: /src\/ui\/phone\// },
-            { name: 'game-ui', test: (id) => id.includes('/src/ui/') && !/\/(phone|settings)\/|\/(titleBoot|creatorThree|CharacterCreator|html|uiStates|mapLoadingScreen|zoneFade|stageViewport|bootFailure|introFilm|introReveal)\.ts$/.test(id) },
-            { name: 'world-3d', test: /src\/world\/(?!sideZone\/(?!sideZonePerf\.ts))/ },
-          ],
+        manualChunks(id) {
+          // Preferensi pembuka jangan sampai menarik Three.js dan seluruh HP Juragan.
+          if (id.includes('vite/preload-helper') || id.endsWith('/src/audio/core.ts') || id.endsWith('/src/ui/settings/motionPref.ts')) return 'boot-prefs';
+          // Audio menu/pembuka dipakai sebelum gameplay; pisahkan dari chunk HP.
+          if (id.includes('/src/audio/')) return 'audio';
+          if (id.includes('node_modules/three')) return 'three';
+          if (
+            id.includes('/src/game/') ||
+            id.includes('/src/story/') ||
+            id.includes('/src/data/') ||
+            id.includes('/src/ui/settings/') ||
+            id.endsWith('/src/ui/html.ts') ||
+            id.endsWith('/src/ui/uiStates.ts')
+          ) {
+            return 'game-content';
+          }
+          if (id.includes('/src/ui/phone/')) return 'phone-ui';
+          // Scene samping dan builder turunannya diambil hanya via dynamic import.
+          if (id.includes('/src/world/sideZone/') && !id.endsWith('/sideZonePerf.ts')) return undefined;
+          if (id.includes('/src/world/')) return 'world-3d';
         },
       },
     },
   },
 });
+
