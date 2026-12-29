@@ -55,13 +55,11 @@ export class LakeBoardwalk {
       kit.add(lakeDeckBoard(.10,.09,length),0xb9824d,x,.85,mid);
       kit.box(0x91613e,x,.53,mid,.065,.065,length);
       if (length<2) return;
-      this.furniture.push(
-        {minX:PIER_WEST,maxX:x+.42,minZ:mid-.64,maxZ:mid+.64,floor:1},
-        {minX:PIER_WEST,maxX:x+.14,minZ:from+.3,maxZ:from+.58,floor:1},
-      );
+      this.furniture.push({minX:PIER_WEST,maxX:x+.14,minZ:from+.3,maxZ:from+.58,floor:1});
       lamps.push([x, .315, from + .44]);
       const bench = LAKE_BENCHES.find(b => b.z === mid);
       if (!bench) return;
+      this.furniture.push({minX:PIER_WEST,maxX:x+.42,minZ:mid-.64,maxZ:mid+.64,floor:1});
       const seatY = LAKE_BENCH_SEAT_TOP - .035;
       for (const dz of [-.45,.45]) {
         kit.box(0x795333,x+.30,.54,mid+dz,.34,.43,.10);

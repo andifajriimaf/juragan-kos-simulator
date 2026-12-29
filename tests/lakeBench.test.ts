@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { canUseLakeBench, getLakeBench, LAKE_BENCHES, LAKE_BENCH_SEAT_TOP, LAKE_BENCH_YAW } from '../src/game/sideZone/lakeBenchLayout.ts';
+import { canUseLakeBench, getLakeBench, LAKE_BENCHES, LAKE_BOARDWALK_SPANS, LAKE_BENCH_SEAT_TOP, LAKE_BENCH_YAW } from '../src/game/sideZone/lakeBenchLayout.ts';
 import { PIER_EAST, PIER_WEST, onLongDeck } from '../src/game/sideZone/pierLayout.ts';
 import { getDockWalkableY, DOCK_DECK_Y } from '../src/game/sideZone/gardenAnimState.ts';
 import { isInteractionSkipped } from '../src/game/core/interactionRules.ts';
@@ -15,10 +15,21 @@ import { pickTouchInteractable } from '../src/ui/interactions/touchPick.ts';
 import { performLakeBenchInteraction, type LakeBenchHost } from '../src/ui/interactions/lakeBench.ts';
 import type { InteractableInfo } from '../src/types.ts';
 
-test('all six benches are accessible on deck and standing exits into a clear corridor', () => {
+test('both remaining benches are accessible on deck and standing exits into a clear corridor', () => {
   const wood = new THREE.MeshStandardMaterial(), bulb = new THREE.MeshStandardMaterial();
   const walk = new LakeBoardwalk(wood, bulb);
-  assert.equal(LAKE_BENCHES.length, 6);
+  assert.equal(LAKE_BENCHES.length, 2);
+  assert.deepEqual(LAKE_BENCHES.map(b => b.id), ['lake_bench_1', 'lake_bench_4']);
+  assert.ok(LAKE_BENCHES[1].z - LAKE_BENCHES[0].z >= 10);
+  // Every span keeps its lantern, but only occupied spans have a bench collider.
+  assert.equal(walk.furniture.length, LAKE_BOARDWALK_SPANS.length + LAKE_BENCHES.length);
+  LAKE_BOARDWALK_SPANS.forEach(([from, to], i) => {
+    const mid = (from + to) / 2;
+    const bench = getLakeBench('lake_bench_' + i);
+    const atMid = walk.furniture.filter(c => c.minZ <= mid && c.maxZ >= mid);
+    assert.equal(atMid.length, bench ? 1 : 0, 'no phantom bench collider in span ' + i);
+    if (bench) assert.equal(bench.z, mid);
+  });
   assert.equal(walk.interactables.length, LAKE_BENCHES.length);
   for (const bench of LAKE_BENCHES) {
     assert.equal(getLakeBench(bench.id), bench);

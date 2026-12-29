@@ -19,9 +19,13 @@ export interface LakeBench {
   z: number;
 }
 
+// Keep two benches spaced along the deck, with stable IDs from the V7 layout.
+const LAKE_BENCH_SPAN_INDICES = [1, 4] as const;
+
 export const LAKE_BENCHES: readonly LakeBench[] = LAKE_BOARDWALK_SPANS
   .filter(([from, to, entrance]) => !entrance && to - from >= 2)
-  .map(([from, to], i) => ({ id: 'lake_bench_' + i, x: LAKE_BENCH_X, z: (from + to) / 2 }));
+  .map(([from, to], i) => ({ id: 'lake_bench_' + i, x: LAKE_BENCH_X, z: (from + to) / 2 }))
+  .filter((_, i) => LAKE_BENCH_SPAN_INDICES.some(index => index === i));
 
 export function getLakeBench(id: string): LakeBench | undefined {
   for (const bench of LAKE_BENCHES) if (bench.id === id) return bench;
