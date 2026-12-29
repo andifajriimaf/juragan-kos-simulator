@@ -16,12 +16,9 @@ export interface OutdoorHost {
   playerXZ(): { x: number; y: number; z: number };
   isSitting(): boolean;
   standUp(): void;
-  /** Dudukkan pemain di kursi (x, y, z, rotasi). */
-  sitAt(x: number, y: number, z: number, rot: number): void;
-  /** Smooth transition for lake seating. */
   sitDownAt(x: number, y: number, z: number, rot: number): void;
   teleportTo(x: number, y: number, z: number, rot: number): void;
-  setPlayerSitting(sitting: boolean): void;
+  setPlayerSitting(sitting: boolean, seat?: [number, number, number]): void;
   /** Kursi yang sedang dipakai / dipesan anak kos. */
   getOccupiedBenchSeats(): [number, number, number][];
   /** Anak kos yang duduk persis di sebelah posisi ini. */
@@ -69,8 +66,8 @@ export function performBenchInteraction(host: OutdoorHost, target: InteractableI
     host.toast('Kursi sedang penuh dipakai anak kos! Tunggu ada sisi yang kosong ya.', 'warn');
     return;
   }
-  host.sitAt(seat[0], seatY, seat[1], seat[2]);
-  host.setPlayerSitting(true);
+  host.sitDownAt(seat[0], seatY, seat[1], seat[2]);
+  host.setPlayerSitting(true, seat);
   const companionIdx = host.findSeatedTenantNear(seat[0], seat[1]);
   const companion = companionIdx !== null ? host.currentState().rooms[companionIdx]?.tenant : null;
   if (companion) {
