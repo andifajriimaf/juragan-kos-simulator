@@ -27,7 +27,7 @@ import {
 } from '../src/ui/hud/activityProgress.ts';
 import { fillActiveLaundryActivity, isPlayerInsideLaundryZone } from '../src/game/core/laundryActivity.ts';
 import { LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from '../src/world/laundryBounds.ts';
-import { renderHomeTab } from '../src/ui/phone/homeTab.ts';
+import { PHONE_GUIDE_STEPS, renderHomeTab } from '../src/ui/phone/homeTab.ts';
 import type { GameState, InteractableInfo } from '../src/types.ts';
 
 const at = (kind: InteractableInfo['kind'], extra: Partial<InteractableInfo> = {}): InteractableInfo => ({
@@ -390,8 +390,10 @@ test('bar aktivitas mesin Laundry hanya tampil saat pemain berada di dalam ruang
 
 test('UX-56: ikon HP Juragan dikelompokkan per fungsi tanpa menghilangkan aplikasi', () => {
   const html = renderHomeTab(createInitialState(), { phoneTheme: 'daylight', showPhoneGuide: false });
+  assert.ok(!html.includes('data-app="theme"'));
+  assert.ok(!PHONE_GUIDE_STEPS.some(step => step.appId === 'theme'));
   assert.ok(html.includes('phone-app-section-title'), 'bagian ikon per fungsi harus ada');
-  for (const app of ['wa', 'calendar', 'billing', 'rooms', 'tugas', 'peta', 'bank', 'laporan', 'cuaca', 'shop', 'renovasi', 'staf', 'rival', 'theme']) {
+  for (const app of ['wa', 'calendar', 'billing', 'rooms', 'tugas', 'peta', 'bank', 'laporan', 'cuaca', 'shop', 'renovasi', 'staf', 'rival']) {
     assert.ok(html.includes(`data-app="${app}"`), `aplikasi ${app} harus tetap ada di beranda HP`);
   }
   const css = readFileSync(resolve('src/style.css'), 'utf8');

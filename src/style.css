@@ -3965,7 +3965,6 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
   inset: 0;
   z-index: 60;
   background: rgba(15, 23, 42, 0.55);
-  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3991,7 +3990,6 @@ body:has(#start-overlay:not(.hidden)) .hud-phone-widget {
   flex-direction: column;
   overflow: visible;
   box-sizing: border-box;
-  transition: width 0.34s cubic-bezier(0.22, 1, 0.36, 1), height 0.34s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.34s ease;
 }
 .phone-device.phone-landscape {
   width: min(640px, 92vw, calc((100dvh - 24px) * 1.65));
@@ -4618,7 +4616,7 @@ body.reduce-motion .btn-back:active {
     padding: 4px max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left));
   }
   .phone-device {
-    width: clamp(216px, calc((100dvh - 10px) * 0.58), 276px);
+    width: clamp(200px, calc((100dvh - 10px) * 0.58), 276px);
     max-width: 86%;
     height: calc(100dvh - 10px);
     max-height: calc(100dvh - 10px);

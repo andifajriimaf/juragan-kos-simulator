@@ -1,3 +1,6 @@
+// Nonaktif sementara. Pilihan lama tetap tersimpan di perangkat.
+export const PHONE_THEME_ENABLED = false;
+
 export type PhoneTheme = 'daylight' | 'glass' | 'superapp';
 
 export const PHONE_THEME_KEY = 'juragan_kos_phone_theme_v1';

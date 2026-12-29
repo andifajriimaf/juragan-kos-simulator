@@ -26,7 +26,7 @@ import type { PhoneAppTab, PhoneCallbacks } from './JuraganPhoneUI.ts';
 import type { RenovasiFilter, ShopCategoryTab } from './shopTab.ts';
 import { getEligibleBillingReminderIndices, type BillingBlockFilter } from './billingTab.ts';
 import type { WaFilterMode } from './whatsAppTab.ts';
-import { isPhoneTheme, PHONE_THEME_KEY, type PhoneTheme } from './themeTab.ts';
+import { PHONE_THEME_ENABLED, isPhoneTheme, PHONE_THEME_KEY, type PhoneTheme } from './themeTab.ts';
 import {
   dismissContextualPhoneTip,
   isPhoneTourActive,
@@ -222,7 +222,7 @@ function handlePhoneHomeSection(ctx: PhoneClickCtx): boolean {
   const { host, st, pick, click, goHome } = ctx;
   // ── Layar utama ──
   const themeBtn = pick('[data-phone-theme]');
-  if (themeBtn) {
+  if (PHONE_THEME_ENABLED && themeBtn) {
     const next = themeBtn.dataset.phoneTheme;
     if (!isPhoneTheme(next) || next === host.phoneTheme) return true;
     click();
@@ -280,6 +280,7 @@ function handlePhoneHomeSection(ctx: PhoneClickCtx): boolean {
       return true;
     }
     const app = appBtn.dataset.app as PhoneAppTab;
+    if (!PHONE_THEME_ENABLED && app === 'theme') return true;
     host.activeTab = app;
     host.activeWaMsgId = null;
     if (app === 'wa') host.cb.onMarkWaRead();
