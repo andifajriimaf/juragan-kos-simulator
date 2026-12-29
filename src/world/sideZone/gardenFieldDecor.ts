@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { Kit } from './gardenKit.ts';
 import type { AABB } from '../KosWorld';
 import { FIELD_BACK_Z as BACK_Z, gardenUpgradePosition, isGardenAreaCleared } from '../../game/sideZone/gardenField.ts';
-import { makeCanvasTexture } from '../kosUtils.ts';
 import { disposeObject3D } from '../disposeObject.ts';
 
 const WOOD=0x95613b, LIGHT=0xc79456, DARK=0x543522, ROOF=0xab593d, GREEN=0x527b51, IRON=0x62766f;
@@ -83,25 +82,29 @@ export class GardenFieldDecor {
   private readonly mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.93});
   constructor(){
     this.group.name='garden_field_cozy_v3';
-    const markerTex=makeCanvasTexture(256,112,(ctx,w,h)=>{ctx.fillStyle='#f4e0b3';ctx.fillRect(0,0,w,h);ctx.strokeStyle='#9e7249';ctx.lineWidth=8;ctx.strokeRect(4,4,w-8,h-8);ctx.fillStyle='#375538';ctx.font='bold 33px system-ui';ctx.textAlign='center';ctx.fillText('PERLUAS',w/2,48);ctx.font='23px system-ui';ctx.fillText('KEBUN',w/2,85)});
-    const markerBoard=new THREE.Mesh(new THREE.BoxGeometry(.86,.37,.065),new THREE.MeshStandardMaterial({map:markerTex,roughness:.9}));markerBoard.position.y=.7;
-    const markerPost=new THREE.Mesh(new THREE.BoxGeometry(.09,.72,.09),new THREE.MeshStandardMaterial({color:WOOD,roughness:.9}));markerPost.position.set(0,.36,-.085);
-    this.upgradeMarker.add(markerBoard,markerPost);this.group.add(this.upgradeMarker);
+    // Pot bertanda tambah mengikuti titik perluasan, tanpa tiang di jalur pemain.
+    const pot=new Kit(this.upgradeMarker,this.mat);
+    pot.cyl(ROOF,0,.22,0,.32,.23,.44,10);
+    pot.cyl(0xdb8856,0,.43,0,.35,.35,.09,10);
+    pot.cyl(DARK,0,.48,0,.3,.3,.025,10);
+    pot.box(GREEN,0,.59,0,.04,.22,.04);
+    for(const side of [-1,1]){
+      const leaf=new THREE.IcosahedronGeometry(1,0).scale(.19,.085,.1);
+      pot.add(leaf,side>0?0x94ba51:GREEN,side*.14,.69,0,0,0,side*.52);
+    }
+    pot.box(0xffedac,0,.23,.305,.26,.075,.055);
+    pot.box(0xffedac,0,.23,.31,.075,.26,.055);
+    pot.finish();
+    this.group.add(this.upgradeMarker);
     for(let i=0;i<5;i++){const g=new THREE.Group(),boundary=new THREE.Group();this.group.add(g,boundary);this.levels.push(g);this.boundaries.push(boundary);this.fences.push([])}
     const base=new Kit(this.levels[0],this.mat);
     shelter(base,-10.0,2.85);barrel(base,-8.15,3.31);basket(base,-8.6,2.3,true);basket(base,-8.0,2.32,false);
     lantern(base,-6.27,1.98);for(const [x,z] of [[-11.75,2.1],[-11.5,3.9],[-6.12,3.62],[-7.8,4.02]])flowers(base,x,z,x);
     dirtPath(base,-2.5,3.18,-6.08,1.22,.92);dirtPath(base,-6.1,1.22,-9.15,1.22,.88);
     dirtPath(base,-5.58,1.30,-5.58,-4.35,.84);dirtPath(base,-10.25,-1.84,-5.6,-1.84,.77);
-    // Timber frame and shallow terracotta awning above the garden sign.
-    for (const y of [.82,1.48]) base.box(WOOD,-7.1,y,2.85,1.82,.061,.13);
-    for (const x of [-7.97,-6.23]) base.box(WOOD,x,1.15,2.85,.065,.64,.13);
-    for (const side of [-1,1]) base.box(ROOF,-7.1,1.56,2.85+side*.105,1.97,.064,.25,side*.42);
-    base.box(0xd58955,-7.1,1.63,2.85,2,.065,.085);
+    flowers(base,-7.35,2.87,1);
+    flowers(base,-6.85,2.78,3);
     base.finish();
-    const signTex=makeCanvasTexture(384,144,(ctx,w,h)=>{ctx.fillStyle='#f4e0b3';ctx.fillRect(0,0,w,h);ctx.strokeStyle='#9e7249';ctx.lineWidth=8;ctx.strokeRect(4,4,w-8,h-8);ctx.fillStyle='#375538';ctx.textAlign='center';ctx.font='bold 36px system-ui';ctx.fillText('KEBUN KOSKITA',w/2,62);ctx.font='24px system-ui';ctx.fillText('Tanam • Rawat • Panen',w/2,105)});
-    const board=new THREE.Mesh(new THREE.BoxGeometry(1.68,.63,.08),new THREE.MeshStandardMaterial({map:signTex,roughness:.9}));board.position.set(-7.1,1.15,2.85);this.levels[0].add(board);
-    const posts=new Kit(this.levels[0],this.mat);for(const x of [-7.7,-6.5])posts.box(DARK,x,.63,2.755,.11,1.26,.11);posts.finish();
     const phase2=new Kit(this.levels[1],this.mat);dirtPath(phase2,-5.58,-1.84,3.67,-1.84,.77);phase2.finish();
     for(let i=0;i<5;i++){
       const boundary=new Kit(this.boundaries[i],this.mat);
@@ -131,7 +134,7 @@ export class GardenFieldDecor {
       if(i===level-1)this.activeColliders.push(this.fences[i][0]);
 
     }
-    this.activeColliders.push(collider(-11.32,1.92,-8.68,3.76),collider(-7.95,2.7,-6.25,2.98));
+    this.activeColliders.push(collider(-11.32,1.92,-8.68,3.76));
     colliders.push(...this.activeColliders);
     const position=new THREE.Vector3(),hidden=new THREE.Matrix4().makeScale(0,0,0);
     for(const id of ['left-lot-rocks','left-lot-wild-grass']){

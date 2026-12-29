@@ -22,7 +22,7 @@ import {
   upgradeExpansionLand,
 } from '../src/game/sideZone/leftLotExpansionRules.ts';
 import { computeReelTapGain } from '../src/game/sideZone/fishingRules.ts';
-import { SHIPPING_BIN_LAYOUT } from '../src/world/sideZone/shippingBinBuilder.ts';
+import { ShippingBinBuilder } from '../src/world/sideZone/shippingBinBuilder.ts';
 import { EXPANSION_PLOT_PLACEMENTS } from '../src/world/sideZone/leftLotExpansionBuilder.ts';
 
 function makeStubState(overrides: Partial<GameState> = {}): GameState {
@@ -208,12 +208,17 @@ describe('leftLotExpansionRules (Opsi C: Hybrid 2+2 Bertahap)', () => {
     assert.equal(getExpansionLandLevel(ensureLeftLotExpansion(st).plots.extra_veggie), 2);
   });
 
-  it('guard layout: papan Kotak Kirim bebas tabrakan >= 0.35m, 1 lahan TANAH DIJUAL lebar di dalam walkBounds, & mancing tap-tap adil', () => {
-    // 1) Clearance papan Kotak Kirim terhadap badan & tutup kotak
-    const signLeftEdge = SHIPPING_BIN_LAYOUT.signCenterX - SHIPPING_BIN_LAYOUT.signHalfWidth;
-    const clearance = signLeftEdge - SHIPPING_BIN_LAYOUT.lidHalfWidth;
-    assert.ok(clearance >= 0.35, `Clearance papan Kotak Kirim terlalu sempit: ${clearance}`);
+  it('Kotak Kirim tetap interaktif dan jalur bekas papan bebas hambatan', () => {
+    const bin = new ShippingBinBuilder();
+    assert.equal(bin.interactables.length, 1);
+    assert.equal(bin.colliders.length, 1);
+    const bounds = bin.colliders[0];
+    assert.ok(bounds.maxX < bin.group.position.x + 1);
+    assert.ok(bounds.minX > bin.group.position.x - 1);
+    bin.dispose();
+  });
 
+  it('guard layout: 1 lahan TANAH DIJUAL lebar di dalam walkBounds & mancing tap-tap adil', () => {
     // 2) 1 lahan ekspansi tunggal yang dilebarkan (kiri–kanan) berada dalam walkBounds & dekat tepi jalan (Z=13.0)
     assert.equal(EXPANSION_PLOT_PLACEMENTS.length, 1);
     const lot = EXPANSION_PLOT_PLACEMENTS[0];
