@@ -204,7 +204,7 @@ test('semua objek padat di pasar punya collider solid: mobil, gapura, tiang lent
   assert.match(marketTraffic, /c\.maxX = x \+ CAR_HALF_LEN;/);
   // Mobil mengerem untuk pemain di depan bumper supaya tidak menembus pemain yang diam.
   assert.match(marketScene, /public update\(dt: number, playerPos\?: \{ readonly x: number; readonly z: number \}, camera\?: THREE\.Camera\): void/);
-  assert.match(marketScene, /this\.traffic\.update\(safeDt, playerPos\)/);
+  assert.match(marketScene, /this\.traffic\.update\(safeDt, playerPos, camera\)/);
   assert.match(main, /this\.marketZone\.update\(photoModeNow \? 0 : dt, this\.controls\.playerPos, this\.camera\)/);
 
   // Empat tiang gapura barat (trotoar utara s/d trotoar selatan), tiang gapura timur, tiang lentera gang, & tiang gapura gang semuanya solid.

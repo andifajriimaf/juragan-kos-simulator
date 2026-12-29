@@ -7975,7 +7975,9 @@ class JuraganKosGame {
     } else if (target === 'market' && !this.marketZone) {
       const { MarketZone } = await import('./world/sideZone/marketScene');
       if (this.disposed || this.marketZone) return;
-      this.marketZone = new MarketZone();
+      const zone = await MarketZone.build(this.state.day, () => this.disposed || !!this.marketZone);
+      if (!zone) return;
+      this.marketZone = zone;
       this.marketPortalMarker = createPortalFloorMarker(-20.85, 0.06, 6.1, -Math.PI / 2, 0x38bdf8);
       this.marketZone.scene.add(this.marketPortalMarker.group);
       applyGraphicsPresetToScene(this.marketZone.scene, this.graphicsPreset, this.world.scene.environment, this.isMobileDevice);

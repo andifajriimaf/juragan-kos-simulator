@@ -70,3 +70,34 @@ export function trimScenery(mesh: THREE.Mesh, counts: number[], sway = 0, runSiz
   };
   mesh.onAfterRender = () => geo.setDrawRange(0, Infinity);
 }
+
+// Rigid meshes only. Keep index buffers private to a single draw owner.
+export function trimMarketMesh(mesh: THREE.Mesh, triangles = 96) {
+  const index = mesh.geometry.index;
+  if (!index || mesh.castShadow || mesh.geometry.groups.length || mesh.geometry.userData.shared) return;
+  const counts: number[] = [];
+  const stride = triangles * 3;
+  for (let i = 0; i < index.count; i += stride) counts.push(Math.min(stride, index.count - i));
+  if (counts.length > 1) trimScenery(mesh, counts, 0, 1);
+}
+
+// Static gate and alley trim from the coloured kit uses unindexed triangles.
+// Index once so the renderer can skip internal sections, not just both ends.
+export function trimMarketAssembly(root: THREE.Group) {
+  const owners = new Map<THREE.BufferGeometry, number>();
+  root.traverse(obj => {
+    if (obj instanceof THREE.Mesh) owners.set(obj.geometry, (owners.get(obj.geometry) ?? 0) + 1);
+  });
+  root.traverse(obj => {
+    if (!(obj instanceof THREE.Mesh) || obj instanceof THREE.InstancedMesh || obj.castShadow ||
+        obj.geometry.userData.shared || owners.get(obj.geometry) !== 1 ||
+        Array.isArray(obj.material) || obj.material.transparent) return;
+    const geo = obj.geometry;
+    if (!geo.index && geo.attributes.position.count >= 384 && geo.attributes.position.count < 65536) {
+      const index = new Uint16Array(geo.attributes.position.count);
+      for (let i = 0; i < index.length; i++) index[i] = i;
+      geo.setIndex(new THREE.BufferAttribute(index, 1));
+    }
+    trimMarketMesh(obj, 48);
+  });
+}

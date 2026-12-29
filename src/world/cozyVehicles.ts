@@ -17,9 +17,11 @@ const SCOOTER_WHEELS = ['pneu', 'pneu_arr'];
 export async function mountCozyVehicle(
   group: THREE.Group,
   kind: CozyVehicle,
-  mobile: boolean
+  mobile: boolean,
+  load?: (url: string) => ReturnType<ReturnType<typeof createGltfLoader>['loadAsync']>
 ): Promise<THREE.Object3D[]> {
-  const { scene } = await createGltfLoader().loadAsync(`${COZY_VEHICLES[kind]}?v=3`);
+  const url = `${COZY_VEHICLES[kind]}?v=3`;
+  const { scene } = await (load ? load(url) : createGltfLoader().loadAsync(url));
   registerOwnedGltfTextures(scene);
   const names = kind === 'scooter' ? SCOOTER_WHEELS : CAR_WHEELS;
   const wheels: THREE.Object3D[] = [];
