@@ -1,0 +1,100 @@
+/* Daylight only. Keep the existing app layout, tour and navigation. */
+div.phone-device[data-phone-theme="daylight"] {
+  background: #674837;
+  box-shadow: 0 10px 24px #57331c44, inset 0 0 0 3px #ac7959;
+}
+.phone-device[data-phone-theme="daylight"] :is(.phone-screen-frame, .phone-status-bar, .phone-nav-bar) {
+  background: #46332b;
+  color: #ffeed6;
+}
+.phone-theme-option .swatch-daylight {
+  background: linear-gradient(135deg, #365e50 50%, #fff6e5 50%);
+}
+.phone-device .phone-home.theme-daylight {
+  background: #fff6e5;
+  gap: 7px;
+  padding: 10px 12px;
+  font-family: Nunito, system-ui, sans-serif;
+}
+.phone-device .phone-home.theme-daylight .phone-hero-widget {
+  background: #365e50 url("./kos-daylight.svg") right bottom / 44% auto no-repeat;
+  border: none;
+  box-shadow: none;
+  min-height: 84px;
+  flex-shrink: 0;
+}
+.theme-daylight .phone-hero-bottom {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.theme-daylight .phone-hero-kos { color: #fff0c6; }
+.phone-device .phone-home.theme-daylight .phone-hero-rating {
+  background: #ffdf95;
+  color: #624123;
+}
+.theme-daylight :is(.phone-hero-bal, .phone-hero-meta) {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  background: #365e50;
+  border-radius: 4px;
+  padding-right: 3px;
+  opacity: 1;
+}
+.theme-daylight .hp-tools { margin: 0; gap: 8px; }
+.theme-daylight .hp-tools button {
+  background: #f5e7cd;
+  border: 1px solid #e7cfad;
+  color: #60402d;
+  font-size: 12px;
+  font-weight: 800;
+  padding-inline: 4px;
+  border-radius: 15px;
+}
+.theme-daylight .phone-app-section { margin-bottom: 2px; }
+.phone-device .phone-home.theme-daylight .phone-app-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #78482e;
+  font-size: 12px;
+  font-weight: 800;
+}
+.theme-daylight .phone-app-section-title::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: #e9d6b8;
+}
+.theme-daylight .phone-app-label {
+  color: #503525;
+  font-size: 11px;
+  font-weight: 800;
+  text-shadow: none;
+}
+.theme-daylight .phone-app-icon { min-height: 46px; }
+.phone-home.theme-daylight .phone-app-glyph {
+  background: var(--daylight-icon, #528f73);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: none;
+  border-radius: 14px;
+  box-shadow: inset 0 -3px #52290626;
+}
+.theme-daylight .phone-app-glyph::after { display: none; }
+.theme-daylight :is([data-app="billing"], [data-app="laporan"], [data-app="renovasi"]) { --daylight-icon: #cd7950; }
+.theme-daylight :is([data-app="rooms"], [data-app="panduan"]) { --daylight-icon: #568891; }
+.theme-daylight :is([data-app="tugas"], [data-app="theme"]) { --daylight-icon: #9576a0; }
+.theme-daylight :is([data-app="bank"], [data-app="staf"], [data-app="cuaca"]) { --daylight-icon: #ca9039; }
+.theme-daylight :is([data-app="shop"], [data-app="calendar"], [data-app="rival"]) { --daylight-icon: #c16960; }
+.theme-daylight :is([data-app="peta"], [data-app="usaha"]) { --daylight-icon: #769553; }
+.theme-daylight .phone-app-badge { background: #bf4937; box-shadow: none; }
+
+@media (max-height: 600px) {
+  .phone-device[data-phone-theme="daylight"]:not(.phone-landscape) {
+    width: min(300px, 84vw);
+  }
+  .phone-device .phone-home.theme-daylight { gap: 5px; padding: 6px 10px; }
+  .phone-device .phone-home.theme-daylight .phone-hero-widget { min-height: 72px; }
+}
