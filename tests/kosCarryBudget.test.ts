@@ -34,6 +34,7 @@ function checkBudget(root: THREE.Group, maxGroups: number, maxTriangles: number)
   });
   assert.ok(groups > 0 && groups <= maxGroups, String(groups));
   assert.ok(triangles > 0 && triangles <= maxTriangles, String(triangles));
+  return triangles;
 }
 
 test('ojol retains separate wheel and lid pivots, shared wheel geometry and printed bag faces', t => {
@@ -47,11 +48,15 @@ test('ojol retains separate wheel and lid pivots, shared wheel geometry and prin
   assert.equal(bagLid.parent, group);
   assert.equal(group.children.filter(c => c.name === '__contactShadow').length, 1);
   assert.ok(front.children.length > 0 && bagLid.children.length > 0);
-  for (const [i, a] of front.children.entries()) {
-    const b = rear.children[i];
-    assert.ok(a instanceof THREE.Mesh && b instanceof THREE.Mesh);
-    assert.equal(a.geometry, b.geometry);
-  }
+  const geometries = (root: THREE.Object3D) => {
+    const buffers: THREE.BufferGeometry[] = [];
+    root.traverse(o => { if (o instanceof THREE.Mesh) buffers.push(o.geometry); });
+    return buffers;
+  };
+  const first = geometries(front);
+  const second = geometries(rear);
+  assert.ok(first.length > 0 && first.length === second.length);
+  first.forEach((geometry, i) => assert.equal(geometry, second[i]));
   const bag = group.children.find(c => c instanceof THREE.Mesh && Array.isArray(c.material));
   assert.ok(bag instanceof THREE.Mesh);
   assert.equal(bag.geometry.groups[0].count, 24);
@@ -89,5 +94,48 @@ test('hand props keep compact geometry at both parcel sizes', t => {
     checkBudget(parcel, 4, 34);
     const size = new THREE.Box3().setFromObject(parcel, true).getSize(new THREE.Vector3());
     assert.ok(size.distanceTo(new THREE.Vector3(w, h, d)) < 0.01);
+  }
+});
+
+test('each prop switches one level at a time and restores close detail without flicker', t => {
+  stubCanvas(t);
+  const camera = new THREE.PerspectiveCamera();
+  const umbrella = createPalmUmbrellaMesh(0x5588cc, 'kos');
+  umbrella.setLift(1);
+  const cases: [THREE.Group, number, number, number][] = [
+    [buildOjolScooterMesh(mat).group, 31, 7592, 3720],
+    [umbrella.group, 6, 2924, 1544],
+    [createDetailedKresekMesh(mat), 5, 1020, 452],
+    [createDetailedParcelMesh(mat), 4, 34, 16],
+    [createDetailedWateringCanMesh(mat), 5, 1276, 542],
+    [createDetailedCoffeeMugMesh(mat), 3, 832, 372],
+    [createDetailedBroomMesh(mat), 5, 484, 288],
+  ];
+  for (const [prop, calls, near, far] of cases) {
+    prop.position.set(14, 3, -5);
+    prop.updateMatrixWorld(true);
+    const lods: THREE.LOD[] = [];
+    prop.traverse(o => { if (o instanceof THREE.LOD) lods.push(o); });
+    assert.ok(lods.length);
+    for (const [distance, expected] of [[2, near], [18, far], [2, near]]) {
+      camera.position.copy(prop.position);
+      camera.position.z += distance;
+      camera.updateMatrixWorld();
+      for (const lod of lods) {
+        lod.update(camera);
+        assert.equal(lod.levels.filter(l => l.object.visible).length, 1);
+      }
+      assert.equal(checkBudget(prop, calls, expected), expected);
+    }
+    for (const lod of lods) {
+      const threshold = lod.levels[1].distance;
+      for (const [ratio, level] of [[1.01, 1], [0.96, 1], [0.85, 0], [0.96, 0]]) {
+        lod.getWorldPosition(camera.position);
+        camera.position.z += threshold * ratio;
+        camera.updateMatrixWorld();
+        lod.update(camera);
+        assert.equal(lod.getCurrentLevel(), level);
+      }
+    }
   }
 });
