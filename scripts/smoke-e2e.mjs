@@ -679,6 +679,56 @@ async function run() {
     );
     console.log(`      ✓ HP Juragan OK (${appIds.length} aplikasi, rooms/shop/bank/calendar dirender & ditutup mulus)`);
 
+    // Owner-room diorama regression: use the same map and camera controls as players.
+    console.log('      Uji interior Rumah Juragan: masuk, zoom lebar, keluar...');
+    await cdp.click('#btn-phone');
+    await cdp.click('button.phone-app-icon[data-app="peta"]');
+    await cdp.click('[data-map-pin="rumah_juragan"]');
+    await cdp.click('[data-map-owner-room]');
+    await cdp.waitFor("!document.getElementById('btn-owner-decor')?.classList.contains('hidden') && document.getElementById('phone-overlay')?.classList.contains('hidden')", 'masuk Rumah Juragan', 15_000);
+    await sleep(800);
+    await cdp.click('#btn-cam-menu');
+    await cdp.click('[data-cam-preset="lebar"]');
+    // The preset may close the menu on selection.
+    if (await cdp.eval("!document.getElementById('camera-panel')?.classList.contains('hidden')")) await cdp.click('#btn-cam-menu');
+    await sleep(1000);
+    if (VIEWPORT.mobile) {
+      // Both fingers must be in the same control half to start pinch zoom.
+      const y = Math.round(VIEWPORT.height * 0.47);
+      const points = (a, b) => [{ x: Math.round(VIEWPORT.width * a), y, id: 0 }, { x: Math.round(VIEWPORT.width * b), y, id: 1 }];
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points(0.21, 0.42) });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points(0.29, 0.34) });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    }
+    await sleep(900);
+    const ownerCanvas = await sampleCanvasNonBlack(cdp);
+    const roomShot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+    const neutralRatio = await cdp.eval(`(async () => {
+      const img = new Image();
+      img.src = 'data:image/png;base64,' + ${JSON.stringify(roomShot.data)};
+      await img.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = 160; canvas.height = 74;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, 160, 74);
+      const data = ctx.getImageData(0, 0, 160, 74).data;
+      let neutral = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        if (r >= 185 && r - g >= 0 && r - g <= 25 && g - b >= 0 && g - b <= 32 && b >= 155) neutral++;
+      }
+      return neutral / (160 * 74);
+    })()`);
+    if (neutralRatio < 0.25) throw new Error('Backdrop krem interior tidak terlihat: ' + neutralRatio);
+    await cdp.click('#btn-phone');
+    await cdp.click('button.phone-app-icon[data-app="peta"]');
+    await cdp.click('[data-map-pin="gerbang"]');
+    await cdp.click('.map-tooltip-go[data-fast-travel="gerbang"]');
+    await cdp.waitFor("document.getElementById('btn-owner-decor')?.classList.contains('hidden') && document.getElementById('phone-overlay')?.classList.contains('hidden')", 'keluar Rumah Juragan', 15_000);
+    await sleep(800);
+    await sampleCanvasNonBlack(cdp);
+    console.log('      ✓ Diorama Rumah Juragan OK (backdrop=' + neutralRatio.toFixed(2) + ', glError=' + ownerCanvas.glError + ')');
+
     // --- CHECK 4: Simpan & Muat Ulang Save (FINAL-03) ---
     console.log('[6/6] Uji simpan, muat ulang save lengkap, & lanjutkan ke gameplay...');
     // Tunggu streaming aset ketika simulasi masih aktif; pause/modal dapat menahan

@@ -1,25 +1,52 @@
 import type * as THREE from 'three';
 import type { GameState } from '../types';
 import type { MutablePoint } from './collision';
-import { isOwnerRoomWalkBounds } from '../game/core/ownerRoom.ts';
+import { isOwnerRoomWalkBounds, OWNER_ROOM_HALF_WIDTH, OWNER_ROOM_HALF_DEPTH, OWNER_ROOM_WALK_BOUNDS } from '../game/core/ownerRoom.ts';
 import { isPointInsideLaundryInterior } from '../world/laundryBounds.ts';
 
 export type CameraMode = 'isometric' | 'third_person';
 export type LaundryCamView = 'overview' | 'counter' | 'machines' | 'ironing' | 'free';
 
 const ISO_BASE_DIST = 14.5;
+const WIDE_ZOOM_START = 1;
+const WIDE_ZOOM_END = 1.85;
+const ROOM_CAMERA_HALF_FOV = 35 * Math.PI / 360;
+const FRAME_MARGIN = 0.9;
+const ROOM_HALF_HEIGHT = 1.5;
+
+// Distance required by a perspective view of the room's bounding box.
+// Support functions find the furthest corner in each frustum direction,
+// without constructing vectors, boxes or arrays per frame.
+function boxSupport(x: number, y: number, z: number, halfWidth: number): number {
+  return Math.abs(x) * halfWidth + Math.abs(y) * ROOM_HALF_HEIGHT + Math.abs(z) * OWNER_ROOM_HALF_DEPTH;
+}
+
+function ownerWideDistance(halfWidth: number, yaw: number, pitch: number, aspect: number): number {
+  const sx = Math.sin(yaw), sz = Math.cos(yaw);
+  const sp = Math.sin(pitch), cp = Math.cos(pitch);
+  const x = sx * cp, z = sz * cp;
+  const v = 1 / (Math.tan(ROOM_CAMERA_HALF_FOV) * FRAME_MARGIN);
+  const h = v / Math.max(1, aspect);
+  return Math.max(
+    boxSupport(x - sx * sp * v, sp + cp * v, z - sz * sp * v, halfWidth),
+    boxSupport(x + sx * sp * v, sp - cp * v, z + sz * sp * v, halfWidth),
+    boxSupport(x + sz * h, sp, z - sx * h, halfWidth),
+    boxSupport(x - sz * h, sp, z + sx * h, halfWidth),
+  );
+}
 
 /** Camera inputs read from PlayerControls each frame. */
 export interface CameraView {
   readonly playerPos: THREE.Vector3;
   readonly cameraMode: CameraMode;
+  readonly camera?: { readonly aspect: number };
   readonly isoZoom: number;
   readonly isoYaw: number;
   readonly isoPitch: number;
   readonly yaw: number;
   readonly pitch: number;
   readonly laundryCamView: LaundryCamView;
-  readonly customWalkBounds?: { readonly maxX: number } | null;
+  readonly customWalkBounds?: { readonly minX: number; readonly maxX: number; readonly minZ: number; readonly maxZ: number } | null;
 }
 
 export interface CameraPose {
@@ -38,19 +65,32 @@ export function computeDesiredCamera(view: CameraView, insideLaundry: boolean, o
   if (view.cameraMode === 'isometric') {
     const inRoom = view.playerPos.z < -3.35 || insideLaundry;
     // Cozy close-up dollhouse framing when inside a room or Laundry (same steady camera as kos rooms)
-    const dist = ISO_BASE_DIST * view.isoZoom * (inRoom ? 0.56 : 1.0);
+    const bounds = view.customWalkBounds;
+    const ownerBounds = bounds && isOwnerRoomWalkBounds(bounds) ? bounds : null;
+    // Wide shots shift from the player toward the room centre; close shots
+    // still follow the player. Remap the full gesture range without a dead zone.
+    const wide = ownerBounds ? Math.max(0, Math.min(1,
+      (view.isoZoom - WIDE_ZOOM_START) / (WIDE_ZOOM_END - WIDE_ZOOM_START))) : 0;
     const pitch = inRoom ? Math.max(0.58, Math.min(0.88, view.isoPitch)) : view.isoPitch;
+    const base = ISO_BASE_DIST * (inRoom ? 0.56 : 1.0);
+    const maxDistance = ownerBounds && wide > 0
+      ? ownerWideDistance(OWNER_ROOM_HALF_WIDTH + (ownerBounds.maxX - OWNER_ROOM_WALK_BOUNDS.maxX) / 2,
+        view.isoYaw, pitch, view.camera?.aspect ?? 16 / 9)
+      : 0;
+    const dist = wide > 0 ? base + wide * (Math.max(base, maxDistance) - base) : base * view.isoZoom;
+    const focusX = ownerBounds ? view.playerPos.x + ((ownerBounds.minX + ownerBounds.maxX) / 2 - view.playerPos.x) * wide : view.playerPos.x;
+    const focusZ = ownerBounds ? view.playerPos.z + ((ownerBounds.minZ + ownerBounds.maxZ) / 2 - view.playerPos.z) * wide : view.playerPos.z;
     const horiz = Math.cos(pitch) * dist;
     const height = Math.sin(pitch) * dist;
     pos.set(
-      view.playerPos.x + Math.sin(view.isoYaw) * horiz,
-      view.playerPos.y + height,
-      view.playerPos.z + Math.cos(view.isoYaw) * horiz
+      focusX + Math.sin(view.isoYaw) * horiz,
+      view.playerPos.y + height + wide * ROOM_HALF_HEIGHT,
+      focusZ + Math.cos(view.isoYaw) * horiz
     );
     look.set(
-      view.playerPos.x,
-      view.playerPos.y + (inRoom ? 0.85 : 1.0),
-      view.playerPos.z + (inRoom && !insideLaundry ? -0.15 : 0)
+      focusX,
+      view.playerPos.y + (inRoom ? 0.85 : 1.0) + wide * (ROOM_HALF_HEIGHT - 0.85),
+      focusZ + (inRoom && !insideLaundry ? -0.15 * (1 - wide) : 0)
     );
     return out;
   }

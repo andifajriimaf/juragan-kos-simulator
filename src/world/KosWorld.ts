@@ -728,7 +728,8 @@ export class KosWorld {
   private readonly ownerRoomEffects = new THREE.Group();
   private ownerRoomActive = false;
   private readonly ownerRoomHiddenVisible = new Map<THREE.Object3D, boolean>();
-  private skyDomeMesh: THREE.Mesh | null = null;
+  private readonly ownerRoomBackdrop = new THREE.Color(0xe5ddcf);
+  private readonly outdoorFog = new THREE.Fog(0x9bd6f2, 28, 78);
 
   private wifiLedMat!: THREE.MeshStandardMaterial;
   private wifiAlertSprite!: THREE.Sprite;
@@ -853,7 +854,7 @@ export class KosWorld {
     this.sultanFx = new SultanThemeFx(this.scene);
     this.atmosphereFx = new WorldAtmosphereFx(this.scene);
     this.scene.background = this.weatherSky.currentSky;
-    this.scene.fog = new THREE.Fog(0x9bd6f2, 28, 78);
+    this.scene.fog = this.outdoorFog;
 
     // Atmospheric gradient sky dome + glowing sun disk (Roadhouse / Warung Life realistic sky!)
     this.skyDomeMat = new THREE.ShaderMaterial({
@@ -941,7 +942,6 @@ export class KosWorld {
     const skyDome = new THREE.Mesh(new THREE.SphereGeometry(165, 24, 16), this.skyDomeMat);
     skyDome.renderOrder = -1;
     this.scene.add(skyDome);
-    this.skyDomeMesh = skyDome;
 
     // Satu geometri garis tipis bersama untuk bintang jatuh di langit malam.
     const starPosArr = new Float32Array(6);
@@ -3825,6 +3825,9 @@ export class KosWorld {
       }
       this.ownerRoomActive = true;
       this.ownerRoomHiddenVisible.clear();
+      this.treeBatches.setSuspended(true);
+      this.scene.background = this.ownerRoomBackdrop;
+      this.scene.fog = null;
     }
     this.ownerRoomScene.group.visible = true;
     this.hideExteriorForOwnerRoom();
@@ -3839,15 +3842,18 @@ export class KosWorld {
       obj.visible = visible;
     });
     this.ownerRoomHiddenVisible.clear();
+    this.treeBatches.setSuspended(false);
+    this.scene.background = this.weatherSky.currentSky;
+    this.scene.fog = this.outdoorFog;
     this.shadowDirty = true;
   }
 
-  /** Sembunyikan seluruh dunia luar (kecuali rumah, Juragan, lampu, & langit) selama di dalam rumah. */
+  /** Sembunyikan dunia luar, termasuk sky dome, selama di dalam rumah. */
   private hideExteriorForOwnerRoom(): void {
     const children = this.scene.children;
     for (let i = 0; i < children.length; i++) {
       const c = children[i];
-      if (c === this.ownerRoomScene.group || c === this.playerRoot || c === this.skyDomeMesh) continue;
+      if (c === this.ownerRoomScene.group || c === this.playerRoot) continue;
       if (c instanceof THREE.Light) continue;
       if (!this.ownerRoomHiddenVisible.has(c)) this.ownerRoomHiddenVisible.set(c, c.visible);
       c.visible = false;
@@ -4145,6 +4151,7 @@ export class KosWorld {
       get snowSpeeds() { return self.snowSpeeds; },
       get weatherFxEnabled() { return self.weatherFxEnabled; },
       get outdoorVisualsVisible() { return !self.ownerRoomActive; },
+      get outdoorFog() { return self.outdoorFog; },
       get skyDomeMat() { return self.skyDomeMat; },
       get sunLight() { return self.sunLight; },
       get hemiLight() { return self.hemiLight; },

@@ -115,3 +115,23 @@ test('kabut pagi mendekatkan fog & memucatkan langit lalu normal lagi siang atau
   assert.ok(Math.abs(fog.near - lightSnow.fogNear) < 1e-9);
   assert.ok(Math.abs(fog.far - lightSnow.fogFar) < 1e-9);
 });
+
+test('owner room backdrop stays neutral while detached outdoor fog tracks weather', () => {
+  const { host } = makeLightingHost();
+  const outdoorFog = new THREE.Fog(0x9bd6f2, 28, 78);
+  const backdrop = new THREE.Color(0xe5ddcf);
+  host.scene.background = backdrop;
+  host.scene.fog = null;
+  const sys = new WeatherSkySystem();
+  const indoors = { ...host, outdoorVisualsVisible: false, outdoorFog };
+  sys.updateDayNightLighting(indoors, 6, true, 'rain');
+  assert.equal(host.scene.background, backdrop);
+  assert.equal(host.scene.fog, null);
+  assert.equal(outdoorFog.near, computeLighting(6, true).fogNear);
+  sys.updateDayNightLighting(indoors, 12, false, 'sunny');
+  assert.equal(host.scene.background, backdrop);
+  assert.equal(outdoorFog.near, computeLighting(12, false).fogNear);
+  host.scene.fog = outdoorFog;
+  sys.updateDayNightLighting({ ...host, outdoorFog }, 18, false, 'sunny');
+  assert.equal(host.scene.background, sys.currentSky);
+});
