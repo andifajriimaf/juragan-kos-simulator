@@ -81,6 +81,7 @@ export interface PerformInteractionHost {
   enterOwnerRoom(): void;
   exitOwnerRoom(): void;
   transitionToZone(zone: 'kos' | 'left_lot' | 'market', spawn?: ZoneSpawnPoint): void;
+  refillGardenCan(): void;
   openLeftLotGarden(plotIndex: number): void;
   openLeftLotFishing(): void;
   openLeftLotShippingBin(): void;
@@ -156,6 +157,9 @@ export function dispatchWorldInteraction(
       host.toast('🔒 Map belum dibuka (Segera Hadir)', 'warn');
       break;
     }
+    case 'left_lot_water_pump':
+      host.refillGardenCan();
+      break;
     case 'left_lot_garden_plot': {
       host.openLeftLotGarden(target.gardenPlotIndex ?? 0);
       break;

@@ -7,7 +7,7 @@ import type { GardenCropId } from '../../types';
 import { addLakeBatch, lakeStone, type Placement } from './lakeStaticDetails';
 import { buildLakeLockedEnds } from './lakeMapBoundaries.ts';
 import { LAKE_ROAD_WIDTH, LAKE_ROAD_NORTH_Z, LAKE_ROAD_SOUTH_Z, LAKE_ROAD_NORTH_EDGE, LAKE_ROAD_SOUTH_EDGE,
-  LAKE_WALK_BOUNDS, LAKE_GATE_X, FIELD_CENTER_X, FIELD_GATE_LEFT, FIELD_GATE_RIGHT,
+  LAKE_WALK_BOUNDS, LAKE_GATE_X, FIELD_CENTER_X, GARDEN_FENCE_END, FIELD_GATE_RIGHT,
   FIELD_FRONT_Z, FIELD_WEST_X, FIELD_EAST_X, FIELD_PATH_WIDTH, SALE_LOT } from '../../game/sideZone/lakeMapLayout.ts';
 import { buildMapHorizon, horizonGround } from '../mapHorizon.ts';
 // Mini-Scene 3D "Lahan Kiri" (transisi pindah layar ala Harvest Moon dari portal ujung kiri trotoar).
@@ -222,6 +222,7 @@ export class LeftLotZone {
     this.scene.add(this.gardenPlots.group);
     this.gardenFieldDecor = new GardenFieldDecor();
     this.scene.add(this.gardenFieldDecor.group);
+    this.interactables.push(this.gardenFieldDecor.pumpTrigger);
     this.colliders.push(...this.gardenPlots.colliders);
     this.interactables.push(...this.gardenPlots.interactables);
 
@@ -395,7 +396,7 @@ export class LeftLotZone {
 
     // Pagar kayu memagari sisi barat, selatan (kiri & tepi gerbang), dan utara area kebun,
     // lalu terbuka alami menghadap Danau Pancing penuh di sisi timur-utara.
-    addFenceSpan(FIELD_WEST_X, FIELD_FRONT_Z, FIELD_GATE_LEFT, FIELD_FRONT_Z);
+    addFenceSpan(FIELD_WEST_X, FIELD_FRONT_Z, GARDEN_FENCE_END, FIELD_FRONT_Z);
     addFenceSpan(FIELD_GATE_RIGHT, FIELD_FRONT_Z, FIELD_EAST_X, FIELD_FRONT_Z);
     addFenceSpan(FIELD_WEST_X, LAKE_ROAD_NORTH_EDGE, FIELD_WEST_X, FIELD_FRONT_Z);
     // Close the two short western gaps between the fence and locked street ends.
@@ -615,7 +616,6 @@ export class LeftLotZone {
       [3.2, 4.75, 0, 1],
       [10.2, -26.15, 0, -1],
       [-10.5, -26.15, 0, -1],
-      [-5.3, 4.45, 0, 1],
       [-11.2, 4.75, 0, 1],
       [-11.9, 1.1, 0, -1],
       [4.88, 1.2, 1, 0],
@@ -663,12 +663,13 @@ export class LeftLotZone {
     const gardenLampCapMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 });
     // Group each row separately so the other row can still be culled.
     for (const z of [2.6, -26.15]) {
+      const west = z > 0 ? FIELD_WEST_X : -5.3;
       addLakeBatch(this.scene, new THREE.BoxGeometry(0.1, 1.1, 0.1), gardenPostMat,
-        [[-5.3, 0.55, z], [3.35, 0.55, z]]);
+        [[west, 0.55, z], [3.35, 0.55, z]]);
       const bulbs = addLakeBatch(this.scene, new THREE.BoxGeometry(0.2, 0.16, 0.2), this.lampBulbMat,
-        [[-5.3, 1.16, z], [3.35, 1.16, z]], false);
+        [[west, 1.16, z], [3.35, 1.16, z]], false);
       const caps = addLakeBatch(this.scene, new THREE.BoxGeometry(0.28, 0.06, 0.28), gardenLampCapMat,
-        [[-5.3, 1.28, z], [3.35, 1.28, z]], false);
+        [[west, 1.28, z], [3.35, 1.28, z]], false);
       bulbs.receiveShadow = caps.receiveShadow = false;
     }
 

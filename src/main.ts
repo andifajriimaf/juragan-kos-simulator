@@ -59,7 +59,7 @@ import {
   ZonePortalWalkthroughTracker,
   type PortalFloorMarker,
 } from './world/zonePortalWalkthrough';
-import { performGardenFieldAction } from './ui/interactions/gardenFieldAction';
+import { performGardenFieldAction, performPumpAction } from './ui/interactions/gardenFieldAction';
 import { advanceLeftLotGardenDay, enableGardenField, syncRainAutoWater } from './game/sideZone/gardenRules';
 import { isPlayerOnFishingPier } from './game/sideZone/gardenAnimState';
 import {
@@ -3665,6 +3665,7 @@ class JuraganKosGame {
         enterOwnerRoom: () => this.enterOwnerRoom(),
         exitOwnerRoom: () => this.exitOwnerRoom(),
         transitionToZone: (zone) => this.transitionToZone(zone),
+        refillGardenCan: () => performPumpAction(this.leftLotGardenHost()),
         openLeftLotGarden: (plotIndex) => {
           this.rememberIntroVisit('kebun');
           performGardenFieldAction(this.leftLotGardenHost(), plotIndex);
