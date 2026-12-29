@@ -105,7 +105,7 @@ class QuaterniusCharacterManager {
       const budget = getGltfTextureMaxSize();
       if (budget > 0) applyGltfTextureBudget(gltf.scene, Math.max(512, budget));
       applyTextureFallbacks(gltf.scene);
-      return { scene: gltf.scene, clips: gltf.animations ?? [] };
+      return { modelUrl: url, scene: gltf.scene, clips: gltf.animations ?? [] };
     },
     2,
     (next) => {

@@ -1,3 +1,4 @@
+import { attachActorLod } from './actorLod.ts';
 import { boundedPoseDelta } from '../../game/core/simulationTiming';
 import { GardenPose } from './gardenPose.ts';
 import * as THREE from 'three';
@@ -80,6 +81,7 @@ function prepareRiggedClone(bundle: RiggedGlbBundle, targetHeight: number) {
   let baseClonedY = -box.min.y * sc;
   cloned.scale.setScalar(sc);
   cloned.position.set(-center.x * sc, baseClonedY, -center.z * sc);
+  attachActorLod(root, cloned, bundle.modelUrl);
   root.add(cloned);
   return { root, cloned, baseClonedY, sc };
 }

@@ -68,6 +68,7 @@ export interface QuaterniusCharOptions {
 }
 
 export interface RiggedGlbBundle {
+  modelUrl?: string;
   scene: THREE.Group;
   clips: THREE.AnimationClip[];
 }
