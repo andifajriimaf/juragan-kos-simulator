@@ -1,3 +1,4 @@
+import { warmActorLod } from '../characters/actorLod.ts';
 // Warga & pedagang di Pasar Kampung RT 04: satu penjual berdiri di depan tiap kios/ruko
 // (pembelian lewat obrolan dengan penjualnya), sisanya warga yang berjalan satu arah
 // di trotoar utara & selatan pasar lalu masuk lagi dari ujung seberang saat sampai ujung
@@ -60,6 +61,7 @@ export interface MarketVillagers {
   /** Menunggu karakter GLB selesai dimuat; aman dipanggil sekali saja. */
   load(immediate?: boolean): void;
   warmRainMaterial(): void;
+  warmIndices(): Promise<unknown>;
   prepareRain(camera: THREE.Camera): void;
   prepareShadows(camera: THREE.Camera, refresh: boolean): boolean;
   restoreShadows(): void;
@@ -314,6 +316,7 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
   let frame = 0;
   let raining = false;
   let disposed = false;
+  const indices: Promise<void>[] = [];
   let loadTimer = 0;
   let started = false;
   let lastOpenMinute = -1;
@@ -358,6 +361,12 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
       else rig.dispose?.();
       return;
     }
+    // Allocate the animation texture under the loader instead of at first visibility.
+    rig.group.traverse(node => {
+      if (node instanceof THREE.SkinnedMesh && !node.skeleton.boneTexture) node.skeleton.computeBoneTexture();
+    });
+    const pending = warmActorLod(rig.group);
+    if (pending) indices.push(pending);
     // Penjual hanya datang saat jam buka tokonya; di luar jam buka dia sudah pulang.
     const sellerShop = spec.marketShop;
     const present = sellerShop ? isMarketShopOpen(sellerShop, currentTimeOfDay) : (spec.walkRank ?? 1) <= activeWalkers;
@@ -430,6 +439,7 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
   };
 
   return {
+    warmIndices: () => Promise.all(indices),
     warmRainMaterial() {
       // Three compiles hidden meshes too. One rig covers the shared hardware
       // and canopy shader variants without creating eleven umbrellas at boot.

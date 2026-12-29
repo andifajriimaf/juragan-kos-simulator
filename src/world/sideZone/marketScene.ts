@@ -1,3 +1,6 @@
+import { trimMarketAssembly } from './marketScenery.ts';
+import { MarketInstances } from './marketInstances.ts';
+import { yieldWorldFrame } from '../worldBuildStages.ts';
 import { prepareSunShadowTarget } from '../sunShadowTarget.ts';
 import { SeasonalSurfaceMaterials } from '../seasonalSurfaceMaterials.ts';
 import { getSeasonGrassTint } from '../../game/core/seasons.ts';
@@ -155,30 +158,34 @@ export class MarketZone {
   private sidewalkMat!: THREE.MeshStandardMaterial;
   private sidewalkSouthMat!: THREE.MeshStandardMaterial;
   private grassMat!: THREE.MeshStandardMaterial;
+  private gatePostMat!: THREE.MeshStandardMaterial;
   private lampBulbMat!: THREE.MeshStandardMaterial;
   private lampGlowDiscMat!: THREE.MeshBasicMaterial;
   private readonly nightPointLights: THREE.PointLight[] = [];
   private readonly exteriorWetness = new SeasonalSurfaceMaterials();
   private readonly roofSnowCaps = new THREE.Group();
   private readonly treeLeafMats: THREE.MeshStandardMaterial[] = [];
-  private readonly plantScatter: SeasonalPlantScatter;
+  private plantScatter!: SeasonalPlantScatter;
   private plantScatterSeason: string | null = null;
   /** Tutup salju tajuk pohon pasar (tampil hanya saat musim hujan). */
+  private readonly instances = new MarketInstances(this.scene);
   private readonly plantShadows = new MarketPlantShadows();
   private readonly marketTrees: THREE.Group[] = [];
   private readonly treeSnowCaps: THREE.Mesh[] = [];
   private disposed = false;
   private readonly shopWindowMats: THREE.MeshStandardMaterial[] = [];
   private readonly shopSignMats: THREE.MeshStandardMaterial[] = [];
-  private readonly shopMats: MarketShopMaterials;
+  private shopMats?: MarketShopMaterials;
+  private readonly fallbackShops: (() => void)[] = [];
   private street!: ReturnType<typeof streetDecor>;
-  private readonly traffic: MarketTraffic;
+  private traffic!: MarketTraffic;
   private readonly isMobileGpu =
     (typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches)) ||
     (typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent));
   private vehicleHost: VehicleFactoryHost | null = null;
   private readonly promoBanners: { category: MarketPromoCategoryId; group: THREE.Group }[] = [];
   private readonly legacyShops: LegacyMarketShop[] = [];
+  private readonly noticeMaterials = new Map<string, THREE.MeshStandardMaterial>();
   private readonly marketNotices: { shop: MarketShopId; mesh: THREE.Mesh }[] = [];
   private lastPromoDay = -1;
   private lastMarketOpenMinute = -1;
@@ -187,7 +194,7 @@ export class MarketZone {
   private puddleMat!: THREE.MeshStandardMaterial;
   private readonly puddleGroup = new THREE.Group();
   private animPhase = 0;
-  private readonly villagers: MarketVillagers;
+  private villagers!: MarketVillagers;
 
   private rainPoints!: THREE.Points;
   private rainPosArr!: Float32Array;
@@ -198,7 +205,7 @@ export class MarketZone {
   private lastSyncedWeather: LeftLotWeather | null = null;
   private lastSyncedDay = -1;
 
-  constructor() {
+  constructor(day = 1, staged = false) {
     this.scene.background = this.skyColor.clone();
     this.fog = new THREE.Fog(0xbce0f7, 34, 96);
     this.scene.fog = this.fog;
@@ -220,9 +227,31 @@ export class MarketZone {
     this.sunLight.shadow.normalBias = 0.025;
     this.scene.add(this.sunLight);
 
-    this.shopMats = createMarketShopMaterials((mat) => this.shopWindowMats.push(mat));
-
     this.buildRoadAndGround();
+    if (!staged) {
+      this.buildStores();
+      this.finishMarket(day);
+    }
+  }
+
+  static async build(day: number, cancelled: () => boolean) {
+    const zone = new MarketZone(day, true);
+    let complete = false;
+    try {
+      await yieldWorldFrame();
+      if (cancelled()) return;
+      zone.buildStores();
+      await yieldWorldFrame();
+      if (cancelled()) return;
+      zone.finishMarket(day);
+      complete = true;
+      return zone;
+    } finally {
+      if (!complete) zone.dispose();
+    }
+  }
+
+  private buildStores() {
     this.buildSeedShop();
     this.buildFishingShop();
     this.buildNorthCategoryRukos();
@@ -249,7 +278,16 @@ export class MarketZone {
         this.legacyShops.length = 0;
         this.lastSyncedWeather = null;
       },
+    }).then(installed => {
+      if (!installed && !this.disposed) {
+        for (const build of this.fallbackShops) build();
+        this.lastSyncedWeather = null;
+      }
+      this.fallbackShops.length = 0;
     });
+  }
+
+  private finishMarket(day: number) {
     this.buildStreetLamps();
     this.buildFestiveStringLightsAndPennants();
     this.buildRoadsideTrees();
@@ -276,6 +314,7 @@ export class MarketZone {
     this.villagers.load();
     this.scene.onBeforeRender = (renderer, _scene, camera) => {
       this.villagers.prepareRain(camera);
+      this.instances.prepare(this.marketTrees, this.plantScatter.renderGroup);
       const shadow = renderer.shadowMap;
       if (!this.sunLight.castShadow) {
         // Hemat can be selected while this scene is already resident.
@@ -284,9 +323,8 @@ export class MarketZone {
           sun.map.dispose();
           sun.map = null;
         }
-        return;
       }
-      if (!shadow.enabled) return;
+      if (!this.sunLight.castShadow || !shadow.enabled) return this.instances.sync(camera, false);
       // A camera turn can expose a previously skipped shadow even while idle.
       const plants = this.plantShadows.prepare(camera, this.marketTrees,
         this.plantScatter.renderGroup, shadow.autoUpdate || shadow.needsUpdate);
@@ -295,8 +333,10 @@ export class MarketZone {
         prepareSunShadowTarget(this.sunLight.shadow, shadow.type, renderer.capabilities.reversedDepthBuffer);
         shadow.needsUpdate = true;
       }
+      this.instances.sync(camera, shadow.autoUpdate || shadow.needsUpdate);
     };
     this.scene.onAfterRender = () => {
+      this.instances.restore();
       this.plantShadows.restore();
       this.villagers.restoreShadows();
     };
@@ -304,7 +344,7 @@ export class MarketZone {
     this.roofSnowCaps.visible = false;
     this.scene.add(this.roofSnowCaps);
 
-    this.syncLighting(9.0, 'sunny');
+    this.syncLighting(9.0, 'sunny', day);
   }
 
   /** Start deferred NPC loads under the map loading screen, before readiness is checked. */
@@ -315,6 +355,7 @@ export class MarketZone {
   /** Warm both day/night light counts under the map loader. Current lighting
    * is restored synchronously, including if the driver rejects compilation. */
   public compileLightingVariants(renderer: THREE.WebGLRenderer, camera: THREE.Camera): Promise<unknown> {
+    this.instances.prepare(this.marketTrees, this.plantScatter.renderGroup);
     this.villagers.warmRainMaterial();
     const visible = this.nightPointLights.map(light => light.visible);
     let alternate: Promise<unknown>;
@@ -324,7 +365,13 @@ export class MarketZone {
     } finally {
       for (let i = 0; i < this.nightPointLights.length; i++) this.nightPointLights[i].visible = visible[i];
     }
-    return Promise.all([alternate, renderer.compileAsync(this.scene, camera)]);
+    // Optional LOD data must never hold the portal open on a bad connection.
+    let timeout: ReturnType<typeof setTimeout>;
+    const indices = Promise.race([
+      this.villagers.warmIndices(),
+      new Promise(resolve => { timeout = setTimeout(resolve, 350); }),
+    ]).finally(() => clearTimeout(timeout));
+    return Promise.all([alternate, renderer.compileAsync(this.scene, camera), indices]);
   }
 
   private addBox(
@@ -406,7 +453,7 @@ export class MarketZone {
       groundY,
       addBox: (w, h, d, x, y, z, mat, parent, castShadow, receiveShadow) =>
         this.addBox(w, h, d, x, y, z, mat, parent, castShadow, receiveShadow),
-      mats: this.shopMats,
+      mats: this.shopMats ??= createMarketShopMaterials(mat => this.shopWindowMats.push(mat)),
       registerGlow: (mat) => this.shopWindowMats.push(mat),
     });
   }
@@ -416,16 +463,18 @@ export class MarketZone {
    * saat tokonya tutup, menggantikan penjual yang sudah pulang ke rumah.
    */
   private addShopClosedNotice(g: THREE.Group, shop: MarketShopId, x: number, y: number, z: number): void {
-    const tex = makeMarketClosedSignTexture(shop);
-    const mat = new THREE.MeshStandardMaterial({
-      map: tex,
-      roughness: 0.58,
-      emissive: 0xffffff,
-      emissiveMap: tex,
-      emissiveIntensity: 0,
-    });
-    mat.userData.mutable = true;
-    this.shopSignMats.push(mat);
+    const { openHour, closeHour } = MARKET_SHOP_INFO[shop];
+    const key = openHour + '-' + closeHour;
+    let mat = this.noticeMaterials.get(key);
+    if (!mat) {
+      const tex = makeMarketClosedSignTexture(shop);
+      mat = new THREE.MeshStandardMaterial({
+        map: tex, roughness: 0.58, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0,
+      });
+      mat.userData.mutable = true;
+      this.noticeMaterials.set(key, mat);
+      this.shopSignMats.push(mat);
+    }
     const board = this.addBox(1.18, 0.52, 0.06, x, y, z, mat, g, false, false);
     board.visible = false;
     tagInteractable(board, {
@@ -578,53 +627,54 @@ export class MarketZone {
     const cz = MARKET_NORTH_SHOP_CENTER_Z;
     g.position.set(cx, 0, cz);
 
-    const wallTex = makeWallTexture();
-    const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, color: 0xf7ebd6, roughness: 0.82 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.72 });
-    const roofTex = makeRoofTexture(3, 2);
-    const roofMat = new THREE.MeshStandardMaterial({ map: roofTex, color: 0xb45309, roughness: 0.78 });
-    const windowMat = new THREE.MeshStandardMaterial({
-      color: 0xfef3c7,
-      emissive: 0xf59e0b,
-      emissiveIntensity: 0.25,
-      roughness: 0.35,
-    });
-    windowMat.userData.mutable = true;
-    this.shopWindowMats.push(windowMat);
     addContactShadowDecal(g, { centerX: 0, centerZ: 0, halfWidth: 3.7, halfDepth: 2.1 });
-
-    // Badan kios + lantai atas ringan (biar ruko tidak kotak polos)
-    this.addBox(7.2, 3.3, 4.0, 0, 1.65, 0, wallMat, g, true, true);
-    this.addShopUpperFloor(g, 7.2, 4.0, wallMat, trimMat, windowMat);
-    // List hijau bawah & lisplang atas (lisplang dibuat rata dinding supaya tidak menutupi plang)
-    this.addBox(7.32, 0.45, 4.12, 0, 0.22, 0, trimMat, g, false, true);
-    this.addBox(7.5, 0.24, 4.1, 0, 3.36, 0.0, trimMat, g, false, true);
-    // Atap miring + salju opsional
-    this.exteriorWetness.add(roofMat);
-    const roof = this.addBox(7.9, 0.28, 4.9, 0, 5.5, 0.1, roofMat, g, true, true);
-    roof.rotation.x = 0.12;
-
-
-    // Fasad & etalase khas Kios Bibit & Tani: rak bibit, karung pupuk, pot, kanopi hijau.
-    this.addShopfront(g, 'seed', 7.2, 1, 2.0, MARKET_PATIO_TOP_Y);
     this.addShopClosedNotice(g, 'seed', -1.65, 1.5, 2.16);
+    this.fallbackShops.push(() => {
+      const wallTex = makeWallTexture();
+      const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, color: 0xf7ebd6, roughness: 0.82 });
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.72 });
+      const roofTex = makeRoofTexture(3, 2);
+      const roofMat = new THREE.MeshStandardMaterial({ map: roofTex, color: 0xb45309, roughness: 0.78 });
+      const windowMat = new THREE.MeshStandardMaterial({
+        color: 0xfef3c7,
+        emissive: 0xf59e0b,
+        emissiveIntensity: 0.25,
+        roughness: 0.35,
+      });
+      windowMat.userData.mutable = true;
+      this.shopWindowMats.push(windowMat);
 
-    // Plang Kios Bibit & Tani
-    this.addShopSign(
-      g,
-      {
-        title: 'KIOS BIBIT & TANI RT 04',
-        subtitle: 'Bibit Sayur · Pupuk Subur',
-        icon: 'seed',
-        bgTop: '#166534',
-        bgBottom: '#0b3d22',
-        accent: '#fde047',
-        ink: '#f8fafc',
-        frameColor: 0x14532d,
-      },
-      { y: 3.32, wallZ: 2.0, facing: 1 }
-    );
+      // Badan kios + lantai atas ringan (biar ruko tidak kotak polos)
+      this.addBox(7.2, 3.3, 4.0, 0, 1.65, 0, wallMat, g, true, true);
+      this.addShopUpperFloor(g, 7.2, 4.0, wallMat, trimMat, windowMat);
+      // List hijau bawah & lisplang atas (lisplang dibuat rata dinding supaya tidak menutupi plang)
+      this.addBox(7.32, 0.45, 4.12, 0, 0.22, 0, trimMat, g, false, true);
+      this.addBox(7.5, 0.24, 4.1, 0, 3.36, 0.0, trimMat, g, false, true);
+      // Atap miring + salju opsional
+      this.exteriorWetness.add(roofMat);
+      const roof = this.addBox(7.9, 0.28, 4.9, 0, 5.5, 0.1, roofMat, g, true, true);
+      roof.rotation.x = 0.12;
 
+
+      // Fasad & etalase khas Kios Bibit & Tani: rak bibit, karung pupuk, pot, kanopi hijau.
+      this.addShopfront(g, 'seed', 7.2, 1, 2.0, MARKET_PATIO_TOP_Y);
+
+      // Plang Kios Bibit & Tani
+      this.addShopSign(
+        g,
+        {
+          title: 'KIOS BIBIT & TANI RT 04',
+          subtitle: 'Bibit Sayur · Pupuk Subur',
+          icon: 'seed',
+          bgTop: '#166534',
+          bgBottom: '#0b3d22',
+          accent: '#fde047',
+          ink: '#f8fafc',
+          frameColor: 0x14532d,
+        },
+        { y: 3.32, wallZ: 2.0, facing: 1 }
+      );
+    });
     this.scene.add(g);
     this.colliders.push({
       minX: cx - 3.7,
@@ -641,51 +691,52 @@ export class MarketZone {
     const cz = MARKET_NORTH_SHOP_CENTER_Z;
     g.position.set(cx, 0, cz);
 
-    const wallTex = makeWallTexture();
-    const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, color: 0xe0f2fe, roughness: 0.8 });
-    const blueTrimMat = new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.68 });
-    const roofTex = makeRoofTexture(3, 2);
-    const roofMat = new THREE.MeshStandardMaterial({ map: roofTex, color: 0x1e3a5f, roughness: 0.78 });
-    const windowMat = new THREE.MeshStandardMaterial({
-      color: 0xe0f2fe,
-      emissive: 0x38bdf8,
-      emissiveIntensity: 0.22,
-      roughness: 0.35,
-    });
-    windowMat.userData.mutable = true;
-    this.shopWindowMats.push(windowMat);
     addContactShadowDecal(g, { centerX: 0, centerZ: 0, halfWidth: 3.7, halfDepth: 2.1 });
-
-    // Badan toko pancing
-    this.addBox(7.2, 3.3, 4.0, 0, 1.65, 0, wallMat, g, true, true);
-    this.addShopUpperFloor(g, 7.2, 4.0, wallMat, blueTrimMat, windowMat);
-    this.addBox(7.32, 0.45, 4.12, 0, 0.22, 0, blueTrimMat, g, false, true);
-    this.addBox(7.5, 0.24, 4.1, 0, 3.36, 0.0, blueTrimMat, g, false, true);
-    this.exteriorWetness.add(roofMat);
-    const roof = this.addBox(7.9, 0.28, 4.9, 0, 5.5, 0.1, roofMat, g, true, true);
-    roof.rotation.x = 0.12;
-
-
-    // Fasad & etalase khas Toko Pancing: joran, akuarium, pelampung, & kanopi biru-putih.
-    this.addShopfront(g, 'fishing', 7.2, 1, 2.0, MARKET_PATIO_TOP_Y);
     this.addShopClosedNotice(g, 'fishing', 1.65, 1.5, 2.16);
+    this.fallbackShops.push(() => {
+      const wallTex = makeWallTexture();
+      const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, color: 0xe0f2fe, roughness: 0.8 });
+      const blueTrimMat = new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.68 });
+      const roofTex = makeRoofTexture(3, 2);
+      const roofMat = new THREE.MeshStandardMaterial({ map: roofTex, color: 0x1e3a5f, roughness: 0.78 });
+      const windowMat = new THREE.MeshStandardMaterial({
+        color: 0xe0f2fe,
+        emissive: 0x38bdf8,
+        emissiveIntensity: 0.22,
+        roughness: 0.35,
+      });
+      windowMat.userData.mutable = true;
+      this.shopWindowMats.push(windowMat);
 
-    // Plang Toko Pancing & Tas
-    this.addShopSign(
-      g,
-      {
-        title: 'TOKO PANCING & TAS RT 04',
-        subtitle: 'Joran Pemula · Joran Pro · Upgrade Tas',
-        icon: 'fishing',
-        bgTop: '#075985',
-        bgBottom: '#0c2f4a',
-        accent: '#7dd3fc',
-        ink: '#f8fafc',
-        frameColor: 0x0369a1,
-      },
-      { y: 3.32, wallZ: 2.0, facing: 1 }
-    );
+      // Badan toko pancing
+      this.addBox(7.2, 3.3, 4.0, 0, 1.65, 0, wallMat, g, true, true);
+      this.addShopUpperFloor(g, 7.2, 4.0, wallMat, blueTrimMat, windowMat);
+      this.addBox(7.32, 0.45, 4.12, 0, 0.22, 0, blueTrimMat, g, false, true);
+      this.addBox(7.5, 0.24, 4.1, 0, 3.36, 0.0, blueTrimMat, g, false, true);
+      this.exteriorWetness.add(roofMat);
+      const roof = this.addBox(7.9, 0.28, 4.9, 0, 5.5, 0.1, roofMat, g, true, true);
+      roof.rotation.x = 0.12;
 
+
+      // Fasad & etalase khas Toko Pancing: joran, akuarium, pelampung, & kanopi biru-putih.
+      this.addShopfront(g, 'fishing', 7.2, 1, 2.0, MARKET_PATIO_TOP_Y);
+
+      // Plang Toko Pancing & Tas
+      this.addShopSign(
+        g,
+        {
+          title: 'TOKO PANCING & TAS RT 04',
+          subtitle: 'Joran Pemula · Joran Pro · Upgrade Tas',
+          icon: 'fishing',
+          bgTop: '#075985',
+          bgBottom: '#0c2f4a',
+          accent: '#7dd3fc',
+          ink: '#f8fafc',
+          frameColor: 0x0369a1,
+        },
+        { y: 3.32, wallZ: 2.0, facing: 1 }
+      );
+    });
     this.scene.add(g);
     this.colliders.push({
       minX: cx - 3.7,
@@ -737,42 +788,43 @@ export class MarketZone {
       },
     ] as const;
 
-    const wallTex = makeWallTexture();
+    let wallTex: THREE.Texture | undefined;
 
     for (const spec of specs) {
       const g = new THREE.Group();
       const cz = MARKET_NORTH_SHOP_CENTER_Z;
       g.position.set(spec.cx, 0, cz);
 
-      const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, color: spec.wall, roughness: 0.82 });
-      const trimMat = new THREE.MeshStandardMaterial({ color: spec.trim, roughness: 0.68 });
-      const roofMat = new THREE.MeshStandardMaterial({ map: makeRoofTexture(3, 2), color: spec.roof, roughness: 0.78 });
-      const windowMat = new THREE.MeshStandardMaterial({
-        color: 0xf8fafc,
-        emissive: spec.winGlow,
-        emissiveIntensity: 0.24,
-        roughness: 0.32,
-      });
-      windowMat.userData.mutable = true;
-      this.shopWindowMats.push(windowMat);
       addContactShadowDecal(g, { centerX: 0, centerZ: 0, halfWidth: 3.7, halfDepth: 2.1 });
-
-      this.addBox(7.2, 3.3, 4.0, 0, 1.65, 0, wallMat, g, true, true);
-      this.addShopUpperFloor(g, 7.2, 4.0, wallMat, trimMat, windowMat);
-      this.addBox(7.32, 0.45, 4.12, 0, 0.22, 0, trimMat, g, false, true);
-      this.addBox(7.5, 0.24, 4.1, 0, 3.36, 0.0, trimMat, g, false, true);
-      this.exteriorWetness.add(roofMat);
-      const roof = this.addBox(7.9, 0.28, 4.9, 0, 5.5, 0.1, roofMat, g, true, true);
-      roof.rotation.x = 0.12;
-
-
-      // Fasad & etalase khas tiap ruko (mebel kayu atau elektronik modern) + papan "TUTUP".
-      this.addShopfront(g, spec.shop, 7.2, 1, 2.0, MARKET_PATIO_TOP_Y);
       this.addShopClosedNotice(g, spec.shop, -2.0, 1.5, 2.16);
+      this.fallbackShops.push(() => {
+        const wallMat = new THREE.MeshStandardMaterial({ map: wallTex ??= makeWallTexture(), color: spec.wall, roughness: 0.82 });
+        const trimMat = new THREE.MeshStandardMaterial({ color: spec.trim, roughness: 0.68 });
+        const roofMat = new THREE.MeshStandardMaterial({ map: makeRoofTexture(3, 2), color: spec.roof, roughness: 0.78 });
+        const windowMat = new THREE.MeshStandardMaterial({
+          color: 0xf8fafc,
+          emissive: spec.winGlow,
+          emissiveIntensity: 0.24,
+          roughness: 0.32,
+        });
+        windowMat.userData.mutable = true;
+        this.shopWindowMats.push(windowMat);
 
-      // Plang nama ruko
-      this.addShopSign(g, spec.sign, { y: 3.32, wallZ: 2.0, facing: 1 });
+        this.addBox(7.2, 3.3, 4.0, 0, 1.65, 0, wallMat, g, true, true);
+        this.addShopUpperFloor(g, 7.2, 4.0, wallMat, trimMat, windowMat);
+        this.addBox(7.32, 0.45, 4.12, 0, 0.22, 0, trimMat, g, false, true);
+        this.addBox(7.5, 0.24, 4.1, 0, 3.36, 0.0, trimMat, g, false, true);
+        this.exteriorWetness.add(roofMat);
+        const roof = this.addBox(7.9, 0.28, 4.9, 0, 5.5, 0.1, roofMat, g, true, true);
+        roof.rotation.x = 0.12;
 
+
+        // Fasad & etalase khas tiap ruko (mebel kayu atau elektronik modern) + papan "TUTUP".
+        this.addShopfront(g, spec.shop, 7.2, 1, 2.0, MARKET_PATIO_TOP_Y);
+
+        // Plang nama ruko
+        this.addShopSign(g, spec.sign, { y: 3.32, wallZ: 2.0, facing: 1 });
+      });
       this.scene.add(g);
       this.colliders.push({
         minX: spec.cx - 3.85,
@@ -839,46 +891,47 @@ export class MarketZone {
         shop: 'pet',
       },
     ] as const;
-    const rukoWallTex = makeWallTexture();
+    let rukoWallTex: THREE.Texture | undefined;
 
     for (const spec of rukoSpecs) {
       const g = new THREE.Group();
       const cz = MARKET_SOUTH_SHOP_CENTER_Z;
       g.position.set(spec.x, 0, cz);
       g.scale.z = MARKET_SOUTH_SHOP_FALLBACK_DEPTH_SCALE;
-      const wallMat = new THREE.MeshStandardMaterial({
-        map: rukoWallTex,
-        color: spec.wall,
-        roughness: 0.84,
-      });
-      const roofMat = new THREE.MeshStandardMaterial({
-        map: makeRoofTexture(3, 2),
-        color: spec.roof,
-        roughness: 0.8,
-      });
-      const awningMat = new THREE.MeshStandardMaterial({ color: spec.awning, roughness: 0.68 });
-      const rukoWinMat = new THREE.MeshStandardMaterial({
-        color: 0xfef9c3,
-        emissive: 0xfbbf24,
-        emissiveIntensity: 0.22,
-        roughness: 0.34,
-      });
-      rukoWinMat.userData.mutable = true;
-      this.shopWindowMats.push(rukoWinMat);
       addContactShadowDecal(g, { centerX: 0, centerZ: 0, halfWidth: 4.2, halfDepth: 2.7 });
-
-      this.addBox(8.2, 4.4, 5.2, 0, 2.2, 0, wallMat, g, false, true);
-      this.addShopUpperFloor(g, 8.2, 5.2, wallMat, awningMat, rukoWinMat, 4.4);
-      this.exteriorWetness.add(roofMat);
-      this.addBox(8.8, 0.36, 5.8, 0, 6.58, 0, roofMat, g, false, true);
-
-
-      // Fasad & etalase khas ruko seberang (sanitasi, cat/material, atau pet shop) + papan "TUTUP".
-      this.addShopfront(g, spec.shop, 8.2, -1, -2.6, 0.13);
       this.addShopClosedNotice(g, spec.shop, 0, 1.5, -2.76);
+      this.fallbackShops.push(() => {
+        const wallMat = new THREE.MeshStandardMaterial({
+          map: rukoWallTex ??= makeWallTexture(),
+          color: spec.wall,
+          roughness: 0.84,
+        });
+        const roofMat = new THREE.MeshStandardMaterial({
+          map: makeRoofTexture(3, 2),
+          color: spec.roof,
+          roughness: 0.8,
+        });
+        const awningMat = new THREE.MeshStandardMaterial({ color: spec.awning, roughness: 0.68 });
+        const rukoWinMat = new THREE.MeshStandardMaterial({
+          color: 0xfef9c3,
+          emissive: 0xfbbf24,
+          emissiveIntensity: 0.22,
+          roughness: 0.34,
+        });
+        rukoWinMat.userData.mutable = true;
+        this.shopWindowMats.push(rukoWinMat);
 
-      this.addShopSign(g, spec.sign, { y: 3.48, wallZ: -2.6, facing: -1 });
+        this.addBox(8.2, 4.4, 5.2, 0, 2.2, 0, wallMat, g, false, true);
+        this.addShopUpperFloor(g, 8.2, 5.2, wallMat, awningMat, rukoWinMat, 4.4);
+        this.exteriorWetness.add(roofMat);
+        this.addBox(8.8, 0.36, 5.8, 0, 6.58, 0, roofMat, g, false, true);
 
+
+        // Fasad & etalase khas ruko seberang (sanitasi, cat/material, atau pet shop) + papan "TUTUP".
+        this.addShopfront(g, spec.shop, 8.2, -1, -2.6, 0.13);
+
+        this.addShopSign(g, spec.sign, { y: 3.48, wallZ: -2.6, facing: -1 });
+      });
       this.scene.add(g);
       this.colliders.push({
         minX: spec.x - 4.2,
@@ -1019,7 +1072,7 @@ export class MarketZone {
     // jadi pemain bisa masuk/keluar lewat sisi kanan maupun kiri gapura.
     const westGate = new THREE.Group();
     westGate.position.set(-21.6, 0, 0);
-    const gatePostMat = new THREE.MeshStandardMaterial({
+    const gatePostMat = this.gatePostMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       roughness: 0.85,
       map: makeWoodTexture('#6b4423', '#452a15'),
@@ -1096,6 +1149,7 @@ export class MarketZone {
     }
     dressMarketGate(westGate, westPostZs, this.lampBulbMat);
     batchRigidChildren(westGate);
+    trimMarketAssembly(westGate);
     this.scene.add(westGate);
 
     // Empat tiang gapura barat solid supaya pemain tidak bisa menembusnya.
@@ -1173,14 +1227,11 @@ export class MarketZone {
       if (child instanceof THREE.Group) batchRigidChildren(child);
     }
     batchRigidChildren(alley);
+    trimMarketAssembly(alley);
     this.scene.add(alley);
 
     // Dua tiang lentera kampung di sisi kiri gang (posisi & bahan sama dengan gang samping kos).
-    const lampPostMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.85,
-      map: makeWoodTexture('#6b4423', '#452a15'),
-    });
+    const lampPostMat = this.gatePostMat;
     dressMarketWalk(g, MARKET_ALLEY_DRESSING);
     for (const lz of [2.6, -2.6]) {
       this.addBox(0.11, 2.25, 0.11, -1.32, 1.12, lz, lampPostMat, g, false, false);
@@ -1218,6 +1269,7 @@ export class MarketZone {
     });
     dressMarketGate(gardenGate, [-1.32, 1.32]);
     batchRigidChildren(gardenGate);
+    trimMarketAssembly(gardenGate);
     // Dua tiang gapura gang solid.
     this.colliders.push({ minX: cx - 1.46, maxX: cx - 1.18, minZ: -5.64, maxZ: -5.36, floor: 1 });
     this.colliders.push({ minX: cx + 1.18, maxX: cx + 1.46, minZ: -5.64, maxZ: -5.36, floor: 1 });
@@ -1280,6 +1332,15 @@ export class MarketZone {
       this.puddleGroup.add(m);
     }
     this.ripples = addRipples(this.puddleGroup);
+    // Non-overlapping puddles use one plane and one material; keep the ripple centres.
+    const puddles = new THREE.InstancedMesh(geo, this.puddleMat, spots.length);
+    for (let i = 0; i < spots.length; i++) {
+      const plane = this.puddleGroup.children[0];
+      plane.updateMatrix();
+      puddles.setMatrixAt(i, plane.matrix);
+      plane.removeFromParent();
+    }
+    this.puddleGroup.add(puddles);
     this.puddleGroup.visible = false;
     this.scene.add(this.puddleGroup);
   }
@@ -1493,7 +1554,7 @@ export class MarketZone {
 
     // Kendaraan pasar mengikuti aturan jalan raya KosKita: rem mendadak + balon omelan,
     // berhenti ramah di zebra cross, antre, klakson saat Juragan nyebrang, & collider solid.
-    this.traffic.update(safeDt, playerPos);
+    this.traffic.update(safeDt, playerPos, camera);
 
     if (this.activeWeather === 'rain' && this.rainPoints.visible) {
       this.ripples.update(this.animPhase);
@@ -1576,6 +1637,7 @@ export class MarketZone {
       const banner = new THREE.Mesh(bannerGeo, bannerMat);
       banner.position.set(p.x, p.y, zCenter);
       group.add(banner);
+      batchRigidChildren(group);
       group.visible = false;
       this.scene.add(group);
       this.promoBanners.push({ category: p.category, group });
@@ -1596,20 +1658,23 @@ export class MarketZone {
 
   public dispose(): void {
     this.disposed = true;
-    this.villagers.dispose();
+    if (this.villagers) this.villagers.dispose();
+    this.instances.dispose();
     disposeObject3D(this.scene);
-    this.plantScatter.dispose();
+    this.plantScatter?.dispose();
     this.colliders.length = 0;
     this.interactables.length = 0;
     this.nightPointLights.length = 0;
     this.treeLeafMats.length = 0;
     this.treeSnowCaps.length = 0;
     this.exteriorWetness.clear();
+    this.fallbackShops.length = 0;
     this.shopWindowMats.length = 0;
     this.shopSignMats.length = 0;
-    this.street.dispose();
-    this.traffic.dispose();
+    this.street?.dispose();
+    this.traffic?.dispose();
     this.promoBanners.length = 0;
+    this.noticeMaterials.clear();
     this.marketNotices.length = 0;
     this.legacyShops.length = 0;
   }
