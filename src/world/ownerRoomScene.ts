@@ -1,3 +1,4 @@
+import { buildOwnerPlant } from './ownerPlant';
 import { createCatalogModel } from './ownerCatalogModels';
 // Interior Rumah Juragan (kamar pribadi pemilik kos): ruang 7,2 × 5,4 m bergaya
 // rumah hangat — kasur bersprei, meja catatan, lemari, rak buku, karpet tenun, kipas,
@@ -47,7 +48,6 @@ import {
   buildOwnerCoatHooks,
   buildOwnerFan,
   buildOwnerHamper,
-  buildOwnerPlant,
   buildOwnerPowerStrip,
   buildOwnerRug,
   buildOwnerSatchel,

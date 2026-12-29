@@ -37,6 +37,7 @@ export interface OwnerRoomMaterials {
   readonly terracotta: THREE.MeshStandardMaterial;
   readonly soil: THREE.MeshStandardMaterial;
   readonly leaf: THREE.MeshStandardMaterial;
+  readonly pottedPlant: THREE.MeshStandardMaterial;
   readonly leafDark: THREE.MeshStandardMaterial;
   readonly cardboard: THREE.MeshStandardMaterial;
   readonly dark: THREE.MeshStandardMaterial;
@@ -109,6 +110,7 @@ export function createOwnerRoomMaterials(): OwnerRoomMaterials {
     terracotta: std(0xb45309, 0.88),
     soil: std(0x3f2d1b, 0.96),
     leaf: std(0x2f7d32, 0.86),
+    pottedPlant: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .88, side: THREE.DoubleSide }),
     leafDark: std(0x1f5d28, 0.86),
     cardboard: std(0xb08968, 0.92),
     dark: std(0x1f2937, 0.72),

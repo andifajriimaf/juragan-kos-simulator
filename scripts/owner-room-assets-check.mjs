@@ -69,6 +69,12 @@ try {
   await Promise.all(OWNER_ASSET_IDS.map(id => assets.ensure(id)));
   assert.ok(assets.ready);
   assert.equal(OWNER_ASSET_IDS.length, 36);
+  for (const id of ['radio', 'fan', 'wall_clock', 'curtains', 'plant', 'succulent']) {
+    const model = assets.create(id);
+    const { triangles } = roomBudget(model);
+    assert.ok(triangles > 0 && triangles <= 1700, id);
+    disposeObject3D(model);
+  }
   const room = new OwnerRoomScene(undefined, assets);
   room.group.updateMatrixWorld(true);
   for (const id of OWNER_ASSET_IDS) {
@@ -231,6 +237,15 @@ try {
   assert.ok(ml.install('owned-6'),'painting slot');
   const curtain = ml.install('owned-7'); assert.ok(curtain,'window slot');
   assert.equal(curtain.anchor,'window');
+  const cotton = root => {
+    let color;
+    root.traverse(o => {
+      if (o.isMesh && o.material.name === 'Ivory cotton') color = o.material.color.getHex();
+    });
+    return color;
+  };
+  assert.equal(cotton(curtain.root), 0x9aaf79);
+  assert.notEqual(cotton(mountedRoom.group.getObjectByName('owner-original-curtains')), 0x9aaf79);
   assert.equal(mountedRoom.group.getObjectByName('owner-original-curtains').visible,false);
   const saved = ml.snapshot();
   assert.equal(saved['owned-3'].anchor,deskExtra.id);
@@ -254,13 +269,21 @@ try {
     rebuilt.group.visible = true;
     const { draws, triangles } = roomBudget(rebuilt.group);
     console.log('Lv' + tier, draws, 'draws,', triangles, 'triangles');
-    assert.ok(draws > 0 && draws <= 110 && triangles <= 27000, 'furnished interior budget');
+    const [maxDraws, maxTriangles] = [[44, 20500], [82, 19500], [93, 22000], [106, 25000]][tier - 1];
+    assert.ok(draws > 0 && draws <= maxDraws && triangles <= maxTriangles, 'furnished interior budget');
     assert.equal(rebuilt.getInteractables().length, 4);
     assert.equal(Boolean(rebuilt.layout.get('bed').root.getObjectByName('cozy_bed')), tier === 1);
     assert.equal(Boolean(rebuilt.layout.get('desk').root.getObjectByName('cozy_desk')), tier === 1);
     assert.ok(rebuilt.group.getObjectByName('cozy_floor_wood_tiles'));
     assert.ok(rebuilt.group.getObjectByName('cozy_window'));
     if (tier === 4) {
+      rebuilt.setEditing(true);
+      for (const id of ['plant1', 'plant2', 'plant3']) {
+        const pot = roomBudget(rebuilt.layout.get(id).root);
+        assert.equal(pot.draws, 1, id);
+        assert.ok(pot.triangles <= 340);
+      }
+      rebuilt.setEditing(false);
       const extras = ['hamper', 'radio', 'fan', 'desk', 'bookshelf', 'plant']
         .map((sku, i) => ({ id: 'owned-' + (i + 1), sku }));
       rebuilt.layout.load(rebuilt.layout.snapshot(), { nextId: 7, items: extras });
@@ -269,7 +292,7 @@ try {
       for (const i of [3, 0, 1, 2, 4, 5]) assert.ok(rebuilt.layout.install(extras[i].id), extras[i].sku);
       rebuilt.setEditing(false);
       const furnished = roomBudget(rebuilt.group);
-      assert.ok(furnished.draws <= 120 && furnished.triangles <= 37000, 'Lv4 + six purchases');
+      assert.ok(furnished.draws <= 115 && furnished.triangles <= 33000, 'Lv4 + six purchases');
       console.log('Lv4 + six purchases', furnished);
     }
     disposeObject3D(rebuilt.group);

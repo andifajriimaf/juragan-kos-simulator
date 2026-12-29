@@ -47,7 +47,7 @@ export class OwnerRoomAssets {
 
   private async fetchTemplate(id: OwnerAssetId): Promise<void> {
     try {
-      const model = this.read ? await this.read(id) : (await this.loader.loadAsync(ROOT + id + '.glb?v=3')).scene;
+      const model = this.read ? await this.read(id) : (await this.loader.loadAsync(ROOT + id + '.glb?v=4')).scene;
       if (!this.read) registerOwnedGltfTextures(model);
       if (this.disposed) { disposeObject3D(model); return; }
       this.templates.set(id, model);

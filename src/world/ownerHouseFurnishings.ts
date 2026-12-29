@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { OwnerHouseTier } from '../game/core/ownerHouseProgress.ts';
 import { OWNER_ROOM_ANNEX_WIDTH, OWNER_ROOM_HALF_WIDTH } from '../game/core/ownerRoom.ts';
 import { addBox, addRoundedBox, addCylinder, addCushion, ownerWood, type OwnerRoomMaterials } from './ownerRoomKit';
-import { buildOwnerPlant } from './ownerRoomDecor';
+import { buildOwnerPlant } from './ownerPlant';
 import type { OwnerLayout } from './ownerLayout';
 
 // Bangun dalam koordinat ruang, lalu pusatkan pivot sebelum diputar pemain.
@@ -107,7 +107,12 @@ function buildDining(parent: THREE.Group, m: OwnerRoomMaterials, layout: OwnerLa
     const seat = new THREE.Group();
     addRoundedBox(seat, 0.4, 0.07, 0.4, x + dx, 0.46, z + 0.59, m.fabricCream);
     addRoundedBox(seat, 0.4, 0.48, 0.06, x + dx, 0.72, z + 0.76, m.woodDark);
-    for (const lx of [-0.15, 0.15]) addBox(seat, 0.045, 0.43, 0.35, x + dx + lx, 0.215, z + 0.59, m.woodDark);
+    for (const lx of [-0.15, 0.15]) for (const lz of [-0.14, 0.14]) {
+      addBox(seat, 0.05, 0.43, 0.05, x + dx + lx, 0.215, z + 0.59 + lz, m.woodDark);
+    }
+    for (const side of [-1, 1]) {
+      addBox(seat, 0.31, 0.025, 0.01, x + dx, 0.89, z + 0.76 + side * 0.032, m.fabricCream);
+    }
     addCushion(seat, 0.35, 0.064, 0.34, x + dx, 0.52, z + 0.59, m.fabricGreen);
     place(layout, dx < 0 ? 'leftSeat' : 'rightSeat', seat, x + dx, z + 0.59, [0.4, 0.4]);
   }

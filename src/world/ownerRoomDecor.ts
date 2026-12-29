@@ -5,7 +5,6 @@
 import * as THREE from 'three';
 import {
   addBox,
-  addCushion,
   addCylinder,
   addPlane,
   addSphere,
@@ -39,31 +38,6 @@ export function buildOwnerFan(m: OwnerRoomMaterials): THREE.Group {
     addBox(g, 0.013, 0.63, 0.012, 0, 1.1, 0.15, m.fabricGreen, false).rotation.z = angle;
   }
   addCylinder(g, 0.06, 0.06, 0.06, 0, 1.1, 0.15, m.brass, 8, false).rotation.x = Math.PI / 2;
-  return g;
-}
-
-/** Tanaman hias pot terakota dengan daun lebar bergaya monstera sederhana. */
-export function buildOwnerPlant(m: OwnerRoomMaterials): THREE.Group {
-  const g = new THREE.Group();
-  addCylinder(g, 0.21, 0.16, 0.36, 0, 0.18, 0, m.terracotta, 10);
-  addCylinder(g, 0.225, 0.225, 0.045, 0, 0.36, 0, m.terracotta, 10, false, false);
-  addCylinder(g, 0.185, 0.185, 0.02, 0, 0.365, 0, m.soil, 8, false, false);
-  addCylinder(g, 0.202, 0.195, 0.045, 0, 0.257, 0, m.linenBeige, 10, false, true, true);
-  for (let i = 0; i < 6; i++) {
-    const ang = (i / 6) * Math.PI * 2 + 0.3;
-    const height = 0.42 + (i % 3) * 0.17;
-    const leaf = addCushion(
-      g,
-      0.19,
-      height,
-      0.035,
-      Math.sin(ang) * 0.12,
-      0.38 + height / 2,
-      Math.cos(ang) * 0.12,
-      i % 2 === 0 ? m.leaf : m.leafDark
-    );
-    leaf.rotation.set(0.33 + (i % 3) * 0.18, ang, 0, 'YXZ');
-  }
   return g;
 }
 
