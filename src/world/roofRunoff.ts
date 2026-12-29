@@ -1,3 +1,4 @@
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
 
 /**
@@ -56,7 +57,10 @@ function getStreakTexture(): THREE.CanvasTexture {
       const x = rand() * STREAK_SIZE;
       const w = 1 + rand() * 3;
       ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 255, 255, 0.5)' : 'rgba(148, 180, 208, 0.3)';
+      // Broken streaks make the vertical texture scroll visible.
       ctx.fillRect(x, 0, w, STREAK_SIZE);
+      ctx.fillStyle = 'rgba(255,255,255,0.48)';
+      ctx.fillRect(x, rand() * STREAK_SIZE, w, 5 + rand() * STREAK_SIZE * 0.32);
     }
   }
   const tex = new THREE.CanvasTexture(canvas);
@@ -81,6 +85,7 @@ export function buildRoofRunoffStreams(parent: THREE.Object3D): RoofRunoffRefs {
     opacity: 0,
     depthWrite: false,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
   });
 
   const group = new THREE.Group();
@@ -96,17 +101,15 @@ export function buildRoofRunoffStreams(parent: THREE.Object3D): RoofRunoffRefs {
   // Geometri bersama untuk kedua sisi: sambungan pendek & cucuran keluar.
   const connectorGeo = new THREE.CylinderGeometry(DOWNSPOUT_RADIUS, DOWNSPOUT_RADIUS, CONNECTOR_LENGTH, 8, 1, true);
   const pourGeo = new THREE.CylinderGeometry(DOWNSPOUT_RADIUS, DOWNSPOUT_RADIUS * 0.8, POUR_HEIGHT, 8, 1, true);
-  for (const dir of [-1, 1] as const) {
-    const x = DOWNSPOUT_X * dir;
-    // Dari talang depan turun ke mulut talang tegak.
-    const connector = new THREE.Mesh(connectorGeo, material);
-    connector.rotation.x = Math.PI / 2;
-    connector.position.set(x, CONNECTOR_Y, (DOWNSPOUT_Z + -0.34) / 2);
-    group.add(connector);
-    // Cucuran keluar di bawah talang tegak.
-    const pour = new THREE.Mesh(pourGeo, material);
-    pour.position.set(x, POUR_Y, DOWNSPOUT_Z);
-    group.add(pour);
+  connectorGeo.rotateX(Math.PI / 2).translate(0, CONNECTOR_Y, (DOWNSPOUT_Z - 0.34) / 2);
+  pourGeo.translate(0, POUR_Y, DOWNSPOUT_Z);
+  const streamGeo = mergeGeometries([connectorGeo, pourGeo]);
+  connectorGeo.dispose();
+  pourGeo.dispose();
+  for (const dir of [-1, 1]) {
+    const stream = new THREE.Mesh(streamGeo, material);
+    stream.position.x = DOWNSPOUT_X * dir;
+    group.add(stream);
   }
 
   parent.add(group);
@@ -137,6 +140,7 @@ export function createNeighborRoofRunoffRefs(): NeighborRoofRunoffRefs {
     opacity: 0,
     depthWrite: false,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
   });
   return { groups: [], material, lastRaining: false };
 }
@@ -159,18 +163,16 @@ export function attachNeighborHouseRunoff(
 
   const frontZ = depth / 2;
   // Cucuran tipis di tepi kanopi depan (menghadap jalan) + 2 talang sudut depan atap.
-  const eaveStrip = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.88, 0.34), refs.material);
-  eaveStrip.position.set(0, 2.58, frontZ + 1.48);
-  eaveStrip.userData.noOcclusion = true;
-  group.add(eaveStrip);
-
-  const cornerGeo = new THREE.CylinderGeometry(0.036, 0.03, height * 0.82, 6, 1, true);
-  for (const side of [-1, 1] as const) {
-    const stream = new THREE.Mesh(cornerGeo, refs.material);
-    stream.position.set(side * (width * 0.5 + 0.16), height * 0.52, frontZ + 0.16);
-    stream.userData.noOcclusion = true;
-    group.add(stream);
+  const eave = new THREE.PlaneGeometry(width * 0.88, 0.34).translate(0, 2.58, frontZ + 1.48);
+  const parts: THREE.BufferGeometry[] = [eave];
+  for (const side of [-1, 1]) {
+    parts.push(new THREE.CylinderGeometry(0.036, 0.03, height * 0.82, 6, 1, true)
+      .translate(side * (width * 0.5 + 0.16), height * 0.52, frontZ + 0.16));
   }
+  const stream = new THREE.Mesh(mergeGeometries(parts), refs.material);
+  for (const part of parts) part.dispose();
+  stream.userData.noOcclusion = true;
+  group.add(stream);
 
   houseGroup.add(group);
   refs.groups.push(group);

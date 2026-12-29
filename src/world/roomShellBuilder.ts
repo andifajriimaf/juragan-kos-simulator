@@ -1,3 +1,4 @@
+import { createBathDoor } from './bathDoorRow.ts';
 import { batchBuildingBoxes } from './buildingBoxBatch.ts';
 import * as THREE from 'three';
 import { getWallPaint } from '../data/data.ts';
@@ -139,15 +140,7 @@ export function buildRoomShellAndBathroom(
   // Frosted PVC bathroom doorway frame + REAL INTERACTIVE HINGED BATHROOM DOOR!
   host.addBox(0.06, 2.25, 0.18, cx - 0.16, baseY + 1.24, divZ, host.mat(0xe7c69a, 0.65), parent);
   host.addBox(0.06, 2.25, 0.18, cx + 0.88, baseY + 1.24, divZ, host.mat(0xe7c69a, 0.65), parent);
-  const bathDoorPivot = new THREE.Group();
-  bathDoorPivot.position.set(cx - 0.14, baseY + 0.16, divZ);
-  const bathDoorPanel = host.addBox(1.0, 2.12, 0.08, 0.5, 1.06, 0, host.mat(isVipB ? 0x946041 : 0xc89469, 0.75), bathDoorPivot);
-  const knobs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.05, 6, 4),
-    host.mat(isVipB ? 0xf59e0b : 0xe2e8f0, 0.25), 2);
-  const knobPose = new THREE.Matrix4();
-  knobs.setMatrixAt(0, knobPose.makeTranslation(0.86, 1, 0.06));
-  knobs.setMatrixAt(1, knobPose.makeTranslation(0.86, 1, -0.06));
-  bathDoorPivot.add(knobs);
+  const bathDoorPivot = createBathDoor(parent, isVipB, cx - 0.14, baseY + 0.16, divZ);
   tagInteractable(bathDoorPivot, {
     id: `bath_door_${idx}`,
     kind: 'bath_door',
@@ -155,7 +148,7 @@ export function buildRoomShellAndBathroom(
     label: `Buka / Tutup Pintu Kamar Mandi ${roomNum}`,
   });
   parent.add(bathDoorPivot);
-  host.interactables.push(bathDoorPanel);
+  host.interactables.push(bathDoorPivot.children[0]);
 
   // REAR EN-SUITE BATHROOM EXTENSION (Blok B: spacious 3.2m luxury marble spa bathroom!)
   const bathFloorMat = isVipB

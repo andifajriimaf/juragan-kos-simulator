@@ -56,6 +56,8 @@ test('cucuran air hujan atap rumah seberang tampil & mengalir saat hujan lalu be
     const runoffGroup = attachNeighborHouseRunoff(refs, house, 7.0, 3.5, 5.2);
 
     assert.equal(runoffGroup.parent, house);
+    assert.equal(runoffGroup.children.length, 1);
+    assert.ok(refs.material.forceSinglePass);
     assert.equal(runoffGroup.visible, false);
     assert.equal(refs.material.opacity, 0);
 

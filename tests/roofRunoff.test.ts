@@ -30,7 +30,9 @@ test('cucuran air hujan dibuat sekali, berbagi satu material, dan tersembunyi sa
     // Grup menempel di grup atap supaya ikut naik saat Lantai 2 dibuka & ikut terpotong kamera.
     assert.equal(refs.group.parent, roofGroup);
     assert.equal(refs.group.name, 'kos-roof-runoff');
-    assert.ok(refs.group.children.length >= 3);
+    assert.equal(refs.group.children.length, 3);
+    assert.ok(refs.material.forceSinglePass);
+    assert.equal(refs.group.children.reduce((n, child) => n + (child as THREE.Mesh).geometry.index!.count / 3, 0), 66);
 
     // Satu material bersama untuk semua cucuran; teksturnya dipakai bersama (shared).
     for (const child of refs.group.children) {

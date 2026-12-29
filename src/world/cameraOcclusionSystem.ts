@@ -204,7 +204,10 @@ export function stepCameraOcclusionFade(
       ) {
         return;
       }
-      if (obj instanceof THREE.Mesh && obj.geometry instanceof THREE.BoxGeometry) {
+      // The two merged gate meshes replace individual occluding planks.
+      if (obj instanceof THREE.Mesh && obj.userData.cameraOccluder === true) {
+        host.occlusionCandidates.push(obj);
+      } else if (obj instanceof THREE.Mesh && obj.geometry instanceof THREE.BoxGeometry) {
         const p = obj.geometry.parameters;
         obj.getWorldPosition(host.occWorldPos);
         if (

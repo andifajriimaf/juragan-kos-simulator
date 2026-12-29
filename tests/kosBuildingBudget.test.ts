@@ -12,7 +12,7 @@ function budget(root: THREE.Object3D) {
   let calls = 0;
   let triangles = 0;
   root.traverseVisible(mesh => {
-    if (!(mesh instanceof THREE.Mesh)) return;
+    if (!(mesh instanceof THREE.Mesh) || !mesh.material.visible) return;
     const count = mesh instanceof THREE.InstancedMesh ? mesh.count : 1;
     calls++;
     triangles += count * (mesh.geometry.index?.count ?? mesh.geometry.attributes.position.count) / 3;
@@ -101,14 +101,42 @@ test('three rooms share slabs but keep paint, cutaways, door pivots and collider
   const rooms = [0, 1, 2].map(idx => buildRoomShellAndBathroom(host, {
     cx: idx * 4, idx, roomNum: 101 + idx, parent, baseY: 0, addColliders: true, floor: 1, block: 'A',
   }));
-  assert.deepEqual(budget(parent), { calls: 17, triangles: 792 });
+  assert.deepEqual(budget(parent), { calls: 12, triangles: 780 });
   assert.notEqual(rooms[0].wallMat, rooms[1].wallMat);
   assert.equal(host.interactables.length, 3);
   for (const [i, room] of rooms.entries()) {
     assert.equal(host.interactables[i].parent, room.bathDoorPivot);
     assert.ok(host.colliders.some(c => c.bathDoorRoomIndex === i));
   }
+  const row = parent.getObjectByName('bath-door-row');
+  assert.ok(row instanceof THREE.InstancedMesh);
+  assert.equal(row.count, 3);
+  const pose = new THREE.Matrix4();
+  const panel = host.interactables[0];
+  assert.ok(panel instanceof THREE.Mesh);
+  const material = panel.material;
   const first = rooms[0];
+  first.bathDoorPivot.rotation.y = Math.PI / 2;
+  parent.updateMatrixWorld(true);
+  row.getMatrixAt(0, pose);
+  assert.ok(Math.abs(pose.elements[0]) < 1e-6);
+  row.getMatrixAt(1, pose);
+  assert.equal(pose.elements[0], 1);
+  const center = panel.getWorldPosition(new THREE.Vector3());
+  const ray = new THREE.Raycaster(center.clone().add(new THREE.Vector3(1, 0, 0)), new THREE.Vector3(-1, 0, 0));
+  assert.ok(ray.intersectObject(panel).length > 0);
+  panel.material = material.clone();
+  panel.material.transparent = true;
+  parent.updateMatrixWorld(true);
+  row.getMatrixAt(0, pose);
+  assert.equal(pose.determinant(), 0);
+  assert.ok(panel.material.visible);
+  panel.material.dispose();
+  panel.material = material;
+  first.bathDoorPivot.rotation.y = 0;
+  parent.updateMatrixWorld(true);
+  row.getMatrixAt(0, pose);
+  assert.equal(pose.determinant(), 1);
   const camera = new THREE.Vector3(-4, 1.6, -5);
   const player = new THREE.Vector3(0, 0, -5);
   const world = {
@@ -118,8 +146,8 @@ test('three rooms share slabs but keep paint, cutaways, door pivots and collider
   };
   updateWallCutawayState(world, camera, player, false, true, 1);
   assert.equal(first.leftWallMesh.visible, false);
-  assert.equal(budget(parent).triangles, 780);
+  assert.equal(budget(parent).triangles, 768);
   camera.set(0, 1.6, 1);
   updateWallCutawayState(world, camera, player, false, true, 1);
-  assert.deepEqual(budget(parent), { calls: 17, triangles: 792 });
+  assert.deepEqual(budget(parent), { calls: 12, triangles: 780 });
 });
