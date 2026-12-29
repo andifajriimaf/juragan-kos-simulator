@@ -190,6 +190,10 @@ export async function benchmark(cdp, androidPort, device) {
       }
       return;
     }
+    await cdp.waitFor("document.querySelector('#start-overlay')?.dataset.ready === '1'", 'menu siap', 60000);
+    assert.equal(await cdp.eval('qaGame.titleScreenBindingsHost().prepareWorld()'), true);
+    await cdp.eval('qaGame.titleScreenBindingsHost().enterGame()');
+    await cdp.waitFor('qaGame.started && qaGame.renderFrameToken', 'dunia 3D siap', 150000);
     const result = await cdp.eval(`(${prepare})(${process.argv.includes('--fixed-clock')}, ${JSON.stringify(preset)}, ${fpsCap}).catch(e => e.stack)`);
     assert.equal(result, 12);
     report.occupiedRooms = result;

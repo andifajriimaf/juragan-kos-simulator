@@ -511,6 +511,7 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
     setRaining(isRaining: boolean) {
       if (raining === isRaining) return;
       raining = isRaining;
+      shadows.invalidateRain();
       for (let i = 0; i < villagers.length; i++) {
         villagers[i].rig.setUmbrella(raining, villagers[i].umbrellaColor);
         if (raining) umbrellas.register(host.scene, villagers[i].rig.group, MARKET_VILLAGER_SPECS.length);

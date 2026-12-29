@@ -2,6 +2,10 @@ import { marketPoseBoxes } from './marketVisibility.ts';
 import { shadowInView } from './marketCaster.ts';
 import { SkinnedMesh, type Box3, Frustum, Matrix4, Vector3, type Camera, type Object3D } from 'three';
 
+// Market walkers only move on X. At 1.1–1.3 m/s this allows about three
+// updates per second when idle. Player and camera passes reset the distance.
+const WALKER_SHADOW_STEP = 0.4;
+
 // The market sun is fixed at (16,28,18). Allow 4 m of vertical travel
 // from the top of the rig to below street level, plus room for PCF taps,
 // animation and camera motion between shadow updates.
@@ -51,21 +55,33 @@ export class MarketNpcShadow {
     }
   };
 
+  private readonly renderedX = new Map<Object3D, number>();
+  private rainChanged = false;
+
+  invalidateRain(): void {
+    this.rainChanged = true;
+  }
+
   prepare(group: Object3D, refresh: boolean): boolean {
+    if (!refresh) {
+      const x = this.renderedX.get(group);
+      // A late-loaded rig, returning seller or previously omitted caster.
+      if (x === undefined) return group.visible && this.reachesView(group);
+      // Clear the old footprint even if the walker just left the view.
+      return !group.visible || this.rainChanged || Math.abs(group.position.x - x) >= WALKER_SHADOW_STEP;
+    }
     if (!group.visible) return false;
-    if (!refresh && !this.omitted.has(group)) return false;
-    if (this.reachesView(group)) return !refresh;
-    if (refresh) {
+    if (this.reachesView(group)) {
+      this.renderedX.set(group, group.position.x);
+    } else {
       group.traverse(this.suppress);
-      this.omitted.add(group);
     }
     return false;
   }
 
-  private readonly omitted = new Set<Object3D>();
-
   reset(): void {
-    this.omitted.clear();
+    this.renderedX.clear();
+    this.rainChanged = false;
   }
 
   restore(): void {
