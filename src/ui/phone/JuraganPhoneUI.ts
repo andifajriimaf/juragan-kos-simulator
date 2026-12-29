@@ -37,7 +37,7 @@ import { handlePhoneScreenClick } from './screenActions.ts';
 import { renderWhatsAppTab, type WaFilterMode } from './whatsAppTab.ts';
 import { renderKosThemeApp, renderRenovasiApp, renderShopTab, renderStaffApp, type RenovasiFilter } from './shopTab.ts';
 import { makeUniqueNpcAvatar } from '../dialogue/npcAvatar.ts';
-import { isPhoneTheme, PHONE_THEME_KEY, renderPhoneThemeTab, type PhoneTheme } from './themeTab.ts';
+import { PHONE_THEME_ENABLED, isPhoneTheme, PHONE_THEME_KEY, renderPhoneThemeTab, type PhoneTheme } from './themeTab.ts';
 
 export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'tugas' | 'laporan' | 'cuaca' | 'peta' | 'rooms' | 'billing' | 'bank' | 'keuangan' | 'shop' | 'renovasi' | 'tema_kos' | 'staf' | 'rival' | 'theme' | 'usaha' | 'panduan' | 'notices';
 export type { ShopCategoryTab };
@@ -194,7 +194,7 @@ export class JuraganPhoneUI {
     this.screenEl = document.getElementById('phone-screen-body')!;
     this.deviceEl = document.getElementById('phone-device');
     try {
-      const savedTheme = localStorage.getItem(PHONE_THEME_KEY);
+      const savedTheme = PHONE_THEME_ENABLED && localStorage.getItem(PHONE_THEME_KEY);
       if (isPhoneTheme(savedTheme)) this.phoneTheme = savedTheme;
     } catch {
       // ignore storage errors
@@ -403,7 +403,7 @@ export class JuraganPhoneUI {
       this.screenEl.innerHTML = renderGuide();
     } else if (this.activeTab === 'notices') {
       this.screenEl.innerHTML = renderNotices(this.cb.phoneNotices?.() ?? []);
-    } else if (this.activeTab === 'theme') {
+    } else if (PHONE_THEME_ENABLED && this.activeTab === 'theme') {
       this.screenEl.innerHTML = renderPhoneThemeTab(this.phoneTheme);
     } else if (this.activeTab === 'home') {
       this.screenEl.innerHTML = renderHomeTab(st, {

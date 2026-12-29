@@ -1,3 +1,4 @@
+import { PHONE_THEME_KEY } from '../src/ui/phone/themeTab.ts';
 import { checkPhase8bPhone } from './phase8b-phone-checks.mjs';
 import '../src/ui/phone/hub.css';
 import '../src/style.css';
@@ -6,7 +7,7 @@ import '../src/ui/settings/accessibility.css';
 import { createInitialState } from '../src/game/save/saveState.ts';
 import { initCapacitorLifecycle } from '../src/native/capacitorLifecycle.ts';
 
-const required = 'wa calendar billing rooms tugas peta bank laporan cuaca shop renovasi staf rival usaha panduan theme notices'.split(' ');
+const required = 'wa calendar billing rooms tugas peta bank laporan cuaca shop renovasi staf rival usaha panduan notices'.split(' ');
 const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
 function check(value, message) {
   if (!value) throw new Error(message);
@@ -21,6 +22,8 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
   st.whatsappMessages = [{ id: 'qa', senderName: 'Pak RT Hendra', senderRole: 'Pak RT',
     roomId: 101, roomIndex: 0, day: 1, text: 'Uji navigasi pesan', timeLabel: '07.30', avatarUrl: '' }];
   let closed = 0;
+  const previousTheme = localStorage.getItem(PHONE_THEME_KEY);
+  localStorage.setItem(PHONE_THEME_KEY, 'glass');
   const phone = new JuraganPhoneUI({ onMarkWaRead() {}, onClose() { closed++; } });
   const body = document.getElementById('phone-screen-body');
   let back;
@@ -51,6 +54,8 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
     check(device.offsetWidth <= device.offsetHeight * 0.65, 'Beranda HP terlalu lebar');
     const buttons = [...body.querySelectorAll('.phone-app-icon[data-app], .hp-tools [data-app]')];
     const ids = new Set(buttons.map(b => b.dataset.app));
+    check(!ids.has('theme') && body.querySelector('.phone-home.theme-daylight'), 'Tema HP belum dinonaktifkan');
+    check(localStorage.getItem(PHONE_THEME_KEY) === 'glass', 'Preferensi tema lama tertimpa');
     for (const id of required) check(ids.has(id), 'Aplikasi hilang: ' + id);
     for (const label of body.querySelectorAll('.phone-app-label')) {
       check(label.clientWidth && label.scrollWidth <= label.clientWidth + 1 && label.scrollHeight <= label.clientHeight + 1, 'Label terpotong: ' + label.innerText);
@@ -178,5 +183,7 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
   } finally {
     await lifecycle.dispose();
     phone.dispose();
+    if (previousTheme === null) localStorage.removeItem(PHONE_THEME_KEY);
+    else localStorage.setItem(PHONE_THEME_KEY, previousTheme);
   }
 };
