@@ -10,8 +10,8 @@
       0.985,
       2.095
     ],
-    "triangles": 2592,
-    "bytes": 193848
+    "triangles": 1476,
+    "bytes": 86892
   },
   {
     "id": "desk",
@@ -24,8 +24,8 @@
       0.768,
       0.609
     ],
-    "triangles": 1336,
-    "bytes": 97896
+    "triangles": 760,
+    "bytes": 42328
   },
   {
     "id": "chair",
@@ -38,8 +38,8 @@
       0.962,
       0.493
     ],
-    "triangles": 2104,
-    "bytes": 93044
+    "triangles": 1220,
+    "bytes": 48956
   },
   {
     "id": "wardrobe",
@@ -52,8 +52,8 @@
       2.045,
       0.753
     ],
-    "triangles": 2052,
-    "bytes": 124996
+    "triangles": 1352,
+    "bytes": 59196
   },
   {
     "id": "rug",
@@ -108,8 +108,8 @@
       0.056,
       0.3
     ],
-    "triangles": 608,
-    "bytes": 43828
+    "triangles": 550,
+    "bytes": 34024
   },
   {
     "id": "desk_lamp",
@@ -122,8 +122,8 @@
       0.321,
       0.256
     ],
-    "triangles": 916,
-    "bytes": 32696
+    "triangles": 674,
+    "bytes": 16144
   },
   {
     "id": "wall_clock",
@@ -192,8 +192,8 @@
       1.385,
       0.24
     ],
-    "triangles": 864,
-    "bytes": 63612
+    "triangles": 492,
+    "bytes": 28680
   },
   {
     "id": "curtains",
@@ -221,7 +221,7 @@
       0.154
     ],
     "triangles": 176,
-    "bytes": 16460
+    "bytes": 13116
   },
   {
     "id": "doormat",
@@ -230,12 +230,12 @@
     "placement": "floor",
     "file": "doormat.glb",
     "dimensions_m": [
-      1.0,
+      1,
       0.057,
       0.44
     ],
-    "triangles": 944,
-    "bytes": 73100
+    "triangles": 538,
+    "bytes": 34256
   },
   {
     "id": "pendant_light",
@@ -276,8 +276,8 @@
       2.27,
       0.247
     ],
-    "triangles": 1020,
-    "bytes": 65448
+    "triangles": 580,
+    "bytes": 31444
   },
   {
     "id": "floor_wood",
@@ -288,7 +288,7 @@
     "dimensions_m": [
       0.997,
       0.07,
-      1.0
+      1
     ],
     "triangles": 30,
     "bytes": 2388
@@ -300,11 +300,11 @@
     "placement": "wall",
     "file": "wall_panel.glb",
     "dimensions_m": [
-      1.0,
-      3.0,
+      1,
+      3,
       0.172
     ],
-    "triangles": 152,
-    "bytes": 12952
+    "triangles": 36,
+    "bytes": 3288
   }
 ]

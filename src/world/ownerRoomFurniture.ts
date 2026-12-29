@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { OwnerHouseTier } from '../game/core/ownerHouseProgress.ts';
-import { addBox, addCushion, addCylinder, addPlane, ownerWood, type OwnerRoomMaterials } from './ownerRoomKit';
+import { addBox, addRoundedBox, addCushion, addCylinder, addPlane, ownerWood, type OwnerRoomMaterials } from './ownerRoomKit';
 
 export function buildOwnerBed(m: OwnerRoomMaterials, tier: OwnerHouseTier): THREE.Group {
   const g = new THREE.Group();
@@ -76,7 +76,7 @@ export function buildOwnerDesk(m: OwnerRoomMaterials, ledgerMat: THREE.Material,
   const g = new THREE.Group();
   const wood = ownerWood(m, tier);
   const top = 0.758;
-  addBox(g, 1.16, 0.06, 0.6, 0, top - 0.03, 0, wood);
+  addRoundedBox(g, 1.16, 0.06, 0.6, 0, top - 0.03, 0, wood);
   for (const x of [-0.51, 0.51]) for (const z of [-0.23, 0.23]) {
     addBox(g, 0.085, 0.7, 0.085, x, 0.35, z, wood);
   }

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { OwnerHouseTier } from '../game/core/ownerHouseProgress.ts';
 import { OWNER_ROOM_ANNEX_WIDTH, OWNER_ROOM_HALF_WIDTH } from '../game/core/ownerRoom.ts';
-import { addBox, addCylinder, addCushion, ownerWood, type OwnerRoomMaterials } from './ownerRoomKit';
+import { addBox, addRoundedBox, addCylinder, addCushion, ownerWood, type OwnerRoomMaterials } from './ownerRoomKit';
 import { buildOwnerPlant } from './ownerRoomDecor';
 import type { OwnerLayout } from './ownerLayout';
 
@@ -53,7 +53,7 @@ function buildLounge(m: OwnerRoomMaterials, layout: OwnerLayout, x: number, tier
   place(layout, 'mat', mat, x, -0.9);
   const coffee = new THREE.Group();
   // Meja kopi kecil di depan sofa; jalur lintas tetap terbuka di z = 0.4..1.4.
-  addBox(coffee, 0.85, 0.075, 0.48, x, 0.4, -0.91, wood);
+  addRoundedBox(coffee, 0.85, 0.075, 0.48, x, 0.4, -0.91, wood);
   for (const px of [-0.32, 0.32]) addBox(coffee, 0.065, 0.35, 0.34, x + px, 0.175, -0.91, m.woodDark);
   addCylinder(coffee, 0.06, 0.05, 0.1, x + 0.2, 0.49, -0.91, m.ceramicBlue, 12, false);
   addBox(coffee, 0.52, 0.04, 0.35, x, 0.145, -0.91, m.woodDark);
@@ -65,9 +65,9 @@ function buildKitchen(m: OwnerRoomMaterials, layout: OwnerLayout, x: number): vo
   const z = -2.13;
   const parent = new THREE.Group();
   addBox(parent, 1.43, 0.83, 0.64, x - 0.28, 0.415, z, m.woodMid);
-  addBox(parent, 1.49, 0.08, 0.7, x - 0.28, 0.87, z, m.ceramic);
+  addRoundedBox(parent, 1.49, 0.08, 0.7, x - 0.28, 0.87, z, m.ceramic);
   for (const dx of [-0.65, 0.02]) {
-    addBox(parent, 0.58, 0.63, 0.035, x + dx, 0.43, z + 0.335, m.fabricGreen);
+    addRoundedBox(parent, 0.58, 0.63, 0.035, x + dx, 0.43, z + 0.335, m.fabricGreen);
     addBox(parent, 0.15, 0.027, 0.025, x + dx, 0.63, z + 0.365, m.brass, false, false);
   }
   addBox(parent, 0.43, 0.025, 0.37, x - 0.62, 0.92, z, m.metalSteel, false, false);
@@ -86,9 +86,9 @@ function buildKitchen(m: OwnerRoomMaterials, layout: OwnerLayout, x: number): vo
   }
   place(layout, 'kitchen', parent, x - 0.28, z, [1.49, 0.76]);
   const fridge = new THREE.Group();
-  addBox(fridge, 0.54, 1.55, 0.66, x + 0.73, 0.775, z, m.white);
-  addBox(fridge, 0.5, 1.01, 0.04, x + 0.73, 0.54, z + 0.35, m.fabricCream);
-  addBox(fridge, 0.5, 0.42, 0.04, x + 0.73, 1.29, z + 0.35, m.white);
+  addRoundedBox(fridge, 0.54, 1.55, 0.66, x + 0.73, 0.775, z, m.white);
+  addRoundedBox(fridge, 0.5, 1.01, 0.04, x + 0.73, 0.54, z + 0.35, m.fabricCream);
+  addRoundedBox(fridge, 0.5, 0.42, 0.04, x + 0.73, 1.29, z + 0.35, m.white);
   addBox(fridge, 0.04, 0.2, 0.04, x + 0.53, 0.81, z + 0.39, m.brass, false, false);
   addBox(fridge, 0.47, 0.035, 0.02, x + 0.73, 1.065, z + 0.38, m.fabricGreen);
   addBox(fridge, 0.15, 0.19, 0.012, x + 0.81, 1.3, z + 0.38, m.fabricCream).rotation.z = -0.12;
@@ -99,14 +99,14 @@ function buildKitchen(m: OwnerRoomMaterials, layout: OwnerLayout, x: number): vo
 function buildDining(parent: THREE.Group, m: OwnerRoomMaterials, layout: OwnerLayout, x: number): void {
   const z = -1.7;
   const table = new THREE.Group();
-  addBox(table, 1.25, 0.07, 0.73, x, 0.77, z, m.woodDark);
+  addRoundedBox(table, 1.25, 0.07, 0.73, x, 0.77, z, m.woodDark);
   for (const dx of [-0.51, 0.51]) for (const dz of [-0.27, 0.27]) {
     addBox(table, 0.08, 0.73, 0.08, x + dx, 0.365, z + dz, m.woodDark);
   }
   for (const dx of [-0.42, 0.42]) {
     const seat = new THREE.Group();
-    addBox(seat, 0.4, 0.07, 0.4, x + dx, 0.46, z + 0.59, m.fabricCream);
-    addBox(seat, 0.4, 0.48, 0.06, x + dx, 0.72, z + 0.76, m.woodDark);
+    addRoundedBox(seat, 0.4, 0.07, 0.4, x + dx, 0.46, z + 0.59, m.fabricCream);
+    addRoundedBox(seat, 0.4, 0.48, 0.06, x + dx, 0.72, z + 0.76, m.woodDark);
     for (const lx of [-0.15, 0.15]) addBox(seat, 0.045, 0.43, 0.35, x + dx + lx, 0.215, z + 0.59, m.woodDark);
     addCushion(seat, 0.35, 0.064, 0.34, x + dx, 0.52, z + 0.59, m.fabricGreen);
     place(layout, dx < 0 ? 'leftSeat' : 'rightSeat', seat, x + dx, z + 0.59, [0.4, 0.4]);

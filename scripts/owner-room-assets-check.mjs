@@ -42,8 +42,31 @@ try {
     const bytes = await fs.readFile(new URL('../public/models/props/owner-room-level1/' + id + '.glb', import.meta.url));
     return (await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '')).scene;
   };
-  const assets = new OwnerRoomAssets();
-  await assets.load(load);
+  const requests = [];
+  const assets = new OwnerRoomAssets(id => { requests.push(id); return load(id); });
+  await assets.load();
+  assert.equal(requests.length, 22);
+  assert.ok(!assets.has('hamper'));
+  const lazy = new OwnerRoomScene(undefined, assets);
+  const inventory = { nextId: 4, items: [1, 2, 3].map(n => ({ id: 'owned-' + n, sku: 'hamper' })) };
+  lazy.layout.load({}, inventory);
+  lazy.setEditing(true);
+  const firstLazy = lazy.layout.install('owned-1');
+  const removed = lazy.layout.install('owned-2');
+  assert.ok(firstLazy && removed);
+  lazy.layout.store('owned-2');
+  const pose = lazy.layout.snapshot();
+  const restoredLazy = new OwnerRoomScene(undefined, assets);
+  restoredLazy.layout.load(pose, inventory);
+  await assets.ensure('hamper');
+  assert.equal(requests.filter(id => id === 'hamper').length, 1);
+  assert.ok(firstLazy.root.getObjectByName('cozy_hamper'));
+  assert.ok(!removed.root.getObjectByName('cozy_hamper'));
+  assert.ok(restoredLazy.layout.get('owned-1').root.getObjectByName('cozy_hamper'));
+  assert.deepEqual(restoredLazy.layout.snapshot(), pose);
+  disposeObject3D(lazy.group);
+  disposeObject3D(restoredLazy.group);
+  await Promise.all(OWNER_ASSET_IDS.map(id => assets.ensure(id)));
   assert.ok(assets.ready);
   assert.equal(OWNER_ASSET_IDS.length, 36);
   const room = new OwnerRoomScene(undefined, assets);
@@ -231,7 +254,7 @@ try {
     rebuilt.group.visible = true;
     const { draws, triangles } = roomBudget(rebuilt.group);
     console.log('Lv' + tier, draws, 'draws,', triangles, 'triangles');
-    assert.ok(draws > 0 && draws <= 120 && triangles <= 32000, 'furnished interior budget');
+    assert.ok(draws > 0 && draws <= 110 && triangles <= 27000, 'furnished interior budget');
     assert.equal(rebuilt.getInteractables().length, 4);
     assert.equal(Boolean(rebuilt.layout.get('bed').root.getObjectByName('cozy_bed')), tier === 1);
     assert.equal(Boolean(rebuilt.layout.get('desk').root.getObjectByName('cozy_desk')), tier === 1);
@@ -246,17 +269,33 @@ try {
       for (const i of [3, 0, 1, 2, 4, 5]) assert.ok(rebuilt.layout.install(extras[i].id), extras[i].sku);
       rebuilt.setEditing(false);
       const furnished = roomBudget(rebuilt.group);
-      assert.ok(furnished.draws <= 135 && furnished.triangles <= 42000, 'Lv4 + six purchases');
+      assert.ok(furnished.draws <= 120 && furnished.triangles <= 37000, 'Lv4 + six purchases');
       console.log('Lv4 + six purchases', furnished);
     }
     disposeObject3D(rebuilt.group);
   }
+  const mixed = new OwnerRoomScene({ house: 4, bed: 1, desk: 1, storage: 1, lounge: 1 }, assets);
+  mixed.group.visible = true;
+  const baseline = roomBudget(mixed.group);
+  console.log('Lv4 + starter furniture', baseline);
+  assert.ok(baseline.draws <= 90 && baseline.triangles <= 30000);
+  for (const sku of ['painting', 'shoe_rack', 'hamper', 'bed']) {
+    const items = [1, 2, 3].map(n => ({ id: 'owned-' + n, sku }));
+    mixed.layout.load({}, { nextId: 4, items });
+    mixed.setEditing(true);
+    for (const item of items) assert.ok(mixed.layout.install(item.id), sku);
+    mixed.setEditing(false);
+    const budget = roomBudget(mixed.group);
+    assert.equal(budget.draws - baseline.draws, 3, sku);
+    assert.ok(budget.triangles - baseline.triangles <= 5700, sku);
+  }
+  disposeObject3D(mixed.group);
   // Missing asset must retain old mesh and identical gameplay ID; other loaded resources work.
-  const partial = new OwnerRoomAssets();
+  const partial = new OwnerRoomAssets(id => id === 'bed' ? Promise.reject(new Error('missing')) : load(id));
   const savedWarn = console.warn;
   try {
     console.warn = nop;
-    await partial.load(async id => id === 'bed' ? Promise.reject(new Error('missing')) : load(id));
+    await partial.load();
   } finally { console.warn = savedWarn; }
   const fallback = new OwnerRoomScene(undefined, partial);
   assert.equal(fallback.layout.get('bed').root.getObjectByName('cozy_bed'), undefined);

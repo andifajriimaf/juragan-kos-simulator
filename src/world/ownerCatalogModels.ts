@@ -16,8 +16,30 @@ export function createCatalogModel(sku: FurnitureSku, assets?: OwnerRoomAssets):
     placeholder.position.set(0, spec.height/2, wall ? spec.depth/2 : 0);
     placeholder.castShadow = true;
     root.add(placeholder);
+    if (assets) {
+      // Keep the same pivot, collider and editor selection while the GLB arrives.
+      let disposed = false;
+      placeholder.geometry.addEventListener('dispose', () => { disposed = true; });
+      void assets.ensure(sku).then(() => {
+        if (disposed || !assets.has(sku)) return;
+        const loaded = assets.create(sku);
+        if (!loaded) return;
+        root.remove(placeholder);
+        placeholder.geometry.dispose();
+        placeholder.material.dispose();
+        attachModel(root, sku, loaded);
+        assets.onInstalled?.();
+      });
+    }
     return root;
   }
+  attachModel(root, sku, model);
+  return root;
+}
+
+function attachModel(root: THREE.Group, sku: FurnitureSku, model: THREE.Group) {
+  const spec = OWNER_FURNITURE_CATALOG[sku];
+  const wall = spec.mount === 'wall' || spec.mount === 'window';
   const oriented = new THREE.Group().add(model);
   // Legacy wardrobe footprint was narrow on X and long on Z.
   if (sku === 'wardrobe') model.rotation.y = -Math.PI/2;
@@ -33,5 +55,4 @@ export function createCatalogModel(sku: FurnitureSku, assets?: OwnerRoomAssets):
       if (m instanceof THREE.MeshStandardMaterial && /Ivory cotton/.test(m.name)) m.color.setHex(0x9aaf79);
   });
   root.add(oriented);
-  return root;
 }

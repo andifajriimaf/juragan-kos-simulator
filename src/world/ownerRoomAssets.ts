@@ -2,11 +2,13 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { disposeObject3D, registerOwnedGltfTextures } from './disposeObject';
 
-export const OWNER_ASSET_IDS = [
+const STARTER = [
   'bed', 'desk', 'chair', 'wardrobe', 'rug', 'plant', 'succulent',
   'ledger', 'desk_lamp', 'wall_clock', 'calendar', 'family_photo', 'coat_hooks',
   'window', 'curtains', 'books', 'doormat', 'pendant_light', 'wall_switch',
   'door', 'floor_wood', 'wall_panel',
+] as const;
+export const OWNER_ASSET_IDS = [...STARTER,
   'nightstand', 'bookshelf', 'fan', 'tv', 'ac', 'radio', 'laptop', 'hamper', 'bin', 'beanbag', 'shoe_rack', 'mirror', 'wall_shelf', 'painting',
 ] as const;
 export type OwnerAssetId = typeof OWNER_ASSET_IDS[number];
@@ -21,22 +23,37 @@ export class OwnerRoomAssets {
   private disposed = false;
   public ready = false;
 
-  load(read?: ReadAsset): Promise<void> {
+  private readonly requests = new Map<OwnerAssetId, Promise<void>>();
+  private readonly loader = new GLTFLoader();
+
+  constructor(private readonly read?: ReadAsset, readonly onInstalled?: () => void) {}
+
+  load(): Promise<void> {
     if (this.disposed) return Promise.resolve();
-    if (this.loading) return this.loading;
-    const loader = new GLTFLoader();
-    const readAsset = read ?? (async id => (await loader.loadAsync(ROOT + id + '.glb?v=2')).scene);
-    this.loading = Promise.all(OWNER_ASSET_IDS.map(async id => {
-      try {
-        const model = await readAsset(id);
-        if (!read) registerOwnedGltfTextures(model);
-        if (this.disposed) { disposeObject3D(model); return; }
-        this.templates.set(id, model);
-      } catch (err) {
-        console.warn('[owner-room] Asset fallback:', id, err);
-      }
-    })).then(() => { if (!this.disposed) this.ready = true; });
-    return this.loading;
+    return this.loading ??= Promise.all(STARTER.map(id => this.ensure(id))).then(() => {
+      if (!this.disposed) this.ready = true;
+    });
+  }
+
+  // Only request shop models when placed, including placements restored from a save.
+  ensure(id: OwnerAssetId): Promise<void> {
+    if (this.disposed) return Promise.resolve();
+    const existing = this.requests.get(id);
+    if (existing) return existing;
+    const request = this.fetchTemplate(id);
+    this.requests.set(id, request);
+    return request;
+  }
+
+  private async fetchTemplate(id: OwnerAssetId): Promise<void> {
+    try {
+      const model = this.read ? await this.read(id) : (await this.loader.loadAsync(ROOT + id + '.glb?v=3')).scene;
+      if (!this.read) registerOwnedGltfTextures(model);
+      if (this.disposed) { disposeObject3D(model); return; }
+      this.templates.set(id, model);
+    } catch (err) {
+      console.warn('[owner-room] Asset fallback:', id, err);
+    }
   }
 
   has(id: OwnerAssetId): boolean { return this.templates.has(id); }
@@ -93,6 +110,7 @@ export class OwnerRoomAssets {
     this.disposed = true;
     for (const template of this.templates.values()) disposeObject3D(template);
     this.templates.clear();
+    this.requests.clear();
     this.ready = false;
   }
 }
