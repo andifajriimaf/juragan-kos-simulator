@@ -296,6 +296,15 @@ export class AudioCore {
     window.addEventListener('touchstart', onFirstTouchBack, passiveOpts);
   }
 
+  fadeInMenuMusic(): void {
+    if (!this.ctx || !this.bgmBus) return;
+    const now = this.ctx.currentTime;
+    const gain = this.bgmBus.gain;
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(0.001, now);
+    gain.setTargetAtTime(this.bgmDucked || this.zoneCrossfadeDucked ? 0.45 : 1, now, 1.15);
+  }
+
   private applyBgmDuckGain() {
     if (this.ctx && this.bgmBus) {
       const effectiveDucked = this.bgmDucked || this.zoneCrossfadeDucked;

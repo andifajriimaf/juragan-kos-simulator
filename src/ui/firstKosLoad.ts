@@ -1,3 +1,4 @@
+import { sfx } from '../audio/index.ts';
 import type { ZoneFadeOverlay } from './zoneFade';
 import { mapAssetSnapshot, waitForMapAssets, warmMapShaders } from '../world/mapAssetReadiness';
 import { yieldWorldFrame } from '../world/worldBuildStages';
@@ -15,12 +16,14 @@ export class FirstKosLoad {
     if (this.state === 'ready') return true;
     if (this.state === 'loading') return false;
     this.state = 'loading';
+    sfx.setLoadingKos(true);
     try {
-      await new Promise<void>(resolve => this.fade.toBlack(resolve, 'kos'));
+      await this.fade.beginKosLoad();
       this.start = mapAssetSnapshot();
       await build((text, value) => this.fade.mapStage(text, value));
       return true;
     } catch (error) {
+      sfx.setLoadingKos(false);
       if (!this.signal.aborted) showGameBootFailure(error);
       return false;
     }
@@ -48,11 +51,13 @@ export class FirstKosLoad {
       this.fade.mapStage('Siap!', 100);
       await yieldWorldFrame();
       if (this.signal.aborted) return;
+      sfx.setLoadingKos(false);
       this.state = 'ready';
       this.start = undefined;
       enter();
       this.fade.fromBlack();
     } catch (error) {
+      sfx.setLoadingKos(false);
       if (!this.signal.aborted) showGameBootFailure(error);
     }
   }

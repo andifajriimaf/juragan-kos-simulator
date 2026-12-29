@@ -455,6 +455,11 @@ async function run() {
         performance.getEntriesByType('resource').some(r => r.name.split('?')[0].endsWith('.glb'))`)) {
         throw new Error('Dunia 3D dimuat sebelum memilih main');
       }
+      if (await cdp.eval(`!location.search && performance.getEntriesByType('resource').some(r =>
+        ['three-', 'world-3d-', 'main-', 'phone-ui-'].some(prefix =>
+          new URL(r.name).pathname.split('/').pop().startsWith(prefix) && r.name.endsWith('.js')))`)) {
+        throw new Error('Modul gameplay sudah dimuat di menu awal');
+      }
     };
     const waitForKos = async () => {
       await cdp.waitFor(`document.querySelector('#game-container canvas')
@@ -510,6 +515,9 @@ async function run() {
       throw new Error('Preview title membuat autosave sebelum konfirmasi karakter: ' + JSON.stringify(freshTitle));
     }
     await cdp.click('#btn-play', 'Mulai Bermain');
+    if (!await cdp.eval(`Boolean(document.querySelector('#creator-overlay:not(.hidden) .picker-card'))`)) {
+      throw new Error('Pilihan karakter harus langsung tampil sebelum modul 3D selesai dimuat');
+    }
 
     // Tunggu layar berikutnya: Character Creator (pemain baru) atau langsung modal intro Hari 1.
     await cdp.waitFor(
@@ -903,6 +911,9 @@ async function run() {
     // Lanjutkan Main: save harus benar-benar dimuat ke gameplay & tampil di HUD.
     const moneyDigits = String(expectedSave.money).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     await cdp.click('#btn-play', 'Lanjutkan Main');
+    if (!await cdp.eval(`Boolean(document.querySelector('#zone-transition-overlay.visible .map-loading-progress'))`)) {
+      throw new Error('Lanjutkan Main harus langsung menampilkan loading kos');
+    }
     await waitForKos();
     const loadDeadline = Date.now() + 60_000;
     let enteredLoadedGame = false;
@@ -1066,6 +1077,9 @@ async function run() {
     // --- FINAL GATE: 0 pageerror & 0 console.error ---
     if (pageErrors.length > 0) {
       throw new Error(`Ditemukan ${pageErrors.length} pageerror:\n${pageErrors.join('\n')}`);
+    }
+    if (await cdp.eval(`performance.getEntriesByType('resource').some(r => new URL(r.name).pathname.endsWith('/undefined'))`)) {
+      throw new Error('URL aset tidak valid saat gameplay');
     }
     if (consoleErrors.length > 0) {
       throw new Error(`Ditemukan ${consoleErrors.length} console.error:\n${consoleErrors.join('\n')}`);

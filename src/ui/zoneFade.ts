@@ -14,6 +14,13 @@ export const ZONE_FADE_IN_MS = 340;
 export class ZoneFadeOverlay {
   private el: HTMLDivElement | null = null;
   private loading: MapLoadingScreen | null = null;
+  private firstFade?: Promise<void>;
+
+  // Mulai dari ketukan pemain dan gunakan transisi yang sama setelah modul siap.
+  beginKosLoad(): Promise<void> {
+    return this.firstFade ??= new Promise<void>(resolve => this.toBlack(resolve, 'kos'));
+  }
+
   private outTimer = 0;
   private inTimer = 0;
 

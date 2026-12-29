@@ -7,7 +7,9 @@ let loading = false;
 function loadMenu(): void {
   if (loading) return;
   loading = true;
-  void import('./main.ts').then(game => game.startGame()).catch(showGameBootFailure);
+  const prepare = () => void import('./ui/titleBoot.ts').then(menu => menu.prepareTitle()).catch(showGameBootFailure);
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(prepare, { timeout: 300 });
+  else setTimeout(prepare, 0);
 }
 
 try {
