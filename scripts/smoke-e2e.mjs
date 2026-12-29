@@ -121,7 +121,7 @@ class CdpClient {
       returnByValue: true,
     });
     if (res.exceptionDetails) {
-      throw new Error(`Eval exception: ${res.exceptionDetails.text || JSON.stringify(res.exceptionDetails)}`);
+      throw new Error(`Eval exception: ${res.exceptionDetails.exception?.description || res.exceptionDetails.text || JSON.stringify(res.exceptionDetails)}`);
     }
     return res.result ? res.result.value : undefined;
   }

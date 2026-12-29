@@ -4,6 +4,9 @@
 // di halaman memakai modul murni `soakAudit.ts` & `fpsStability.ts`.
 import { createServer } from 'vite';
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { summarizeFrameWindow, transitionPlan } from './performance-validation.ts';
+import { analyzeSoakSamples } from '../src/game/core/soakAudit.ts';
 
 async function prepare(fixedClock, preset, fpsCap) {
   const game = window.qaGame;
@@ -17,17 +20,23 @@ async function prepare(fixedClock, preset, fpsCap) {
     if (!(vertices > 0)) throw Error('GLB kosong: ' + name);
   }
   game.state.testMode = true;
+  game.isMobileDevice = true;
+  game.batterySaver = false;
+  game.fpsCap = fpsCap;
+  // The title is now lazy: build the renderer/world through the same staged
+  // loader the real Start/Test Mode button uses, before filling test rooms.
+  game.applyGraphicsPreset(preset, false, false);
+  const title = game.titleScreenBindingsHost();
+  if (!await title.prepareWorld()) throw Error('First Kos world boot failed');
   game.checkStoryMilestones = () => {}; // Jangan jeda sampel untuk dialog pembukaan blok.
+  game.maybeShowRetentionWelcomeModal = () => false;
+  game.startHudOnboardingTour = () => {};
   game.unlockAllForTesting('all-full');
-  document.querySelector('#start-overlay').classList.add('hidden');
-  game.started = true;
+  title.setHasExistingSave(true);
   if (fixedClock) game.timeSpeed = 0; // Isolasi alokasi perpindahan zona dari perubahan jam dan jadwal NPC.
   // Tutup modal pencapaian yang menjeda render di HP saat semua kamar penuh.
   window.dismissMilestones = setInterval(() => { if (game.modalOpen) game.closeModal(); }, 250);
-  game.isMobileDevice = true;
   // Benchmark eksplisit memakai kualitas pilihan penguji, bukan mengubahnya diam-diam.
-  game.batterySaver = false;
-  game.fpsCap = fpsCap;
   game.applyGraphicsPreset(preset, false, false);
   window.framesDrawn = 0;
   window.__fpsProbe = null;
@@ -43,17 +52,17 @@ async function prepare(fixedClock, preset, fpsCap) {
       const programs = game.renderer.info.programs?.length ?? 0;
       probe.maxPrograms = Math.max(probe.maxPrograms, programs);
       if (probe.cpuMs.length < 4000) probe.cpuMs.push(performance.now() - start);
-      game.lastPlayerInputAt = performance.now(); // hindari pembatas FPS idle selama pengukuran
       const now = performance.now();
       const dt = probe.last === null ? 0 : now - probe.last;
       probe.last = now;
       if (dt > 0 && probe.deltas.length < 4000) probe.deltas.push(dt);
     }
   };
+  title.enterGame();
   return game.state.rooms.filter(room => room.tenant).length;
 }
 
-async function sample(cdp, cycle) {
+async function sample(cdp, cycle, targetFps) {
   await cdp.send('HeapProfiler.collectGarbage');
   const { usedSize } = await cdp.send('Runtime.getHeapUsage');
   const stats = await cdp.eval(`(async () => {
@@ -73,7 +82,7 @@ async function sample(cdp, cycle) {
       maxPrograms: probe?.maxPrograms ?? initialPrograms,
       cpuMs: probe?.cpuMs ?? [], deltas: probe?.deltas ?? [] };
   })()`);
-  assert.ok(stats.frames > 0, 'Render berhenti');
+  assert.ok(stats.frames >= 2 && stats.deltas.length > 0, 'Render berhenti atau sampel frame kosong');
   const fps = +(1000 * stats.frames / stats.ms).toFixed(2);
   const { deltas, cpuMs, ...renderMemory } = stats;
   const p95 = values => {
@@ -81,12 +90,16 @@ async function sample(cdp, cycle) {
     const sorted = [...values].sort((a, b) => a - b);
     return +sorted[Math.ceil(sorted.length * .95) - 1].toFixed(2);
   };
-  console.log({
+  const frame = summarizeFrameWindow(deltas, targetFps);
+  const summary = {
     cycle, fps, heapMiB: +(usedSize / 1048576).toFixed(1), ...renderMemory,
     frameP95Ms: p95(deltas), cpuRenderP95Ms: p95(cpuMs),
     shaderProgramGrowth: renderMemory.maxPrograms - renderMemory.initialPrograms,
-  });
+    frame,
+  };
+  console.log({ ...summary, frame: frame.summary, stallsOver10s: frame.stallsOver10s });
   return {
+    summary,
     fps,
     heapMb: usedSize / 1048576,
     geometries: Number(renderMemory.geometries) || 0,
@@ -95,16 +108,36 @@ async function sample(cdp, cycle) {
   };
 }
 
-export async function benchmark(cdp, androidPort) {
+export async function benchmark(cdp, androidPort, device) {
   const preset = process.argv.find(s => s.startsWith('--preset='))?.split('=')[1] ?? 'standar';
   assert.ok(['hemat', 'standar', 'tinggi'].includes(preset), 'Preset benchmark tidak valid');
   const fpsCap = Number(process.argv.find(s => s.startsWith('--fps='))?.split('=')[1] ?? 30);
   assert.ok([30, 45, 60].includes(fpsCap), 'Target FPS benchmark tidak valid');
-  console.log({ preset, fpsCap });
+  const validationSmoke = process.argv.includes('--validation-smoke');
+  const diagnostic = validationSmoke || process.argv.includes('--diagnostic');
+  const reportPath = process.argv.find(s => s.startsWith('--report='))?.slice('--report='.length);
+  assert.ok(!androidPort || !validationSmoke, 'Validation-smoke adalah diagnosis software GPU; gunakan benchmark fisik reguler untuk Android.');
+  console.log({ preset, fpsCap, validationSmoke, diagnostic });
   const transitionCycles = Number(process.argv.find(s => s.startsWith('--transition-cycles='))?.split('=')[1] ?? 2);
-  assert.ok(Number.isInteger(transitionCycles) && transitionCycles >= 1 && transitionCycles <= 100, 'Transition cycles must be 1–100');
   const minutes = Number(process.argv.find(s => s.startsWith('--soak-minutes='))?.split('=')[1] ?? 0);
-  assert.ok(Number.isFinite(minutes) && (minutes === 0 || (minutes >= 30 && minutes <= 60)));
+  const plan = transitionPlan(transitionCycles, minutes);
+  const report = {
+    schema: 1, status: 'running',
+    revision: process.env.GITHUB_SHA ?? null,
+    target: androidPort ? 'physical-android' : 'headless-software-gpu',
+    deviceModel: device?.model ?? null,
+    preset, fpsCap, diagnostic, plan,
+    startedAt: new Date().toISOString(), initialBattery: device?.readBattery?.() ?? null,
+    mapSamples: [], cycleSamples: [], transitions: [], soak: null, frame: null,
+  };
+  const switchZone = async (zone) => {
+    const from = await cdp.eval('qaGame.activeZone');
+    if (from === zone) return;
+    const start = performance.now();
+    await cdp.eval(`qaGame.transitionToZone('${zone}')`);
+    await cdp.waitFor(`qaGame.activeZone === '${zone}' && !qaGame.zoneTransitioning`, zone, 90000);
+    report.transitions.push({ from, to: zone, elapsedMs: Math.round(performance.now() - start) });
+  };
   const server = await createServer({
     configFile: false,
     define: { __GIT_BRANCH__: '"qa"', __GIT_VERSION__: '"benchmark"' },
@@ -131,6 +164,10 @@ export async function benchmark(cdp, androidPort) {
     }
     await cdp.navigate(`http://127.0.0.1:${androidPort ? androidPort(port) : port}/?seed=42`);
     await cdp.waitFor('!!window.qaGame', 'boot', 300000);
+    report.environment = await cdp.eval(`({
+      userAgent: navigator.userAgent,
+      viewport: { width: innerWidth, height: innerHeight, devicePixelRatio },
+    })`);
     if (androidPort) {
       assert.ok(await cdp.eval('/Android/i.test(navigator.userAgent)'), 'Target bukan Android');
       assert.ok(await cdp.eval('innerWidth > innerHeight'), 'Putar HP ke landscape');
@@ -155,24 +192,28 @@ export async function benchmark(cdp, androidPort) {
     }
     const result = await cdp.eval(`(${prepare})(${process.argv.includes('--fixed-clock')}, ${JSON.stringify(preset)}, ${fpsCap}).catch(e => e.stack)`);
     assert.equal(result, 12);
+    report.occupiedRooms = result;
     console.log('12 penghuni + 2 GLB OK');
+    await cdp.waitFor('qaGame.started && qaGame.renderFrameToken && framesDrawn > 1', 'first Kos map ready', 180000);
     const quality = await cdp.eval('({preset: qaGame.graphicsPreset, pixelRatio: qaGame.renderer.getPixelRatio(), shadows: qaGame.renderer.shadowMap.enabled})');
     assert.equal(quality.preset, preset);
     console.log({ quality });
+    report.quality = quality;
     await cdp.waitFor('framesDrawn > 1', 'render kos', 60000);
     // Optional independent per-map matrix. Do not mix these samples into the
     // same-location memory soak baseline; weather intentionally changes resources.
-    if (process.argv.includes('--map-matrix')) {
+    if (process.argv.includes('--map-matrix') || validationSmoke) {
       const original = await cdp.eval('({weather:qaGame.state.weather, hour:qaGame.state.timeOfDay, speed:qaGame.timeSpeed})');
       try {
         await cdp.eval('qaGame.timeSpeed=0');
         for (const zone of ['kos', 'market', 'left_lot']) {
-          await cdp.eval(`qaGame.activeZone !== '${zone}' && qaGame.transitionToZone('${zone}')`);
-          await cdp.waitFor(`qaGame.activeZone === '${zone}' && !qaGame.zoneTransitioning`, zone, 90000);
-          for (const [hour, weather] of [[12, 'sunny'], [21, 'sunny'], [12, 'rain'], [12, 'snow']]) {
+          await switchZone(zone);
+          const conditions = validationSmoke ? [[12, 'sunny']] : [[12, 'sunny'], [21, 'sunny'], [12, 'rain'], [12, 'snow']];
+          for (const [hour, weather] of conditions) {
             await cdp.eval(`qaGame.state.timeOfDay=${hour};qaGame.state.weather=${JSON.stringify(weather)}`);
             await cdp.eval('new Promise(r => setTimeout(r, 1000))');
-            await sample(cdp, `${zone}:${hour}:${weather}`);
+            const row = await sample(cdp, `${zone}:${hour}:${weather}`, fpsCap);
+            report.mapSamples.push({ zone, hour, weather, ...row.summary });
             assert.deepEqual(await cdp.eval('({preset: qaGame.graphicsPreset, pixelRatio: qaGame.renderer.getPixelRatio(), shadows: qaGame.renderer.shadowMap.enabled})'), quality);
           }
         }
@@ -185,16 +226,15 @@ export async function benchmark(cdp, androidPort) {
         })()`), 'Inactive Pasar should be released without disposing active Danau');
       } finally {
         await cdp.eval(`Object.assign(qaGame.state,{weather:${JSON.stringify(original.weather)}, timeOfDay:${original.hour}});qaGame.timeSpeed=${original.speed}`);
-        await cdp.eval("qaGame.transitionToZone('kos')");
-        await cdp.waitFor("qaGame.activeZone === 'kos' && !qaGame.zoneTransitioning", 'kos', 90000);
+        await switchZone('kos');
       }
     }
-    const startedAt = Date.now();
+    const startedAt = performance.now();
     const soakSamples = [];
     const frameDeltas = [];
-    const pushSample = (payload, includeFrames) => {
+    const pushSample = (payload, includeFrames, measuredAt) => {
       soakSamples.push({
-        elapsedMin: +((Date.now() - startedAt) / 60000).toFixed(3),
+        elapsedMin: (measuredAt - startedAt) / 60000,
         heapMb: +payload.heapMb.toFixed(2),
         geometries: payload.geometries,
         textures: payload.textures,
@@ -202,17 +242,17 @@ export async function benchmark(cdp, androidPort) {
       });
       if (includeFrames) {
         for (const d of payload.deltas) {
-          if (frameDeltas.length < 20000) frameDeltas.push(d);
+          frameDeltas.push(d);
         }
       }
     };
     // Ukur durasi mulai dari baseline sesudah pemanasan, bukan sejak boot.
-    const warmup = minutes ? 3 : 0;
+    const warmup = plan.warmupCycles;
     let deadline = 0;
-    for (let cycle = 1; cycle <= warmup + (minutes ? 4 : transitionCycles) || Date.now() < deadline; cycle++) {
+    let lastMeasuredAt = 0;
+    for (let cycle = 1; cycle <= warmup + plan.measuredCycles || lastMeasuredAt < deadline; cycle++) {
       for (const zone of ['market', 'left_lot', 'kos']) {
-        await cdp.eval(`qaGame.transitionToZone('${zone}')`);
-        await cdp.waitFor(`qaGame.activeZone === '${zone}' && !qaGame.zoneTransitioning`, zone, 90000);
+        await switchZone(zone);
         console.log(cycle, zone);
       }
       assert.ok(await cdp.eval(`(() => {
@@ -221,10 +261,12 @@ export async function benchmark(cdp, androidPort) {
         qaGame.maybeDisposeIdleSideZones(6); // one inactive scene per release pass
         return !qaGame.leftLotZone && !qaGame.marketZone;
       })()`), 'Zona belum dilepas');
-      const row = await sample(cdp, cycle);
+      const row = await sample(cdp, cycle, fpsCap);
+      report.cycleSamples.push({ warmup: cycle <= warmup, ...row.summary });
       if (cycle <= warmup) continue;
-      if (!soakSamples.length) deadline = Date.now() + minutes * 60000;
-      pushSample(row, true);
+      lastMeasuredAt = performance.now();
+      if (!soakSamples.length) deadline = lastMeasuredAt + minutes * 60000;
+      pushSample(row, true, lastMeasuredAt);
     }
     await cdp.eval(`window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))`);
     const paused = await cdp.eval('framesDrawn');
@@ -236,39 +278,48 @@ export async function benchmark(cdp, androidPort) {
     await cdp.waitFor('qaGame.contextLost', 'context lost');
     await cdp.eval('ext.restoreContext()');
     await cdp.waitFor('!qaGame.contextLost', 'context restored', 60000);
-    await sample(cdp, 'restored'); // Konteks GPU baru tidak sebanding dengan baseline.
+    report.restored = (await sample(cdp, 'restored', fpsCap)).summary; // Konteks GPU baru tidak sebanding dengan baseline.
     await cdp.eval('clearInterval(dismissMilestones)');
     assert.deepEqual(await cdp.eval('({preset: qaGame.graphicsPreset, pixelRatio: qaGame.renderer.getPixelRatio(), shadows: qaGame.renderer.shadowMap.enabled})'), quality, 'Kualitas grafis berubah saat benchmark');
     assert.equal(await cdp.eval('qaGame.renderer.getContext().getError()'), 0);
 
     // E-37: analisis kebocoran memori dari seluruh sampel soak (30–60 menit).
-    const soak = await cdp.eval(`(async () => {
-      const mod = await import('/src/game/core/soakAudit.ts');
-      return mod.analyzeSoakSamples(${JSON.stringify(soakSamples)});
-    })()`);
+    const soak = analyzeSoakSamples(soakSamples);
+    report.soak = soak;
     console.log('🧠', soak.summary);
     console.log('   ', soak.advice);
     for (const issue of soak.issues) console.error('   ⚠', issue);
     if (minutes) assert.equal(soak.shortDuration, false, 'Durasi/sampel soak tidak cukup');
     else console.log('Soak belum diuji. Gunakan --soak-minutes=30 atau 60.');
-    assert.equal(soak.leaked, false, 'Dugaan kebocoran memori: ' + soak.issues.join('; '));
+    // Short software-rendered tests provide evidence, not a long-soak verdict.
+    if (minutes || !diagnostic) assert.equal(soak.leaked, false, 'Dugaan kebocoran memori: ' + soak.issues.join('; '));
 
     // E-38: analisis stabilitas FPS (rata-rata, 1% low, p95, jank) dari delta frame.
-    const fps = await cdp.eval(`(async () => {
-      const mod = await import('/src/game/core/fpsStability.ts');
-      return mod.analyzeFrameTimes(${JSON.stringify(frameDeltas)}, { targetFps: ${fpsCap} });
-    })()`);
+    const fps = summarizeFrameWindow(frameDeltas, fpsCap);
+    report.frame = fps;
     console.log('🎮', fps.summary);
     console.log('   ', fps.advice);
     for (const issue of fps.issues) console.warn('   ⚠', issue);
     assert.ok(fps.frames > 0, 'Sampel delta frame kosong');
-    if (androidPort || !process.argv.includes('--diagnostic')) {
+    if (androidPort || !diagnostic) {
       assert.ok(fps.frames >= 100, 'Perlu minimal 100 frame untuk 1% low');
+      assert.equal(fps.stallsOver10s, 0, 'Frame stall > 10 detik selama jendela sampling');
       assert.equal(fps.verdict, 'halus', fps.summary);
     } else {
       console.log('Diagnosis SwiftShader saja. FPS perangkat belum diuji.');
     }
+    report.status = 'passed';
+  } catch (error) {
+    report.status = 'failed';
+    report.error = error instanceof Error ? error.message : String(error);
+    throw error;
   } finally {
-    await server.close();
+    report.finishedAt = new Date().toISOString();
+    report.finalBattery = device?.readBattery?.() ?? null;
+    try {
+      if (reportPath) writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n');
+    } finally {
+      await server.close();
+    }
   }
 }

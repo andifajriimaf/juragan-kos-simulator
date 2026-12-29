@@ -9,3 +9,6 @@ _render_*.html
 
 # Generated local code graph
 /graphify-out/
+
+# Local performance benchmark reports
+performance-report*.json
