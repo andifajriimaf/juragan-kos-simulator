@@ -33,6 +33,7 @@ const LOOKAHEAD_SEC = 0.16;
 export class BgmPlayer {
   private bgmTimer: number | null = null;
   private nextBgmTime = 0;
+  private loadingKos = false;
   private bgmStep = 0;
   private lastPhase: BgmPhase | null = null;
   // Playback intent survives independent menu and background blockers.
@@ -141,20 +142,24 @@ export class BgmPlayer {
     this.startScheduler();
   }
 
+  setLoadingKos(active: boolean): void {
+    // Web Audio terus berjalan saat kompilasi shader menahan timer JavaScript.
+    this.loadingKos = active;
+  }
+
   private startScheduler(): void {
     if (!this.bgmRequested || this.core.playbackBlocked ||
         this.bgmTimer !== null || typeof window === 'undefined') return;
-    // Lookahead scheduler (25ms tick scheduling 160ms ahead on AudioContext clock — zero rhythm drift under heavy frames!)
-    this.nextBgmTime = 0;
+    // Jadwalkan dengan jam AudioContext, termasuk saat menunggu shader.
     this.bgmTimer = window.setInterval(() => {
       if (this.core.playbackBlocked || this.core.settings.muted || this.core.settings.bgm <= 0.01 ||
           !this.core.ctx || this.core.ctx.state !== 'running') {
-        this.nextBgmTime = 0;
         return;
       }
       const now = this.core.ctx.currentTime;
       if (this.nextBgmTime < now - 0.5) this.nextBgmTime = now + 0.05;
-      while (this.nextBgmTime < now + LOOKAHEAD_SEC) {
+      const ahead = this.loadingKos ? 9 : LOOKAHEAD_SEC;
+      while (this.nextBgmTime < now + ahead) {
         const delay = Math.max(0, this.nextBgmTime - now);
         const requestedPhase = resolveBgmPhase(
           this.mood.timeOfDay,
@@ -227,7 +232,7 @@ export class BgmPlayer {
       window.clearInterval(this.bgmTimer);
       this.bgmTimer = null;
     }
-    this.nextBgmTime = 0;
+    // AudioContext tertunda juga membekukan nada yang sudah dijadwalkan.
   }
 
   private syncPlaybackState(): void {
@@ -261,6 +266,8 @@ export class BgmPlayer {
   /** Stop the scheduler and forget playback intent when the page is closed. */
   dispose() {
     this.bgmRequested = false;
+    this.nextBgmTime = 0;
+    this.loadingKos = false;
     this.stopScheduler();
     this.lastPhase = null;
     this.bgmStep = 0;

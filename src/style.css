@@ -13443,3 +13443,11 @@ body.village-cinematic-active #hud-obj-arrow { display: none !important; }
     max-height: none;
   }
 }
+
+#start-overlay[aria-busy="true"] .title-save-pill {
+  position: absolute;
+  inset: auto 0 0;
+  margin: auto;
+  width: max-content;
+  pointer-events: none;
+}

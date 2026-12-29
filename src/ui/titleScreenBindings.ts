@@ -54,6 +54,17 @@ export interface TitleScreenBindingsHost {
   ): void;
 }
 
+export async function confirmNewGame(host: TitleScreenBindingsHost, appearance: PlayerAppearance, kosName: string) {
+  if (!await host.prepareWorld()) return;
+  host.worldSyncState(host.state);
+  host.setPlayerAndKosName(appearance, kosName);
+  host.worldSetKosName(kosName);
+  host.setHasExistingSave(true);
+  host.save();
+  await host.worldSetPlayerAppearance(appearance);
+  host.enterGame();
+}
+
 export function bindTitleScreenButtons(host: TitleScreenBindingsHost): void {
   document.getElementById('btn-play')!.addEventListener('click', async () => {
     sfx.playClick();
@@ -67,16 +78,7 @@ export function bindTitleScreenButtons(host: TitleScreenBindingsHost): void {
       host.openCharacterCreator(
         host.state.player,
         false,
-        async (appearance, kosName) => {
-          if (!await host.prepareWorld()) return;
-          host.worldSyncState(host.state);
-          host.setPlayerAndKosName(appearance, kosName);
-          host.worldSetKosName(kosName);
-          host.setHasExistingSave(true);
-          host.save();
-          await host.worldSetPlayerAppearance(appearance);
-          host.enterGame();
-        },
+        (appearance, kosName) => confirmNewGame(host, appearance, kosName),
         host.state.kosName,
         () => {
           host.elStartOverlay.classList.remove('hidden');
