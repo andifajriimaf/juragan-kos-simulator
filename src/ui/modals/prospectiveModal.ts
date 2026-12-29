@@ -1,8 +1,4 @@
-// Modal "Calon Anak Kos" di gerbang: obrolan tanya-jawab (jelaskan ramah /
-// promo DP 10% / tarif premium +15% / tolak sopan) lalu pilih kamar kosong
-// untuk ditempati. Dipindah dari `main.ts` supaya modal punya modul sendiri;
-// teks, peluang setuju, & urutan pilihannya tidak diubah.
-
+import { briefWish, prospectiveQuestion } from './prospectiveCopy.ts';
 import type { FurnitureType, GameState, RoomState, WallPaintId } from '../../types.ts';
 import {
   computeRoomRent,
@@ -66,75 +62,65 @@ export function openProspectiveModal(host: ProspectiveModalHost, stage: 'chat' |
   const pt = st.prospectiveTenant;
   if (!pt) return;
 
-  const kosName = st.kosName || 'Kos Berkah';
   const portrait = host.portraitForTenant(pt);
   const portraitImage = host.portraitImageForTenant(pt);
 
   if (stage === 'chat') {
-    openProspectiveChat(host, st, pt, kosName, portrait, portraitImage, rentMultiplier);
+    openProspectiveChat(host, st, pt, portrait, portraitImage);
     return;
   }
   openProspectiveRooms(host, st, pt, portrait, rentMultiplier);
 }
 
-function openProspectiveChat(host: ProspectiveModalHost, st: GameState, pt: NonNullable<GameState['prospectiveTenant']>, kosName: string, portrait: ReturnType<ProspectiveModalHost['portraitForTenant']>, portraitImage: ReturnType<ProspectiveModalHost['portraitImageForTenant']>, rentMultiplier: number): void {
-    const openingQuestions = [
-      `Permisi Juragan, ini beneran ${kosName} ya? Saya ${pt.name}. Boleh tanya-tanya dulu gak, di sini lingkungannya nyaman & harganya bersahabat gak?`,
-      `Halo Juragan! Saya ${pt.name}, lagi cari kosan dekat sini. Kira-kira di ${kosName} fasilitasnya sesuai kebutuhan saya gak ya?`,
-      `Siang Juragan ${kosName}! Saya ${pt.name}. Sebelum lihat kamar, boleh jelasin dulu aturan sama kisaran harganya?`,
-    ];
-    const isFirstEverTenant = st.tenantsServed === 0 && st.rooms.every((r) => r.tenant === null);
-    const q = isFirstEverTenant
-      ? `Permisi Juragan! Saya ${pt.name}. Wah, kosan lama ini sudah mulai dibersihkan & lampunya nyala lagi ya! Saya tertarik jadi penghuni pertama di ${kosName} — boleh jelasin fasilitas & harganya?`
-      : openingQuestions[pt.name.length % openingQuestions.length];
-
-    const handleReply = (agreeChance: number, mult: number, agreeMsg: string, rejectMsg: string) => handleProspectiveReply(host, st, pt, kosName, portrait, portraitImage, agreeChance, mult, agreeMsg, rejectMsg);
+function openProspectiveChat(host: ProspectiveModalHost, st: GameState, pt: NonNullable<GameState['prospectiveTenant']>, portrait: ReturnType<ProspectiveModalHost['portraitForTenant']>, portraitImage: ReturnType<ProspectiveModalHost['portraitImageForTenant']>): void {
+    const q = prospectiveQuestion(pt);
+    const handleReply = (agreeChance: number, mult: number, agreeMsg: string, rejectMsg: string) => handleProspectiveReply(host, st, pt, portrait, portraitImage, agreeChance, mult, agreeMsg, rejectMsg);
 
     host.openRpgDialogue({
       speakerName: pt.name,
       speakerRole: pt.archetypeLabel,
       text: `"${q}"`,
-      metaHtml: `<b>Yang dicari:</b> ${escapeHtml(pt.wishSummary)} &bull; Budget maks <b>${formatRupiah(pt.dailyBudget)}/10 hari</b>`,
+      metaHtml: `<b class="prospective-budget">Maks. ${formatRupiah(pt.dailyBudget)}/10 hari</b><br>Cari: ${escapeHtml(briefWish(pt.wishSummary))}`,
       portrait,
       portraitImage,
       choices: [
         {
-          label: 'Jelaskan ramah & jujur ("Kamarnya bersih, tenang, harga standar kok!")',
-          sublabel: 'Peluang setuju tinggi · Harga sewa 100%',
+          label: 'Harga normal',
+          sublabel: 'Peluang tinggi · Sewa 100%',
           tone: 'primary',
           onSelect: () =>
             handleReply(
               0.82,
               1.0,
-              'Wah kedengarannya nyaman banget Juragan! Saya setuju deh, boleh langsung lihat kamar yang kosong?',
-              'Hmm kayaknya saya mau survei kos sebelah dulu ya Juragan buat perbandingan. Makasih infonya!'
+              'Cocok! Boleh lihat kamarnya?',
+              'Saya mau bandingkan dulu.'
             ),
         },
         {
-          label: 'Sambut hangat + kasih diskon DP 10% ("Khusus hari ini saya kasih promo!")',
-          sublabel: 'Hampir pasti setuju · DP hari pertama diskon 10%',
+          label: 'Diskon sewa 10%',
+          sublabel: 'Hampir pasti setuju · DP ikut turun',
           tone: 'success',
           onSelect: () =>
             handleReply(
               0.95,
               0.9,
-              'Asik banget Juragan ramah dan dapet diskon DP! Saya langsung setuju ngekos di sini!',
-              'Makasih tawarannya Juragan, tapi lokasi kampus saya ternyata agak jauh dari sini. Maaf ya!'
+              'Wah, lebih hemat! Saya mau lihat kamarnya.',
+              'Makasih. Saya masih mau cari yang lain.'
             ),
         },
         {
-          label: 'Tawarkan tarif eksklusif +15% ("Di sini kelas premium, tarif naik 15% ya!")',
-          sublabel: 'Berisiko ditolak · Kalau setuju sewa naik +15%',
+          label: 'Sewa premium +15%',
+          sublabel: 'Berisiko ditolak',
           onSelect: () =>
             handleReply(
               0.42,
               1.15,
-              'Oke sih kelihatannya eksklusif dan rapi banget. Gak masalah harga naik dikit, saya setuju!',
-              'Waduh kemahalan buat budget saya Juragan, maaf saya cari kosan lain aja ya!'
+              'Masih masuk anggaran. Boleh lihat kamarnya?',
+              'Maaf. Di luar anggaran saya.'
             ),
         },
         {
-          label: 'Tolak sopan ("Maaf, belum cocok / kamar lagi penuh dulu ya.")',
+          label: 'Tolak dengan sopan',
           tone: 'danger',
           onSelect: () => {
             sfx.playClick();
@@ -201,7 +187,7 @@ function buildProspectiveKosShortcomings(st: GameState, pt: NonNullable<GameStat
       return issues.slice(0, 3);
 }
 
-function handleProspectiveReply(host: ProspectiveModalHost, st: GameState, pt: NonNullable<GameState['prospectiveTenant']>, kosName: string, portrait: ReturnType<ProspectiveModalHost['portraitForTenant']>, portraitImage: ReturnType<ProspectiveModalHost['portraitImageForTenant']>, agreeChance: number, mult: number, agreeMsg: string, rejectMsg: string): void {
+function handleProspectiveReply(host: ProspectiveModalHost, st: GameState, pt: NonNullable<GameState['prospectiveTenant']>, portrait: ReturnType<ProspectiveModalHost['portraitForTenant']>, portraitImage: ReturnType<ProspectiveModalHost['portraitImageForTenant']>, agreeChance: number, mult: number, agreeMsg: string, rejectMsg: string): void {
       const agreed = Math.random() < agreeChance;
       if (agreed) {
         sfx.playBell();
@@ -213,7 +199,7 @@ function handleProspectiveReply(host: ProspectiveModalHost, st: GameState, pt: N
           portraitImage,
           choices: [
             {
-              label: `Lanjut pilih kamar kosong untuk ${pt.name}`,
+              label: 'Pilih kamar',
               tone: 'success',
               onSelect: () => {
                 sfx.playClick();
@@ -232,20 +218,19 @@ function handleProspectiveReply(host: ProspectiveModalHost, st: GameState, pt: N
       } else {
         sfx.playAlert();
         const shortcomings = buildProspectiveKosShortcomings(st, pt, mult);
-        const detailText = `${rejectMsg} Jujur menurut saya kekurangannya: ${shortcomings.join('; ')}.`;
         const metaList = shortcomings.map((s) => `&bull; ${s}`).join('<br/>');
         st.prospectiveTenant = null;
         host.syncAndSave();
         host.openRpgDialogue({
           speakerName: pt.name,
           speakerRole: `${pt.archetypeLabel} · Menolak`,
-          text: `"${detailText}"`,
-          metaHtml: `<b style="color:#fca5a5;">Alasan menolak &amp; kekurangan kos:</b><br/>${metaList}`,
+          text: `"${rejectMsg}"`,
+          metaHtml: `<b style="color:#fca5a5;">Catatan calon penghuni</b><br/>${metaList}`,
           portrait,
           portraitImage,
           choices: [
             {
-              label: 'Baik, terima kasih masukannya! Nanti saya perbaiki.',
+              label: 'Terima kasih masukannya',
               tone: 'danger',
               onSelect: () => {
                 sfx.playClick();
