@@ -30,22 +30,26 @@ export function createDecorToolbar() {
   const more = button('⋯', 'Opsi dekorasi');
   const options = group('decor-options decor-panel');
   options.id = 'decor-options';
-  const reset = button('Reset tata letak'), place = button('Ketuk lantai untuk menaruh');
-  options.append(place, reset);
+  const reset = button('Reset tata letak'), place = button('Pindah', 'Ketuk lantai untuk menaruh');
+  options.append(reset);
   heading.append(cancel, title);
   const actions = group('decor-top-actions');
   actions.append(undo, redo, more, save);
-  top.append(heading, actions);
+  const views = group('decor-views');
+  const iso = button('3D'), plan = button('Denah');
+  views.append(iso, plan);
+  const wallet = group('decor-wallet');
+  top.append(heading, views, wallet, actions);
 
   const dock = group('decor-dock');
   const leftView = button('◀', 'Kamera kiri'), rightView = button('▶', 'Kamera kanan');
   const catalog = button('Perabot ▴', 'Buka katalog perabot');
   catalog.className = 'decor-catalog-toggle';
-  dock.append(catalog);
+  const shopButton = button('Toko', 'Toko Furnitur');
+  shopButton.className = 'decor-shop-toggle';
+  dock.append(catalog, shopButton);
   const camera = group('decor-camera');
-  const cameraLabel = document.createElement('span');
-  cameraLabel.textContent = 'Kamera';
-  camera.append(leftView, cameraLabel, rightView);
+  camera.append(leftView, rightView);
 
   const furnitureCatalog = createDecorCatalog(closePanels);
   const inventoryBar = furnitureCatalog.panel;
@@ -54,10 +58,20 @@ export function createDecorToolbar() {
   contextual.hidden = true;
   const name = document.createElement('span');
   name.className = 'decor-item-name';
-  const rotate = button('↻', 'Putar 90°');
+  const rotate = button('↻ Putar', 'Putar 90°');
   const move = button('Pindah titik');
   const store = button('Ke gudang');
-  contextual.append(name, rotate, move, store);
+  const buy = button('Beli & Pasang'), abort = button('Batal', 'Batal mencoba');
+  buy.className = 'ds-primary';
+  contextual.append(name, place, rotate, move, store, abort, buy);
+  const prompt = group('decor-confirm');
+  prompt.hidden = true;
+  const summary = document.createElement('strong');
+  const info = document.createElement('span');
+  info.textContent = 'Posisi baru dan perubahan dekor akan disimpan.';
+  const accept = button('Konfirmasi'), reject = button('Kembali');
+  accept.className = 'ds-primary';
+  prompt.append(summary, info, reject, accept);
 
   function closePanels() {
     options.hidden = inventoryBar.hidden = true;
@@ -83,7 +97,7 @@ export function createDecorToolbar() {
   more.onclick = () => toggle(options, more);
   catalog.onclick = () => toggle(inventoryBar, catalog);
   closePanels();
-  ui.append(top, options, inventoryBar, status, contextual, dock, camera);
-  return { ui, status, furnitureCatalog, store, undo, redo, reset, cancel, save,
+  ui.append(top, options, inventoryBar, status, contextual, dock, camera, prompt);
+  return { ui, status, shopButton, iso, plan, title, wallet, buy, abort, prompt, summary, accept, reject, furnitureCatalog, store, undo, redo, reset, cancel, save,
     leftView, rightView, rotate, move, place, contextual, name, closePanels };
 }

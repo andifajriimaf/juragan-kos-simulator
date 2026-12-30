@@ -8,30 +8,42 @@ export function decorCamera(room: OwnerRoomScene, width: number, center: THREE.V
   stopDrag: () => void) {
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 80);
   const target = center.clone();
-  const tilt = Math.PI / 6;
-  let yaw = Math.PI / 4;
+  const tilt = Math.PI / 5;
+  let yaw = Math.PI / 12;
+  let plan = false;
   function resize() {
     const h = Math.max(1, canvas.clientHeight);
     const aspect = Math.max(1, canvas.clientWidth) / h;
-    const x = Math.sin(yaw), z = Math.cos(yaw);
-    // Project the floor diagonal and 3 m walls, reserving space for both toolbars.
-    const diagonal = (width + 2 * OWNER_ROOM_HALF_DEPTH) / Math.SQRT2;
-    const height = diagonal * Math.sin(tilt) + 3 * Math.cos(tilt);
-    const half = Math.max(height / Math.max(0.9, 2 - 144 / h), (diagonal + 0.5) / (2 * aspect));
+    const x = plan ? 0 : Math.sin(yaw), z = plan ? 1 : Math.cos(yaw);
+    const depth = 2 * OWNER_ROOM_HALF_DEPTH;
+    const spanX = Math.abs(z) * width + Math.abs(x) * depth;
+    const spanZ = Math.abs(x) * width + Math.abs(z) * depth;
+    const height = plan ? depth : spanZ * Math.sin(tilt) + 3 * Math.cos(tilt);
+    const half = Math.max(height / Math.max(0.9, 2 - (plan ? 260 : 202) / h), (spanX + 0.5) / (2 * aspect));
     camera.left = -half * aspect;
     camera.right = half * aspect;
     camera.top = half;
     camera.bottom = -half;
-    camera.position.set(x, Math.tan(tilt), z).multiplyScalar(20).add(target);
+    if (plan) {
+      camera.up.set(0, 0, -1);
+      camera.position.copy(target);
+      camera.position.y += 20;
+    } else {
+      camera.up.set(0, 1, 0);
+      camera.position.set(x, Math.tan(tilt), z).multiplyScalar(20).add(target);
+    }
     camera.lookAt(target);
     camera.updateMatrixWorld();
     camera.updateProjectionMatrix();
-    room.setDecorView(x, z);
+    room.setDecorView(x, plan ? 0 : z);
     invalidate();
   }
   function turn(direction: number) {
     stopDrag();
-    yaw += direction * Math.PI / 2;
+    if (plan) {
+      camera.zoom = THREE.MathUtils.clamp(camera.zoom + direction * 0.5, 1, 3);
+      if (camera.zoom === 1) target.copy(center);
+    } else yaw += direction * Math.PI / 2;
     resize();
   }
   const fingers = new Map<number, THREE.Vector2>();
@@ -60,9 +72,10 @@ export function decorCamera(room: OwnerRoomScene, width: number, center: THREE.V
   }, options);
   ui.addEventListener('pointermove', e => {
     const old = fingers.get(e.pointerId);
-    if (!old || !pan) return;
+    if (!old) return;
     const next = coords(e);
     fingers.set(e.pointerId, next);
+    if (!pan) return;
     if (fingers.size === 2) {
       const d = span();
       camera.zoom = THREE.MathUtils.clamp(camera.zoom * d / distance, 1, 3);
@@ -70,10 +83,11 @@ export function decorCamera(room: OwnerRoomScene, width: number, center: THREE.V
       if (camera.zoom === 1) target.copy(center);
     } else {
       const scale = 2 * camera.top / (camera.zoom * Math.max(1, canvas.clientHeight));
-      const dx = (old.x - next.x) * scale, dz = (old.y - next.y) * scale / Math.sin(tilt);
-      target.x = THREE.MathUtils.clamp(target.x + dx * Math.cos(yaw) + dz * Math.sin(yaw),
+      const dx = (old.x - next.x) * scale, dz = (old.y - next.y) * scale / (plan ? 1 : Math.sin(tilt));
+      const angle = plan ? 0 : yaw;
+      target.x = THREE.MathUtils.clamp(target.x + dx * Math.cos(angle) + dz * Math.sin(angle),
         center.x - width / 2, center.x + width / 2);
-      target.z = THREE.MathUtils.clamp(target.z - dx * Math.sin(yaw) + dz * Math.cos(yaw),
+      target.z = THREE.MathUtils.clamp(target.z - dx * Math.sin(angle) + dz * Math.cos(angle),
         center.z - OWNER_ROOM_HALF_DEPTH, center.z + OWNER_ROOM_HALF_DEPTH);
     }
     resize();
@@ -82,5 +96,14 @@ export function decorCamera(room: OwnerRoomScene, width: number, center: THREE.V
     fingers.delete(e.pointerId);
     if (!fingers.size) pan = false;
   }, options);
-  return { camera, turn, resize, startPan: () => { pan = true; } };
+  function setView(overhead: boolean, wall?: string) {
+    stopDrag();
+    plan = overhead;
+    camera.zoom = 1;
+    target.copy(center);
+    if (wall) yaw = wall.startsWith('right') ? -Math.PI / 5 :
+      wall.startsWith('left') ? Math.PI / 5 : Math.PI / 12;
+    resize();
+  }
+  return { camera, turn, resize, setView, startPan: () => { pan = true; } };
 }
