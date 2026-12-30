@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { readFileSync } from 'node:fs';
-import { buildMarketSignpost } from '../src/world/sideZone/marketSignpost.ts';
+import { buildKosGardenSignpost, buildMarketSignpost } from '../src/world/sideZone/marketSignpost.ts';
 import { buildLakeFishingSign } from '../src/world/sideZone/lakeCozyDock.ts';
 import { PIER_WEST, PIER_EAST, PIER_NORTH, PIER_SOUTH, PIER_DECK_NORTH, PIER_DECK_SOUTH } from '../src/game/sideZone/pierLayout.ts';
 import { GARDEN_FIELD_CELLS, GARDEN_FIELD_TILE_WIDTH, GARDEN_FIELD_TILE_DEPTH } from '../src/game/sideZone/gardenField.ts';
@@ -48,4 +48,21 @@ test('market sign faces the south road and clears both the road and pier ramp', 
   assert.ok(face instanceof THREE.Mesh);
   assert.ok(face.getWorldDirection(new THREE.Vector3()).z > .99);
   disposeObject3D(sign);
+});
+
+test('Kosan and Kebun share one sign facing the north road, clear of the pier', () => {
+  const texture = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  const sign = buildKosGardenSignpost(texture);
+  const bounds = new THREE.Box3().setFromObject(sign);
+  assert.ok(bounds.max.x < PIER_WEST);
+  assert.ok(bounds.min.z > PIER_NORTH && bounds.max.z < PIER_DECK_NORTH);
+  assert.equal(sign.children.length, 2);
+  const face = sign.children.find(child => child instanceof THREE.Mesh && child.material.map === texture);
+  assert.ok(face instanceof THREE.Mesh);
+  assert.ok(face.getWorldDirection(new THREE.Vector3()).z < -.99);
+  assert.ok(sign.children.every(child => !child.castShadow));
+  let released = false;
+  texture.addEventListener('dispose', () => released = true);
+  disposeObject3D(sign);
+  assert.ok(released);
 });

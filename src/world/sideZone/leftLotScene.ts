@@ -41,7 +41,7 @@ import { LightningStorm } from '../lightningStorm';
 import { computeLeftLotStreetLampLevels } from './leftLotLighting';
 import { batchLakeGate } from './lakeGateBatch';
 import { buildKampungGateFrame } from './kampungGate';
-import { buildMarketSignpost } from './marketSignpost.ts';
+import { buildKosGardenSignpost, buildMarketSignpost } from './marketSignpost.ts';
 import { makeGateSignTexture } from './gateSignBoard';
 import { LeftLotTrees } from './leftLotTrees';
 import { SeasonalPlantScatter } from '../seasonalPlantScatter';
@@ -407,7 +407,7 @@ export class LeftLotZone {
     addLakeBatch(this.scene, new THREE.CylinderGeometry(0.085, 0.1, 1.02, 8), postMat, posts);
     addLakeBatch(this.scene, new THREE.CylinderGeometry(0.07, 0.125, 0.09, 8), woodMat, caps);
 
-    this.scene.add(buildMarketSignpost());
+    this.scene.add(buildMarketSignpost(), buildKosGardenSignpost());
   }
 
   private buildReturnPortal(): void {
