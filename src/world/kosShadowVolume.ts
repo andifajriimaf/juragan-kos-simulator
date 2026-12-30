@@ -1,3 +1,5 @@
+import { KosMovingShadows } from './kosMovingShadows.ts';
+import { KosScene } from './kosScene.ts';
 import * as THREE from 'three';
 
 // A directional shadow can reach the screen even when the caster is behind
@@ -21,6 +23,7 @@ export function reachesView(view: THREE.Frustum, sphere: THREE.Sphere, ray: THRE
 // still runs first. Retain the omitted volumes at the pose of the cached
 // shadow map so turning or zooming can invalidate it before exposing a gap.
 export class KosShadowVolume {
+  private readonly motion = new KosMovingShadows();
   private readonly skipped = Array.from({ length: 384 }, () => new THREE.Sphere());
   private count = 0;
   private readonly ray = new THREE.Vector3();
@@ -31,14 +34,16 @@ export class KosShadowVolume {
   readonly sun: THREE.DirectionalLight;
   readonly dispose: () => void;
 
-  constructor(sun: THREE.DirectionalLight, scene: THREE.Scene) {
+  constructor(sun: THREE.DirectionalLight, scene: THREE.Scene, player?: THREE.Object3D) {
     this.sun = sun;
     const lightView = sun.shadow.getFrustum();
     const original = lightView.intersectsSphere;
     const previous = scene.onBeforeRender;
     const volume = this;
     scene.onBeforeRender = function (renderer, world, camera, geometry, material, group) {
-      volume.prepare(sun, renderer.shadowMap, camera);
+      const exterior = scene instanceof KosScene && !scene.inOwnerRoom && !scene.overrideMaterial &&
+        !renderer.clippingPlanes?.length && player?.parent === scene && sun.parent === scene;
+      volume.prepare(sun, renderer.shadowMap, camera, exterior ? player?.position : undefined);
       previous.call(this, renderer, world, camera, geometry, material, group);
     };
     lightView.intersectsSphere = sphere => original.call(lightView, sphere) && this.keepCaster(sphere);
@@ -57,7 +62,14 @@ export class KosShadowVolume {
     return false;
   }
 
-  private prepare(sun: THREE.DirectionalLight, map: THREE.WebGLShadowMap, camera: THREE.Camera): void {
+  get highSun(): boolean { return this.active && this.ray.y <= -0.8; }
+
+  keepPose(box: THREE.Box3): boolean {
+    return !this.highSun || this.motion.keep(box, this.view, this.ray, this.margin);
+  }
+
+  private prepare(sun: THREE.DirectionalLight, map: THREE.WebGLShadowMap, camera: THREE.Camera,
+                  player?: THREE.Vector3): void {
     const shadow = sun.shadow;
     const supported = sun.castShadow && map.enabled && map.type === THREE.PCFShadowMap &&
       camera instanceof THREE.PerspectiveCamera && !('isArrayCamera' in camera);
@@ -66,6 +78,7 @@ export class KosShadowVolume {
       map.needsUpdate = true;
       this.count = 0;
     }
+    this.motion.prepare(map, camera, supported && camera.layers.mask === 1 ? player : undefined);
     if (!supported) return;
     this.view.setFromProjectionMatrix(this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     if (!map.autoUpdate && !map.needsUpdate) {
