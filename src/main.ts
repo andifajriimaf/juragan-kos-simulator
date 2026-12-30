@@ -482,7 +482,7 @@ import type { TerraceNoticeHost } from './ui/interactions/terraceNotice';
 import { computeTerraceNotice } from './game/core/terraceNotice';
 import type { RoomFacilitiesHost } from './ui/interactions/roomFacilities';
 import { dispatchWorldInteraction } from './ui/interactions/performInteraction';
-import { runIntroCutscene } from './ui/intro/introCutscene';
+import { Homecoming } from './ui/intro/introCutscene';
 import { VillageCinematic } from './ui/intro/villageCinematic';
 import { openHelpModal } from './ui/modals/helpModal';
 import { openAdoptPetModal } from './ui/modals/petAdoptModal';
@@ -603,11 +603,8 @@ class JuraganKosGame {
   private isBackgrounded = false;
   private titleScreenFrozen = false;
   private titleBootFramesLeft = 45;
-  private introWalkActive = false;
-  private introCinActive = false;
+  private homecoming: Homecoming | null = null;
   private villageCinematic: VillageCinematic | null = null;
-  private introCamElapsed = 0;
-  private introCinDoneCb: (() => void) | null = null;
   private firstProspectScheduled = false;
   /** Kelas body hud-focus-dim terakhir (UX-28: pudarkan panel sekunder saat dekat objek). */
   private lastHudFocusDim = false;
@@ -2340,6 +2337,9 @@ class JuraganKosGame {
   }
 
   private enterGame(): void {
+      this.clearHomecoming();
+      this.pakRtIntroLocked = false;
+      document.body.classList.remove('cutscene-locked');
       document.body.classList.remove('on-title-screen');
       this.titleScreenFrozen = false;
       this.modalOpen = false;
@@ -2363,6 +2363,8 @@ class JuraganKosGame {
       sfx.setDucking(false);
       this.lockLandscapeNow();
       const sp = ensureStoryProgress(this.state);
+      // Save lama sebelum ada penanda prolog tidak perlu mengulang Hari 1.
+      if (this.state.day > 1) sp.prologueSeen = true;
       if (!sp.prologueSeen) {
         this.retentionWelcomePending = false;
         this.startIntroCutscene();
@@ -5390,41 +5392,35 @@ class JuraganKosGame {
     return this.hudHost;
   }
   private startIntroCutscene() {
-    runIntroCutscene({
+    this.pakRtIntroLocked = true;
+    document.body.classList.add('cutscene-locked');
+    this.controls.setEnabled(false);
+    this.homecoming = new Homecoming({
       state: this.state,
-      setPakRtIntroLocked: (locked) => {
-        this.pakRtIntroLocked = locked;
-      },
-      setControlsEnabled: (enabled) => {
-        this.controls.setEnabled(enabled);
-      },
-      setPlayerStartTransform: (x, y, z, yaw) => {
-        this.controls.playerPos.set(x, y, z);
-        this.controls.charFacingYaw = yaw;
-      },
-      setPlayerZ: (z) => {
-        this.controls.playerPos.z = z;
-      },
-      setPlayerWalking: (walking) => {
-        this.world.setPlayerWalking(walking);
-      },
-      setIntroWalkActive: (active) => {
-        this.introWalkActive = active;
-      },
-      setIntroCinState: (active, elapsed, doneCb) => {
-        this.introCinActive = active;
-        if (elapsed !== undefined) this.introCamElapsed = elapsed;
-        if (doneCb !== undefined) this.introCinDoneCb = doneCb;
-      },
-      clampRating: (delta, source) => this.clampRating(delta, source),
+      world: this.world.scene,
+      room: this.world.ownerInterior.group,
+      renderer: this.renderer,
+      clampRating: delta => this.clampRating(delta, 'story'),
       logBankTx: (desc, amount, category) => this.logBankTx(desc, amount, category),
       save: () => this.save(),
-      openModal: (title, html) => this.openModal(title, html),
-      closeModal: () => this.closeModal(),
-      toast: (msg, kind) => this.toast(msg, kind),
-      startPakRtIntro: (onArrive) => this.world.startPakRtIntro(onArrive),
-      showStoryPrologue: () => this.showStoryPrologue(),
+      meet: () => this.showStoryPrologue(),
     });
+  }
+
+  private clearHomecoming() {
+    this.homecoming?.dispose();
+    this.homecoming = null;
+  }
+
+  private returnToKosGate() {
+    if (!this.homecoming) return;
+    this.clearHomecoming();
+    this.controls.resetStandingAt(0, 0.02, 3.72, Math.PI);
+    this.controls.syncCameraImmediate(this.state);
+    this.world.setPlayerWalking(false);
+    this.world.startPakRtIntro(() => {}, true);
+    this.renderer.shadowMap.needsUpdate = true;
+    this.aaResetPending = true;
   }
 
   private showStoryPrologue() {
@@ -5450,6 +5446,7 @@ class JuraganKosGame {
           tone: 'success',
           onSelect: () => {
             this.closeModal();
+            this.returnToKosGate();
             this.openKosNameIntroModal(pakRtPortrait);
           },
         },
@@ -5465,6 +5462,7 @@ class JuraganKosGame {
   /** Intro selesai atau dilewati: jalur tunggal, pesan panduan & save hanya sekali. */
   private finishIntroPrologue(skipped: boolean) {
     if (!this.pakRtIntroLocked) return;
+    this.returnToKosGate();
     this.clearVillageCinematic();
     if (!this.state.kosName) this.state.kosName = 'Kos Berkah';
     ensureStoryProgress(this.state).prologueSeen = true;
@@ -5927,7 +5925,6 @@ class JuraganKosGame {
       this.photoModeActive ||
       this.titleScreenFrozen ||
       this.pakRtIntroLocked ||
-      this.introCinActive ||
       this.zoneTransitioning ||
       this.isSleepingWalk ||
       document.getElementById('hud-tour-backdrop') !== null
@@ -6090,6 +6087,9 @@ class JuraganKosGame {
   }
 
   private returnToMainMenu() {
+    this.clearHomecoming();
+    this.pakRtIntroLocked = false;
+    document.body.classList.remove('cutscene-locked');
     this.stopLeftLotActivities();
     if (this.photoModeActive) this.exitPhotoMode(false);
     this.setCameraPanelOpen(false);
@@ -6553,6 +6553,7 @@ class JuraganKosGame {
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.clearHomecoming();
     this.decorEditor?.cancel();
     if (this.decorButton) this.decorButton.onclick = null;
     if (this.furnitureShopButton) this.furnitureShopButton.onclick = null;
@@ -6614,7 +6615,7 @@ class JuraganKosGame {
     this.renderFrameToken = requestAnimationFrame(this.animate);
     const active = this.started && !document.hidden && !this.isBackgrounded && !this.contextLost &&
       !this.zoneTransitioning && !this.modalOpen && !this.phone.visible && !this.recoveryPaused &&
-      !this.isAdvancingDay && !this.villageCinematic && !this.photoModeActive && !this.ownerRoomTransitioning;
+      !this.isAdvancingDay && !this.homecoming && !this.villageCinematic && !this.photoModeActive && !this.ownerRoomTransitioning;
     if (this.stabilityMonitor.heartbeat(now, active)) this.reportStability('frame-stall', now);
     // Ukur periode refresh layar dari jarak antar-callback rAF (60/90/120 Hz) untuk pembatas FPS mobile.
     if (this.lastRafAt > 0) trackDisplayPeriod(this.displayPeriod, now - this.lastRafAt);
@@ -6661,6 +6662,10 @@ class JuraganKosGame {
     this.timer.update(now);
     const frameSeconds = this.timer.getDelta();
     const dt = boundedSimulationDelta(frameSeconds);
+    if (this.homecoming) {
+      this.homecoming.update(frameSeconds, this.camera.aspect);
+      return;
+    }
     if (this.villageCinematic) {
       this.villageCinematic.update(frameSeconds);
       return;
@@ -6809,7 +6814,6 @@ class JuraganKosGame {
       !this.modalOpen &&
       !this.controls.isSitting &&
       !this.isSleepingWalk &&
-      !this.introCinActive &&
       !this.pakRtIntroLocked;
     const autoZoneTarget = this.portalWalkthrough.update(
       photoModeNow ? 0 : dt,
@@ -6838,7 +6842,6 @@ class JuraganKosGame {
       this.updateRaycast();
     }
     if (onTitleScreen) this.updateTitleCamera();
-    else if (this.introCinActive) this.updateIntroCinematicCamera(dt);
     this.roomDoorLabelTimer += dt;
     const doorLabelStep = this.isAndroidDevice ? 0.18 : this.isMobileDevice ? 0.14 : 0.08;
     const doorLabelHidden =
@@ -7211,56 +7214,6 @@ class JuraganKosGame {
     return false;
   }
 
-  private updateIntroCinematicCamera(dt: number) {
-    const total = 5.5;
-    if (isReducedMotionActive()) {
-      // Kurangi Animasi: lewati sapuan kamera 3D, cutscene langsung selesai.
-      this.introCamElapsed = total;
-      const cb = this.introCinDoneCb;
-      this.introCinDoneCb = null;
-      this.introCinActive = false;
-      cb?.();
-      return;
-    }
-    this.introCamElapsed += dt;
-    if (this.introCamElapsed >= total) {
-      const cb = this.introCinDoneCb;
-      this.introCinDoneCb = null;
-      this.introCinActive = false;
-      cb?.();
-      return;
-    }
-    const split = 2.8;
-    if (this.introCamElapsed < split) {
-      // Phase 1 (0–2.8s): low eye-level sweep showing the abandoned Blok A facade as Juragan walks in.
-      const u = this.introCamElapsed / split;
-      const s = u * u * (3 - 2 * u);
-      const cx = -3.45 + (-1.65 - -3.45) * s;
-      const cy = 1.92 + (1.72 - 1.92) * s;
-      const cz = 6.95 + (5.95 - 6.95) * s;
-      const lx = 0.0;
-      const ly = 1.82 + (1.42 - 1.82) * s;
-      const lz = -1.9 + (3.65 - -1.9) * s;
-      this.camera.position.set(cx, cy, cz);
-      this.camera.lookAt(lx, ly, lz);
-    } else {
-      // Phase 2 (2.8–5.5s): smooth eye-level orbit showing Juragan from the front + Pak RT Hendra!
-      const u = Math.min(1, (this.introCamElapsed - split) / (total - split));
-      const s = u * u * (3 - 2 * u);
-      const pivotX = this.controls.playerPos.x;
-      const pivotZ = Math.min(4.0, this.controls.playerPos.z);
-      const startAngle = Math.atan2(5.95 - pivotZ, -1.65 - pivotX);
-      const endAngle = 0.58;
-      const angle = startAngle + (endAngle - startAngle) * s;
-      const radius = 2.82 + (2.55 - 2.82) * s;
-      const cx = pivotX + Math.cos(angle) * radius;
-      const cz = pivotZ + Math.sin(angle) * radius;
-      const cy = 1.72 + (1.66 - 1.72) * s;
-      this.camera.position.set(cx, cy, cz);
-      this.camera.lookAt(pivotX, 1.38, pivotZ - 0.15);
-    }
-  }
-
   private showChapterBanner(kicker: string, title: string) {
     document.getElementById('chapter-title-banner')?.remove();
     const el = document.createElement('div');
@@ -7314,7 +7267,6 @@ class JuraganKosGame {
         get forceMovementLocked() {
           return self.zoneTransitioning || self.ownerRoomTransitioning || self.playerActivityActive;
         },
-        get introWalkActive() { return self.introWalkActive; },
         get isStarted() { return self.started; },
         get isModalOpen() { return self.modalOpen; },
         get isDialogueVisible() { return self.dialogue.visible; },

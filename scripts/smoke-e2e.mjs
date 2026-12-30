@@ -626,11 +626,13 @@ async function runStage(chromeBin, stage) {
     const canvasCheck = await sampleCanvasNonBlack(cdp);
     console.log(`      ✓ ?selftest=1 lolos (${selfTestSummary.passCount} cek), glError=${canvasCheck.glError}, meanLum=${canvasCheck.meanLum}, nonBlack=${canvasCheck.nonBlackRatio}`);
 
-    // Alur intro Hari 1 berlapis: surat wasiat → jalan masuk gerbang → cutscene → dialog prolog
+    // Kepulangan → meja → surat → pilihan → pintu → Pak RT → tur lingkungan
     // → tur HUD. Lapisan mana pun bisa muncul lebih dulu (atau langsung selesai bila save lama),
     // jadi setiap tombol lewati/tekan ditekan bergantian sampai HUD halaman Kos benar-benar aktif.
     // Runner CI bisa lambat (SwiftShader): beri waktu longgar & simpan snapshot terakhir untuk diagnosis.
-    const introDeadline = Date.now() + 150_000;
+    const fullIntro = process.argv.includes('--full-intro');
+    const introDeadline = Date.now() + (fullIntro ? 300_000 : 150_000);
+    const homeSteps = new Set();
     let clickedStartWalk = false;
     let enteredGame = false;
     let lastIntroSnapshot = null;
@@ -659,6 +661,8 @@ async function runStage(chromeBin, stage) {
           onTitleScreen: document.body.classList.contains('on-title-screen'),
           creatorVisible: vis('btn-creator-confirm'),
           cutsceneLocked: document.body.classList.contains('cutscene-locked'),
+          home: document.querySelector('.homecoming')?.dataset.step,
+          fallback: Boolean(document.querySelector('.homecoming.hc-simple')),
           startWalk: vis('btn-start-intro-walk'),
           skipCin: vis('btn-skip-intro-cin'),
           nameKos: vis('btn-confirm-intro-kos'),
@@ -676,7 +680,16 @@ async function runStage(chromeBin, stage) {
       const press = async (id) => {
         await cdp.eval(`(() => { const el = document.getElementById(${JSON.stringify(id)}); if (el) el.click(); })()`);
       };
-      if (snapshot.startWalk && !clickedStartWalk) {
+      if (snapshot.fallback) throw new Error('Prolog 3D jatuh ke mode cadangan.');
+      if (snapshot.home && !homeSteps.has(snapshot.home)) {
+        homeSteps.add(snapshot.home);
+        console.log('      ✓ Prolog: ' + snapshot.home);
+      }
+      if (snapshot.home === 'desk' || snapshot.home === 'door') {
+        await cdp.click(snapshot.home === 'desk' ? '#hc-target' : '#hc-action', snapshot.home);
+      } else if (snapshot.home === 'letter') {
+        await cdp.click('#hc-keep', 'Simpan surat di meja');
+      } else if (snapshot.startWalk && !clickedStartWalk) {
         // Phase 9: pilihan motivasi wajib ada, tersimpan, dan tidak menghalangi skip.
         const introChoice = await cdp.eval(`(() => {
           const button = document.querySelector('[data-motivation="awal_baru"]');
@@ -687,7 +700,7 @@ async function runStage(chromeBin, stage) {
         if (!introChoice) throw new Error('Pilihan motivasi prolog tidak bisa dipilih.');
         await press('btn-start-intro-walk');
         clickedStartWalk = true;
-      } else if (snapshot.skipCin) {
+      } else if (snapshot.skipCin && !fullIntro && snapshot.home !== 'loading') {
         await press('btn-skip-intro-cin');
       } else if (snapshot.village) {
         if (snapshot.villageReady && !villageLocations.has(snapshot.village)) {
@@ -718,10 +731,13 @@ async function runStage(chromeBin, stage) {
         `Timeout menunggu masuk halaman Kos utama setelah alur intro Hari 1 (snapshot terakhir: ${JSON.stringify(lastIntroSnapshot)}).`
       );
     }
+    if (['desk','letter','choices','door','greeting'].some(step=>!homeSteps.has(step))) {
+      throw new Error('Tahapan kepulangan tidak lengkap: ' + [...homeSteps].join(', '));
+    }
     if (villageLocations.size !== (skipVillage ? 1 : 4)) {
       throw new Error('Tur lingkungan tidak lengkap: ' + [...villageLocations].join(', '));
     }
-    if (await cdp.eval("Boolean(document.querySelector('.village-cinematic, .village-cinematic-shade'))")) {
+    if (await cdp.eval("Boolean(document.querySelector('.homecoming, .village-cinematic, .village-cinematic-shade'))")) {
       throw new Error('Overlay tur belum dibersihkan.');
     }
     console.log('      ✓ Character Creator dan intro Hari 1 selesai; HUD tidak terkunci.');

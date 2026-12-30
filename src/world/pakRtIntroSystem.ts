@@ -29,7 +29,7 @@ export interface PakRtIntroHost {
 }
 
 /** Mulai cutscene Pak RT: buang rig lama, lalu muat rig baru & berjalan mendekat. */
-export function startPakRtIntroState(host: PakRtIntroHost, onArrived: () => void): void {
+export function startPakRtIntroState(host: PakRtIntroHost, onArrived: () => void, atGate = false): void {
   if (host.pakRtRig) {
     host.scene.remove(host.pakRtRig.group);
     host.pakRtRig = null;
@@ -62,7 +62,7 @@ export function startPakRtIntroState(host: PakRtIntroHost, onArrived: () => void
       rig.group.rotation.y = 0;
       rig.setWalking(true);
       // Kurangi Animasi: Pak RT langsung berdiri di depan Juragan tanpa jalan mendekat.
-      if (isReducedMotionActive()) {
+      if (atGate || isReducedMotionActive()) {
         rig.group.position.set(0, 0.02, 2.35);
         rig.setWalking(false);
       }
