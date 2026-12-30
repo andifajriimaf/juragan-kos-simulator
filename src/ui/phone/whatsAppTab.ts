@@ -1,3 +1,4 @@
+import { phoneIcon, slimMenu, slimSearch } from './slimControls.ts';
 // Layar WhatsApp di HP Juragan (tab "wa"): 1 ruang chat per penghuni, tindakan
 // keluhan/tagihan, info paket COD di depan pintu, dan panduan WA.
 // Dipindah dari `JuraganPhoneUI.renderWhatsApp` supaya tiap aplikasi HP punya modul
@@ -108,15 +109,14 @@ export function renderWhatsAppTab(st: GameState, view: WhatsAppTabView): WhatsAp
     scrollThreadToBottom: false,
     html: `
       <div class="phone-app-header wa-header">
+        ${phoneIcon('wa')}
         <div class="phone-header-copy">
-          <div class="wa-chat-name">WhatsApp Juragan</div>
-          <div class="wa-chat-sub">${unreadCount > 0 ? `${unreadCount} pesan belum dibaca` : `${threads.length} ruang chat aktif`}</div>
+          <div class="wa-chat-name" aria-label="WhatsApp Juragan · ${unreadCount} pesan belum dibaca">WhatsApp</div>
         </div>
-        <button id="btn-toggle-wa-guide" class="phone-back-btn shop-help-btn ${view.showWaGuide ? 'active' : ''}" type="button" title="Panduan WhatsApp">?</button>
+        <button id="btn-toggle-wa-guide" type="button" aria-label="Panduan WhatsApp">${phoneIcon('info')}</button>
       </div>
+      ${slimSearch('waquery', activeFilter === 'unread' ? 'Belum dibaca' : activeFilter === 'urgent' ? 'Keluhan/Tagihan' : 'Cari chat', filterChipsHtml, activeFilter !== 'all')}
       <div class="wa-list">
-        ${filterChipsHtml}
-        <div class="hp-tools"><input type="search" aria-label="Cari chat" placeholder="Nama, kamar, pesan" data-hp-filter="waquery"></div>
         <small data-hp-empty hidden>Tidak ada obrolan yang cocok.</small>
         ${waGuideHtml}
         ${pkgBannerHtml}
@@ -322,13 +322,13 @@ export function getWaQuickReplies(msg: WhatsAppMessage): readonly string[] {
   }
   if (/makasih|terima kasih|nyaman|betah|keren|senang|mantap|enak|puas/.test(lower)) {
     return [
-      'Sama-sama! Kabari kalau butuh apa-apa ya 😊',
+      'Sama-sama!',
       'Syukurlah, semoga makin betah di kos 🙏',
       'Siap, sama-sama 👍',
     ];
   }
   return [
-    'Siap, makasih infonya ya 👍',
+    'Makasih infonya!',
     'Oke, sudah saya catat 🙏',
     'Baik, kabari lagi kalau ada apa-apa 😊',
   ];
@@ -556,27 +556,25 @@ function renderWhatsAppThreadView(st: GameState, threads: WaThread[], view: What
     const headerSub = `${latest.roomId > 0 ? `Kamar ${latest.roomId} · ` : ''}${escapeHtml(latest.senderRole)}`;
 
     const hasInlineAction = latestActionHtml.trim().length > 0;
-    const quickReplyHtml =
-      latest.text && !latest.replyText && !hasPendingRentNego && !hasInlineAction
-        ? `
-          <div class="wa-quick-reply-bar">
-            <div class="wa-quick-reply-label">Balas ${escapeHtml(latest.senderName)}:</div>
-            <div class="wa-quick-reply-chips">
-              ${getWaQuickReplies(latest)
-                .map(
-                  (reply) =>
-                    `<button type="button" class="wa-quick-reply-chip" data-wa-action="quick-reply" data-wa-room="${latest.roomIndex}" data-wa-msg-id="${escapeHtml(latest.id)}" data-wa-reply="${escapeHtml(reply)}">${escapeHtml(reply)}</button>`
-                )
-                .join('')}
-            </div>
-          </div>
-        `
-        : '';
+    let quickReplyHtml = '';
+    if (latest.text && !latest.replyText && !hasPendingRentNego && !hasInlineAction) {
+      const replies = getWaQuickReplies(latest);
+      const replyButton = (text: string) =>
+        `<button type="button" class="wa-quick-reply-chip" data-wa-action="quick-reply" data-wa-room="${latest.roomIndex}" data-wa-msg-id="${escapeHtml(latest.id)}" data-wa-reply="${escapeHtml(text)}">${escapeHtml(text)}</button>`;
+      // Kalimat panjang tetap terbaca penuh sebelum dikirim.
+      const short = replies.find(text => text.length <= 17);
+      const options = replies.filter(text => text !== short).map(replyButton).join('');
+      quickReplyHtml = `<div class="slim-replies">
+        ${short ? replyButton(short) : ''}
+        ${slimMenu('Balas ' + latest.senderName, (short ? 'Balas lain' : 'Balas cepat') + phoneIcon('down'), options)}
+      </div>`;
+    }
 
     return {
       scrollThreadToBottom: true,
       html: `
         <div class="phone-app-header wa-header">
+          <button type="button" id="wa-back" aria-label="Kembali ke daftar chat">${phoneIcon('back')}</button>
           <img class="wa-avatar-sm" src="${avatarSrc}" alt="${escapeHtml(headerName)}" />
           <div class="phone-header-copy">
             <div class="wa-chat-name">${escapeHtml(headerName)}</div>
@@ -617,10 +615,10 @@ function renderWhatsAppThreadList(st: GameState, threads: WaThread[]): string {
                   <img class="wa-avatar" src="${avatarSrc}" alt="${escapeHtml(title)}" />
                   <div class="wa-list-body">
                     <div class="wa-list-top">
-                      <span class="wa-list-name">${escapeHtml(title)}</span>
-                      <span class="wa-list-time">H-${latest.day}</span>
+                      <span class="wa-list-name">${escapeHtml(latest.senderName)}</span>
+                      <span class="wa-list-time">${latest.day === st.day ? escapeHtml(latest.timeLabel) : 'H-' + latest.day}</span>
                     </div>
-                    <div class="wa-list-preview">${escapeHtml(latest.text || latest.replyText || '')}</div>
+                    <div class="wa-list-preview">${escapeHtml(latest.replyText && !latest.isReminder ? 'Kamu · ' + latest.replyText : latest.text || latest.replyText || '')}</div>
                   </div>
                   ${unreadInThread > 0 ? `<span class="wa-unread-badge" title="${unreadInThread} pesan belum dibaca">${unreadInThread > 9 ? '9+' : unreadInThread}</span>` : ''}
                   ${isOpen ? `<span class="wa-open-dot" title="Perlu ditangani">!</span>` : ''}

@@ -1,0 +1,170 @@
+@import './slimArt.css';
+
+/* Bingkai mengikuti beranda. Overlay menu dibatasi oleh layar HP, bukan viewport game. */
+#phone-screen-body.phone-slim {
+  --paper: #fffbf0;
+  --sand: #f5ead6;
+  --pine: #305f50;
+  --ink: #49392d;
+  --line: #eadbc5;
+  --label: calc(11px * var(--ui-text-scale));
+  --copy: calc(12px * var(--ui-text-scale));
+  position: relative;
+  color: var(--ink);
+  background: var(--paper);
+  font-size: var(--copy);
+  line-height: 1.25;
+  & [hidden] { display: none; }
+  & svg { flex: none; }
+  & summary { list-style: none; cursor: pointer; }
+  & summary::-webkit-details-marker { display: none; }
+  & .phone-app-header {
+    display: flex; align-items: center; flex: none; position: static;
+    background: var(--pine); color: var(--paper); min-height: 44px;
+    /* Mengimbangi padding !important pada chassis HP sempit di style.css. */
+    padding: 0 0 0 10px !important; gap: 6px; border: none; box-shadow: none;
+  }
+  & .shop-header { background: #a55033; }
+  & .rooms-header { background: #446b58; }
+  & .phone-header-copy { flex: 1; min-width: 0; }
+  & .wa-chat-name { font-size: calc(14px * var(--ui-text-scale)); font-weight: 750; color: inherit; }
+  & .wa-chat-sub { font-size: calc(10px * var(--ui-text-scale)); color: #fff0d5; }
+  & .phone-app-header > button, & .slim-title button, & .slim-menu > summary {
+    display: flex; justify-content: center; align-items: center; flex: none;
+    width: 44px; min-height: 44px; padding: 0; color: inherit; background: none; border: none;
+  }
+  & .slim-tools, & .slim-replies {
+    display: flex; align-items: center; flex: none; min-height: 44px;
+    padding-left: 7px; gap: 2px; background: var(--paper);
+  }
+  & .slim-tools label {
+    display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1;
+    height: 31px; border-radius: 18px; background: var(--sand); color: #725b46; padding: 0 8px;
+  }
+  & .slim-tools input {
+    background: transparent; border: 0; border-radius: 15px; color: var(--ink);
+    box-shadow: none; min-width: 0; flex: 1; font: inherit; height: 44px; padding: 0;
+  }
+  & .slim-tools svg { width: 16px; }
+  & .filtered summary { color: #a54524; }
+  & .slim-menu:not([open]) > .slim-panel { display: none; }
+  & .phone-guide-card { background: #fff8e9; color: var(--ink); border-color: var(--line); padding: 9px; }
+  & .phone-guide-card :is(h4,b) { color: var(--pine); }
+  & .phone-guide-card button { min-height: 44px; background: var(--pine); color: white; }
+  & .slim-panel {
+    position: absolute; inset: 0; z-index: 8; overflow: auto; overscroll-behavior: contain;
+    background: var(--paper); color: var(--ink); padding: 0 8px 10px; font-size: var(--copy);
+    text-align: left; white-space: normal;
+  }
+  & .slim-title {
+    display: flex; align-items: center; justify-content: space-between; position: sticky;
+    z-index: 1; top: 0; background: var(--paper); color: var(--pine); font-size: 14px;
+  }
+  & .slim-panel .card-row { background: #fffdf6; color: var(--ink); }
+  & .slim-panel :is(.wa-filter-chips,.room-filter-row) { display: grid; grid-template-columns: minmax(0,1fr); gap: 4px; padding: 2px 0; }
+  & .slim-panel :is(.wa-filter-chip,.room-filter-chip,.phone-shop-tab,.wa-quick-reply-chip,select) {
+    display: block; width: 100%; min-height: 44px; border-radius: 12px; font-size: var(--copy);
+    margin: 0 0 4px; white-space: normal; color: var(--ink); background: var(--sand);
+    border: none; padding: 6px; text-align: center;
+  }
+  & .slim-panel .phone-batch-row { flex-wrap: wrap; }
+  & .slim-panel .phone-batch-tenant { min-width: 64px; }
+  & .slim-panel .room-filter-count { margin-left: 6px; }
+  & .slim-panel :is(.wa-filter-chip,.room-filter-chip,.phone-shop-tab).active { background: var(--pine); color: #fff; }
+  & .phone-scroll-body, & .wa-list, & .wa-thread {
+    min-height: 0; flex: 1; overflow: auto; overscroll-behavior: contain;
+    background: #fbf3e4; padding: 5px; gap: 5px; scrollbar-width: none;
+  }
+  & .phone-scroll-body { padding: 5px !important; gap: 5px !important; }
+  & .phone-scroll-body > *, & .wa-list > *, & .wa-thread > * { flex-shrink: 0; min-width: 0; }
+  & .wa-list { background: var(--paper); padding: 0 5px; gap: 1px; }
+  & .wa-list-item {
+    display: flex; align-items: center; gap: 5px; width: 100%; border: 0; margin: 0;
+    min-height: 44px; border-radius: 11px; background: transparent; padding: 4px; color: var(--ink);
+  }
+  & .wa-list-item--unread { background: #e7efdc; }
+  & :is(.wa-avatar,.wa-avatar-sm) { width: 29px; height: 29px; border-radius: 50%; flex: none; }
+  & .wa-list-top { gap: 3px; align-items: center; }
+  & .wa-list-item :is(.wa-list-name,.wa-list-preview) {
+    display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    line-height: 1.3; color: var(--ink); font-size: var(--copy);
+  }
+  & .wa-list-preview { font-weight: 400; font-size: var(--label); color: #715f4f; }
+  & .wa-list-time { font-size: calc(9px * var(--ui-text-scale)); color: #756049; }
+  & .wa-unread-badge, & .wa-open-dot { flex: none; background: #ad4c30; box-shadow: none; font-size: 10px; min-width: 15px; height: 15px; }
+  & .wa-header:has(#wa-back) { padding: 0 6px 0 0 !important; gap: 3px; }
+  & .wa-thread {
+    padding: 8px 6px; background-color: #f6ead3;
+    background-image: url('./kos-daylight.svg'), radial-gradient(#d9c59b80 1px,transparent 1px);
+    background-position: right bottom, center; background-size: 72px auto, 18px 18px; background-repeat: no-repeat,repeat;
+  }
+  & .wa-bubble {
+    background: #fffdf6; color: var(--ink); max-width: 93%; padding: 6px 8px;
+    box-shadow: 0 1px 1px #53371721; border-radius: 3px 13px 13px; margin: 0;
+  }
+  & .wa-bubble.outgoing { background: #d7ebc9; color: #294e39; border-radius: 13px 3px 13px 13px; }
+  & .wa-bubble-text { font-size: var(--copy); line-height: 1.32; color: inherit; }
+  & .wa-bubble-time { font-size: calc(9px * var(--ui-text-scale)); color: #695944; }
+  & .slim-replies { padding: 0 4px; gap: 4px; }
+  & .slim-replies > *, & .shop-header + .slim-tools > * { flex: 1; min-width: 0; }
+  & .slim-replies > button, & .slim-replies summary, & .shop-header + .slim-tools summary, & .slim-tools .slim-target {
+    display: flex; align-items: center; justify-content: center; gap: 2px;
+    width: 100%; min-height: 44px; font-size: var(--label); border: 0; background: #e5efd9;
+    background-clip: content-box; padding: 5px 0; border-radius: 20px; text-align: center;
+    color: var(--pine); font-weight: 700; white-space: normal;
+  }
+  & .shop-header + .slim-tools { padding: 0 5px; gap: 4px; }
+  & .shop-header + .slim-tools summary, & .slim-tools .slim-target { background-color: #fae6ce; color: #884226; }
+  & .slim-target { position: relative; }
+  & .slim-target select { opacity: 0; position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+  & .slim-target:focus-within { outline: 2px solid var(--pine); }
+  & .shop-grid-2 { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; }
+  & .shop-grid-card, & .slim-room {
+    display: block; border: 1px solid var(--line); border-radius: 12px; background: #fffdf6;
+    min-width: 0; padding: 0; box-shadow: 0 1px 1px #53371714;
+  }
+  & .shop-grid-card[open] { grid-column: 1/-1; }
+  & .shop-grid-card[open] > summary, & .slim-room[open] > summary { background: #f6ead3; border-radius: 11px; }
+  & .shop-grid-card[open] summary { display: grid; grid-template-columns: 38px 1fr; }
+  & .shop-grid-card[open] .slim-art { grid-row: span 2; height: 38px; }
+  & .shop-grid-card .shop-grid-tag { position: static; justify-self: center; }
+  & .shop-grid-card .shop-grid-name { min-height: 0; }
+  & .shop-grid-card.shop-requested, & .slim-room.room-card-focus { border: 2px solid #d18634; }
+  & .shop-grid-card summary {
+    display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px;
+    padding: 4px 2px; line-height: 1.15; font-size: var(--label);
+  }
+  & .slim-art {
+    display: grid; place-items: center; width: 96%; height: clamp(41px, 22cqi, 62px);
+    background-color: #fae7c9; background-repeat: no-repeat; background-position: center;
+    background-size: contain; border-radius: 9px; font-size: 24px;
+  }
+  & .shop-grid-card:nth-child(3n+2) .slim-art { background-color: #e1edd9; }
+  & .shop-grid-card:nth-child(3n) .slim-art { background-color: #fce0d0; }
+  & .slim-price { color: #a24528; font-weight: 700; }
+  & .slim-product { display: grid; gap: 5px; padding: 3px 6px 7px; text-align: center; }
+  & .shop-payback-note { font-size: var(--label); padding: 6px; }
+  & :is(.phone-paint-grid,.phone-shop-grid) { grid-template-columns: 1fr; }
+  & .phone-rooms-body { display: flex; flex-direction: column; }
+  & .slim-room > summary { display: flex; align-items: center; gap: 4px; min-height: 50px; padding: 4px; }
+  & .room-door { flex: none; width: 34px; height: 38px; background-position: center; background-size: contain; background-repeat: no-repeat; }
+  & .slim-copy { flex: 1; min-width: 0; }
+  & .slim-copy b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  & .slim-copy small { display: block; overflow-wrap: normal; font-size: var(--label); color: #715f4f; }
+  & .slim-status { max-width: 41%; text-align: center; font-size: calc(9.5px * var(--ui-text-scale)); font-weight: 700; color: #39613f; background: #e2edd8; border-radius: 14px; padding: 4px; }
+
+  & .slim-status.warning { color: #99411e; background: #ffe3cc; }
+  & .card-row { display: flex; flex-direction: column; align-items: stretch; padding: 6px; }
+  & :is(.bank-promo-card,.card-row>div,.room-rent-adj-row,.btn-row,.hp-tools) { flex-wrap: wrap; }
+  & :is(.slim-room,.slim-panel,.slim-product,.wa-thread,.phone-shop-body) button {
+    min-height: 44px; white-space: normal; overflow-wrap: anywhere; max-width: 100%;
+  }
+}
+
+@container juragan-phone (max-width: 220px) {
+  body.text-scale-besar #phone-screen-body.phone-slim .slim-room > summary {
+    display: grid; grid-template-columns: 34px minmax(0,1fr); gap: 3px;
+  }
+  body.text-scale-besar #phone-screen-body.phone-slim .room-door { grid-row: span 2; }
+  body.text-scale-besar #phone-screen-body.phone-slim .slim-status { max-width: 100%; justify-self: start; padding: 2px 5px; }
+}

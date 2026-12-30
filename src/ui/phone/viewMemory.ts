@@ -12,7 +12,7 @@ interface InputFocus {
 }
 const FILTER_SELECTOR = '[data-hp-filter], #phone-installment-input';
 const SECTION_SELECTOR = 'details[data-phone-section]';
-const BODY_SELECTOR = '.phone-scroll-body, .phone-shop-body, #wa-thread-scroll';
+const BODY_SELECTOR = '.phone-scroll-body, .phone-shop-body, .wa-list, #wa-thread-scroll';
 const filterKey = (el: FilterControl): string => el.dataset.hpFilter ?? el.id;
 
 export class PhoneViewMemory {
