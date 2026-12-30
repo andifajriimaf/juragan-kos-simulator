@@ -23,6 +23,8 @@ export class KosActorVisibility {
   private view?: THREE.Frustum;
   private refresh = false;
 
+  get shadowView() { return this.lightView; }
+
   begin(scene: THREE.Scene, camera: THREE.PerspectiveCamera, view: THREE.Frustum,
         volume: KosShadowVolume, refresh: boolean, type: THREE.ShadowMapType) {
     if (camera.layers.mask !== 1 || (refresh && type !== THREE.PCFShadowMap)) return;
@@ -43,6 +45,7 @@ export class KosActorVisibility {
       }
     }
     actorViews.set(camera, this.filter);
+    return this.active;
   }
 
   private readonly filter = (parts: ActorPart[]) => {
