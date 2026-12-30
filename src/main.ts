@@ -6126,13 +6126,7 @@ class JuraganKosGame {
       lastSavedClockText: this.lastSavedClockText,
       lastSavedAtMs: this.lastSavedAtMs || undefined,
     });
-    const muteBtn = document.getElementById('btn-pause-mute');
-    if (muteBtn) {
-      const muted = sfx.settings.muted;
-      muteBtn.textContent = muted ? '🔇' : '🔊';
-      muteBtn.classList.toggle('muted', muted);
-      muteBtn.setAttribute('aria-pressed', String(muted));
-    }
+    document.getElementById('btn-pause-mute')?.setAttribute('aria-pressed', String(sfx.settings.muted));
     const elDay = document.getElementById('pause-stat-day');
     const elLvl = document.getElementById('pause-stat-lvl');
     const elMoney = document.getElementById('pause-stat-money');

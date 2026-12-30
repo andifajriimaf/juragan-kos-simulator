@@ -172,11 +172,7 @@ export function bindPauseMenuButtons(host: HudBindingsHost): void {
   pauseMuteBtn?.addEventListener('click', () => {
     const nextMuted = !sfx.settings.muted;
     sfx.updateSettings({ muted: nextMuted });
-    if (pauseMuteBtn) {
-      pauseMuteBtn.textContent = nextMuted ? '🔇' : '🔊';
-      pauseMuteBtn.classList.toggle('muted', nextMuted);
-      pauseMuteBtn.setAttribute('aria-pressed', String(nextMuted));
-    }
+    pauseMuteBtn.setAttribute('aria-pressed', String(nextMuted));
     if (!nextMuted) sfx.playClick();
     host.toast(nextMuted ? 'Audio dibisukan.' : 'Audio dinyalakan kembali.');
   });

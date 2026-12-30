@@ -865,6 +865,22 @@ async function runStage(chromeBin, stage) {
     await cdp.click('#phone-nav-close', 'Tutup HP setelah baca');
     console.log('      ✓ Riwayat hanya di HP, penanda dan timer pause berfungsi');
     await cdp.click('#btn-settings', 'Menu Pause');
+    const pauseFits = await cdp.eval(`(() => {
+      const card = document.querySelector('.pause-card');
+      return card.scrollHeight <= card.clientHeight && card.scrollWidth <= card.clientWidth
+        && [...card.querySelectorAll('button:not(.hidden)')].every(button => {
+          const r = button.getBoundingClientRect();
+          return r.height >= 44 && r.width >= 44
+            && button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        });
+    })()`);
+    if (!pauseFits) throw new Error('Menu jeda terpotong atau tombol tidak bisa disentuh');
+    const muteState = "document.getElementById('btn-pause-mute').getAttribute('aria-pressed')";
+    const muted = await cdp.eval(muteState);
+    await cdp.click('#btn-pause-mute', 'Ubah suara');
+    if (await cdp.eval(muteState) === muted) throw new Error('Status suara tidak berubah');
+    await cdp.click('#btn-pause-mute', 'Kembalikan suara');
+    if (await cdp.eval(muteState) !== muted) throw new Error('Status suara tidak kembali');
     await cdp.click('#btn-pause-save', 'Simpan Game');
     await cdp.waitFor("!document.getElementById('modal-backdrop')?.classList.contains('hidden')", 'modal pengaturan save');
     await cdp.click('#modal-close', 'Tutup pengaturan save');
