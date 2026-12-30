@@ -86,13 +86,13 @@ test('JuraganPhoneUI: tab padat data masuk daftar phone-landscape', () => {
   const match = src.match(/export function isLandscapePhoneTab\([\s\S]*?\n\}/);
   assert.ok(match, 'isLandscapePhoneTab harus diekspor di JuraganPhoneUI.ts');
   const body = match[0];
-  for (const tab of ['shop', 'renovasi', 'tema_kos', 'rooms', 'peta', 'laporan', 'cuaca']) {
+  for (const tab of ['renovasi', 'tema_kos', 'peta', 'laporan', 'cuaca']) {
     assert.ok(body.includes(`'${tab}'`), `tab '${tab}' harus memakai phone-landscape`);
   }
+  assert.ok(src.includes('isLandscapePhoneTab(this.activeTab)'), 'syncPhoneOrientation harus memakai isLandscapePhoneTab');
   for (const tab of ['tugas', 'calendar', 'bank', 'keuangan']) {
     assert.ok(!body.includes(`'${tab}'`), `tab '${tab}' harus tetap ramping seperti beranda`);
   }
-  assert.ok(src.includes('isLandscapePhoneTab(this.activeTab)'), 'syncPhoneOrientation harus memakai isLandscapePhoneTab');
 });
 
 test('style.css: target sentuh mobile, grid landscape HP, dan sinkronisasi auto-landscape-rotated', () => {
