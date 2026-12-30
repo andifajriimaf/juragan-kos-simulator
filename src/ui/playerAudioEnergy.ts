@@ -41,7 +41,7 @@ export interface PlayerAudioEnergyHost {
   readonly combinedColliders: AABB[];
   readonly overrideColliders?: AABB[] | null;
   readonly activeZone?: AmbienceZone;
-  readonly forceMovementLocked?: boolean;
+  readonly forceMovementLocked: boolean;
   readonly isStarted: boolean;
   readonly isModalOpen: boolean;
   readonly isDialogueVisible: boolean;
