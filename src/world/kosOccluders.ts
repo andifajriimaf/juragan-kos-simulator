@@ -15,6 +15,9 @@ function solid(mesh: THREE.Mesh, scene: THREE.Scene) {
         mat instanceof THREE.MeshBasicMaterial) || !mat.visible || mat.transparent || mat.opacity !== 1 ||
       !mat.depthWrite || !mat.depthTest || !mat.colorWrite || mat.alphaTest || mat.alphaMap || mat.alphaHash ||
       mat.wireframe || mat.clippingPlanes?.length || mat.polygonOffset || mat.side === THREE.BackSide ||
+      mat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile ||
+      mesh.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender ||
+      mesh.onBeforeShadow !== THREE.Object3D.prototype.onBeforeShadow ||
       ('displacementMap' in mat && mat.displacementMap) || mesh.customDepthMaterial || mesh.layers.mask !== 1) return false;
   for (let node: THREE.Object3D | null = mesh; node; node = node.parent) {
     if (!node.visible) return false;
@@ -28,6 +31,9 @@ function solid(mesh: THREE.Mesh, scene: THREE.Scene) {
 export class KosPanel {
   private readonly mesh: THREE.Mesh;
   private readonly geometry: THREE.BufferGeometry;
+  private readonly instances?: THREE.InstancedBufferAttribute;
+  private readonly revision?: number;
+  private readonly count?: number;
   private readonly bounds = new THREE.Box3();
   private readonly local: THREE.Matrix4;
   private readonly normal: Axis;
@@ -48,6 +54,11 @@ export class KosPanel {
   private constructor(mesh: THREE.Mesh, local: THREE.Matrix4, normal: Axis) {
     this.mesh = mesh;
     this.geometry = mesh.geometry;
+    if (mesh instanceof THREE.InstancedMesh) {
+      this.instances = mesh.instanceMatrix;
+      this.revision = this.instances.version;
+      this.count = mesh.count;
+    }
     this.local = local;
     this.normal = normal;
     this.u = normal === 'x' ? 'y' : 'x';
@@ -86,6 +97,10 @@ export class KosPanel {
 
   prepare(scene: THREE.Scene, eye: THREE.Vector3, view: THREE.Frustum, sun: THREE.DirectionalLight, ray: THREE.Vector3, refresh: boolean) {
     this.color = this.shadow = false;
+    // A changed instance buffer invalidates the individual solid boxes.
+    if (this.mesh instanceof THREE.InstancedMesh &&
+        (this.mesh.instanceMatrix !== this.instances || this.mesh.count !== this.count ||
+         this.mesh.instanceMatrix.version !== this.revision)) return false;
     if (this.mesh.geometry !== this.geometry || this.geometry.drawRange.start ||
         this.geometry.drawRange.count !== Infinity || !solid(this.mesh, scene)) return false;
     if (!this.previous.equals(this.mesh.matrixWorld)) {

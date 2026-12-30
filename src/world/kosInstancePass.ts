@@ -1,4 +1,5 @@
 import { KosActorVisibility } from './kosActorVisibility.ts';
+import { KosStaticVisibility } from './kosStaticVisibility.ts';
 import { KosScene } from './kosScene.ts';
 import type { KosShadowVolume } from './kosShadowVolume.ts';
 import { KosPanel } from './kosOccluders.ts';
@@ -46,6 +47,7 @@ function sameSurface(mat: Surface, other: THREE.Material | THREE.Material[]): bo
 // share their actual geometry, including UVs.
 export class KosInstancePass {
   private readonly actors = new KosActorVisibility();
+  private readonly parts = new KosStaticVisibility();
   private readonly rows: KosSceneryRow[] = [];
   private readonly cube = new THREE.BoxGeometry();
   private readonly view = new THREE.Frustum();
@@ -72,14 +74,15 @@ export class KosInstancePass {
       pass.view.setFromProjectionMatrix(pass.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       const shadows = renderer.shadowMap;
       const refresh = shadows.enabled && (shadows.autoUpdate || shadows.needsUpdate);
-      if (volume && !renderer.clippingPlanes?.length) {
-        pass.actors.begin(scene, camera, pass.view, volume, refresh, shadows.type);
-      }
+      const panels = volume && !renderer.clippingPlanes?.length
+        ? pass.actors.begin(scene, camera, pass.view, volume, refresh, shadows.type) : undefined;
       if (camera.layers.mask & 1) {
         for (let i = 0; i < pass.rows.length; i++) pass.rows[i].sync(pass.view, refresh);
       }
       pass.sync(pass.building, camera, refresh);
       pass.sync(pass.shop, camera, refresh);
+      // Test the final draws only, after the source meshes have been batched.
+      if (panels) pass.parts.begin(pass.view, pass.actors.shadowView, panels);
     };
     scene.onAfterRender = function (renderer, world, camera, geometry, material, group) {
       pass.restore();
@@ -87,6 +90,7 @@ export class KosInstancePass {
     };
     this.dispose = () => {
       this.restore();
+      this.parts.dispose();
       this.clear(this.shop);
       this.clear(this.building);
       for (const row of this.rows) row.dispose();
@@ -99,6 +103,7 @@ export class KosInstancePass {
   }
 
   replaceShop(root: THREE.Group): void {
+    this.parts.clearShop();
     this.clear(this.shop);
     this.actors.shop.length = 0;
     this.collect(root, this.shop, []);
@@ -117,7 +122,10 @@ export class KosInstancePass {
     const visit = (mesh: THREE.Object3D): void => {
       if (skip.includes(mesh) || mesh instanceof THREE.LOD || mesh instanceof THREE.Bone) return;
       for (const child of mesh.children) visit(child);
-      if (mesh instanceof THREE.Mesh) KosPanel.collect(mesh, root === this.scene ? this.actors.building : this.actors.shop);
+      if (mesh instanceof THREE.Mesh) {
+        KosPanel.collect(mesh, root === this.scene ? this.actors.building : this.actors.shop);
+        this.parts.collect(mesh, root !== this.scene);
+      }
       if (root === this.scene && mesh instanceof THREE.InstancedMesh &&
           (mesh.name.startsWith('distant-tree-') || mesh.name.startsWith('road-curb-') ||
            mesh.name.startsWith('road-grate-') || mesh.name === 'road-markings' ||
@@ -203,6 +211,7 @@ export class KosInstancePass {
   }
 
   private restore(): void {
+    this.parts.end();
     this.actors.restore();
     for (let i = 0; i < this.rows.length; i++) this.rows[i].restore();
     if (!this.hidden.length) return;
