@@ -6,7 +6,7 @@ import { warmActorLod } from '../characters/actorLod.ts';
 // Karakter memakai loader yang sama dengan pejalan kaki depan kos, dan pembaruan
 // animasi memakai satu `update(dt)` tanpa alokasi per frame.
 
-import { activeActorCount, computeStreetCrowdLevels } from '../streetCrowdSchedule.ts';
+import { activeActorCount, computeStreetCrowdLevels, isPedestrianNight } from '../streetCrowdSchedule.ts';
 import { marketPoseStep, type MarketPosition } from './marketAnimation';
 import { MarketUmbrellas } from './marketUmbrellas.ts';
 import { MarketNpcShadow } from './marketNpcShadow';
@@ -349,9 +349,11 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
 
   const syncWalkers = () => {
     activeWalkers = walkerLimit();
+    const night = isPedestrianNight(currentTimeOfDay);
     for (const v of villagers) {
-      // Saat sepi, biarkan mereka menyelesaikan lintasan sebelum pulang.
-      if (v.spec.walkRank !== undefined && v.spec.walkRank <= activeWalkers) setVillagerPresent(v, true);
+      // Sore hari tunggu ujung jalur. Saat malam lepas juga collider yang tersisa.
+      if (v.spec.walkRank === undefined) continue;
+      if (night || v.spec.walkRank <= activeWalkers) setVillagerPresent(v, !night);
     }
   };
 

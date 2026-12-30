@@ -8,6 +8,7 @@ import {
   approachStreetCrowdLevelsInto,
   computeStreetCrowdLevels,
   computeStreetCrowdLevelsInto,
+  isPedestrianNight,
   STREET_CROWD_BLEND_RATE,
   STREET_MIN_ACTORS,
   type StreetCrowdLevels,
@@ -38,7 +39,9 @@ test('keramaian jalan: ramai saat jam berangkat/pulang kerja, lengang dini hari'
   assert.equal(midday.phase, 'midday');
   assert.equal(night.phase, 'late_night');
 
-  assert.equal(rushMorning.pedestrianDensity, 1);
+  assert.equal(rushMorning.pedestrianDensity, 0.75);
+  assert.ok(rushEvening.pedestrianDensity < midday.pedestrianDensity);
+  assert.equal(rushEvening.trafficDensity, 1);
   assert.equal(rushMorning.trafficDensity, 1);
   assert.ok(midday.pedestrianDensity < rushMorning.pedestrianDensity);
   assert.ok(night.pedestrianDensity < midday.pedestrianDensity);
@@ -47,7 +50,7 @@ test('keramaian jalan: ramai saat jam berangkat/pulang kerja, lengang dini hari'
   assert.ok(night.trafficSpeedMultiplier > rushMorning.trafficSpeedMultiplier);
 });
 
-test('hujan mengurangi keramaian jalan tetapi tidak pernah menutup trotoar', () => {
+test('hujan mengurangi keramaian jalan tetapi trotoar tetap aktif siang hari', () => {
   const dry = computeStreetCrowdLevels(12, false);
   const wet = computeStreetCrowdLevels(12, true);
   assert.ok(wet.pedestrianDensity < dry.pedestrianDensity);
@@ -56,7 +59,7 @@ test('hujan mengurangi keramaian jalan tetapi tidak pernah menutup trotoar', () 
   assert.ok(activeActorCount(4, wet.pedestrianDensity) >= STREET_MIN_ACTORS);
 });
 
-test('malam makin larut: trotoar & jalan raya makin sepi, bukan tetap sama', () => {
+test('malam makin larut: trotoar kosong dan kendaraan makin sepi', () => {
   const hours = [19, 20.5, 22, 23.5];
   const levels = hours.map((h) => computeStreetCrowdLevels(h));
   assert.deepEqual(
@@ -65,7 +68,7 @@ test('malam makin larut: trotoar & jalan raya makin sepi, bukan tetap sama', () 
   );
   for (let i = 1; i < levels.length; i++) {
     assert.ok(levels[i].trafficDensity < levels[i - 1].trafficDensity, 'kepadatan kendaraan turun bertahap');
-    assert.ok(levels[i].pedestrianDensity < levels[i - 1].pedestrianDensity, 'kepadatan trotoar turun bertahap');
+    assert.equal(levels[i].pedestrianDensity, 0);
     assert.ok(levels[i].trafficSpeedMultiplier > levels[i - 1].trafficSpeedMultiplier, 'jalan makin lengang → laju naik');
   }
 
@@ -140,9 +143,10 @@ test('computeStreetCrowdLevelsInto mengisi objek yang ada tanpa membuat objek ba
   assert.ok(Number.isFinite(result.trafficSpeedMultiplier));
 });
 
-test('activeActorCount selalu menyisakan minimal satu aktor & tunduk pada batas atas', () => {
+test('activeActorCount menyisakan satu aktor hanya saat aktif & tunduk pada batas atas', () => {
   assert.equal(activeActorCount(4, 1), 4);
-  assert.equal(activeActorCount(4, 0), STREET_MIN_ACTORS);
+  assert.equal(activeActorCount(4, 0), 0);
+  assert.equal(activeActorCount(4, 0.01), STREET_MIN_ACTORS);
   assert.equal(activeActorCount(4, 2), 4, 'keramaian > 1 tetap ditahan di jumlah slot');
   assert.equal(activeActorCount(0, 1), 0);
   assert.equal(activeActorCount(6, 0.5), 3);
@@ -161,7 +165,7 @@ test('F6-11: kepadatan kendaraan & NPC berpindah halus saat jam atau cuaca berub
     trafficDensity: 0.5,
     trafficSpeedMultiplier: 1,
   };
-  const target = computeStreetCrowdLevels(7.5, false); // morning rush: 1 / 1 / 0.9
+  const target = computeStreetCrowdLevels(7.5, false); // morning rush: 0.75 / 1 / 0.9
   assert.ok(STREET_CROWD_BLEND_RATE > 0);
 
   // Satu frame tidak boleh melompat langsung ke target.
@@ -222,15 +226,48 @@ test('pejalan kaki diparkir di luar layar saat jalan sepi dan masuk lagi dari uj
     rotateStreetWalker: () => {},
   };
   const state = createInitialState();
-  state.timeOfDay = 1.5; // dini hari: hanya satu warga yang aktif
+  state.timeOfDay = 17; // sore: hanya satu warga yang aktif
 
   // Slot ke-2 melewati batas trotoar → diparkir di luar layar, bukan berbalik lagi.
   updateStreetWalkersSystem(ctx, 0.1, state, new THREE.Vector3(0, 0, 0), 0.25);
   assert.equal(ctx.walkers[0].rig.group.visible, true);
   assert.equal(ctx.walkers[1].rig.group.visible, false);
 
+  const player = new THREE.Vector3();
+  const first = ctx.walkers[0];
+  const late = makeWalker('late', -29, 1);
+  late.rig.group.visible = false;
+  const loading = { ...ctx, walkers: [late, first] };
+  updateStreetWalkersSystem(loading, 0.1, state, player, 0.25);
+  assert.equal(late.rig.group.visible, false, 'model yang baru siap tidak menambah warga di atas batas sore');
+  state.timeOfDay = 18;
+  const levels = computeStreetCrowdLevels(17);
+  approachStreetCrowdLevelsInto(levels, computeStreetCrowdLevels(18), 1 / 60);
+  assert.equal(levels.pedestrianDensity, 0);
+  updateStreetWalkersSystem(ctx, 0.1, state, player, levels.pedestrianDensity);
+  assert.ok(first.rig.group.visible, 'warga terakhir masih boleh menyelesaikan lintasan');
+  first.rig.group.position.x = 28;
+  updateStreetWalkersSystem(ctx, 0.1, state, player, levels.pedestrianDensity);
+  assert.equal(first.rig.group.visible, false, 'tidak berputar lagi setelah pukul 18');
+
+  // Simulasikan lompatan waktu dengan kepadatan lama dan pembeli yang belum pulang.
+  first.rig.group.visible = true;
+  first.pecelPhase = 'waiting';
+  first.kresekMesh.visible = true;
+  state.timeOfDay = 19;
+  updateStreetWalkersSystem({ ...ctx, talkingStreetNpcId: first.id }, 0.1, state, player, 1);
+  assert.ok(first.rig.group.visible, 'dialog yang sedang berlangsung tetap aman');
+  updateStreetWalkersSystem(ctx, 0.1, state, player, 1);
+  assert.ok(ctx.walkers.every(w => !w.rig.group.visible));
+  assert.equal(first.pecelPhase, 'walk');
+  assert.equal(first.kresekMesh.visible, false);
+  state.timeOfDay = 1.5;
+  updateStreetWalkersSystem(ctx, 0.1, state, player, 1);
+  assert.ok(ctx.walkers.every(w => !w.rig.group.visible));
+
   // Jalan kembali ramai → warga yang diparkir masuk dari ujung trotoar.
-  updateStreetWalkersSystem(ctx, 0.1, state, new THREE.Vector3(0, 0, 0), 1);
+  state.timeOfDay = 7;
+  updateStreetWalkersSystem(ctx, 0.1, state, player, computeStreetCrowdLevels(7).pedestrianDensity);
   assert.equal(ctx.walkers[1].rig.group.visible, true);
   assert.ok(ctx.walkers[1].rig.group.position.x > 28, 'masuk dari ujung trotoar, bukan muncul di tengah');
   assert.equal(ctx.walkers[1].spawnT < 1, true);
@@ -401,9 +438,17 @@ test('F6-07: efek visual (partikel, atmosfer, feedback) sinkron dengan preset gr
   assert.ok(!skySrc.includes('host.snowGeo.drawRange.count'));
 });
 
-test('empat pejalan menyusut satu per tahap malam di kos dan pasar', () => {
-  const counts = [18, 19, 20, 22, 0, 4].map(hour =>
-    activeActorCount(4, computeStreetCrowdLevels(hour).pedestrianDensity)
+test('jadwal kos dan pasar mengurangi pejalan sejak siang sampai kosong semalaman', () => {
+  const hours = [5.49, 5.5, 7, 9, 15.99, 16, 17.99, 18, 19, 22, 23.5, 0, 4, 24];
+  const counts = (rain: boolean, cap = 4) => hours.map(hour =>
+    activeActorCount(4, computeStreetCrowdLevels(hour, rain).pedestrianDensity, cap)
   );
-  assert.deepEqual(counts, [4, 3, 2, 1, 1, 1]);
+  assert.deepEqual(counts(false), [0, 1, 3, 2, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(counts(true),  [0, 1, 2, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(counts(false, GRAPHICS_PRESETS.hemat.maxStreetWalkers),
+    [0, 1, 2, 2, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0]);
+  assert.equal(isPedestrianNight(18.99), false);
+  assert.equal(isPedestrianNight(19), true);
+  assert.equal(isPedestrianNight(5.49), true);
+  assert.equal(isPedestrianNight(5.5), false);
 });

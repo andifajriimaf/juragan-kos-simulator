@@ -52,12 +52,12 @@ export function buildStreetLifeWorld(host: StreetLifeHost): void {
 
 function buildStreetPedestrians(host: StreetLifeHost): void {
   // 2. Friendly pedestrian NPCs walking along the sidewalk in front of & across the kos (clickable to chat!)
-  // Keep 4 active walkers on-screen for mobile thermals, rotating through 10 distinct neighborhood citizens on each wrap.
-  const walkerLanes: { x: number; laneZ: number; dir: 1 | -1; speed: number }[] = [
-    { x: -16, laneZ: NEAR_WALK_Z - 0.5, dir: 1, speed: 1.45 },
-    { x: 18, laneZ: NEAR_WALK_Z + 0.5, dir: -1, speed: 1.25 },
-    { x: -6, laneZ: FAR_CURB_Z + 1.34, dir: 1, speed: 1.35 },
-    { x: 12, laneZ: FAR_CURB_Z + 0.45, dir: -1, speed: 1.3 },
+  // Empat slot tersedia. Jadwal menentukan berapa yang boleh masuk dari ujung jalan.
+  const walkerLanes: { laneZ: number; dir: 1 | -1; speed: number }[] = [
+    { laneZ: NEAR_WALK_Z - 0.5, dir: 1, speed: 1.45 },
+    { laneZ: NEAR_WALK_Z + 0.5, dir: -1, speed: 1.25 },
+    { laneZ: FAR_CURB_Z + 1.34, dir: 1, speed: 1.35 },
+    { laneZ: FAR_CURB_Z + 0.45, dir: -1, speed: 1.3 },
   ];
   const walkerSpecs = walkerLanes.map((lane, idx) => ({
     ...host.streetWalkerPool[idx],
@@ -66,7 +66,7 @@ function buildStreetPedestrians(host: StreetLifeHost): void {
   }));
   const mountWalker = (rig: AnimatedFbxCharacter, w: (typeof walkerSpecs)[number], idx: number) => {
     host.applyWalkerTint(rig.group, w.tint);
-    rig.group.position.set(w.x, 0.12, w.laneZ);
+    rig.group.visible = false;
     rig.group.rotation.y = w.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
     rig.setWalking(true);
     setRigBounds(rig.group, w.glbHeight);
@@ -84,7 +84,7 @@ function buildStreetPedestrians(host: StreetLifeHost): void {
     rig.group.add(kresekMesh);
     host.scene.add(rig.group);
     host.interactables.push(rig.group);
-    host.streetWalkers.push({
+    const walker: StreetWalkerEntity = {
       id: `street_npc_${idx}`,
       rig,
       umbrellaColor,
@@ -98,7 +98,10 @@ function buildStreetPedestrians(host: StreetLifeHost): void {
       pecelTimer: 0,
       pecelCooldown: 0,
       poolIdx: w.poolIdx,
-    });
+    };
+    // Sisakan jalur yang bisa mampir ke Bu Dewi saat sore, terlepas dari urutan muat GLB.
+    if (w.laneZ > ROAD_CENTER_Z && w.dir === 1) host.streetWalkers.unshift(walker);
+    else host.streetWalkers.push(walker);
   };
   const spawnWalker = (w: (typeof walkerSpecs)[number], idx: number, useGlb = true) => {
     quaterniusChars
