@@ -168,3 +168,15 @@ test('layar Laporan menampilkan header, ringkasan, baris hari, dan rincian trans
   assert.match(prevWeek, /Laporan Minggu 1/);
   assert.match(prevWeek, /disabled aria-label="Minggu sebelumnya"/);
 });
+
+test('Laporan melintasi bulan, mengurutkan hari terbaru dan tidak membuat batang palsu untuk nominal nol', () => {
+  const st = createInitialState();
+  st.day = 31;
+  st.bankHistory = [{ id: 'a', category: 'sewa', day: 31, amount: 125_000, title: 'Uji <sewa>' }];
+  const html = renderReportTab(st, { weekOffset: 0, selectedDay: 31 });
+  assert.match(html, /29 Jan–1 Feb/);
+  assert.match(html, /data-report-day="31"[\s\S]*data-report-day="30"[\s\S]*data-report-day="29"/);
+  assert.match(html, /Uji &lt;sewa&gt;/);
+  assert.equal(html.match(/height:0%/g)?.length, 5);
+  assert.equal(html.match(/height:100%/g)?.length, 1);
+});

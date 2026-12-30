@@ -1,3 +1,4 @@
+import { checkPhoneOperations } from './phone-operations-checks.mjs';
 import { checkSlimApp } from './phone-slim-checks.mjs';
 import { PHONE_THEME_KEY } from '../src/ui/phone/themeTab.ts';
 import { checkPhase8bPhone } from './phase8b-phone-checks.mjs';
@@ -25,7 +26,8 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
   let closed = 0;
   const previousTheme = localStorage.getItem(PHONE_THEME_KEY);
   localStorage.setItem(PHONE_THEME_KEY, 'glass');
-  const phone = new JuraganPhoneUI({ onMarkWaRead() {}, onClose() { closed++; } });
+  const recipients = [];
+  const phone = new JuraganPhoneUI({ onSendRentReminder(i) { recipients.push(i); }, onMarkWaRead() {}, onClose() { closed++; } });
   const body = document.getElementById('phone-screen-body');
   let back;
   const lifecycle = await initCapacitorLifecycle({
@@ -212,6 +214,7 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
       document.getElementById('phone-home-bar').click();
     }
     await checkPhase8bPhone(phone, st, body, check);
+    checkPhoneOperations(phone, body, check, checkSlim, back, recipients);
     const paintState = createInitialState('normal');
     paintState.rooms[1].tenant = {
       name: 'Sari', archetypeLabel: 'Mahasiswa',

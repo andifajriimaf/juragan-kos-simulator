@@ -426,6 +426,9 @@ function handlePhoneReportSection(ctx: PhoneClickCtx): boolean {
     if (Number.isFinite(day) && day > 0) {
       host.selectedReportDay = host.selectedReportDay === day ? null : day;
       host.render();
+      if (host.selectedReportDay) {
+        host.screenEl.querySelector('[data-report-day][aria-expanded="true"]')?.scrollIntoView({ block: 'start' });
+      }
     }
     return true;
   }
@@ -751,8 +754,11 @@ function handlePhoneBillingSection(ctx: PhoneClickCtx): boolean {
     }
     return true;
   }
-  if (pick('#btn-bill-remind-all')) {
-    const eligible = getEligibleBillingReminderIndices(ctx.st);
+  const sendAll = pick('#btn-bill-remind-all');
+  if (sendAll) {
+    const block = sendAll.dataset.block;
+    if (block !== 'A' && block !== 'B' && block !== 'all') return true;
+    const eligible = getEligibleBillingReminderIndices(ctx.st, block);
     if (eligible.length > 0) {
       click();
       for (const idx of eligible) {

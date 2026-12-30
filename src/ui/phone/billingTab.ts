@@ -1,7 +1,5 @@
-// Layar Tagihan & Sewa di HP Juragan (tab "billing").
-// Dipindah dari `JuraganPhoneUI.renderBilling` supaya tiap aplikasi HP punya modul
-// sendiri (SRP). Isi & perilakunya tidak diubah, hanya pindah file.
-
+import { agendaIcon, agendaMenu, agendaSheet } from './agendaUi.ts';
+import { phoneIcon } from './slimControls.ts';
 import type { GameState } from '../../types.ts';
 import { computeRoomRent, formatRp } from '../../data/data.ts';
 import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
@@ -18,9 +16,10 @@ import { renderUiState } from '../uiStates.ts';
 export type BillingBlockFilter = 'A' | 'B' | 'all';
 
 /** Indeks kamar yang eligible menerima pengingat/tagihan sewa saat ini. */
-export function getEligibleBillingReminderIndices(st: GameState): number[] {
+export function getEligibleBillingReminderIndices(st: GameState, block: BillingBlockFilter = 'all'): number[] {
   // Logika tunggal ada di modul murni `quickActions` (dipakai juga oleh Aksi Cepat D-36).
-  return getEligibleRentReminderIndices(st);
+  const indices = getEligibleRentReminderIndices(st);
+  return block === 'all' ? indices : indices.filter(i => getRoomBlock(st.rooms[i]) === block);
 }
 
 function getRoomBlock(room: GameState['rooms'][number]): 'A' | 'B' {
@@ -34,36 +33,34 @@ function getRoomFloor(room: GameState['rooms'][number]): number {
 
 /** HTML layar Tagihan: ringkasan potensi sewa + filter per blok + grup lantai agar tidak perlu scroll jauh. */
 export function renderBillingTab(st: GameState, selectedBlock?: BillingBlockFilter): string {
-  const occupied = st.rooms.filter((r) => r.tenant);
-  // Ringkasan potensi selalu dinormalkan ke ekuivalen 10 hari agar kontrak mingguan/3 bulan
-  // bisa dibandingkan adil (mingguan 5 hari, standar 10 hari, 3 bulan 30 hari).
-  const totalMonthly = occupied.reduce((acc, r) => {
-    const rent =
-      r.tenant!.agreedRent ||
-      computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme, getRoomBlock(r));
-    return acc + normalizeRentTo10Day(rent, r.tenant!.contractType);
-  }, 0);
-  const lateCount = occupied.filter((r) => r.tenant!.rentStatus === 'late').length;
-  const dueCount = occupied.filter((r) => r.tenant!.rentStatus === 'due').length;
-  const paidCount = occupied.length - lateCount - dueCount;
-
+  type OccupiedRoom = GameState['rooms'][number] & { tenant: NonNullable<GameState['rooms'][number]['tenant']> };
+  const occupied = st.rooms.filter((r): r is OccupiedRoom => Boolean(r.tenant));
   const hasBlockB = st.rooms.some((r) => getRoomBlock(r) === 'B');
-  const activeBlock: BillingBlockFilter = !hasBlockB ? 'A' : (selectedBlock ?? 'A');
+  const activeBlock: BillingBlockFilter = !hasBlockB ? 'A' : (selectedBlock ?? 'all');
 
   const blockAOcc = occupied.filter((r) => getRoomBlock(r) === 'A');
   const blockBOcc = occupied.filter((r) => getRoomBlock(r) === 'B');
-  const blockAAlert = blockAOcc.some((r) => r.tenant!.rentStatus === 'late' || r.tenant!.rentStatus === 'due');
-  const blockBAlert = blockBOcc.some((r) => r.tenant!.rentStatus === 'late' || r.tenant!.rentStatus === 'due');
+  const blockAAlert = blockAOcc.some((r) => r.tenant.rentStatus === 'late' || r.tenant.rentStatus === 'due');
+  const blockBAlert = blockBOcc.some((r) => r.tenant.rentStatus === 'late' || r.tenant.rentStatus === 'due');
 
   const visibleOccupied =
     activeBlock === 'all' ? occupied : activeBlock === 'B' ? blockBOcc : blockAOcc;
 
-  const renderCard = (r: GameState['rooms'][number]): string => {
-    const t = r.tenant!;
+  // Ringkasan potensi selalu dinormalkan ke ekuivalen 10 hari agar kontrak mingguan/3 bulan
+  // bisa dibandingkan adil (mingguan 5 hari, standar 10 hari, 3 bulan 30 hari).
+  const rentOf = (r: OccupiedRoom) => r.tenant.agreedRent ||
+    computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme, getRoomBlock(r));
+  const totalMonthly = visibleOccupied.reduce((sum, r) =>
+    sum + normalizeRentTo10Day(rentOf(r), r.tenant.contractType), 0);
+  const lateCount = visibleOccupied.filter((r) => r.tenant.rentStatus === 'late').length;
+  const dueCount = visibleOccupied.filter((r) => r.tenant.rentStatus === 'due').length;
+  const paidCount = visibleOccupied.length - lateCount - dueCount;
+
+  const eligible = getEligibleBillingReminderIndices(st, activeBlock);
+  const renderCard = (r: OccupiedRoom): string => {
+    const t = r.tenant;
     const roomIdx = st.rooms.indexOf(r);
-    const rent =
-      t.agreedRent ||
-      computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme, getRoomBlock(r));
+    const rent = rentOf(r);
     const partialPaid = Math.max(0, t.partialRentPaid ?? 0);
     const remainingDue = computeRemainingCycleDue(rent, partialPaid);
     const periodShort = getContractPeriodShort(t.contractType);
@@ -78,23 +75,12 @@ export function renderBillingTab(st: GameState, selectedBlock?: BillingBlockFilt
     const remain = Math.max(0, billDay - st.day);
     const lateLimit = ECONOMY_CONFIG.rentAndArrears.fleeAfterLateDays;
     const lateDays = Math.min(Math.max(1, t.missedPayments ?? 1), lateLimit);
-    const statusBadge =
-      t.rentStatus === 'late'
-        ? `<span class="bill-badge late">Nunggak ${lateDays}/${lateLimit} hr</span>`
-        : t.rentStatus === 'due'
-          ? `<span class="bill-badge due">Jatuh Tempo</span>`
-          : `<span class="bill-badge paid">Lunas · ${remain} hr</span>`;
+    const status = t.rentStatus === 'late' ? `Nunggak ${lateDays}/${lateLimit} hr`
+      : t.rentStatus === 'due' ? 'Jatuh Tempo' : `Lunas · ${remain} hr`;
+    const shortStatus = t.rentStatus === 'late' ? `Telat ${lateDays} hr`
+      : t.rentStatus === 'due' ? 'Hari ini' : 'Lunas';
     const reminderSent = t.rentStatus === 'paid' && t.lastScheduleReminderBillDay === billDay;
-    const reminderTooEarly = t.rentStatus === 'paid' && remain > 2;
-    const reminderDisabled = reminderSent || reminderTooEarly;
-    const btnCls =
-      t.rentStatus === 'late'
-        ? 'bill-remind-btn urgent'
-        : t.rentStatus === 'due'
-          ? 'bill-remind-btn warn'
-          : reminderDisabled
-            ? 'bill-remind-btn sent'
-            : 'bill-remind-btn';
+    const reminderDisabled = !eligible.includes(roomIdx);
     const promiseNote =
       t.rentStatus === 'late' && typeof t.politePayDay === 'number'
         ? ` · janji H.${t.politePayDay}`
@@ -106,116 +92,57 @@ export function renderBillingTab(st: GameState, selectedBlock?: BillingBlockFilt
         : typeof t.pendingRent === 'number' && t.pendingRent > rent
           ? ` · naik ${formatRp(t.pendingRent)}`
           : '';
-    return `
-        <div class="bill-card ${t.rentStatus}">
-          <div class="bill-card-top">
-            <div class="bill-room-col">
-              <div class="bill-room">Kamar ${r.id} · ${escapeHtml(t.name)}</div>
-              <div class="bill-meta">${formatRp(rent)}/${periodShort} · ${itemCount} barang${contractNote}${partialNote}${promiseNote}${nextRentNote}</div>
-            </div>
-            ${statusBadge}
-          </div>
-          <button class="${btnCls}" data-remind="${roomIdx}"${reminderDisabled ? ' disabled' : ''}>
-            ${
-              t.rentStatus === 'late'
-                ? '🔔 Tagih Tunggakan'
-                : t.rentStatus === 'due'
-                  ? '💳 Tagih Sewa'
-                  : reminderSent
-                    ? '✓ Terkirim'
-                    : reminderTooEarly
-                      ? '📅 Pengingat H-2'
-                      : '📅 Kirim Pengingat'
-            }
-          </button>
-        </div>
-      `;
+    const name = escapeHtml(t.name);
+    const label = t.rentStatus === 'late' ? '🔔 Tagih Tunggakan'
+      : t.rentStatus === 'due' ? '💳 Tagih Sewa'
+      : reminderSent ? '✓ Terkirim' : reminderDisabled ? 'Pengingat H-2' : 'Kirim Pengingat';
+    return agendaSheet(`Kamar ${r.id} · ${name}`, `
+      <span class="agenda-card rent-row ${t.rentStatus}">
+        <span class="agenda-tile">${r.id}</span>
+        <span class="agenda-copy"><b>${name}</b><small>${shortStatus}</small></span>
+        <b class="rent-amount">${formatRp(remainingDue)}</b>${agendaIcon('next')}
+      </span>`, `
+      <p>Blok ${getRoomBlock(r)} · Lantai ${getRoomFloor(r)} · ${itemCount} barang</p>
+      <p>Sewa <b>${formatRp(rent)}/${periodShort}</b>${contractNote}${nextRentNote}</p>
+      ${partialPaid ? `<p>Cicilan ${formatRp(partialPaid)}${partialNote}</p>` : ''}
+      <p><b>${status}</b>${promiseNote}</p>
+      <button class="ops-action" data-remind="${roomIdx}"${reminderDisabled ? ' disabled' : ''}>${label}</button>`);
   };
 
-  // Kelompokkan kartu berdasarkan Blok & Lantai supaya rapi dan mudah dipindai
-  const groupedSections: string[] = [];
-  const groupKeys: { block: 'A' | 'B'; floor: number; rooms: GameState['rooms'] }[] = [];
-  for (const r of visibleOccupied) {
-    const blk = getRoomBlock(r);
-    const fl = getRoomFloor(r);
-    let grp = groupKeys.find((g) => g.block === blk && g.floor === fl);
-    if (!grp) {
-      grp = { block: blk, floor: fl, rooms: [] };
-      groupKeys.push(grp);
-    }
-    grp.rooms.push(r);
-  }
-  groupKeys.sort((a, b) => (a.block === b.block ? a.floor - b.floor : a.block.localeCompare(b.block)));
-  for (const grp of groupKeys) {
-    groupedSections.push(`
-      <div class="bill-group-head">
-        <span>Blok ${grp.block} · Lantai ${grp.floor}</span>
-        <span class="bill-group-count">${grp.rooms.length} kamar</span>
-      </div>
-      ${grp.rooms.map(renderCard).join('')}
-    `);
-  }
-  const rowsHtml = groupedSections.join('');
-
-  const blockTabsHtml = hasBlockB
-    ? `
-      <div class="bill-block-tabs" role="tablist" aria-label="Filter Blok Tagihan">
-        <button type="button" class="bill-block-tab ${activeBlock === 'A' ? 'active' : ''}" data-bill-block="A">
-          Blok A <span>(${blockAOcc.length})</span>${blockAAlert ? '<i class="bill-tab-dot"></i>' : ''}
-        </button>
-        <button type="button" class="bill-block-tab ${activeBlock === 'B' ? 'active' : ''}" data-bill-block="B">
-          Blok B <span>(${blockBOcc.length})</span>${blockBAlert ? '<i class="bill-tab-dot"></i>' : ''}
-        </button>
-        <button type="button" class="bill-block-tab ${activeBlock === 'all' ? 'active' : ''}" data-bill-block="all">
-          Semua <span>(${occupied.length})</span>
-        </button>
-      </div>
-    `
-    : '';
-
-  const emptyMsg =
-    occupied.length === 0
-      ? 'Belum ada anak kos yang menempati kamar.'
-      : `Belum ada penghuni di Blok ${activeBlock}.`;
-
-  const eligibleIndices = getEligibleBillingReminderIndices(st);
-  const remindAllHtml =
-    eligibleIndices.length > 0
-      ? `<div class="bill-remind-all-row">
-          <button type="button" id="btn-bill-remind-all" class="bill-remind-all-btn" title="Kirim pengingat sewa ke semua kamar yang memenuhi syarat">📨 Ingatkan Semua (${eligibleIndices.length})</button>
-        </div>`
-      : '';
-
+  const rowsHtml = [...visibleOccupied]
+    .sort((a, b) => getRoomBlock(a).localeCompare(getRoomBlock(b)) || getRoomFloor(a) - getRoomFloor(b))
+    .map(renderCard).join('');
+  const blockOption = (block: BillingBlockFilter, count: number, alert = false) =>
+    `<button class="agenda-card" data-bill-block="${block}" aria-pressed="${block === activeBlock}">
+      ${block === 'all' ? 'Semua blok' : 'Blok ' + block} (${count})${alert ? ' · Tagih' : ''}
+    </button>`;
+  const filters = `
+    ${hasBlockB ? blockOption('all', occupied.length) + blockOption('A', blockAOcc.length, blockAAlert)
+      + blockOption('B', blockBOcc.length, blockBAlert) : ''}
+    <p>${paidCount} lunas · ${dueCount} jatuh tempo · ${lateCount} nunggak</p>
+    <p>Siklus sewa: mingguan 5 hari · standar 10 hari · 3 bulan 30 hari.</p>
+    <p>Potensi dihitung setara 10 hari. Ketuk kamar untuk melihat rincian sewa.</p>`;
+  const reminders = eligible.length ? agendaSheet('Pengingat WA',
+    `<span class="ops-action">${phoneIcon('wa')} Ingatkan Semua (${eligible.length})</span>`,
+    eligible.map(i => `<p>${st.rooms[i].id} · ${escapeHtml(st.rooms[i].tenant?.name ?? '')}</p>`).join('') +
+    `<button class="ops-action" id="btn-bill-remind-all" data-block="${activeBlock}">Kirim pengingat (${eligible.length})</button>`) : '';
+  const empty = occupied.length === 0;
   return `
-      <div class="phone-app-header bill-header">
-        <div class="phone-header-copy">
-          <div class="wa-chat-name">Tagihan</div>
-          <div class="wa-chat-sub">${occupied.length} kamar terisi</div>
-        </div>
+    <div class="phone-app-header" data-agenda="billing">
+      ${agendaIcon('bill')}
+      <div class="agenda-copy">
+        <div class="wa-chat-name">Tagihan</div>
+        <small class="ops-long">${activeBlock === 'all' ? 'Semua blok' : 'Blok ' + activeBlock} · ${visibleOccupied.length} kamar</small>
+        <small class="ops-short">${formatRp(totalMonthly)}/10hr</small>
       </div>
-      <div class="phone-scroll-body bill-body">
-        <div class="bill-summary-card">
-          <div class="bill-summary-top">
-            <span class="bill-summary-lbl">Potensi sewa 10 hari</span>
-            <b class="bill-summary-val">${formatRp(totalMonthly)}</b>
-          </div>
-          <div class="bill-hero-pills">
-            <span class="bill-hero-pill paid">✓ ${paidCount} Lunas</span>
-            ${dueCount > 0 ? `<span class="bill-hero-pill due">⏳ ${dueCount} Jatuh Tempo</span>` : ''}
-            ${lateCount > 0 ? `<span class="bill-hero-pill late">⚠ ${lateCount} Nunggak</span>` : ''}
-          </div>
-          <div class="bill-schedule-note" style="margin-top:6px;font-size:10.5px;line-height:1.35;color:#64748b;">
-            Siklus sewa: mingguan 5 hari · standar 10 hari · 3 bulan 30 hari. Potensi di atas = ekuivalen 10 hari.
-          </div>
-        </div>
-        ${remindAllHtml}
-        ${blockTabsHtml}
-        ${rowsHtml || renderUiState('empty', emptyMsg, {
-          hint: occupied.length === 0
-            ? 'Terima calon penghuni dulu lewat wawancara di gerbang.'
-            : `Tidak ada penghuni di Blok ${activeBlock} untuk ditagih sekarang.`,
-          extraClass: 'phone-empty',
-        })}
-      </div>
-    `;
+      ${agendaMenu(hasBlockB ? 'Pilih blok' : 'Info sewa', hasBlockB ? 'filter' : 'info', filters)}
+    </div>
+    <div class="phone-scroll-body agenda-body operations">
+      <div class="agenda-saldo rent-total"><small>Potensi sewa 10 hari</small><strong>${formatRp(totalMonthly)}</strong></div>
+      ${rowsHtml || renderUiState('empty', empty ? 'Belum ada anak kos yang menempati kamar.' : `Belum ada penghuni di Blok ${activeBlock}.`, {
+        hint: empty ? 'Terima calon penghuni dulu lewat wawancara di gerbang.' : 'Pilih blok lain lewat filter.',
+        extraClass: 'phone-empty',
+      })}
+      ${reminders}
+    </div>`;
 }
