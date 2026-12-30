@@ -1,5 +1,10 @@
 // Ilustrasi kecil statis, hanya dirender saat aplikasi dibuka.
 const paths = {
+  bill: 'M5 3h14v18l-3-2-4 2-4-2-3 2zM9 7h6M9 11h6M9 15h3',
+  report: 'M3 3v18h18M7 17v-4m5 4V8m5 9V4',
+  staff: 'M15 21v-3c0-5-12-5-12 0v3M13 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M16 5q6 3 0 6M17 14q5 0 5 6',
+  smile: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 14q4 6 8 0M9 9h.1m5.9 0h.1',
+  bolt: 'M14 2 4 14h7l-1 8 10-12h-7z',
   incoming: 'M18 6 6 18m0-10v10h10', outgoing:'M6 18 18 6m0 10V6H8',
   task: 'M8 5H5v16h14V5h-3 M9 3h6v4H9z M8 14l3 3 5-6',
   cal: 'M4 5h16v16H4z M8 3v5m8-5v5M4 10h16M8 14h1m3 0h1m3 0h.1M8 17h1m3 0h1',

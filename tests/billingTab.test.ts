@@ -44,3 +44,21 @@ test('layar Tagihan kosong menampilkan pesan ringkas tanpa kartu', () => {
   assert.ok(!html.includes('bill-card late'));
   assert.ok(!html.includes('bill-card due'));
 });
+
+test('Tagihan menghitung potensi per blok dan menampilkan sisa cicilan dengan nama aman', () => {
+  const st = createInitialState();
+  setTenant(st, 0, 'Dina', 'late', 1);
+  setTenant(st, 1, 'Bayu <B>', 'due', 1);
+  st.rooms[1].block = 'B';
+  const tenant = st.rooms[1].tenant;
+  assert.ok(tenant);
+  tenant.partialRentPaid = 150_000;
+  tenant.contractType = 'weekly';
+  const html = renderBillingTab(st, 'B');
+  assert.match(html, /Potensi sewa 10 hari<\/small><strong>Rp 1\.000\.000/);
+  assert.match(html, /rent-amount">Rp 350\.000/);
+  assert.doesNotMatch(html, /Dina|<B>/);
+  assert.match(html, /Bayu &lt;B&gt;/);
+  assert.match(html, /Ingatkan Semua \(1\)/);
+  assert.match(renderBillingTab(st), /Ingatkan Semua \(2\)/);
+});

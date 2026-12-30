@@ -1,11 +1,11 @@
 import { phoneIcon, slimMenu } from './slimControls.ts';
 import { evaluateRentVsOperationalCosts } from '../../game/economy/economyBalanceAudit.ts';
 // Layar Toko Online di HP Juragan (tab "shop"): furnitur, kamar mandi, dekor & cat,
-// renovasi (fasad/taman, ekspansi, fasilitas), peliharaan, dan staf (gaji + moral).
+// renovasi (fasad/taman, ekspansi, fasilitas), dan peliharaan.
 // Dipindah dari `JuraganPhoneUI.renderShop` supaya tiap aplikasi HP punya modul
 // sendiri (SRP). Isi & perilakunya tidak diubah, hanya pindah file.
 
-import type { FurnitureType, GameState, GlobalUpgradeType, RoomState, StaffId, WallPaintId } from '../../types.ts';
+import type { FurnitureType, GameState, GlobalUpgradeType, RoomState, WallPaintId } from '../../types.ts';
 import {
   EXTERIOR_PAINT_CATALOG,
   formatRp,
@@ -17,12 +17,7 @@ import {
   YARD_DECOR_CATALOG,
 } from '../../data/data.ts';
 import { getCurrentPlayerLevel } from '../../story/story.ts';
-import {
-  canNegotiateStaffSalary,
-  getStaffMorale,
-  getStaffSalary,
-  salaryOfferOptions,
-} from '../../game/economy/staffSalary.ts';
+
 import { escapeHtml } from '../html.ts';
 import {
   estimateFurniturePayback,
@@ -46,13 +41,9 @@ import {
   isWeekendFleaMarketDay,
 } from '../../game/economy/fleaMarket.ts';
 import {
-  canBuyStaffAutomation,
   canBuyToolUpgrade,
-  isStaffAutomationOwned,
   isToolUpgradeOwned,
-  STAFF_AUTOMATION_CATALOG,
   TOOL_UPGRADE_CATALOG,
-  type StaffAutomationId,
   type ToolUpgradeId,
 } from '../../game/core/automationUpgrades.ts';
 import {
@@ -64,14 +55,12 @@ import {
   canBuyRakSepatu,
   canBuyTamanMewah,
   canBuyWifiPro,
-  canHireKosGuard,
   canOpenBlockB,
   canOpenLaundry,
   canUpgradeLaundryMewah,
   canUseKosTheme,
   ESSENTIAL_FURNITURE_SUMMARY,
   floor2RoomsFilled,
-  getKosGuardRequirements,
   getUpgradeRequirements,
   isBuildingPainted,
   isHiddenUpgrade,
@@ -80,42 +69,7 @@ import {
 
 export type ShopCategoryTab = 'furnitur' | 'kamar_mandi' | 'dekor_cat' | 'renovasi' | 'peliharaan' | 'staf';
 
-/** Kartu gaji staf yang sudah direkrut: gaji sekarang, moral, dan 4 pilihan tawaran. */
-function staffSalaryPanel(id: StaffId, st: GameState): string {
-  const salary = getStaffSalary(st, id);
-  const morale = getStaffMorale(st, id);
-  const moraleColor = morale >= 65 ? '#15803d' : morale >= 40 ? '#b45309' : '#b91c1c';
-  const moraleLabel = morale >= 85 ? 'Sangat senang' : morale >= 65 ? 'Senang' : morale >= 40 ? 'Biasa' : 'Kurang senang';
-  const offers = salaryOfferOptions(id, salary);
-  const cd = canNegotiateStaffSalary(st, id, st.day);
-  const arrears = st.risk?.unpaidStaffSalary ?? 0;
-  const canPayArrears = arrears > 0 && st.money >= arrears;
-  const arrearsHtml =
-    arrears > 0
-      ? `<div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;font-size:11px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-          <span>⚠️ Tunggakan gaji: <b>${formatRp(arrears)}</b></span>
-          <button data-pay-staff-arrears="1" class="phone-shop-btn ${canPayArrears ? 'buy' : 'locked'}" style="padding:4px 8px;font-size:10.5px;" ${canPayArrears ? '' : 'disabled'}>Lunasi</button>
-        </div>`
-      : '';
-  return `
-    <div class="cal-detail-desc" style="margin-top:4px;">
-      Gaji: <b>${formatRp(salary)}</b>/10 hari · Moral: <b style="color:${moraleColor};">${morale}% (${moraleLabel})</b>
-      ${!cd.allowed ? `<br/><span style="color:#b45309;font-size:10.5px;">Negosiasi berikutnya dalam ${cd.daysLeft} hari</span>` : ''}
-    </div>
-    ${arrearsHtml}
-    <div class="phone-staff-offers">
-      ${offers
-        .map((offer) => {
-          const diff = offer - salary;
-          const label = diff === 0 ? 'Tetap' : `${diff > 0 ? '+' : '−'}${formatRp(Math.abs(diff))}`;
-          return `<button data-staff-salary="${id}" data-staff-offer="${offer}" class="phone-shop-btn ${!cd.allowed ? 'locked' : diff > 0 ? 'buy' : diff === 0 ? 'done' : 'locked'}" style="font-size:11px;padding:7px 6px;" ${cd.allowed ? '' : 'disabled'}>
-            ${label}
-          </button>`;
-        })
-        .join('')}
-    </div>
-  `;
-}
+export { renderStaffApp } from './staffTab.ts';
 
 export type RenovasiFilter = 'all' | 'fasad' | 'tema' | 'taman' | 'ekspansi' | 'fasilitas';
 
@@ -556,32 +510,6 @@ export function renderKosThemeApp(st: GameState): string {
   `;
 }
 
-/** Aplikasi Staf & Gaji terpisah di Beranda HP. */
-export function renderStaffApp(st: GameState): string {
-  const activeRoom = st.rooms[0];
-  const ctx: ShopSectionCtx = {
-    st,
-    view: { shopCategory: 'staf', shopRoomIdx: 0, renovasiFilter: 'all', showShopGuide: false },
-    activeRoom,
-    requestedPaint: null,
-    requestedAc: false,
-    requestedWifiRoom: undefined,
-    renderCatalogCards: () => '',
-    decorIds: [],
-  };
-  return `
-    <div class="phone-app-header staff-header">
-      <div class="phone-header-copy phone-header-summary">
-        <div class="wa-chat-name">Staf &amp; Gaji</div>
-        <div class="shop-bal-pill">${formatRp(st.money)}</div>
-      </div>
-    </div>
-    <div class="phone-scroll-body phone-shop-body">
-      ${renderShopStaffSection(ctx)}
-    </div>
-  `;
-}
-
 interface ShopSectionCtx {
   st: GameState;
   view: ShopTabView;
@@ -935,67 +863,3 @@ function renderShopPetSection(ctx: ShopSectionCtx): string {
         </div>
       `;
 }
-
-function renderShopStaffSection(ctx: ShopSectionCtx): string {
-  const { st, view, activeRoom, requestedPaint, requestedAc, requestedWifiRoom, renderCatalogCards, decorIds } = ctx;
-    const staffOwned = Boolean(st.staffHired);
-    const staffUnlocked = canHireKosGuard(st);
-    const staffReqs = staffOwned ? [] : getKosGuardRequirements(st);
-    const staffReqHtml =
-      !staffOwned && staffReqs.some((r) => !r.met)
-        ? `<div class="phone-req-list">${staffReqs
-            .map(
-              (r) =>
-                `<div class="phone-req-item ${r.met ? 'met' : 'unmet'}"><span>${r.met ? '✓' : '✗'}</span><span>${r.label}</span></div>`,
-            )
-            .join('')}</div>`
-        : '';
-    const canBuyStaff = !staffOwned && staffUnlocked && st.money >= 2_500_000;
-    const laundryStaffOwned = Boolean(st.laundryStaffHired);
-    const hasLaundry = st.sideBusiness === 'laundry';
-    const canBuyLaundryStaff = !laundryStaffOwned && hasLaundry && st.money >= 1_500_000;
-    const renderAutoUpgradeBtn = (aid: StaffAutomationId): string => {
-      const spec = STAFF_AUTOMATION_CATALOG[aid];
-      const owned = isStaffAutomationOwned(st, aid);
-      const check = canBuyStaffAutomation(st, aid);
-      return `
-        <div style="margin-top:8px;padding-top:7px;border-top:1px dashed #cbd5e1;">
-          <div style="font-size:11px;font-weight:700;color:#0f766e;">⚡ ${spec.name}</div>
-          <div class="cal-detail-desc" style="font-size:10.5px;margin:2px 0 5px;">${spec.description}</div>
-          <button data-staff-automation="${aid}" class="phone-shop-btn ${owned ? 'done' : check.ok ? 'buy' : 'locked'}" style="width:100%;font-size:11px;" ${owned || !check.ok ? 'disabled' : ''}>
-            ${owned ? 'Otomasi Aktif ✓' : `Upgrade ${formatRp(spec.price)}`}
-          </button>
-        </div>
-      `;
-    };
-    return `
-        <div class="phone-shop-staff-grid">
-          <div class="phone-shop-card ${staffOwned ? 'installed' : ''}">
-            <span class="phone-renov-tag tag-staf">Staf Kos</span>
-            <div class="phone-shop-card-name">Kang Ujang (Staf Kos)</div>
-            <div class="phone-shop-card-meta">Auto sapu halaman &amp; jaga kos</div>
-            ${staffReqHtml}
-            ${
-              staffOwned
-                ? `${staffSalaryPanel('ujang', st)}${renderAutoUpgradeBtn('ujangAutoMaintain')}`
-                : `<button id="phone-hire-staff" class="phone-shop-btn ${canBuyStaff ? 'buy' : 'locked'}" ${canBuyStaff ? '' : 'disabled'}>
-              ${!staffUnlocked ? 'Syarat Belum Lengkap' : formatRp(2_500_000)}
-            </button>`
-            }
-          </div>
-          <div class="phone-shop-card ${laundryStaffOwned ? 'installed' : ''}">
-            <span class="phone-renov-tag tag-staf">Staf Laundry</span>
-            <div class="phone-shop-card-name">Mbak Rini (Staf Laundry)</div>
-            <div class="phone-shop-card-meta">Auto terima &amp; cuci laundry</div>
-            ${
-              laundryStaffOwned
-                ? `${staffSalaryPanel('rini', st)}${renderAutoUpgradeBtn('riniAutoLaundry')}`
-                : `<button id="phone-hire-laundry-staff" class="phone-shop-btn ${canBuyLaundryStaff ? 'buy' : 'locked'}" ${canBuyLaundryStaff ? '' : 'disabled'}>
-              ${!hasLaundry ? 'Buka Laundry dulu' : formatRp(1_500_000)}
-            </button>`
-            }
-          </div>
-        </div>
-      `;
-}
-
