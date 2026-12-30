@@ -1,4 +1,5 @@
 import { KosActorVisibility } from './kosActorVisibility.ts';
+import { KosScene } from './kosScene.ts';
 import type { KosShadowVolume } from './kosShadowVolume.ts';
 import { KosPanel } from './kosOccluders.ts';
 import { KosSceneryRow } from './kosSceneryRow.ts';
@@ -65,6 +66,7 @@ export class KosInstancePass {
     scene.onBeforeRender = function (renderer, world, camera, geometry, material, group) {
       pass.restore();
       before.call(this, renderer, world, camera, geometry, material, group);
+      if (scene instanceof KosScene && scene.inOwnerRoom) return;
       if (!(camera instanceof THREE.PerspectiveCamera) || 'isArrayCamera' in camera ||
           scene.overrideMaterial || !scene.matrixWorld.equals(identity)) return;
       pass.view.setFromProjectionMatrix(pass.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
