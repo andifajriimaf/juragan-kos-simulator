@@ -51,7 +51,7 @@ test('only a full opaque wall on the camera side can hide an entire pose', () =>
   assert.ok(!hidden(), 'cutaway wall');
 });
 
-test('tenant color draw restores shared geometry, respects an opening door and leaves shadows alone', () => {
+test('tenant visibility omits the whole color draw, respects an opening door and leaves shadows alone', () => {
   const {scene, camera, wall, other} = roomFixture();
   const group = new THREE.Group();
   const geo = new THREE.BufferGeometry();
@@ -68,30 +68,38 @@ test('tenant color draw restores shared geometry, respects an opening door and l
   scene.add(group);
   const room = { leftWallMesh: other, rightWallMesh: wall, frontWallGroup: new THREE.Group(),
     interiorCulled: true, door: {currentAngle: 0} };
-  installTenantVisibility(group, room);
+  const pass = new KosInstancePass(scene, [group, wall, other]);
+  installTenantVisibility(group, room, pass.tenantView);
   group.position.z = -6;
   wall.position.z = -6;
   camera.position.z = -6;
   camera.updateMatrixWorld();
   scene.updateMatrixWorld();
+  const color = new THREE.Frustum().setFromProjectionMatrix(
+    new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  const light = color.clone();
+  light.planes[0].constant += 1;
   const draw = () => {
-    Reflect.apply(mesh.onBeforeRender, mesh, [{},scene,camera,geo]);
-    const count = geo.drawRange.count;
-    Reflect.apply(mesh.onAfterRender, mesh, [{},scene,camera,geo]);
+    Reflect.apply(scene.onBeforeRender, scene, [{ shadowMap: { enabled: true, needsUpdate: true } }, scene, camera]);
+    const visible = mesh.intersectsFrustum(color);
+    assert.ok(mesh.intersectsFrustum(light), 'shadow view keeps the caster');
+    Reflect.apply(scene.onAfterRender, scene, []);
+    assert.ok(mesh.intersectsFrustum(color), 'no active render');
     assert.equal(geo.drawRange.count, 3);
     assert.ok(mesh.castShadow && mesh.visible && group.visible);
-    return count;
+    return visible;
   };
-  assert.equal(draw(), 0);
+  assert.equal(draw(), false);
   room.door.currentAngle = -0.1;
-  assert.equal(draw(), 3);
+  assert.equal(draw(), true);
   room.door.currentAngle = 0;
   room.frontWallGroup.visible = false;
-  assert.equal(draw(), 3);
+  assert.equal(draw(), true);
   room.frontWallGroup.visible = true;
   bone.position.y = 3;
   scene.updateMatrixWorld();
-  assert.equal(draw(), 3);
+  assert.equal(draw(), true);
+  pass.dispose();
 });
 
 test('expanded garden keeps soil colors, interaction indices and all instances after a turn', () => {

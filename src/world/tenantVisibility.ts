@@ -45,7 +45,14 @@ export function behindRoomPanel(wall: THREE.Mesh, camera: THREE.PerspectiveCamer
   return true;
 }
 
-export function installTenantVisibility(group: THREE.Group, room: TenantRoom): void {
+export interface TenantView {
+  camera?: THREE.PerspectiveCamera;
+  readonly frustum: THREE.Frustum;
+}
+
+// Test only the active color camera. Shadow cameras and picking keep their
+// own bounds, and shared draw ranges never need to be touched.
+export function installTenantVisibility(group: THREE.Group, room: TenantRoom, view: TenantView): void {
   group.traverse(mesh => {
     if (!(mesh instanceof THREE.SkinnedMesh) || mesh.morphTargetInfluences?.length ||
         mesh.bindMode !== THREE.AttachedBindMode || !mesh.geometry.attributes.skinWeight ||
@@ -53,19 +60,18 @@ export function installTenantVisibility(group: THREE.Group, room: TenantRoom): v
         mesh.onAfterRender !== THREE.Object3D.prototype.onAfterRender) return;
     const measure = poseBounds(mesh);
     const positions = mesh.geometry.attributes.position;
-    let saved = 0;
-    // Three has already drawn the shadow map here. Skip only this color draw,
-    // restoring the shared index range before any other clone or LOD uses it.
-    mesh.onBeforeRender = (_, scene, camera, geometry) => {
-      const range = geometry.drawRange;
-      saved = range.count;
-      if (!room.interiorCulled || !room.frontWallGroup.visible || Math.abs(room.door.currentAngle) > 0.001 ||
-          group.position.z >= -3.65 || !(camera instanceof THREE.PerspectiveCamera) ||
-          'isArrayCamera' in camera || scene.overrideMaterial || geometry.attributes.position !== positions) return;
+    const intersects = mesh.intersectsFrustum;
+    mesh.intersectsFrustum = frustum => {
+      if (!intersects.call(mesh, frustum)) return false;
+      const camera = view.camera;
+      if (!(frustum instanceof THREE.Frustum) || !camera || !room.interiorCulled || !room.frontWallGroup.visible || Math.abs(room.door.currentAngle) > 0.001 ||
+          group.position.z >= -3.65 || mesh.geometry.attributes.position !== positions) return true;
+      for (let i = 0; i < 6; i++) {
+        if (!frustum.planes[i].equals(view.frustum.planes[i])) return true;
+      }
       const body = measure();
-      if (!body.isEmpty() && (behindRoomPanel(room.leftWallMesh, camera, body) ||
-          behindRoomPanel(room.rightWallMesh, camera, body))) range.count = 0;
+      return body.isEmpty() || !(behindRoomPanel(room.leftWallMesh, camera, body) ||
+          behindRoomPanel(room.rightWallMesh, camera, body));
     };
-    mesh.onAfterRender = (_, _scene, _camera, geometry) => { geometry.drawRange.count = saved; };
   });
 }

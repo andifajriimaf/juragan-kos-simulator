@@ -2,7 +2,7 @@
 // penghuni, penempatan aktivitas (tidur, taman, kios, halaman), badge emosi, & HP.
 // Dipisah dari KosWorld; host menyediakan state aktor & aksi pemanggil.
 
-import { installTenantVisibility } from './tenantVisibility.ts';
+import { installTenantVisibility, type TenantView } from './tenantVisibility.ts';
 import { seatOnBed } from './tenantSeating.ts';
 import * as THREE from 'three';
 import type { FurnitureType, GameState } from '../types';
@@ -34,6 +34,7 @@ export interface RoomTenantSyncHost {
   readonly tamanMewahGroup: THREE.Group;
   readonly tenantIds: (string | null)[];
   readonly tenantGlbByRoom: ({ url: string; height: number } | null)[];
+  readonly tenantView?: TenantView;
   readonly tenantPlacementKeys: Array<string | null>;
   readonly movingInTenant: { readonly roomIndex: number } | null;
   /** True saat gameplay sudah mulai (bukan title/boot). Dipakai lazy-load (#4). */
@@ -228,7 +229,7 @@ export function syncRoomShellState(
           if (host.movingInTenant && host.movingInTenant.roomIndex === idx) {
             rig.group.visible = false;
           }
-          installTenantVisibility(rig.group, rv);
+          if (host.tenantView) installTenantVisibility(rig.group, rv, host.tenantView);
           parentObj.add(rig.group);
           host.interactables.push(rig.group);
           rv.tenantRig = rig;
