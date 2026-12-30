@@ -4,10 +4,10 @@ import { buildGardenPump } from './gardenPump.ts';
 import { GARDEN_PUMP, FIELD_CENTER_X, FIELD_WEST_X, FIELD_EAST_X, FIELD_PATH_WIDTH, FIELD_REAR_Z, FIELD_FRONT_Z } from '../../game/sideZone/lakeMapLayout.ts';
 import { Kit } from './gardenKit.ts';
 import type { AABB } from '../KosWorld';
-import { FIELD_BACK_Z as BACK_Z, gardenUpgradePosition, isGardenAreaCleared } from '../../game/sideZone/gardenField.ts';
+import { FIELD_BACK_Z as BACK_Z, isGardenAreaCleared } from '../../game/sideZone/gardenField.ts';
 import { disposeObject3D } from '../disposeObject.ts';
 
-const WOOD=0x95613b, LIGHT=0xc79456, DARK=0x543522, ROOF=0xab593d, GREEN=0x527b51;
+const WOOD=0x95613b, LIGHT=0xc79456, GREEN=0x527b51;
 const LEFT=FIELD_WEST_X, RIGHT=FIELD_EAST_X;
 const pathY=.012;
 function fence(k:Kit,x1:number,z1:number,x2:number,z2:number):void{
@@ -53,24 +53,9 @@ export class GardenFieldDecor {
   private readonly activeColliders:AABB[]=[];
   private readonly originals=new Map<THREE.InstancedMesh,THREE.Matrix4[]>();
   private lastLevel=0;
-  private readonly upgradeMarker=new THREE.Group();
   private readonly mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.93});
   constructor(){
     this.group.name='garden_field_cozy_v3';
-    // Pot bertanda tambah mengikuti titik perluasan, tanpa tiang di jalur pemain.
-    const pot=new Kit(this.upgradeMarker,this.mat);
-    pot.cyl(ROOF,0,.22,0,.32,.23,.44,10);
-    pot.cyl(0xdb8856,0,.43,0,.35,.35,.09,10);
-    pot.cyl(DARK,0,.48,0,.3,.3,.025,10);
-    pot.box(GREEN,0,.59,0,.04,.22,.04);
-    for(const side of [-1,1]){
-      const leaf=new THREE.IcosahedronGeometry(1,0).scale(.19,.085,.1);
-      pot.add(leaf,side>0?0x94ba51:GREEN,side*.14,.69,0,0,0,side*.52);
-    }
-    pot.box(0xffedac,0,.23,.305,.26,.075,.055);
-    pot.box(0xffedac,0,.23,.31,.075,.26,.055);
-    pot.finish();
-    this.group.add(this.upgradeMarker);
     for(let i=0;i<5;i++){const g=new THREE.Group(),boundary=new THREE.Group();this.group.add(g,boundary);this.levels.push(g);this.boundaries.push(boundary);this.fences.push([])}
     const base=new Kit(this.levels[0],this.mat);
     this.pumpTrigger = buildGardenPump(base);
@@ -97,9 +82,6 @@ export class GardenFieldDecor {
   /** Call only when tier changes. Locked land retains its natural scatter. */
   sync(level:number,scene:THREE.Scene,colliders:AABB[]):void{
     if(level===this.lastLevel)return;this.lastLevel=level;
-    const nextCell=level<5 ? gardenUpgradePosition(level) : null;
-    this.upgradeMarker.visible=Boolean(nextCell);
-    if(nextCell)this.upgradeMarker.position.set(nextCell.x,0,nextCell.z);
     for(const c of this.activeColliders){const index=colliders.indexOf(c);if(index>=0)colliders.splice(index,1)}
     this.activeColliders.length=0;
     for(let i=0;i<5;i++){
