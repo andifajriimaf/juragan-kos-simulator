@@ -843,7 +843,7 @@ export class KosWorld {
         () => world.buildStreetLife(),
         () => world.buildWeatherAndInteraction(),
       ], incremental ? yieldWorldFrame : undefined, completed);
-      world.shadowVolume = new KosShadowVolume(world.sunLight, world.scene);
+      world.shadowVolume = new KosShadowVolume(world.sunLight, world.scene, world.playerRoot);
       world.instances = new KosInstancePass(world.scene, [
         world.sideBusinessGroup, world.ownerRoomScene.group, world.playerRoot,
         ...world.trafficVehicles.map(slot => slot.group),

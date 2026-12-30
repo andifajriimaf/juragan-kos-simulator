@@ -37,6 +37,8 @@ function solid(part: KosPart): boolean {
     mesh.onBeforeShadow === THREE.Object3D.prototype.onBeforeShadow &&
     mesh.onAfterShadow === THREE.Object3D.prototype.onAfterShadow &&
     (m instanceof THREE.MeshStandardMaterial || m instanceof THREE.MeshLambertMaterial) &&
+    m.opacity === 1 && m.depthTest && m.depthWrite && m.onBeforeCompile === THREE.Material.prototype.onBeforeCompile &&
+    mesh.geometry.drawRange.start === 0 && mesh.geometry.drawRange.count === Infinity &&
     m.visible && !m.clipShadows && !m.polygonOffset && m.side === THREE.FrontSide && m.shadowSide === null && !m.transparent && !m.alphaTest &&
     !m.alphaHash && !m.alphaMap && !m.displacementMap && !m.wireframe && !m.clippingPlanes?.length &&
     !(mesh instanceof THREE.InstancedMesh && mesh.count > mesh.instanceMatrix.count);
