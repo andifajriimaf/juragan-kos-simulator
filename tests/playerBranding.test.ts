@@ -3,10 +3,15 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { buildBirthdayWaReply } from '../src/story/socialLifeEvents.ts';
 
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+    const file = `${dir}/${entry.name}`;
+    return entry.isDirectory() ? sourceFiles(file) : [file];
+  });
+}
+
 test('teks game tidak menggunakan merek lama, termasuk plang dan judul sinematik', () => {
-  const files = readdirSync('src', { recursive: true, encoding: 'utf8' })
-    .filter(file => /\.(ts|css)$/.test(file))
-    .map(file => 'src/' + file);
+  const files = sourceFiles('src').filter(file => /\.(ts|css)$/.test(file));
   for (const file of ['index.html', ...files]) {
     // Kunci lama tetap dibaca agar progres dan favorit pemain tidak terputus.
     const source = readFileSync(file, 'utf8')
