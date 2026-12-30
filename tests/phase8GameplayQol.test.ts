@@ -22,15 +22,15 @@ test('8.07: paket aktif mendapat prioritas dan tidak muncul lagi setelah WA', ()
   assert.equal(getQuickActions(st).some(a => a.id === 'package'), false);
 });
 test('8.08: favorit tervalidasi, deduplikasi dan mengurutkan aksi yang tersedia', () => {
-  assert.deepEqual(parseFavoriteTasks('["coffee","coffee","x","water"]'), ['coffee','water']);
+  assert.deepEqual(parseFavoriteTasks('["coffee","sweep","sweep","x","water"]'), ['sweep','water']);
   assert.deepEqual(parseFavoriteTasks('{bad'), []);
   const st = createInitialState();
   st.timeOfDay = 9;
   st.rooms[0].tenant = {name:'A', satisfaction:80, rentStatus:'paid', nextBillDay:st.day + 10} as TenantData;
   st.rooms[1].tenant = {name:'B', satisfaction:40, rentStatus:'paid', nextBillDay:st.day + 10} as TenantData;
-  const actions = getQuickActions(st, ['coffee', 'water']);
-  assert.equal(actions[0].id, 'coffee');
-  assert.equal(actions[0].targetRoom, st.rooms[1].id);
+  const actions = getQuickActions(st, ['sweep', 'water']);
+  assert.equal(actions[0].id, 'sweep');
+  assert.ok(actions.every(action => !/kopi/i.test(action.label)));
   assert.equal(actions.some(a => a.id === 'water'), false);
 });
 test('8.09: tagih yang paling lama nunggak; rekomendasi menuju aplikasi terkait', () => {
@@ -51,7 +51,8 @@ test('8.10: siram punya penunjuk meski tidak ada sampah; kamar B tetap benar', (
   const room = createRoom(301, 1, 'B', true, false);
   room.tenant = {name:'B', satisfaction:50} as TenantData;
   st.rooms.push(room);
-  togglePin(st, 'coffee', room.id);
+  st.ojolOrder = { active:true, roomIndex:st.rooms.length-1, tenantName:'B', itemLabel:'Buku', pickedUp:true, orderType:'package' };
+  togglePin(st, 'package');
   assert.equal(pinTarget(st)?.x, 10.5);
 });
 test('8.11: preview mahal menghitung ongkir dan sisa saldo tanpa mutasi', () => {

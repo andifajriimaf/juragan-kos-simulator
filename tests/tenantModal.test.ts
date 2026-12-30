@@ -58,6 +58,23 @@ test('no tenant in the room opens nothing', () => {
   assert.equal(opened, false);
 });
 
+test('penghuni tidak ditawari kopi, bingkisan hasil kebun tetap tersedia', () => {
+  const empty = open(s => {
+    s.money = 100_000;
+    s.rooms[0].tenant = tenant();
+  });
+  assert.doesNotMatch(empty.labels.join(' | '), /kopi|☕|💝/i);
+  assert.equal(empty.st.money, 100_000);
+  assert.ok(empty.labels.some(label => label.startsWith('Ngobrol sebentar')));
+
+  const stocked = open(s => {
+    s.rooms[0].tenant = tenant();
+    s.leftLotGarden = { plots: [], totalHarvested: 1 };
+  });
+  assert.ok(stocked.labels.some(label => label.includes('Bingkisan Sayur')));
+  assert.doesNotMatch(stocked.labels.join(' | '), /kopi|☕/i);
+});
+
 test('due rent: collecting it pays the room rent and schedules the next bill', () => {
   const { st, dialogue, labels, pick } = open((s) => { s.rooms[0].tenant = tenant({ rentStatus: 'due' }); });
   assert.match(dialogue.text, /sewa untuk 10 hari, Rp 300[.]000/);

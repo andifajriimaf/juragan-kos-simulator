@@ -280,7 +280,7 @@ export function getWaQuickReplies(msg: WhatsAppMessage): readonly string[] {
   }
   if (/sidang|skripsi|minta doa|deg-degan|lomba|voting|final/.test(lower)) {
     return [
-      'Semangat ya! Saya doakan lancar & sukses, nanti saya siapin kopi ☕🙏',
+      'Semangat ya! Saya doakan lancar & sukses 🙏',
       'Bismillah pasti bisa! Fokus & istirahat yang cukup ya 💪',
       'Siap, didoakan lancar semua urusannya! Kabari hasilnya ya 😊',
     ];

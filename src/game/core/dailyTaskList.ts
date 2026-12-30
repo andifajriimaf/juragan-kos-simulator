@@ -1,5 +1,5 @@
 // Daftar tugas harian di HP Juragan: checklist kegiatan harian kos (sapu halaman,
-// siram tanaman, seduh kopi, antar paket). Progres dibaca dari dailyChores yang
+// siram tanaman, antar paket). Progres dibaca dari dailyChores yang
 // sudah ada dan otomatis ter-reset saat ganti hari. Varian harian, tugas tambahan
 // (level & fasilitas), fokus, & tantangan late game diambil dari `dailyTaskVariety.ts`.
 // Murni tanpa DOM/Three.js.
@@ -16,7 +16,7 @@ import {
   type DailyTaskPlanState,
 } from './dailyTaskVariety.ts';
 
-export type DailyTaskId = 'sweep' | 'water' | 'coffee' | 'package';
+export type DailyTaskId = 'sweep' | 'water' | 'package';
 
 /** Field state yang dibaca ringkasan tugas harian (semua tambahan opsional). */
 export type DailyTaskSummaryInput = Pick<GameState, 'day'> & DailyTaskPlanState;
@@ -27,7 +27,7 @@ export interface DailyTaskItem {
   title: string;
   hint: string;
   done: boolean;
-  /** P4-01: id varian harian yang dipilih dari rotasi 4 aktivitas (khusus 4 tugas inti). */
+  /** P4-01: id varian harian yang dipilih dari rotasi aktivitas inti. */
   variantId?: string;
   /** P4-01/P4-03: teks bonus varian & fokus (kosong bila tanpa bonus). */
   bonusLabel?: string;
@@ -46,7 +46,7 @@ export interface DailyTaskSummary {
 }
 
 export function isDailyTaskId(value: unknown): value is DailyTaskId {
-  return value === 'sweep' || value === 'water' || value === 'coffee' || value === 'package';
+  return value === 'sweep' || value === 'water' || value === 'package';
 }
 
 /** Teks bonus (varian + fokus) untuk satu tugas inti, kosong bila tidak ada bonus. */
@@ -71,15 +71,12 @@ function buildBonusLabel(state: DailyTaskSummaryInput, activity: DailyTaskId, da
 export function computeDailyTaskSummary(state: DailyTaskSummaryInput): DailyTaskSummary {
   const day = Number.isFinite(state.day) ? Math.max(1, Math.floor(state.day)) : 1;
   const chores = state.dailyChores && state.dailyChores.day === day ? state.dailyChores : null;
-  const coffeeCount = Math.max(0, chores?.coffeeSoldCount ?? 0);
   const sweepDone = Boolean(chores?.sweptMorning);
   const waterDone = Boolean(chores?.wateredAfternoon);
-  const coffeeDone = coffeeCount > 0;
   const packageDone = Boolean(chores?.codDelivered);
 
   const sweepVariant = getDailyTaskVariant('sweep', day);
   const waterVariant = getDailyTaskVariant('water', day);
-  const coffeeVariant = getDailyTaskVariant('coffee', day);
   const packageVariant = getDailyTaskVariant('package', day);
 
   const tasks: DailyTaskItem[] = [
@@ -100,15 +97,6 @@ export function computeDailyTaskSummary(state: DailyTaskSummaryInput): DailyTask
       done: waterDone,
       variantId: waterVariant.id,
       bonusLabel: buildBonusLabel(state, 'water', day),
-    },
-    {
-      id: 'coffee',
-      icon: coffeeVariant.icon,
-      title: coffeeVariant.title,
-      hint: coffeeDone ? 'Kopi hangat sudah ditraktir hari ini ✓' : coffeeVariant.hint,
-      done: coffeeDone,
-      variantId: coffeeVariant.id,
-      bonusLabel: buildBonusLabel(state, 'coffee', day),
     },
     {
       id: 'package',
@@ -146,9 +134,9 @@ export function computeDailyTaskSummary(state: DailyTaskSummaryInput): DailyTask
     doneCount,
     total,
     percent: total > 0 ? Math.round((doneCount / total) * 100) : 0,
-    key: `${sweepDone ? 1 : 0}${waterDone ? 1 : 0}${coffeeDone ? 1 : 0}${packageDone ? 1 : 0}|${coffeeCount}|${
+    key: `${sweepDone ? 1 : 0}${waterDone ? 1 : 0}${packageDone ? 1 : 0}|${
       chores?.day ?? 0
-    }|${sweepVariant.id},${waterVariant.id},${coffeeVariant.id},${packageVariant.id}|${focusId}|${extraKey}`,
+    }|${sweepVariant.id},${waterVariant.id},${packageVariant.id}|${focusId}|${extraKey}`,
   };
 }
 
@@ -193,7 +181,8 @@ export interface TaskHistoryDay {
   hasData: boolean;
 }
 
-const CORE_IDS: readonly DailyTaskId[] = ['sweep', 'water', 'coffee', 'package'];
+// Laporan lama tanpa daftar tugas lengkap masih memakai empat tugas inti.
+const LEGACY_CORE_IDS = ['sweep', 'water', 'coffee', 'package'] as const;
 const EXTRA_TITLES: Record<DailyExtraTaskId, string> = {
   laundry: 'Layani Laundry', dispenser: 'Isi Galon Bersama',
   pet: 'Main dengan Peliharaan', street: 'Bantu Warga RT 04',
@@ -210,7 +199,9 @@ export function getHistoricalTaskDetails(snap: DailyReportSnapshot): NonNullable
   if (!Array.isArray(snap.completedTaskIds)) return null;
   const completed = new Set(snap.completedTaskIds);
   return [
-    ...CORE_IDS.map(id => ({ id, title: getDailyTaskVariant(id, snap.day).title, done: completed.has(id) })),
+    ...LEGACY_CORE_IDS.map(id => ({
+      id, title: id === 'coffee' ? 'Seduh Kopi' : getDailyTaskVariant(id, snap.day).title, done: completed.has(id),
+    })),
     ...[...completed].filter(isDailyExtraTaskId).map(id => ({ id, title: EXTRA_TITLES[id], done: true })),
   ];
 }
@@ -220,7 +211,7 @@ export function getHistoricalTaskCounts(snap: DailyReportSnapshot): { done: numb
     return { done: snap.tasks.filter(t => t.done).length, total: snap.tasks.length };
   }
   const done = Number.isFinite(snap.tasksDone) ? Math.max(0, Math.floor(snap.tasksDone)) : 0;
-  return { done, total: Math.max(done, getHistoricalTaskDetails(snap)?.length ?? CORE_IDS.length) };
+  return { done, total: Math.max(done, getHistoricalTaskDetails(snap)?.length ?? LEGACY_CORE_IDS.length) };
 }
 
 /**
@@ -236,7 +227,7 @@ export function buildRecentTaskHistory(
   const rawDay = Number.isFinite(state.day) ? state.day : 1;
   const today = Math.max(1, Math.floor(rawDay));
   const summary = computeDailyTaskSummary({ ...state, day: today });
-  const total = summary.total || 4;
+  const total = summary.total;
   const recorded = new Map<number, { done: number; total: number }>();
   const history = state.dailyReportHistory ?? [];
   for (let i = 0; i < history.length; i++) {

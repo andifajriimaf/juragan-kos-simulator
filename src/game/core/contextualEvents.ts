@@ -161,13 +161,13 @@ export const CONTEXTUAL_EVENTS: readonly ContextualEventDef[] = [
       outcome: 'Ulasan bagus penghuni setia langsung menaikkan nama kos di CariKos!',
     },
     optionB: {
-      label: 'Traktir kopi hangat (Rp 15.000)',
+      label: 'Belikan camilan untuk dibagi (Rp 15.000)',
       sublabel: 'Biaya Rp 15.000 · Rating +0,08★ · Reputasi +4 · Kepuasan semua +8',
       money: -15_000,
       ratingDelta: 0.08,
       reputationDelta: 4,
       satisfactionAllDelta: 8,
-      outcome: 'Kopi hangat bikin penghuni makin sayang dan betah di kos!',
+      outcome: 'Penghuni senang bisa menikmati camilan bersama di teras!',
     },
   },
   {

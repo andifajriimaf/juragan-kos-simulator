@@ -27,16 +27,16 @@ test('progression: buying facilities cannot change historical task denominators'
   const st = createInitialState();
   st.day = 2;
   chores(st, { sweptMorning: true, wateredAfternoon: true });
-  assert.equal(computeDailyTaskSummary(st).total, 4);
+  assert.equal(computeDailyTaskSummary(st).total, 3);
   recordDailyReportSnapshot(st);
   st.day = 3;
   st.hasPetCat = true;
   st.upgrades.dispenser_bersama = true;
   const past = buildRecentTaskHistory(st).find(d => d.day === 2);
-  assert.equal(past?.total, 4);
+  assert.equal(past?.total, 3);
   assert.equal(past?.done, 2);
-  assert.equal(buildWeeklyReport(st).days.find(d => d.day === 2)?.tasksTotal, 4);
-  assert.equal(computeDailyTaskSummary(st).total, 6);
+  assert.equal(buildWeeklyReport(st).days.find(d => d.day === 2)?.tasksTotal, 3);
+  assert.equal(computeDailyTaskSummary(st).total, 5);
 });
 
 test('progression: historic completion count survives lost facilities', () => {
@@ -45,15 +45,15 @@ test('progression: historic completion count survives lost facilities', () => {
   st.hasPetCat = true;
   st.petCatPettedDay = 2;
   st.upgrades.dispenser_bersama = true;
-  chores(st, { sweptMorning: true, wateredAfternoon: true, codDelivered: true, coffeeSoldCount: 1, galonRefilled: true });
-  assert.equal(computeDailyTaskSummary(st).doneCount, 6);
+  chores(st, { sweptMorning: true, wateredAfternoon: true, codDelivered: true, galonRefilled: true });
+  assert.equal(computeDailyTaskSummary(st).doneCount, 5);
   recordDailyReportSnapshot(st);
   st.day = 3;
   st.hasPetCat = false;
   st.upgrades.dispenser_bersama = false;
   const past = buildRecentTaskHistory(st).find(d => d.day === 2);
-  assert.equal(past?.done, 6);
-  assert.equal(past?.total, 6);
+  assert.equal(past?.done, 5);
+  assert.equal(past?.total, 5);
 });
 
 test('progression: historical task detail keeps yesterday variant and does not invent new tasks', () => {
@@ -82,7 +82,7 @@ test('progression: new historical task details persist after real save migration
   const restored = migrateSave(JSON.stringify(st));
   assert.ok(restored);
   assert.ok(historyHtml(restored).includes('Main dengan Peliharaan ✓'));
-  assert.equal(buildRecentTaskHistory(restored).find(d => d.day === 2)?.total, 5);
+  assert.equal(buildRecentTaskHistory(restored).find(d => d.day === 2)?.total, 4);
 });
 
 test('progression: legacy snapshot without detailed denominator retains completed count', () => {
@@ -104,8 +104,8 @@ test('progression: weekly aggregate sums actual per-day task slots', () => {
   st.upgrades.dispenser_bersama = true;
   chores(st, { sweptMorning: true });
   const report = buildWeeklyReport(st);
-  assert.deepEqual(report.days.map(d => d.tasksTotal), [4, 6]);
-  assert.match(renderReportTab(st, { weekOffset: 0, selectedDay: null }), /2\/10 tugas/);
+  assert.deepEqual(report.days.map(d => d.tasksTotal), [3, 5]);
+  assert.match(renderReportTab(st, { weekOffset: 0, selectedDay: null }), /2\/8 tugas/);
 });
 
 test('progression: recorded zero-progress day is still visible in weekly report', () => {
@@ -158,12 +158,13 @@ test('progression: return summary after 14:00 selects watering rather than misse
   assert.equal(next?.id, 'daily_1_water');
 });
 
-test('progression: available coffee takes precedence over a task not yet open', () => {
+test('progression: available package takes precedence over a task not yet open', () => {
   const st = createInitialState();
   st.timeOfDay = 10;
   chores(st, { sweptMorning: true });
   st.rooms[0].tenant = { name: 'Budi', satisfaction: 72, rentStatus: 'paid', missedPayments: 0 } as TenantData;
+  st.ojolOrder = { active:true, roomIndex:0, tenantName:'Budi', itemLabel:'Buku', pickedUp:false, orderType:'package' };
   const next = buildReturnSummary(st).items.find(i => i.id.startsWith('daily_'));
-  assert.equal(next?.id, 'daily_1_coffee');
+  assert.equal(next?.id, 'daily_1_package');
   assert.match(next?.detail ?? '', /Budi/);
 });

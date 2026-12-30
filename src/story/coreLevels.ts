@@ -129,7 +129,7 @@ export const CORE_LEVELS: StoryChapter[] = [
       },
       {
         id: 'l2_daily_activity',
-        label: 'Coba 1 aktivitas harian (Sapu/Siram halaman / Traktir kopi / Paket COD / Kios Teras)',
+        label: 'Coba 1 aktivitas harian (Sapu/Siram halaman / Paket COD / Kios Teras)',
         progressText: (st) => `${Math.min(1, ensureStoryProgress(st).dailyActivityCount ?? 0)}/1`,
         isDone: (st) => (ensureStoryProgress(st).dailyActivityCount ?? 0) >= 1,
       },

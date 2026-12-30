@@ -39,12 +39,12 @@ test('papan memilih satu pengingat terpenting: tagihan, keluhan, event musim, si
   const st = createInitialState();
   const tasks = computeTerraceNotice(st);
   assert.equal(tasks.kind, 'tasks');
-  assert.equal(tasks.title, '4 Tugas Harian Tersisa');
+  assert.equal(tasks.title, '3 Tugas Harian Tersisa');
   assert.equal(tasks.app, 'tugas');
-  assert.equal(tasks.key, 'tasks:4');
+  assert.equal(tasks.key, 'tasks:3');
 
   // Sisa tugas harian mengikuti progres dailyChores hari ini.
-  finishAllTasks(st, { sweptMorning: false, coffeeSoldCount: 0 });
+  finishAllTasks(st, { sweptMorning: false, codDelivered: false });
   const twoLeft = computeTerraceNotice(st);
   assert.equal(twoLeft.kind, 'tasks');
   assert.equal(twoLeft.title, '2 Tugas Harian Tersisa');
@@ -91,11 +91,11 @@ test('kunci isi papan hanya berubah saat data pengingat berubah', () => {
   const st = createInitialState();
   const tasksA = computeTerraceNotice(st);
   const tasksB = computeTerraceNotice(st);
-  assert.equal(tasksA.key, 'tasks:4');
+  assert.equal(tasksA.key, 'tasks:3');
   assert.equal(tasksA.key, tasksB.key);
 
   // Jumlah sisa tugas berubah -> kunci berubah; jumlah sama -> kunci tetap.
-  finishAllTasks(st, { sweptMorning: false, coffeeSoldCount: 0 });
+  finishAllTasks(st, { sweptMorning: false, codDelivered: false });
   const tasksTwo = computeTerraceNotice(st);
   assert.equal(tasksTwo.key, 'tasks:2');
   assert.notEqual(tasksTwo.key, tasksA.key);
@@ -167,7 +167,7 @@ test('papan pengumuman dipasang sekali di dinding teras & bisa diketuk', () => {
 
 test('ketuk papan membuka HP di aplikasi Tugas saat ada sisa tugas harian', () => {
   const st = createInitialState();
-  finishAllTasks(st, { sweptMorning: false, coffeeSoldCount: 0 });
+  finishAllTasks(st, { sweptMorning: false, codDelivered: false });
   const opened: string[] = [];
   performNoticeBoardInteraction({
     currentState: () => st,

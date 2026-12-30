@@ -1,7 +1,14 @@
 import { sfx } from '../../audio/index.ts';
-import type { BrewCoffeeMinigameHost } from './brewCoffeeMinigame.ts';
 
-export type Chore = 'bulb' | 'ac' | 'wifi' | 'jug' | 'screws' | 'sweep' | 'water' | 'coffee';
+interface ChoreHost {
+  readonly modalOpen: boolean;
+  openModal(title: string, bodyHtml: string): void;
+  closeModal(): void;
+  recordWeeklyProgress(kind: 'repair_or_clean', delta?: number): void;
+  staffHired?: boolean;
+}
+
+export type Chore = 'bulb' | 'ac' | 'wifi' | 'jug' | 'screws' | 'sweep' | 'water';
 const scenes: Record<Chore, [number, number, string]> = {
   bulb: [0, 0, 'Putar bohlam atau ketuk tiga kali'],
   ac: [1, 0, 'Usap debu di sepanjang filter'],
@@ -10,10 +17,9 @@ const scenes: Record<Chore, [number, number, string]> = {
   screws: [0, 2, 'Ketuk tiap baut untuk memutar obeng'],
   sweep: [1, 2, 'Usap atau ketuk empat titik sampah'],
   water: [0, 3, 'Ketuk tiap pot untuk menyiram'],
-  coffee: [1, 3, 'Ketuk Mulai untuk meracik kopi'],
 };
 
-export function openChore(host: BrewCoffeeMinigameHost & { staffHired?: boolean },
+export function openChore(host: ChoreHost,
   kind: Chore, title: string, desc: string, art: string, done: (manual: boolean) => void) {
   const [x, y, instruction] = scenes[kind];
   host.openModal(title.replace(/^[^\p{L}]+/u, ''), `
