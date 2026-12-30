@@ -87,7 +87,11 @@ export function buildEnvironmentWorld(host: EnvironmentBuilderHost): void {
   const neighborSnowCaps: THREE.Object3D[] = [];
   const neighborRunoff = createNeighborRoofRunoffRefs();
   buildGrassAndDistant(host, neighborSnowCaps);
+  const streetStart = host.scene.children.length;
   buildRoadAndSidewalks(host);
+  for (const part of host.scene.children.slice(streetStart)) {
+    if (part.name.startsWith('road-') || (part as THREE.Mesh).material === host.roadMat) part.userData.homecoming = true;
+  }
   buildStreetBarriersAndPortal(host);
   buildLahanUsahaAlley(host);
   buildExpansionLots(host);
@@ -98,10 +102,12 @@ export function buildEnvironmentWorld(host: EnvironmentBuilderHost): void {
     { style: 'juragan', x: -1.5, z: southZ(22.9), w: 6.6, h: 3.4, d: 5.0, wall: 0xfff7da, roof: 0xf3cdad, faceRoad: true },
     { style: 'sage', x: 11, z: southZ(22.9), w: 6.8, h: 3.4, d: 5.2, wall: 0xbadedd, roof: 0xbe9388, faceRoad: true },
   ];
+  const houseStart = host.scene.children.length;
   buildNeighborHouses(host, houseConfigs, roofTex, neighborSnowCaps, neighborRunoff);
   host.neighborRoofSnowCaps = { caps: neighborSnowCaps, lastVisible: false };
   host.neighborRoofRunoff = neighborRunoff;
   buildNeighborGrove(host.scene, houseConfigs[0].z);
+  for (const part of host.scene.children.slice(houseStart)) part.userData.homecoming = true;
   buildPerimeterTreesAndLamp(host);
 }
 

@@ -34,6 +34,12 @@ export class BgmPlayer {
   private bgmTimer: number | null = null;
   private nextBgmTime = 0;
   private loadingKos = false;
+  private cinematic = false;
+  setCinematic(active: boolean) {
+    this.cinematic = active;
+    if (active) this.stopScheduler();
+    else this.startScheduler();
+  }
   private bgmStep = 0;
   private lastPhase: BgmPhase | null = null;
   // Playback intent survives independent menu and background blockers.
@@ -148,7 +154,7 @@ export class BgmPlayer {
   }
 
   private startScheduler(): void {
-    if (!this.bgmRequested || this.core.playbackBlocked ||
+    if (this.cinematic || !this.bgmRequested || this.core.playbackBlocked ||
         this.bgmTimer !== null || typeof window === 'undefined') return;
     // Jadwalkan dengan jam AudioContext, termasuk saat menunggu shader.
     this.bgmTimer = window.setInterval(() => {

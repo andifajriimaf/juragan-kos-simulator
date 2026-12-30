@@ -118,6 +118,15 @@ class QuaterniusCharacterManager {
     return this.glbCache.get(characterAssetUrl(modelUrl));
   }
 
+  // Homecoming animates its own skeletons, sharing the normal game asset cache.
+  public loadHomecomingCast(female: boolean) {
+    return Promise.all([
+      this.loadRiggedGlb(female ? './models/characters/pemilik-wanita.glb' : './models/characters/pemilik-pria.glb?v=4'),
+      this.loadRiggedGlb('./models/smooth/ojol-smooth.glb'),
+      this.loadRiggedGlb('./models/npcs/pak-rt-hendra.glb'),
+    ]);
+  }
+
   // Only upright Kos actors opt in. Rider, portrait and player rigs have their
   // own framing and pose rules. Keep the hitbox and carried props independent.
   public async createKosNpc(

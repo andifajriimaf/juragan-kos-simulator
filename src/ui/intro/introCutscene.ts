@@ -1,195 +1,260 @@
+import type { Scene, Group, WebGLRenderer } from 'three';
 import type { BankTransaction, GameState, StarterTraitId } from '../../types.ts';
 import { sfx } from '../../audio/index.ts';
 import { renderIntroLetterModalHtml } from '../modals/introLetterModal.ts';
-import { isIntroMotivation, isStarterTrait, selectIntroStart, type IntroMotivation } from '../../story/introNarrative.ts';
+import {
+  isIntroMotivation,
+  isStarterTrait,
+  selectIntroStart,
+  type IntroMotivation,
+} from '../../story/introNarrative.ts';
 import { isReducedMotionActive } from '../settings/motionPref.ts';
+import { clamp, CUES, ease, HomecomingTimeline, type Step } from './homecoming/timeline';
+import type { HomecomingDirector } from './homecoming/director';
+import './homecoming/homecoming.css';
 
-export interface IntroCutsceneHost {
-  readonly state: GameState;
-  setPakRtIntroLocked(locked: boolean): void;
-  setControlsEnabled(enabled: boolean): void;
-  setPlayerStartTransform(x: number, y: number, z: number, yaw: number): void;
-  setPlayerZ(z: number): void;
-  setPlayerWalking(walking: boolean): void;
-  setIntroWalkActive(active: boolean): void;
-  setIntroCinState(active: boolean, elapsed?: number, doneCb?: (() => void) | null): void;
-  clampRating(delta: number, source?: 'story' | 'routine' | 'upgrade' | 'cleanliness' | 'satisfaction'): void;
+interface IntroHost {
+  state: GameState;
+  world: Scene;
+  room: Group;
+  renderer: WebGLRenderer;
+  clampRating(delta: number): void;
   logBankTx(desc: string, amount: number, category: BankTransaction['category']): void;
   save(): void;
-  openModal(title: string, html: string): void;
-  closeModal(): void;
-  toast(msg: string, kind?: 'ok' | 'warn' | 'danger'): void;
-  startPakRtIntro(onArrive: () => void): void;
-  showStoryPrologue(): void;
+  meet(): void;
 }
 
-/** Efek tirai fajar pagi saat cutscene pembuka Hari 1 mulai berjalan. */
-export function playIntroMorningFade(): void {
-  document.getElementById('intro-morning-fade')?.remove();
-  const curtain = document.createElement('div');
-  curtain.id = 'intro-morning-fade';
-  curtain.style.cssText =
-    'position:fixed;inset:0;z-index:410;pointer-events:none;' +
-    'background:radial-gradient(circle at 50% 35%,rgba(254,243,199,0.35),rgba(28,25,23,0.92));' +
-    'opacity:1;transition:opacity 0.9s ease-out;';
-  document.body.appendChild(curtain);
-  sfx.playBell();
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      curtain.style.opacity = '0';
-    });
-  });
-  window.setTimeout(() => curtain.remove(), 950);
-}
+export class Homecoming {
+  private readonly panel = document.createElement('section');
+  private readonly clock: HomecomingTimeline;
+  private readonly skip = document.createElement('button');
+  private readonly action = document.createElement('button');
+  private readonly target = document.createElement('button');
+  private readonly caption = document.createElement('div');
+  private readonly curtain = document.createElement('div');
+  private readonly objective = document.createElement('div');
+  private readonly book = document.createElement('div');
+  private director?: HomecomingDirector;
+  private pending = true;
+  private timeout = 0;
+  private disposed = false;
+  private stopScore?: () => void;
+  private renderedStep?: Step;
+  private renderedAspect = 0;
+  private line = '';
+  private trait: StarterTraitId;
+  private motivation: IntroMotivation;
 
-/**
- * Menjalankan rangkaian cutscene intro Hari 1: surat wasiat + pilih bakat awal,
- * jalan kaki masuk gerbang kos, tombol Lewati, hingga dialog prolog Pak RT.
- */
-export function runIntroCutscene(host: IntroCutsceneHost): void {
-  host.setPakRtIntroLocked(true);
-  document.body.classList.add('cutscene-locked');
-  host.setControlsEnabled(false);
-  host.setPlayerStartTransform(0.0, 0.02, 7.05, Math.PI);
-  const traitLocked = isStarterTrait(host.state.starterTrait);
-  let selectedTrait: StarterTraitId = traitLocked && host.state.starterTrait ? host.state.starterTrait : 'ramah';
-  let motivation: IntroMotivation = host.state.introNarrative?.motivation ?? 'warisan';
-  let walkStarted = false;
-
-  const beginWalk = () => {
-    if (walkStarted) return;
-    walkStarted = true;
-    document.getElementById('modal-close')?.removeEventListener('click', beginWalk);
-    sfx.playClick();
-    const applyBonus = selectIntroStart(host.state, selectedTrait, motivation);
-    if (applyBonus && selectedTrait === 'ramah') {
-      host.clampRating(0.15, 'story');
-    } else if (applyBonus && selectedTrait === 'hemat') {
-      host.state.money += 50_000;
-      host.logBankTx('Tabungan Awal (Bakat Hemat)', 50_000, 'lainnya');
-    }
-    host.save();
-    host.closeModal();
-    host.setControlsEnabled(false);
+  constructor(private readonly host: IntroHost) {
+    const { state } = host;
+    const selected = isStarterTrait(state.starterTrait);
+    this.trait = state.starterTrait ?? 'ramah';
+    this.motivation = state.introNarrative?.motivation ?? 'warisan';
     const reducedMotion = isReducedMotionActive();
-    const traitLabel =
-      selectedTrait === 'ramah'
-        ? 'Bakat Ramah (+0,15 Rating)'
-        : selectedTrait === 'cekatan'
-          ? 'Bakat Cekatan (Hemat 20% Energi)'
-          : 'Bakat Hemat (+Rp 50rb Modal)';
-    host.toast(`Hari 1 dimulai · ${traitLabel}`);
-
-    let pakRtArrived = false;
-    let cinDone = false;
-    let prologueOpened = false;
-    let fallbackTimer: number | undefined;
-    const removeSkipBtn = () => document.getElementById('btn-skip-intro-cin')?.remove();
-    const openPrologueOnce = () => {
-      if (prologueOpened) return;
-      prologueOpened = true;
-      window.clearTimeout(fallbackTimer);
-      host.setIntroCinState(false, undefined, null);
-      removeSkipBtn();
-      host.showStoryPrologue();
-    };
-
+    this.clock = new HomecomingTimeline(selected, reducedMotion);
+    this.panel.className = 'homecoming';
     if (reducedMotion) {
-      // Kurangi Animasi: tanpa tirai fajar, jalan otomatis, & sapuan kamera 3D.
-      host.setIntroWalkActive(false);
-      host.setPlayerWalking(false);
-      host.setPlayerZ(3.72);
-      cinDone = true;
-    } else {
-      playIntroMorningFade();
-      host.setPlayerWalking(true);
-      host.setIntroWalkActive(true);
-      host.setIntroCinState(true, 0, () => {
-        cinDone = true;
-        host.setIntroCinState(false, undefined, null);
-        removeSkipBtn();
-        if (pakRtArrived) openPrologueOnce();
-      });
+      this.panel.classList.add('hc-reduced');
     }
+    this.panel.setAttribute('aria-label', 'Pulang ke RT 04');
+    this.caption.className = 'hc-caption';
+    this.caption.setAttribute('aria-live', 'polite');
+    this.curtain.className = 'hc-curtain';
+    this.objective.className = 'hc-objective';
+    this.skip.id = 'btn-skip-intro-cin';
+    this.skip.textContent = 'Lewati ›';
+    this.action.id = 'hc-action';
+    this.target.id = 'hc-target';
+    this.target.textContent = '◆';
+    this.book.className = 'hc-book';
+    this.panel.append(this.caption, this.objective, this.action, this.target, this.book, this.curtain, this.skip);
+    document.body.append(this.panel);
+    document.body.classList.add('hc-active');
+    this.panel.dataset.step = 'loading';
+    this.skip.hidden = this.clock.step !== 'arrival';
+    this.skip.onclick = () => {
+      if (this.pending) {
+        this.clock.advance('arrival');
+        this.skip.hidden = true;
+        return;
+      }
+      this.advance(this.clock.step);
+    };
+    this.action.onclick = this.target.onclick = () => this.advance(this.clock.step);
+    this.book.onclick = (event) => this.choose(event);
+    this.timeout = window.setTimeout(() => this.fallback(), 9000);
+    void this.load();
+  }
 
-    removeSkipBtn();
-    const skipBtn = document.createElement('button');
-    skipBtn.id = 'btn-skip-intro-cin';
-    skipBtn.type = 'button';
-    skipBtn.textContent = 'Lewati ⏭';
-    skipBtn.style.cssText =
-      'position:fixed;right:16px;bottom:16px;z-index:430;padding:8px 14px;border-radius:999px;' +
-      'border:1px solid rgba(255,255,255,0.35);background:rgba(28,25,23,0.72);color:#fefce8;' +
-      'font-size:12.5px;font-weight:800;cursor:pointer;backdrop-filter:blur(4px);';
-    skipBtn.addEventListener(
-      'click',
-      () => {
-        sfx.playClick();
-        host.setIntroWalkActive(false);
-        host.setPlayerWalking(false);
-        host.setPlayerZ(3.72);
-        pakRtArrived = true;
-        cinDone = true;
-        openPrologueOnce();
-      },
-      { once: true }
-    );
-    document.body.appendChild(skipBtn);
-
-    // Fallback untuk asset Pak RT yang lambat/gagal, tanpa menunggu tanpa batas.
-    fallbackTimer = window.setTimeout(() => {
-      if (prologueOpened) return;
-      host.setIntroWalkActive(false);
-      host.setPlayerWalking(false);
-      host.setPlayerZ(3.72);
-      openPrologueOnce();
-    }, 12000);
-    host.startPakRtIntro(() => {
-      if (prologueOpened) return;
-      host.setIntroWalkActive(false);
-      host.setPlayerWalking(false);
-      pakRtArrived = true;
-      if (cinDone) openPrologueOnce();
-    });
-  };
-
-  const renderLetter = (keepScroll = false) => {
-    const body = document.getElementById('modal-body');
-    const scrollTop = keepScroll ? body?.scrollTop ?? 0 : 0;
-    const noteScroll = keepScroll ? body?.querySelector('.welcome-note')?.scrollTop ?? 0 : 0;
-    const choicesScroll = keepScroll ? body?.querySelector('.welcome-choices')?.scrollTop ?? 0 : 0;
-    host.openModal(
-      'Surat dari Ayah dan Ibu',
-      renderIntroLetterModalHtml(host.state.player.name, selectedTrait, motivation, traitLocked)
-    );
-    document.querySelectorAll<HTMLButtonElement>('#intro-trait-list .intro-trait-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const picked = btn.dataset.trait;
-        if (traitLocked || !isStarterTrait(picked) || picked === selectedTrait) return;
-        sfx.playClick();
-        selectedTrait = picked;
-        renderLetter(true);
-      });
-    });
-    document.querySelectorAll<HTMLButtonElement>('.intro-motivation-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const picked = btn.dataset.motivation;
-        if (!isIntroMotivation(picked) || picked === motivation) return;
-        sfx.playClick();
-        motivation = picked;
-        renderLetter(true);
-      });
-    });
-    document.getElementById('btn-start-intro-walk')?.addEventListener('click', beginWalk, { once: true });
-    if (body && keepScroll) {
-      body.scrollTop = scrollTop;
-      const note = body.querySelector('.welcome-note');
-      const choices = body.querySelector('.welcome-choices');
-      if (note) note.scrollTop = noteScroll;
-      if (choices) choices.scrollTop = choicesScroll;
+  private async load() {
+    const female = this.host.state.player.gender === 'female' || !!this.host.state.player.useIbuKosModel;
+    try {
+      const { loadCast, HomecomingDirector } = await import('./homecoming/director');
+      if (!this.pending || this.disposed) return;
+      const cast = await loadCast(female);
+      if (!this.pending || this.disposed) return;
+      this.director = new HomecomingDirector(this.host.world, this.host.room, female, cast);
+      window.clearTimeout(this.timeout);
+      this.pending = false;
+    } catch (error) {
+      this.fallback(error);
     }
-  };
+  }
 
-  renderLetter();
-  document.getElementById('modal-close')?.addEventListener('click', beginWalk, { once: true });
+  private fallback(error?: unknown) {
+    if (this.disposed) return;
+    console.warn('Kepulangan memakai mode ringan', error ?? 'waktu muat habis');
+    window.clearTimeout(this.timeout);
+    this.pending = false;
+    this.director?.dispose();
+    this.director = undefined;
+    this.panel.classList.add('hc-simple');
+    if (this.clock.step === 'arrival') this.advance('arrival');
+    this.renderedStep = undefined;
+  }
+
+  private choose(event: MouseEvent) {
+    const button = event.target instanceof Element ? event.target.closest('button') : null;
+    if (!button) return;
+    if (button.id === 'hc-keep') {
+      this.advance('letter');
+      return;
+    }
+    if (this.clock.step !== 'choices') return;
+    const { trait, motivation } = button.dataset;
+    if (isStarterTrait(trait)) this.trait = trait;
+    else if (isIntroMotivation(motivation)) this.motivation = motivation;
+    else if (button.id === 'btn-start-intro-walk') {
+      const { state } = this.host;
+      if (selectIntroStart(state, this.trait, this.motivation)) {
+        if (this.trait === 'ramah') this.host.clampRating(0.15);
+        if (this.trait === 'hemat') {
+          state.money += 50_000;
+          this.host.logBankTx('Tabungan Awal (Bakat Hemat)', 50_000, 'lainnya');
+        }
+      }
+      this.advance('choices');
+      this.host.save();
+      return;
+    } else return;
+    for (const item of button.parentElement!.querySelectorAll('button'))
+      item.setAttribute('aria-pressed', String(item === button));
+    sfx.playClick();
+  }
+
+  private advance(step: Step) {
+    if (this.disposed || (this.renderedStep !== step && !this.pending && step !== 'arrival')) return;
+    this.clock.advance(step);
+    sfx.playClick();
+  }
+
+  private showStep(step: Step) {
+    this.panel.dataset.step = step;
+    this.renderedStep = step;
+    if (step !== 'arrival') {
+      this.stopScore?.();
+      this.stopScore = undefined;
+    }
+    const desk = step === 'desk',
+      door = step === 'door',
+      quest = desk || door;
+    this.skip.hidden = step !== 'arrival' && step !== 'approach' && step !== 'departure';
+    this.target.hidden = this.action.hidden = this.objective.hidden = !quest;
+    if (quest) {
+      this.objective.textContent = desk ? 'Baca surat di meja' : 'Keluar dari kamar';
+      this.action.textContent = desk ? 'Baca surat' : 'Keluar';
+      this.target.setAttribute('aria-label', this.objective.textContent);
+    }
+    if (step === 'letter')
+      this.book.innerHTML = renderIntroLetterModalHtml(this.host.state.player.name, this.trait, this.motivation);
+    if (step === 'greeting') this.host.meet();
+  }
+
+  private captions(t: number) {
+    let title = '',
+      line = '',
+      opacity = 1;
+    if (t < 1.84) {
+      title = 'RT 04   •   21.30 WIB';
+      line = 'Pulang';
+      opacity = ease(t / 0.47) * ease((1.84 - t) / 0.28);
+    } else if (t > 3.8 && t < 5.86) {
+      title = 'Pengemudi ojol';
+      line = 'Sudah sampai, Kak.';
+    } else if (t >= 5.92 && t < 7.6) {
+      title = 'Juragan';
+      line = 'Terima kasih, Pak.';
+    } else if (t >= 8.16 && t < 10.68) {
+      title = 'Juragan';
+      line = 'Akhirnya… aku pulang.';
+    } else if (t >= 15.36 && t < 18) {
+      title = 'Hari 1   •   07.30 WIB';
+      line = 'Keesokan pagi';
+      opacity = ease((t - 15.36) / 0.6) * ease((18 - t) / 0.4);
+    } else if (t >= 37.08 && t < CUES.greeting) {
+      title = 'Pak RT Hendra';
+      line = 'Lho, sudah pulang, Nak?';
+    }
+    if (this.line !== line) {
+      this.line = line;
+      this.caption.classList.toggle('hc-title', t < 1.84 || (t >= 15 && t < 18));
+      this.caption.innerHTML = line ? `<small>${title}</small>${line}` : '';
+    }
+    this.caption.style.opacity = String(opacity);
+    this.curtain.style.opacity = String(
+      clamp(
+        Math.max(
+          1 - t / 0.53,
+          1 - Math.abs(t - 11) / 0.37,
+          1 - Math.abs(t - 15) / 0.59,
+          1 - Math.abs(t - 18) / 0.29,
+          1 - Math.abs(t - 35) / 0.35,
+        ),
+      ),
+    );
+  }
+
+  update(seconds: number, aspect: number) {
+    if (this.disposed || this.pending) return;
+    const clock = this.clock;
+    if (!this.director && (clock.step === 'departure' || clock.step === 'approach')) clock.advance(clock.step);
+    clock.tick(seconds);
+    const { step, time } = clock;
+    // No GPU work while waiting for a tap or reading the book.
+    if (
+      this.renderedStep === step &&
+      aspect === this.renderedAspect &&
+      step !== 'arrival' &&
+      step !== 'departure' &&
+      step !== 'approach'
+    )
+      return;
+    this.renderedAspect = aspect;
+    try {
+      this.director?.draw(this.host.renderer, aspect, time, this.target);
+    } catch (error) {
+      this.fallback(error);
+      return;
+    }
+    this.captions(time);
+    if (this.renderedStep !== step) {
+      this.showStep(step);
+      if (step === 'arrival') {
+        try {
+          this.stopScore = sfx.playHomecoming(() => this.clock.time);
+        } catch {
+          /* Audio is optional. */
+        }
+      }
+    }
+  }
+
+  dispose() {
+    this.disposed = true;
+    window.clearTimeout(this.timeout);
+    this.stopScore?.();
+    this.director?.dispose();
+    this.panel.remove();
+    document.body.classList.remove('hc-active');
+  }
 }

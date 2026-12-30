@@ -219,6 +219,40 @@ class SoundEngine {
     this.bgm.setLoadingKos(active);
   }
 
+  /** Short in-engine score. The game AudioContext handles mute and native backgrounding. */
+  public playHomecoming(getOffset: () => number): () => void {
+    const { master, bgm, muted } = this.settings;
+    if (muted || !master || !bgm) return () => {};
+    const ctx = this.core.ensure();
+    const dest = this.core.getDestNode('bgm');
+    if (!ctx || !dest) return () => {};
+    const abort = new AbortController();
+    const gain = ctx.createGain();
+    gain.gain.value = master * bgm;
+    const source = ctx.createBufferSource();
+    const stop = () => {
+      if (abort.signal.aborted) return;
+      abort.abort();
+      source.onended = null;
+      if (source.buffer) source.stop();
+      source.disconnect();
+      gain.disconnect();
+      this.bgm.setCinematic(false);
+    };
+    void fetch('./intro/pulang-v2.mp3', {signal: abort.signal})
+      .then(res => res.arrayBuffer()).then(data => ctx.decodeAudioData(data)).then(buffer => {
+        if (abort.signal.aborted) return;
+        const offset = getOffset();
+        if (offset >= buffer.duration) return;
+        source.buffer = buffer;
+        source.connect(gain).connect(dest);
+        source.onended = stop;
+        this.bgm.setCinematic(true);
+        source.start(0, offset);
+      }).catch(stop);
+    return stop;
+  }
+
   public startBgm() {
     this.bgm.start();
   }

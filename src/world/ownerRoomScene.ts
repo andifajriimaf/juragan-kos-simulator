@@ -314,6 +314,7 @@ export class OwnerRoomScene {
       kind: 'owner_room_exit',
       label: 'Keluar Rumah Juragan',
     });
+    doorGroup.name = 'ownerRoomExit';
     g.add(doorGroup);
     this.interactables.push(doorGroup);
 

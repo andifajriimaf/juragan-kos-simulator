@@ -43,7 +43,6 @@ export interface PlayerAudioEnergyHost {
   readonly overrideColliders?: AABB[] | null;
   readonly activeZone?: AmbienceZone;
   readonly forceMovementLocked?: boolean;
-  readonly introWalkActive: boolean;
   readonly isStarted: boolean;
   readonly isModalOpen: boolean;
   readonly isDialogueVisible: boolean;
@@ -80,17 +79,6 @@ export function updatePlayerAudioAndEnergyState(
     host.checkRoadCrossing,
     host.handleRoadCrossingHonk
   );
-  if (host.introWalkActive) {
-    // Auto-walk Juragan smoothly from the outside sidewalk through the gate into the yard!
-    const targetZ = 3.72;
-    if (host.controls.playerPos.z > targetZ) {
-      host.controls.playerPos.z = Math.max(targetZ, host.controls.playerPos.z - dt * 1.95);
-      host.controls.charFacingYaw = Math.PI;
-      host.world.setPlayerWalking(true);
-    } else {
-      host.world.setPlayerWalking(false);
-    }
-  }
   const moveStep = Math.hypot(host.controls.playerPos.x - prevPx, host.controls.playerPos.z - prevPz);
   const isWalkingNow = host.isStarted && !host.controls.isSitting && moveStep > 0.004;
   const pzNow = host.controls.playerPos.z;

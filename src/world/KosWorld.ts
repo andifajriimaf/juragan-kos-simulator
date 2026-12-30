@@ -1573,8 +1573,8 @@ export class KosWorld {
   }
 
   /** Mulai cutscene Pak RT (muat rig & jalan mendekat) — isinya di `./pakRtIntroSystem.ts`. */
-  public startPakRtIntro(onArrived: () => void) {
-    startPakRtIntroState(this.getPakRtIntroHost(), onArrived);
+  public startPakRtIntro(onArrived: () => void, atGate = false) {
+    startPakRtIntroState(this.getPakRtIntroHost(), onArrived, atGate);
   }
 
   public playPakRtGesture(gesture: CharacterGesture, duration = 1.1) {

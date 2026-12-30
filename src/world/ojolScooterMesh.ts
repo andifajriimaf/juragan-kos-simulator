@@ -271,7 +271,7 @@ function buildScooterWheel(
  * Realistic Indonesian green-black matic Ojol scooter (Honda Beat / Vario proportions) facing +Z.
  * Keeps exact wheel pivots (`wheels`) and hinged thermal delivery box lid (`bagLid`) for `ojolSystem.ts`.
  */
-export function buildOjolScooterMesh(mat: MatFactory): OjolScooterVisual {
+export function buildOjolScooterMesh(mat: MatFactory, passenger = false): OjolScooterVisual {
   const g = new THREE.Group();
   const detail = new PropLod(8);
   attachContactShadow(g, 0.56, 1.0, 0.02);
@@ -609,12 +609,20 @@ export function buildOjolScooterMesh(mat: MatFactory): OjolScooterVisual {
   const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.30, 8), matteBlackMat);
   stand.position.set(-0.21, 0.15, -0.06);
   stand.rotation.z = 0.34;
-  g.add(stand);
+  if (!passenger) g.add(stand);
 
   // 10. Tubular Rear Rack + Woven Tarpaulin Insulated Ojol Delivery Bag + Hinged Lid
   const rack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.026, 0.40), matteBlackMat);
   rack.position.set(0, 0.74, -0.66);
   g.add(rack);
+
+  if (passenger) {
+    // Extra passenger seat instead of the courier's cargo box.
+    seatRear.scale.y = 1.44;
+    seatRear.position.z = -0.44;
+    detail.batch(g);
+    return { group: g, wheels, bagLid: new THREE.Group() };
+  }
 
   const bagTexMat = new THREE.MeshStandardMaterial({ map: getOjolThermalBagTexture(), roughness: 0.62 });
   // The four printed faces share a draw. Keep the lid and bottom colours intact.

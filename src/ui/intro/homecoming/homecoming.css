@@ -1,0 +1,261 @@
+body.hc-active
+  :is(
+    #hud-topbar,
+    #hud-left-stack,
+    #hud-right-stack,
+    #hud-dock,
+    #hud-obj-arrow,
+    #hud-autosave-dot,
+    #camera-panel,
+    #btn-phone,
+    #btn-hud-show,
+    #touch-controls,
+    #interact-prompt,
+    #toast-container
+  ) {
+  display: none !important;
+}
+.homecoming {
+  position: fixed;
+  inset: 0;
+  z-index: 410;
+  isolation: isolate;
+  color: #fff6e1;
+  background: radial-gradient(ellipse farthest-corner at center, transparent 40%, #08112752);
+  font:
+    700 clamp(13px, 1.9vw, 19px)/1.3 system-ui,
+    sans-serif;
+  user-select: none;
+  touch-action: manipulation;
+  container-type: size;
+}
+.homecoming [hidden],
+.homecoming[data-step='greeting'] {
+  display: none !important;
+}
+.homecoming:is([data-step='arrival'], [data-step='departure']) {
+  box-shadow:
+    inset 0 5vh #080b12,
+    inset 0 -5vh #080b12;
+}
+.homecoming.hc-simple {
+  background: linear-gradient(155deg, #243c45, #865b39);
+}
+.homecoming.hc-simple #hc-target {
+  display: none;
+}
+.homecoming button {
+  font: inherit;
+  min-height: 42px;
+  color: #342419;
+  background: #ffdfa1;
+  padding: 7px 18px;
+  border-radius: 32px;
+  border: 1px solid #fff3;
+  box-shadow: 0 3px 8px #2517092b;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.homecoming button:active {
+  filter: brightness(0.9);
+}
+.homecoming :is(#btn-skip-intro-cin, #hc-action, .hc-objective) {
+  position: absolute;
+  right: max(4%, env(safe-area-inset-right));
+  top: 8%;
+}
+.homecoming #btn-skip-intro-cin {
+  background: #13202cc7;
+  color: #fff6e1;
+  font-size: 0.87em;
+}
+.homecoming #hc-action {
+  top: auto;
+  bottom: max(8%, env(safe-area-inset-bottom));
+}
+.homecoming .hc-objective {
+  width: fit-content;
+  right: auto;
+  left: max(4%, env(safe-area-inset-left));
+  background: #173c34ed;
+  padding: 11px 20px;
+  border-radius: 26px;
+}
+.hc-objective:before {
+  content: '◆';
+  margin-right: 10px;
+  color: #ffce77;
+}
+.homecoming #hc-target {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  width: 52px;
+  height: 52px;
+  background: transparent;
+  color: #ffca50;
+  font-size: 30px;
+  -webkit-text-stroke: 1px #ffefc7;
+  filter: drop-shadow(0 3px 3px #501e00);
+  border: 0;
+  box-shadow: none;
+}
+.hc-curtain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: #0c0e20;
+}
+.homecoming[data-step='loading'] .hc-curtain:after {
+  content: 'Pulang ke RT 04…';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #ffdfa1;
+}
+.homecoming[data-step='loading'] :is(#hc-target, #hc-action, .hc-objective) {
+  display: none;
+}
+.hc-caption {
+  position: absolute;
+  inset: auto 0 5% 0;
+  text-align: center;
+  text-shadow: 0 2px 4px #000;
+  font-size: 1.45em;
+  padding: 6% 0 3%;
+  background: linear-gradient(transparent, #0a1120bf);
+}
+.hc-caption:empty {
+  display: none;
+}
+.hc-caption small {
+  display: block;
+  color: #ffdfa0;
+  font: 700 clamp(11px, 1.65vw, 16px)/1.5 system-ui;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.hc-title {
+  inset: 12% auto auto max(6%, env(safe-area-inset-left));
+  padding: 0;
+  font:
+    italic clamp(30px, 5.5vw, 64px)/1.18 Georgia,
+    serif;
+  text-align: left;
+  background: none;
+}
+.hc-book {
+  display: none;
+  position: absolute;
+  inset: 0;
+  background: #130d09a6;
+  perspective: 1100px;
+  place-items: center;
+  box-sizing: border-box;
+  padding: 3cqh 5cqw;
+}
+.homecoming:is([data-step='letter'], [data-step='choices']) .hc-book {
+  display: grid;
+}
+.hc-book section {
+  display: none;
+  box-sizing: border-box;
+  border: 5px solid #265548;
+  box-shadow: 0 10px 38px #11090299;
+  max-height: 93cqh;
+  width: min(90cqw, 860px);
+  background: #fff1cd;
+  color: #413020;
+  border-radius: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.homecoming[data-step='letter'] .hc-letter {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  font:
+    500 clamp(14px, 4.3cqh, 21px)/1.36 Georgia,
+    serif;
+}
+.hc-page {
+  padding: 4cqh 3cqw;
+  background: repeating-linear-gradient(transparent 0 calc(1.36em - 1px), #92724019 calc(1.36em - 1px) 1.36em);
+  overflow-wrap: anywhere;
+}
+.hc-page + .hc-page {
+  box-shadow: inset 14px 0 22px -12px #4b2a044d;
+  display: flex;
+  flex-direction: column;
+}
+.hc-page p {
+  margin: 0.5em 0;
+}
+.hc-page .hc-sign {
+  text-align: right;
+  color: #7a3619;
+  font-style: italic;
+}
+.hc-book h2 {
+  color: #77361a;
+  font:
+    italic bold 1.3em/1.2 Georgia,
+    serif;
+  margin: 0 0 2cqh;
+  text-align: center;
+}
+.hc-book #hc-keep,
+.hc-book #btn-start-intro-walk {
+  align-self: center;
+  font: bold clamp(13px, 4cqh, 17px)/1.2 system-ui;
+  background: #235846;
+  color: white;
+  margin-top: auto;
+}
+.homecoming[data-step='choices'] .hc-choices {
+  display: flex;
+  flex-direction: column;
+  padding: 3cqh 3cqw;
+  font-size: clamp(13px, 3.8cqh, 18px);
+}
+.hc-choices fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0 0 3cqh;
+  min-width: 0;
+}
+.hc-choices legend {
+  margin-bottom: 1.3cqh;
+}
+.hc-choices fieldset div {
+  display: flex;
+  gap: 1cqw;
+}
+.hc-choices fieldset button {
+  flex: 1;
+  min-width: 0;
+  background: #fffaf0;
+  border: 2px solid #d6c6a4;
+  border-radius: 10px;
+  padding: 6px 3px;
+}
+.hc-choices button[aria-pressed='true'] {
+  background: #ffe6a6;
+  border-color: #a85117;
+}
+.hc-choices small {
+  display: block;
+  color: #684628;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .homecoming:not(.hc-reduced) .hc-letter {
+    animation: hc-open 0.56s ease-out both;
+  }
+  @keyframes hc-open {
+    from {
+      opacity: 0;
+      transform: rotateX(24deg) scale(0.65) translateY(16%);
+    }
+  }
+}
