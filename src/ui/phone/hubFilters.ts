@@ -5,6 +5,11 @@ export function filterPhoneRows(root: HTMLElement, st: GameState) {
   const value = (key: string) => root.querySelector<HTMLInputElement | HTMLSelectElement>(
     '[data-hp-filter="' + key + '"]'
   )?.value.trim().toLowerCase() ?? '';
+  const roomTools = root.querySelector('.rooms-header + .slim-tools');
+  if (roomTools) {
+    const filtered = Boolean(value('status')) || !!roomTools.querySelector('.room-filter-chip.active:not([data-room-filter="all"])');
+    roomTools.classList.toggle('filtered', filtered);
+  }
   const flow = value('flow'), cat = value('cat'), days = Number(value('age'));
   const query = value('room'), status = value('status');
   const txQuery = value('txquery'), txSort = value('txsort'), waQuery = value('waquery');

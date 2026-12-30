@@ -1,3 +1,4 @@
+import { checkSlimApp } from './phone-slim-checks.mjs';
 import { PHONE_THEME_KEY } from '../src/ui/phone/themeTab.ts';
 import { checkPhase8bPhone } from './phase8b-phone-checks.mjs';
 import '../src/ui/phone/hub.css';
@@ -78,6 +79,7 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
       check(phone.activeTab === id && !body.querySelector('.phone-app-grid') &&
         body.innerText.trim().length >= 10, 'Layar gagal dibuka: ' + id);
       check(body.scrollWidth <= body.clientWidth + 1, 'Isi melebar keluar layar: ' + id);
+      checkSlimApp(id, device, body, check);
       const tip = body.querySelector('.phone-ctx-tip');
       if (tip) {
         const scroll = tip.closest('.phone-scroll-body, .wa-list, .wa-thread');
@@ -193,7 +195,15 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
     phone.open(st, 'home');
     body.querySelector('.phone-app-icon[data-app="wa"]').click();
     body.querySelector('[data-mid]').click();
-    check(body.querySelector('#wa-thread-scroll'), 'Percakapan WA tidak terbuka');
+    const thread = body.querySelector('#wa-thread-scroll');
+    check(thread && thread.clientHeight >= body.clientHeight / 2, 'Ruang percakapan WA terlalu sempit');
+    check(!device.classList.contains('phone-landscape') && !thread.querySelector('.phone-ctx-tip'),
+      'Chat melebar atau tertutup tips');
+    const more = body.querySelector('.slim-replies summary');
+    more.click();
+    check(body.querySelector('.slim-panel [data-wa-reply]').offsetHeight >= 44, 'Pilihan balasan tidak terlihat');
+    back();
+    check(!more.closest('details').open && phone.activeWaMsgId, 'Back harus menutup pilihan dahulu');
     back();
     check(body.querySelector('[data-mid]') && !phone.activeWaMsgId, 'Back WA gagal');
     back();

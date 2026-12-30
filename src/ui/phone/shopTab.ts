@@ -1,3 +1,4 @@
+import { phoneIcon, slimMenu } from './slimControls.ts';
 import { evaluateRentVsOperationalCosts } from '../../game/economy/economyBalanceAudit.ts';
 // Layar Toko Online di HP Juragan (tab "shop"): furnitur, kamar mandi, dekor & cat,
 // renovasi (fasad/taman, ekspansi, fasilitas), peliharaan, dan staf (gaji + moral).
@@ -227,6 +228,13 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
     poster: '🖼️',
   };
 
+  const shortName: Record<FurnitureType, string> = {
+    kasur: 'Kasur Busa', kasur_mewah: 'Springbed', kipas: 'Kipas Berdiri',
+    meja: 'Meja Belajar', meja_bagus: 'Meja Estetik', lemari: 'Lemari Kayu',
+    ac: 'AC ½ PK', kloset: 'Kloset Duduk', shower: 'Shower', wastafel: 'Wastafel',
+    karpet: 'Karpet Bulu', tanaman: 'Monstera', poster: 'Lukisan',
+  };
+
   const upgradeHint = (id: FurnitureType): string | null => {
     if (id === 'kasur_mewah' && activeRoom.furniture.kasur) return 'UPGRADE KASUR';
     if (id === 'meja_bagus' && activeRoom.furniture.meja) return 'UPGRADE MEJA';
@@ -254,14 +262,6 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
     const buyableHtml =
       buyable.length > 0
         ? `
-          ${shippingBannerHtml}
-          <div class="shop-payback-note" style="font-size:10px;line-height:1.35;padding:5px 8px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;color:#475569;margin-bottom:8px;">
-            ↩ Estimasi balik modal dari kenaikan sewa aktual — ${FULL_OCCUPANCY_NOTE}
-          </div>
-          <div class="shop-sec-head">
-            <span>Bisa Dipesan / Pasang Stok</span>
-            <span class="shop-sec-badge">${buyable.length} item</span>
-          </div>
           <div class="shop-grid-2">
             ${buyable
               .map((item) => {
@@ -307,10 +307,11 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
                   estimateFurniturePayback(st, activeRoom, item.id, onlineQuote.totalPrice)
                 );
                 const compareLine = compareFurnitureUpgrade(st, activeRoom, item.id).line;
+                const pending = hasPendingOnlineOrder(st, 'furniture', item.id, shopRoomIdx);
                 let btnHtml = '';
                 if (stock > 0) {
                   btnHtml = `<button type="button" class="phone-shop-btn stock shop-grid-cta" data-shop-stock="${item.id}">Pasang (${stock})</button>`;
-                } else if (hasPendingOnlineOrder(st, 'furniture', item.id, shopRoomIdx)) {
+                } else if (pending) {
                   btnHtml = `<button type="button" class="phone-shop-btn locked shop-grid-cta" disabled>📦 Dipesan (Besok)</button>`;
                 } else if (needsWaRequest) {
                   btnHtml = `<button type="button" class="phone-shop-btn locked shop-grid-cta" disabled>Tunggu Request WA</button>`;
@@ -318,15 +319,21 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
                   btnHtml = `<button type="button" class="phone-shop-btn ${canBuy ? 'buy' : 'locked'} shop-grid-cta${upgTag ? ' is-upg' : ''}" data-shop-buy="${item.id}" ${canBuy ? '' : 'disabled'}>${canBuy ? `Pesan ${formatRp(onlineQuote.totalPrice)}` : `Saldo kurang · ${formatRp(onlineQuote.totalPrice)}`}</button>`;
                 }
                 return `
-                  <div class="shop-grid-card${upgTag ? ' is-upgrade' : ''}${isReqItem ? ' shop-requested' : ''}">
-                    ${isReqItem ? `<span class="shop-grid-tag req">${reqTagText}</span>` : needsWaRequest ? `<span class="shop-grid-tag upg">Khusus Request WA</span>` : upgTag ? `<span class="shop-grid-tag upg">${upgTag}</span>` : ''}
-                    <span class="shop-grid-ico" aria-hidden="true">${furnIcons[item.id] || '📦'}</span>
-                    <div class="shop-grid-name">${item.name}</div>
-                    <span class="shop-grid-rent">+${formatRp(item.rentBonus * 4)}/10 hr</span>
-                    <span class="shop-grid-payback" style="font-size:9.5px;line-height:1.25;color:#0f766e;text-align:center;">${payback}</span>
-                    ${compareLine ? `<span class="shop-grid-compare" style="font-size:9.5px;line-height:1.25;color:#1d4ed8;text-align:center;">${escapeHtml(compareLine)}</span>` : ''}
-                    ${btnHtml}
-                  </div>
+                  <details data-phone-section="product-${item.id}" class="shop-grid-card${upgTag ? ' is-upgrade' : ''}${isReqItem ? ' shop-requested' : ''}">
+                    <summary>
+                      <span class="slim-art art-${item.id}" aria-hidden="true"><span>${furnIcons[item.id]}</span></span>
+                      <b>${shortName[item.id]}</b>
+                      <span class="slim-price">${stock > 0 ? `Pasang (${stock})` : pending ? 'Dipesan' : formatRp(onlineQuote.totalPrice)}</span>
+                    </summary>
+                    <div class="slim-product">
+                      ${isReqItem ? `<span class="shop-grid-tag req">${reqTagText}</span>` : needsWaRequest ? `<span class="shop-grid-tag upg">Khusus Request WA</span>` : upgTag ? `<span class="shop-grid-tag upg">${upgTag}</span>` : ''}
+                      <div class="shop-grid-name">${item.name}</div>
+                      <span class="shop-grid-rent">+${formatRp(item.rentBonus * 4)}/10 hr</span>
+                      <span class="shop-grid-payback" style="font-size:9.5px;line-height:1.25;color:#0f766e;text-align:center;">${payback}</span>
+                      ${compareLine ? `<span class="shop-grid-compare" style="font-size:9.5px;line-height:1.25;color:#1d4ed8;text-align:center;">${escapeHtml(compareLine)}</span>` : ''}
+                      ${btnHtml}
+                    </div>
+                  </details>
                 `;
               })
               .join('')}
@@ -353,7 +360,8 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
         `
         : '';
 
-    return `${buyableHtml}${installedHtml}`;
+    return `${buyableHtml}${installedHtml}${shippingBannerHtml}
+      <div class="shop-payback-note">Estimasi balik modal dari kenaikan sewa aktual — ${FULL_OCCUPANCY_NOTE}</div>`;
   };
 
   const renderFleaMarketSection = (): string => {
@@ -397,11 +405,11 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
   const ctx: ShopSectionCtx = { st, view, activeRoom, requestedPaint, requestedAc, requestedWifiRoom, renderCatalogCards, decorIds };
   let bodyHtml = '';
   if (activeShopCat === 'furnitur') {
-    bodyHtml = `${renderFleaMarketSection()}${renderCatalogCards(furnIds)}`;
+    bodyHtml = `${renderCatalogCards(furnIds)}${renderFleaMarketSection()}`;
   } else if (activeShopCat === 'kamar_mandi') {
     bodyHtml = renderCatalogCards(bathIds);
   } else if (activeShopCat === 'dekor_cat') {
-    bodyHtml = `${renderFleaMarketSection()}${renderShopDecorCatSection(ctx)}`;
+    bodyHtml = `${renderShopDecorCatSection(ctx)}${renderFleaMarketSection()}`;
   } else if (activeShopCat === 'peliharaan') {
     bodyHtml = renderShopPetSection(ctx);
   }
@@ -423,27 +431,24 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
 
   return `
       <div class="phone-app-header shop-header">
-        <div class="phone-header-copy phone-header-summary">
+        ${phoneIcon('shop')}
+        <div class="phone-header-copy">
           <div class="wa-chat-name">Toko Online</div>
-          <div class="shop-bal-pill">${formatRp(st.money)}</div>
+          <div class="wa-chat-sub">${formatRp(st.money)}</div>
         </div>
-        <button id="btn-toggle-shop-guide" class="phone-back-btn shop-help-btn" title="Panduan Toko">?</button>
+        <button id="btn-toggle-shop-guide" type="button" aria-label="Panduan Toko">${phoneIcon('info')}</button>
       </div>
-      <div class="phone-shop-tabs">${tabsHtml}</div>
-      ${
-        activeShopCat !== 'peliharaan'
-          ? `
-            <div class="phone-room-bar">
-              <label class="phone-room-bar-lbl" for="phone-shop-room-select">Kamar:</label>
-              <select id="phone-shop-room-select" class="phone-room-select" aria-label="Pilih Kamar Tujuan">${roomOptions}</select>
-            </div>
-          `
-          : ''
-      }
+      <div class="slim-tools">
+        ${slimMenu('Kategori', (tabs.find(t => t.id === activeShopCat)?.label ?? 'Kategori') + phoneIcon('down'), tabsHtml)}
+        ${activeShopCat !== 'peliharaan' ? `
+          <label class="slim-target">K. ${activeRoom.id} ${phoneIcon('down')}
+            <select id="phone-shop-room-select" aria-label="Pilih Kamar Tujuan">${roomOptions}</select>
+          </label>` : ''}
+      </div>
       <div class="phone-scroll-body phone-shop-body">
-        ${renderShoppingBudget(st)}
         ${shopGuideHtml}
         ${bodyHtml}
+        ${renderShoppingBudget(st)}
       </div>
     `;
 }

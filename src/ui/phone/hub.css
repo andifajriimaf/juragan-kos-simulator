@@ -1,4 +1,5 @@
 @import './daylight.css';
+@import './slim.css';
 
 .phone-home .phone-app-section .phone-app-grid.hp-four {
   display: grid;
