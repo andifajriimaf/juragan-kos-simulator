@@ -31,8 +31,6 @@ export interface AdvanceDayHost {
   despawnNightGuestImmediate(): void;
   /** Reset daftar warga trotoar yang sudah disapa hari ini. */
   clearGreetedStreetNpcs(): void;
-  /** Jeda spawn pelanggan Laundry berikutnya, dalam detik. */
-  setLaundrySpawnTimer(seconds: number): void;
   getAvailableRoomRents(): number[];
   getExistingTenantNames(): string[];
   openBankruptcyModal(reasonTitle: string): void;

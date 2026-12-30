@@ -1,4 +1,5 @@
 import { normalizeWeather } from '../core/seasons.ts';
+import { closeLaundryShop } from '../core/laundryShop.ts';
 import type { GameState, GlobalUpgradeType, LaundryState, PlayerAppearance, RoomState, TrashSpotState } from '../../types.ts';
 import { computeRoomRent, WALL_PAINT_CATALOG } from '../../data/data.ts';
 import { createEmptyFurniture, createEmptyInventory, migrateFurniture, normalizeFurniturePos } from '../core/furniture.ts';
@@ -92,6 +93,8 @@ export function createRoom(
 
 export function createDefaultLaundryState(): LaundryState {
   return {
+    acceptingOrders: false,
+    nextArrivalSeconds: 0,
     customers: [],
     machines: [
       { status: 'idle', customerId: null, customerName: '', clothesCount: 0, progress: 0 },
@@ -377,6 +380,10 @@ export function migrateSave(raw: string): GameState | null {
     if (!parsed.laundry || !Array.isArray(parsed.laundry.machines) || parsed.laundry.machines.length < 3) {
       parsed.laundry = createDefaultLaundryState();
     }
+    // Save sebelum ada papan manual tidak membawa antrean otomatis.
+    if (!Array.isArray(parsed.laundry.customers)) parsed.laundry.customers = [];
+    if (parsed.laundry.acceptingOrders !== true) closeLaundryShop(parsed.laundry);
+    else if (!Number.isFinite(parsed.laundry.nextArrivalSeconds)) parsed.laundry.nextArrivalSeconds = 5;
     parsed.ojolOrder = parsed.ojolOrder ?? {
       active: false,
       roomIndex: 0,

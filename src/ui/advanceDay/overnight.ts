@@ -1,3 +1,4 @@
+import { closeLaundryShop } from '../../game/core/laundryShop.ts';
 import { recordMonthlyCareDay } from '../../game/core/monthlyGoals.ts';
 import { formatRp as formatRupiah } from '../../data/data.ts';
 import { ECONOMY_CONFIG, getRatingTierInfo } from '../../data/economyConfig.ts';
@@ -29,14 +30,8 @@ export function settleSideBusinessAndOvernight(ctx: AdvanceDayCtx): void {
     l.todayCustomersServed = 0;
     l.todayClothesWashed = 0;
     l.todayRevenue = 0;
-    l.customers = [];
-    l.held = null;
+    closeLaundryShop(l);
     l.machines.forEach((m, mIdx) => {
-      m.status = 'idle';
-      m.customerId = null;
-      m.customerName = '';
-      m.clothesCount = 0;
-      m.progress = 0;
       // Laundry machine condition degrades faster
       const curCond = m.condition ?? 100;
       m.condition = Math.max(0, +(curCond - ECONOMY_CONFIG.maintenance.laundryMachineDailyWear).toFixed(1));
@@ -44,7 +39,6 @@ export function settleSideBusinessAndOvernight(ctx: AdvanceDayCtx): void {
         events.push(`Mesin Cuci #${mIdx + 1} kondisinya ${Math.round(m.condition)}% (perlu servis!).`);
       }
     });
-    host.setLaundrySpawnTimer(2.0);
   }
 
   // Light daily operational cost (only non-testMode)

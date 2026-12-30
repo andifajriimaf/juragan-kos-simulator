@@ -97,7 +97,8 @@ export function renderBusiness(st: GameState) {
   const open = st.sideBusiness === 'laundry';
   const laundry = open ? `
     <div class="hub-hero"><small>Laba bersih hari ini</small><strong>${formatRp(profit.netProfit)}</strong>
-      Laundry · ${st.laundry?.customers.length ?? 0}/${queueCap} pelanggan</div>
+      Laundry · ${st.laundry?.customers.length ?? 0}/${queueCap} pelanggan<br>
+      <small>${st.laundry?.acceptingOrders ? 'BUKA' : 'TUTUP'} · Ketuk papan di samping pintu untuk ${st.laundry?.acceptingOrders ? 'tutup' : 'buka'}.</small></div>
     <div class="supply-card">
       <b>Deterjen untuk ${stock} pakaian</b>${stock < 8 ? '<small>Stok menipis</small>' : ''}
       <button id="phone-buy-supplies">Beli stok +${ECONOMY_CONFIG.sideBusiness.laundrySupplyPackUnits} · ${formatRp(cost)}</button>

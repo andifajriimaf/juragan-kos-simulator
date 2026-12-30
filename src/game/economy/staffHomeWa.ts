@@ -22,7 +22,7 @@ function crossedHour(prevHour: number, curHour: number, hour: number): boolean {
 
 /**
  * Daftar pesan WA "staf pulang" saat jam berganti:
- * - Mbak Rini (staf Laundry) pulang jam 18.00, sama dengan jam tutup Laundry.
+ * - Mbak Rini (staf Laundry) pulang jam 18.00.
  * - Kang Ujang (penjaga kos) pulang jam 23.00 setelah selesai jaga gerbang.
  */
 export function staffGoingHomeWaMessages(state: GameState, prevHour: number, curHour: number): StaffHomeWaMessage[] {
@@ -36,7 +36,7 @@ export function staffGoingHomeWaMessages(state: GameState, prevHour: number, cur
     messages.push({
       name: 'Mbak Rini',
       role: 'Staf Penjaga Laundry',
-      text: `Juragan, Laundry sudah tutup jam ${pad2(LAUNDRY_CLOSE_HOUR)}.00 & pelanggan terakhir sudah dilayani. Mbak Rini pamit pulang dulu ya, besok pagi masuk lagi jam ${pad2(LAUNDRY_OPEN_HOUR)}.00. 🙏`,
+      text: `Juragan, sudah jam ${pad2(LAUNDRY_CLOSE_HOUR)}.00. Mbak Rini pamit pulang ya. ${state.laundry?.acceptingOrders ? 'Laundry masih buka, tolong lanjut jaga atau balik papannya.' : 'Laundry sudah tutup.'} Besok masuk lagi jam ${pad2(LAUNDRY_OPEN_HOUR)}.00. 🙏`,
     });
   }
   if (

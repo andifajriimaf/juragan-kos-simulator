@@ -19,7 +19,6 @@ interface MockCalls {
   weeklyProgress: string[];
   despawnNightGuest: number;
   clearGreeted: number;
-  laundryTimers: number[];
   bankruptcyReasons: string[];
   daySummaries: { events: string[]; billHtml: string }[];
   syncAndSave: number;
@@ -67,7 +66,6 @@ function createHarness(st: GameState): { host: AdvanceDayHost; ctx: AdvanceDayCt
     weeklyProgress: [],
     despawnNightGuest: 0,
     clearGreeted: 0,
-    laundryTimers: [],
     bankruptcyReasons: [],
     daySummaries: [],
     syncAndSave: 0,
@@ -152,9 +150,6 @@ function createHarness(st: GameState): { host: AdvanceDayHost; ctx: AdvanceDayCt
     clearGreetedStreetNpcs: () => {
       calls.clearGreeted += 1;
     },
-    setLaundrySpawnTimer: (seconds) => {
-      calls.laundryTimers.push(seconds);
-    },
     getAvailableRoomRents: () => [500_000],
     getExistingTenantNames: () => st.rooms.filter((r) => r.tenant).map((r) => r.tenant!.name),
     openBankruptcyModal: (reasonTitle) => {
@@ -188,6 +183,10 @@ test('fase overnight: reset laundry, operasional harian, penalti WiFi, & pelunas
   const st = createInitialState();
   st.money = 500_000;
   st.sideBusiness = 'laundry';
+  st.laundry!.acceptingOrders = true;
+  st.laundry!.doorOpen = true;
+  st.laundry!.nextArrivalSeconds = 3;
+  Object.assign(st.laundry!.machines[1], { status: 'drying', progress: 0.45, customerId: 'c2' });
   st.wifiBroken = true;
   st.buDewiOrder = {
     roomIndex: 0,
@@ -211,7 +210,12 @@ test('fase overnight: reset laundry, operasional harian, penalti WiFi, & pelunas
   assert.equal(l.todayCustomersServed, 0);
   assert.equal(l.machines[0].status, 'idle');
   assert.ok((l.machines[0].condition ?? 100) < 100);
-  assert.deepEqual(calls.laundryTimers, [2.0]);
+  assert.equal(l.acceptingOrders, false);
+  assert.equal(l.doorOpen, false);
+  assert.equal(l.machines[1].status, 'drying');
+  assert.equal(l.machines[1].progress, 0.45);
+  assert.equal(l.machines[1].customerId, 'c2');
+  assert.equal(l.nextArrivalSeconds, 0);
   assert.equal(calls.despawnNightGuest, 1);
   assert.ok(calls.ratingDeltas.some((d) => d.delta === -0.18));
   assert.equal(st.buDewiOrder, null);

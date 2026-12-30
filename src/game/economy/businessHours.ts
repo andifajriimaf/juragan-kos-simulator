@@ -23,8 +23,8 @@ export function isWithinOpenHours(hour: number, openHour: number, closeHour: num
   return openHour < closeHour ? h >= openHour && h < closeHour : h >= openHour || h < closeHour;
 }
 
-/** Laundry Kiloan buka 08.00–18.00 — sama dengan jam kerja staf Laundry (Mbak Rini). */
-export function isLaundryOpenTime(hour: number): boolean {
+/** Jadwal Mbak Rini, terpisah dari papan buka/tutup Laundry. */
+export function isRiniShiftTime(hour: number): boolean {
   return isWithinOpenHours(hour, LAUNDRY_OPEN_HOUR, LAUNDRY_CLOSE_HOUR);
 }
 

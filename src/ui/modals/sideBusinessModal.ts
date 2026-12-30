@@ -87,7 +87,7 @@ export function openSideBusinessModal(host: SideBusinessModalHost): void {
       host.clampRating(0.3);
       sfx.playCash();
       host.openLaundry();
-      host.toast(`${spec.name} resmi dibuka! Layani pelanggan jam 08:00–18:00 (Rp 5.000/pakaian).`);
+      host.toast(`${spec.name} siap! Ketuk papan di samping pintu untuk buka.`);
       host.syncAndSave();
       host.closeModal();
       host.triggerExpansionConstruction?.('laundry', spec.name);

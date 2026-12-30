@@ -349,7 +349,7 @@ export const SIDE_BUSINESS_CATALOG: SideBusinessCatalogItem[] = [
     price: 3_500_000,
     dailyIncome: 0,
     accentHex: 0x0284c7,
-    signText: 'LAUNDRY 08:00–18:00',
+    signText: 'LAUNDRY KILOAN',
     description: 'Modal Rp 3,5 juta lengkap 3 mesin cuci & pengering tingkat! Tuang detergen/pewangi, cuci & keringkan terpisah, plus kasir Tunai/QRIS.',
   },
 ];

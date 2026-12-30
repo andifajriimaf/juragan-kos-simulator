@@ -6,9 +6,10 @@
 
 import type { DailyTaskFocusId, GameState } from '../../types.ts';
 import type { DailyTaskId } from './dailyTaskList.ts';
-import { LAUNDRY_CLOSE_HOUR, LAUNDRY_OPEN_HOUR, roomHasBed } from '../../data/data.ts';
-import { isLaundryOpenTime } from '../economy/businessHours.ts';
+import { roomHasBed } from '../../data/data.ts';
+import { isLaundryOpen } from './laundryShop.ts';
 import {
+  SECONDS_PER_IN_GAME_HOUR,
   PROSPECTIVE_ARRIVAL_END_HOUR,
   PROSPECTIVE_ARRIVAL_START_HOUR,
   PROSPECTIVE_INTRO_START_HOUR,
@@ -577,12 +578,7 @@ export function evaluateIdleWait(state: DailyTaskVarietyState): IdleWaitInfo {
   }
 
   // 2) Laundry buka tapi belum ada pelanggan — tunggu pelanggan datang.
-  const laundryOpen =
-    Boolean(state.upgrades?.lahan_baru) &&
-    state.sideBusiness === 'laundry' &&
-    !state.laundry?.manuallyClosed &&
-    isLaundryOpenTime(hour);
-  if (laundryOpen) {
+  if (state.upgrades?.lahan_baru && isLaundryOpen(state)) {
     const machines = state.laundry?.machines ?? [];
     let busy = false;
     for (let i = 0; i < machines.length; i++) {
@@ -594,13 +590,13 @@ export function evaluateIdleWait(state: DailyTaskVarietyState): IdleWaitInfo {
     }
     const waitingCustomers = state.laundry?.customers.length ?? 0;
     if (!busy && waitingCustomers === 0) {
-      const hoursLeft = Math.max(0, LAUNDRY_CLOSE_HOUR - hour);
+      const hoursLeft = Math.max(0, (state.laundry?.nextArrivalSeconds ?? 5) / SECONDS_PER_IN_GAME_HOUR);
       return {
         active: true,
         kind: 'laundry_open',
         hoursLeft,
-        title: `⏳ Menunggu pelanggan Laundry · buka ${formatWaitDuration(hoursLeft)} lagi`,
-        detail: `Laundry buka ${LAUNDRY_OPEN_HOUR}.00–${LAUNDRY_CLOSE_HOUR}.00 — pelanggan datang bertahap.${suggestionText}`,
+        title: '⏳ Menunggu pelanggan Laundry',
+        detail: `Laundry buka. Pelanggan datang bertahap.${suggestionText}`,
         suggestions,
         key: `idle:laundry:${day}:${Math.ceil(hoursLeft * 4)}:${suggestions.length}`,
       };

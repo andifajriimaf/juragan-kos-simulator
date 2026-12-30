@@ -83,7 +83,7 @@ test('#28 laundry Ambil Semua Selesai collects all done machines, credits revenu
   const st = createInitialState();
   st.money = 100_000;
   const laundry: NonNullable<typeof st.laundry> = {
-    manuallyClosed: false,
+    acceptingOrders: true,
     todayRevenue: 0,
     totalRevenue: 0,
     todayCustomersServed: 0,

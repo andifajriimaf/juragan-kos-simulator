@@ -123,6 +123,8 @@ test('P4-47: evaluasi offline income Laundry Rp 18.000/jam', () => {
 
   const st = withTenants(1);
   st.sideBusiness = 'laundry';
+  assert.equal(evaluateOfflineLaundryRate(st).active, false);
+  st.laundry!.acceptingOrders = true;
   const ev = evaluateOfflineLaundryRate(st);
   assert.equal(ev.active, true);
   assert.equal(ev.ratePerHour, 18_000);

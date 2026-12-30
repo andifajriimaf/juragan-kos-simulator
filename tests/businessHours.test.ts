@@ -4,17 +4,17 @@ import {
   BU_DEWI_CLOSE_HOUR,
   BU_DEWI_OPEN_HOUR,
   isBuDewiOpenTime,
-  isLaundryOpenTime,
+  isRiniShiftTime,
   isWithinOpenHours,
 } from '../src/game/economy/businessHours.ts';
 
-test('jam buka normal: laundry 08.00–18.00', () => {
-  assert.equal(isLaundryOpenTime(7.99), false);
-  assert.equal(isLaundryOpenTime(8), true);
-  assert.equal(isLaundryOpenTime(12.5), true);
-  assert.equal(isLaundryOpenTime(17.99), true);
-  assert.equal(isLaundryOpenTime(18), false);
-  assert.equal(isLaundryOpenTime(23), false);
+test('jam kerja Mbak Rini 08.00–18.00', () => {
+  assert.equal(isRiniShiftTime(7.99), false);
+  assert.equal(isRiniShiftTime(8), true);
+  assert.equal(isRiniShiftTime(12.5), true);
+  assert.equal(isRiniShiftTime(17.99), true);
+  assert.equal(isRiniShiftTime(18), false);
+  assert.equal(isRiniShiftTime(23), false);
 });
 
 test('jam buka yang melewati tengah malam: Warung Bu Dewi 17.00–03.00', () => {

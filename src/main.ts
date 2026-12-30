@@ -357,7 +357,8 @@ import {
   pickTenantLaundrySubscriber,
 } from './game/economy/laundryService';
 import { supplyPackCost } from './game/economy/supplyService';
-import { isBuDewiOpenTime, isLaundryOpenTime } from './game/economy/businessHours';
+import { isLaundryOpen, closeLaundryShop } from './game/core/laundryShop';
+import { isBuDewiOpenTime } from './game/economy/businessHours';
 import { computeKosAttractivenessDelayFactor, getLaundryQueueCapacity } from './game/economy/laundryAudit';
 import { staffGoingHomeWaMessages } from './game/economy/staffHomeWa';
 import { openExportSaveModal, openImportSaveModal } from './ui/modals/saveModals';
@@ -3618,7 +3619,6 @@ class JuraganKosGame {
     );
   }
 
-  private laundrySpawnTimer = 2.0;
   private raycastTimer = 0;
   private roomDoorLabelTimer = 0;
   private objectiveArrowTimer = 0;
@@ -3635,8 +3635,6 @@ class JuraganKosGame {
   private aaCamQw = 0;
   private aaCamFov = 0;
   private aaResetPending = true;
-  private laundryNotifiedOpenDay = -1;
-  private laundryNotifiedCloseDay = -1;
   private buDewiRemindDay = -1;
   private prospectiveSpawnTimer = 24;
   private streetHelpDay = 0;
@@ -3989,7 +3987,6 @@ class JuraganKosGame {
       getAvailableRoomRents: () => this.getAvailableRoomRents(),
       getExistingTenantNames: () => this.getExistingTenantNames(),
       pushWaComplaint: (roomIndex, complaint) => this.pushWaComplaint(roomIndex, complaint),
-      spawnLaundryCustomer: (silent) => this.spawnLaundryCustomer(silent),
       syncAndSave: () => this.syncAndSave(),
       toast: (msg, tone) => this.toast(msg, tone),
     };
@@ -4068,14 +4065,11 @@ class JuraganKosGame {
   }
 
   private isLaundryOpen(): boolean {
-    return (
-      this.state.sideBusiness === 'laundry' &&
-      !this.state.laundry?.manuallyClosed &&
-      isLaundryOpenTime(this.state.timeOfDay)
-    );
+    return isLaundryOpen(this.state);
   }
 
-  private spawnLaundryCustomer(silent = false) {
+  private spawnLaundryCustomer() {
+    if (!this.isLaundryOpen()) return;
     const laundry = this.ensureLaundry();
     if (laundry.customers.length >= getLaundryQueueCapacity(this.state)) return;
     const usedNames = new Set(laundry.customers.map((c) => c.name));
@@ -4114,9 +4108,7 @@ class JuraganKosGame {
       isFemale: pick.isFemale,
       hasHijab: pick.hasHijab,
     });
-    if (!silent) {
-      this.world.syncState(this.state);
-    }
+    this.world.syncState(this.state);
   }
 
   private openWarungTendaPurchaseModal() {
@@ -4162,12 +4154,6 @@ class JuraganKosGame {
       host = {
         get state() { return self.state; },
         get world() { return self.world; },
-        get laundryNotifiedOpenDay() { return self.laundryNotifiedOpenDay; },
-        set laundryNotifiedOpenDay(v) { self.laundryNotifiedOpenDay = v; },
-        get laundryNotifiedCloseDay() { return self.laundryNotifiedCloseDay; },
-        set laundryNotifiedCloseDay(v) { self.laundryNotifiedCloseDay = v; },
-        get laundrySpawnTimer() { return self.laundrySpawnTimer; },
-        set laundrySpawnTimer(v) { self.laundrySpawnTimer = v; },
         get laundrySyncTimer() { return self.laundrySyncTimer; },
         set laundrySyncTimer(v) { self.laundrySyncTimer = v; },
         get laundryStaffJob() { return self.laundryStaffJob; },
@@ -4176,7 +4162,7 @@ class JuraganKosGame {
         ensureRisk: () => self.ensureRisk(),
         isLaundryOpen: () => self.isLaundryOpen(),
         getKosAttractivenessDelayFactor: () => self.getKosAttractivenessDelayFactor(),
-        spawnLaundryCustomer: (silent) => self.spawnLaundryCustomer(silent),
+        spawnLaundryCustomer: () => self.spawnLaundryCustomer(),
         clampRating: (delta, source) => self.clampRating(delta, source),
         logBankTx: (title, amount, category) => self.logBankTx(title, amount, category),
         save: () => self.save(),
@@ -4344,21 +4330,6 @@ class JuraganKosGame {
       openSideBusinessModal: () => this.openSideBusinessModal(),
       handleLaundryCustomerInteract: (slotIdx, fromPanel) => this.handleLaundryCustomerInteract(slotIdx, fromPanel),
       handleLaundryMachineInteract: (machineIdx, fromPanel) => this.handleLaundryMachineInteract(machineIdx, fromPanel),
-      closeLaundryAndExit: () => {
-        const laundry = this.ensureLaundry();
-        laundry.manuallyClosed = true;
-        laundry.doorOpen = false;
-        laundry.customers = laundry.customers.filter((c) => c.status !== 'waiting_dropoff');
-        sfx.playDoor(false);
-        this.controls.playerPos.set(19.2, 0, -1.05);
-        this.controls.clearWalkTarget();
-        this.toast('Laundry ditutup sementara & kamu keluar dari area Laundry. Bisa dibuka lagi sebelum jam 18:00!');
-        this.syncAndSave();
-        this.closeModal();
-      },
-      setLaundrySpawnTimer: (seconds) => {
-        this.laundrySpawnTimer = seconds;
-      },
       toast: (msg, variant) => this.toast(msg, variant),
       syncAndSave: () => this.syncAndSave(),
     };
@@ -4375,7 +4346,6 @@ class JuraganKosGame {
       syncAndSave: () => this.syncAndSave(),
       openLaundry: () => {
         this.state.sideBusiness = 'laundry';
-        this.ensureLaundry();
         // Bangunan laundry muncul sekarang — kalau pemain sedang berdiri di dalam
         // lahannya (mis. habis klik papan di depan), geser keluar ke depan pintu
         // supaya tidak ketelan bangunan / nembus ke dalam secara tiba-tiba.
@@ -4391,10 +4361,7 @@ class JuraganKosGame {
             this.controls.clearWalkTarget();
           }
         }
-        this.laundrySpawnTimer = 1.5;
-        if (this.isLaundryOpen() && this.state.laundry!.customers.length === 0) {
-          this.spawnLaundryCustomer(true);
-        }
+        closeLaundryShop(this.ensureLaundry());
       },
       openPhoneShopStaff: () => {
         this.closeModal();
@@ -4433,29 +4400,31 @@ class JuraganKosGame {
       this.toast(`Belum sore — tidur di kasur Rumah Juragan bisa mulai jam ${EARLY_SLEEP_HOUR}.00 (atau saat Energi 0%).`, 'warn');
       return;
     }
-    if (!force && needsEarlySleepConfirmation(this.state.timeOfDay, this.state.energy ?? 100, Boolean(this.state.testMode))) {
-      if (hasActiveLaundryWork(this.state)) {
-        this.toast('Selesaikan cucian & pelanggan Laundry dulu sebelum tidur lebih awal!', 'warn');
-        return;
-      }
+    const closeShop = this.isLaundryOpen();
+    if (!force && (closeShop || needsEarlySleepConfirmation(this.state.timeOfDay, this.state.energy ?? 100, Boolean(this.state.testMode)))) {
       const hh = Math.floor(this.state.timeOfDay);
       const mm = Math.floor((this.state.timeOfDay - hh) * 60);
       const clockStr = `${String(hh).padStart(2, '0')}.${String(mm).padStart(2, '0')}`;
       this.openModal(
-        '🌙 Istirahat Lebih Awal?',
+        closeShop ? 'Laundry masih buka' : '🌙 Istirahat Lebih Awal?',
         `
           <div class="dialog-bubble">
-            Sekarang masih jam <b>${clockStr}</b>. Yakin mau tidur sekarang untuk ganti ke <b>Hari ${this.state.day + 1}</b> dan memulihkan Energi 100%?
+            ${closeShop ? 'Tutup laundry sebelum tidur?' : `Sekarang pukul <b>${clockStr}</b>. Tidur sampai <b>Hari ${this.state.day + 1}</b>?`}
+            ${hasActiveLaundryWork(this.state) ? 'Cucian yang sudah diterima bisa dilanjutkan besok.' : ''}
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
-            <button class="btn-primary" id="btn-confirm-early-sleep">🛏️ Ya, Tidur Sekarang (Ganti Hari)</button>
-            <button class="btn-secondary" id="btn-cancel-early-sleep">Lanjut Keliling Dulu</button>
+            <button class="btn-primary" id="btn-confirm-early-sleep">${closeShop ? 'Tutup &amp; Tidur' : '🛏️ Tidur Sekarang'}</button>
+            <button class="btn-secondary" id="btn-cancel-early-sleep">Kembali</button>
           </div>
         `
       );
       document.getElementById('btn-confirm-early-sleep')?.addEventListener('click', () => {
         sfx.playClick();
         this.closeModal();
+        if (closeShop) {
+          closeLaundryShop(this.ensureLaundry());
+          this.syncAndSave();
+        }
         this.startSleepSequence(true);
       });
       document.getElementById('btn-cancel-early-sleep')?.addEventListener('click', () => {
@@ -5163,9 +5132,6 @@ class JuraganKosGame {
       portraitImageForTenant: (t) => this.portraitImageForTenant(t),
       despawnNightGuestImmediate: () => this.world.despawnNightGuestImmediate(),
       clearGreetedStreetNpcs: () => this.greetedStreetNpcIds.clear(),
-      setLaundrySpawnTimer: (seconds) => {
-        this.laundrySpawnTimer = seconds;
-      },
       getAvailableRoomRents: () => this.getAvailableRoomRents(),
       getExistingTenantNames: () => this.getExistingTenantNames(),
       openBankruptcyModal: (reasonTitle) => this.openBankruptcyModal(reasonTitle),
