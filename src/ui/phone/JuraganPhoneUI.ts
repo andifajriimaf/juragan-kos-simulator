@@ -44,16 +44,6 @@ export type PhoneAppTab = 'home' | 'wa' | 'calendar' | 'tugas' | 'laporan' | 'cu
 export type { ShopCategoryTab };
 import type { ShopCategoryTab } from './shopTab.ts';
 
-/** Tab HP Juragan yang memakai chassis landscape lebar agar muat di layar HP landscape pendek. */
-export function isLandscapePhoneTab(tab: PhoneAppTab): boolean {
-  return (
-    tab === 'renovasi' ||
-    tab === 'tema_kos' ||
-    tab === 'peta' ||
-    tab === 'cuaca'
-  );
-}
-
 export { makeUniqueNpcAvatar };
 
 export interface PhoneCallbacks {
@@ -182,7 +172,9 @@ export class JuraganPhoneUI {
         sheet.open = false;
         return;
       }
-      if (this.activeTab === 'bank' && this.bankTab !== 'ringkasan') {
+      if (this.activeTab === 'peta' && this.mapSelectedPin) {
+        this.mapSelectedPin = null;
+      } else if (this.activeTab === 'bank' && this.bankTab !== 'ringkasan') {
         this.bankTab = 'ringkasan';
       } else {
         this.activeTab = 'home';
@@ -338,24 +330,6 @@ export class JuraganPhoneUI {
 
   private readonly viewMemory = new PhoneViewMemory();
   private lastRenderKey: string | null = null;
-  private wasLandscapeApp = false;
-
-  private syncPhoneOrientation(animate: boolean): void {
-    const dev = this.deviceEl;
-    if (!dev) return;
-    const isLandscape = isLandscapePhoneTab(this.activeTab);
-    const changed = isLandscape !== this.wasLandscapeApp;
-    this.wasLandscapeApp = isLandscape;
-    dev.classList.toggle('phone-landscape', isLandscape);
-    if (animate && changed) {
-      dev.classList.remove('phone-rot-to-land', 'phone-rot-to-port');
-      // Force reflow so rapid back-and-forth transitions replay cleanly
-      void dev.offsetWidth;
-      dev.classList.add(isLandscape ? 'phone-rot-to-land' : 'phone-rot-to-port');
-    } else if (!animate) {
-      dev.classList.remove('phone-rot-to-land', 'phone-rot-to-port');
-    }
-  }
 
   private getRenderKey(): string {
     switch (this.activeTab) {
@@ -397,7 +371,6 @@ export class JuraganPhoneUI {
     if (this.deviceEl) {
       this.deviceEl.dataset.phoneTheme = this.phoneTheme;
       this.deviceEl.classList.toggle('phone-tour-locked', this.isTourLocked());
-      this.syncPhoneOrientation(this.lastRenderKey !== null);
     }
 
     const slim = this.activeTab === 'wa' || this.activeTab === 'rooms' || this.activeTab === 'shop';

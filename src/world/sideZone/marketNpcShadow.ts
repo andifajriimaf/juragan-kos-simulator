@@ -2,8 +2,8 @@ import { hiddenByShop, marketPoseBoxes } from './marketVisibility.ts';
 import { shadowInView } from './marketCaster.ts';
 import { SkinnedMesh, Box3, PerspectiveCamera, Scene, Frustum, Matrix4, Vector3, type Camera, type Object3D } from 'three';
 
-// Market walkers only move on X. At 1.1–1.3 m/s this allows about three
-// updates per second when idle. Player and camera passes reset the distance.
+// Walkers cross the sidewalk and sellers turn into their shops. Allow about three
+// updates per second at 1.1–1.3 m/s. Camera passes reset the distance.
 const WALKER_SHADOW_STEP = 0.4;
 
 // The market sun is fixed at (16,28,18). Allow 4 m of vertical travel
@@ -73,6 +73,7 @@ export class MarketNpcShadow {
 
   private readonly lastFeet = new Vector3();
   private readonly renderedX = new Map<Object3D, number>();
+  private readonly renderedZ = new Map<Object3D, number>();
   private rainChanged = false;
 
   invalidateRain(): void {
@@ -85,15 +86,18 @@ export class MarketNpcShadow {
       // A late-loaded rig, returning seller or previously omitted caster.
       if (x === undefined) return group.visible && this.reachesView(group);
       if (this.rainChanged) return true;
-      if (group.visible && Math.abs(group.position.x - x) < WALKER_SHADOW_STEP) return false;
-      // Walkers move along X only. Keep the last rendered footprint until a
-      // real refresh so a camera turn also clears a previously deferred shadow.
-      this.lastFeet.copy(group.position).x = x;
+      const z = this.renderedZ.get(group) ?? group.position.z;
+      const dx = group.position.x - x;
+      const dz = group.position.z - z;
+      if (group.visible && dx * dx + dz * dz < WALKER_SHADOW_STEP * WALKER_SHADOW_STEP) return false;
+      // Keep the last footprint until a camera turn clears a deferred shadow.
+      this.lastFeet.set(x, group.position.y, z);
       return this.intersects(this.lastFeet) || (group.visible && this.intersects(group.position));
     }
     if (!group.visible) return false;
     if (this.reachesView(group)) {
       this.renderedX.set(group, group.position.x);
+      this.renderedZ.set(group, group.position.z);
     } else {
       group.traverse(this.suppress);
     }
@@ -102,6 +106,7 @@ export class MarketNpcShadow {
 
   reset(): void {
     this.renderedX.clear();
+    this.renderedZ.clear();
     this.rainChanged = false;
   }
 

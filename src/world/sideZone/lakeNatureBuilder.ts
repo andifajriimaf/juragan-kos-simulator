@@ -8,6 +8,7 @@ import type { GraphicsPresetId } from '../../game/core/graphicsPreset';
 import { LakeGeometryVariants } from './lakeRenderPerf';
 import { LakeRippleBatch } from './lakeEffectBatches';
 import { buildRowboat } from './lakeRowboat';
+import { PIER_WEST, PIER_EAST } from '../../game/sideZone/pierLayout.ts';
 import { westShoreX, southShoreZ, shoreDistance, lakePlantBaseY } from './lakeShoreLayout';
 
 export type LakeNatureWeather = 'sunny' | 'rain' | 'cloudy';
@@ -230,7 +231,8 @@ export class LakeNatureDecor {
     }
     for (let i = 0; i < 12; i++) {
       const x = 6.5 + i * 0.7;
-      tufts.push({ x, z: southShoreZ(x) + 0.45 + rand() * 0.3 });
+      const z = southShoreZ(x) + 0.45 + rand() * 0.3;
+      if (x < PIER_WEST - 0.25 || x > PIER_EAST + 0.25) tufts.push({ x, z });
     }
     const bladesPerTuft = 4;
     const grassPalette = [

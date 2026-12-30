@@ -54,15 +54,7 @@ export function createDecorCatalog(close: () => void) {
     b.dataset.piece = entry.id;
     b.setAttribute('aria-label', stored ? 'Pasang ' + entry.label : entry.label);
     if (!stored) b.setAttribute('aria-pressed', String(selected === entry.id));
-    const visual = document.createElement('span');
-    visual.className = 'decor-card-thumbnail';
-    visual.setAttribute('aria-hidden', 'true');
-    const index = thumbnailFrames.get(entry.thumbnail) ?? thumbnailFrames.get('room/plant');
-    if (index !== undefined) {
-      visual.style.backgroundImage = `url("${atlas}")`;
-      visual.style.backgroundSize = `${cols * 100}% ${rows * 100}%`;
-      visual.style.backgroundPosition = `${index % cols / (cols - 1) * 100}% ${Math.floor(index / cols) / (rows - 1) * 100}%`;
-    }
+    const visual = decorThumbnail(entry.thumbnail);
     const label = document.createElement('span');
     label.className = 'decor-card-label';
     label.textContent = entry.label;
@@ -73,7 +65,7 @@ export function createDecorCatalog(close: () => void) {
       install.textContent = 'Pasang';
       b.append(install);
     }
-    b.onclick = e => { if (!swiping || e.detail === 0) action(); };
+    b.onclick = e => { if (!isSwiping() || e.detail === 0) action(); };
     return b;
   }
   function render(resetScroll = false) {
@@ -98,6 +90,40 @@ export function createDecorCatalog(close: () => void) {
   roomTab.onclick = () => { if (tab !== 'room') { tab = 'room'; render(true); } };
   warehouseTab.onclick = () => { if (tab !== 'warehouse') { tab = 'warehouse'; render(true); } };
 
+  const isSwiping = bindDecorSwipe(strip);
+
+  return {
+    panel,
+    bind(choose: (id: PieceId) => void, install: (id: OwnedId) => void) {
+      onChoose = choose; onInstall = install;
+    },
+    render(items: readonly DecorCard[], stored: readonly DecorCard<OwnedId>[]) {
+      room = items; warehouse = stored; render();
+    },
+    select(id: PieceId | '') {
+      if (selected === id) return;
+      selected = id;
+      if (tab === 'room') for (const b of strip.querySelectorAll<HTMLButtonElement>('.decor-furniture-card')) {
+        b.setAttribute('aria-pressed', String(b.dataset.piece === id));
+      }
+    },
+  };
+}
+
+export function decorThumbnail(key: string) {
+  const visual = document.createElement('span');
+  visual.className = 'decor-card-thumbnail';
+  visual.setAttribute('aria-hidden', 'true');
+  const index = thumbnailFrames.get(key) ?? thumbnailFrames.get('room/plant');
+  if (index !== undefined) {
+    visual.style.backgroundImage = `url("${atlas}")`;
+    visual.style.backgroundSize = `${cols * 100}% ${rows * 100}%`;
+    visual.style.backgroundPosition = `${index % cols / (cols - 1) * 100}% ${Math.floor(index / cols) / (rows - 1) * 100}%`;
+  }
+  return visual;
+}
+
+export function bindDecorSwipe(strip: HTMLElement) {
   // The editor disables native touch gestures on its whole canvas. Handle a
   // horizontal swipe here without leaking it to furniture drag/camera pan.
   let activePointer = -1, start = 0, startScroll = 0, swiping = false;
@@ -135,20 +161,5 @@ export function createDecorCatalog(close: () => void) {
     e.preventDefault();
   };
 
-  return {
-    panel,
-    bind(choose: (id: PieceId) => void, install: (id: OwnedId) => void) {
-      onChoose = choose; onInstall = install;
-    },
-    render(items: readonly DecorCard[], stored: readonly DecorCard<OwnedId>[]) {
-      room = items; warehouse = stored; render();
-    },
-    select(id: PieceId | '') {
-      if (selected === id) return;
-      selected = id;
-      if (tab === 'room') for (const b of strip.querySelectorAll<HTMLButtonElement>('.decor-furniture-card')) {
-        b.setAttribute('aria-pressed', String(b.dataset.piece === id));
-      }
-    },
-  };
+  return () => swiping;
 }

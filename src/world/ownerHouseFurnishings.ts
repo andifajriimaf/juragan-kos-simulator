@@ -68,7 +68,7 @@ function buildKitchen(m: OwnerRoomMaterials, layout: OwnerLayout, x: number): vo
   addRoundedBox(parent, 1.49, 0.08, 0.7, x - 0.28, 0.87, z, m.ceramic);
   for (const dx of [-0.65, 0.02]) {
     addRoundedBox(parent, 0.58, 0.63, 0.035, x + dx, 0.43, z + 0.335, m.fabricGreen);
-    addBox(parent, 0.15, 0.027, 0.025, x + dx, 0.63, z + 0.365, m.brass, false, false);
+    addBox(parent, 0.18, 0.036, 0.031, x + dx, 0.63, z + 0.365, m.brass, false, false);
   }
   addBox(parent, 0.43, 0.025, 0.37, x - 0.62, 0.92, z, m.metalSteel, false, false);
   addCylinder(parent, 0.025, 0.025, 0.24, x - 0.62, 1.02, z - 0.23, m.metalSteel, 10, false);
@@ -86,11 +86,11 @@ function buildKitchen(m: OwnerRoomMaterials, layout: OwnerLayout, x: number): vo
   }
   place(layout, 'kitchen', parent, x - 0.28, z, [1.49, 0.76]);
   const fridge = new THREE.Group();
-  addRoundedBox(fridge, 0.54, 1.55, 0.66, x + 0.73, 0.775, z, m.white);
+  addRoundedBox(fridge, 0.54, 1.55, 0.66, x + 0.73, 0.775, z, m.fabricGreen);
   addRoundedBox(fridge, 0.5, 1.01, 0.04, x + 0.73, 0.54, z + 0.35, m.fabricCream);
   addRoundedBox(fridge, 0.5, 0.42, 0.04, x + 0.73, 1.29, z + 0.35, m.white);
-  addBox(fridge, 0.04, 0.2, 0.04, x + 0.53, 0.81, z + 0.39, m.brass, false, false);
-  addBox(fridge, 0.47, 0.035, 0.02, x + 0.73, 1.065, z + 0.38, m.fabricGreen);
+  addBox(fridge, 0.05, 0.25, 0.05, x + 0.54, 0.81, z + 0.39, m.brass, false, false);
+  addBox(fridge, 0.49, 0.026, 0.02, x + 0.73, 1.065, z + 0.38, m.woodMid);
   addBox(fridge, 0.15, 0.19, 0.012, x + 0.81, 1.3, z + 0.38, m.fabricCream).rotation.z = -0.12;
   addBox(fridge, 0.07, 0.04, 0.02, x + 0.82, 1.38, z + 0.394, m.brass, false, false);
   place(layout, 'fridge', fridge, x + 0.74, z, [0.55, 0.82]);
@@ -125,7 +125,7 @@ function buildDining(parent: THREE.Group, m: OwnerRoomMaterials, layout: OwnerLa
   }
   addCylinder(table, 0.1, 0.07, 0.19, x, 0.9, z, m.terracotta, 8, false);
   addBox(parent, 1.45, 0.075, 0.23, x, 1.53, -2.43, m.woodLight);
-  for (let i = 0; i < 6; i++) addBox(parent, 0.09, 0.26, 0.17, x - 0.55 + i * 0.1, 1.7, -2.42, m.bookCovers[i % 3], false, false);
+  for (let i = 0; i < 6; i++) addBox(parent, 0.09, 0.26 + i % 3 * .025, 0.17, x - 0.55 + i * 0.1, 1.7 + i % 3 * .0125, -2.42, m.bookCovers[(i + Math.floor(i / 3)) % 3], false, false);
   for (const dx of [-0.54, 0.54]) addBox(parent, 0.065, 0.19, 0.15, x + dx, 1.405, -2.45, m.woodLight);
   addCylinder(parent, 0.105, 0.075, 0.15, x + 0.4, 1.64, -2.43, m.terracotta, 8);
   for (const dx of [-0.08, 0, 0.08]) {

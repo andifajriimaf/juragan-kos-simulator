@@ -12,7 +12,7 @@ import { disposeObject3D } from '../disposeObject.ts';
 
 const DRY = new THREE.Color(0x9c7048);
 const WET = new THREE.Color(0x583d28);
-const GRASS = new THREE.Color(0x648047);
+const GRASS = new THREE.Color(0x92865a);
 const CELL_OFFSETS: readonly (readonly [number, number])[] = [[-.31,.24],[.30,.24],[0,-.30]];
 interface CropRef { mesh: THREE.InstancedMesh; index: number; seedling: boolean }
 
@@ -113,7 +113,7 @@ export class GardenPlotBuilder {
       const meta=trigger.userData.interactable as {label:string};
       meta.label=open?getGardenPlotInteractLabel(plot,i):'Perluas kebun';
       if(!open)continue;
-      this.matrix.makeTranslation(cell.x,.035,cell.z);
+      this.matrix.makeRotationY((i % 2) * Math.PI + .018 * Math.sin(i * 4)).setPosition(cell.x,.028,cell.z);
       const soilIndex=this.soil.count++;
       this.soilIndex[i]=soilIndex;
       this.soil.setMatrixAt(soilIndex,this.matrix);

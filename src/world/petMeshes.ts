@@ -148,7 +148,9 @@ function finishPet(
 ): THREE.Group {
   const badge = makeBadgeSprite(petName.slice(0, 8).toUpperCase(), badgeColor);
   badge.position.set(0, badgeY, 0);
-  badge.scale.set(0.95, 0.42, 1);
+  badge.material.sizeAttenuation = false;
+  badge.material.depthWrite = false;
+  badge.scale.set(petName.length > 3 ? 0.078 : 0.045, 0.04, 1);
   g.add(badge);
   g.userData.petParts = parts;
   return g;

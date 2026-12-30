@@ -1,6 +1,7 @@
 // Lahan kosong memanjang ke belakang. Save lama mempertahankan lebar bedeng asli.
 import { makeLotFence, makeLockedSign } from '../tropicalLot.ts';
 import { SALE_LOT } from '../../game/sideZone/lakeMapLayout.ts';
+import { EXPANSION_SALE_OPEN } from '../../game/sideZone/leftLotExpansionRules.ts';
 import { makeGateSignTexture } from './gateSignBoard.ts';
 import * as THREE from 'three';
 import { Kit } from './gardenKit.ts';
@@ -80,7 +81,15 @@ export class LeftLotExpansionBuilder {
       const label = saleSign.children.find(child => child instanceof THREE.Mesh && !(child instanceof THREE.InstancedMesh));
       if (label instanceof THREE.Mesh && label.material instanceof THREE.MeshStandardMaterial) {
         label.material.map?.dispose();
-        label.material.map = makeGateSignTexture(2.26, 1.22, { title: 'TANAH DIJUAL', subtitle: 'Lahan Usaha' });
+        label.material.map = makeGateSignTexture(2.26, 1.22, EXPANSION_SALE_OPEN
+          ? { title: 'TANAH DIJUAL', subtitle: 'Lahan Usaha' }
+          : { title: 'LAHAN USAHA', subtitle: 'Segera Hadir' });
+        const faces = new THREE.InstancedMesh(label.geometry, label.material, 2);
+        faces.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, 0, label.position.z));
+        faces.setMatrixAt(1, new THREE.Matrix4().makeRotationY(Math.PI).setPosition(0, 0, -label.position.z));
+        faces.position.y = label.position.y;
+        saleSign.remove(label);
+        saleSign.add(faces);
         label.material.needsUpdate = true;
       }
       lockedGroup.add(saleSign);

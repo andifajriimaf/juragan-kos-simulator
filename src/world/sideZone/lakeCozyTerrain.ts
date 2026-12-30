@@ -205,7 +205,7 @@ export class LakeCozyTerrain {
     };
     this.flowers = [
       build('lake_cozy_flowers', false, b => {
-        for(let i=0;i<19;i++){const z=-3.8-i*1.1; flower(b,westShoreX(z)-0.16,z,i);}
+        for(let i=0;i<19;i++){const z=-3.8-i*1.1+.28*Math.sin(i*4); flower(b,westShoreX(z)-.24-.13*Math.cos(i*2),z,i);}
       }),
       build('lake_cozy_flowers_south', false, b => {
         for(let i=0;i<16;i++){const x=6.5+i*1.36;if(x<6.5||x>9.6) flower(b,x,southShoreZ(x)+0.18,i);}

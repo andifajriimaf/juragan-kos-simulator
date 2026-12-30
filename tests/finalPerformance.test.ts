@@ -101,6 +101,23 @@ test('locked weed outside normal pickup radius retains near reason, ignoring hid
   root.updateMatrixWorld(true);
   updateRaycastTarget(host);
   assert.equal(targetInfo.textContent, '');
+
+  // When available, the touch button carries the action and the HUD only adds context.
+  weed.position.x = 0.6;
+  root.updateMatrixWorld(true);
+  const available = { ...host, isInteractableSkipped: () => false };
+  weed.userData.interactable.label = 'Cabut rumput';
+  updateRaycastTarget(available);
+  assert.equal(available.elTouchInteract.textContent, 'Cabut rumput');
+  assert.equal(targetInfo.textContent, '');
+  weed.userData.interactable.label = 'Cabut rumput (Energi 2)';
+  updateRaycastTarget(available);
+  assert.equal(available.elTouchInteract.textContent, 'Cabut rumput');
+  assert.equal(targetInfo.textContent, '🎯 (Energi 2)');
+  weed.userData.interactable.label = 'Cabut rumput di belakang rumah';
+  updateRaycastTarget(available);
+  assert.match(available.elTouchInteract.textContent ?? '', /…$/);
+  assert.equal(targetInfo.textContent, '🎯 Cabut rumput di belakang rumah');
 });
 
 test('automatic backup reads the full current envelope only once', () => {

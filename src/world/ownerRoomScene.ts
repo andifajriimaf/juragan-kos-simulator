@@ -94,7 +94,8 @@ export class OwnerRoomScene {
   private readonly annexLamp: THREE.PointLight | null;
   public readonly progress: OwnerHouseProgress;
 
-  constructor(progress = normalizeOwnerHouse(undefined), public readonly assets?: OwnerRoomAssets) {
+  constructor(progress = normalizeOwnerHouse(undefined), public readonly assets?: OwnerRoomAssets,
+    public readonly catalogAssets: OwnerRoomAssets | undefined = assets) {
     this.progress = progress;
     this.layout = new OwnerLayout(this.group, progress.house);
     this.annexWidth = (progress.house - 1) * OWNER_ROOM_ANNEX_WIDTH;
@@ -114,7 +115,7 @@ export class OwnerRoomScene {
 
     this.buildShell(photoMat, clockFaceMat, calendarMat, doorMatTopMat);
     this.buildFurniture(photoMat, ledgerMat, rugTopMat);
-    this.layout.factory = sku => createCatalogModel(sku, this.assets);
+    this.layout.factory = sku => createCatalogModel(sku, this.catalogAssets);
     this.layout.wallParent = wall => wall === 'back' ? this.backWallGroup : wall === 'left' ? this.leftWallGroup : this.rightWallGroup;
     this.layout.onWindowChanged = replaced => { this.originalCurtains.visible = !replaced; };
     if (progress.house > 1) {
@@ -210,7 +211,7 @@ export class OwnerRoomScene {
       const succulent = this.assets.create('succulent');
       const books = this.assets.create('books');
       if (succulent && books) {
-        succulent.scale.setScalar(0.55);
+        succulent.scale.set(0.61, 0.45, 0.61);
         succulent.position.set(-0.59, 1.073, BACK_WALL_Z + 0.18);
         books.position.set(0.62, 1.073, BACK_WALL_Z + 0.18);
         this.backWallGroup.add(succulent, books);
@@ -229,7 +230,7 @@ export class OwnerRoomScene {
       frame.position.set(px, py, BACK_WALL_Z + 0.08);
       frame.rotation.z = rot;
       frame.scale.setScalar(scale);
-      const picture = this.assets?.create('family_photo');
+      const picture = rot === 0 ? this.assets?.create('family_photo') : undefined;
       if (picture) {
         picture.position.y = -0.17;
         frame.add(picture);
@@ -414,7 +415,7 @@ export class OwnerRoomScene {
 
     if (this.progress.bed > 1) {
       addPiece('slippers', buildOwnerSlippers(m), -1.28, -0.66, 0.32);
-      addPiece('nightstand', buildOwnerBedsideTable(m, this.progress.bed), -1.05, -2.25, 0, [0.46, 0.4]);
+      addPiece('nightstand', buildOwnerBedsideTable(m, this.progress.bed), -1.05, -2.25, 0, [0.46, 0.4]).height = 0.875;
     }
 
     const desk = this.buildDesk(ledgerMat);
@@ -449,10 +450,10 @@ export class OwnerRoomScene {
     if (this.progress.desk > 1) {
       addPiece('bin', buildOwnerWasteBin(m), 1.46, -2.3, 0);
       addPiece('satchel', buildOwnerSatchel(m), 2.75, -2.33, -0.25, [0.4, 0.34]);
-      addPiece('powerStrip', buildOwnerPowerStrip(m), 0.96, -2.43, 0);
+      addPiece('powerStrip', buildOwnerPowerStrip(m), 0.96, -2.43, 0).height = 0.041;
     }
     if (this.progress.storage > 1) {
-      addPiece('cabinet', buildOwnerLowCabinet(m, this.progress.storage), 0, -2.34, 0, [1.32, 0.4]);
+      addPiece('cabinet', buildOwnerLowCabinet(m, this.progress.storage), 0, -2.34, 0, [1.32, 0.4]).height = 0.545;
       addPiece('bookshelf', buildOwnerBookshelf(m, photoMat, this.progress.storage), -3.3, 0.85, Math.PI / 2, [0.4, 1]);
       addPiece('hamper', buildOwnerHamper(m), 3.18, 2.0, 0, [0.5, 0.5]);
     }

@@ -1,5 +1,6 @@
 @import './agenda.css';
 @import './operations.css';
+@import './compact.css';
 
 /* Daylight only. Keep the existing app layout, tour and navigation. */
 div.phone-device[data-phone-theme="daylight"] {

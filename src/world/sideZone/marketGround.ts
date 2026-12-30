@@ -73,7 +73,7 @@ export function getMarketShopAssetOffsetZ(shop: MarketShopId): number {
     : MARKET_SOUTH_SHOP_FACADE_Z - minZ;
 }
 
-/** Pusat atap GLB V4 setelah digeser (dipakai papan TUTUP, bayangan kontak, & salju). */
+/** Pusat atap GLB V4 setelah digeser (dipakai fasad, bayangan kontak, & salju). */
 export function getMarketShopCenterZ(shop: MarketShopId): number {
   return MARKET_V4_SHOP_CENTER_Z[getMarketShopFacing(shop) === 1 ? 'north' : 'south'] +
     getMarketShopAssetOffsetZ(shop);

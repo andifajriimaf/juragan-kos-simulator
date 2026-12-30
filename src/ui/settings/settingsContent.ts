@@ -117,10 +117,10 @@ export function renderSettingsModalHtml(input: SettingsContentInput): string {
 
   const tabsHtml = `
       <div class="settings-tabs">
-        <button class="settings-tab ${activeTab === 'audio' ? 'active' : ''}" data-set-tab="audio">Audio</button>
-        <button class="settings-tab ${activeTab === 'kos' ? 'active' : ''}" data-set-tab="kos">Kos &amp; Kamera</button>
-        <button class="settings-tab ${activeTab === 'save' ? 'active' : ''}" data-set-tab="save">Save &amp; Panduan</button>
-        ${input.showTestMode ? `<button class="settings-tab ${activeTab === 'tes' ? 'active' : ''}" data-set-tab="tes">Mode Tes</button>` : ''}
+        <button class="settings-tab ${activeTab === 'audio' ? 'active' : ''}" data-set-tab="audio" aria-pressed="${activeTab === 'audio'}">Audio</button>
+        <button class="settings-tab ${activeTab === 'kos' ? 'active' : ''}" data-set-tab="kos" aria-pressed="${activeTab === 'kos'}">Kos &amp; Kamera</button>
+        <button class="settings-tab ${activeTab === 'save' ? 'active' : ''}" data-set-tab="save" aria-pressed="${activeTab === 'save'}">Simpan &amp; Panduan</button>
+        ${input.showTestMode ? `<button class="settings-tab ${activeTab === 'tes' ? 'active' : ''}" data-set-tab="tes" aria-pressed="${activeTab === 'tes'}">Mode Tes</button>` : ''}
       </div>
     `;
 
@@ -140,7 +140,7 @@ export function renderSettingsModalHtml(input: SettingsContentInput): string {
       ${tabsHtml}
       <div class="settings-stage">${bodyHtml}</div>
       <div class="settings-footer">
-        <button type="button" id="btn-settings-done" class="settings-done-btn">Simpan dan Kembali</button>
+        <button type="button" id="btn-settings-done" class="settings-done-btn">Simpan &amp; kembali</button>
       </div>
     </div>
   `;
@@ -153,40 +153,40 @@ function renderSettingsAudioTab(input: SettingsContentInput): string {
         <div class="setting-card">
           <div class="setting-card-head">Volume &amp; Suara</div>
           <div class="setting-row">
-            <div class="setting-top">
+            <div class="setting-top" id="vol-master">
               <span>Volume Utama (Master)</span>
               <span id="lbl-vol-master">${Math.round(s.master * 100)}%</span>
             </div>
-            <input id="rng-master" type="range" min="0" max="100" value="${Math.round(s.master * 100)}" />
+            <input id="rng-master" aria-labelledby="vol-master" type="range" min="0" max="100" value="${Math.round(s.master * 100)}" />
           </div>
           <div class="setting-row">
-            <div class="setting-top">
-              <span>Efek Suara (SFX)</span>
+            <div class="setting-top" id="vol-sfx">
+              <span>Efek suara</span>
               <span id="lbl-vol-sfx">${Math.round(s.sfx * 100)}%</span>
             </div>
-            <input id="rng-sfx" type="range" min="0" max="100" value="${Math.round(s.sfx * 100)}" />
+            <input id="rng-sfx" aria-labelledby="vol-sfx" type="range" min="0" max="100" value="${Math.round(s.sfx * 100)}" />
           </div>
           <div class="setting-row">
-            <div class="setting-top">
-              <span>Musik Latar Santai (BGM)</span>
+            <div class="setting-top" id="vol-bgm">
+              <span>Musik latar</span>
               <span id="lbl-vol-bgm">${Math.round(s.bgm * 100)}%</span>
             </div>
-            <input id="rng-bgm" type="range" min="0" max="100" value="${Math.round(s.bgm * 100)}" />
+            <input id="rng-bgm" aria-labelledby="vol-bgm" type="range" min="0" max="100" value="${Math.round(s.bgm * 100)}" />
           </div>
           <div class="setting-row">
-            <div class="setting-top">
-              <span>Suara Lingkungan (Ambience)</span>
+            <div class="setting-top" id="vol-ambience">
+              <span>Suara sekitar</span>
               <span id="lbl-vol-ambience">${Math.round((s.ambience ?? Math.min(s.bgm * 0.9, s.sfx * 0.65)) * 100)}%</span>
             </div>
-            <input id="rng-ambience" type="range" min="0" max="100" value="${Math.round((s.ambience ?? Math.min(s.bgm * 0.9, s.sfx * 0.65)) * 100)}" />
+            <input id="rng-ambience" aria-labelledby="vol-ambience" type="range" min="0" max="100" value="${Math.round((s.ambience ?? Math.min(s.bgm * 0.9, s.sfx * 0.65)) * 100)}" />
           </div>
         </div>
         <div class="setting-card">
-          <div class="setting-card-head">Kontrol Cepat Audio</div>
-          <div class="setting-desc" style="margin-bottom:10px;">Atur bisu atau uji bunyi efek suara kos secara langsung tanpa menutup menu.</div>
+          <div class="setting-card-head">Coba suara</div>
+          <div class="setting-desc" style="margin-bottom:10px;">Coba bunyinya sambil mengatur volume.</div>
           <div class="btn-row settings-audio-actions">
             <button id="btn-toggle-mute" class="${s.muted ? 'btn-danger' : 'btn-secondary'}">
-              ${s.muted ? 'Suara: MATI (Klik Nyalakan)' : 'Suara: NYALA (Klik Bisu)'}
+              ${s.muted ? 'Suara: MATI · Nyalakan' : 'Suara: NYALA · Bisukan'}
             </button>
             <button id="btn-test-sfx" class="btn-success">Tes Suara</button>
           </div>
@@ -342,7 +342,7 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
           <span class="setting-inline-lbl">${label}</span>
           <button type="button" id="btn-access-${key}" class="${enabled ? 'btn-primary' : 'btn-secondary'}" aria-label="${label}" aria-pressed="${!!enabled}">${enabled ? '✓ Aktif' : 'Mati'}</button>
         </div>`).join('')}
-      <p class="setting-hint">Kamera stabil meniadakan putaran konstruksi dan perubahan sudut pandang saat berlari.</p>
+      <p class="setting-hint">Kamera tetap tenang saat membangun dan berlari.</p>
       <details class="access-reset"><summary>Atur ulang aksesibilitas</summary>
         <p>Teks, HUD, ukuran tombol, animasi, getaran, kontras dan kamera stabil kembali ke setelan awal. Progres tetap aman.</p>
         <button id="btn-access-reset" type="button" class="btn-secondary">Kembalikan setelan awal</button>
@@ -371,7 +371,7 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
               <input id="inp-kos-name" type="text" maxlength="18" value="${escapeHtml(input.kosName)}" placeholder="Nama kos..." readonly />
               <span class="setting-lock-tag" title="Tingkat kesulitan">${escapeHtml(diffPreset.label)}</span>
             </div>
-            <div class="setting-desc">Nama kos, karakter Juragan, &amp; kesulitan ditetapkan saat awal main baru.</div>
+            <div class="setting-desc">Nama, karakter, dan kesulitan dipilih saat mulai main.</div>
           </div>
 
           <div class="setting-card">
@@ -463,10 +463,9 @@ function renderSettingsKosTab(input: SettingsContentInput): string {
 function renderSettingsTesTab(): string {
   return `
       <div class="setting-card">
-        <div class="setting-card-head">Mode Tes / Sandbox (khusus build dev)</div>
+        <div class="setting-card-head">Pilih skenario tes</div>
         <div class="dialog-bubble" style="margin-bottom:10px; font-size:13px;">
-          Mulai cepat dari titik progresi tertentu tanpa bermain dari Hari 1. Progres tes hanya disimpan di memori
-          dan <b>tidak menimpa save asli</b>.
+          Coba skenario apa saja. Progres tes <b>tidak menimpa save asli</b>.
         </div>
         <div class="setting-grid-2">
           ${TEST_SCENARIOS.map(
@@ -480,7 +479,7 @@ function renderSettingsTesTab(): string {
       <div class="setting-card">
         <div class="setting-card-head">Mode Tes Custom</div>
         <div class="dialog-bubble" style="margin-bottom:10px; font-size:13px;">
-          Game baru mulai normal; centang sendiri isi awalnya.
+          Pilih bekal awalmu untuk hari pertama.
         </div>
         <div class="setting-inline-row" style="flex-wrap:wrap; gap:6px;">
           ${TEST_CUSTOM_ROOM_CHOICES.map(
@@ -504,7 +503,7 @@ function renderSettingsSaveTab(input: SettingsContentInput): string {
     return `
       <div class="settings-cols-2 settings-save-cols">
         <div class="setting-card">
-          <div class="setting-card-head">Slot Save Manual (3 Slot)</div>
+          <div class="setting-card-head">Simpan manual</div>
           <div class="settings-current">
             <strong>Autosave · ${escapeHtml(input.kosName)}${input.day ? ` · Hari ${input.day}` : ''}</strong>
             <span>Mulai Baru akan menyalin progres lama ke slot kosong pertama.</span>
@@ -542,7 +541,7 @@ function renderSettingsSaveTab(input: SettingsContentInput): string {
 
         <div class="settings-col-stack">
           <div class="setting-card">
-            <div class="setting-card-head">Panduan &amp; Laporan Bug</div>
+            <div class="setting-card-head">Panduan${input.showErrorLog ? ' &amp; laporan bug' : ''}</div>
             <div class="setting-grid-2">
               <button id="btn-open-help" class="btn-secondary">Panduan Main</button>
               <button id="btn-replay-tour" class="btn-primary">Tur HUD</button>

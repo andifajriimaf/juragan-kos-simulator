@@ -18,7 +18,7 @@ export function addLakeOuterRoadFences(kit: Kit, colliders: AABB[]): void {
     for (let i = 1; i < steps; i++) {
       const x = -LAKE_GATE_X + length * i / steps;
       kit.box(0x95613b,x,.68,z,.20,1.36,.20);
-      kit.box(0xc79456,x,1.39,z,.25,.10,.25);
+      kit.box([0xc79456, 0xb87c47, 0xd19b5e][i%3],x,1.39,z,.25,.10,.25);
     }
     for (const y of [.43,.92]) kit.box(0xbc8852,0,y,z,length,.15,.14);
     // A single uninterrupted collider per side also covers the rail gaps.
