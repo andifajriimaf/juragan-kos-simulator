@@ -119,3 +119,15 @@ test('6.1.6: loading di picker karakter & error state di layar HP terpasang', ()
   assert.ok(err.includes('Layar HP gagal dimuat'));
   assert.ok(err.includes('role="alert"'));
 });
+
+test('Notifikasi memisahkan pemasukan dan pengeluaran serta mengamankan teks transaksi', () => {
+  const html = renderNotices([], { rooms: [], bankHistory: [
+    { id: '1', day: 1, title: 'Sewa', amount: 300000, category: 'sewa' },
+    { id: '2', day: 2, title: '<kipas>', amount: -50000, category: 'belanja' },
+  ] });
+  assert.match(html, /Keluhan penghuni \(0\)/);
+  assert.match(html, /Pengeluaran −Rp/);
+  assert.match(html, /Pemasukan \+Rp/);
+  assert.ok(html.indexOf('Pengeluaran') < html.indexOf('Pemasukan +'));
+  assert.ok(html.includes('&lt;kipas&gt;'));
+});

@@ -22,6 +22,7 @@ export interface NotificationEntry {
 }
 
 export interface NotificationCenter {
+  unreadImportant: boolean;
   nextId: number;
   queue: NotificationEntry[];
   active: NotificationEntry[];
@@ -37,7 +38,7 @@ export const MAX_ACTIVE_TOASTS = 2;
 /** Jarak minimum antar toast yang muncul (ms). */
 export const TOAST_MIN_GAP_MS = 350;
 /** Lama toast tampil sebelum hilang sendiri (ms). */
-export const TOAST_VISIBLE_MS = 3600;
+export const TOAST_VISIBLE_MS = 2800;
 /** Pesan sama dalam jendela ini tidak diulang. */
 export const DEDUPE_WINDOW_MS = 5000;
 /** Notifikasi pemasukan dalam jendela ini digabung jadi satu. */
@@ -47,6 +48,7 @@ export const HISTORY_LIMIT = 30;
 
 export function createNotificationCenter(): NotificationCenter {
   return {
+    unreadImportant: false,
     nextId: 1,
     queue: [],
     active: [],
@@ -60,6 +62,7 @@ export function createNotificationCenter(): NotificationCenter {
 
 /** Kosongkan antrean, aktif, & riwayat notifikasi saat mulai run baru atau memuat save lain. */
 export function resetNotificationCenter(center: NotificationCenter): void {
+  center.unreadImportant = false;
   center.nextId = 1;
   center.queue.length = 0;
   center.active.length = 0;
@@ -72,6 +75,7 @@ export function resetNotificationCenter(center: NotificationCenter): void {
 
 function rememberHistory(center: NotificationCenter, entry: NotificationEntry): void {
   center.history.unshift(entry);
+  if (isBannerLevel(entry.level) || entry.level === 'mendesak') center.unreadImportant = true;
   while (center.history.length > HISTORY_LIMIT) center.history.pop();
 }
 

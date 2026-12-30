@@ -27,8 +27,19 @@ export function renderGuide() {
 }
 
 export function renderNotices(
-  rows: readonly { level: string; message: string; action?: NotificationAction | null }[]
+  rows: readonly { level: string; message: string; action?: NotificationAction | null }[],
+  st?: Pick<GameState, 'rooms' | 'bankHistory'>
 ) {
+  const complaints = st?.rooms.flatMap(room => {
+    const issue = room.tenant?.complaint;
+    if (!issue) return [];
+    return [`<div class="hp-card"><strong>Kamar ${room.id} · ${issue.resolved ? 'Selesai' : 'Perlu ditangani'}</strong>
+      <span>${escapeHtml(issue.message)}</span></div>`];
+  }) ?? [];
+  const transactions = st?.bankHistory?.slice(-30).reverse().map(tx =>
+    `<div class="hp-card"><strong>Hari ${tx.day} · ${tx.amount < 0 ? 'Pengeluaran −' : 'Pemasukan +'}${formatRp(Math.abs(tx.amount))}</strong>
+      <span>${escapeHtml(tx.title)}</span></div>`
+  ) ?? [];
   const cards = rows
     .map((n) => {
       const visual = resolveNotificationVisual(n.level);
@@ -49,7 +60,11 @@ export function renderNotices(
   });
   return page(
     'Notifikasi',
-    `<p>Riwayat notifikasi sesi ini — ketuk tombol untuk langsung menuju tindakan terkait.</p>
+    `<details class="hp-card"><summary>Keluhan penghuni (${complaints.length})</summary>
+      ${complaints.join('') || 'Belum ada keluhan.'}<button data-app="wa">Buka WhatsApp</button></details>
+    <details class="hp-card"><summary>Pemasukan &amp; pengeluaran</summary>
+      ${transactions.join('') || 'Belum ada transaksi.'}<button data-app="bank">Buka Bank</button></details>
+    <p>Riwayat notifikasi sesi ini</p>
     ${cards || emptyHtml}
     <button data-app="billing">Tagihan</button> <button data-app="wa">WhatsApp</button>`
   );

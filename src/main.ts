@@ -13,7 +13,6 @@ import {
   pushIncomeNotification,
   pushNotification,
   recentHistory,
-  reopenNotification,
   resetNotificationCenter,
   tickNotificationCenter,
   TOAST_VISIBLE_MS,
@@ -1440,7 +1439,11 @@ class JuraganKosGame {
     const self = this;
     return {
       openPhoneSettings: () => this.openSettingsModal(),
-      phoneNotices: () => recentHistory(this._notifications, 30),
+      phoneNotices: () => {
+        this._notifications.unreadImportant = false;
+        this.syncNoticeDot();
+        return recentHistory(this._notifications, 30);
+      },
       get state() {
         return self.state;
       },
@@ -1601,8 +1604,8 @@ class JuraganKosGame {
   private readonly _notifOut: NotificationEntry[] = [];
   private _notifBannerEl: HTMLElement | null = null;
   private _notifBannerTimer: number | null = null;
-  private _notifHistoryBtn: HTMLButtonElement | null = null;
-  private _notifHistoryPanel: HTMLElement | null = null;
+  private readonly noticeButton = document.getElementById('btn-phone');
+  private noticeDotVisible = false;
   private _dailyAlertDay = -1;
   private readonly _dailyAlertKeys = new Set<string>();
 
@@ -1633,17 +1636,17 @@ class JuraganKosGame {
   private flushNotifications(nowMs: number) {
     const out = this._notifOut;
     tickNotificationCenter(this._notifications, nowMs, out);
-    for (let i = 0; i < out.length; i++) this.renderNotification(out[i], nowMs);
+    for (let i = 0; i < out.length; i++) this.renderNotification(out[i]);
+    this.syncNoticeDot();
   }
 
-  private renderNotification(entry: NotificationEntry, nowMs: number) {
+  private renderNotification(entry: NotificationEntry) {
     sfx.playBell();
     if (isBannerLevel(entry.level)) {
       this.showNotificationBanner(entry);
     } else {
       this.appendToastEl(entry.level, entry.level === 'pencapaian' ? `✨ ${entry.message}` : entry.message);
     }
-    this.refreshNotifHistoryUi(nowMs);
   }
 
   private appendToastEl(level: NotificationLevel, msg: string) {
@@ -1676,7 +1679,7 @@ class JuraganKosGame {
     if (this._notifBannerTimer !== null) window.clearTimeout(this._notifBannerTimer);
     this._notifBannerTimer = window.setTimeout(() => {
       this.hideNotificationBanner();
-    }, TOAST_VISIBLE_MS * 1.6);
+    }, TOAST_VISIBLE_MS);
   }
 
   private hideNotificationBanner() {
@@ -1691,60 +1694,19 @@ class JuraganKosGame {
     this.flushNotifications(nowMs);
   }
 
-  /** Tombol "riwayat" + panel notifikasi yang bisa dibuka kembali (UX-93). */
-  private refreshNotifHistoryUi(nowMs: number) {
-    const entries = recentHistory(this._notifications, 10);
-    let btn = this._notifHistoryBtn;
-    if (!btn) {
-      if (entries.length === 0) return;
-      btn = document.createElement('button');
-      btn.type = 'button';
-      btn.id = 'hud-notif-history';
-      btn.className = 'hud-notif-history';
-      btn.setAttribute('aria-label', 'Riwayat notifikasi');
-      btn.textContent = '🔔 Riwayat';
-      btn.addEventListener('click', () => this.toggleNotifHistoryPanel(nowMs));
-      document.body.appendChild(btn);
-      this._notifHistoryBtn = btn;
-      const panel = document.createElement('div');
-      panel.id = 'hud-notif-history-panel';
-      panel.className = 'hud-notif-history-panel hidden';
-      document.body.appendChild(panel);
-      this._notifHistoryPanel = panel;
-    }
-    const panel = this._notifHistoryPanel;
-    if (!panel || panel.classList.contains('hidden')) return;
-    panel.innerHTML = '';
-    for (const e of entries) {
-      const row = document.createElement('button');
-      row.type = 'button';
-      row.className = `hud-notif-history-row notif-${e.level}`;
-      row.textContent = e.message;
-      row.addEventListener('click', () => {
-        reopenNotification(this._notifications, e.id, performance.now());
-        this.flushNotifications(performance.now());
-      });
-      panel.appendChild(row);
-    }
-  }
-
-  private toggleNotifHistoryPanel(nowMs: number) {
-    if (this.pakRtIntroLocked || document.getElementById('hud-tour-backdrop')) return;
-    const panel = this._notifHistoryPanel;
-    if (!panel) return;
-    const wasHidden = panel.classList.contains('hidden');
-    panel.classList.toggle('hidden', !wasHidden);
-    if (wasHidden) this.refreshNotifHistoryUi(nowMs);
+  private syncNoticeDot() {
+    const unread = this._notifications.unreadImportant;
+    if (this.noticeDotVisible === unread) return;
+    this.noticeDotVisible = unread;
+    this.noticeButton?.toggleAttribute('data-unread-notice', unread);
+    this.noticeButton?.setAttribute('aria-label', unread ? 'HP Juragan, ada notifikasi penting' : 'HP Juragan');
   }
 
   /** Reset riwayat & antrean notifikasi saat mulai game baru, muat slot, impor, atau reset Hari 1. */
   private resetNotificationHistory() {
     resetNotificationCenter(this._notifications);
     this._notifOut.length = 0;
-    this._notifHistoryBtn?.remove();
-    this._notifHistoryBtn = null;
-    this._notifHistoryPanel?.remove();
-    this._notifHistoryPanel = null;
+    this.syncNoticeDot();
     this.hideNotificationBanner();
     this.elToastContainer.replaceChildren();
     this._dailyAlertDay = -1;
