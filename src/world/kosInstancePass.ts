@@ -1,8 +1,12 @@
+import { KosActorVisibility } from './kosActorVisibility.ts';
+import type { KosShadowVolume } from './kosShadowVolume.ts';
+import { KosPanel } from './kosOccluders.ts';
 import { KosSceneryRow } from './kosSceneryRow.ts';
 import { ActiveBuffer } from './activeBuffer.ts';
 import * as THREE from 'three';
 
-type Source = { mesh: THREE.Mesh; geometry: THREE.BufferGeometry; size?: THREE.Vector3 };
+type Surface = THREE.MeshStandardMaterial | THREE.MeshLambertMaterial | THREE.MeshBasicMaterial;
+type Source = { mesh: THREE.Mesh; material: Surface; geometry: THREE.BufferGeometry; size?: THREE.Vector3 };
 type Batch = { draw: THREE.InstancedMesh; sources: Source[]; stream: ActiveBuffer };
 const identity = new THREE.Matrix4();
 
@@ -27,9 +31,20 @@ function writeMatrix(draw: THREE.InstancedMesh, index: number, matrix: THREE.Mat
   return false;
 }
 
-// Reuse only the exact same material. Shared cached boxes have canonical UVs
-// and normals. Other shapes must share their actual geometry, including UVs.
+// The room builder creates a separate plaster material per room. Paint and
+// lamp faults change its color. Keep mismatches and fade clones independent.
+function sameSurface(mat: Surface, other: THREE.Material | THREE.Material[]): boolean {
+  if (mat === other) return true;
+  if (!mat.userData.roomPlaster || !(other instanceof THREE.MeshLambertMaterial ||
+      other instanceof THREE.MeshStandardMaterial) || !other.userData.roomPlaster) return false;
+  return mat.type === other.type && mat.map === other.map && mat.color.equals(other.color) &&
+    mat.visible && !mat.transparent && mat.opacity === 1 && mat.depthWrite && mat.side === other.side;
+}
+
+// Shared cached boxes have canonical UVs and normals. Other shapes must
+// share their actual geometry, including UVs.
 export class KosInstancePass {
+  private readonly actors = new KosActorVisibility();
   private readonly rows: KosSceneryRow[] = [];
   private readonly cube = new THREE.BoxGeometry();
   private readonly view = new THREE.Frustum();
@@ -40,7 +55,7 @@ export class KosInstancePass {
   private readonly scene: THREE.Scene;
   readonly dispose: () => void;
 
-  constructor(scene: THREE.Scene, skip: THREE.Object3D[]) {
+  constructor(scene: THREE.Scene, skip: THREE.Object3D[], volume?: KosShadowVolume) {
     this.scene = scene;
     this.collect(scene, this.building, skip);
     for (const row of this.rows) row.mount(scene);
@@ -54,11 +69,15 @@ export class KosInstancePass {
           scene.overrideMaterial || !scene.matrixWorld.equals(identity)) return;
       pass.view.setFromProjectionMatrix(pass.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       const shadows = renderer.shadowMap;
-      if (camera.layers.mask & 1) {
-        for (let i = 0; i < pass.rows.length; i++) pass.rows[i].sync(pass.view, shadows.enabled && (shadows.autoUpdate || shadows.needsUpdate));
+      const refresh = shadows.enabled && (shadows.autoUpdate || shadows.needsUpdate);
+      if (volume && !renderer.clippingPlanes?.length) {
+        pass.actors.begin(scene, camera, pass.view, volume, refresh, shadows.type);
       }
-      pass.sync(pass.building, camera);
-      pass.sync(pass.shop, camera);
+      if (camera.layers.mask & 1) {
+        for (let i = 0; i < pass.rows.length; i++) pass.rows[i].sync(pass.view, refresh);
+      }
+      pass.sync(pass.building, camera, refresh);
+      pass.sync(pass.shop, camera, refresh);
     };
     scene.onAfterRender = function (renderer, world, camera, geometry, material, group) {
       pass.restore();
@@ -69,6 +88,7 @@ export class KosInstancePass {
       this.clear(this.shop);
       this.clear(this.building);
       for (const row of this.rows) row.dispose();
+      this.actors.building.length = this.actors.shop.length = 0;
       this.rows.length = 0;
       this.cube.dispose();
       scene.onBeforeRender = before;
@@ -78,6 +98,7 @@ export class KosInstancePass {
 
   replaceShop(root: THREE.Group): void {
     this.clear(this.shop);
+    this.actors.shop.length = 0;
     this.collect(root, this.shop, []);
   }
 
@@ -94,8 +115,12 @@ export class KosInstancePass {
     const visit = (mesh: THREE.Object3D): void => {
       if (skip.includes(mesh) || mesh instanceof THREE.LOD || mesh instanceof THREE.Bone) return;
       for (const child of mesh.children) visit(child);
+      if (mesh instanceof THREE.Mesh) KosPanel.collect(mesh, root === this.scene ? this.actors.building : this.actors.shop);
       if (root === this.scene && mesh instanceof THREE.InstancedMesh &&
           (mesh.name.startsWith('distant-tree-') || mesh.name.startsWith('road-curb-') ||
+           mesh.name.startsWith('road-grate-') || mesh.name === 'road-markings' ||
+           mesh.name === 'kos-roof-eave-cap-tiles' || mesh.name === 'kos-roof-ridge-cap-tiles' ||
+           mesh.name === 'kos-roof-ribs-instanced' || mesh.name === 'blockb-lux-slats-instanced' ||
            mesh.name.startsWith('kos-garden-lamp-') || mesh.name === 'roadside-shrubs' ||
            mesh.parent?.name === 'kos-street-lamps' && mesh.material instanceof THREE.MeshStandardMaterial)) {
         this.rows.push(new KosSceneryRow(mesh));
@@ -103,7 +128,7 @@ export class KosInstancePass {
       }
       if (!(mesh instanceof THREE.Mesh) || mesh.children.length ||
           (mesh instanceof THREE.InstancedMesh && !mesh.userData.fixedBoxes) ||
-          mesh instanceof THREE.SkinnedMesh || mesh.morphTargetInfluences || mesh.castShadow ||
+          mesh instanceof THREE.SkinnedMesh || mesh.morphTargetInfluences ||
           mesh.renderOrder || mesh.layers.mask !== 1 || !mesh.frustumCulled ||
           mesh.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender ||
           mesh.onAfterRender !== THREE.Object3D.prototype.onAfterRender) return;
@@ -112,9 +137,10 @@ export class KosInstancePass {
           mat instanceof THREE.MeshBasicMaterial) || mat.transparent || mat.alphaTest || mat.depthWrite === false) return;
       const geometry = mesh.geometry;
       const box = geometry instanceof THREE.BoxGeometry && (geometry.userData.canonicalBox || mesh.userData.fixedBoxes);
-      const key = [box ? 'cube' : geometry.uuid, mat.uuid, mesh.receiveShadow].join('/');
+      const surface = mat.userData.roomPlaster ? 'plaster' : mat.uuid;
+      const key = [box ? 'cube' : geometry.uuid, surface, mesh.receiveShadow].join('/');
       const size = box ? new THREE.Vector3(geometry.parameters.width, geometry.parameters.height, geometry.parameters.depth) : undefined;
-      const part = { mesh, geometry, size };
+      const part = { mesh, material: mat, geometry, size };
       const list = groups.get(key);
       if (list) list.push(part);
       else groups.set(key, [part]);
@@ -125,7 +151,7 @@ export class KosInstancePass {
       const first = sources[0];
       let capacity = 0;
       for (const { mesh } of sources) capacity += mesh instanceof THREE.InstancedMesh ? mesh.count : 1;
-      const draw = new THREE.InstancedMesh(first.size ? this.cube : first.geometry, first.mesh.material, capacity);
+      const draw = new THREE.InstancedMesh(first.size ? this.cube : first.geometry, first.material, capacity);
       draw.name = 'kos-repeated-parts';
       draw.visible = draw.frustumCulled = draw.matrixAutoUpdate = false;
       draw.raycast = () => {};
@@ -136,7 +162,7 @@ export class KosInstancePass {
     }
   }
 
-  private sync(batches: Batch[], camera: THREE.Camera): void {
+  private sync(batches: Batch[], camera: THREE.Camera, refresh: boolean): void {
     if (!(camera.layers.mask & 1)) return;
     for (let i = 0; i < batches.length; i++) {
       const { sources, draw, stream } = batches[i];
@@ -145,9 +171,11 @@ export class KosInstancePass {
       let count = 0;
       let changed = false;
       for (let j = 0; j < sources.length; j++) {
-        const { mesh, size, geometry } = sources[j];
-        if (mesh.material !== draw.material || mesh.geometry !== geometry || mesh.layers.mask !== 1 ||
-            mesh.receiveShadow !== draw.receiveShadow || mesh.castShadow || mesh.renderOrder ||
+        const { mesh, material, size, geometry } = sources[j];
+        // A color-only batch cannot replace an offscreen shadow caster on a refresh.
+        if ((refresh && mesh.castShadow) || mesh.material !== material || !sameSurface(material, draw.material) ||
+            mesh.geometry !== geometry || mesh.layers.mask !== 1 ||
+            mesh.receiveShadow !== draw.receiveShadow || mesh.renderOrder ||
             !shown(mesh, this.scene) || !mesh.intersectsFrustum(this.view) || mesh.matrixWorld.determinant() <= 0) continue;
         this.hidden.push(mesh);
         if (mesh instanceof THREE.InstancedMesh) {
@@ -173,6 +201,7 @@ export class KosInstancePass {
   }
 
   private restore(): void {
+    this.actors.restore();
     for (let i = 0; i < this.rows.length; i++) this.rows[i].restore();
     if (!this.hidden.length) return;
     for (let i = 0; i < this.hidden.length; i++) this.hidden[i].visible = true;

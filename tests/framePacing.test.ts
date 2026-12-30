@@ -6,6 +6,7 @@ import {
   createDisplayPeriodTracker,
   frameCadencePeriods,
   isFrameDue,
+  shadowIntervalSeconds,
   trackDisplayPeriod,
 } from '../src/game/core/framePacing.ts';
 
@@ -81,4 +82,11 @@ test('trackDisplayPeriod adapts to sustained lower refresh, not an isolated drop
   assert.equal(tracker.periodMs, HZ60);
   for (let i = 0; i < 20; i++) trackDisplayPeriod(tracker, 40);
   assert.equal(tracker.periodMs, HZ60);
+});
+
+test('walking keeps the slower shadow cadence on mobile and desktop across maps', () => {
+  assert.equal(shadowIntervalSeconds(true, false), 0.25);
+  assert.equal(shadowIntervalSeconds(true, true), 0.14);
+  assert.equal(shadowIntervalSeconds(false, false), 0.12);
+  assert.equal(shadowIntervalSeconds(false, true), 0.05);
 });

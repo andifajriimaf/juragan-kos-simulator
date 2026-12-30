@@ -64,6 +64,13 @@ export function trackDisplayPeriod(tracker: DisplayPeriodTracker, rafDeltaMs: nu
   }
 }
 
+// At 4.6 m/s even a normal step exceeds 0.085 m at 30 or 45 FPS.
+// Use the same sprint decision as the player animation on every map.
+export function shadowIntervalSeconds(mobile: boolean, sprinting: boolean): number {
+  if (mobile) return sprinting ? 0.14 : 0.25;
+  return sprinting ? 0.05 : 0.12;
+}
+
 /** Berapa periode refresh yang harus dilewati agar FPS tidak melewati target `minFrameMs`. */
 export function frameCadencePeriods(minFrameMs: number, displayPeriodMs: number): number {
   const period = Math.min(MAX_DISPLAY_PERIOD_MS, Math.max(MIN_DISPLAY_PERIOD_MS, displayPeriodMs));
