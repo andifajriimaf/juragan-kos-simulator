@@ -1,5 +1,10 @@
 // Ilustrasi kecil statis, hanya dirender saat aplikasi dibuka.
 const paths = {
+  bill: 'M5 3h14v18l-3-2-4 2-4-2-3 2zM9 7h6M9 11h6M9 15h3',
+  report: 'M3 3v18h18M7 17v-4m5 4V8m5 9V4',
+  staff: 'M15 21v-3c0-5-12-5-12 0v3M13 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M16 5q6 3 0 6M17 14q5 0 5 6',
+  smile: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 14q4 6 8 0M9 9h.1m5.9 0h.1',
+  bolt: 'M14 2 4 14h7l-1 8 10-12h-7z',
   incoming: 'M18 6 6 18m0-10v10h10', outgoing:'M6 18 18 6m0 10V6H8',
   task: 'M8 5H5v16h14V5h-3 M9 3h6v4H9z M8 14l3 3 5-6',
   cal: 'M4 5h16v16H4z M8 3v5m8-5v5M4 10h16M8 14h1m3 0h1m3 0h.1M8 17h1m3 0h1',
@@ -16,7 +21,6 @@ const paths = {
 const art = {
   sweep: '<path d="M33 5 19 24" stroke="#915637" stroke-width="4" stroke-linecap="round"/><path d="M15 16Q15 24 4 27Q9 37 24 36L27 23Z" fill="#d28a37"/><path d="M13 24l-5 6m10-3-3 7m7-5-1 5" stroke="#fbcb78" stroke-width="2"/><path d="M16 17l10 7" stroke="#ac5134" stroke-width="5" stroke-linecap="round"/>',
   water: '<path d="M20 29V14" stroke="#41654b" stroke-width="3"/><path d="M20 20Q4 20 5 7Q18 5 20 20" fill="#5c9b65"/><path d="M20 16Q19 3 35 4Q34 18 20 16" fill="#82af59"/><path fill="#b5623e" d="M10 23h20l-3 13H13z"/><rect x="8" y="21" width="24" height="6" rx="2" fill="#e2915e"/>',
-  coffee: '<path d="M29 15q10-1 6 7-2 4-7 3" stroke="#935130" stroke-width="3" fill="none"/><path fill="#c0764d" d="M6 15h24q0 17-12 17T6 15"/><ellipse cx="18" cy="15" rx="12" ry="4" fill="#f6dfb4"/><ellipse cx="18" cy="15" rx="9" ry="2.6" fill="#7b4128"/><path d="M7 33h24" stroke="#81543b" stroke-width="3" stroke-linecap="round"/><path d="M14 10q-3-3 0-6m7 6q-3-3 0-6" fill="none" stroke="#b98c6a" stroke-width="2"/>',
   package: '<path fill="#bd7742" d="M5 11l15-6 15 6v19l-15 6-15-6z"/><path fill="#ecaa5e" d="M5 11l15 6v19L5 30z"/><path fill="#f9c882" d="M5 11l15-6 15 6-15 6z"/><path fill="#fff3c9" d="M11 9l5-2 15 6v9l-5 2v-9z"/><path stroke="#975933" stroke-width="2" d="M8 25l7 3"/>'
 };
 

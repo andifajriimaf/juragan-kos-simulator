@@ -23,7 +23,7 @@ import {
 
 // ── B-13: aktivitas harian terlalu repetitif? ────────────────────────────────
 
-const CORE_DAILY_IDS: readonly DailyTaskId[] = ['sweep', 'water', 'coffee', 'package'];
+const CORE_DAILY_IDS: readonly DailyTaskId[] = ['sweep', 'water', 'package'];
 
 export interface DailyRepetitionAudit {
   readonly daysTracked: number;
@@ -48,7 +48,7 @@ function automationHelpCount(state: GameState): number {
   return count;
 }
 
-/** B-13: evaluasi rutinitas harian — apakah pemain mengulang 4 tugas inti terus-menerus? */
+/** B-13: evaluasi rutinitas harian — apakah pemain mengulang tugas inti terus-menerus? */
 export function evaluateDailyRepetition(state: GameState): DailyRepetitionAudit {
   const day = Number.isFinite(state.day) ? Math.max(1, Math.floor(state.day)) : 1;
   const history = buildRecentTaskHistory(state);
@@ -73,7 +73,7 @@ export function evaluateDailyRepetition(state: GameState): DailyRepetitionAudit 
   const hasDailyChallenge = getDailyTaskChallenge(state) !== null;
 
   const sweepBonus = getDailyTaskVariant('sweep', day).bonusPct > 0 || getDailyTaskVariant('water', day).bonusPct > 0;
-  const socialBonus = getDailyTaskVariant('coffee', day).bonusPct > 0 || getDailyTaskVariant('package', day).bonusPct > 0;
+  const socialBonus = getDailyTaskVariant('package', day).bonusPct > 0;
   let suggestedFocus: DailyTaskFocusId = sweepBonus ? 'bersih' : socialBonus ? 'sosial' : 'seimbang';
 
   let verdict: DailyRepetitionAudit['verdict'];
@@ -103,7 +103,7 @@ export function evaluateDailyRepetition(state: GameState): DailyRepetitionAudit 
   if (verdict === 'monoton') {
     advice = `Aktivitas terasa berulang (${fullDays} hari penuh berturut-turut) — ganti fokus ke ${getDailyTaskFocusOption(suggestedFocus).label}, buka tugas tambahan (Laundry/kebun/peliharaan), atau aktifkan otomasi Kang Ujang/Penyiram Otomatis.`;
   } else if (verdict === 'cukup') {
-    advice = `Coba variasikan rutinitas: pilih fokus ${getDailyTaskFocusOption(suggestedFocus).label} hari ini, kerjakan tugas tambahan, atau pakai otomasi agar 4 tugas inti tidak terasa sama tiap hari.`;
+    advice = `Coba variasikan rutinitas: pilih fokus ${getDailyTaskFocusOption(suggestedFocus).label} hari ini, kerjakan tugas tambahan, atau pakai otomasi agar tugas inti tidak terasa sama tiap hari.`;
   } else {
     advice = `Variasi harian sudah bagus — fokus ${focusOpt.label}, ${extraTaskCount} tugas tambahan, & ${automationOwned} otomasi membantu mengurangi pengulangan.`;
   }
@@ -267,7 +267,7 @@ export function evaluateLongTermConsequences(state: GameState): LongTermConseque
   const summary = `Konsekuensi jangka panjang: ${log.length} keputusan (${positiveDecisions}+/${negativeDecisions}−) · ${atRiskTenants} penghuni berisiko pindah · ${lateCount} menunggak · ${unresolvedComplaints} keluhan · reputasi ${reputation}/100 → ${verdict}.`;
   const advice =
     verdict === 'risiko'
-      ? 'Ada konsekuensi yang menumpuk: selesaikan keluhan, tagih tunggakan dengan tempo yang jelas, & beri apresiasi (kopi/turun tarif) supaya penghuni tidak pindah massal.'
+      ? 'Ada konsekuensi yang menumpuk: selesaikan keluhan, tagih tunggakan dengan tempo yang jelas, & pertimbangkan penyesuaian tarif supaya penghuni tidak pindah massal.'
       : verdict === 'waspada'
         ? 'Perhatikan sinyal jangka panjang: kurangi keputusan yang menurunkan loyalitas, segera bereskan keluhan, & jaga tunggakan tetap 0.'
         : 'Keputusan & loyalitas jangka panjang aman — keputusan baik (tempo, turun tarif, selesaikan keluhan) akan terbawa ke siklus berikutnya.';

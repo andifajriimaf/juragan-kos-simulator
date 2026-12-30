@@ -21,12 +21,11 @@ export async function checkQuickActions(game) {
   const done = (_title, _detail, complete) => complete();
   game.openSweepCleanMinigame = done;
   game.openWateringMinigame = done;
-  game.openBrewCoffeeMinigame = done;
   st.timeOfDay = 9;
-  click('sweep');
+  game.createPhoneCallbacks().onTapDailyTask('sweep');
   check(chores.sweptMorning, 'Sapu gagal');
   st.timeOfDay = 16;
-  click('water');
+  game.createPhoneCallbacks().onTapDailyTask('water');
   check(chores.wateredAfternoon, 'Siram gagal');
   risk.laundrySupplies = 1;
   const before = st.money;
@@ -34,31 +33,22 @@ export async function checkQuickActions(game) {
   check(risk.laundrySupplies > 1 && st.money < before, 'Stok/saldo tidak berubah');
   room.lampBroken = true;
   const cash = st.money;
-  click('bulk_maintain');
+  game.createPhoneCallbacks().onRoomsBulkMaintain();
   check(!room.lampBroken && st.money < cash, 'Servis gagal');
   tenant.rentStatus = 'paid';
   tenant.nextBillDay = st.day + 1;
   click('chase_rent');
   check(tenant.lastScheduleReminderBillDay === tenant.nextBillDay &&
     st.whatsappMessages.some(m => m.roomId === room.id && m.isReminder), 'WA pengingat gagal');
-  const balance = st.money;
-  const previous = new Set(st.bankHistory.map(tx => tx.id));
-  click('coffee');
-  const choices = () => [...document.querySelectorAll('#rpg-dialogue-choices button')];
-  choices().find(b => b.textContent.includes('Pilihan lain'))?.click();
-  const coffee = choices().find(b => b.textContent.includes('Traktir Kopi Panas'));
-  check(coffee, 'Pilihan traktir tidak muncul');
-  await new Promise(resolve => setTimeout(resolve, 300)); // pelindung ketuk ganda dialog
-  coffee.click();
-  // Peti bonus aktivitas juga bisa cair bersamaan dengan pembayaran kopi.
-  const ledger = st.bankHistory.filter(tx => !previous.has(tx.id));
-  check(chores.coffeeSoldCount === 1 && ledger.some(tx => tx.amount === -5000 && tx.title.includes('Kopi')),
-    'Traktir tidak tercatat');
-  check(st.money === balance + ledger.reduce((sum, tx) => sum + tx.amount, 0), 'Saldo tidak cocok');
+  game.phone.close(true);
+  game.openTenantModal(0);
+  const choices = document.querySelector('#rpg-dialogue-choices');
+  check(choices?.querySelector('button') && !/kopi|☕/i.test(choices.textContent), 'Dialog penghuni menawarkan kopi');
+  game.dialogue.close();
   game.openPhone('home');
   check(!document.querySelector('#phone-screen-body [data-quick-action]'), 'Aksi selesai masih ditawarkan');
   game.phone.close(true);
-  return '6 aksi cepat dan kondisi kosong lulus';
+  return '5 aksi cepat dan kondisi kosong lulus';
 }
 
 // Uji integrasi lima fase harian pada 12 kamar. Bukan simulasi peluang menang.

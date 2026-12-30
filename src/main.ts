@@ -379,7 +379,6 @@ import { updateRaycastTarget, type RaycastTargetHost } from './ui/interactions/r
 import { launchRpgDialogue } from './ui/dialogue/rpgDialogueLauncher';
 import { launchQuickRepairMinigame } from './ui/modals/quickRepairMinigame';
 import { launchWateringMinigame } from './ui/modals/wateringMinigame';
-import { launchBrewCoffeeMinigame } from './ui/modals/brewCoffeeMinigame';
 import { launchSweepCleanMinigame } from './ui/modals/sweepCleanMinigame';
 import { isPointInsideLaundryInterior, LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from './world/laundryBounds';
 import { updateAutoCloseDoorsState, type AutoCloseDoorsHost } from './ui/autoCloseDoors';
@@ -3169,21 +3168,6 @@ class JuraganKosGame {
     );
   }
 
-  private openBrewCoffeeMinigame(title: string, desc: string, onDone: () => void) {
-    const self = this;
-    launchBrewCoffeeMinigame(
-      {
-        get modalOpen() { return self.modalOpen; },
-        openModal: (t, h) => this.openModal(t, h),
-        closeModal: () => this.closeModal(),
-        recordWeeklyProgress: (k, d) => this.recordWeeklyProgress(k, d),
-      },
-      title,
-      desc,
-      onDone
-    );
-  }
-
   private openSweepCleanMinigame(
     title: string,
     desc: string,
@@ -3791,7 +3775,6 @@ class JuraganKosGame {
       pushWaSimple: (roomIdx, text) => this.pushWaSimple(roomIdx, text),
       openShopModal: () => this.openShopModal(),
       openQuickRepairMinigame: (title, desc, onDone) => this.openQuickRepairMinigame(title, desc, onDone),
-      openBrewCoffeeMinigame: (title, desc, onDone) => this.openBrewCoffeeMinigame(title, desc, onDone),
       openFurnitureRepairModal: (roomIdx, fId) => this.openFurnitureRepairModal(roomIdx, fId),
       openDramaMediation: (room) => this.openDramaMediation(room),
       openCharacterArcStep: (roomIdx, arcId, stepIdx) => this.openCharacterArcStep(roomIdx, arcId, stepIdx),
@@ -3801,7 +3784,6 @@ class JuraganKosGame {
       playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
       playTenantGesture: (roomIdx, gesture, duration) => this.world.playTenantGesture(roomIdx, gesture, duration),
       spawnRoomFeedback: (roomIdx, kind) => this.world.spawnRoomFeedback(roomIdx, kind),
-      setPlayerHandProp: (kind, duration) => this.world.setPlayerHandProp(kind, duration),
     };
   }
 
@@ -5346,7 +5328,7 @@ class JuraganKosGame {
     this.checkExpansionReminders();
   }
 
-  /** Perayaan kecil sekali per hari saat keempat tugas harian tuntas. */
+  /** Perayaan kecil sekali per hari saat semua tugas harian tuntas. */
   private checkDailyTasksCelebration() {
     if (!this.started || !shouldCelebrateDailyTasks(this.state)) return;
     markDailyTasksCelebrated(this.state);
@@ -6127,13 +6109,7 @@ class JuraganKosGame {
       lastSavedClockText: this.lastSavedClockText,
       lastSavedAtMs: this.lastSavedAtMs || undefined,
     });
-    const muteBtn = document.getElementById('btn-pause-mute');
-    if (muteBtn) {
-      const muted = sfx.settings.muted;
-      muteBtn.textContent = muted ? '🔇' : '🔊';
-      muteBtn.classList.toggle('muted', muted);
-      muteBtn.setAttribute('aria-pressed', String(muted));
-    }
+    document.getElementById('btn-pause-mute')?.setAttribute('aria-pressed', String(sfx.settings.muted));
     const elDay = document.getElementById('pause-stat-day');
     const elLvl = document.getElementById('pause-stat-lvl');
     const elMoney = document.getElementById('pause-stat-money');

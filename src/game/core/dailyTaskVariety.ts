@@ -1,5 +1,5 @@
-// Variasi tugas harian (P4-01..P4-05): rotasi varian harian dari 4 aktivitas
-// (sapu, siram, kopi, paket), tugas tambahan sesuai level & fasilitas yang
+// Variasi tugas harian (P4-01..P4-05): rotasi varian harian dari 3 aktivitas
+// (sapu, siram, paket), tugas tambahan sesuai level & fasilitas yang
 // dimiliki, pilihan fokus pemain, evaluasi waktu kosong saat menunggu
 // penghuni/pelanggan, dan tantangan harian late game.
 // Murni tanpa DOM/Three.js supaya bisa di-unit-test & dipakai ulang di UI.
@@ -46,7 +46,6 @@ export type DailyTaskVarietyState = Pick<GameState, 'day'> & DailyTaskPlanState;
 const ACTIVITY_SALT: Readonly<Record<DailyTaskId, number>> = {
   sweep: 0x51ed27,
   water: 0x2f9b13,
-  coffee: 0x7c3aed,
   package: 0x9e3779,
 };
 
@@ -79,7 +78,7 @@ export function formatWaitDuration(hours: number): string {
   return `${h} j ${m} mnt`;
 }
 
-// ── P4-01: rotasi varian harian dari 4 aktivitas ────────────────────────────
+// ── P4-01: rotasi varian harian dari 3 aktivitas ────────────────────────────
 
 export interface DailyTaskVariantDef {
   readonly id: string;
@@ -171,44 +170,6 @@ export const DAILY_TASK_VARIANTS: Readonly<Record<DailyTaskId, readonly DailyTas
       bonusBeforeHour: 17,
     },
   ],
-  coffee: [
-    {
-      id: 'coffee_hangat',
-      activity: 'coffee',
-      icon: '☕',
-      title: 'Seduh Kopi',
-      hint: 'Traktir 1 kopi hangat ke penghuni lewat Kamar Kos',
-      bonusPct: 0,
-      bonusBeforeHour: 0,
-    },
-    {
-      id: 'coffee_ramah',
-      activity: 'coffee',
-      icon: '☕',
-      title: 'Kopi Ramah',
-      hint: 'Traktir kopi hangat · bonus +25% kepuasan & rating',
-      bonusPct: 25,
-      bonusBeforeHour: 0,
-    },
-    {
-      id: 'coffee_sore',
-      activity: 'coffee',
-      icon: '☕',
-      title: 'Kopi Sore Hangat',
-      hint: 'Traktir kopi hangat sebelum 18.00 · bonus +20%',
-      bonusPct: 20,
-      bonusBeforeHour: 18,
-    },
-    {
-      id: 'coffee_pagi',
-      activity: 'coffee',
-      icon: '☕',
-      title: 'Kopi Pagi Penghuni',
-      hint: 'Traktir kopi hangat sebelum 12.00 · bonus +25%',
-      bonusPct: 25,
-      bonusBeforeHour: 12,
-    },
-  ],
   package: [
     {
       id: 'package_biasa',
@@ -288,8 +249,8 @@ export const DAILY_TASK_FOCUS_OPTIONS: readonly DailyTaskFocusOption[] = [
     id: 'sosial',
     icon: '🤝',
     label: 'Sosial & Ramah',
-    hint: 'Bonus +30% untuk Traktir Kopi & Antar Paket hari ini',
-    boostedActivities: ['coffee', 'package'],
+    hint: 'Bonus +30% untuk Antar Paket hari ini',
+    boostedActivities: ['package'],
     bonusPct: 30,
   },
 ];
@@ -439,14 +400,14 @@ export function buildDailyExtraTasks(state: DailyTaskVarietyState): DailyExtraTa
   return out;
 }
 
-/** Apakah id tugas termasuk tugas tambahan (bukan 4 aktivitas inti)? */
+/** Apakah id tugas termasuk tugas tambahan (bukan 3 aktivitas inti)? */
 export function isDailyExtraTaskId(value: unknown): value is DailyExtraTaskId {
   return value === 'laundry' || value === 'dispenser' || value === 'pet' || value === 'street';
 }
 
 // ── P4-05: tantangan aktivitas harian late game ─────────────────────────────
 
-export type DailyChallengeId = 'rajin_5' | 'kopi_2' | 'warga_3' | 'jual_3';
+export type DailyChallengeId = 'rajin_5' | 'warga_3' | 'jual_3';
 
 export interface DailyChallengeDef {
   readonly id: DailyChallengeId;
@@ -459,26 +420,17 @@ export interface DailyChallengeDef {
   readonly rewardRating: number;
 }
 
-export const DAILY_CHALLENGE_IDS: readonly DailyChallengeId[] = ['rajin_5', 'kopi_2', 'warga_3', 'jual_3'];
+export const DAILY_CHALLENGE_IDS: readonly DailyChallengeId[] = ['rajin_5', 'warga_3', 'jual_3'];
 
 export const DAILY_CHALLENGE_CATALOG: Readonly<Record<DailyChallengeId, DailyChallengeDef>> = {
   rajin_5: {
     id: 'rajin_5',
     icon: '🔥',
     title: 'Rajin 5 Aktivitas',
-    desc: 'Selesaikan 5 aktivitas harian apa saja hari ini (sapu, siram, kopi, laundry, dll.)',
+    desc: 'Selesaikan 5 aktivitas harian apa saja hari ini (sapu, siram, laundry, dll.)',
     target: 5,
     rewardBaseRp: 30_000,
     rewardRating: 0.15,
-  },
-  kopi_2: {
-    id: 'kopi_2',
-    icon: '☕',
-    title: 'Traktir 2 Kopi',
-    desc: 'Traktir 2 penghuni kopi hangat hari ini',
-    target: 2,
-    rewardBaseRp: 25_000,
-    rewardRating: 0.12,
   },
   warga_3: {
     id: 'warga_3',
@@ -514,8 +466,6 @@ function challengeProgress(def: DailyChallengeDef, state: DailyTaskVarietyState,
   switch (def.id) {
     case 'rajin_5':
       return Math.max(0, Math.floor(chores?.comboCount ?? 0));
-    case 'kopi_2':
-      return Math.max(0, Math.floor(chores?.coffeeSoldCount ?? 0));
     case 'warga_3':
       return Math.max(0, Math.floor(chores?.streetHelpCount ?? 0));
     case 'jual_3':
@@ -575,9 +525,6 @@ function pendingTaskLabels(state: DailyTaskVarietyState, day: number, hour: numb
   const labels: string[] = [];
   if (!chores?.sweptMorning && hour < 14) labels.push('Sapu halaman');
   if (!chores?.wateredAfternoon && hour >= 14) labels.push('Siram tanaman');
-  if ((chores?.coffeeSoldCount ?? 0) <= 0 && (state.rooms ?? []).some((r) => Boolean(r.tenant))) {
-    labels.push('Traktir kopi');
-  }
   if (!chores?.codDelivered && state.ojolOrder?.active) labels.push('Antar paket');
   const extras = buildDailyExtraTasks(state);
   for (let i = 0; i < extras.length && labels.length < 5; i++) {

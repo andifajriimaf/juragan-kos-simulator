@@ -50,7 +50,6 @@ export function isLandscapePhoneTab(tab: PhoneAppTab): boolean {
     tab === 'renovasi' ||
     tab === 'tema_kos' ||
     tab === 'peta' ||
-    tab === 'laporan' ||
     tab === 'cuaca'
   );
 }
@@ -123,7 +122,7 @@ export interface PhoneCallbacks {
   /** Masuk ke Rumah Juragan (Kamar Pemilik) dari pin Peta Kos. */
   onOpenOwnerRoom?: () => void;
   /** Ketuk baris tugas di aplikasi Tugas (langsung kerjakan / diarahkan ke lokasinya). */
-  onTapDailyTask?: (taskId: DailyTaskId, roomId?: number) => void;
+  onTapDailyTask?: (taskId: DailyTaskId) => void;
   /** P4-03: pilih fokus target aktivitas harian (seimbang / bersih / sosial). */
   onSelectDailyTaskFocus?: (focusId: DailyTaskFocusId) => void;
   /** P4-05: klaim hadiah tantangan aktivitas harian late game. */
@@ -147,7 +146,7 @@ export class JuraganPhoneUI {
   reportWeekOffset = 0;
   selectedReportDay: number | null = null;
   roomsFocusRoomId: number | null = null;
-  billingBlock: BillingBlockFilter = 'A';
+  billingBlock: BillingBlockFilter = 'all';
   shopCategory: ShopCategoryTab = 'furnitur';
   bankTab: BankSubTab = 'ringkasan';
   rivalTab: 'rival' | 'cerita' | 'prestasi' = 'rival';
@@ -373,7 +372,7 @@ export class JuraganPhoneUI {
       case 'wa':
         return `wa:${this.activeWaMsgId ?? 'list'}:${this.waFilter}`;
       case 'laporan':
-        return `laporan:${this.reportWeekOffset}:${this.selectedReportDay ?? 'x'}`;
+        return `laporan:${this.reportWeekOffset}`;
       case 'rooms':
         return `rooms:${this.activeTab === 'rooms' ? (this.roomsFocusRoomId ?? 'x') : 'x'}`;
       default:

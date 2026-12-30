@@ -18,7 +18,7 @@
 .chore progress {flex:1;min-width:0;width:0;height:14px;appearance:none;background:#d8bd98;border:0;border-radius:12px;overflow:hidden}
 .chore progress::-webkit-progress-bar {background:#d8bd98}
 .chore progress::-webkit-progress-value {background:linear-gradient(#68dc98,#2aa773);border-radius:12px;transition:width .2s}
-.chore footer button,.ch-coffee button {padding:7px 14px;border:2px solid #ae7643;background:linear-gradient(#fffdf3,#ffe0a5);color:#473125;font:inherit;font-weight:800;border-radius:18px;min-height:36px}
+.chore footer button {padding:7px 14px;border:2px solid #ae7643;background:linear-gradient(#fffdf3,#ffe0a5);color:#473125;font:inherit;font-weight:800;border-radius:18px;min-height:36px}
 .chore-board {
   position:relative;overflow:hidden;border-radius:12px;aspect-ratio:2;width:100%;touch-action:none;
   background-image:url('./chores.webp');background-size:200% 400%;cursor:pointer;
@@ -62,14 +62,6 @@
 .ch-water i {width:15%;height:22%;top:5%;left:28%;border-radius:20%;background:linear-gradient(90deg,#087772,#48d5b7,#007565);transform:rotate(-15deg);transition:left .18s}
 .ch-water i:before {content:'';width:65%;height:65%;left:-58%;top:0;background:#00837e;clip-path:polygon(0 0,100% 60%,100% 100%,0 42%)}
 .ch-water i:after {content:'✿';color:#fff6c0;left:29%;font-size:5cqw;top:20%}
-.ch-coffee button {bottom:6%;left:50%;transform:translateX(-50%);background:linear-gradient(#95c53c,#4d8316);color:white;border-color:#ffefbf}
-.ch-coffee.powder i {left:47%;top:0;width:3%;height:38%;background:repeating-linear-gradient(#57301a 0 3px,transparent 3px 6px);animation:ch-stream .3s linear infinite}
-.ch-coffee.pour i {background:#ecfaffb0}
-.ch-coffee.stir i {background:linear-gradient(90deg,#81715f,#faf6dc,#726654);border-radius:10px;transform-origin:bottom;animation:ch-stir .55s alternate infinite}
-.ch-coffee.pour b:after {content:'♨';color:#fff9dfcf;font-size:10cqw;animation:ch-rise 1s infinite}
-.ch-coffee.pour b {top:14%;left:36%}
-@keyframes ch-stir {from{transform:rotate(-12deg)}to{transform:rotate(32deg)}}
-@keyframes ch-stream {to{background-position:0 12px}}
 @keyframes ch-rise {to{transform:translateY(-35%);opacity:0}}
 @keyframes ch-rain {to{transform:translateY(100%);opacity:0}}
 @media(prefers-reduced-motion:reduce){.chore-board *,.chore-board *::after,.chore-board *::before{animation:none!important;transition:none!important}}

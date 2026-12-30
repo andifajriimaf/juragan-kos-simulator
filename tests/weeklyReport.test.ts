@@ -106,7 +106,7 @@ test('ringkasan mingguan menjumlah pemasukan, pengeluaran, tugas, keluhan, & per
 test('riwayat harian dicatat sekali per hari, dibatasi 56 hari, & reset minggu kosong', () => {
   const st = createInitialState();
   st.day = 3;
-  setChores(st, { sweptMorning: true, coffeeSoldCount: 1 });
+  setChores(st, { sweptMorning: true, codDelivered: true });
   recordDailyReportSnapshot(st);
   recordDailyReportSnapshot(st);
   assert.equal(st.dailyReportHistory?.length, 1);
@@ -158,7 +158,7 @@ test('layar Laporan menampilkan header, ringkasan, baris hari, dan rincian trans
 
   const detailLess = renderReportTab(st, { weekOffset: 0, selectedDay: 3 });
   assert.match(detailLess, /Bonus Kebersihan Pagi/);
-  assert.match(detailLess, /✓ 1\/4/);
+  assert.match(detailLess, /✓ 1\/\d/);
 
   const emptyHtml = renderReportTab(createInitialState(), { weekOffset: 0, selectedDay: null });
   assert.match(emptyHtml, /Belum ada data laporan minggu ini\./);
@@ -167,4 +167,16 @@ test('layar Laporan menampilkan header, ringkasan, baris hari, dan rincian trans
   const prevWeek = renderReportTab({ ...st, day: 9 }, { weekOffset: -1, selectedDay: null });
   assert.match(prevWeek, /Laporan Minggu 1/);
   assert.match(prevWeek, /disabled aria-label="Minggu sebelumnya"/);
+});
+
+test('Laporan melintasi bulan, mengurutkan hari terbaru dan tidak membuat batang palsu untuk nominal nol', () => {
+  const st = createInitialState();
+  st.day = 31;
+  st.bankHistory = [{ id: 'a', category: 'sewa', day: 31, amount: 125_000, title: 'Uji <sewa>' }];
+  const html = renderReportTab(st, { weekOffset: 0, selectedDay: 31 });
+  assert.match(html, /29 Jan–1 Feb/);
+  assert.match(html, /data-report-day="31"[\s\S]*data-report-day="30"[\s\S]*data-report-day="29"/);
+  assert.match(html, /Uji &lt;sewa&gt;/);
+  assert.equal(html.match(/height:0%/g)?.length, 5);
+  assert.equal(html.match(/height:100%/g)?.length, 1);
 });

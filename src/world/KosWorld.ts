@@ -1,3 +1,4 @@
+import { registerKosSurface } from './kosSurface.ts';
 import { KosInstancePass } from './kosInstancePass.ts';
 import { KosScene } from './kosScene.ts';
 import { KosShadowVolume } from './kosShadowVolume.ts';
@@ -3107,7 +3108,11 @@ export class KosWorld {
       set laundryDoorPivot(v) { self.laundryDoorPivot = v; },
       // Side business & premium laundry groups are destroyed and rebuilt on upgrade / save-slot switch;
       // bypass matCache for per-rebuild custom textures so removeAndDispose() can reclaim their canvases.
-      mat: (color, roughness, map, mutable?: boolean) => this.mat(color, roughness, map, mutable ?? Boolean(map)),
+      mat: (color, roughness, map, mutable?: boolean) => {
+        const surface = this.mat(color, roughness, map, mutable ?? Boolean(map));
+        if (surface.userData.shared) registerKosSurface(surface);
+        return surface;
+      },
       addBox: (w, h, d, x, y, z, material, parent, castShadow, receiveShadow) =>
         this.addBox(w, h, d, x, y, z, material, parent, castShadow, receiveShadow),
     };

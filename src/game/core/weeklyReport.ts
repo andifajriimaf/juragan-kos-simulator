@@ -99,7 +99,7 @@ export function buildWeeklyReport(state: WeeklyReportInput, weekOffset = 0): Wee
 
   const taskSummary = computeDailyTaskSummary({ ...state, day });
   const todayTasks = taskSummary.doneCount;
-  const tasksTotal = taskSummary.total || 4;
+  const tasksTotal = taskSummary.total;
   const todayComplaints = state.story?.complaintsResolvedCount ?? 0;
 
   const txByDay = new Map<number, ReportDayTransaction[]>();

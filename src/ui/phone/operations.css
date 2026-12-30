@@ -1,0 +1,99 @@
+/* Tagihan, Laporan, dan Staf memakai panel dan ukuran teks agenda. */
+#phone-screen-body:has(> [data-agenda]) {
+  & [data-agenda="billing"] { background: #a65434; }
+  & [data-agenda="billing"] .wa-chat-name { font: inherit; color: inherit; }
+  & [data-agenda="report"] { background: #366271; }
+  & [data-agenda] .ops-short { display: none; }
+  & .operations > * { flex: none; }
+  & .operations, & .operations .agenda-panel { overflow-wrap: anywhere; }
+  & .operations .agenda-saldo {
+    border-radius: 13px; padding: 5px 8px; border: 1px solid #d0dfbd; background-color: #e1edd2;
+  }
+  & .operations .rent-total {
+    color: #843d21; border-color: #efcdab;
+    background: linear-gradient(90deg,#ffeed6,transparent 80%), #ffe0c1 url('./kos-daylight.svg') right bottom/34% auto no-repeat;
+  }
+  & .ops-action {
+    display: flex; gap: 6px; align-items: center; justify-content: center; width: 100%;
+    min-height: 44px; border-radius: 13px; border: none; padding: 4px;
+    font: inherit; font-weight: 750; color: white; background: var(--pine);
+  }
+  & .operations button:disabled, & .week-nav button:disabled { opacity: .55; }
+  & [data-bill-block] { margin-bottom: 5px; font: inherit; }
+  & [data-bill-block][aria-pressed="true"] { background: var(--pine); color: white; }
+  & .rent-row { gap: 4px; }
+  & .rent-row .agenda-tile { font-weight: 750; }
+  & .operations .agenda-panel-title strong { min-width: 0; }
+  & .staff-profile p span { flex: 1; min-width: 0; }
+  body.text-scale-besar & .week-month { display: none; }
+  & .rent-row .agenda-copy b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  & .rent-row .agenda-copy small { color: #985b12; }
+  & .rent-row.late :is(.agenda-tile,small), & .operations .out { color: #ac4426; }
+  & .rent-row.late .agenda-tile { background: #ffe1cc; }
+  & .rent-row.paid .agenda-tile { background: #e1efd7; }
+  & .rent-row.paid :is(.agenda-tile,small), & .operations .in { color: #28734f; }
+  & .rent-amount { max-width: 44%; font-size: var(--note); letter-spacing: -.25px; }
+
+  & .week-nav, & .week-stats {
+    display: flex; justify-content: space-between; align-items: center; font-size: var(--copy);
+  }
+  & .week-nav { color: #315e69; background: var(--paper); text-align: center; }
+  & .week-nav button {
+    flex: none; width: 44px; height: 44px; padding: 0; color: inherit; border: none; background: none;
+  }
+  & .week-card {
+    border-radius: 13px; border: 1px solid #c8ddd7; background: #e0efed; color: #21535c;
+    overflow: hidden; padding-top: 5px; text-indent: 7px; font-size: var(--note); font-weight: 700;
+  }
+  & .week-card strong { display: block; font-size: calc(1.48 * var(--copy)); }
+  & .week-chart {
+    display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); padding: 4px 5px;
+    text-indent: 0; text-align: center; font-size: .91em;
+  }
+  & .week-bars {
+    display: flex; height: clamp(25px,16cqw,48px); justify-content: center; align-items: end; gap: 2px;
+    border-bottom: 1px solid #aac8bb; margin-bottom: 2px;
+  }
+  & .week-bars i { background: #478866; width: 26%; border-radius: 3px 3px 0 0; }
+  & .week-bars i + i { background: #df855a; }
+  & .week-card .agenda-totals { display: grid; color: var(--ink); text-indent: 0; }
+  & .week-stats { padding: 2px 8px; color: #835837; font-weight: 700; }
+  & .week-stats span { display: flex; align-items: center; gap: 3px; }
+  & [data-report-day] { font: inherit; justify-content: space-between; }
+  & [data-report-day] b { text-align: right; }
+  & [data-report-day][aria-expanded="true"] svg, & .staff-options[open] summary > svg { transform: rotate(90deg); }
+  & .week-detail { padding: 4px 7px; }
+  & .week-detail p { padding: 4px 0; border-bottom: 1px solid var(--line); }
+  & .week-detail b { display: block; }
+
+  & .operations .staff-face { display: block; width: clamp(38px,21cqw,64px); height: auto; margin: 3px auto; }
+  & .staff-mood {
+    display: flex; align-items: center; gap: 3px; margin-top: 3px; color: var(--pine); font-size: var(--note);
+  }
+  & .staff-mood svg { width: 14px; height: 14px; }
+  & .staff-mood span { flex: 1; background: #eee2c6; height: 5px; border-radius: 4px; }
+  & .staff-mood i { display: block; height: 100%; background: #78a568; border-radius: inherit; }
+  & .staff-mood.out i { background: var(--rust); }
+  & .staff-profile p { display: flex; flex-wrap: wrap; justify-content: space-between; margin-bottom: 4px; }
+  & .staff-options { margin-top: 5px; }
+  & .staff-options summary { list-style: none; cursor: pointer; }
+  & .staff-offers { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; margin-top: 4px; }
+  & .staff-offers button {
+    min-height: 44px; font-size: var(--note); padding: 2px; background: var(--cream);
+    border: 1px solid var(--line); border-radius: 9px; color: var(--pine); font-weight: 750;
+  }
+  @media (max-height: 365px) {
+    & .operations { gap: 2px; padding-block: 2px; }
+    & .operations .agenda-saldo { padding-block: 2px; }
+    & .rent-row { gap: 2px; padding-inline: 3px; }
+    & .week-bars { height: 23px; }
+  }
+  @media (max-height: 335px) {
+    & .operations .agenda-saldo, & [data-agenda] .ops-long { display: none; }
+    & [data-agenda] .ops-short { display: block; letter-spacing: -.35px; }
+    & .operations { gap: 1px; padding-block: 1px; }
+    & .rent-row > svg { width: 10px; }
+    & .rent-row .agenda-copy small { letter-spacing: -.25px; }
+    & .week-month { display: none; }
+  }
+}

@@ -117,7 +117,7 @@ export function computeObjectiveHint(input: ObjectiveHintInput): string {
     return 'Panduan Chat WA: buka HP → WhatsApp untuk cek pesan, keluhan, & paket anak kos!';
   }
   if (activeChap?.id === 2 && (ensureStoryProgress(state).dailyActivityCount ?? 0) < 1) {
-    return 'Panduan Aktivitas Harian: sapu halaman atau traktir kopi ke anak kos (+Rating)!';
+    return 'Panduan Aktivitas Harian: sapu halaman pagi atau siram tanaman sore!';
   }
   if ((state.energy ?? 100) <= 0) {
     return 'Stamina habis — pulang ke Rumah Juragan di seberang jalan & tidur di kasur untuk pulihkan Energi!';

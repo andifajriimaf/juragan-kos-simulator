@@ -47,7 +47,7 @@ export function createSaveOrchestrator(host: SaveOrchestrationHost): SaveOrchest
     const clockText = `${hh}.${mm}`;
     host.onSaved(clockText);
     if (host.elPauseSaveNote) {
-      host.elPauseSaveNote.textContent = `Tersimpan otomatis · terakhir pukul ${clockText}. Dimuat lagi di tempat yang sama.`;
+      host.elPauseSaveNote.textContent = `Tersimpan otomatis · ${clockText}`;
     }
   };
 
@@ -65,7 +65,7 @@ export function createSaveOrchestrator(host: SaveOrchestrationHost): SaveOrchest
     if (host.testMode) {
       host.cancelPending();
       if (host.elPauseSaveNote) {
-        host.elPauseSaveNote.textContent = 'Mode Tes aktif · progres aslimu tetap aman (tidak tertimpa).';
+        host.elPauseSaveNote.textContent = 'Mode Tes · progres asli tetap aman';
       }
       return false;
     }

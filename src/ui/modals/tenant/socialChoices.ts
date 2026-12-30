@@ -17,23 +17,18 @@ import {
 } from '../../../story/friendship.ts';
 import { getAvailableSideStoriesForTenant } from '../../../game/tenant/tenantStoryAudit.ts';
 import { sfx } from '../../../audio/index.ts';
-import { getDailyTaskBonusPct } from '../../../game/core/dailyTaskVariety.ts';
 import type { TenantChoiceCtx } from './context.ts';
 
-/** Nongkrong bareng, titipan Warung Bu Dewi, traktir kopi, dan cerita pribadi harian. */
+/** Bingkisan, nongkrong bareng, titipan Warung Bu Dewi, dan cerita pribadi harian. */
 export function addSocialChoices(ctx: TenantChoiceCtx): void {
   const { host, st, room, t, roomIndex, choices } = ctx;
   // Check if tenant has an uncompleted personal Side-Story / daily social chat (1× social interaction per tenant per day)
   const spTenant = ensureStoryProgress(st);
-  const choresToday = host.ensureDailyChores();
-  const coffeeTenantIds = (choresToday.coffeeTenantIds ??= []);
-  const coffeeKey = `${room.id}:${t.name}`;
-  const alreadyCoffeeToday = coffeeTenantIds.includes(coffeeKey);
   const isHangout = t.activity === 'chatting_yard' || t.activity === 'garden_bench';
   const tenantKey = getTenantAffinityKey(t.name, room.id, st.day - (t.daysStayed ?? 0));
   const tenantHearts = formatHeartMeter(getNpcAffinity(st, tenantKey));
   if (canGiftNpcToday(st, tenantKey)) {
-    const giftItems = getAvailableGiftItems(st);
+    const giftItems = getAvailableGiftItems(st, tenantKey);
     const bestGift = giftItems[0];
     if (bestGift) {
       choices.push({
@@ -172,49 +167,6 @@ export function addSocialChoices(ctx: TenantChoiceCtx): void {
         host.closeModal();
         host.toast(`${t.name} langsung kasih uang ${formatRupiah(pick.cost)} buat titip ${pick.itemLabel} di Warung Bu Dewi!`);
         host.syncAndSave();
-      },
-    });
-  }
-
-  if (!alreadyCoffeeToday && choresToday.coffeeSoldCount < 3) {
-    const coffeeCost = 5_000;
-    choices.push({
-      label: `Tawarkan / Traktir Kopi Panas ke ${t.name} (−${formatRupiah(coffeeCost)})`,
-      sublabel: `Traktir 1×/penghuni (${choresToday.coffeeSoldCount}/3 hari ini) · +8% kepuasan & +0,08★ rating`,
-      tone: 'primary',
-      onSelect: () => {
-        if (st.money < coffeeCost) {
-          host.toast(`Uang kurang! Butuh ${formatRupiah(coffeeCost)} untuk traktir kopi.`, 'warn');
-          return;
-        }
-        host.closeModal();
-        host.openBrewCoffeeMinigame(
-          `☕ Seduh Kopi Panas buat ${t.name}`,
-          `Lihat kopi tubruk diracik lalu diantar untuk ${t.name} (biaya −${formatRupiah(coffeeCost)} → +8% kepuasan & +0,08★ rating)!`,
-          () => {
-            if (st.money < coffeeCost) {
-              host.toast(`Uang kurang! Butuh ${formatRupiah(coffeeCost)} untuk traktir kopi.`, 'warn');
-              return;
-            }
-            choresToday.coffeeSoldCount += 1;
-            if (!coffeeTenantIds.includes(coffeeKey)) coffeeTenantIds.push(coffeeKey);
-            st.money -= coffeeCost;
-            host.logBankTx(`Traktir Kopi ke ${t.name}`, -coffeeCost, 'lainnya');
-            const coffeeBonusPct = getDailyTaskBonusPct(st, 'coffee');
-            const coffeeBonusMult = 1 + coffeeBonusPct / 100;
-            const coffeeSatisfaction = Math.round(8 * coffeeBonusMult);
-            const coffeeRating = Math.round(0.08 * coffeeBonusMult * 100) / 100;
-            host.adjustTenantSatisfaction(t, coffeeSatisfaction);
-            host.clampRating(coffeeRating, 'satisfaction');
-            host.recordDailyActivity();
-            sfx.playBell();
-            host.setPlayerHandProp('serve_coffee', 1.6);
-            host.playTenantGesture(roomIndex, 'nod', 1.2);
-            host.spawnRoomFeedback(roomIndex, 'heart');
-            host.toast(`${t.name} senang banget ditraktir kopi! −${formatRupiah(coffeeCost)}, kepuasan +8% & rating naik.`);
-            host.syncAndSave();
-          }
-        );
       },
     });
   }

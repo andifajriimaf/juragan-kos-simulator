@@ -109,9 +109,14 @@ describe('Paket C: Sistem Kedekatan (♥), Bingkisan, & Heart Events', () => {
     state.money = 50_000;
     const oldKey = getTenantAffinityKey('Dimas', 101, 1);
     const newKey = getTenantAffinityKey('Dimas', 101, 12);
-    const res = applyNpcGift(state, oldKey, 'kopi_hangat');
+    const blocked = applyNpcGift(state, oldKey, 'kopi_hangat');
+    assert.equal(blocked.reason, 'item_unavailable');
+    assert.equal(state.money, 50_000);
+    assert.equal(getNpcAffinity(state, oldKey), 0);
+    state.leftLotGarden = { plots: [], totalHarvested: 1 };
+    const res = applyNpcGift(state, oldKey, 'sayur_kebun');
     assert.equal(res.applied, true);
-    assert.equal(res.costPaid, 15_000);
+    assert.equal(res.costPaid, 0);
     assert.ok(getNpcAffinity(state, oldKey) > 0);
     assert.equal(getNpcAffinity(state, newKey), 0);
     assert.equal(canGiftNpcToday(state, newKey), true);

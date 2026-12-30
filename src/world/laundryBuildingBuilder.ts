@@ -419,9 +419,12 @@ export function buildDedicatedLaundryBuilding(
     hook.position.set(0, 0.28, 0);
     sg.add(hook);
     host.addBox(0.32, 0.02, 0.02, 0, 0.22, 0, chromeMat, sg, false, false);
-    // Collar + torso + sleeves
-    host.addBox(0.12, 0.05, 0.07, 0, 0.2, 0, host.mat(0xf8fafc, 0.8), sg, false, false);
-    host.addBox(0.28, 0.42, 0.07, 0, -0.02, 0, clothMat, sg, false, false);
+    // Collars, torsos and adjacent shirts overlap on the same plane. Keep
+    // their material order when looking through the window from the road.
+    const collar = host.addBox(0.12, 0.05, 0.07, 0, 0.2, 0, host.mat(0xf8fafc, 0.8), sg, false, false);
+    const shirt = host.addBox(0.28, 0.42, 0.07, 0, -0.02, 0, clothMat, sg, false, false);
+    collar.userData.keepMaterialOrder = true;
+    shirt.userData.keepMaterialOrder = true;
     for (const side of [-1, 1]) {
       const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.18, 0.065), clothMat);
       sleeve.position.set(side * 0.165, 0.09, 0);
