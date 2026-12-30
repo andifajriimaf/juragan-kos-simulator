@@ -41,7 +41,7 @@ test('keramaian jalan: ramai saat jam berangkat/pulang kerja, lengang dini hari'
 
   assert.equal(rushMorning.pedestrianDensity, 0.75);
   assert.ok(rushEvening.pedestrianDensity < midday.pedestrianDensity);
-  assert.equal(rushEvening.trafficDensity, 1);
+  assert.ok(rushEvening.trafficDensity < 1 && rushEvening.trafficDensity > midday.trafficDensity);
   assert.equal(rushMorning.trafficDensity, 1);
   assert.ok(midday.pedestrianDensity < rushMorning.pedestrianDensity);
   assert.ok(night.pedestrianDensity < midday.pedestrianDensity);

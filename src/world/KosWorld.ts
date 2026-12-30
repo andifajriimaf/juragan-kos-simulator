@@ -1257,9 +1257,7 @@ export class KosWorld {
     this.streetWalkers.forEach((w, idx) => {
       if (idx >= cfg.maxStreetWalkers) w.rig.group.visible = false;
     });
-    this.trafficVehicles.forEach((v, idx) => {
-      v.group.visible = idx < cfg.maxTrafficVehicles;
-    });
+    // updateTrafficSystem menerapkan batas preset tanpa membangunkan kendaraan yang diparkir.
     this.sunLight.castShadow = cfg.shadowsEnabled;
     if (cfg.shadowsEnabled && cfg.shadowMapSize > 0) {
       const targetSize = this.isMobileGpu ? Math.min(cfg.shadowMapSize, 1024) : cfg.shadowMapSize;
@@ -5222,6 +5220,7 @@ export class KosWorld {
     if (!this._trafficCtx) {
       const self = this;
       this._trafficCtx = {
+        initialPlacement: true,
         get vehicles() { return self.trafficVehicles; },
         get activeOjolScooter() { return self.ojolScooter?.group ?? self.departingOjol?.scooter?.group ?? null; },
         get ojolHonkCooldown() { return self.ojolHonkCooldown; },
@@ -5244,9 +5243,11 @@ export class KosWorld {
    *  lalu level aktif digeser halus tiap frame agar perpindahan kendaraan/NPC tidak melompat. */
   private syncStreetCrowd(hour: number, isRaining: boolean, dt: number): void {
     if (hour !== this.streetCrowdHour || isRaining !== this.streetCrowdRain) {
+      const firstSync = this.streetCrowdHour === -1;
       this.streetCrowdHour = hour;
       this.streetCrowdRain = isRaining;
       computeStreetCrowdLevelsInto(this.streetCrowdTargets, hour, isRaining);
+      if (firstSync) this.streetCrowdLevels.trafficDensity = this.streetCrowdTargets.trafficDensity;
     }
     approachStreetCrowdLevelsInto(this.streetCrowdLevels, this.streetCrowdTargets, dt);
   }

@@ -1415,6 +1415,7 @@ export class MarketZone {
 
   public syncLighting(timeOfDay: number, weather: LeftLotWeather = 'sunny', day = 1): void {
     this.syncMarketOpenHours(timeOfDay);
+    this.traffic.syncSchedule(timeOfDay, weather === 'rain');
     const quantized = Math.round(timeOfDay * 6) / 6;
     const safeDay = Number.isFinite(day) && day >= 1 ? Math.floor(day) : 1;
     if (quantized === this.lastSyncedHour && weather === this.lastSyncedWeather && safeDay === this.lastSyncedDay) {

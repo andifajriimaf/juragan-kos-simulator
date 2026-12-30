@@ -23,6 +23,7 @@ export const STREET_MIN_ACTORS = 1;
 
 // Malam makin larut = makin sepi: keramaian menyusut bertahap sejak sore sampai
 // tengah malam, lalu tetap lengang sampai subuh (bukan datar sepanjang malam).
+const TRAFFIC_TAPER_HOUR = 16;
 const EVENING_START_HOUR = 19;
 const LATE_NIGHT_START_HOUR = 22;
 const MIDNIGHT_HOUR = 24;
@@ -75,15 +76,16 @@ export function computeStreetCrowdLevelsInto(
     pedestrianDensity = 0.75;
     trafficDensity = 1.0;
     trafficSpeedMultiplier = 0.9;
-  } else if (h >= 9.0 && h < 16.0) {
+  } else if (h >= 9.0 && h < TRAFFIC_TAPER_HOUR) {
     phase = 'midday';
     pedestrianDensity = 0.5;
     trafficDensity = 0.8;
     trafficSpeedMultiplier = 1.0;
-  } else if (h >= 16.0 && h < EVENING_START_HOUR) {
+  } else if (h >= TRAFFIC_TAPER_HOUR && h < EVENING_START_HOUR) {
     phase = 'evening_rush';
     pedestrianDensity = h < LAST_WALK_HOUR ? 0.25 : 0;
-    trafficDensity = 1.0;
+    const t = (h - TRAFFIC_TAPER_HOUR) / (EVENING_START_HOUR - TRAFFIC_TAPER_HOUR);
+    trafficDensity = lerp(1, EVENING_TRAFFIC_START, t);
     trafficSpeedMultiplier = 0.9;
   } else if (h >= EVENING_START_HOUR && h < LATE_NIGHT_START_HOUR) {
     // Malam: trotoar kosong, kendaraan masih berkurang bertahap.
