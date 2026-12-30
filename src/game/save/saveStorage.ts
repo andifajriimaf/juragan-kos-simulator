@@ -31,6 +31,9 @@ export interface SaveWriteErrorInfo {
   readonly error: unknown;
 }
 
+let writeFailures = 0;
+export function getSaveWriteFailures(): number { return writeFailures; }
+
 let activeWriteErrorHandler: ((info: SaveWriteErrorInfo) => void) | null = null;
 
 /**
@@ -43,6 +46,7 @@ export function setSaveWriteErrorHandler(handler: ((info: SaveWriteErrorInfo) =>
 
 /** Teruskan kegagalan tulis ke penangan aktif; tidak pernah melempar agar alur simpan tetap jalan. */
 export function reportSaveWriteError(info: SaveWriteErrorInfo): void {
+  writeFailures++;
   try {
     activeWriteErrorHandler?.(info);
   } catch {

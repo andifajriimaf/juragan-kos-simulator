@@ -505,6 +505,10 @@ function renderSettingsSaveTab(input: SettingsContentInput): string {
       <div class="settings-cols-2 settings-save-cols">
         <div class="setting-card">
           <div class="setting-card-head">Slot Save Manual (3 Slot)</div>
+          <div class="settings-current">
+            <strong>Autosave · ${escapeHtml(input.kosName)}${input.day ? ` · Hari ${input.day}` : ''}</strong>
+            <span>Mulai Baru akan menyalin progres lama ke slot kosong pertama.</span>
+          </div>
           <div class="setting-slot-list">
             ${[1, 2, 3]
               .map((i) => {
