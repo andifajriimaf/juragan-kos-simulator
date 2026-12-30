@@ -55,6 +55,8 @@ const UNAVAILABLE_REASON_MAX_DIST = 1.35;
 let lastPromptVisible = false;
 let lastPromptText = '';
 let lastTouchText = '';
+let touchDetail = '';
+const TOUCH_ACTION_LENGTH = 26;
 let lastTargetInfoText = '';
 let lastTargetInfoVisible = false;
 
@@ -300,7 +302,22 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
   nearbyTargetsScratch.length = 0;
   host.rayHits.length = 0;
 
-  const targetInfoText = found ? `🎯 ${promptLabel}` : reasonText ? `⛔ ${reasonText}` : '';
+  if (found && promptLabel !== lastPromptText) {
+    const split = promptLabel.indexOf(' (');
+    const action = split < 0 ? promptLabel : promptLabel.slice(0, split).trim() || promptLabel;
+    const truncate = action.length > TOUCH_ACTION_LENGTH;
+    const touchText = truncate ? `${action.slice(0, TOUCH_ACTION_LENGTH - 1).trimEnd()}…` : action;
+    // Avoid duplicating the action but retain any condition or truncated text.
+    touchDetail = truncate ? promptLabel : split < 0 ? '' : promptLabel.slice(split + 1);
+    lastPromptText = promptLabel;
+    host.elPromptLabel.textContent = promptLabel;
+    if (touchText !== lastTouchText) {
+      lastTouchText = touchText;
+      host.elTouchInteract.textContent = touchText;
+    }
+  }
+  const detail = host.touchUi ? touchDetail : promptLabel;
+  const targetInfoText = found ? (detail ? `🎯 ${detail}` : '') : reasonText ? `⛔ ${reasonText}` : '';
   if (targetInfoText !== lastTargetInfoText) {
     lastTargetInfoText = targetInfoText;
     if (host.elTargetInfo) host.elTargetInfo.textContent = targetInfoText;
@@ -312,17 +329,6 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
   }
 
   if (found) {
-    if (promptLabel !== lastPromptText) {
-      lastPromptText = promptLabel;
-      host.elPromptLabel.textContent = promptLabel;
-      const actionOnly = promptLabel.split(' (')[0].trim() || promptLabel;
-      const touchText =
-        actionOnly.length > 26 ? `${actionOnly.slice(0, 25).trimEnd()}…` : actionOnly;
-      if (touchText !== lastTouchText) {
-        lastTouchText = touchText;
-        host.elTouchInteract.textContent = touchText;
-      }
-    }
     if (!lastPromptVisible) {
       lastPromptVisible = true;
       host.elPrompt.classList.remove('hidden');

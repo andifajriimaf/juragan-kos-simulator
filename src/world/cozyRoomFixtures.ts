@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ColoredParts } from './coloredParts.ts';
+import { ColoredParts, cushion } from './coloredParts.ts';
 import { makeCanvasTexture } from './kosUtils.ts';
 
 const ivory = 0xfff1d5, teak = 0xaf683c, honey = 0xe1a567;
@@ -140,8 +140,8 @@ function premiumDesk() {
     desk.add(new THREE.BoxGeometry(0.24, 0.03, 0.035).rotateY(-angle), iron,
       -0.04 + Math.cos(angle) * 0.12, 0.05, 0.54 + Math.sin(angle) * 0.12);
   }
-  desk.box(pine, 0.46, 0.07, 0.44, -0.04, 0.46, 0.54);
-  desk.box(sage, 0.44, 0.56, 0.07, -0.04, 0.78, 0.72);
+  desk.add(cushion(0.46, 0.07, 0.44), pine, -0.04, 0.46, 0.54);
+  desk.add(cushion(0.44, 0.07, 0.56).rotateX(Math.PI / 2), sage, -0.04, 0.78, 0.72);
   for (const x of [-0.27, 0.19]) desk.box(teak, 0.04, 0.18, 0.28, x, 0.58, 0.54);
   return new THREE.Group().add(finish(desk), display, shade);
 }

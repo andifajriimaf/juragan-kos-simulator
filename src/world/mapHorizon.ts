@@ -132,8 +132,22 @@ export function buildMapHorizon(scene: THREE.Scene, zone: keyof typeof HORIZONS)
       }
       return;
     }
-    const geo = tint(new THREE.SphereGeometry(1, 12, 5).scale(w, h, d).translate(x, -0.7, cz), color);
-    land.push(garden ? discardBuried(geo) : geo);
+    // Leave the tunnel cap intact and keep the distant ridges behind the tree line.
+    const byLake = x > 0 && w === 10 && cz < z;
+    const east = w === 14 && x > 0 && cz <= 10;
+    const north = w === 13 && cz < 0;
+    const geo = tint(new THREE.SphereGeometry(1, 12, 5), byLake ? 0x719977 : color);
+    const { position, color: rgb } = geo.attributes;
+    for (let i = 0; i < position.count; i++) {
+      const t = position.getY(i);
+      const slope = 1 + .14 * Math.sin(position.getZ(i)*4 + x) + .13 * position.getX(i);
+      position.setY(i, t * slope);
+      rgb.setXYZ(i, rgb.getX(i)*(.78+.43*t), rgb.getY(i)*(.85+.31*t), rgb.getZ(i)*(1.17+.21*t));
+    }
+    geo.scale(w, h * (byLake ? .62 : east || north ? .75 : 1), d)
+      .translate(x + (byLake ? 15 : east ? 7 : 0), -.7, cz - (north ? 7 : 0));
+    geo.computeVertexNormals();
+    land.push(discardBuried(geo));
   }
 
   for (const side of [-1, 1]) {
@@ -143,7 +157,7 @@ export function buildMapHorizon(scene: THREE.Scene, zone: keyof typeof HORIZONS)
     block(center, height + 0.65, 0, depth + 0.2, 1.3, half * 2 + 4, 0x837967);
     block(front, height + 0.25, 0, 0.55, 0.54, half * 2 + 3.6, 0xd6b580);
     block(front, height + 1.23, 0, 0.7, 0.22, half * 2 + 4.1, 0xb4744c);
-    block(side * end, height / 2, 0, 0.15, height, half * 2, 0x101920);
+    block(side * end, height / 2, 0, 0.15, height, half * 2, 0x302d30);
     // Punggung bukit dan sulur menutupi garis lurus atap.
     hill(side * (end + 5), z, 5.2, height + 4.5, half + 6, 0x749951);
     for (let j = -Math.floor(half + 1); j <= half + 1; j++) {
@@ -180,7 +194,9 @@ export function buildMapHorizon(scene: THREE.Scene, zone: keyof typeof HORIZONS)
         .translate(front - side * 0.35, 2.15, z + edge));
       hill(side * (mouth + 6), z + flank * (half + 12), 10, 9 + flank, 11.8, 0x759d53);
       for (let j = 0; j < 10; j++) {
-        const x = side * (mouth - 1.8 + Math.sin(j * 3.3));
+        // Keep the hedge on the far bank instead of in the water.
+        const edgeX = garden && side > 0 && flank < 0 ? 32.6 : mouth - 1.8;
+        const x = side * (edgeX + Math.sin(j * 3.3));
         const cz = z + flank * (half + 1.65 + j * 1.4);
         const h = 1.1 + 0.65 * Math.cos(j * 2.5 + side);
         if (market) {
@@ -247,7 +263,7 @@ export function buildMapHorizon(scene: THREE.Scene, zone: keyof typeof HORIZONS)
     if (market || kos) trimScenery(mesh, leaves.map(g => g.index!.count), 0.14, market ? 2 : 6);
   }
   const shadow = new THREE.Mesh(mergeGeometries(shade), new THREE.MeshBasicMaterial({
-    color: 0x101920, transparent: true, opacity: 0.31, depthWrite: false,
+    color: 0x252631, transparent: true, opacity: 0.235, depthWrite: false,
   }));
   for (const plane of shade) plane.dispose();
   shadow.name = 'tunnel-shade';

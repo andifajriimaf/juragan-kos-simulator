@@ -20,8 +20,8 @@ function cabinet(premium: boolean) {
     p.add(new THREE.CircleGeometry(0.045, 8), 0xffde99, 0, y + 0.375, 0.345);
     p.add(new THREE.RingGeometry(radius - 0.043, radius, 16), trim, 0, y, 0.354);
     p.add(new THREE.CircleGeometry(radius - 0.043, 16), 0x192a35, 0, y, 0.354);
-    p.add(new THREE.CircleGeometry(radius - 0.063, 16), 0x36505a, 0, y, 0.356);
-    p.add(new THREE.RingGeometry(0.176, 0.197, 5, 1, 1.75, 0.96), 0x89afb7, 0, y, 0.359);
+    p.add(new THREE.CircleGeometry(radius - 0.063, 16), y > 1 ? 0x436465 : 0x36505a, 0, y, 0.356);
+    p.add(new THREE.RingGeometry(0.176, 0.197, 5, 1, y > 1 ? 1.58 : 1.88, 0.96), 0x89afb7, 0, y, 0.359);
     p.box(edge, 0.045, 0.132, 0.038, radius - 0.013, y, 0.368);
   }
   return p.finish();

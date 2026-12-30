@@ -210,7 +210,7 @@ export class OwnerRoomScene {
       const succulent = this.assets.create('succulent');
       const books = this.assets.create('books');
       if (succulent && books) {
-        succulent.scale.setScalar(0.55);
+        succulent.scale.set(0.61, 0.45, 0.61);
         succulent.position.set(-0.59, 1.073, BACK_WALL_Z + 0.18);
         books.position.set(0.62, 1.073, BACK_WALL_Z + 0.18);
         this.backWallGroup.add(succulent, books);
@@ -229,7 +229,7 @@ export class OwnerRoomScene {
       frame.position.set(px, py, BACK_WALL_Z + 0.08);
       frame.rotation.z = rot;
       frame.scale.setScalar(scale);
-      const picture = this.assets?.create('family_photo');
+      const picture = rot === 0 ? this.assets?.create('family_photo') : undefined;
       if (picture) {
         picture.position.y = -0.17;
         frame.add(picture);

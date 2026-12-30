@@ -26,7 +26,7 @@ const REGULAR_TREE_SPOTS: readonly [number, number, number][] = [
   [-14.5,-3.2,1.12],[-14.8,.4,.96],
 ];
 const PINE_TREE_SPOTS: readonly [number, number, number][] = [
-  [11.6,4.15,.78],[12.2,-25.1,.8],
+  [11.6,4.15,.61],[12.2,-25.1,.62],
 ];
 const COLLIDABLE_TREE_SPOTS = PINE_TREE_SPOTS;
 

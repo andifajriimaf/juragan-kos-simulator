@@ -883,7 +883,9 @@ export class KosWorld {
         varying vec3 vPos;
         void main() {
           vPos = position;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          // Keep sky at the far plane without increasing draw distance on Hemat.
+          vec4 clip = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0);
+          gl_Position = clip.xyww;
         }
       `,
       fragmentShader: `
@@ -2040,10 +2042,10 @@ export class KosWorld {
     darkWoodMat: THREE.Material,
     roofTileMat: THREE.Material
   ) {
-    const steelMat = this.mat(0x1e293b, 0.32);
+    const steelMat = this.mat(0x20493e, 0.45);
     const marbleMat = this.mat(0xf8fafc, 0.22);
-    const goldMat = this.mat(0xf59e0b, 0.25);
-    const teakMat = this.mat(0x9a3412, 0.5);
+    const goldMat = this.mat(0xc59450, 0.41);
+    const teakMat = this.mat(0xa3653c, 0.57);
     const ledStripMat = new THREE.MeshStandardMaterial({
       color: 0xfef9c3,
       emissive: 0xfbbf24,

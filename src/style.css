@@ -658,6 +658,20 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
   animation: toastIn 0.2s ease;
 }
 
+/* Leave the objective and the alert column unobstructed. */
+@media (orientation: landscape) and (max-height: 600px), (orientation: landscape) and (pointer: coarse) {
+  #toast-container {
+    inset-inline: 0;
+    margin-inline: auto;
+    max-width: min(270px, 31vw);
+    align-items: center;
+    text-align: center;
+  }
+}
+body:has(#phone-overlay:not(.hidden)) #toast-container .world-toast:not(.notif-mendesak, .notif-kritis, .notif-peringatan) {
+  display: none;
+}
+
 .toast.warn {
   border-left-color: #f59e0b;
 }
@@ -13312,7 +13326,7 @@ body.village-cinematic-active #hud-obj-arrow { display: none !important; }
 .map-loading-screen {
   position: absolute;
   inset: 0;
-  background: #344a35 center / cover no-repeat;
+  background: #3c675b center / cover no-repeat;
   color: #fff4d2;
 }
 .map-loading-screen[hidden] { display: none; }
@@ -13320,7 +13334,7 @@ body.village-cinematic-active #hud-obj-arrow { display: none !important; }
   position: absolute;
   inset: auto 0 0;
   padding: 42px max(24px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
-  background: linear-gradient(transparent, rgba(23,45,30,.92) 40%, #203a29);
+  background: linear-gradient(transparent, rgba(29,65,59,.90) 42%, #143731);
 }
 .map-loading-panel h2 {
   font: 700 clamp(22px, 4.2vw, 42px)/1.15 Georgia, serif;

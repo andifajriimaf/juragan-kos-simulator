@@ -5,7 +5,8 @@ import type { ZoneWalkBounds } from './leftLotScene';
 import { MARKET_GANG_CENTER_X, MARKET_GANG_WIDTH, MARKET_PATIO_CENTER_Z, MARKET_PATIO_DEPTH } from './marketGround.ts';
 
 const wood = 0xa76038, oak = 0xd79353, brass = 0xf4ba58, trim = 0x58362a, jade = 0x30756a;
-export const streetXs = [-12.5, -0.4, 12];
+// Shared anchors for the poles, cables and colliders. Keep the crossing clear.
+export const streetXs = [-9.1, 1.95, 9.1];
 export const sidewalks = [7.65, 14.85];
 const cableHeight = (t: number) => 4.58 - 0.54 * Math.sin(t * Math.PI);
 

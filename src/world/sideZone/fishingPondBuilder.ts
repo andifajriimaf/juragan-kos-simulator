@@ -371,11 +371,11 @@ export class FishingPondBuilder {
     if (weather === 'rain') {
       this.isFrozen = false;
       this.isRaining = true;
-      this.waterMat.color.setHex(0x93a8b5);
-      this.waterMat.roughness = 0.15;
-      this.waterMat.metalness = 0.12;
+      this.waterMat.color.setHex(0x95c6c5);
+      this.waterMat.roughness = 0.54;
+      this.waterMat.metalness = 0.035;
       this.waterMat.opacity = 0.93;
-      this.waterMat.normalScale.set(0.7, 0.7);
+      this.waterMat.normalScale.set(0.21, 0.21);
       this.cloudBaseOpacity = 0.07;
       this.flowSpeed = 0.2;
     } else {

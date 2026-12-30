@@ -41,6 +41,7 @@ import { LightningStorm } from '../lightningStorm';
 import { computeLeftLotStreetLampLevels } from './leftLotLighting';
 import { batchLakeGate } from './lakeGateBatch';
 import { buildKampungGateFrame } from './kampungGate';
+import { rainStreak } from './rainStreak.ts';
 import { buildKosGardenSignpost, buildMarketSignpost } from './marketSignpost.ts';
 import { makeGateSignTexture } from './gateSignBoard';
 import { LeftLotTrees } from './leftLotTrees';
@@ -300,7 +301,7 @@ export class LeftLotZone {
 
     // Badan jalan utama: tekstur jalan batu kerikil perkebunan yang padat & jelas butirannya (seamless)
     const gravelTex = makeCanvasTexture(512, 512, (ctx, w, h) => {
-      ctx.fillStyle = '#9c8364';
+      ctx.fillStyle = '#b59670';
       ctx.fillRect(0, 0, w, h);
       // Variasi tanah padat hangat di sela-sela kerikil
       for (let i = 0; i < 64; i++) {
@@ -308,14 +309,14 @@ export class LeftLotZone {
         const py = (i * 131 + 37) % h;
         const rw = 42 + (i % 5) * 14;
         const rh = 20 + (i % 4) * 9;
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(116, 92, 64, 0.28)' : 'rgba(182, 160, 130, 0.24)';
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(116, 92, 64, 0.13)' : 'rgba(182, 160, 130, 0.14)';
         ctx.fillRect(px, py, rw, rh);
         if (px + rw > w) ctx.fillRect(px - w, py, rw, rh);
       }
       // Lapisan batu kerikil perkebunan rapat (seamless wrap di tepi kanvas)
-      const tones = ['#7d7469', '#948b7e', '#aba294', '#c2b9aa', '#6e655b', '#b5a38c'];
+      const tones = ['#ad8960', '#c6ac89', '#b69a77', '#c8b18b', '#a58a6e', '#b5a38c'];
       const drawPebble = (x: number, y: number, rx: number, ry: number, rot: number, fill: string) => {
-        ctx.fillStyle = 'rgba(48, 38, 28, 0.34)';
+        ctx.fillStyle = 'rgba(48, 38, 28, 0.16)';
         ctx.beginPath();
         ctx.ellipse(x + 1.5, y + 1.8, rx, ry, rot, 0, Math.PI * 2);
         ctx.fill();
@@ -327,8 +328,8 @@ export class LeftLotZone {
       for (let i = 0; i < 720; i++) {
         const x = (i * 47 + (i % 11) * 29) % w;
         const y = (i * 73 + (i % 7) * 41) % h;
-        const rx = 5.2 + (i % 5) * 2.1;
-        const ry = 3.6 + ((i * 3) % 4) * 1.5;
+        const rx = 2.2 + (i % 5) * 1.25;
+        const ry = 1.35 + ((i * 3) % 4) * 0.92;
         const rot = ((i * 19) % 31) * 0.1;
         const fill = tones[i % tones.length];
         drawPebble(x, y, rx, ry, rot, fill);
@@ -701,7 +702,9 @@ export class LeftLotZone {
     rainGeo.setAttribute('position', this.rainPosAttr);
     const rainMat = new THREE.PointsMaterial({
       color: 0xcbe7ff,
-      size: 0.14,
+      map: rainStreak(),
+      size: 10,
+      sizeAttenuation: false,
       transparent: true,
       opacity: 0.72,
       depthWrite: false,
