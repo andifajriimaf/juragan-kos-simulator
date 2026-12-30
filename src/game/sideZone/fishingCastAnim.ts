@@ -68,3 +68,20 @@ export function fishingCastRodBend(p: number): number {
   const settle = clamp01((t - FISHING_CAST_RELEASE_P) / (1 - FISHING_CAST_RELEASE_P));
   return lerp(-0.26, 0.08, smooth01(settle)) + Math.sin(settle * Math.PI * 3) * 0.07 * (1 - settle);
 }
+
+/** Satu ketukan mengangkat tangan dan joran bersamaan, lalu mereda saat tali digulung. */
+export function fishingReelPull(seconds: number): number {
+  const t = clamp01(seconds / 0.36);
+  return smooth01(t / 0.25) * (1 - smooth01((t - 0.25) / 0.75));
+}
+
+/** Sentakan pertama saat ikan menyambar, diikuti tarikan kecil selama menunggu pemain. */
+export function fishingBiteTug(seconds: number): number {
+  const t = Number.isFinite(seconds) ? Math.max(0, seconds) : 0;
+  return lerp(fishingReelPull(t), 0.28 + 0.18 * Math.sin(t * 9), smooth01((t - 0.09) / 0.27));
+}
+
+/** Angkat cepat, lalu tahan joran saat hasil tangkapan berayun. */
+export function fishingCatchLift(seconds: number): number {
+  return smooth01(seconds / 0.5);
+}

@@ -1,0 +1,139 @@
+#fishing-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  pointer-events: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 6px max(8px, env(safe-area-inset-right)) max(9px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+}
+.fi-card {
+  pointer-events: auto;
+  width: min(416px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 7px 9px 9px;
+  color: #503321;
+  background: linear-gradient(#fffbeb, #f9e7c6);
+  border: 2px solid #96633d;
+  border-radius: 23px;
+  box-shadow: inset 0 0 0 2px #fff8dc, 0 3px #704932, 0 6px 13px #41231138;
+  font-size: 13px;
+  font-weight: 750;
+  line-height: 1.25;
+}
+.fi-row, .fi-baits {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.fi-grow { flex: 1; min-width: 0; }
+.fi-row + .fi-row { margin-top: 5px; }
+.fi-card button {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 15px;
+  background: #eed9b4;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.fi-card button:enabled:active { transform: translateY(1px) scale(.97); }
+.fi-card button:focus-visible { outline: 2px solid #804023; outline-offset: 1px; }
+#fi-close { width: 44px; border-radius: 50%; font-size: 16px; }
+#fi-open-bag { font-size: 12px; }
+.fi-baits { background: #eddcba; border-radius: 16px; gap: 0; }
+.fi-baits button {
+  flex: auto;
+  background: transparent;
+  padding: 0 4px;
+  font-size: 12px;
+}
+.fi-baits button:disabled { color: #796750; cursor: default; }
+.fi-baits button[aria-pressed="true"] {
+  background: #fffdf1;
+  color: #285c48;
+  box-shadow: inset 0 0 0 2px #568567;
+}
+.fi-card .fi-action {
+  min-height: 46px;
+  width: 120px;
+  color: #fffdf1;
+  background: linear-gradient(#417f61, #29644f);
+  box-shadow: inset 0 2px #ffffff38, 0 3px #1d483b;
+  font-size: 15px;
+  font-weight: 850;
+}
+#fi-cast-btn span { font-size: 12px; }
+.fi-on-target #fi-cast-btn, #fi-bite-btn {
+  color: #522f17;
+  background: linear-gradient(#ffdd78, #f9b443);
+  box-shadow: inset 0 2px #fff1a3, 0 3px #ab6129;
+}
+.fi-aim { padding: 0 9px 2px 5px; font-size: 12px; text-align: center; }
+.fi-track {
+  overflow-x: clip;
+  position: relative;
+  margin-top: 6px;
+  height: 15px;
+  border-radius: 999px;
+  background: #acd9cd;
+  box-shadow: inset 0 2px 3px #23554445, 0 1px #fff;
+}
+.fi-gold {
+  position: absolute;
+  height: 100%;
+  background: #ffc74b;
+  border-inline: 2px solid #fff9d0;
+  box-shadow: inset 0 2px #e2992e;
+}
+#fi-power-marker { position: absolute; inset: 0; will-change: transform; }
+#fi-power-marker::before, .fi-waiting::before {
+  content: '';
+  width: 11px;
+  border-radius: 50% 50% 45% 45%;
+  background: linear-gradient(#e96545 49%, #fff9dc 50%);
+  border: 2px solid #683820;
+  box-shadow: 0 2px 2px #41231138;
+}
+#fi-power-marker::before {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  transform: translate(-50%, -50%);
+  height: 18px;
+}
+#fi-prog-fill {
+  height: 100%;
+  transform-origin: left;
+  background: linear-gradient(#50936c, #28624b);
+  border-radius: inherit;
+  transition: transform 75ms ease-out;
+}
+.fi-catch { font-size: 26px; }
+.fi-card small { display: block; font-size: 12px; margin-top: 2px; }
+.fi-warning { font-size: 12px; color: #903b1f; padding: 4px; }
+.fi-waiting, .fi-bite strong { text-align: center; }
+.fi-waiting::before {
+  display: inline-block;
+  height: 14px;
+  vertical-align: middle;
+  margin-right: 9px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fi-waiting::before { animation: fi-bob 1.1s ease-in-out infinite alternate; }
+  #fi-bite-btn, .fi-catch { animation: fi-pop .32s ease-out; }
+}
+@keyframes fi-bob {
+  from { transform: translateY(-3px) rotate(-9deg); }
+  to { transform: translateY(2px) rotate(9deg); }
+}
+@keyframes fi-pop {
+  0% { transform: scale(.92); }
+  55% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}

@@ -10,6 +10,9 @@ import { getRigTemplate } from './rigTemplate';
 import { createPalmUmbrellaMesh } from '../handPropMeshes';
 import {
   FISHING_CAST_DURATION_SEC,
+  fishingBiteTug,
+  fishingCatchLift,
+  fishingReelPull,
   fishingCastRaise,
   fishingCastSwing,
 } from '../../game/sideZone/fishingCastAnim';
@@ -302,6 +305,7 @@ export function createRiggedGlbNpc(
   let fishingWanted = false;
   let fishingTension = 0;
   let fishingClock = 0;
+  let fishingPullTime = 0;
   let fishingBlend = 0;
   let seatPhase = 0;
   let sleepSitBlend = 0;
@@ -452,8 +456,11 @@ export function createRiggedGlbNpc(
     },
     setFishingPose(pose: FishingPose | null, tension = 0) {
       if (pose !== null) {
-        if (pose !== fishingPose) {
+        if (pose !== fishingPose || !fishingWanted) {
           fishingClock = 0;
+          fishingPullTime = 0;
+        } else if (pose === 'reeling' && tension > fishingTension) {
+          fishingPullTime = fishingClock;
         }
         fishingPose = pose;
         fishingWanted = true;
@@ -728,22 +735,21 @@ export function createRiggedGlbNpc(
             desiredSpineBend = -0.02;
             desiredHeadPitch = 0.1;
           } else if (fishingPose === 'bite') {
-            const jerk = Math.sin(idleClock * 24) * 0.03;
-            dy = 0.08 + jerk;
-            dz = -0.06;
-            desiredSpineBend = -0.12;
-            desiredHeadPitch = 0.08;
+            const tug = fishingBiteTug(fishingClock);
+            dy = 0.1 * tug;
+            dz = -0.065 * tug;
+            desiredSpineBend = -0.02 - 0.12 * tug;
+            desiredHeadPitch = 0.1 - 0.06 * tug;
           } else if (fishingPose === 'reeling') {
-            const tremor = Math.sin(idleClock * 30) * (0.015 + fishingTension * 0.025);
-            dy = 0.1 + fishingTension * 0.16 + tremor;
-            dz = -0.05 - fishingTension * 0.1;
-            rightCrank = Math.sin(idleClock * 11) * (0.06 + fishingTension * 0.1);
-            leftHandShift = Math.sin(idleClock * 5.5) * 0.05;
-            desiredSpineBend = -0.05 - fishingTension * 0.14;
-            desiredHeadPitch = 0.12;
+            const pull = fishingReelPull(fishingClock - fishingPullTime);
+            dy = 0.08 + fishingTension * 0.12 + pull * 0.14;
+            dz = -0.05 - fishingTension * 0.06 - pull * 0.06;
+            rightCrank = Math.sin(fishingClock * 11) * (0.06 + fishingTension * 0.08);
+            leftHandShift = Math.sin(fishingClock * 5.5) * 0.035;
+            desiredSpineBend = -0.05 - fishingTension * 0.08 - pull * 0.09;
+            desiredHeadPitch = 0.12 - pull * 0.06;
           } else {
-            const lift = Math.min(1, fishingClock / 0.5);
-            const easedLift = lift * lift * (3 - 2 * lift);
+            const easedLift = fishingCatchLift(fishingClock);
             dy = 0.14 + easedLift * 0.34;
             dz = -0.08 - easedLift * 0.04;
             desiredSpineBend = -0.08 * easedLift;

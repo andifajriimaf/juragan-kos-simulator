@@ -5,6 +5,9 @@ import {
   FISHING_CAST_DURATION_SEC,
   FISHING_CAST_LAND_P,
   FISHING_CAST_RELEASE_P,
+  fishingBiteTug,
+  fishingCatchLift,
+  fishingReelPull,
   fishingCastRaise,
   fishingCastRodBend,
   fishingCastRodPitch,
@@ -46,5 +49,31 @@ describe('fishingCastAnim (lempar joran ala Harvest Moon)', () => {
       const p = i / 20;
       assert.ok(fishingCastRaise(p) + fishingCastSwing(p) <= 1.0001);
     }
+  });
+});
+
+describe('Gerakan joran dan tangan saat mancing', () => {
+  it('merespons ketukan dengan satu tarikan yang mereda', () => {
+    assert.equal(fishingReelPull(0), 0);
+    assert.equal(fishingReelPull(0.09), 1);
+    assert.ok(fishingReelPull(0.18) < fishingReelPull(0.09));
+    assert.equal(fishingReelPull(0.36), 0);
+    assert.equal(fishingReelPull(2), 0);
+  });
+
+  it('sambaran awal kuat, kemudian pelampung tetap bergerak pelan', () => {
+    assert.equal(fishingBiteTug(0), 0);
+    assert.ok(fishingBiteTug(0.09) > 0.95);
+    for (let frame = 24; frame <= 126; frame++) {
+      const tug = fishingBiteTug(frame / 60);
+      assert.ok(tug > 0 && tug < 0.5);
+    }
+  });
+
+  it('joran terangkat bersama tangan dan tetap stabil setelah ikan terangkat', () => {
+    assert.equal(fishingCatchLift(0), 0);
+    assert.equal(fishingCatchLift(0.25), 0.5);
+    assert.equal(fishingCatchLift(0.5), 1);
+    assert.equal(fishingCatchLift(3), 1);
   });
 });

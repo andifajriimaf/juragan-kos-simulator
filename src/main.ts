@@ -393,6 +393,7 @@ import {
 import { openDecorEditor } from './ui/ownerDecorEditor';
 import { worldPoint } from './game/core/ownerDecor';
 import './ui/modals/ownerFurnitureShop.css';
+import './ui/modals/leftLotFishing.css';
 import { openOwnerHouseModal, type OwnerHouseModalHost } from './ui/modals/ownerHouseModal';
 import {
   cancelOwnerRoomDeskRead,
