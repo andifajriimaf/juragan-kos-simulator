@@ -4,8 +4,9 @@ import { setMarketRigBounds } from './marketRigBounds.ts';
 // Approved cozy V4 assets are scoped to the market. Keep the original scene's
 // gameplay, collisions, hours, traffic and weather; only replace shop visuals.
 import * as THREE from 'three';
+import type { MarketEntrance } from './marketEntrance';
 import type { MarketShopId } from '../../types';
-import { getMarketShopAssetOffsetZ, getMarketShopCenterZ, getMarketShopFacing } from './marketGround';
+import { getMarketShopAssetOffsetZ, getMarketShopCenterZ } from './marketGround';
 import { loadMarketModel } from './marketModels';
 import { trimMarketMesh } from './marketScenery';
 import { disposeObject3D, registerOwnedGltfTextures } from '../disposeObject';
@@ -21,7 +22,6 @@ pickOnly.userData.shared = true;
 const ASSET_ROOT = './models/market-v4/';
 const COZY_VISITORS_BATCH_7 = new Set(['rina', 'dedi', 'yati', 'ahong']);
 const COZY_SELLERS_BATCH_8 = new Set(['tarmi', 'ujang', 'harun', 'darma', 'lilis', 'wati', 'sinta']);
-const MARKET_SHOP_NOTICE_OFFSET_Z = 2.7;
 
 /** URL GLB satu NPC Pasar V4 (dipakai model dunia & potret dialognya). */
 export function marketV4NpcUrl(asset: string): string {
@@ -98,15 +98,9 @@ export async function loadMarketV4Npc(asset: string, height: number, createUmbre
   }
 }
 
-export interface LegacyMarketShop {
-  shop: MarketShopId;
-  group: THREE.Group;
-  notice: THREE.Mesh;
-}
-
 interface ShopSwapHost {
   scene: THREE.Scene;
-  shops: readonly LegacyMarketShop[];
+  shops: readonly MarketEntrance[];
   roofSnowCaps: THREE.Group;
   disposed(): boolean;
   onSwap(glow: readonly THREE.MeshStandardMaterial[], removed: ReadonlySet<THREE.Material>, exterior: readonly THREE.MeshStandardMaterial[]): void;
@@ -138,17 +132,15 @@ export async function installMarketV4Shops(host: ShopSwapHost): Promise<boolean>
   for (const entry of host.shops) {
     // Preserve the existing interactable sign and shared building contact shadow.
     for (const child of [...entry.group.children]) {
-      if (child === entry.notice || child.name === '__buildingContactShadow') continue;
+      if (child === entry.notice || child === entry.doorway || child.name === '__buildingContactShadow') continue;
       old.add(child);
     }
     // The compressed fallback depth is only for the procedural shell.
     entry.group.scale.z = 1;
-    const facing = getMarketShopFacing(entry.shop);
     const centerZ = getMarketShopCenterZ(entry.shop);
     // Asset vertices have the original world coordinates baked in; offset both primitives.
     const offsetZ = getMarketShopAssetOffsetZ(entry.shop);
-    entry.notice.position.z =
-      centerZ + facing * MARKET_SHOP_NOTICE_OFFSET_Z - entry.group.position.z;
+    entry.mountV4();
     const shadow = entry.group.getObjectByName('__buildingContactShadow');
     if (shadow) shadow.position.z = centerZ - entry.group.position.z;
     for (const id of [entry.shop, entry.shop + '_glow']) {

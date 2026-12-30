@@ -63,7 +63,7 @@ import {
 } from '../naturePackTrees';
 import type { GraphicsPresetId } from '../../game/core/graphicsPreset';
 import type { MarketShopId } from '../../types';
-import { getMarketShopStatus, MARKET_SHOP_INFO } from '../../game/sideZone/marketHours';
+import { MARKET_SHOP_INFO } from '../../game/sideZone/marketHours';
 import { getDailyMarketPromo, type MarketPromoCategoryId } from '../../game/sideZone/marketRules';
 import { applyMarketTreeSeason } from './marketTreeFoliage';
 import { SeasonalPlantScatter } from '../seasonalPlantScatter';
@@ -97,7 +97,8 @@ import {
 import { makeMarketClosedSignTexture } from './marketClosedSign';
 import { buildMarketShopfront } from './marketShopfronts';
 import { createMarketShopMaterials, type MarketShopMaterials } from './marketShopfrontKit';
-import { installMarketV4Shops, type LegacyMarketShop } from './marketV4Assets';
+import { MarketEntrance, NOTICE_DEPTH } from './marketEntrance';
+import { installMarketV4Shops } from './marketV4Assets';
 
 const RAIN_PARTICLE_COUNT = 220;
 
@@ -184,9 +185,8 @@ export class MarketZone {
     (typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent));
   private vehicleHost: VehicleFactoryHost | null = null;
   private readonly promoBanners: { category: MarketPromoCategoryId; group: THREE.Group }[] = [];
-  private readonly legacyShops: LegacyMarketShop[] = [];
+  private readonly entrances: MarketEntrance[] = [];
   private readonly noticeMaterials = new Map<string, THREE.MeshStandardMaterial>();
-  private readonly marketNotices: { shop: MarketShopId; mesh: THREE.Mesh }[] = [];
   private lastPromoDay = -1;
   private lastMarketOpenMinute = -1;
   private stringBulbMat!: THREE.MeshStandardMaterial;
@@ -258,7 +258,7 @@ export class MarketZone {
     this.buildAcrossStreetRukos();
     this.buildPromoBanners();
     void installMarketV4Shops({
-      scene: this.scene, shops: this.legacyShops, roofSnowCaps: this.roofSnowCaps,
+      scene: this.scene, shops: this.entrances, roofSnowCaps: this.roofSnowCaps,
       disposed: () => this.disposed,
       onSwap: (glow, removed, exterior) => {
         this.exteriorWetness.remove(removed);
@@ -275,12 +275,12 @@ export class MarketZone {
           banner.group.position.set(south ? -0.25 : 0, south ? -1.15 : -0.55, south ? 1.03 : -0.53);
         }
         this.scene.userData.marketShopsReady = true;
-        this.legacyShops.length = 0;
         this.lastSyncedWeather = null;
       },
     }).then(installed => {
       if (!installed && !this.disposed) {
         for (const build of this.fallbackShops) build();
+        for (const entrance of this.entrances) entrance.mountFallback();
         this.lastSyncedWeather = null;
       }
       this.fallbackShops.length = 0;
@@ -310,6 +310,7 @@ export class MarketZone {
       scene: this.scene,
       interactables: this.interactables,
       colliders: this.colliders,
+      entrances: this.entrances,
     });
     this.villagers.load();
     this.scene.onBeforeRender = (renderer, _scene, camera) => {
@@ -349,6 +350,8 @@ export class MarketZone {
 
   /** Start deferred NPC loads under the map loading screen, before readiness is checked. */
   public prepareForEntry(): void {
+    this.lastMarketOpenMinute = -1;
+    this.villagers.resetForEntry();
     this.villagers.load(true);
   }
 
@@ -459,10 +462,10 @@ export class MarketZone {
   }
 
   /**
-   * Papan gantung "TUTUP — BUKA 07.00 – 17.00" di pintu ruko. Papan hanya tampil
+   * Papan "TUTUP" di dinding V4 atau pintu ruko cadangan. Papan hanya tampil
    * saat tokonya tutup, menggantikan penjual yang sudah pulang ke rumah.
    */
-  private addShopClosedNotice(g: THREE.Group, shop: MarketShopId, x: number, y: number, z: number): void {
+  private addShopClosedNotice(g: THREE.Group, shop: MarketShopId, x: number): void {
     const { openHour, closeHour } = MARKET_SHOP_INFO[shop];
     const key = openHour + '-' + closeHour;
     let mat = this.noticeMaterials.get(key);
@@ -475,7 +478,7 @@ export class MarketZone {
       this.noticeMaterials.set(key, mat);
       this.shopSignMats.push(mat);
     }
-    const board = this.addBox(1.18, 0.52, 0.06, x, y, z, mat, g, false, false);
+    const board = this.addBox(1.18, 0.52, NOTICE_DEPTH, x, 1.5, 0, mat, g, false, false);
     board.visible = false;
     tagInteractable(board, {
       id: `market_shop_notice_${shop}`,
@@ -483,8 +486,7 @@ export class MarketZone {
       label: `${MARKET_SHOP_INFO[shop].name} — Cek Jam Buka`,
       marketShop: shop,
     });
-    this.marketNotices.push({ shop, mesh: board });
-    this.legacyShops.push({ shop, group: g, notice: board });
+    this.entrances.push(new MarketEntrance(shop, g, board));
     this.interactables.push(board);
   }
 
@@ -628,7 +630,7 @@ export class MarketZone {
     g.position.set(cx, 0, cz);
 
     addContactShadowDecal(g, { centerX: 0, centerZ: 0, halfWidth: 3.7, halfDepth: 2.1 });
-    this.addShopClosedNotice(g, 'seed', -1.65, 1.5, 2.16);
+    this.addShopClosedNotice(g, 'seed', -1.65);
     this.fallbackShops.push(() => {
       const wallTex = makeWallTexture();
       const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, color: 0xf7ebd6, roughness: 0.82 });
@@ -692,7 +694,7 @@ export class MarketZone {
     g.position.set(cx, 0, cz);
 
     addContactShadowDecal(g, { centerX: 0, centerZ: 0, halfWidth: 3.7, halfDepth: 2.1 });
-    this.addShopClosedNotice(g, 'fishing', 1.65, 1.5, 2.16);
+    this.addShopClosedNotice(g, 'fishing', 1.65);
     this.fallbackShops.push(() => {
       const wallTex = makeWallTexture();
       const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, color: 0xe0f2fe, roughness: 0.8 });
@@ -796,7 +798,7 @@ export class MarketZone {
       g.position.set(spec.cx, 0, cz);
 
       addContactShadowDecal(g, { centerX: 0, centerZ: 0, halfWidth: 3.7, halfDepth: 2.1 });
-      this.addShopClosedNotice(g, spec.shop, -2.0, 1.5, 2.16);
+      this.addShopClosedNotice(g, spec.shop, -2.0);
       this.fallbackShops.push(() => {
         const wallMat = new THREE.MeshStandardMaterial({ map: wallTex ??= makeWallTexture(), color: spec.wall, roughness: 0.82 });
         const trimMat = new THREE.MeshStandardMaterial({ color: spec.trim, roughness: 0.68 });
@@ -899,7 +901,7 @@ export class MarketZone {
       g.position.set(spec.x, 0, cz);
       g.scale.z = MARKET_SOUTH_SHOP_FALLBACK_DEPTH_SCALE;
       addContactShadowDecal(g, { centerX: 0, centerZ: 0, halfWidth: 4.2, halfDepth: 2.7 });
-      this.addShopClosedNotice(g, spec.shop, 0, 1.5, -2.76);
+      this.addShopClosedNotice(g, spec.shop, 0);
       this.fallbackShops.push(() => {
         const wallMat = new THREE.MeshStandardMaterial({
           map: rukoWallTex ??= makeWallTexture(),
@@ -1408,10 +1410,6 @@ export class MarketZone {
     if (minute === this.lastMarketOpenMinute) return;
     this.lastMarketOpenMinute = minute;
     this.villagers.syncOpenHours(normalized);
-    for (let i = 0; i < this.marketNotices.length; i++) {
-      const notice = this.marketNotices[i];
-      notice.mesh.visible = getMarketShopStatus(notice.shop, normalized) !== 'open';
-    }
   }
 
   public syncLighting(timeOfDay: number, weather: LeftLotWeather = 'sunny', day = 1): void {
@@ -1675,7 +1673,6 @@ export class MarketZone {
     this.traffic?.dispose();
     this.promoBanners.length = 0;
     this.noticeMaterials.clear();
-    this.marketNotices.length = 0;
-    this.legacyShops.length = 0;
+    this.entrances.length = 0;
   }
 }

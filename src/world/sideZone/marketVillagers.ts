@@ -9,6 +9,7 @@ import { warmActorLod } from '../characters/actorLod.ts';
 import { activeActorCount, computeStreetCrowdLevels } from '../streetCrowdSchedule.ts';
 import { marketPoseStep, type MarketPosition } from './marketAnimation';
 import { MarketUmbrellas } from './marketUmbrellas.ts';
+import type { MarketEntrance } from './marketEntrance';
 import { MarketNpcShadow } from './marketNpcShadow';
 import * as THREE from 'three';
 import type { MarketShopId } from '../../types';
@@ -20,6 +21,7 @@ import { isMarketShopOpen } from '../../game/sideZone/marketHours';
 import { loadMarketV4Npc, marketV4NpcUrl } from './marketV4Assets';
 
 export interface MarketVillagerHost {
+  readonly entrances: readonly MarketEntrance[];
   readonly scene: THREE.Scene;
   readonly interactables: THREE.Object3D[];
   /** Daftar collider zona pasar; tiap warga menambahkan kotak solidnya sendiri. */
@@ -67,7 +69,8 @@ export interface MarketVillagers {
   restoreShadows(): void;
   /** Animasi jalan/idle + pejalan yang sampai ujung masuk lagi dari ujung seberang (nol alokasi). */
   update(dt: number, playerPos?: MarketPosition, camera?: THREE.Camera): void;
-  /** Penjual datang saat tokonya buka & pulang (sembunyi) saat tokonya tutup. */
+  /** Masuk peta saat malam tidak mengulang animasi pulang. */
+  resetForEntry(): void;
   syncOpenHours(timeOfDay: number): void;
   /** Payung muncul saat hujan, sama seperti pejalan kaki depan kos. */
   setRaining(isRaining: boolean): void;
@@ -305,12 +308,13 @@ interface MarketVillagerEntity {
   dir: 1 | -1;
   umbrellaColor: number;
   collider: AABB;
-  /** True bila warga sedang tampil di pasar (penjual: hanya saat tokonya buka). */
+  entrance?: MarketEntrance;
   present: boolean;
 }
 
 export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers {
   const villagers: MarketVillagerEntity[] = [];
+  const sellers = new Map<MarketShopId, MarketVillagerEntity>();
   const umbrellas = new MarketUmbrellas();
   const shadows = new MarketNpcShadow();
   let frame = 0;
@@ -321,12 +325,21 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
   let started = false;
   let lastOpenMinute = -1;
   let currentTimeOfDay = 9;
+  let entering = true;
   const walkerCount = MARKET_VILLAGER_SPECS.filter(spec => spec.walkRank !== undefined).length;
   const walkerLimit = () => activeActorCount(walkerCount, computeStreetCrowdLevels(currentTimeOfDay, raining).pedestrianDensity);
   let activeWalkers = walkerLimit();
 
   const attachCollider = (collider: AABB): void => {
     if (host.colliders.indexOf(collider) < 0) host.colliders.push(collider);
+  };
+
+  const syncCollider = (v: MarketVillagerEntity) => {
+    const { x, z } = v.rig.group.position;
+    v.collider.minX = x - VILLAGER_COLLIDER_HALF;
+    v.collider.maxX = x + VILLAGER_COLLIDER_HALF;
+    v.collider.minZ = z - VILLAGER_COLLIDER_HALF;
+    v.collider.maxZ = z + VILLAGER_COLLIDER_HALF;
   };
 
   const setVillagerPresent = (v: MarketVillagerEntity, present: boolean): void => {
@@ -337,8 +350,7 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
     if (present) {
       const x = v.spec.speed === 0 ? v.spec.x : v.dir === 1 ? v.spec.minX : v.spec.maxX;
       v.rig.group.position.set(x, getMarketGroundY(x, v.spec.z), v.spec.z);
-      v.collider.minX = x - VILLAGER_COLLIDER_HALF;
-      v.collider.maxX = x + VILLAGER_COLLIDER_HALF;
+      syncCollider(v);
       v.rig.group.rotation.y = v.spec.yaw;
       attachCollider(v.collider);
     } else {
@@ -389,7 +401,7 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
     rig.setUmbrella(raining, umbrellaColor);
     host.scene.add(rig.group);
     if (raining) umbrellas.register(host.scene, rig.group, MARKET_VILLAGER_SPECS.length);
-    host.interactables.push(rig.group);
+    if (!sellerShop || present) host.interactables.push(rig.group);
     // Warga solid: pemain tidak bisa menembus pedagang/pejalan pasar.
     const collider: AABB = {
       minX: spec.x - VILLAGER_COLLIDER_HALF,
@@ -401,7 +413,13 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
     if (present) attachCollider(collider);
     // Hadapan +π/2 berarti menghadap +X (jalan ke +X), -π/2 menghadap -X.
     // Pejalan kaki berjalan searah hadapannya, tanpa berbalik arah di ujung.
-    villagers.push({ poseElapsed: 0, outside: false, rig, release, spec, dir: spec.yaw > 0 ? 1 : -1, umbrellaColor, collider, present });
+    const entrance = sellerShop ? host.entrances.find(e => e.shop === sellerShop) : undefined;
+    const entity: MarketVillagerEntity = {
+      entrance, poseElapsed: 0, outside: false, rig, release, spec,
+      dir: spec.yaw > 0 ? 1 : -1, umbrellaColor, collider, present,
+    };
+    villagers.push(entity);
+    if (sellerShop) sellers.set(sellerShop, entity);
   };
 
   const spawn = async (spec: MarketVillagerSpec, index: number): Promise<void> => {
@@ -492,6 +510,7 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
     },
     update(dt: number, playerPos?: MarketPosition, camera?: THREE.Camera) {
       if (dt <= 0) return;
+      entering = false;
       frame++;
       // Controls have already moved the camera. Use this frame's frustum,
       // including the entire swept shadow, even in the no-shadow preset.
@@ -505,10 +524,15 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
         const pos = v.rig.group.position;
         if (!Number.isFinite(pos.x) || !Number.isFinite(pos.y) || !Number.isFinite(pos.z)) {
           pos.set(v.spec.x, getMarketGroundY(v.spec.x, v.spec.z), v.spec.z);
-          v.collider.minX = pos.x - VILLAGER_COLLIDER_HALF;
-          v.collider.maxX = pos.x + VILLAGER_COLLIDER_HALF;
-          v.collider.minZ = pos.z - VILLAGER_COLLIDER_HALF;
-          v.collider.maxZ = pos.z + VILLAGER_COLLIDER_HALF;
+          syncCollider(v);
+        }
+        if (v.entrance?.closing) {
+          if (v.entrance.advance(v.rig.group, dt)) {
+            v.rig.setWalking(false);
+            setVillagerPresent(v, false);
+            continue;
+          }
+          syncCollider(v);
         }
         v.poseElapsed += dt;
         const step = v.spec.speed * dt * v.dir;
@@ -535,6 +559,10 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
         v.collider.maxX = g.position.x + VILLAGER_COLLIDER_HALF;
       }
     },
+    resetForEntry() {
+      entering = true;
+      lastOpenMinute = -1;
+    },
     syncOpenHours(timeOfDay: number) {
       if (!Number.isFinite(timeOfDay)) return;
       const normalized = ((timeOfDay % 24) + 24) % 24;
@@ -543,11 +571,23 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
       lastOpenMinute = minute;
       currentTimeOfDay = normalized;
       syncWalkers();
-      for (let i = 0; i < villagers.length; i++) {
-        const v = villagers[i];
-        const shop = v.spec.marketShop;
-        if (!shop) continue;
-        setVillagerPresent(v, isMarketShopOpen(shop, normalized));
+      for (const entrance of host.entrances) {
+        const open = isMarketShopOpen(entrance.shop, normalized);
+        // The notice still works if both NPC downloads failed.
+        const seller = sellers.get(entrance.shop);
+        const wasClosing = entrance.closing;
+        entrance.sync(open, !entering && !!seller?.present);
+        if (!seller) continue;
+        if (wasClosing ? entrance.closing : seller.present === open) continue;
+        const group = seller.rig.group;
+        const index = host.interactables.indexOf(group);
+        if (!open && index >= 0) host.interactables.splice(index, 1);
+        if (open && index < 0) host.interactables.push(group);
+        seller.rig.setWalking(entrance.closing);
+        seller.rig.setUmbrella(raining && open, seller.umbrellaColor);
+        if (raining && open) umbrellas.register(host.scene, group, MARKET_VILLAGER_SPECS.length);
+        if (wasClosing) setVillagerPresent(seller, false);
+        if (!entrance.closing) setVillagerPresent(seller, open);
       }
     },
     setRaining(isRaining: boolean) {
@@ -556,7 +596,7 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
       syncWalkers();
       shadows.invalidateRain();
       for (let i = 0; i < villagers.length; i++) {
-        villagers[i].rig.setUmbrella(raining, villagers[i].umbrellaColor);
+        villagers[i].rig.setUmbrella(raining && !villagers[i].entrance?.closing, villagers[i].umbrellaColor);
         if (raining) umbrellas.register(host.scene, villagers[i].rig.group, MARKET_VILLAGER_SPECS.length);
       }
     },
@@ -577,6 +617,7 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
         const idx = host.colliders.indexOf(v.collider);
         if (idx >= 0) host.colliders.splice(idx, 1);
       }
+      sellers.clear();
       villagers.length = 0;
     },
   };
