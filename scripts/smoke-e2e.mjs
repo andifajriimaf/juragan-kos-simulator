@@ -843,6 +843,9 @@ async function runStage(chromeBin, stage) {
     await cdp.waitFor(`getComputedStyle(document.getElementById('notif-banner')).display === 'none'
       && getComputedStyle(document.getElementById('toast-container')).display === 'none'`, 'notifikasi tidak menutupi pause');
     await cdp.waitFor("document.getElementById('notif-banner')?.classList.contains('hidden')", 'banner kedaluwarsa selama pause', 10_000);
+    // Error-event handler membatasi toast peringatan 5 dtk; banner hilang dalam 2,8 dtk,
+    // jadi beri jeda agar peringatan kedua benar-benar diteruskan ke pusat notifikasi.
+    await sleep(2800);
     // A warning arriving while paused must also remain invisible and expire.
     const pausedWarning = 'E2E banner baru saat pause';
     await cdp.eval(`window.dispatchEvent(new ErrorEvent('error', { message: ${JSON.stringify(pausedWarning)} }))`);
