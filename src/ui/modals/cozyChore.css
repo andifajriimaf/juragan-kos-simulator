@@ -1,0 +1,82 @@
+/* Atlas dua kolom, empat baris. Ukuran papan mengikuti tinggi layar landscape. */
+#modal-backdrop #modal-box:has(.chore) {
+  width:min(96%, 610px, max(380px, 136vh - 98px)); max-width:610px;
+  max-height:96dvh; border:3px solid #da9a50; border-radius:19px;
+  background:linear-gradient(#fffae5,#ffeabb); color:#462919;
+}
+#modal-box:has(.chore) .modal-header {
+  background:linear-gradient(165deg,#6a3f24,#3d2014); color:#fff4ce;
+  padding:3px 10px; min-height:42px;
+}
+#modal-box:has(.chore) #modal-title {font-size:clamp(15px,4vh,21px);color:#fff4ce;line-height:1.1}
+#modal-box:has(.chore) #modal-title:before {content:'❧ ';color:#bade72}
+#modal-box:has(.chore) #modal-close {min-height:36px;height:36px;width:40px;padding:0;background:#d54727;border-radius:12px}
+#modal-box #modal-body:has(.chore) {padding:5px 10px 7px}
+.chore {display:grid;gap:4px;text-align:center;color:#164d43;font-size:clamp(13px,3.6vh,17px);line-height:1.15}
+.chore small {font-size:clamp(11px,2.8vh,13px);color:#674021}
+.chore footer {display:flex;align-items:center;gap:8px}
+.chore progress {flex:1;min-width:0;width:0;height:14px;appearance:none;background:#d8bd98;border:0;border-radius:12px;overflow:hidden}
+.chore progress::-webkit-progress-bar {background:#d8bd98}
+.chore progress::-webkit-progress-value {background:linear-gradient(#68dc98,#2aa773);border-radius:12px;transition:width .2s}
+.chore footer button,.ch-coffee button {padding:7px 14px;border:2px solid #ae7643;background:linear-gradient(#fffdf3,#ffe0a5);color:#473125;font:inherit;font-weight:800;border-radius:18px;min-height:36px}
+.chore-board {
+  position:relative;overflow:hidden;border-radius:12px;aspect-ratio:2;width:100%;touch-action:none;
+  background-image:url('./chores.webp');background-size:200% 400%;cursor:pointer;
+  box-shadow:inset 0 0 0 2px #79472165;container-type:inline-size;
+}
+.chore-board :is(i,b,svg,button),.chore-board :is(i,b,button)::before,.chore-board :is(i,b,button)::after {position:absolute}
+.chore-board :is(i,b,svg) {pointer-events:none}
+.chore-board button {touch-action:manipulation}
+.ch-done::after {content:'✦  ✧     ✦';white-space:pre;position:absolute;inset:30% 0 auto;font-size:9cqw;color:#fffeca;text-shadow:0 0 8px #ffae00;animation:ch-rise .55s both;pointer-events:none}
+.ch-bulb i {width:27%;left:36.5%;top:40%;transform:translateY(16%) rotate(-18deg);transition:transform .15s}
+.ch-bulb svg {width:100%;left:0;top:0}
+.ch-bulb i:after {content:'↻';top:10cqw;left:29cqw;font-size:10cqw;color:white;text-shadow:0 2px 4px #844}
+.ch-bulb.ch-done i:after {content:'';inset:-5cqw;height:38cqw;background:radial-gradient(#fffde6,#ffe33099,transparent 70%)}
+.ch-ac b {top:30%;width:13%;height:35%;background:radial-gradient(ellipse,#846447 10%,#bd9d80 53%,transparent 73%);transform:rotate(-18deg)}
+.ch-ac b:nth-child(even) {top:24%;transform:rotate(30deg)}
+.ch-ac i {left:78%;top:70%;width:18%;height:25%;transform:translate(-50%,-50%) rotate(23deg);border-radius:25%;background:radial-gradient(#579f62 14%,transparent 16%) 0 0/2cqw 2cqw,#94db80;box-shadow:inset 0 -2cqw #328860,0 3px 4px #40281770}
+.ch-wifi i {left:78%;top:65%;width:39%;height:8%;background:#392823;transition:transform .35s}
+.ch-wifi i:before {content:'';left:0;top:-50%;height:200%;width:25%;border-radius:20%;background:linear-gradient(#a17a56,#382317);box-shadow:-4cqw 0 0 -1cqw silver}
+.ch-wifi.plugged i {transform:translateX(-31%)}
+.ch-wifi:not(.ch-done) b {left:15%;top:66%;width:36%;height:9%;background:#583b2c;border-radius:40%;opacity:.8}
+.ch-wifi.plugged b {width:23%}
+.ch-wifi.plugged b:after {content:'';left:96%;top:-110%;width:12cqw;height:12cqw;border-radius:50%;border:3px solid white}
+.ch-jug i {left:26.5%;width:32%;bottom:3%;height:39%;border-radius:18%;background:linear-gradient(#77edff,#177ae3ad);transform:scaleY(0);transform-origin:bottom}
+.ch-jug b {top:58%;left:27%;width:31%;border-top:3px dashed white}
+.ch-jug.flowing b:before {content:'';bottom:0;left:44%;height:12cqw;width:3cqw;background:linear-gradient(90deg,#3799ee,#bfedff,#419af2)}
+.ch-screws button,.ch-water button {background:transparent;border:0;padding:0;cursor:pointer}
+.ch-screws button {width:24%;height:25%;left:36%;top:4%}
+.ch-screws button:nth-child(2){top:29%}
+.ch-screws button:nth-child(3){top:55%}
+.ch-screws button:disabled:after,.ch-water button:disabled:after {content:'✓';top:0;right:0;color:white;background:#22986b;border-radius:50%;width:5cqw;font-size:4cqw}
+.ch-screws i {top:17%;left:49%;width:25%;height:4%;background:linear-gradient(white,#6c6259);transform-origin:left;transform:rotate(12deg)}
+.ch-screws i:after {content:'';left:80%;width:110%;height:510%;top:-205%;background:linear-gradient(#ffb631,#f1770b,#ad380a);border:2px solid #954017;border-radius:3cqw 6cqw 6cqw 3cqw}
+.ch-sweep svg {width:13%;transform:translate(-50%,-50%);transition:transform .25s,opacity .25s}
+.ch-sweep svg.swept {transform:translateY(-100%) scale(.2);opacity:0}
+.ch-sweep i {width:3%;height:66%;top:45%;left:49%;background:linear-gradient(90deg,#995129,#ffbe58,#904220);border-radius:2cqw;transform-origin:bottom;transform:translate(-50%,-116%) rotate(34deg)}
+.ch-sweep i:after {content:'';left:-7cqw;bottom:-8cqw;width:17cqw;height:15cqw;background:repeating-linear-gradient(90deg,#ffc752,#d28719 1cqw);border-top:3cqw solid #93401c;clip-path:polygon(35% 0,65% 0,100% 95%,50% 100%,0 95%)}
+.ch-water button {width:30%;height:76%;top:18%;left:4%}
+.ch-water button:nth-child(2){left:35%}
+.ch-water button:nth-child(3){left:66%}
+.ch-water button:disabled:before {content:'';left:38%;top:4%;width:23%;height:40%;background:radial-gradient(ellipse,#96efff 40%,transparent 48%) 0 0/2cqw 4cqw;animation:ch-rain .48s both}
+.ch-water i {width:15%;height:22%;top:5%;left:28%;border-radius:20%;background:linear-gradient(90deg,#087772,#48d5b7,#007565);transform:rotate(-15deg);transition:left .18s}
+.ch-water i:before {content:'';width:65%;height:65%;left:-58%;top:0;background:#00837e;clip-path:polygon(0 0,100% 60%,100% 100%,0 42%)}
+.ch-water i:after {content:'✿';color:#fff6c0;left:29%;font-size:5cqw;top:20%}
+.ch-coffee button {bottom:6%;left:50%;transform:translateX(-50%);background:linear-gradient(#95c53c,#4d8316);color:white;border-color:#ffefbf}
+.ch-coffee.powder i {left:47%;top:0;width:3%;height:38%;background:repeating-linear-gradient(#57301a 0 3px,transparent 3px 6px);animation:ch-stream .3s linear infinite}
+.ch-coffee.pour i {background:#ecfaffb0}
+.ch-coffee.stir i {background:linear-gradient(90deg,#81715f,#faf6dc,#726654);border-radius:10px;transform-origin:bottom;animation:ch-stir .55s alternate infinite}
+.ch-coffee.pour b:after {content:'♨';color:#fff9dfcf;font-size:10cqw;animation:ch-rise 1s infinite}
+.ch-coffee.pour b {top:14%;left:36%}
+@keyframes ch-stir {from{transform:rotate(-12deg)}to{transform:rotate(32deg)}}
+@keyframes ch-stream {to{background-position:0 12px}}
+@keyframes ch-rise {to{transform:translateY(-35%);opacity:0}}
+@keyframes ch-rain {to{transform:translateY(100%);opacity:0}}
+@media(prefers-reduced-motion:reduce){.chore-board *,.chore-board *::after,.chore-board *::before{animation:none!important;transition:none!important}}
+@media (max-height:520px) {
+  #modal-backdrop #modal-box:has(.chore) {width:min(96%, 520px, max(280px, 180dvh - 270px))!important}
+  #modal-box:has(.chore) .modal-header {padding:2px 10px!important}
+  #modal-box #modal-body:has(.chore) {padding:4px 8px!important}
+  .chore {gap:3px}
+  .chore footer button {padding:4px 10px}
+}

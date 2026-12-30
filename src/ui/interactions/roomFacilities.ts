@@ -40,7 +40,7 @@ export function performWifiInteraction(host: RoomFacilitiesHost): void {
   if (st.wifiBroken) {
     host.openQuickRepairMinigame(
       'Restart Router WiFi',
-      'Ketuk saat jarum di zona hijau untuk merestart router agar internet kos lancar lagi (+0,15★ Rating)!',
+      'Internet kos lancar lagi (+0,15★ Rating)!',
       () => {
         st.wifiBroken = false;
         host.clampRating(0.15);
@@ -69,7 +69,7 @@ export function performAcInteraction(host: RoomFacilitiesHost, roomIndex: number
   }
   host.openQuickRepairMinigame(
     `Perbaiki AC Kamar ${room.id}`,
-    'Ketuk saat jarum di zona hijau untuk servis AC — kamar adem lagi & keluhan penghuni beres (+0,15★ Rating)!',
+    'Kamar adem lagi & keluhan penghuni beres (+0,15★ Rating)!',
     () => {
       repairRoomAc(room);
       host.clampRating(0.15);
@@ -114,7 +114,7 @@ export function performLampInteraction(host: RoomFacilitiesHost, roomIndex: numb
         }
         host.openQuickRepairMinigame(
           `Pasang Bohlam Kamar ${room.id}`,
-          `Sambung kabel & pasang bohlam baru (biaya normal −${formatRupiah(cost)}; sempurna di zona hijau hemat 40%!)`,
+          `Biaya normal −${formatRupiah(cost)} · Pasang sendiri hemat 40%!`,
           (perfect) => {
             if (host.currentState() !== st || st.rooms[roomIndex] !== room || !roomLampNeedsRepair(room)) return;
             const liveComplaint = room.tenant?.complaint;

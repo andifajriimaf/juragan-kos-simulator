@@ -20,6 +20,9 @@ export async function checkPhase8bPhone(phone, st, body, check) {
     phone.open(st, 'shop');
     const buy = () => body.querySelector('[data-shop-buy="meja_bagus"]');
     check(buy() && !buy().disabled, 'Item preview tidak tersedia');
+    const product = buy().closest('details');
+    product.querySelector('summary').click();
+    check(product.open && buy().offsetHeight >= 44, 'Pesan furnitur tidak dapat diketuk');
     buy().click();
     check(purchased === 0 && body.querySelector('[data-purchase-preview]'), 'Transaksi mahal langsung berjalan tanpa preview');
     body.querySelector('[data-cancel-purchase]').click();

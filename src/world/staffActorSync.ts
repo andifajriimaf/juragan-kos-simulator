@@ -4,6 +4,7 @@ import { isRivalSomadAtGate } from '../game/economy/roomRent';
 import { quaterniusChars, type AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
 import { makeBadgeSprite, tagInteractable } from './kosUtils';
 import { LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from './laundryBounds';
+import { removeAndDispose } from './disposeObject.ts';
 
 export interface StaffActorSyncHost {
   readonly scene: THREE.Scene;
@@ -168,7 +169,7 @@ export function syncStaffActorsVisual(host: StaffActorSyncHost, state: GameState
       });
   } else if (!showLaundryStaff && host.laundryStaffRig) {
     host.removeInteractable(host.laundryStaffRig.group);
-    host.scene.remove(host.laundryStaffRig.group);
+    removeAndDispose(host.scene, host.laundryStaffRig.group);
     host.laundryStaffRig = null;
     host.laundryStaffBasketDirty = null;
     host.laundryStaffBasketClean = null;

@@ -592,7 +592,7 @@ export const TENANT_SIDE_STORIES: SideStoryDef[] = [
       sublabel: 'Gratis · +0.14 Rating',
       rewardRating: 0.14,
       outcome: (name) =>
-        `Alumni datang reuni dan mengenang masa-masa di KosKita dengan senyum lebar (+0.14 Rating).`,
+        `Alumni datang reuni dan mengenang masa-masa di kos dengan senyum lebar (+0.14 Rating).`,
     },
   },
   {

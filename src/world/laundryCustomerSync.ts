@@ -4,6 +4,7 @@ import { quaterniusChars, type AnimatedFbxCharacter } from './QuaterniusCharacte
 import { pickDynamicTenantGlb } from './tenantModels';
 import { makeBadgeSprite, makeCanvasTexture, tagInteractable } from './kosUtils';
 import { isLaundryOpenTime } from '../game/economy/businessHours.ts';
+import { removeAndDispose } from './disposeObject.ts';
 
 export interface LaundryCustomerVisualEntry {
   root: THREE.Group;
@@ -71,7 +72,7 @@ export function syncLaundryCustomersVisuals(
         vis.badge.position.y = 2.28;
         vis.rig?.setCarrying(vis.basket.visible);
       } else {
-        vis.root.remove(vis.basket);
+        removeAndDispose(vis.root, vis.basket);
         const cleanPkg = host.createLaundryBasketMesh(true, vis.clothesCount);
         cleanPkg.position.set(0, 0.86, 0.34);
         vis.root.add(cleanPkg);

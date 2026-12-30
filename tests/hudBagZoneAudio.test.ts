@@ -18,7 +18,7 @@ import {
 const readRepo = (rel: string) => fs.readFileSync(new URL(`../${rel}`, import.meta.url).pathname, 'utf8');
 
 test('HUD badge zona aktif & pill Tas (ok / warn >=80% / full 100%)', () => {
-  assert.equal(formatHudZoneBadge('kos'), '📍 KosKita');
+  assert.equal(formatHudZoneBadge('kos'), '📍 Kos');
   assert.equal(formatHudZoneBadge('left_lot'), '🌿 Kebun & Danau');
   assert.equal(formatHudZoneBadge('market'), '🏪 Pasar RT 04');
 

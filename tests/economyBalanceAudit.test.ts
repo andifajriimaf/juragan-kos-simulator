@@ -325,7 +325,7 @@ test('A-7: estimasi balik modal semua investasi, termasuk Laundry & target akhir
   }
 
   const abadi = audit.rows.find((r) => r.id === 'late:dana_abadi_koskita');
-  assert.ok(abadi, 'target Dana Abadi KosKita ikut dievaluasi');
+  assert.ok(abadi, 'target Dana Abadi Kampung ikut dievaluasi');
   if (abadi) {
     assert.equal(abadi.cost, LATE_GAME_INVESTMENT_CATALOG.dana_abadi_koskita.target);
     assert.equal(abadi.cycles, null);
@@ -471,7 +471,7 @@ test('A-9: evaluasi keseimbangan tiap tingkat kesulitan (aktif vs pasif)', () =>
   assert.ok(report.advice.length > 0);
 });
 
-test('A-10: evaluasi uang berlebih & target donasi abadi Dana Abadi KosKita', () => {
+test('A-10: evaluasi uang berlebih & target donasi abadi Dana Abadi Kampung', () => {
   const st = createInitialState('normal');
   const report = evaluateWealthUsage(st);
   assert.equal(report.money, st.money);
@@ -500,7 +500,7 @@ test('A-10: evaluasi uang berlebih & target donasi abadi Dana Abadi KosKita', ()
   const richReport = evaluateWealthUsage(rich);
   assert.equal(richReport.isRich, true);
   assert.ok(richReport.money >= WEALTH_RICH_THRESHOLD);
-  assert.match(richReport.advice, /Dana Abadi KosKita/);
+  assert.match(richReport.advice, /Dana Abadi Kampung/);
 
   // Target donasi abadi: setor penuh → selesai, payout 0, kas berkurang target.
   const target = LATE_GAME_INVESTMENT_CATALOG.dana_abadi_koskita.target;

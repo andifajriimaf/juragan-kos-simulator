@@ -24,14 +24,6 @@ class BoxSources extends THREE.Group {
   }
 }
 
-// A fixed wall can be drawn by its batch while its picking mesh is hidden.
-export function renderedBox(part: THREE.Mesh): THREE.Mesh | undefined {
-  if (!part.visible || !part.parent) return;
-  const parent = part.parent;
-  if (!(parent instanceof BoxSources) || parent.visible) return part;
-  if (parent.batch.parent === parent.parent && parent.batch.material === part.material) return parent.batch;
-}
-
 export function refreshBoxBatch(part: THREE.Mesh): void {
   if (part.parent instanceof BoxSources) part.parent.refresh();
 }

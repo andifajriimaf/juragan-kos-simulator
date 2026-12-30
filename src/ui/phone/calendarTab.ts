@@ -1,7 +1,5 @@
-// Layar Kalender di HP Juragan (tab "calendar"): tanggal 1–30, event kos, dan
-// tagihan sewa per tanggal. Dipindah dari `JuraganPhoneUI` supaya tiap aplikasi HP
-// punya modul sendiri (SRP). Isi & perilakunya tidak diubah, hanya pindah file.
-
+import { agendaIcon, agendaMenu, agendaSheet } from './agendaUi.ts';
+import { escapeHtml } from '../html.ts';
 import type { GameState } from '../../types.ts';
 import { computeRoomRent, formatRp } from '../../data/data.ts';
 import {
@@ -206,11 +204,11 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
     const isSunday = (d - 1) % 7 === 6;
     const eventTitle = dayBirthdays.length > 0 ? `🎂 Ultah ${dayBirthdays[0].name}` : dayEvents[0]?.title ?? '';
     cellsArr.push(`
-        <button type="button" class="cal-cell ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''} ${hasDue ? 'has-due' : ''} ${hasEvent ? 'has-event' : ''} ${isSunday ? 'is-sunday' : ''}" data-cal-date="${d}" aria-label="${getWeekdayForDate(d).dayName}, ${d} ${cal.monthName} ${cal.year}" ${isToday ? 'aria-current="date"' : ''}>
+        <button type="button" class="cal-cell ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''} ${hasDue ? 'has-due' : ''} ${hasEvent ? 'has-event' : ''} ${isSunday ? 'is-sunday' : ''}" aria-pressed="${isSelected}" data-cal-date="${d}" aria-label="${getWeekdayForDate(d).dayName}, ${d} ${cal.monthName} ${cal.year}" ${isToday ? 'aria-current="date"' : ''}>
           <span class="cal-num">${d}</span>
           <span class="cal-markers">
-            ${hasDue ? `<span class="cal-mark-due" title="${dueRooms!.length} tagihan sewa"></span>` : ''}
-            ${hasEvent ? `<span class="cal-mark-event" title="${eventTitle}"></span>` : ''}
+            ${hasDue ? `<span class="cal-mark-due" title="${dueRooms?.length} tagihan sewa"></span>` : ''}
+            ${hasEvent ? `<span class="cal-mark-event" title="${escapeHtml(eventTitle)}"></span>` : ''}
           </span>
         </button>
       `);
@@ -236,7 +234,7 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
         (b) => `
           <div class="cal-detail-item event">
             <div class="cal-detail-top">
-              <strong>🎂 Ulang Tahun ${b.name} (${b.role})</strong>
+              <strong>🎂 Ulang Tahun ${escapeHtml(b.name)} (${b.role})</strong>
               <span class="cal-pill event">Ultah 2× ♥</span>
             </div>
             <div class="cal-detail-desc">Beri bingkisan di hari H untuk 2× poin kedekatan, balasan WA spesial, & kartu kenangan di Album RT 04!</div>
@@ -266,7 +264,7 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
         (item) => `
           <div class="cal-detail-item due">
             <div class="cal-detail-top">
-              <strong>Tagihan Kamar ${item.roomId} · ${item.name}</strong>
+              <strong>Tagihan Kamar ${item.roomId} · ${escapeHtml(item.name)}</strong>
               <span class="cal-pill due">${formatRp(item.remaining)}/${item.periodShort}</span>
             </div>
             ${
@@ -303,34 +301,43 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
     selBodyHtml = `<div class="cal-detail-empty">Tidak ada jadwal event atau tagihan sewa di tanggal ${selDate}.</div>`;
   }
 
+  const dateTitle = `${selWeekday.dayName}, ${selDate} ${cal.monthName}`;
+  const firstBill = selDue[0];
+  const headline = selBirthdays.length ? 'Ultah ' + selBirthdays[0].name
+    : selEvents[0]?.title ?? (firstBill ? 'Tagihan sewa' : 'Tidak ada agenda');
+  const rentLabel = firstBill && (firstBill.status === 'late' ? 'Menunggak'
+    : firstBill.remain <= 0 ? 'Jatuh tempo' : 'H-' + firstBill.remain);
+  const subtitle = firstBill
+    ? selDue.length > 1 ? `${selDue.length} tagihan sewa` : `Sewa ${firstBill.roomId} · ${rentLabel}`
+    : selDate === cal.date ? 'Hari ini' : dateTitle;
+  const todayButton = selDate === cal.date ? '' :
+    `<button class="hp-card" type="button" data-cal-date="${cal.date}">Kembali ke hari ini</button>`;
+  const help = agendaMenu('Kalender kos', 'info', `
+    <p>Bulan kalender 30 hari · siklus sewa standar 10 hari (mingguan 5 hari · 3 bulan 30 hari).
+    Titik hijau menandai acara dan titik oranye menandai sewa. Ketuk kartu tanggal untuk rinciannya.</p>
+    ${todayButton}${renderRt04FestivalCalendarCard(st)}`);
+  const day = agendaSheet(dateTitle, `
+    <span class="agenda-card">
+      <span class="agenda-tile water">${agendaIcon(selWeekday.weekdayIndex === 6 ? 'sweep' : 'cal')}</span>
+      <span class="agenda-copy">${escapeHtml(headline)}<small>${subtitle}</small></span>
+      ${agendaIcon('next')}
+    </span>`, selBodyHtml + todayButton);
   const html = `
-      <div class="phone-app-header cal-header">
-        <div class="phone-header-copy">
-          <div class="wa-chat-name">${cal.monthName} ${cal.year}</div>
-          <div class="wa-chat-sub">${cal.dayName}, ${cal.date} · Bulan ${((cal.monthNum - 1) % 12) + 1} · Klik tanggal</div>
-        </div>
+      <div class="phone-app-header cal-header" data-agenda>
+        ${agendaIcon('cal')}
+        <div class="agenda-copy">${cal.monthName} ${cal.year}<small>${selWeekday.dayName}, ${selDate}<span class="agenda-month-name"> ${cal.monthName}</span></small></div>
+        ${help}
       </div>
-      <div class="phone-scroll-body">
-        <div class="cal-schedule-note" style="margin:0 0 7px;padding:6px 9px;border-radius:9px;background:#f0f9ff;border:1px solid #bae6fd;font-size:10.5px;line-height:1.35;color:#0c4a6e;">
-          📅 Bulan kalender 30 hari · siklus sewa standar 10 hari (mingguan 5 hari · 3 bulan 30 hari). Tanggal tagih berulang sesuai kontrak penyewa.
-        </div>
-        <div class="cal-legend">
-          <span><i class="cal-mark-due"></i> Tagihan Sewa</span>
-          <span><i class="cal-mark-event"></i> Event Kos</span>
-          <span><i class="cal-mark-today"></i> Hari Ini</span>
-        </div>
-        <div class="cal-card">
+      <div class="phone-scroll-body agenda-body">
+        <div class="agenda-month">
           <div class="cal-weekdays">${weekdaysHtml}</div>
           <div class="cal-grid">${cells}</div>
-        </div>
-        <div class="cal-detail-card">
-          <div class="cal-detail-head">
-            <span>${selWeekday.dayName}, ${selDate} ${cal.monthName} ${cal.year}</span>
-            ${selDate === cal.date ? '<span class="cal-today-tag">Hari Ini</span>' : ''}
+          <div class="cal-legend">
+            <span><i class="cal-mark-event"></i> Acara</span>
+            <span><i class="cal-mark-due"></i> Sewa</span>
           </div>
-          ${selBodyHtml}
         </div>
-        ${renderRt04FestivalCalendarCard(st)}
+        ${day}
       </div>
     `;
   return { html, selectedCalDate: selDate };

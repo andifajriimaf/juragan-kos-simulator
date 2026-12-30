@@ -312,12 +312,12 @@ function getGiftReactionText(key: AffinityKey, giftId: GiftItemId, isFavorite: b
       return '"Wah, buah & olahan buatan Juragan sendiri! Manis dan rapi banget kemasannya — makasih banyak ya, Juragan!"';
     }
     if (key === 'pak_rt') {
-      return '"Luar biasa, Lahan Usaha KosKita sudah bisa produksi olahan khas RT 04! Cocok buat oleh-oleh tamu kelurahan, Nak!"';
+      return '"Luar biasa, Lahan Usaha Juragan sudah bisa produksi olahan khas RT 04! Cocok buat oleh-oleh tamu kelurahan, Nak!"';
     }
     if (key === 'kang_ujang') {
       return '"Wih, mantap betul buah & olahan dari Lahan Ekspansi, Bos! Baru lihat aromanya aja sudah bikin semangat kerja!"';
     }
-    return '"Serius dikasih buah & olahan khas Lahan Usaha KosKita? Enak banget ini, Juragan — makasih banyak ya! ★"';
+    return '"Serius dikasih buah & olahan khas Lahan Usaha Juragan? Enak banget ini, Juragan — makasih banyak ya! ★"';
   }
   if (key === 'bu_dewi') {
     if (giftId === 'sayur_kebun') {
@@ -468,7 +468,7 @@ export function applyNpcGift(state: GameState, key: AffinityKey, giftId: GiftIte
       : state.rooms.find((r) => r.tenant && key.endsWith(`:${r.tenant.name.trim().toLowerCase()}`))?.tenant?.name ??
         (key.split(':').pop() ?? 'Penghuni');
     recordBirthdayMemory(state, key, displayName);
-    birthdayWaReply = buildBirthdayWaReply(displayName, isVillageNpc(key));
+    birthdayWaReply = buildBirthdayWaReply(displayName, isVillageNpc(key), state.kosName);
   }
 
   const unlockedHeartEvent = isVillageNpc(key) ? pickNextHeartEvent(state, key) : null;

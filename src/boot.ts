@@ -1,5 +1,6 @@
 // Mulai pembuka tanpa menunggu Three.js dan modul dunia 3D.
 import './style.css';
+import './ui/modals/cozyChore.css';
 import { startOpening } from './ui/introReveal.ts';
 import { showGameBootFailure } from './ui/bootFailure.ts';
 

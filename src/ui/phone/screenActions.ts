@@ -1,3 +1,4 @@
+import { closeSlimMenu } from './slimControls.ts';
 import { getQuickActions } from '../../game/core/quickActions.ts';
 import { approvePurchase, furniturePurchasePreview, upgradePurchasePreview, maintenancePurchasePreview } from './purchasePreview.ts';
 import { getRoomBlock } from '../../game/economy/roomRent.ts';
@@ -85,8 +86,21 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
     const el = start.closest<HTMLElement>(sel);
     return el && host.screenEl.contains(el) ? el : null;
   };
+  if (pick('[data-slim-close]')) {
+    closeSlimMenu(host.screenEl);
+    return;
+  }
   if (pick('[data-cancel-purchase]')) {
     host.screenEl.querySelector('[data-purchase-preview]')?.remove();
+    return;
+  }
+  const close = pick('.agenda-close');
+  if (close) {
+    const sheet = close.closest('details');
+    if (sheet) {
+      sheet.open = false;
+      sheet.querySelector('summary')?.focus({ preventScroll: true });
+    }
     return;
   }
   const tipBtn = pick('#btn-dismiss-phone-tip');
@@ -111,7 +125,7 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
   if (clickedBtn) {
     const ds = clickedBtn.dataset;
     const isNavOnly = Boolean(
-      ds.openApp || ds.app || ds.waFilter || ds.shopCat || ds.shopRoom || ds.billingBlock || ds.bankTab || ds.rivalTab || ds.renovasiFilter || ds.calDate || ds.waOpen || ds.mapRoom || ds.mapPin || ds.mapPinClose || clickedBtn.id === 'phone-go-home' || clickedBtn.id === 'btn-next-phone-guide' || clickedBtn.id === 'btn-prev-phone-guide' || clickedBtn.id === 'btn-dismiss-phone-guide' || clickedBtn.id === 'btn-open-phone-guide'
+      ds.mid || ds.roomFilter || clickedBtn.id === 'wa-back' || ds.openApp || ds.app || ds.waFilter || ds.shopCat || ds.shopRoom || ds.billingBlock || ds.bankTab || ds.rivalTab || ds.renovasiFilter || ds.calDate || ds.waOpen || ds.mapRoom || ds.mapPin || ds.mapPinClose || clickedBtn.id === 'phone-go-home' || clickedBtn.id === 'btn-next-phone-guide' || clickedBtn.id === 'btn-prev-phone-guide' || clickedBtn.id === 'btn-dismiss-phone-guide' || clickedBtn.id === 'btn-open-phone-guide'
     );
     if (!isNavOnly) {
       const tapKey = `${clickedBtn.id || ''}|${JSON.stringify(ds)}|${clickedBtn.textContent?.trim().slice(0, 24) || ''}`;
@@ -283,6 +297,7 @@ function handlePhoneHomeSection(ctx: PhoneClickCtx): boolean {
     if (!PHONE_THEME_ENABLED && app === 'theme') return true;
     host.activeTab = app;
     host.activeWaMsgId = null;
+    if (app === 'bank') host.bankTab = 'ringkasan';
     if (app === 'wa') host.cb.onMarkWaRead();
     host.render();
     return true;
@@ -342,6 +357,12 @@ function handlePhoneTasksSection(ctx: PhoneClickCtx): boolean {
   const { host, pick, click } = ctx;
   // ── Tugas Harian ──
   // P4-03: pilih fokus target aktivitas harian sesuai strategi pemain.
+  if (pick('[data-agenda-more]')) {
+    const sheet = host.screenEl.querySelector<HTMLDetailsElement>('.agenda-sheet[open]');
+    if (sheet) sheet.open = false;
+    host.screenEl.querySelector('.agenda-more')?.scrollIntoView({ block: 'start' });
+    return true;
+  }
   const focusBtn = pick('[data-task-focus]');
   if (focusBtn) {
     const focusId = focusBtn.dataset.taskFocus;
@@ -498,6 +519,7 @@ function handlePhoneRoomsSection(ctx: PhoneClickCtx): boolean {
   const batchMaintainBtn = pick('[data-batch-maintain]');
   if (batchMaintainBtn) {
     if (!batchMaintainBtn.hasAttribute('disabled')) {
+      closeSlimMenu(host.screenEl);
       if (!approvePurchase(host.screenEl, batchMaintainBtn, maintenancePurchasePreview(st))) return true;
       click();
       host.cb.onRoomsBulkMaintain?.();
@@ -508,10 +530,13 @@ function handlePhoneRoomsSection(ctx: PhoneClickCtx): boolean {
   const filterBtn = pick('[data-room-filter]');
   if (filterBtn) {
     const next = filterBtn.dataset.roomFilter;
+    closeSlimMenu(host.screenEl);
     if (!isRoomStatusFilter(next) || next === getActiveRoomFilter()) return true;
     click();
     setActiveRoomFilter(next);
+    host.roomsFocusRoomId = null;
     host.render();
+    host.screenEl.querySelector('.phone-rooms-body')?.scrollTo(0, 0);
     return true;
   }
   if (pick('#btn-rent-down') || pick('#btn-rent-reset') || pick('#btn-rent-up')) {
@@ -619,6 +644,7 @@ function handlePhoneWaSection(ctx: PhoneClickCtx): boolean {
         const msgId = waAction.dataset.waMsgId ?? '';
         const replyText = waAction.dataset.waReply ?? '';
         if (msgId && replyText) {
+          closeSlimMenu(host.screenEl);
           host.cb.onQuickReplyWa?.(msgId, replyText);
         }
         break;

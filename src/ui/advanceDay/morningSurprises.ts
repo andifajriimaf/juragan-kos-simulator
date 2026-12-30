@@ -175,7 +175,7 @@ export function settleMorningSurprises(ctx: AdvanceDayCtx): void {
   // #41 Kabar & oleh-oleh dari alumni kos yang sudah lulus/pindah
   const alumniGift = tryTriggerAlumniGiftEvent(st);
   if (alumniGift.triggered && alumniGift.alumniName && alumniGift.waMessage) {
-    host.pushWaSimple(0, alumniGift.waMessage, { name: alumniGift.alumniName, role: 'Alumni KosKita' });
+    host.pushWaSimple(0, alumniGift.waMessage, { name: alumniGift.alumniName, role: 'Alumni Kos' });
     if (alumniGift.ratingDelta && alumniGift.ratingDelta > 0) {
       host.clampRating(alumniGift.ratingDelta, 'satisfaction');
     }
@@ -184,7 +184,7 @@ export function settleMorningSurprises(ctx: AdvanceDayCtx): void {
         alumniGift.alumniName,
         5,
         'Dulu nyaman banget ngekos di sini, Juragannya ramah & fasilitas terawat! Rekomendasi ★★★★★ buat anak rantau!',
-        'Alumni KosKita'
+        'Alumni Kos'
       );
     }
     if (alumniGift.moneyDelta && alumniGift.moneyDelta > 0) {

@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { behindWall, poseBounds, shopWalls } from '../src/world/sideZone/marketVisibility.ts';
+import { poseBounds } from '../src/world/characters/poseBounds.ts';
+import { behindWall, shopWalls } from '../src/world/sideZone/marketVisibility.ts';
 import { trimScenery } from '../src/world/sideZone/marketScenery.ts';
 
 test('market walls only block a fully covered character, not a faded or moved storefront', () => {

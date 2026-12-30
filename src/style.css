@@ -8266,8 +8266,8 @@ body.reduce-motion .btn-back:active {
   color: #fffbeb;
 }
 /* Selama Panduan Awal, HUD hanya disorot. Tombol baru boleh dipakai setelah semua step selesai. */
-body.hud-tour-active :is(#hud-topbar, #hud-left-stack, #hud-right-stack, #hud-dock, #camera-panel, #btn-phone, #btn-hud-show, #hud-notif-history, #hud-notif-history-panel, #touch-sprint-btn, #touch-interact-btn, #hud-target-info),
-body.hud-tour-active :is(#hud-topbar, #hud-left-stack, #hud-right-stack, #hud-dock, #camera-panel, #btn-phone, #btn-hud-show, #hud-notif-history, #hud-notif-history-panel, #touch-sprint-btn, #touch-interact-btn, #hud-target-info) * {
+body.hud-tour-active :is(#hud-topbar, #hud-left-stack, #hud-right-stack, #hud-dock, #camera-panel, #btn-phone, #btn-hud-show, #touch-sprint-btn, #touch-interact-btn, #hud-target-info),
+body.hud-tour-active :is(#hud-topbar, #hud-left-stack, #hud-right-stack, #hud-dock, #camera-panel, #btn-phone, #btn-hud-show, #touch-sprint-btn, #touch-interact-btn, #hud-target-info) * {
   pointer-events: none !important;
 }
 /* #touch-controls ikut terangkat saat tombol Lari disorot; redupkan tombol lain di dalamnya. */
@@ -8402,19 +8402,19 @@ body.hud-tour-active #touch-controls:has(.hud-tour-highlight) > :not(.hud-tour-h
   position: sticky;
   bottom: 6px;
   z-index: 25;
-  background: linear-gradient(180deg, #fffdf7, #fef3c7);
-  border: 2px solid #f59e0b;
+  background: linear-gradient(110deg, #fffdf0, #fff3d6);
+  border: 2px solid #fff;
   border-radius: 14px;
   padding: 10px 11px;
   margin: auto 0 0;
-  color: #1c1917;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+  color: #553921;
+  box-shadow: 0 3px #bf8754, 0 5px 10px #432a2526;
   flex-shrink: 0;
 }
 .phone-tour-step {
   font-size: 10px;
   font-weight: 800;
-  color: #b45309;
+  color: #32664e;
   letter-spacing: 0.4px;
   text-transform: uppercase;
 }
@@ -8422,12 +8422,12 @@ body.hud-tour-active #touch-controls:has(.hud-tour-highlight) > :not(.hud-tour-h
   font-size: 14px;
   font-weight: 800;
   margin: 2px 0 4px;
-  color: #1c1917;
+  color: #553921;
 }
 .phone-tour-desc {
   font-size: 11.5px;
   line-height: 1.45;
-  color: #44403c;
+  color: #654932;
   margin: 0 0 10px;
 }
 .phone-tour-actions {
@@ -8443,10 +8443,11 @@ body.hud-tour-active #touch-controls:has(.hud-tour-highlight) > :not(.hud-tour-h
 }
 .phone-tour-skip,
 .phone-tour-prev {
-  border: 1px solid #d6d3d1;
-  background: #fff;
-  color: #44403c;
-  border-radius: 9px;
+  border: 1px solid #deac69;
+  background: #ffe4ac;
+  color: #654932;
+  border-radius: 20px;
+  min-height: 32px;
   padding: 6px 10px;
   font-size: 11px;
   font-weight: 700;
@@ -8454,9 +8455,10 @@ body.hud-tour-active #touch-controls:has(.hud-tour-highlight) > :not(.hud-tour-h
 }
 .phone-tour-next {
   border: none;
-  background: #f59e0b;
-  color: #1c1917;
-  border-radius: 9px;
+  background: #32664e;
+  color: #fffce7;
+  border-radius: 20px;
+  min-height: 32px;
   padding: 6px 12px;
   font-size: 11.5px;
   font-weight: 800;
@@ -8473,8 +8475,8 @@ body.hud-tour-active #touch-controls:has(.hud-tour-highlight) > :not(.hud-tour-h
   .phone-tour-title { font-size: 12px; margin: 1px 0 2px; }
   .phone-tour-desc { font-size: 10px; line-height: 1.32; margin: 0 0 6px; }
   .phone-tour-skip,
-  .phone-tour-prev { padding: 4px 8px; font-size: 10px; border-radius: 7px; }
-  .phone-tour-next { padding: 4px 10px; font-size: 10.5px; border-radius: 7px; }
+  .phone-tour-prev { padding: 4px 8px; font-size: 10px; border-radius: 16px; }
+  .phone-tour-next { padding: 4px 10px; font-size: 10.5px; border-radius: 16px; }
   .phone-home.tour-active .phone-app-icon.tour-spotlight { scroll-margin-bottom: 140px; }
 }
 body.auto-landscape-rotated .phone-tour-card {
@@ -8487,8 +8489,8 @@ body.auto-landscape-rotated .phone-tour-step { font-size: 9px; }
 body.auto-landscape-rotated .phone-tour-title { font-size: 12px; margin: 1px 0 2px; }
 body.auto-landscape-rotated .phone-tour-desc { font-size: 10px; line-height: 1.32; margin: 0 0 6px; }
 body.auto-landscape-rotated .phone-tour-skip,
-body.auto-landscape-rotated .phone-tour-prev { padding: 4px 8px; font-size: 10px; border-radius: 7px; }
-body.auto-landscape-rotated .phone-tour-next { padding: 4px 10px; font-size: 10.5px; border-radius: 7px; }
+body.auto-landscape-rotated .phone-tour-prev { padding: 4px 8px; font-size: 10px; border-radius: 16px; }
+body.auto-landscape-rotated .phone-tour-next { padding: 4px 10px; font-size: 10.5px; border-radius: 16px; }
 body.auto-landscape-rotated .phone-home.tour-active .phone-app-icon.tour-spotlight { scroll-margin-bottom: 140px; }
 
 /* First-time HP Juragan App Guide Card */
@@ -9335,11 +9337,6 @@ body.cutscene-locked #touch-controls,
 body.cutscene-locked #interact-prompt {
   pointer-events: none !important;
   opacity: 0.55;
-}
-/* Tombol riwayat notifikasi dinamis disembunyikan selama cutscene intro. */
-body.cutscene-locked #hud-notif-history,
-body.cutscene-locked #hud-notif-history-panel {
-  display: none !important;
 }
 /* Prompt interaksi & label target baru muncul setelah dialog intro Pak RT selesai */
 body.cutscene-locked #interact-prompt,
@@ -12891,76 +12888,18 @@ body:has(#pause-overlay:not(.hidden)) :is(#toast-container, #notif-banner) {
   background: rgba(24, 24, 27, 0.94);
   color: #fde68a;
 }
-.hud-notif-history {
-  position: fixed;
-  right: max(12px, env(safe-area-inset-right));
-  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 214px);
-  z-index: 30;
-  max-width: calc(100vw - 24px);
-  padding: 5px 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.26);
-  background: rgba(15, 23, 42, 0.84);
-  color: #e2e8f0;
-  font-size: calc(10.5px * var(--ui-text-scale));
-  font-weight: 700;
-  white-space: nowrap;
-  cursor: pointer;
-  pointer-events: auto;
-}
-.hud-notif-history-panel {
-  position: fixed;
-  right: max(12px, env(safe-area-inset-right));
-  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 250px);
-  z-index: 31;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: min(78vw, 260px);
-  max-height: 46vh;
-  overflow-y: auto;
-  padding: 6px;
-  border-radius: 12px;
-  background: rgba(15, 23, 42, 0.94);
-  border: 1px solid rgba(148, 163, 184, 0.4);
-  pointer-events: auto;
-}
-.hud-notif-history-panel.hidden { display: none; }
-/* Landscape HP pendek: tombol riwayat & panelnya pindah ke samping HP Juragan supaya
-   tidak ketutupi kolom notifikasi yang mulai di bawah topbar, dan tetap di atas tombol aksi. */
-@media (max-height: 560px) and (pointer: coarse) {
-  .hud-notif-history {
-    right: calc(max(16px, env(safe-area-inset-right)) + 62px);
-    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 130px);
-  }
-  .hud-notif-history-panel {
-    right: calc(max(16px, env(safe-area-inset-right)) + 62px);
-    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 166px);
-    max-height: 40vh;
-  }
-}
-.hud-notif-history-row {
-  text-align: left;
-  padding: 6px 8px;
-  border-radius: 8px;
-  border: none;
-  background: rgba(30, 41, 59, 0.9);
-  color: #e2e8f0;
-  font-size: calc(11px * var(--ui-text-scale));
-  font-weight: 600;
-  cursor: pointer;
-}
-.hud-notif-history-row.notif-peringatan { border-left: 3px solid #f59e0b; }
-.hud-notif-history-row.notif-kritis { border-left: 3px solid #ef4444; }
-.hud-notif-history-row.notif-mendesak { border-left: 3px solid #fb923c; }
-body.auto-landscape-rotated > #hud-notif-history {
-  position: absolute !important;
-  bottom: calc(max(8px, env(safe-area-inset-bottom)) + 160px);
-}
-body.auto-landscape-rotated > #hud-notif-history-panel {
-  position: absolute !important;
-  bottom: calc(max(8px, env(safe-area-inset-bottom)) + 190px);
-  max-height: 40%;
+/* Sisi kiri agar jumlah pesan HP di kanan tetap terbaca. */
+#btn-phone[data-unread-notice]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 6%;
+  width: 10px;
+  height: 10px;
+  background: #d92436;
+  border: 2px solid #fff8e5;
+  border-radius: 50%;
+  pointer-events: none;
 }
 
 /* Riwayat percakapan & tombol lipat pilihan di dialog NPC */
@@ -13426,6 +13365,7 @@ body.village-cinematic-active #hud-obj-arrow { display: none !important; }
   border-radius: 24px;
   box-shadow: 0 2px #204433;
 }
+.phone-tour-step::before,
 .creator-header h2::before,
 #modal-title::before,
 .rpg-speaker-name::before,
@@ -13550,4 +13490,94 @@ body.village-cinematic-active #hud-obj-arrow { display: none !important; }
   background: #486b45;
   color: #fffbea;
   box-shadow: inset 0 -3px #355333;
+}
+
+/* Surat dan pilihan awal berbagi ruang di layar landscape. */
+#modal-box:has(.welcome-letter) {
+  max-width: 850px;
+  width: 100% !important;
+}
+.welcome-letter {
+  display: grid;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  color: #553921;
+  text-align: left;
+}
+.welcome-note, .welcome-choices {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.welcome-note {
+  padding: 12px;
+  background: #fffdf5;
+  border: 1px solid #e8cda2;
+  border-radius: 14px;
+  font-size: calc(12px * var(--ui-text-scale, 1));
+  line-height: 1.38;
+  overflow-wrap: anywhere;
+}
+.welcome-note p { margin: 0 0 6px; }
+.welcome-memory, .welcome-note footer { font-style: italic; color: #745536; }
+.welcome-note footer { text-align: right; }
+.welcome-choices, .welcome-name, .welcome-exit {
+  display: grid;
+  align-content: safe center;
+  gap: 12px;
+  padding-bottom: 3px;
+  color: #553921;
+  font-size: calc(13px * var(--ui-text-scale, 1));
+  line-height: 1.4;
+}
+.welcome-choices fieldset { border: 0; min-width: 0; padding: 0; }
+.welcome-choices legend, .welcome-name label { font-weight: 800; margin-bottom: 4px; }
+#intro-trait-list, .welcome-reasons, .welcome-actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.welcome-choices fieldset button, .welcome-name input {
+  min-width: 0;
+  min-height: 42px;
+  background: #fffef8;
+  color: #593d27;
+  border: 2px solid #e8cfaa;
+  border-radius: 13px;
+  font-size: calc(12px * var(--ui-text-scale, 1));
+  padding: 6px 3px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.welcome-choices button:enabled { cursor: pointer; }
+.welcome-choices fieldset button[aria-pressed=true] {
+  border-color: #32664e;
+  color: #214d38;
+  background: #e5f2d5;
+  box-shadow: 0 2px #32664e;
+}
+.intro-trait-btn span { display: block; font-weight: 500; font-size: .95em; margin-top: 3px; }
+.welcome-choices small { display: block; margin-top: 6px; color: #66492f; }
+.welcome-name input { padding: 8px 12px; font-size: 16px; }
+.welcome-name input:focus { outline: 2px solid #32664e; }
+#modal-body :is(.welcome-choices > button, .welcome-name button, .welcome-actions button) {
+  min-height: 40px;
+  border-radius: 22px !important;
+  background: #32664e;
+  color: #fffce7;
+  border: none;
+  box-shadow: 0 2px #204433;
+}
+#modal-body #btn-native-exit-confirm {
+  background: #ffe1d6;
+  color: #84291e;
+  box-shadow: 0 2px #c67460;
+}
+@media (max-width: 680px) {
+  .welcome-letter { gap: 7px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
+  .welcome-note { padding: 8px; }
+  .welcome-choices { gap: 6px; }
+  .welcome-choices fieldset button { font-size: calc(11px * var(--ui-text-scale, 1)); }
 }

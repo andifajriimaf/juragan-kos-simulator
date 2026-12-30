@@ -136,12 +136,14 @@ function buildKosRoof(host: KosBuildingHost, wallCream: THREE.Material, woodMat:
   roofBack.position.set(0, 3.98, -7.65);
   roofBack.rotation.x = -0.22;
   roofBack.castShadow = true;
+  roofBack.userData.solidRoof = true;
   host.roofGroup.add(roofBack);
 
   const roofFront = new THREE.Mesh(new THREE.BoxGeometry(13.8, 0.2, 4.65), roofTileMat);
   roofFront.position.set(0, 3.92, -2.55);
   roofFront.rotation.x = 0.34;
   roofFront.castShadow = true;
+  roofFront.userData.solidRoof = true;
   host.roofGroup.add(roofFront);
 
   // Sculpted 3D clay rib columns on front roof slope — InstancedMesh cuts 25 draw calls to 1!

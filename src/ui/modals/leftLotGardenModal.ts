@@ -199,7 +199,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, tab: Garden
     const emptyNoticeHtml =
       !st.testMode && totalSeeds <= 0
         ? `<div style="padding:7px 9px;border-radius:9px;background:#fef3c7;border:1px solid #f59e0b;font-size:12px;color:#92400e;">
-            🌱 Stok bibit habis! Beli dulu di <b>Toko Tanaman Pasar RT 04</b> (ujung jalan kanan KosKita).
+            🌱 Stok bibit habis! Beli dulu di <b>Toko Tanaman Pasar RT 04</b> (ujung jalan sebelah kanan kos).
           </div>`
         : '';
 
@@ -345,7 +345,7 @@ export function openLeftLotGardenModal(host: LeftLotGardenModalHost, tab: Garden
         </div>`;
 
   host.openModal(
-    isExpansionTab ? 'Lahan' : `Kebun KosKita · ${field?'Petak':'Bedeng'} #${plotNum}`,
+    isExpansionTab ? 'Lahan' : `Kebun Juragan · ${field?'Petak':'Bedeng'} #${plotNum}`,
     `
       <div style="display:flex;flex-direction:column;gap:8px;">
         ${tabsHtml}

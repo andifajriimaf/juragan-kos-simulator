@@ -105,6 +105,7 @@ export function buildRoomShellAndBathroom(
         roughnessMap: getRoomSurfaceRoughnessTexture('plaster'),
       });
 
+  wallMat.userData.roomPlaster = true;
   const isVipB = block === 'B';
   const bedExt = isVipB ? 1.2 : 0; // Blok B bedrooms are +1.2m deeper (5.85m VIP suite!)
   const divZ = -8.15 - bedExt; // -8.15 for Blok A, -9.35 for Blok B
@@ -117,7 +118,6 @@ export function buildRoomShellAndBathroom(
   // Expanded spacious bedroom depth (Blok A: z = -3.5 .. -8.15; Blok B VIP: z = -3.5 .. -9.35!)
   const leftWallMesh = host.addBox(0.04, 3.05, bedDepth, cx - 1.88, baseY + 1.64, bedCenterZ, wallMat, parent, false, true);
   const rightWallMesh = host.addBox(0.04, 3.05, bedDepth, cx + 1.88, baseY + 1.64, bedCenterZ, wallMat, parent, false, true);
-  leftWallMesh.userData.kosSidePanel = rightWallMesh.userData.kosSidePanel = true;
   if (!host.vipBedFloorTex) {
     host.vipBedFloorTex = makeWarmFloorTexture('#f8f4ee', '#efe7dc', '#dfd3c3', 6, 4);
   }

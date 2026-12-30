@@ -1,3 +1,4 @@
+import { closeSlimMenu } from './slimControls.ts';
 import { PhoneViewMemory } from './viewMemory.ts';
 import { filterPhoneRows } from './hubFilters.ts';
 import { renderPhoneErrorState } from '../uiStates.ts';
@@ -46,15 +47,11 @@ import type { ShopCategoryTab } from './shopTab.ts';
 /** Tab HP Juragan yang memakai chassis landscape lebar agar muat di layar HP landscape pendek. */
 export function isLandscapePhoneTab(tab: PhoneAppTab): boolean {
   return (
-    tab === 'shop' ||
     tab === 'renovasi' ||
     tab === 'tema_kos' ||
-    tab === 'rooms' ||
     tab === 'peta' ||
     tab === 'laporan' ||
-    tab === 'cuaca' ||
-    tab === 'bank' ||
-    tab === 'keuangan'
+    tab === 'cuaca'
   );
 }
 
@@ -176,12 +173,22 @@ export class JuraganPhoneUI {
   public navigateBack(): void {
     if (this.isTourLocked()) return;
     sfx.playClick();
+    if (closeSlimMenu(this.screenEl)) return;
     if (this.activeTab === 'wa' && this.activeWaMsgId) {
       this.activeWaMsgId = null;
       this.render();
     } else if (this.activeTab !== 'home') {
-      this.activeTab = 'home';
-      this.activeWaMsgId = null;
+      const sheet = this.screenEl.querySelector<HTMLDetailsElement>('.agenda-sheet[open]');
+      if (sheet) {
+        sheet.open = false;
+        return;
+      }
+      if (this.activeTab === 'bank' && this.bankTab !== 'ringkasan') {
+        this.bankTab = 'ringkasan';
+      } else {
+        this.activeTab = 'home';
+        this.activeWaMsgId = null;
+      }
       this.render();
     } else {
       this.close();
@@ -232,6 +239,10 @@ export class JuraganPhoneUI {
       const target = e.target;
       if (this.state && target instanceof HTMLSelectElement && target.matches('[data-hp-filter]')) {
         filterPhoneRows(this.screenEl, this.state);
+        if (target.dataset.hpFilter === 'status') {
+          closeSlimMenu(this.screenEl);
+          this.screenEl.querySelector('.phone-rooms-body')?.scrollTo(0, 0);
+        }
       } else if (target instanceof HTMLSelectElement && target.id === 'phone-shop-room-select') {
         sfx.playClick();
         this.shopRoomIdx = Number(target.value);
@@ -271,6 +282,7 @@ export class JuraganPhoneUI {
     }
     this.state = state;
     this.activeTab = tab;
+    if (tab === 'bank') this.bankTab = 'ringkasan';
     this.activeWaMsgId = null;
     this.mapSelectedPin = null;
     if (tab !== 'rooms') this.roomsFocusRoomId = null;
@@ -389,6 +401,8 @@ export class JuraganPhoneUI {
       this.syncPhoneOrientation(this.lastRenderKey !== null);
     }
 
+    const slim = this.activeTab === 'wa' || this.activeTab === 'rooms' || this.activeTab === 'shop';
+    this.screenEl.classList.toggle('phone-slim', slim);
     visitApp(st, this.activeTab);
     const tabChanged = !sameView && this.lastRenderKey !== null;
     if (tabChanged && typeof document !== 'undefined' && !document.body.classList.contains('reduce-motion')) {
@@ -402,7 +416,7 @@ export class JuraganPhoneUI {
     } else if (this.activeTab === 'panduan') {
       this.screenEl.innerHTML = renderGuide();
     } else if (this.activeTab === 'notices') {
-      this.screenEl.innerHTML = renderNotices(this.cb.phoneNotices?.() ?? []);
+      this.screenEl.innerHTML = renderNotices(this.cb.phoneNotices?.() ?? [], st);
     } else if (PHONE_THEME_ENABLED && this.activeTab === 'theme') {
       this.screenEl.innerHTML = renderPhoneThemeTab(this.phoneTheme);
     } else if (this.activeTab === 'home') {
@@ -452,7 +466,7 @@ export class JuraganPhoneUI {
       if (focusRoom && focusId !== null) {
         const card = document.getElementById(`room-card-${focusId}`);
         if (card && typeof card.scrollIntoView === 'function') {
-          card.scrollIntoView({ block: 'center' });
+          card.scrollIntoView({ block: 'start' });
         }
       }
     } else if (this.activeTab === 'billing') {
@@ -507,7 +521,7 @@ export class JuraganPhoneUI {
       this.screenEl.innerHTML = renderPhoneErrorState();
     }
 
-    if (this.activeTab !== 'home') {
+    if (!slim && this.activeTab !== 'home') {
       const tipHtml = renderPhoneContextTip(this.activeTab);
       if (tipHtml) {
         const content = this.screenEl.querySelector('.phone-scroll-body, .wa-list, .wa-thread') ?? this.screenEl;
@@ -522,6 +536,11 @@ export class JuraganPhoneUI {
     }
     if (!followTarget && !(this.activeTab === 'wa' && this.activeWaMsgId !== null)) {
       this.viewMemory.restoreScroll(this.screenEl, renderKey);
+    }
+    if ((this.activeTab === 'shop' && this.showShopGuide) ||
+        (this.activeTab === 'wa' && this.showWaGuide && !this.activeWaMsgId)) {
+      const guide = this.screenEl.querySelector('.phone-guide-card');
+      guide?.scrollIntoView({ block: 'start' });
     }
     this.lastRenderKey = renderKey;
 

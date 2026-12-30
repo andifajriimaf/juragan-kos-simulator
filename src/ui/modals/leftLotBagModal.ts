@@ -118,7 +118,7 @@ export function openLeftLotBagModal(host: LeftLotBagModalHost): void {
       const rows = rowList.join('');
       sections.push(`
         <div style="margin-bottom:6px;">
-          <div style="font-size:11px;font-weight:800;color:#166534;margin:2px 0 4px;">🥬 Hasil Kebun KosKita</div>
+          <div style="font-size:11px;font-weight:800;color:#166534;margin:2px 0 4px;">🥬 Hasil Kebun Juragan</div>
           ${rows}
         </div>
       `);
@@ -197,7 +197,7 @@ export function openLeftLotBagModal(host: LeftLotBagModalHost): void {
         ? `<div style="max-height:175px;overflow-y:auto;padding-right:2px;">${sections.join('')}</div>`
         : `
           <div style="padding:14px 10px;border-radius:10px;border:1px dashed #cbd5e1;background:#f8fafc;text-align:center;font-size:12px;color:#64748b;margin-bottom:8px;">
-            Tas masih kosong. Yuk panen Kebun KosKita, Lahan Ekspansi, atau mancing di Kebun &amp; Danau!
+            Tas masih kosong. Yuk panen Kebun Juragan, Lahan Ekspansi, atau mancing di Kebun &amp; Danau!
           </div>
         `;
 

@@ -855,7 +855,12 @@ async function runStage(chromeBin, stage) {
     if (await cdp.eval("getComputedStyle(document.getElementById('notif-banner')).display !== 'none'")) {
       throw new Error('Banner kedaluwarsa muncul kembali setelah resume');
     }
-    console.log('      ✓ Notifikasi tidak menutupi Pause & timer tetap berjalan');
+    await cdp.waitFor("document.querySelector('#btn-phone[data-unread-notice]') && !document.querySelector('#hud-notif-history')", 'penanda penting hanya di HP');
+    await cdp.click('#btn-phone', 'Buka HP untuk membaca riwayat');
+    await cdp.click('[data-app="notices"]', 'Buka Notifikasi');
+    await cdp.waitFor(`document.querySelector('#phone-screen-body')?.textContent.includes(${JSON.stringify(pausedWarning)}) && !document.querySelector('#btn-phone[data-unread-notice]')`, 'riwayat dibaca dan penanda hilang');
+    await cdp.click('#phone-nav-close', 'Tutup HP setelah baca');
+    console.log('      ✓ Riwayat hanya di HP, penanda dan timer pause berfungsi');
     await cdp.click('#btn-settings', 'Menu Pause');
     await cdp.click('#btn-pause-save', 'Simpan Game');
     await cdp.waitFor("!document.getElementById('modal-backdrop')?.classList.contains('hidden')", 'modal pengaturan save');

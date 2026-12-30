@@ -2,7 +2,6 @@
 // penghuni, penempatan aktivitas (tidur, taman, kios, halaman), badge emosi, & HP.
 // Dipisah dari KosWorld; host menyediakan state aktor & aksi pemanggil.
 
-import { installTenantVisibility, type TenantView } from './tenantVisibility.ts';
 import { seatOnBed } from './tenantSeating.ts';
 import * as THREE from 'three';
 import type { FurnitureType, GameState } from '../types';
@@ -34,7 +33,6 @@ export interface RoomTenantSyncHost {
   readonly tamanMewahGroup: THREE.Group;
   readonly tenantIds: (string | null)[];
   readonly tenantGlbByRoom: ({ url: string; height: number } | null)[];
-  readonly tenantView?: TenantView;
   readonly tenantPlacementKeys: Array<string | null>;
   readonly movingInTenant: { readonly roomIndex: number } | null;
   /** True saat gameplay sudah mulai (bukan title/boot). Dipakai lazy-load (#4). */
@@ -229,7 +227,6 @@ export function syncRoomShellState(
           if (host.movingInTenant && host.movingInTenant.roomIndex === idx) {
             rig.group.visible = false;
           }
-          if (host.tenantView) installTenantVisibility(rig.group, rv, host.tenantView);
           parentObj.add(rig.group);
           host.interactables.push(rig.group);
           rv.tenantRig = rig;
@@ -507,9 +504,6 @@ function syncTenantPhonePropFor(host: RoomTenantSyncHost, rv: RoomVisuals, chill
       new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.9 }),
       pg
     );
-    for (const part of pg.children) {
-      if (part instanceof THREE.Mesh) host.tenantView?.trackPhonePart?.(part);
-    }
     pg.position.set(0.04, 0.96, 0.34);
     pg.rotation.x = -0.55;
     rig.group.add(pg);

@@ -161,9 +161,9 @@ export function recordBirthdayMemory(state: GameState, key: AffinityKey, npcName
 }
 
 /** Pesan balasan WA spesial saat Juragan memberi bingkisan tepat di hari ulang tahun NPC/penghuni. */
-export function buildBirthdayWaReply(npcName: string, isVillageNpc: boolean): string {
+export function buildBirthdayWaReply(npcName: string, isVillageNpc: boolean, kosName = ''): string {
   if (isVillageNpc) {
-    return `🎂 Terima kasih banyak ya Juragan sudah ingat ulang tahun ${npcName} hari ini! Bingkisannya spesial banget — semoga KosKita makin berkah & ramai selalu!`;
+    return `🎂 Terima kasih banyak ya Juragan sudah ingat ulang tahun ${npcName} hari ini! Bingkisannya spesial banget — semoga ${kosName.trim() || 'kos Juragan'} makin berkah & ramai selalu!`;
   }
   return `🎂 Wah, terharu banget Juragan ingat ulang tahunku hari ini! Terima kasih bingkisannya ya, foto kenangannya langsung kusimpan di Album RT 04!`;
 }
@@ -240,8 +240,8 @@ export function tryTriggerAlumniGiftEvent(
       kind: 'rare_seeds',
       seedCropId,
       seedQty,
-      waMessage: `Halo Juragan! Aku ${alumni.name} (alumni Kamar ${alumni.roomId}). Kemarin pulang kampung ketemu bibit unggul ${seedCropId}, langsung kukirim ${seedQty} bungkus buat Kebun KosKita!`,
-      summaryLine: `🎓 Alumni ${alumni.name} kirim oleh-oleh ${seedQty}× bibit ${seedCropId} untuk Kebun KosKita!`,
+      waMessage: `Halo Juragan! Aku ${alumni.name} (alumni Kamar ${alumni.roomId}). Kemarin pulang kampung ketemu bibit unggul ${seedCropId}, langsung kukirim ${seedQty} bungkus buat Kebun Juragan!`,
+      summaryLine: `🎓 Alumni ${alumni.name} kirim oleh-oleh ${seedQty}× bibit ${seedCropId} untuk Kebun Juragan!`,
     };
   }
   if (roll < 0.86) {
@@ -251,8 +251,8 @@ export function tryTriggerAlumniGiftEvent(
       alumniName: alumni.name,
       kind: 'five_star_review',
       ratingDelta,
-      waMessage: `Halo Juragan! ${alumni.name} (eks Kamar ${alumni.roomId}) baru tulis testimoni ★★★★★ buat KosKita di forum anak rantau — banyak yang nanya kamar kosong tuh!`,
-      summaryLine: `🎓 Alumni ${alumni.name} tulis testimoni ★★★★★ untuk KosKita (Rating +${ratingDelta.toFixed(2)}★)!`,
+      waMessage: `Halo Juragan! ${alumni.name} (eks Kamar ${alumni.roomId}) baru tulis testimoni ★★★★★ buat ${state.kosName?.trim() || 'kos Juragan'} di forum anak rantau — banyak yang nanya kamar kosong tuh!`,
+      summaryLine: `🎓 Alumni ${alumni.name} tulis testimoni ★★★★★ untuk kos Juragan (Rating +${ratingDelta.toFixed(2)}★)!`,
     };
   }
   // C-30: alumni datang berkunjung & bantu jaga suasana kos.
@@ -265,7 +265,7 @@ export function tryTriggerAlumniGiftEvent(
     waMessage: (alumni.relationship ?? 65) >= 80
       ? `Halo Juragan! Aku ${alumni.name}, eks Kamar ${alumni.roomId}. Kami alumni dari angkatan dulu ingin mampir reuni kecil dan berbagi pengalaman dengan penghuni baru!`
       : `Halo Juragan! Ini ${alumni.name} (eks Kamar ${alumni.roomId}). Aku lagi mampir ke sekitar kos, boleh singgah sebentar cerita-cerita sama anak kos yang baru?`,
-    summaryLine: `🎓 Alumni ${alumni.name} mampir berkunjung ke KosKita & berbagi cerita (Rating +${visitRating.toFixed(2)}★)!`,
+    summaryLine: `🎓 Alumni ${alumni.name} mampir berkunjung ke kos & berbagi cerita (Rating +${visitRating.toFixed(2)}★)!`,
   };
 }
 
@@ -290,8 +290,8 @@ export interface SeasonalNewspaperIssue {
 const SOMAD_FUNNY_HEADLINES: readonly string[] = [
   'Juragan Somad Kaget: Spanduk "Diskon 99%" Kos Melati Ternyata Syaratnya Harus Bawa Genteng Sendiri!',
   'Warga RT 04 Geli: Juragan Somad Coba Ikut Mancing di Danau Lahan Kiri, Dapatnya Sepatu Bot Kiri-Kanan!',
-  'Kos Melati Sepi Mendadak: Penghuni Pindah Haluan Setelah Cicipi Suasana Hangat KosKita!',
-  'Juragan Somad Protes ke Pak RT Hendra Gara-Gara Aroma Laundry KosKita Tercium Sampai Seberang Jalan!',
+  'Kos Melati Sepi Mendadak: Penghuni Pindah Haluan Setelah Cicipi Suasana Hangat Kos Juragan!',
+  'Juragan Somad Protes ke Pak RT Hendra Gara-Gara Aroma Laundry Juragan Tercium Sampai Seberang Jalan!',
 ];
 
 /**
@@ -327,7 +327,7 @@ export function buildSeasonalNewspaperIfDue(state: GameState): SeasonalNewspaper
   const somadHeadline =
     rival.isWinning
       ? SOMAD_FUNNY_HEADLINES[seasonIndex % SOMAD_FUNNY_HEADLINES.length]
-      : `Juragan Somad pamer papan skor Kos Melati (${rival.rivalOccupied} kamar), tapi warga RT 04 tetap jagokan KosKita!`;
+      : `Juragan Somad pamer papan skor Kos Melati (${rival.rivalOccupied} kamar), tapi warga RT 04 tetap jagokan kos Juragan!`;
 
   return {
     seasonIndex,

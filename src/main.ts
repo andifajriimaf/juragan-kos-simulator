@@ -13,7 +13,6 @@ import {
   pushIncomeNotification,
   pushNotification,
   recentHistory,
-  reopenNotification,
   resetNotificationCenter,
   tickNotificationCenter,
   TOAST_VISIBLE_MS,
@@ -1440,7 +1439,11 @@ class JuraganKosGame {
     const self = this;
     return {
       openPhoneSettings: () => this.openSettingsModal(),
-      phoneNotices: () => recentHistory(this._notifications, 30),
+      phoneNotices: () => {
+        this._notifications.unreadImportant = false;
+        this.syncNoticeDot();
+        return recentHistory(this._notifications, 30);
+      },
       get state() {
         return self.state;
       },
@@ -1601,8 +1604,8 @@ class JuraganKosGame {
   private readonly _notifOut: NotificationEntry[] = [];
   private _notifBannerEl: HTMLElement | null = null;
   private _notifBannerTimer: number | null = null;
-  private _notifHistoryBtn: HTMLButtonElement | null = null;
-  private _notifHistoryPanel: HTMLElement | null = null;
+  private readonly noticeButton = document.getElementById('btn-phone');
+  private noticeDotVisible = false;
   private _dailyAlertDay = -1;
   private readonly _dailyAlertKeys = new Set<string>();
 
@@ -1633,17 +1636,17 @@ class JuraganKosGame {
   private flushNotifications(nowMs: number) {
     const out = this._notifOut;
     tickNotificationCenter(this._notifications, nowMs, out);
-    for (let i = 0; i < out.length; i++) this.renderNotification(out[i], nowMs);
+    for (let i = 0; i < out.length; i++) this.renderNotification(out[i]);
+    this.syncNoticeDot();
   }
 
-  private renderNotification(entry: NotificationEntry, nowMs: number) {
+  private renderNotification(entry: NotificationEntry) {
     sfx.playBell();
     if (isBannerLevel(entry.level)) {
       this.showNotificationBanner(entry);
     } else {
       this.appendToastEl(entry.level, entry.level === 'pencapaian' ? `✨ ${entry.message}` : entry.message);
     }
-    this.refreshNotifHistoryUi(nowMs);
   }
 
   private appendToastEl(level: NotificationLevel, msg: string) {
@@ -1676,7 +1679,7 @@ class JuraganKosGame {
     if (this._notifBannerTimer !== null) window.clearTimeout(this._notifBannerTimer);
     this._notifBannerTimer = window.setTimeout(() => {
       this.hideNotificationBanner();
-    }, TOAST_VISIBLE_MS * 1.6);
+    }, TOAST_VISIBLE_MS);
   }
 
   private hideNotificationBanner() {
@@ -1691,60 +1694,19 @@ class JuraganKosGame {
     this.flushNotifications(nowMs);
   }
 
-  /** Tombol "riwayat" + panel notifikasi yang bisa dibuka kembali (UX-93). */
-  private refreshNotifHistoryUi(nowMs: number) {
-    const entries = recentHistory(this._notifications, 10);
-    let btn = this._notifHistoryBtn;
-    if (!btn) {
-      if (entries.length === 0) return;
-      btn = document.createElement('button');
-      btn.type = 'button';
-      btn.id = 'hud-notif-history';
-      btn.className = 'hud-notif-history';
-      btn.setAttribute('aria-label', 'Riwayat notifikasi');
-      btn.textContent = '🔔 Riwayat';
-      btn.addEventListener('click', () => this.toggleNotifHistoryPanel(nowMs));
-      document.body.appendChild(btn);
-      this._notifHistoryBtn = btn;
-      const panel = document.createElement('div');
-      panel.id = 'hud-notif-history-panel';
-      panel.className = 'hud-notif-history-panel hidden';
-      document.body.appendChild(panel);
-      this._notifHistoryPanel = panel;
-    }
-    const panel = this._notifHistoryPanel;
-    if (!panel || panel.classList.contains('hidden')) return;
-    panel.innerHTML = '';
-    for (const e of entries) {
-      const row = document.createElement('button');
-      row.type = 'button';
-      row.className = `hud-notif-history-row notif-${e.level}`;
-      row.textContent = e.message;
-      row.addEventListener('click', () => {
-        reopenNotification(this._notifications, e.id, performance.now());
-        this.flushNotifications(performance.now());
-      });
-      panel.appendChild(row);
-    }
-  }
-
-  private toggleNotifHistoryPanel(nowMs: number) {
-    if (this.pakRtIntroLocked || document.getElementById('hud-tour-backdrop')) return;
-    const panel = this._notifHistoryPanel;
-    if (!panel) return;
-    const wasHidden = panel.classList.contains('hidden');
-    panel.classList.toggle('hidden', !wasHidden);
-    if (wasHidden) this.refreshNotifHistoryUi(nowMs);
+  private syncNoticeDot() {
+    const unread = this._notifications.unreadImportant;
+    if (this.noticeDotVisible === unread) return;
+    this.noticeDotVisible = unread;
+    this.noticeButton?.toggleAttribute('data-unread-notice', unread);
+    this.noticeButton?.setAttribute('aria-label', unread ? 'HP Juragan, ada notifikasi penting' : 'HP Juragan');
   }
 
   /** Reset riwayat & antrean notifikasi saat mulai game baru, muat slot, impor, atau reset Hari 1. */
   private resetNotificationHistory() {
     resetNotificationCenter(this._notifications);
     this._notifOut.length = 0;
-    this._notifHistoryBtn?.remove();
-    this._notifHistoryBtn = null;
-    this._notifHistoryPanel?.remove();
-    this._notifHistoryPanel = null;
+    this.syncNoticeDot();
     this.hideNotificationBanner();
     this.elToastContainer.replaceChildren();
     this._dailyAlertDay = -1;
@@ -3106,7 +3068,7 @@ class JuraganKosGame {
     if (!kind) return;
     if (this.activeZone !== 'kos') {
       sfx.playAlert();
-      this.toast('Taruh tanaman hias di area halaman Lantai 1 KosKita ya!', 'warn');
+      this.toast('Taruh tanaman hias di halaman kos lantai 1, ya!', 'warn');
       return;
     }
     if (!this.state.plantStock || (this.state.plantStock[kind] || 0) <= 0) {
@@ -5590,17 +5552,11 @@ class JuraganKosGame {
     this.openModal(
       'Beri Nama Kosanmu',
       `
-      <div style="text-align:left;padding:4px 0;">
-        <p style="font-size:13.5px;color:#44403c;line-height:1.5;margin-bottom:12px;">
-          Pak RT Hendra menunggu papan nama kosanmu dipasang di gerbang depan. Mau dinamai apa kosan ini?
-        </p>
+      <div class="welcome-name">
+        <label for="intro-kos-name-input">Nama apa yang ingin kamu pasang di gerbang kos?</label>
         <input id="intro-kos-name-input" type="text" maxlength="20"
-          value="${escapeHtml(this.state.kosName || 'Kos Berkah')}"
-          placeholder="Contoh: Kos Harmoni / Kos Sejahtera"
-          style="width:100%;padding:11px 13px;border-radius:12px;border:2px solid #d6d3d1;font-size:15px;font-weight:700;margin-bottom:12px;" />
-        <button id="btn-confirm-intro-kos" class="btn-primary" style="width:100%;">
-          Pasang Nama Kosan!
-        </button>
+          value="${escapeHtml(this.state.kosName || 'Kos Berkah')}" placeholder="Contoh: Kos Melati" />
+        <button id="btn-confirm-intro-kos" type="button" class="btn-primary">Pasang Nama Kos</button>
       </div>
       `
     );
@@ -6640,10 +6596,10 @@ class JuraganKosGame {
   private openNativeExitConfirmModal(onConfirmExit: () => void): void {
     sfx.playClick();
     this.openModal(
-      'Keluar dari KosKita?',
-      `<div class="setting-card">
-        <p class="setting-hint">Progres kosanmu akan disimpan otomatis sebelum aplikasi ditutup.</p>
-        <div class="newgame-diff-actions">
+      'Keluar dari Juragan Kampung?',
+      `<div class="welcome-exit">
+        <p>Progresmu tersimpan otomatis sebelum game ditutup.</p>
+        <div class="welcome-actions">
           <button id="btn-native-exit-cancel" class="btn-secondary" type="button">Lanjut Main</button>
           <button id="btn-native-exit-confirm" class="btn-danger" type="button">Simpan &amp; Keluar</button>
         </div>
@@ -8243,7 +8199,7 @@ class JuraganKosGame {
           this.controls.playerPos.set(LAKE_MARKET_SPAWN.x, 0, LAKE_MARKET_SPAWN.z);
           this.controls.charFacingYaw = -Math.PI / 2;
         }
-        this.toast('🌱 Kebun & Danau KosKita — siap tanam & panen!', 'ok');
+        this.toast('🌱 Kebun & Danau — siap tanam & panen!', 'ok');
       } else if (target === 'market') {
         if (!this.marketZone) {
           throw new Error('Side zone was not built');
@@ -8286,11 +8242,11 @@ class JuraganKosGame {
           alignStreetEntryCamera(this.controls, 'kos');
           this.controls.playerPos.set(33.5, 0, 6.25);
           this.controls.charFacingYaw = -Math.PI / 2;
-          this.toast('🏠 Kembali ke KosKita (Ujung Jalan Kanan)', 'ok');
+          this.toast('🏠 Kembali ke Kos (Ujung Jalan Kanan)', 'ok');
         } else {
           this.controls.playerPos.set(-10.2, 0, 4.4);
           this.controls.charFacingYaw = 0;
-          this.toast('🏠 Kembali ke KosKita (Gang Samping)', 'ok');
+          this.toast('🏠 Kembali ke Kos (Gang Samping)', 'ok');
         }
       }
       this.controls.syncCameraImmediate();

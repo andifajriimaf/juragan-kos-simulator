@@ -127,11 +127,24 @@ export function roomCardDomId(roomId: number): string {
 }
 
 /** Isi daftar kamar (header tarif, stok, filter, kartu kamar) untuk modal atau layar HP. */
+type RoomSummary = (room: RoomState, rent: number, partial: boolean) => string;
+
 export function buildRoomsListHtml(
   st: GameState,
   risk: NonNullable<GameState['risk']>,
   focusRoomId?: number
 ): string {
+  const { controls, filters, cards } = buildRoomSections(st, risk, focusRoomId);
+  return controls + filters + cards;
+}
+
+/** Modal dan HP memakai perhitungan serta tombol yang sama, dengan urutan tampilan berbeda. */
+export function buildRoomSections(
+  st: GameState,
+  risk: NonNullable<GameState['risk']>,
+  focusRoomId?: number,
+  summary?: RoomSummary
+) {
   let html = '';
   const markupPct = Math.max(-20, Math.min(25, risk.rentMarkupPct ?? 0));
   const tierInfo = getRatingTierInfo(st.rating);
@@ -171,12 +184,14 @@ export function buildRoomsListHtml(
   const usedFilter = resolveRoomsModalFocusFilter(st.rooms, filter, focusRoomId);
   if (usedFilter !== filter) setActiveRoomFilter(usedFilter);
   const focusRoom = typeof focusRoomId === 'number' ? st.rooms.find((r) => r.id === focusRoomId) : undefined;
-  html += renderRoomStatusFilterHtml(countRoomsByStatus(st.rooms), usedFilter);
+  const controls = html;
+  const filters = renderRoomStatusFilterHtml(countRoomsByStatus(st.rooms), usedFilter);
+  html = '';
   let shown = 0;
   st.rooms.forEach((r, rIdx) => {
     if (!roomMatchesStatusFilter(r, usedFilter)) return;
     shown++;
-    html += renderRoomCardHtml(st, r, rIdx, tierInfo, markupPct, invEntries, focusRoom?.id === r.id);
+    html += renderRoomCardHtml(st, r, rIdx, tierInfo, markupPct, invEntries, focusRoom?.id === r.id, summary);
   });
   if (shown === 0) {
     html += renderUiState('empty', 'Belum ada kamar untuk filter ini.', {
@@ -184,7 +199,7 @@ export function buildRoomsListHtml(
       extraClass: 'room-filter-empty',
     });
   }
-  return html;
+  return { controls, filters, cards: html };
 }
 
 /** Modal status kamar: tarif sewa kos, tarif khusus kamar, dan pemasangan stok. */
@@ -263,7 +278,8 @@ export function renderRoomCardHtml(
   tierInfo: ReturnType<typeof getRatingTierInfo>,
   markupPct: number,
   invEntries: FurnitureType[],
-  focused = false
+  focused = false,
+  summary?: RoomSummary
 ): string {
     const roomBlock = getRoomBlock(r);
     const baseRent = computeRoomRent(r.furniture, r.wallPaint, st.upgrades.fasad_mewah, st.kosTheme, roomBlock);
@@ -315,10 +331,10 @@ export function renderRoomCardHtml(
 
     const statusBadge = r.tenant
       ? r.tenant.rentStatus === 'late'
-        ? `<span class="pill-tag bad">Nunggak! (${r.tenant.name})</span>`
+        ? `<span class="pill-tag bad">Nunggak! (${escHtml(r.tenant.name)})</span>`
         : r.tenant.rentStatus === 'due'
-        ? `<span class="pill-tag">Siap Bayar (${r.tenant.name})</span>`
-        : `<span class="pill-tag ok">Terisi: ${r.tenant.name}</span>`
+        ? `<span class="pill-tag">Siap Bayar (${escHtml(r.tenant.name)})</span>`
+        : `<span class="pill-tag ok">Terisi: ${escHtml(r.tenant.name)}</span>`
       : roomHasBed(r)
       ? `<span class="pill-tag ok">Siap Disewa</span>`
       : `<span class="pill-tag bad">Butuh Kasur</span>`;
@@ -357,8 +373,8 @@ export function renderRoomCardHtml(
       ? `<button type="button" class="btn-secondary" data-layout-room="${rIdx}" style="flex:0 1 auto;padding:6px 10px;font-size:12px;">Tata Furnitur</button>`
       : '';
 
-    return `
-        <div class="card-row${focused ? ' room-card-focus' : ''}" style="flex-direction:column; align-items:stretch;" id="${roomCardDomId(r.id)}" data-room-card="${r.id}">
+    const attrs = `id="${roomCardDomId(r.id)}" data-room-card="${r.id}"`;
+    const content = `
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
             <h3>Kamar ${r.id} <span class="pill-tag">${floorTag}</span> ${classBadge} ${contractTag} ${statusBadge}</h3>
             <strong style="color:#15803d;">${rentLabel}</strong>
@@ -379,8 +395,15 @@ export function renderRoomCardHtml(
           ${installBtns ? `<div class="btn-row">${installBtns}</div>` : ''}
           ${maintBtns ? `<div class="btn-row">${maintBtns}</div>` : ''}
           ${layoutBtn ? `<div class="btn-row">${layoutBtn}</div>` : ''}
-        </div>
       `;
+    const cls = focused ? ' room-card-focus' : '';
+    if (summary) {
+      return `<details ${attrs} data-phone-section="room-${r.id}" class="slim-room${cls}" ${focused ? 'open' : ''}>
+        <summary>${summary(r, partialPaid > 0 ? remainingDue : cycleRent, partialPaid > 0)}</summary>
+        <div class="card-row">${content}</div>
+      </details>`;
+    }
+    return `<div class="card-row${cls}" style="flex-direction:column; align-items:stretch;" ${attrs}>${content}</div>`;
 }
 
 /** Atur tarif sewa kos −20%…+25% (dipakai modal & aplikasi Kamar Kos di HP). */

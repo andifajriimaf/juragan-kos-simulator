@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { batchBuildingParts } from './ownerHouseBatch.ts';
 
 export interface LaundryBasketMeshHost {
   mat(color: number, roughness?: number, map?: THREE.Texture): THREE.Material;
@@ -66,6 +67,8 @@ export function buildLaundryBasketMesh(
     host.addBox(0.14, 0.008, 0.09, 0, stackH + 0.052, 0.04, host.mat(0xffffff, 0.5), bg);
     host.addBox(0.11, 0.01, 0.02, 0, stackH + 0.054, 0.025, host.mat(0x0284c7, 0.4), bg);
     host.addBox(0.09, 0.01, 0.015, 0, stackH + 0.054, 0.055, host.mat(0x16a34a, 0.4), bg);
+    // Only opaque parts with matching material and shadow flags share a draw.
+    batchBuildingParts(bg);
     return bg;
   }
 
@@ -106,5 +109,6 @@ export function buildLaundryBasketMesh(
     messyGrp.rotation.set(i % 2 === 0 ? 0.14 : -0.11, (i - 1) * 0.42, i % 2 === 0 ? -0.12 : 0.12);
     bg.add(messyGrp);
   }
+  batchBuildingParts(bg);
   return bg;
 }

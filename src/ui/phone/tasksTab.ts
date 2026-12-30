@@ -1,8 +1,6 @@
 import { getMonthlyCareProgress, MONTHLY_CARE_TARGET } from '../../game/core/monthlyGoals.ts';
-// Layar aplikasi Tugas di HP Juragan: header hijau tua "Tugas Hari Ini" dengan
-// persentase progres di kanan, kartu progress bar tipis, lalu daftar baris tugas
-// berikon (centang hijau bila selesai, latar krem hangat untuk yang belum).
-
+import { agendaIcon, agendaMenu, agendaSheet } from './agendaUi.ts';
+import { getCalendarDate } from './calendarTab.ts';
 import type { GameState } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
 import {
@@ -144,16 +142,27 @@ export function renderTasksTab(st: GameState): string {
           <button data-pin-task="coffee" data-target-room="${r.id}">${pinned && step.room===r.id?'Berhenti melacak':'Lacak'}</button></div>`).join('')}</details>` : '';
       const cls = task.done ? 'task-row done' : 'task-row';
       const checkCls = task.done ? 'task-row-check done' : 'task-row-check';
-      return `
-        <button type="button" class="${cls}" data-task="${task.id}" ${recipient} aria-pressed="${task.done ? 'true' : 'false'}">
-          <span class="task-row-ico" aria-hidden="true">${task.icon}</span>
-          <span class="task-row-copy">
-            <span class="task-row-title">${task.title}</span>
-            <span class="task-row-hint">${step.status} · ${escapeHtml(step.hint)}${!task.done && (task.id==='sweep'||task.id==='water') && step.status!=='Terlewat' ? ' · Dasar ' + formatRp(rewardForLevel(2500, chapter?.id ?? 6)) + ' + bonus bila ada sampah' : ''}</span>
-            ${task.bonusLabel ? `<span class="task-row-bonus">⭐ ${escapeHtml(task.bonusLabel)}</span>` : ''}
-          </span>
-          <span class="${checkCls}" aria-hidden="true">✓</span>
-        </button><div class="hp-tools">${track}${people}</div>`;
+      const title = escapeHtml(task.title);
+      const hint = pinned ? 'Dilacak' + (step.room ? ' · ' + step.room : task.id === 'water' ? ' · Taman' : '')
+        : step.status === 'Tersedia' && task.id === 'sweep' ? 'Sebelum 14.00'
+        : step.status === 'Menunggu' && task.id === 'water' ? 'Mulai 14.00'
+        : step.status === 'Tersedia' && task.id === 'coffee' ? 'Pilih penghuni' : step.status;
+      const action = task.done ? 'Selesai' : task.id === 'coffee' ? 'Traktir kopi'
+        : task.id === 'package' ? 'Cek paket' : task.id === 'sweep' ? 'Sapu halaman' : 'Siram tanaman';
+      const baseReward = !task.done && (task.id === 'sweep' || task.id === 'water') && step.status !== 'Terlewat'
+        ? `<p>Dasar ${formatRp(rewardForLevel(2500, chapter?.id ?? 6))} + bonus bila ada sampah</p>` : '';
+      return agendaSheet(title, `
+        <span class="${cls}" data-pinned="${pinned}">
+          <span class="agenda-tile ${task.id}">${agendaIcon(task.id)}</span>
+          <span class="agenda-copy">${title}<small>${hint}</small></span>
+          <span class="${checkCls}" aria-hidden="true">${task.done ? '✓' : agendaIcon(pinned ? 'pin' : 'next')}</span>
+        </span>`, `
+        <p><b>${step.status}</b> · ${escapeHtml(step.hint)}</p>${baseReward}
+        ${task.bonusLabel ? `<p>⭐ ${escapeHtml(task.bonusLabel)}</p>` : ''}
+        <div class="hp-tools">
+          <button type="button" data-task="${task.id}" ${recipient}>${action}</button>
+          ${track}
+        </div>${people}`);
     })
     .join('');
   const extraRows = summary.tasks
@@ -176,24 +185,8 @@ export function renderTasksTab(st: GameState): string {
           <div class="task-extra-title">⭐ Tugas Tambahan · Level & Fasilitas</div>${extraRows}
         </div>`
     : '';
-  return `
-      <div class="phone-app-header task-header">
-        <div class="phone-header-copy phone-header-summary">
-          <div>
-            <div class="wa-chat-name">Agenda · Tugas Hari Ini</div>
-            <div class="wa-chat-sub">${summary.doneCount}/${summary.total} tugas selesai</div>
-          </div>
-          <span class="task-percent">${summary.percent}%</span>
-        </div>
-      </div>
-      <div class="phone-scroll-body phone-clean-body task-body">
-        <div class="task-progress-card">
-          <div class="task-progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${summary.percent}">
-            <span style="width:${summary.percent}%"></span>
-          </div>
-        </div>
-        ${renderTodaySuggestion(st)}
-        ${idleCard}
+  const date = getCalendarDate(st.day);
+  const focusMenu = agendaMenu('Fokus & agenda', 'focus', `
         <div class="task-focus-card">
           <div class="task-focus-head">
             <span class="task-focus-title">🎯 Target Aktivitas Hari Ini</span>
@@ -202,7 +195,24 @@ export function renderTasksTab(st: GameState): string {
           <div class="task-focus-chips" role="group" aria-label="Pilih fokus aktivitas harian">${focusChips}</div>
           <div class="task-focus-hint">${escapeHtml(focusOption.hint)}</div>
         </div>
-        <div class="task-list task-agenda">${rows}</div>
+        ${renderTodaySuggestion(st)}
+        ${idleCard}
+        <button type="button" class="hp-card" data-agenda-more>Agenda lainnya ↓</button>`);
+  return `
+      <div class="phone-app-header task-header" data-agenda>
+        ${agendaIcon('task')}
+        <div class="agenda-copy">Tugas Harian<small>${date.dayName}, ${date.date} ${date.monthName}</small></div>
+        ${focusMenu}
+        <div class="agenda-progress">
+          <b>${summary.doneCount} dari ${summary.total} selesai</b><b>${summary.percent}%</b>
+          <div class="task-progress-bar" role="progressbar" aria-label="Tugas Hari Ini" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${summary.percent}">
+            <span style="width:${summary.percent}%"></span>
+          </div>
+        </div>
+      </div>
+      <div class="phone-scroll-body agenda-body task-body">
+        <div class="agenda-list">${rows}</div>
+        <strong class="agenda-more">Agenda lainnya</strong>
         ${extrasBlock}
         ${challengeCard}
         ${pin ? '<button data-app="peta" class="hp-card">📌 Buka Peta Kos</button>' : ''}

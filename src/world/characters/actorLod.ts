@@ -1,5 +1,45 @@
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { poseBounds } from './poseBounds.ts';
+
+// Three projects the LOD controller before the model. A scene may use this
+// point to filter the current pose without walking the scene or touching picks.
+export const actorViews = new WeakMap<THREE.Camera, (parts: ActorPart[]) => void>();
+
+export class ActorPart {
+  readonly mesh: THREE.SkinnedMesh;
+  readonly measure: () => THREE.Box3;
+  private light?: THREE.Frustum;
+  private culled = false;
+  private original: THREE.SkinnedMesh['intersectsFrustum'];
+
+  constructor(mesh: THREE.SkinnedMesh) {
+    this.mesh = mesh;
+    this.measure = poseBounds(mesh);
+    this.original = mesh.intersectsFrustum;
+  }
+
+  // Three uses the light's own frustum for shadow draws. Keep the rig's
+  // original test there, including rigs that opt out of sphere culling.
+  private readonly shadowTest: THREE.SkinnedMesh['intersectsFrustum'] = view =>
+    view === this.light && (!this.culled || this.original.call(this.mesh, view));
+
+  shadowOnly(light: THREE.Frustum): void {
+    if (this.light) return;
+    this.light = light;
+    this.culled = this.mesh.frustumCulled;
+    this.original = this.mesh.intersectsFrustum;
+    this.mesh.frustumCulled = true;
+    this.mesh.intersectsFrustum = this.shadowTest;
+  }
+
+  restore(): void {
+    if (!this.light) return;
+    this.mesh.frustumCulled = this.culled;
+    this.mesh.intersectsFrustum = this.original;
+    this.light = undefined;
+  }
+}
 
 type Geometry = THREE.BufferGeometry;
 type Detail = { far?: Geometry[]; pending?: Promise<void>; disposed: boolean };
@@ -54,6 +94,7 @@ class ActorLod extends THREE.LOD {
   private distant = false;
   private applied = false;
   private readonly meshes: THREE.SkinnedMesh[];
+  private readonly parts: ActorPart[] = [];
   private readonly near: Geometry[];
   private readonly detail: Detail;
   private readonly path: string;
@@ -64,6 +105,14 @@ class ActorLod extends THREE.LOD {
     // The selector is fixed at the origin of its animated parent.
     this.matrixAutoUpdate = false;
     this.meshes = meshes;
+    if (!path.includes('/market-v4-')) {
+      for (const mesh of meshes) {
+        if (mesh.skeleton && mesh.geometry.attributes.skinWeight && mesh.geometry.attributes.skinIndex &&
+            mesh.bindMode === THREE.AttachedBindMode && !mesh.morphTargetInfluences?.length && !mesh.children.length) {
+          this.parts.push(new ActorPart(mesh));
+        }
+      }
+    }
     this.near = meshes.map(mesh => mesh.geometry);
     this.path = path;
     this.threshold = threshold;
@@ -90,6 +139,7 @@ class ActorLod extends THREE.LOD {
   }
 
   override update(camera: THREE.Camera): void {
+    if (this.parts.length) actorViews.get(camera)?.(this.parts);
     const a = this.matrixWorld.elements;
     const b = camera.matrixWorld.elements;
     const x = a[12] - b[12], y = a[13] - b[13], z = a[14] - b[14];

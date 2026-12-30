@@ -749,7 +749,7 @@ export function openMarketElectronicsShopModal(host: MarketShopModalHost): void 
     playActionJuice({ text: `🚿 ${sprinkler.name} Aktif!`, tone: 'item' });
     host.syncAndSave();
     host.refreshPhone();
-    host.toast(`🚿 ${sprinkler.name} aktif di Kebun KosKita!`);
+    host.toast(`🚿 ${sprinkler.name} aktif di Kebun Juragan!`);
     openMarketElectronicsShopModal(host);
   });
   document.getElementById('btn-market-cat-close')?.addEventListener('click', () => host.closeModal());
@@ -799,7 +799,7 @@ export function openMarketDecorMaterialShopModal(host: MarketShopModalHost): voi
               ${kind === 'maple' ? '🍁' : '🪴'} ${DECOR_PLANT_LABELS[kind]}
               <span class="pill-tag" style="margin-left:4px;">Stok: ${plantStock[kind] || 0}</span>
             </div>
-            <div style="font-size:11.5px;color:#57534e;">Tanaman hias halaman KosKita · Harga Pasar ${formatRupiah(price)}</div>
+            <div style="font-size:11.5px;color:#57534e;">Tanaman hias halaman kos · Harga Pasar ${formatRupiah(price)}</div>
           </div>
           <button type="button" class="btn-success" data-mkt-buy-plant="${kind}" ${canBuy ? '' : 'disabled'} style="padding:7px 12px;font-size:12px;white-space:nowrap;">
             Beli (${formatRupiah(price)})
@@ -885,7 +885,7 @@ export function openMarketDecorMaterialShopModal(host: MarketShopModalHost): voi
   const themeSection = themeBtns
     ? `
       <div class="card-row" style="flex-direction:column;align-items:stretch;gap:6px;padding:10px 12px;">
-        <div style="font-weight:700;font-size:13px;color:#1c1917;">🏛️ Tema Arsitektur KosKita</div>
+        <div style="font-weight:700;font-size:13px;color:#1c1917;">🏛️ Tema Arsitektur Kos</div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;">${themeBtns}</div>
       </div>
     `
@@ -1019,7 +1019,7 @@ export function openMarketPetShopModal(host: MarketShopModalHost): void {
   const html = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;">
       <p style="font-size:12.5px;color:#57534e;margin:0;">
-        ${adoptedLabels ? `Peliharaan di KosKita: <b>${adoptedLabels}</b>. ` : ''}Adopsi langsung di Pet Shop RT 04! Saldo: <b>${formatRupiah(st.money)}</b>
+        ${adoptedLabels ? `Peliharaan di kos: <b>${adoptedLabels}</b>. ` : ''}Adopsi langsung di Pet Shop RT 04! Saldo: <b>${formatRupiah(st.money)}</b>
       </p>
       ${renderMarketAffordableToggleHtml(affordableOnly)}
     </div>

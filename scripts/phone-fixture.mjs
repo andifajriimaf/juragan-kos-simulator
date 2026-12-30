@@ -1,3 +1,4 @@
+import { checkSlimApp } from './phone-slim-checks.mjs';
 import { PHONE_THEME_KEY } from '../src/ui/phone/themeTab.ts';
 import { checkPhase8bPhone } from './phase8b-phone-checks.mjs';
 import '../src/ui/phone/hub.css';
@@ -78,6 +79,7 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
       check(phone.activeTab === id && !body.querySelector('.phone-app-grid') &&
         body.innerText.trim().length >= 10, 'Layar gagal dibuka: ' + id);
       check(body.scrollWidth <= body.clientWidth + 1, 'Isi melebar keluar layar: ' + id);
+      checkSlimApp(id, device, body, check);
       const tip = body.querySelector('.phone-ctx-tip');
       if (tip) {
         const scroll = tip.closest('.phone-scroll-body, .wa-list, .wa-thread');
@@ -126,12 +128,52 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
     check([...body.querySelectorAll('[data-wa-search]')].every(el => el.hidden) &&
       !body.querySelector('[data-hp-empty]').hidden, 'Cari WA tidak menyaring chat');
     document.getElementById('phone-home-bar').click();
+    // Aplikasi agenda mengikuti lebar beranda, juga saat panel dibuka dan ditutup.
+    const homeWidth = device.offsetWidth;
+    const checkSlim = () => check(!device.classList.contains('phone-landscape') && device.offsetWidth === homeWidth,
+      'Lebar aplikasi berubah: ' + phone.activeTab);
+    body.querySelector('.phone-app-icon[data-app="tugas"]').click();
+    checkSlim();
+    const tasks = body.querySelectorAll('.agenda-list > details > summary');
+    check(tasks.length === 4 && [...tasks].every(el => el.offsetHeight >= 44), 'Kartu tugas terlalu kecil');
+    tasks[0].click();
+    check(body.querySelector('.agenda-sheet[open] [data-pin-task="sweep"]')?.offsetHeight >= 44, 'Lacak tugas tidak terbuka');
+    back();
+    check(phone.activeTab === 'tugas' && !body.querySelector('.agenda-sheet[open]'), 'Back rincian tugas gagal');
+    back();
+    body.querySelector('.phone-app-icon[data-app="calendar"]').click();
+    checkSlim();
+    check(body.querySelectorAll('.cal-grid [data-cal-date]').length === 30, 'Tanggal tidak lengkap');
+    body.querySelector('.cal-grid [data-cal-date="15"]').click();
+    body.querySelector('.agenda-body > details > summary').click();
+    check(body.querySelector('.agenda-sheet[open] .agenda-panel')?.innerText.includes('Inspeksi Pak RT Hendra'),
+      'Agenda tidak mengikuti tanggal');
+    body.querySelector('.agenda-sheet[open] .agenda-close').click();
+    back();
     st.bankHistory = [
       { id: 'c1', day: 1, title: 'Sewa uji', amount: 500000, category: 'sewa' },
       { id: 'c2', day: 1, title: 'Belanja uji', amount: -10000, category: 'belanja' },
     ];
     body.querySelector('.phone-app-icon[data-app="bank"]').click();
-    body.querySelector('[data-bank-tab="mutasi"]').click();
+    checkSlim();
+    for (const tab of ['keuangan', 'pinjaman', 'mutasi']) {
+      const entry = body.querySelector('[data-bank-tab="' + tab + '"]');
+      check(entry?.offsetHeight >= 44, 'Menu Bank tidak tersedia: ' + tab);
+      entry.click();
+      checkSlim();
+      check(phone.bankTab === tab && body.querySelector('[data-bank-tab="ringkasan"]'), 'Gagal membuka ' + tab);
+      if (tab !== 'mutasi') back();
+    }
+    body.querySelector('.agenda-search summary').click();
+    const flow = body.querySelector('[data-hp-filter="flow"]');
+    flow.value = 'in';
+    flow.dispatchEvent(new Event('change', { bubbles: true }));
+    check(body.querySelector('[data-flow="out"]').hidden && !body.querySelector('[data-flow="in"]').hidden,
+      'Filter pemasukan gagal');
+    flow.value = '';
+    flow.dispatchEvent(new Event('change', { bubbles: true }));
+    back();
+    check(phone.bankTab === 'mutasi' && !body.querySelector('.agenda-sheet[open]'), 'Back filter Mutasi gagal');
     const sort = body.querySelector('[data-hp-filter="txsort"]');
     sort.value = 'amount';
     sort.dispatchEvent(new Event('change', { bubbles: true }));
@@ -193,7 +235,15 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
     phone.open(st, 'home');
     body.querySelector('.phone-app-icon[data-app="wa"]').click();
     body.querySelector('[data-mid]').click();
-    check(body.querySelector('#wa-thread-scroll'), 'Percakapan WA tidak terbuka');
+    const thread = body.querySelector('#wa-thread-scroll');
+    check(thread && thread.clientHeight >= body.clientHeight / 2, 'Ruang percakapan WA terlalu sempit');
+    check(!device.classList.contains('phone-landscape') && !thread.querySelector('.phone-ctx-tip'),
+      'Chat melebar atau tertutup tips');
+    const more = body.querySelector('.slim-replies summary');
+    more.click();
+    check(body.querySelector('.slim-panel [data-wa-reply]').offsetHeight >= 44, 'Pilihan balasan tidak terlihat');
+    back();
+    check(!more.closest('details').open && phone.activeWaMsgId, 'Back harus menutup pilihan dahulu');
     back();
     check(body.querySelector('[data-mid]') && !phone.activeWaMsgId, 'Back WA gagal');
     back();

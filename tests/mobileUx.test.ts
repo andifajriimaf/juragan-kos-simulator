@@ -86,10 +86,16 @@ test('JuraganPhoneUI: tab padat data masuk daftar phone-landscape', () => {
   const match = src.match(/export function isLandscapePhoneTab\([\s\S]*?\n\}/);
   assert.ok(match, 'isLandscapePhoneTab harus diekspor di JuraganPhoneUI.ts');
   const body = match[0];
-  for (const tab of ['shop', 'renovasi', 'tema_kos', 'rooms', 'peta', 'laporan', 'bank', 'keuangan']) {
+  for (const tab of ['renovasi', 'tema_kos', 'peta', 'laporan', 'cuaca']) {
     assert.ok(body.includes(`'${tab}'`), `tab '${tab}' harus memakai phone-landscape`);
   }
+  for (const tab of ['wa', 'shop', 'rooms']) {
+    assert.ok(!body.includes(`'${tab}'`), `tab '${tab}' harus tetap ramping seperti beranda`);
+  }
   assert.ok(src.includes('isLandscapePhoneTab(this.activeTab)'), 'syncPhoneOrientation harus memakai isLandscapePhoneTab');
+  for (const tab of ['tugas', 'calendar', 'bank', 'keuangan']) {
+    assert.ok(!body.includes(`'${tab}'`), `tab '${tab}' harus tetap ramping seperti beranda`);
+  }
 });
 
 test('style.css: target sentuh mobile, grid landscape HP, dan sinkronisasi auto-landscape-rotated', () => {
@@ -166,11 +172,7 @@ test('semua tombol HUD terkunci selama cutscene intro Pak RT (hanya tombol Lewat
   for (const sel of ['#btn-phone', '#hud-dock', '#hud-topbar', '#hud-left-stack', '#btn-hud-show']) {
     assert.ok(lockBlock[0].includes(sel), `${sel} harus terkunci selama cutscene intro`);
   }
-  assert.match(
-    css,
-    /body\.cutscene-locked\s+#hud-notif-history,\s*body\.cutscene-locked\s+#hud-notif-history-panel\s*\{\s*display:\s*none\s*!important;/,
-    'tombol riwayat notifikasi harus tersembunyi selama cutscene intro'
-  );
+  assert.ok(!css.includes('#hud-notif-history'), 'Riwayat hanya tersedia di HP');
 
   const hudBindings = readFileSync(resolve('src/ui/hudButtonBindings.ts'), 'utf8');
   const phoneBlock = hudBindings.match(/getElementById\('btn-phone'\)!\.addEventListener[\s\S]*?\}\);/);
@@ -179,6 +181,5 @@ test('semua tombol HUD terkunci selama cutscene intro Pak RT (hanya tombol Lewat
   assert.ok(camMenuBlock && camMenuBlock[0].includes('if (host.pakRtIntroLocked) return;'), 'tombol Kamera harus diblokir saat intro');
 
   const main = readFileSync(resolve('src/main.ts'), 'utf8');
-  const histBlock = main.match(/private toggleNotifHistoryPanel\(nowMs: number\) \{[\s\S]*?\n  \}/);
-  assert.ok(histBlock && histBlock[0].includes('this.pakRtIntroLocked'), 'panel riwayat notifikasi harus diblokir saat intro');
+  assert.ok(!main.includes("hud-notif-history"), "intro tidak membuat tombol riwayat terpisah");
 });

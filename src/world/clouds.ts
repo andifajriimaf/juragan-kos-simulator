@@ -16,6 +16,7 @@ interface CloudDatum {
   z: number;
   scale: number;
   puffs: readonly PuffDatum[];
+  bounds: THREE.Sphere;
 }
 
 /** Tekstur awan lembut (dibuat sekali, dipakai bersama semua puff). */
@@ -88,16 +89,30 @@ export class CloudSystem {
     // Smooth normals retain the soft profile of the 54 distant puffs.
     const sphereGeo = new THREE.SphereGeometry(1, 8, 6);
     const inst = new THREE.InstancedMesh(sphereGeo, cloudMat, totalInstances);
-    inst.frustumCulled = false;
+    // The usual single sphere spans the full row, including empty sky.
+    // Keep the original draw intact if even one cluster may be in view.
+    const world = new THREE.Sphere();
+    inst.intersectsFrustum = view => {
+      for (let i = 0; i < this.data.length; i++) {
+        if (view.intersectsSphere(world.copy(this.data[i].bounds).applyMatrix4(inst.matrixWorld))) return true;
+      }
+      return false;
+    };
+    let extent = 0;
+    for (const p of puffs) {
+      extent = Math.max(extent, Math.hypot(p.x, p.y, p.z) + p.radius * Math.max(1, p.flat));
+    }
     this.data = [];
     for (let i = 0; i < cloudCount; i++) {
       const slot = i % 3;
+      const scale = 2.1 + slot * 0.36;
       this.data.push({
         x: -52 + i * 13.2,
         y: 33 + slot * 3.9 + (i % 2) * 1.2,
         z: -52 - slot * 15,
-        scale: 2.1 + (i % 3) * 0.36,
+        scale,
         puffs,
+        bounds: new THREE.Sphere(new THREE.Vector3(), extent * scale + 0.01),
       });
     }
     this.instanced = inst;
@@ -117,6 +132,7 @@ export class CloudSystem {
     if (!this.instanced) return;
     let idx = 0;
     for (const c of this.data) {
+      c.bounds.center.set(c.x, c.y, c.z);
       for (const p of c.puffs) {
         this.tmp.position.set(c.x + p.x * c.scale, c.y + p.y * c.scale, c.z + p.z * c.scale);
         this.tmp.scale.set(p.radius * c.scale, p.radius * c.scale * p.flat, p.radius * c.scale);

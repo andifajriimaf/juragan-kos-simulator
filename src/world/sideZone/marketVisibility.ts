@@ -1,5 +1,4 @@
-import { poseBounds } from '../rigBounds.ts';
-export { poseBounds };
+import { poseBounds } from '../characters/poseBounds.ts';
 import * as THREE from 'three';
 
 type Axis = 'x' | 'z';
