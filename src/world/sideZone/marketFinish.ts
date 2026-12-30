@@ -15,9 +15,9 @@ export function plantTreeBeds(scene: THREE.Scene, spots: readonly [number, numbe
     for (let i = 0; i < 10; i++) {
       const a = i*Math.PI/5 + index;
       const dx = Math.sin(a), dz = Math.cos(a);
-      const size = 0.18 + 0.05*Math.sin(3*a);
+      const size = 0.17 + 0.055*Math.sin(3*a + index) + 0.026*Math.cos(index * 2);
       kit.add(new THREE.SphereGeometry(1, 7, 4).scale(0.23, size, 0.22),
-        [0x699d50, 0x97bf58, 0x508856][i%3], x+dx*0.42, y+0.12, z+dz*0.42);
+        [0x699d50, 0x97bf58, 0x508856][(i+index)%3], x+dx*0.42, y+0.12, z+dz*0.42);
       if (i%2) continue;
       const cx = x+dx*0.46, cy = y+0.13+size, cz = z+dz*0.46;
       const petal = [0xffb642, 0xff947b, 0xffefc3][(i+index)%3];
@@ -44,23 +44,6 @@ export function plantTreeBeds(scene: THREE.Scene, spots: readonly [number, numbe
     trimScenery(mesh, sizes, 0, 1);
   }
   scene.add(group);
-}
-
-export function rainStreak() {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 32;
-  const ctx = canvas.getContext('2d')!;
-  const tail = ctx.createLinearGradient(0, 0, 0, 32);
-  tail.addColorStop(0, 'transparent');
-  tail.addColorStop(0.85, 'white');
-  tail.addColorStop(1, 'transparent');
-  ctx.strokeStyle = tail;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(18, 1);
-  ctx.lineTo(14, 31);
-  ctx.stroke();
-  return new THREE.CanvasTexture(canvas);
 }
 
 // Three offset ripples per puddle in a single dynamic mesh, updated only during rain.

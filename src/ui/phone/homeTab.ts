@@ -50,7 +50,7 @@ export const PHONE_APP_TIPS: Readonly<Record<string, { title: string; desc: stri
   calendar: { title: 'Tips Kalender', desc: 'Ketuk tanggal untuk melihat jadwal jatuh tempo sewa, acara RT, dan pergantian musim.' },
   billing: { title: 'Tips Tagihan', desc: 'Kirim pengingat WA sekali ketuk ke penghuni yang jatuh tempo agar sewa cepat cair.' },
   rooms: { title: 'Tips Kamar Kos', desc: 'Pantau kebersihan, fasilitas, dan tarif sewa kamar. Gunakan filter di atas untuk cari cepat.' },
-  peta: { title: 'Tips Peta Kos', desc: 'Titik kuning menandakan posisimu sekarang—pakai denah untuk cek kamar & fasilitas sekitar.' },
+  peta: { title: 'Tips Peta Kos', desc: 'Penanda “Kamu” menunjukkan posisimu. Ketuk tujuan atau nomor kamar di bawah peta.' },
   bank: { title: 'Tips m-Banking', desc: 'Cek arus kas, mutasi transaksi, dan opsi pinjaman modal darurat lewat ringkasan Bank.' },
   laporan: { title: 'Tips Laporan', desc: 'Bandingkan pemasukan & pengeluaran mingguan untuk menjaga arus kas kos tetap sehat.' },
   cuaca: { title: 'Tips Cuaca & Jam', desc: 'Cek jam in-game, cuaca sekarang, perkiraan 6 jam ke depan, & jam terbit/terbenam matahari.' },

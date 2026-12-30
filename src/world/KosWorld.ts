@@ -284,6 +284,7 @@ import {
   quaterniusChars,
   quaterniusOptsFromPlayer,
 } from './QuaterniusCharacterLoader';
+import { isStationaryGesture } from './characters/stationaryGesture';
 
 export const FLOOR2_Y = 3.28;
 
@@ -728,7 +729,7 @@ export class KosWorld {
   }>();
   /** Interior Rumah Juragan (kamar pribadi pemilik kos) — tersembunyi sampai pemain masuk. */
   private readonly ownerRoomAssets = new OwnerRoomAssets(undefined, () => { this.shadowDirty = true; });
-  private ownerRoomScene = new OwnerRoomScene();
+  private ownerRoomScene = new OwnerRoomScene(undefined, undefined, this.ownerRoomAssets);
   private readonly ownerRoomEffects = new THREE.Group();
   private get ownerRoomActive() { return this.scene.inOwnerRoom; }
   private readonly ownerRoomBackdrop = new THREE.Color(0xe5ddcf);
@@ -810,7 +811,7 @@ export class KosWorld {
    *  lalu level aktif digeser halus (approach) setiap frame agar tidak melompat. */
   private readonly streetCrowdLevels: StreetCrowdLevels = {
     phase: 'midday',
-    pedestrianDensity: 1,
+    pedestrianDensity: 0,
     trafficDensity: 1,
     trafficSpeedMultiplier: 1,
   };
@@ -843,7 +844,7 @@ export class KosWorld {
         () => world.buildStreetLife(),
         () => world.buildWeatherAndInteraction(),
       ], incremental ? yieldWorldFrame : undefined, completed);
-      world.shadowVolume = new KosShadowVolume(world.sunLight, world.scene);
+      world.shadowVolume = new KosShadowVolume(world.sunLight, world.scene, world.playerRoot);
       world.instances = new KosInstancePass(world.scene, [
         world.sideBusinessGroup, world.ownerRoomScene.group, world.playerRoot,
         ...world.trafficVehicles.map(slot => slot.group),
@@ -884,7 +885,9 @@ export class KosWorld {
         varying vec3 vPos;
         void main() {
           vPos = position;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          // Keep sky at the far plane without increasing draw distance on Hemat.
+          vec4 clip = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0);
+          gl_Position = clip.xyww;
         }
       `,
       fragmentShader: `
@@ -1252,7 +1255,7 @@ export class KosWorld {
     this.rain.setDensityScale(cfg.weatherParticleScale);
     this.applyPresetScaledLiveliness();
     this.streetWalkers.forEach((w, idx) => {
-      w.rig.group.visible = idx < cfg.maxStreetWalkers;
+      if (idx >= cfg.maxStreetWalkers) w.rig.group.visible = false;
     });
     this.trafficVehicles.forEach((v, idx) => {
       v.group.visible = idx < cfg.maxTrafficVehicles;
@@ -1389,12 +1392,13 @@ export class KosWorld {
   }
 
   public playPlayerGesture(gesture: CharacterGesture, duration = 1.15) {
+    // Rig mengabaikan gestur saat berjalan, termasuk ketika joystick masih ditahan.
+    if (isStationaryGesture(gesture)) this.setPlayerWalking(false);
     this.playerRig?.playGesture?.(gesture, duration);
   }
 
-  /** Kunci gerak pemain sementara saat animasi menyapu sampah berlangsung agar tidak meluncur aneh. */
   public isPlayerMovementLocked(): boolean {
-    return this.playerHandPropKind === 'broom' && this.playerHandPropTimer > 0;
+    return this.playerHandPropTimer > 0 || isStationaryGesture(this.playerRig?.activeGesture);
   }
 
   private _transientResetHost: TransientResetHost | null = null;
@@ -1497,7 +1501,7 @@ export class KosWorld {
             : kind === 'serve_coffee'
               ? 'serve_coffee'
               : 'water';
-      this.playerRig.playGesture(gesture, duration);
+      this.playPlayerGesture(gesture, duration);
     }
   }
 
@@ -2041,10 +2045,10 @@ export class KosWorld {
     darkWoodMat: THREE.Material,
     roofTileMat: THREE.Material
   ) {
-    const steelMat = this.mat(0x1e293b, 0.32);
+    const steelMat = this.mat(0x20493e, 0.45);
     const marbleMat = this.mat(0xf8fafc, 0.22);
-    const goldMat = this.mat(0xf59e0b, 0.25);
-    const teakMat = this.mat(0x9a3412, 0.5);
+    const goldMat = this.mat(0xc59450, 0.41);
+    const teakMat = this.mat(0xa3653c, 0.57);
     const ledStripMat = new THREE.MeshStandardMaterial({
       color: 0xfef9c3,
       emissive: 0xfbbf24,
@@ -3798,7 +3802,7 @@ export class KosWorld {
     const previous = this.ownerRoomScene;
     if (progress.house !== previous.progress.house) syncOwnerHouseFacade(this.scene, progress.house);
     const assets = previous.assets ?? (this.ownerRoomAssets.ready && !this.ownerRoomActive ? this.ownerRoomAssets : undefined);
-    const next = new OwnerRoomScene(progress, assets);
+    const next = new OwnerRoomScene(progress, assets, this.ownerRoomAssets);
     next.layout.load(decor, inventory);
     next.group.visible = this.ownerRoomActive;
     if (!previous.lampEnabled) next.toggleLamp();

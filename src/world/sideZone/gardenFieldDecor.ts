@@ -23,19 +23,19 @@ function dirtPath(k:Kit,x1:number,z1:number,x2:number,z2:number,w:number):void{
     for (let i=0;i<=count;i++) {
       const t=side===1?i/count:1-i/count;
       const along=(t-.5)*L;
-      const edge=side*w*(.48+.055*Math.sin(i*2.35+x1))+.04*Math.sin(t*8);
+      const edge=side*w*(.48+.028*Math.sin(i*1.21+x1))+.04*Math.sin(t*8);
       if (side===1 && !i) outline.moveTo(along,edge);
       else outline.lineTo(along,edge);
       if (i===0 || i===count) continue;
       const x=x1+t*(x2-x1), z=z1+t*(z2-z1);
       const d=edge*(i % 3 === 0 ? .65 : 1.04);
-      const size=.035+.02*(i%3);
+      const size=.028+.012*(i%3);
       k.ball(i%2?0xe3c499:0x987454,x-d*Math.sin(yaw),.026,z-d*Math.cos(yaw),size,.024,size*.8);
     }
   }
   outline.closePath();
   const y=pathY+.009+Math.abs(Math.sin(x1+z2))*.002;
-  k.add(new THREE.ShapeGeometry(outline),0xc39d6b,(x1+x2)/2,y,(z1+z2)/2,-Math.PI/2,yaw);
+  k.add(new THREE.ShapeGeometry(outline),0xcba573,(x1+x2)/2,y,(z1+z2)/2,-Math.PI/2,yaw);
 }
 function flowers(k:Kit,x:number,z:number,seed:number):void{
   for(let i=0;i<4;i++){const a=i*2.4+seed,rx=x+Math.cos(a)*.16,rz=z+Math.sin(a)*.13,h=.18+.06*(i%3);k.cyl(GREEN,rx,h/2,rz,.018,.02,h,5);k.ball(i%2?0xf0cb6e:0xfff2cd,rx,h+.035,rz,.083,.06,.083)}

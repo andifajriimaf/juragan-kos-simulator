@@ -428,7 +428,8 @@ export function buildDedicatedLaundryBuilding(
     for (const side of [-1, 1]) {
       const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.18, 0.065), clothMat);
       sleeve.position.set(side * 0.165, 0.09, 0);
-      sleeve.rotation.z = side * 0.28;
+      sleeve.rotation.z = side * 0.44;
+      sleeve.rotation.y = side * 0.23;
       sg.add(sleeve);
     }
     addFixedProps(parent, sg);

@@ -27,3 +27,18 @@ test('unknown tab falls back to the expansion content instead of throwing', () =
   const html = renderHelpModalHtml('lainnya' as HelpTab);
   assert.match(html, /Lantai 2 &amp; Blok B/);
 });
+
+test('guide keeps four short cards per topic and points to current menus', () => {
+  for (const tab of tabs) {
+    const html = renderHelpModalHtml(tab);
+    const cards = [...html.matchAll(/<section class="guide-card">([\s\S]*?)<\/section>/g)];
+    assert.equal(cards.length, 4);
+    for (const [, card] of cards) {
+      assert.ok(card.replace(/<[^>]+>/g, '').trim().split(/\s+/).length <= 28);
+    }
+    assert.match(html, new RegExp(`data-help-tab="${tab}" aria-pressed="true"`));
+  }
+  assert.match(renderHelpModalHtml('kontrol'), /Pengaturan → Kos &amp; Kamera/);
+  assert.match(renderHelpModalHtml('etika'), /HP → Tagihan/);
+  assert.match(renderHelpModalHtml('ekspansi'), /HP → Renovasi/);
+});

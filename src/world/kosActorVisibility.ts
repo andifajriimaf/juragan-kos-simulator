@@ -58,6 +58,7 @@ export class KosActorVisibility {
       let color = this.view.intersectsBox(body);
       let shadow = this.refresh && mesh.castShadow;
       if (!color && shadow) shadow = this.volume.keepCaster(body.getBoundingSphere(this.sphere));
+      if (!color && shadow && this.lightView) shadow = this.volume.keepPose(body);
       body.getCenter(this.center);
       body.getSize(this.half).multiplyScalar(0.5);
       for (let j = 0; j < this.active.length && (color || shadow); j++) {

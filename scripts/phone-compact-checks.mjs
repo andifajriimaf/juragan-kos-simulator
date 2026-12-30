@@ -1,0 +1,63 @@
+import { createInitialState } from '../src/game/save/saveState.ts';
+
+// Navigasi yang mudah terlewat ketika hanya membuka lalu menutup setiap aplikasi.
+export function checkCompactApps(phone, body, check, checkSlim, back) {
+  const st = createInitialState('normal');
+  const tap = selector => {
+    const target = body.querySelector(selector);
+    check(target?.offsetHeight >= 44 && !target.disabled, 'Target ketuk kecil atau tidak aktif ' + selector);
+    target.click();
+    checkSlim();
+    const view = body.querySelector('.agenda-sheet[open] .agenda-panel, .compact');
+    if (view) check(view.scrollWidth <= view.clientWidth + 1, 'Isi terpotong setelah mengetuk ' + selector);
+  };
+
+  phone.open(st, 'usaha');
+  tap('[data-laundry-renov]');
+  check(body.querySelector('details[open] #phone-shop-side-biz'), 'Syarat Laundry tidak terbuka');
+  tap('[data-agenda] summary');
+  tap('[data-renov-filter="tema"]');
+  tap('.renov-item summary');
+  check(body.querySelector('details[open] [data-theme-preview]')?.offsetWidth > 0, 'Pratinjau tema hilang');
+  check(body.querySelector('details[open] [data-kos-theme]')?.disabled, 'Tema aktif dapat dibeli ulang');
+  phone.open(st, 'tema_kos');
+  checkSlim();
+  tap('.renov-item summary');
+  st.upgrades.lahan_baru = true;
+  st.sideBusiness = 'laundry';
+  phone.open(st, 'usaha');
+  check(body.querySelector('#phone-buy-supplies')?.offsetHeight >= 44, 'Beli stok tidak tersedia');
+  tap('.agenda-body summary');
+  back();
+  check(phone.activeTab === 'usaha', 'Back rincian mesin keluar dari Usaha');
+
+  phone.open(st, 'rival');
+  tap('[data-rival-tab="cerita"]');
+  tap('.mini-fold summary');
+  tap('[data-rival-tab="prestasi"]');
+  tap('[data-ach-tab="claimed"]');
+  tap('[data-ach-tab="all"]');
+  check(body.querySelector('.achievement'), 'Prestasi tidak tampil');
+  phone.open(st, 'panduan');
+  tap('[data-app="notices"]');
+  tap('.agenda-body summary');
+  back();
+  check(phone.activeTab === 'notices', 'Back keluhan keluar dari Notifikasi');
+  phone.open(st, 'cuaca');
+  check(body.querySelectorAll('.weather-hour-card').length === 6, 'Prakiraan kurang dari enam jam');
+  tap('[data-weather-back]');
+  check(phone.activeTab === 'home', 'Cuaca tidak kembali ke beranda');
+
+  phone.open(st, 'peta');
+  const targets = body.querySelectorAll('[data-map-pin], [data-map-room]');
+  check(targets.length === 7 + st.rooms.length && [...targets].every(el => el.offsetWidth >= 44 && el.offsetHeight >= 44),
+    'Pin atau nomor kamar hilang atau terlalu kecil');
+  check(body.querySelector('[data-map-pin="laundry"]')?.disabled === false, 'Laundry aktif tetap terkunci');
+  tap('[data-map-pin="rumah_juragan"]');
+  check(body.querySelector('[data-map-owner-room]')?.offsetHeight >= 44, 'Akses rumah tidak tampil');
+  back();
+  check(phone.activeTab === 'peta' && !body.querySelector('.map-tooltip'), 'Back info lokasi keluar dari peta');
+  tap('[data-map-pin="kompleks"]');
+  tap('[data-map-open-rooms]');
+  check(phone.activeTab === 'rooms', 'Kompleks tidak membuka Kamar Kos');
+}

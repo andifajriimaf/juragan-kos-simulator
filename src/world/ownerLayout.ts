@@ -149,7 +149,17 @@ export class OwnerLayout {
 
   install(id: OwnedId) {
     const p = this.warehouse.find(q => q.id === id);
-    if (!p) return;
+    if (p) return this.findSpace(p);
+  }
+
+  preview(sku: FurnitureSku) {
+    const id: OwnedId = `owned-${this.inventory.nextId}`;
+    if (!isOwnedId(id) || this.items.some(q => q.id === id)) return;
+    return this.findSpace({ id, sku }, true);
+  }
+
+  private findSpace(p: OwnedFurniture, trial = false) {
+    const { id } = p;
     const spec: FurnitureSpec = OWNER_FURNITURE_CATALOG[p.sku];
     if (spec.mount !== 'floor') {
       const item = { id, ...spec, label: spec.name, x: 0, z: 0, turn: 0 };
@@ -158,13 +168,22 @@ export class OwnerLayout {
       }
       return;
     }
+    // Try visible spots by the rug first. A trial can be moved before checkout,
+    // so avoid a flood fill at every candidate in a crowded room.
+    if (trial) {
+      for (const x of [1.55, -1.55, 0]) {
+        const candidate = { id, ...spec, x, z: x ? 0.9 : 0, turn: 0 };
+        if (!placementError(candidate, this.items, this.house) &&
+          !accessError([...this.items, candidate], this.house)) return this.putOwned(p, candidate);
+      }
+    }
     for (let turn = 0; turn < 2; turn++) {
       for (let z = -2.25; z <= 2.25; z += .15) {
         for (let x = -3.25; x <= 3.25 + (this.house - 1) * OWNER_ROOM_ANNEX_WIDTH; x += .15) {
           const candidate = { id, ...spec, label: spec.name, x: Math.round(x * 20) / 20, z: Math.round(z * 20) / 20, turn };
           if (!placementError(candidate, this.items, this.house) &&
             !this.items.some(q => q.mount && q.mount !== 'floor' && placementError(q,[...this.items,candidate],this.house)) &&
-            !accessError([...this.items, candidate], this.house)) return this.putOwned(p, candidate);
+            (trial || !accessError([...this.items, candidate], this.house))) return this.putOwned(p, candidate);
         }
       }
     }

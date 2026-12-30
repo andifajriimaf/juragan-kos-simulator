@@ -1,6 +1,6 @@
 import { CozyRoomFixtures } from './cozyRoomFixtures.ts';
 import * as THREE from 'three';
-import { ColoredParts as Parts } from './coloredParts.ts';
+import { ColoredParts as Parts, cushion } from './coloredParts.ts';
 
 const honey = 0xd99552;
 const oak = 0xb66d39;
@@ -18,7 +18,7 @@ function frame(premium: boolean) {
   }
   p.box(oak, w, 0.16, 1.94, 0, 0.24, 0.04);
   p.box(honey, w, premium ? 1.04 : 0.82, 0.08, 0, premium ? 0.61 : 0.5, -0.923);
-  p.box(ivory, w - 0.04, y - 0.32, 1.88, 0, (y + 0.32) / 2, 0.04);
+  p.add(cushion(w - 0.04, y - 0.32, 1.88), ivory, 0, (y + 0.32) / 2, 0.04);
   for (const x of premium ? [-0.36, 0.36] : [0]) {
     p.add(new THREE.SphereGeometry(1, 8, 5).scale(premium ? 0.35 : 0.46, 0.105, 0.23)
       .rotateX(0.17), ivory, x, y + 0.08, -0.64);
@@ -56,8 +56,8 @@ function chair() {
     p.add(new THREE.BoxGeometry(0.045, 0.45, 0.045).rotateZ(-0.14 * x).rotateX(0.14 * z),
       honey, 0.165 * x, 0.22, 0.165 * z);
   }
-  p.box(sage, 0.45, 0.065, 0.44, 0, 0.45, 0);
-  p.add(new THREE.BoxGeometry(0.45, 0.43, 0.055).rotateX(-0.14), sage, 0, 0.66, -0.21);
+  p.add(cushion(0.45, 0.065, 0.44), sage, 0, 0.45, 0);
+  p.add(cushion(0.45, 0.055, 0.43).rotateX(Math.PI / 2 - 0.14), sage, 0, 0.66, -0.21);
   return p.finish();
 }
 

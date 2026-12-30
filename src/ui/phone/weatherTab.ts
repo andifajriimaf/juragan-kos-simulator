@@ -1,9 +1,4 @@
-// Layar aplikasi Cuaca & Jam di HP Juragan: header biru langit "Cuaca & Jam"
-// dengan tombol kembali, kartu besar jam in-game + cuaca sekarang + nama
-// hari/tanggal, deretan 6 kartu perkiraan cuaca ke depan, lalu baris jam
-// matahari terbit/terbenam & catatan pengaruh cuaca ke kos. Ringkas dan muat
-// di layar HP landscape pendek.
-
+import { agendaIcon, agendaMenu } from './agendaUi.ts';
 import type { GameState } from '../../types.ts';
 import { formatClock, getTimePhaseLabel } from '../../data/data.ts';
 import { getSeasonForDay } from '../../game/core/seasons.ts';
@@ -39,45 +34,23 @@ export function renderWeatherApp(st: GameState): string {
     })
     .join('');
 
+  const info = `<p>${season.icon} ${escapeHtml(season.label)} · Hari ${st.day}</p>
+    <p>${cal.dayName}, ${cal.date} ${cal.monthName} ${cal.year}</p>
+    <p>${effects.terraceLightsOn ? '💡' : '☀️'} ${escapeHtml(effects.note)}</p>`;
   return `
-      <div class="phone-app-header weather-header">
-        <button type="button" class="weather-back-btn" data-weather-back aria-label="Kembali ke beranda HP">‹</button>
-        <div class="phone-header-copy">
-          <div>
-            <div class="wa-chat-name">Cuaca &amp; Jam</div>
-            <div class="wa-chat-sub">${season.icon} ${escapeHtml(season.label)} · Hari ${st.day}</div>
-          </div>
-        </div>
+    <div class="phone-app-header weather-header" data-agenda="weather">
+      <button type="button" data-weather-back aria-label="Kembali ke beranda HP">${agendaIcon('back')}</button>
+      <div class="agenda-copy"><span>Cuaca &amp; Jam</span><small>${cal.dayName}, ${cal.date} ${cal.monthName}</small></div>
+      ${agendaMenu('Cuaca hari ini', 'info', info)}
+    </div>
+    <div class="phone-scroll-body agenda-body compact sky">
+      <div class="sky-now ${st.weather}">
+        <div><strong>${clock}</strong><small>${phase} · ${escapeHtml(season.shortLabel)}</small></div>
+        <div><span aria-hidden="true">${meta.icon}</span>${meta.label}</div>
       </div>
-      <div class="phone-scroll-body phone-clean-body weather-body">
-        <section class="weather-hero" aria-label="Jam & cuaca sekarang">
-          <div class="weather-hero-clock">
-            <span class="weather-clock-big">${clock}</span>
-            <span class="weather-clock-sub">${phase} · Jam in-game</span>
-          </div>
-          <div class="weather-hero-now">
-            <span class="weather-now-ico" aria-hidden="true">${meta.icon}</span>
-            <span class="weather-now-copy">
-              <b>${meta.label}</b>
-              <small>${cal.dayName}, ${cal.date} ${cal.monthName} ${cal.year}</small>
-            </span>
-          </div>
-        </section>
-        <section class="weather-forecast" aria-label="Perkiraan cuaca ${WEATHER_FORECAST_HOURS} jam ke depan">
-          <div class="weather-forecast-head">
-            <span class="weather-forecast-title">Perkiraan ${WEATHER_FORECAST_HOURS} Jam ke Depan</span>
-            <span class="weather-forecast-sub">${season.icon} ${escapeHtml(season.shortLabel)}</span>
-          </div>
-          <div class="weather-hour-row">${hourCards}</div>
-        </section>
-        <div class="weather-sun-row">
-          <span class="weather-sun-item">🌅 Terbit <b>${formatClock(WEATHER_SUNRISE_HOUR)}</b></span>
-          <span class="weather-sun-item">🌇 Terbenam <b>${formatClock(WEATHER_SUNSET_HOUR)}</b></span>
-        </div>
-        <div class="weather-note" role="note">
-          <span class="weather-note-ico" aria-hidden="true">${effects.terraceLightsOn ? '💡' : '☀️'}</span>
-          <span class="weather-note-text">${escapeHtml(effects.note)}</span>
-        </div>
-      </div>
-    `;
+      <strong class="mini-heading">Perkiraan ${WEATHER_FORECAST_HOURS} Jam ke Depan</strong>
+      <div class="sky-hours">${hourCards}</div>
+      <div class="sky-sun"><span>Terbit <b>${formatClock(WEATHER_SUNRISE_HOUR)}</b></span>
+        <span>Terbenam <b>${formatClock(WEATHER_SUNSET_HOUR)}</b></span></div>
+    </div>`;
 }

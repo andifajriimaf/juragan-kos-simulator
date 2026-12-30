@@ -293,12 +293,22 @@ function handlePhoneHomeSection(ctx: PhoneClickCtx): boolean {
       return true;
     }
     const app = appBtn.dataset.app as PhoneAppTab;
+    if (app === 'peta') host.mapSelectedPin = null;
+    const laundry = app === 'renovasi' && appBtn.hasAttribute('data-laundry-renov');
+    if (laundry) host.renovasiFilter = 'ekspansi';
     if (!PHONE_THEME_ENABLED && app === 'theme') return true;
     host.activeTab = app;
     host.activeWaMsgId = null;
     if (app === 'bank') host.bankTab = 'ringkasan';
     if (app === 'wa') host.cb.onMarkWaRead();
     host.render();
+    if (laundry) {
+      const card = host.screenEl.querySelector('#phone-shop-side-biz')?.closest('details');
+      if (card) {
+        card.open = true;
+        card.scrollIntoView({ block: 'start' });
+      }
+    }
     return true;
   }
   return false;

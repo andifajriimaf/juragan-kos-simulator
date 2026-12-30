@@ -1,3 +1,4 @@
+import { KosShadowRows } from './kosShadowRows.ts';
 import { KosTransforms } from './kosTransforms.ts';
 import { KosSunBatch, shown, writeMatrix, type KosPart } from './kosSunBatch.ts';
 import { matchesSurface, shopGeometryKey, surfaceKey } from './kosSurface.ts';
@@ -34,6 +35,11 @@ function sameSurface(mat: Surface, other: THREE.Material | THREE.Material[]): bo
 // share their actual geometry, including UVs.
 export class KosInstancePass {
   private readonly transforms: KosTransforms;
+  private readonly sun?: THREE.DirectionalLight;
+  private readonly shadowRows = new KosShadowRows();
+  private readonly extraDepth: KosSunBatch[] = [];
+  private readonly shopDepth: KosSunBatch[] = [];
+  private extraActive = false;
   private readonly depth: KosSunBatch[] = [];
   private readonly actors = new KosActorVisibility();
   private readonly parts = new KosStaticVisibility();
@@ -49,9 +55,11 @@ export class KosInstancePass {
 
   constructor(scene: THREE.Scene, skip: THREE.Object3D[], volume?: KosShadowVolume) {
     this.scene = scene;
+    this.sun = volume?.sun;
     this.transforms = new KosTransforms(scene);
     this.collect(scene, this.building, skip, volume?.sun);
     for (const row of this.rows) row.mount(scene);
+    this.shadowRows.mount();
     const before = scene.onBeforeRender;
     const after = scene.onAfterRender;
     const pass = this;
@@ -73,6 +81,15 @@ export class KosInstancePass {
       if (refresh) {
         for (let i = 0; i < pass.depth.length; ++i) pass.depth[i].prepare(camera, shadows);
       }
+      // Preserve the east-road path at low sun. Only the new groups use
+      // the stricter daylight gate, including the separately rebuilt laundry.
+      const light = pass.actors.shadowView;
+      if (light && volume?.highSun && volume.sun.visible) {
+        pass.extraActive = true;
+        pass.shadowRows.prepare(light);
+        for (let i = 0; i < pass.extraDepth.length; i++) pass.extraDepth[i].prepare(camera, shadows);
+        for (let i = 0; i < pass.shopDepth.length; i++) pass.shopDepth[i].prepare(camera, shadows);
+      }
       pass.sync(pass.building, camera, refresh);
       pass.sync(pass.shop, camera, refresh);
       // Test the final draws only, after the source meshes have been batched.
@@ -84,6 +101,10 @@ export class KosInstancePass {
     };
     this.dispose = () => {
       this.restore();
+      this.shadowRows.dispose();
+      for (const batch of this.extraDepth) batch.dispose();
+      for (const batch of this.shopDepth) batch.dispose();
+      this.extraDepth.length = this.shopDepth.length = 0;
       this.parts.dispose();
       this.transforms.dispose();
       for (const batch of this.depth) batch.dispose();
@@ -100,11 +121,13 @@ export class KosInstancePass {
   }
 
   replaceShop(root: THREE.Group): void {
+    for (const batch of this.shopDepth) batch.dispose();
+    this.shopDepth.length = 0;
     this.parts.clearShop();
     this.transforms.resetShop();
     this.clear(this.shop);
     this.actors.shop.length = 0;
-    this.collect(root, this.shop, []);
+    this.collect(root, this.shop, [], this.sun);
   }
 
   private clear(batches: Batch[]): void {
@@ -129,6 +152,7 @@ export class KosInstancePass {
         KosPanel.collect(mesh, root === this.scene ? this.actors.building : this.actors.shop);
         this.parts.collect(mesh, root !== this.scene);
       }
+      if (sun && !shop && mesh instanceof THREE.InstancedMesh) this.shadowRows.collect(mesh, this.scene);
       if (root === this.scene && mesh instanceof THREE.InstancedMesh &&
           (mesh.name.startsWith('distant-tree-') || mesh.name.startsWith('road-curb-') ||
            mesh.name.startsWith('road-grate-') || mesh.name === 'road-markings' ||
@@ -170,7 +194,12 @@ export class KosInstancePass {
     visit(root);
     if (sun) {
       for (const [geometry, parts] of shadowGroups) {
-        if (parts.length >= 3) this.depth.push(new KosSunBatch(this.scene, sun, geometry, parts));
+        if (!shop && parts.length >= 3) {
+          this.depth.push(new KosSunBatch(this.scene, sun, geometry, parts));
+        } else if (parts.length >= 2) {
+          const target = shop ? this.shopDepth : this.extraDepth;
+          target.push(new KosSunBatch(this.scene, sun, geometry, parts));
+        }
       }
     }
     for (const sources of groups.values()) {
@@ -256,6 +285,12 @@ export class KosInstancePass {
   }
 
   private restore(): void {
+    if (this.extraActive) {
+      this.shadowRows.restore();
+      for (let i = 0; i < this.extraDepth.length; i++) this.extraDepth[i].restore();
+      for (let i = 0; i < this.shopDepth.length; i++) this.shopDepth[i].restore();
+      this.extraActive = false;
+    }
     this.parts.end();
     for (let i = 0; i < this.depth.length; ++i) this.depth[i].restore();
     this.actors.restore();

@@ -1,3 +1,4 @@
+import { agendaIcon, agendaMenu } from './agendaUi.ts';
 import { phoneIcon, slimMenu } from './slimControls.ts';
 import { evaluateRentVsOperationalCosts } from '../../game/economy/economyBalanceAudit.ts';
 // Layar Toko Online di HP Juragan (tab "shop"): furnitur, kamar mandi, dekor & cat,
@@ -425,18 +426,34 @@ export function renderRenovasiApp(st: GameState, view: ShopTabView): string {
     renderCatalogCards: () => '',
     decorIds: [],
   };
+  const filter = view.renovasiFilter;
+  const categories = Object.entries(RENOVATION_LABELS).map(([key, title]) =>
+    `<button class="agenda-card" data-renov-filter="${key}" aria-pressed="${key === filter}">${title}</button>`
+  ).join('');
   return `
-    <div class="phone-app-header renov-header">
-      <div class="phone-header-copy phone-header-summary">
-        <div class="wa-chat-name">Renovasi Kos</div>
-        <div class="shop-bal-pill">${formatRp(st.money)}</div>
-      </div>
+    <div class="phone-app-header" data-agenda="renov">
+      ${agendaIcon('paint')}
+      <div class="agenda-copy">Renovasi Kos<small>${formatRp(st.money)}</small></div>
+      ${agendaMenu('Kategori', 'filter', categories)}
     </div>
-    <div class="phone-scroll-body phone-shop-body">
-      ${renderShoppingBudget(st)}
+    <div class="phone-scroll-body agenda-body compact remodel">
+      <strong class="mini-heading">${RENOVATION_LABELS[filter]}</strong>
       ${renderShopRenovasiSection(ctx)}
-    </div>
-  `;
+      ${renderShoppingBudget(st)}
+      <p class="mini-heading">Estimasi balik modal dari kenaikan sewa aktual · ${FULL_OCCUPANCY_NOTE}</p>
+    </div>`;
+}
+
+const RENOVATION_LABELS: Record<RenovasiFilter, string> = {
+  all: 'Semua', fasad: 'Cat &amp; Fasad', tema: 'Tema Kos',
+  taman: 'Taman &amp; Hiasan', ekspansi: 'Ekspansi', fasilitas: 'Fasilitas',
+};
+
+function renovationTitle(icon: Parameters<typeof agendaIcon>[0], name: string, cost: string) {
+  return `<summary class="agenda-card">
+    <span class="agenda-tile">${agendaIcon(icon)}</span>
+    <span class="agenda-copy">${name}<small>${cost}</small></span>${agendaIcon('next')}
+  </summary>`;
 }
 
 function themePreviewHex(color: number): string {
@@ -468,9 +485,9 @@ function renderKosThemeCardsHtml(st: GameState): string {
       `--theme-preview-roof:${themePreviewHex(t.roofHex)};` +
       `--theme-preview-lis:${themePreviewHex(t.fasciaHex)};`;
     return `
-      <div class="phone-shop-card ${isActive ? 'installed' : ''}">
+      <details class="renov-item ${isActive ? 'installed' : ''}">
+        ${renovationTitle('home', t.name, isActive ? 'Aktif' : isOwned ? 'Dimiliki' : formatRp(t.price))}
         <span class="phone-renov-tag tag-fasad">${isKlasik ? 'Tema Bawaan' : `Tema Fasad · ${needsThemePre ? 'Syarat Lt.2 Penuh' : `Lv.${t.unlockLevel}`}`}</span>
-        <div class="phone-shop-card-name">${t.name}</div>
         <div class="phone-theme-preview ${previewStateClass}" data-theme-preview="${t.id}" style="${previewColors}" role="img" aria-label="Pratinjau warna ${escapeHtml(t.name)}: dinding, genteng, dan lis${isActive ? ', aktif' : isLocked ? ', terkunci' : ''}">
           <div class="phone-theme-preview-scene" aria-hidden="true">
             <div class="phone-theme-preview-roof"></div>
@@ -489,25 +506,18 @@ function renderKosThemeCardsHtml(st: GameState): string {
         <button data-kos-theme="${t.id}" class="phone-shop-btn ${isActive ? 'done' : isLocked ? 'locked' : canBuy ? 'buy' : 'locked'}" ${isActive || !canBuy ? 'disabled' : ''}>
           ${isActive ? 'Aktif ✓' : isLocked ? lockText : isOwned ? 'Pakai Tema' : formatRp(t.price)}
         </button>
-      </div>
+      </details>
     `;
   }).join('');
 }
 
 /** Aplikasi Tema Kos (fallback jika masih dibuka langsung). */
 export function renderKosThemeApp(st: GameState): string {
-  const cards = renderKosThemeCardsHtml(st);
   return `
-    <div class="phone-app-header renov-header">
-      <div class="phone-header-copy phone-header-summary">
-        <div class="wa-chat-name">Tema Fasad Kos</div>
-        <div class="shop-bal-pill">${formatRp(st.money)}</div>
-      </div>
+    <div class="phone-app-header" data-agenda="renov">
+      ${agendaIcon('home')}<div class="agenda-copy">Tema Fasad Kos<small>${formatRp(st.money)}</small></div>
     </div>
-    <div class="phone-scroll-body phone-shop-body">
-      <div class="phone-shop-grid">${cards}</div>
-    </div>
-  `;
+    <div class="phone-scroll-body agenda-body compact remodel">${renderKosThemeCardsHtml(st)}</div>`;
 }
 
 interface ShopSectionCtx {
@@ -582,13 +592,13 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
       : '';
     const bizCanOpen = Boolean(curBiz) || canOpenLaundry(st);
     const bizCardHtml = `
-          <div class="phone-shop-card ${curBiz ? 'installed' : ''}">
+          <details class="renov-item ${curBiz ? 'installed' : ''}">
+            ${renovationTitle('wash', 'Laundry Kiloan Blok B', curBiz ? 'Kelola' : bizCanOpen ? 'Buka usaha' : 'Lihat syarat')}
             <span class="phone-renov-tag tag-ekspansi">Ekspansi</span>
-            <div class="phone-shop-card-name">Laundry Kiloan Blok B</div>
             <div class="phone-shop-card-meta">${curBiz ? curBiz.name : 'Usaha sampingan di depan Blok B'}</div>
             ${laundryReqHtml}
             <button id="phone-shop-side-biz" class="phone-shop-btn ${curBiz ? 'install' : bizCanOpen ? 'buy' : 'locked'}" ${bizCanOpen ? '' : 'disabled'}>${curBiz ? 'Kelola' : bizCanOpen ? 'Buka Usaha' : 'Syarat Belum Lengkap'}</button>
-          </div>
+          </details>
         `;
     const upgCategoryOf = (id: GlobalUpgradeType): 'fasad' | 'taman' | 'ekspansi' | 'fasilitas' => {
       if (id === 'fasad_mewah') return 'fasad';
@@ -604,25 +614,7 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
       }
       return 'fasilitas';
     };
-    const upgBadgeLabel = (cat: 'fasad' | 'taman' | 'ekspansi' | 'fasilitas') =>
-      cat === 'fasad'
-        ? 'Cat & Fasad'
-        : cat === 'taman'
-          ? 'Taman & Hiasan'
-          : cat === 'ekspansi'
-            ? 'Ekspansi'
-            : 'Fasilitas';
     const rf = view.renovasiFilter;
-    const filterBar = `
-        <div class="phone-renov-filters">
-          <button class="phone-renov-chip ${rf === 'all' ? 'active' : ''}" data-renov-filter="all">Semua</button>
-          <button class="phone-renov-chip ${rf === 'fasad' ? 'active' : ''}" data-renov-filter="fasad">Cat &amp; Fasad</button>
-          <button class="phone-renov-chip ${rf === 'tema' ? 'active' : ''}" data-renov-filter="tema">Tema Kos</button>
-          <button class="phone-renov-chip ${rf === 'taman' ? 'active' : ''}" data-renov-filter="taman">Taman &amp; Hiasan</button>
-          <button class="phone-renov-chip ${rf === 'ekspansi' ? 'active' : ''}" data-renov-filter="ekspansi">Ekspansi</button>
-          <button class="phone-renov-chip ${rf === 'fasilitas' ? 'active' : ''}" data-renov-filter="fasilitas">Fasilitas</button>
-        </div>
-      `;
     // Aturan progresi: Blok B butuh Lantai 2 dibangun + kamar Lt.2 Blok A penuh.
     const blockBUnlocked = canOpenBlockB(st);
     const requestedRakRoom = !st.upgrades.rak_sepatu
@@ -709,13 +701,16 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
             ? requestedRakRoom
             : undefined;
       const isReqUpg = Boolean(reqRoomForUpg);
+      const icon = cat === 'taman' ? 'water' : cat === 'fasilitas' ? 'bolt' : 'home';
+      const price = bought ? 'Dimiliki' : formatRp(upg.price);
+      const badge = reqRoomForUpg ? `Diminta K.${reqRoomForUpg.id} · ${price}` : price;
       const showLoanHint = upg.id === 'lantai_2' && !bought && !lockedByPre && !canBuy;
       const paybackLine = formatPaybackCompact(estimateGlobalUpgradePayback(st, upg.id));
       const compareLine = compareGlobalUpgrade(st, upg.id).line;
       return `
-          <div class="phone-shop-card ${bought ? 'installed' : ''}${isReqUpg ? ' shop-requested' : ''}">
-            <span class="phone-renov-tag tag-${cat}">${upgBadgeLabel(cat)}</span>
-            <div class="phone-shop-card-name">${upg.name}${isReqUpg && reqRoomForUpg ? ` <span class="shop-req-badge">Diminta K.${reqRoomForUpg.id}</span>` : ''}</div>
+          <details class="renov-item ${bought ? 'installed' : ''}${isReqUpg ? ' shop-requested' : ''}">
+            ${renovationTitle(icon, upg.name, badge)}
+            <span class="phone-renov-tag tag-${cat}">${RENOVATION_LABELS[cat]}</span>
             <div class="phone-shop-card-meta">+${upg.ratingBonus.toFixed(2)} Rating</div>
             <div class="phone-shop-card-meta" style="color:#0f766e;">${paybackLine}</div>
             ${compareLine ? `<div class="phone-shop-card-meta" style="color:#1d4ed8;">${escapeHtml(compareLine)}</div>` : ''}
@@ -724,7 +719,7 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
               ${btnText}
             </button>
             ${showLoanHint ? `<button type="button" class="phone-shop-btn" data-open-bank-loan="1" style="margin-top:4px;background:#eff6ff;color:#1d4ed8;border:1px solid #93c5fd;font-size:10.5px;">🏦 Uang kurang? Pinjam di Bank</button>` : ''}
-          </div>
+          </details>
         `;
     }).join('');
     const bonsaiStock = st.plantStock?.bonsai ?? 0;
@@ -736,25 +731,25 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
     const placedPlants = st.customPlants?.length ?? 0;
     const showTaman = rf === 'all' || rf === 'taman';
     const plantCards = showTaman ? `
-        <div class="phone-shop-card">
+        <details class="renov-item">
+          ${renovationTitle('water', `Pohon Bonsai (${bonsaiStock} stok)`, formatRp(bonsaiOnlinePrice))}
           <span class="phone-renov-tag tag-fasad">Tanaman Hias</span>
-          <div class="phone-shop-card-name">Pohon Bonsai (${bonsaiStock} stok)</div>
           <div class="phone-shop-card-meta">Taruh bebas di halaman · Online +15% ongkir (tiba besok)</div>
           <div class="phone-card-actions">
             <button data-buy-plant="bonsai" class="phone-shop-btn ${canBuyBonsaiOnline ? 'buy' : 'locked'}" ${canBuyBonsaiOnline ? '' : 'disabled'}>Pesan ${formatRp(bonsaiOnlinePrice)}</button>
             <button data-place-plant="bonsai" class="phone-shop-btn ${bonsaiStock > 0 ? 'install' : 'locked'}" ${bonsaiStock > 0 ? '' : 'disabled'}>Taruh Sini</button>
           </div>
-        </div>
-        <div class="phone-shop-card">
+        </details>
+        <details class="renov-item">
+          ${renovationTitle('water', `Japanese Maple (${mapleStock} stok)`, formatRp(mapleOnlinePrice))}
           <span class="phone-renov-tag tag-fasad">Tanaman Hias</span>
-          <div class="phone-shop-card-name">Japanese Maple (${mapleStock} stok)</div>
           <div class="phone-shop-card-meta">Terpasang: ${placedPlants} pohon · Online +15% ongkir (tiba besok)</div>
           <div class="phone-card-actions">
             <button data-buy-plant="maple" class="phone-shop-btn ${canBuyMapleOnline ? 'buy' : 'locked'}" ${canBuyMapleOnline ? '' : 'disabled'}>Pesan ${formatRp(mapleOnlinePrice)}</button>
             <button data-place-plant="maple" class="phone-shop-btn ${mapleStock > 0 ? 'install' : 'locked'}" ${mapleStock > 0 ? '' : 'disabled'}>Taruh Sini</button>
           </div>
           ${placedPlants > 0 ? `<button id="phone-remove-nearest-plant" class="phone-shop-btn" style="margin-top:5px;width:100%;background:#fee2e2;color:#b91c1c;">Cabut Terdekat</button>` : ''}
-        </div>
+        </details>
       ` : '';
     const playerLvl = st.testMode ? 10 : getCurrentPlayerLevel(st);
     const yardDecorCards = showTaman
@@ -769,15 +764,15 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
           const lockLabel = isLevelLocked ? `Terkunci (Lv.${d.unlockLevel})` : 'Terkunci';
           const canBuy = !isOwned && !isLocked && (st.testMode || st.money >= d.price);
           return `
-              <div class="phone-shop-card ${isOwned ? 'installed' : ''}">
+              <details class="renov-item ${isOwned ? 'installed' : ''}">
+                ${renovationTitle('water', d.name, isOwned ? 'Terpasang' : formatRp(d.price))}
                 <span class="phone-renov-tag tag-fasad">Hiasan Halaman · Lv.${d.unlockLevel}</span>
-                <div class="phone-shop-card-name">${d.name}</div>
                 <div class="phone-shop-card-meta">${d.description}</div>
                 ${isUpgradeLocked && requiredUpgradeItem ? `<div class="phone-shop-card-meta" style="color:#b45309;">Syarat: ${escapeHtml(requiredUpgradeItem.name)} dulu</div>` : ''}
                 <button data-yard-decor="${d.id}" class="phone-shop-btn ${isOwned ? 'done' : isLocked ? 'locked' : canBuy ? 'buy' : 'locked'}" ${isOwned || !canBuy ? 'disabled' : ''}>
                   ${isOwned ? 'Terpasang' : isLocked ? lockLabel : formatRp(d.price)}
                 </button>
-              </div>
+              </details>
             `;
         }).join('')
       : '';
@@ -788,14 +783,14 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
     const canBuyPaint = !alreadyPainted && st.money >= paintItem.price;
     const extPaintCardHtml = showExtPaint
       ? `
-          <div class="phone-shop-card ${alreadyPainted ? 'installed' : ''}">
+          <details class="renov-item ${alreadyPainted ? 'installed' : ''}">
+            ${renovationTitle('paint', 'Rapikan &amp; Cat Bangunan Kos', alreadyPainted ? 'Sudah dicat' : formatRp(paintItem.price))}
             <span class="phone-renov-tag tag-fasad">Cat &amp; Fasad</span>
-            <div class="phone-shop-card-name">Rapikan &amp; Cat Bangunan Kos</div>
             <div class="phone-shop-card-meta">Bersihkan dinding kusam &amp; cat ulang fasad jadi Krem Hangat rapi (+0.08★)</div>
             <button class="phone-shop-btn ${alreadyPainted ? 'done' : canBuyPaint ? 'buy' : 'locked'}" data-ext-paint="${paintItem.id}" ${canBuyPaint ? '' : 'disabled'}>
               ${alreadyPainted ? 'Sudah Dicat ✓' : formatRp(paintItem.price)}
             </button>
-          </div>
+          </details>
         `
       : '';
     const showBizCard = rf === 'all' || rf === 'ekspansi';
@@ -805,35 +800,36 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
     const bagCanBuy = Boolean(bagNext && (st.testMode || st.money >= bagNext.price));
     const bagUpgradeCardHtml = showBagCard
       ? `
-          <div class="phone-shop-card ${bagNext ? '' : 'installed'}">
+          <details class="renov-item ${bagNext ? '' : 'installed'}">
+            ${renovationTitle('swap', bagNext ? `Upgrade ke ${bagNext.name}` : bagStatus.name, bagNext ? formatRp(bagNext.price) : 'Maksimal')}
             <span class="phone-renov-tag tag-fasilitas">Tas Kebun &amp; Danau</span>
-            <div class="phone-shop-card-name">🎒 ${bagNext ? `Upgrade ke ${bagNext.name}` : `${bagStatus.name} (Maks)`}</div>
             <div class="phone-shop-card-meta">Kapasitas sekarang: <b>${bagStatus.used}/${bagStatus.capacity}</b>${bagNext ? ` → naik jadi <b>${bagNext.capacity} item</b>` : ' (Lv.3 Maksimal)'}</div>
             <button data-upgrade-bag="1" class="phone-shop-btn ${!bagNext ? 'done' : bagCanBuy ? 'buy' : 'locked'}" ${!bagNext || !bagCanBuy ? 'disabled' : ''}>
               ${!bagNext ? 'Maksimal ✓' : formatRp(bagNext.price)}
             </button>
-          </div>
+          </details>
           ${(['autoSprinkler'] as ToolUpgradeId[])
             .map((tid) => {
               const spec = TOOL_UPGRADE_CATALOG[tid];
               const owned = isToolUpgradeOwned(st, tid);
               const check = canBuyToolUpgrade(st, tid);
               return `
-                <div class="phone-shop-card ${owned ? 'installed' : ''}">
+                <details class="renov-item ${owned ? 'installed' : ''}">
+                  ${renovationTitle('bolt', spec.name, owned ? 'Terpasang' : formatRp(spec.price))}
                   <span class="phone-renov-tag tag-fasilitas">Alat Kebun &amp; Danau</span>
-                  <div class="phone-shop-card-name">${spec.icon} ${spec.name}</div>
                   <div class="phone-shop-card-meta">${spec.description}</div>
                   <button data-tool-upgrade="${tid}" class="phone-shop-btn ${owned ? 'done' : check.ok ? 'buy' : 'locked'}" ${owned || !check.ok ? 'disabled' : ''}>
                     ${owned ? 'Terpasang ✓' : formatRp(spec.price)}
                   </button>
-                </div>
+                </details>
               `;
             })
             .join('')}
         `
       : '';
-    const kosThemeCardsHtml = rf === 'tema' ? renderKosThemeCardsHtml(st) : '';
-    return `${filterBar}<div class="phone-payback-note" style="font-size:10px;line-height:1.35;padding:5px 8px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;color:#475569;margin-bottom:8px;">↩ Estimasi balik modal dari kenaikan sewa aktual — ${FULL_OCCUPANCY_NOTE}</div><div class="phone-shop-grid">${kosThemeCardsHtml}${bagUpgradeCardHtml}${extPaintCardHtml}${upgCards}${showBizCard ? bizCardHtml : ''}${specialCards}</div>`;
+    const kosThemeCardsHtml = rf === 'tema' || rf === 'all' ? renderKosThemeCardsHtml(st) : '';
+    return `${extPaintCardHtml}${upgCards}${showBizCard ? bizCardHtml : ''}${bagUpgradeCardHtml}${kosThemeCardsHtml}${specialCards}`;
+
 }
 
 function renderShopPetSection(ctx: ShopSectionCtx): string {

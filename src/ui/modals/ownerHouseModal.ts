@@ -13,6 +13,7 @@ export interface OwnerHouseModalHost {
   openModal(title: string, html: string): void;
   closeModal(): void;
   onPurchased(label: string, amount: number): void;
+  openDecorShop?: () => void;
   onFurnitureTrade?: (label: string, amount: number) => void;
   toast(message: string, variant?: 'ok' | 'warn' | 'danger'): void;
 }
@@ -94,7 +95,8 @@ export function openOwnerHouseModal(host: OwnerHouseModalHost): void {
     }, { once: true });
   }
   const shop = document.getElementById('owner-house-shop');
-  if (shop && host.onFurnitureTrade) shop.addEventListener('click', () => openOwnerFurnitureShop({
+  if (shop && host.openDecorShop) shop.addEventListener('click', host.openDecorShop, { once: true });
+  else if (shop && host.onFurnitureTrade) shop.addEventListener('click', () => openOwnerFurnitureShop({
     ...host, onTrade: host.onFurnitureTrade!, back: () => openOwnerHouseModal(host),
   }), { once: true });
   else shop?.remove();
