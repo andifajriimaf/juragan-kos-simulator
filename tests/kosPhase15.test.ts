@@ -139,3 +139,37 @@ test('partial uploads replace pending ranges and restore the entire buffer at fu
   stream.upload(attr, 20);
   assert.deepEqual(attr.updateRanges, []);
 });
+
+test('cached sun batches share matching plaster but respect paint, fades and real shadow refreshes', () => {
+  const { scene, shadowMap, before, after } = fixture();
+  const cache = new BoxGeometryCache(), mat = new THREE.MeshLambertMaterial();
+  mat.userData.roomPlaster = true;
+  const a = new THREE.Mesh(cache.get(1, 2, 0.2), mat);
+  const b = new THREE.Mesh(cache.get(2, 2, 0.2), mat.clone());
+  a.castShadow = b.castShadow = true;
+  a.position.set(-1, 0, -4);
+  b.position.set(1, 0, -4);
+  scene.add(a, b);
+  const pass = new KosInstancePass(scene, []);
+  const batch = scene.children.find(o => o instanceof THREE.InstancedMesh);
+  assert.ok(batch instanceof THREE.InstancedMesh);
+  before();
+  assert.ok(!batch.visible && a.visible && b.visible);
+  after();
+  shadowMap.needsUpdate = false;
+  before();
+  assert.ok(batch.visible && !a.visible && !b.visible);
+  after();
+  b.material.color.multiplyScalar(0.16);
+  before();
+  assert.ok(!batch.visible && a.visible && b.visible);
+  after();
+  b.material.color.copy(mat.color);
+  b.material = mat.clone();
+  b.material.transparent = true;
+  before();
+  assert.ok(!batch.visible && a.visible && b.visible);
+  after();
+  pass.dispose();
+  cache.dispose();
+});

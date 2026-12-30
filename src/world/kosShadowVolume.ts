@@ -28,9 +28,11 @@ export class KosShadowVolume {
   private readonly matrix = new THREE.Matrix4();
   private active = false;
   private margin = 0;
+  readonly sun: THREE.DirectionalLight;
   readonly dispose: () => void;
 
   constructor(sun: THREE.DirectionalLight, scene: THREE.Scene) {
+    this.sun = sun;
     const lightView = sun.shadow.getFrustum();
     const original = lightView.intersectsSphere;
     const previous = scene.onBeforeRender;
@@ -39,17 +41,20 @@ export class KosShadowVolume {
       volume.prepare(sun, renderer.shadowMap, camera);
       previous.call(this, renderer, world, camera, geometry, material, group);
     };
-    lightView.intersectsSphere = sphere => {
-      if (!original.call(lightView, sphere)) return false;
-      if (!this.active || this.count === this.skipped.length ||
-          reachesView(this.view, sphere, this.ray, this.margin + 1.5)) return true;
-      this.skipped[this.count++].copy(sphere);
-      return false;
-    };
+    lightView.intersectsSphere = sphere => original.call(lightView, sphere) && this.keepCaster(sphere);
     this.dispose = () => {
       lightView.intersectsSphere = original;
       scene.onBeforeRender = previous;
     };
+  }
+
+  // A tighter animated pose must participate in the same cache invalidation
+  // as static meshes, even when the rig disables Three's sphere culling.
+  keepCaster(sphere: THREE.Sphere): boolean {
+    if (!this.active || this.count === this.skipped.length ||
+        reachesView(this.view, sphere, this.ray, this.margin + 1.5)) return true;
+    this.skipped[this.count++].copy(sphere);
+    return false;
   }
 
   private prepare(sun: THREE.DirectionalLight, map: THREE.WebGLShadowMap, camera: THREE.Camera): void {

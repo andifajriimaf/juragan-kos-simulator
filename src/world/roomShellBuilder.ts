@@ -105,6 +105,7 @@ export function buildRoomShellAndBathroom(
         roughnessMap: getRoomSurfaceRoughnessTexture('plaster'),
       });
 
+  wallMat.userData.roomPlaster = true;
   const isVipB = block === 'B';
   const bedExt = isVipB ? 1.2 : 0; // Blok B bedrooms are +1.2m deeper (5.85m VIP suite!)
   const divZ = -8.15 - bedExt; // -8.15 for Blok A, -9.35 for Blok B
