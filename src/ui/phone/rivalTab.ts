@@ -1,3 +1,4 @@
+import { agendaIcon } from './agendaUi.ts';
 // Layar Rival & Prestasi di HP Juragan (tab "rival"): perbandingan dengan Kos
 // Melati, tier reputasi, gosip kampung, review CariKos, cerita pribadi, koleksi
 // ending, alumni, event musiman, target mingguan, dan prestasi.
@@ -45,9 +46,9 @@ export function renderRivalTab(st: GameState, view: RivalTabView): string {
     return true;
   });
 
-  const achRows = renderAchRows(filtered, st);
+  const achRows = view.rivalTab === 'prestasi' ? renderAchRows(filtered, st) : '';
   const tier = getRatingTierInfo(st.rating);
-  const arcBadges = renderArcBadges(st, sp);
+  const arcBadges = view.rivalTab === 'cerita' ? renderArcBadges(st, sp) : '';
   const buyMelatiBtn = renderBuyMelatiBtn(st, rival);
   const claimableAchCount = enriched.filter((x) => x.unlocked && !x.claimed).length;
 
@@ -55,18 +56,16 @@ export function renderRivalTab(st: GameState, view: RivalTabView): string {
   const rivalTabContent = renderRivalTabContent(ctx);
 
   return `
-      <div class="phone-app-header rival-header">
-        <div class="phone-header-copy phone-header-summary">
-          <div class="wa-chat-name">Rival &amp; Prestasi</div>
-          <div class="shop-bal-pill">★ ${st.rating.toFixed(2)}</div>
-        </div>
+      <div class="phone-app-header" data-agenda="prize">
+        ${agendaIcon('prize')}
+        <div class="agenda-copy">Prestasi &amp; Rival<small>★ ${st.rating.toFixed(2)} · ${claimableAchCount} hadiah siap</small></div>
       </div>
-      <div class="phone-sub-tabs rival-tabs">
-        <button type="button" class="phone-sub-tab ${view.rivalTab === 'rival' ? 'active' : ''}" data-rival-tab="rival">Rival</button>
-        <button type="button" class="phone-sub-tab ${view.rivalTab === 'cerita' ? 'active' : ''}" data-rival-tab="cerita">Cerita</button>
-        <button type="button" class="phone-sub-tab ${view.rivalTab === 'prestasi' ? 'active' : ''}" data-rival-tab="prestasi">Prestasi${claimableAchCount > 0 ? ` <span class="sub-tab-dot">${claimableAchCount}</span>` : ''}</button>
+      <div class="compact-tabs">
+        <button data-rival-tab="rival" aria-pressed="${view.rivalTab === 'rival'}">Rival</button>
+        <button data-rival-tab="cerita" aria-pressed="${view.rivalTab === 'cerita'}">Cerita</button>
+        <button data-rival-tab="prestasi" aria-pressed="${view.rivalTab === 'prestasi'}">Prestasi</button>
       </div>
-      <div class="phone-scroll-body phone-clean-body">
+      <div class="phone-scroll-body agenda-body compact awards">
         ${rivalTabContent}
       </div>
     `;
@@ -86,38 +85,24 @@ interface RivalTabContentCtx {
 
 function renderRivalTabContent(ctx: RivalTabContentCtx): string {
   const { st, view, rival, tier, sp, achRows, arcBadges, buyMelatiBtn, activeCount, claimedCount } = ctx;
-  return     view.rivalTab === 'rival'
+  return view.rivalTab === 'rival'
       ? `
-          <div class="bill-card rival-vs-card" style="background:linear-gradient(135deg,#eef2ff,#f5f3ff);border-color:#c4b5fd;">
-            <div class="cal-detail-top">
-              <strong>${escapeHtml(st.kosName || 'Kos Berkah')} vs ${escapeHtml(rival.rivalKosName)}</strong>
-              <span class="cal-pill ${rival.isWinning ? 'event' : 'due'}">${rival.bought ? 'Diakuisisi!' : rival.isWinning ? 'Unggul!' : 'Tertinggal'}</span>
-            </div>
-            <div class="rival-vs-grid">
-              <div class="rival-vs-col">
-                <div class="rival-vs-lbl">Kos Kamu</div>
-                <div class="rival-vs-val">★ ${st.rating.toFixed(2)}</div>
-                <div class="rival-vs-sub">${rival.playerOccupied} penghuni · Skor ${rival.playerScore}</div>
-              </div>
-              <div class="rival-vs-col">
-                <div class="rival-vs-lbl">${escapeHtml(rival.rivalName)}</div>
-                <div class="rival-vs-val">★ ${rival.rivalRating.toFixed(2)}</div>
-                <div class="rival-vs-sub">${rival.rivalOccupied} penghuni · ${formatRp(rival.rivalRent)}/10 hari</div>
-              </div>
-            </div>
+          <div class="hub-hero scores">
+            <strong>${rival.bought ? 'Diakuisisi!' : rival.isWinning ? 'Unggul!' : 'Tertinggal'}</strong>
+            <div><b>${escapeHtml(st.kosName || 'Kos Berkah')}</b><b>★ ${st.rating.toFixed(2)}</b></div>
+            <small>${rival.playerOccupied} penghuni · Skor ${rival.playerScore}</small>
+            <div><b>${escapeHtml(rival.rivalKosName)}</b><b>★ ${rival.rivalRating.toFixed(2)}</b></div>
+            <small>${escapeHtml(rival.rivalName)} · ${rival.rivalOccupied} penghuni · ${formatRp(rival.rivalRent)}/10 hari</small>
             ${buyMelatiBtn}
           </div>
-          <div class="bill-card" style="border-left:4px solid ${tier.badgeColor};">
-            <div class="cal-detail-top">
-              <strong style="color:${tier.badgeColor};">${tier.label}</strong>
-              <span class="bill-badge" style="background:${tier.badgeColor};color:#fff;">Reputasi ${st.reputation ?? 60}/100</span>
-            </div>
-            <div class="cal-detail-desc">${tier.effectsSummary}</div>
-          </div>
-          <div class="bill-card" style="background:#fffbeb;border-color:#fde68a;">
-            <div style="font-weight:800;font-size:12px;color:#92400e;margin-bottom:3px;">📰 Gosip Kampung RT 04</div>
-            <div class="cal-detail-desc" style="color:#78350f;">${getDailyVillageGossip(st)}</div>
-          </div>
+          <details class="mini-fold">
+            <summary>Reputasi ${st.reputation ?? 60}/100</summary>
+            <p><b>${tier.label}</b><br>${tier.effectsSummary}</p>
+          </details>
+          <details class="mini-fold">
+            <summary>Gosip Kampung RT 04</summary>
+            <p>${escapeHtml(getDailyVillageGossip(st))}</p>
+          </details>
           ${(() => {
             const reviews = st.cariKosReviews || [];
             const revRows =
@@ -129,32 +114,29 @@ function renderRivalTabContent(ctx: RivalTabContentCtx): string {
                       (rv) => `
                     <div class="cal-detail-card" style="background:#ffffff;border-color:#e7e5e4;margin-bottom:6px;padding:9px 11px;">
                       <div class="phone-detail-row" style="font-size:11.5px;font-weight:700;color:#1c1917;">
-                        <span>${rv.author} · <span style="color:#0284c7;">${rv.tag}</span></span>
+                        <span>${escapeHtml(rv.author)} · <span style="color:#0284c7;">${escapeHtml(rv.tag)}</span></span>
                         <span style="color:#d97706;">${'★'.repeat(rv.stars)}${'☆'.repeat(5 - rv.stars)}</span>
                       </div>
-                      <div style="font-size:11.5px;color:#57534e;margin-top:3px;">"${rv.text}"</div>
+                      <div style="font-size:11.5px;color:#57534e;margin-top:3px;">"${escapeHtml(rv.text)}"</div>
                     </div>
                   `
                     )
                     .join('');
-            return `<div class="phone-sub-heading">Review CariKos (${st.rating.toFixed(2)}★)</div>${revRows}`;
+            return `<details class="mini-fold"><summary>Ulasan CariKos (${reviews.length})</summary>${revRows}</details>`;
           })()}
         `
       : view.rivalTab === 'cerita'
       ? `
           ${renderIntroJournal(st)}
-          <div class="bill-card cerita-card">
-            <div class="cerita-card-title">Statistik Cabang</div>
+          <details class="mini-fold"><summary>Statistik Cabang</summary>
             <div>Hari ${st.day} · ${st.tenantsServed} penghuni dilayani</div>
             <div>Pendapatan ${formatRp(st.totalEarned)} · Pengeluaran ${formatRp(st.totalSpent ?? 0)}</div>
             <div>Sejak hari ${st.runStats?.trackingSinceDay ?? st.day}: ${Math.floor((st.runStats?.activeSeconds ?? 0) / 60)} menit aktif · ${st.runStats?.transactions ?? 0} transaksi · Rating tertinggi ★${(st.runStats?.bestRating ?? st.rating).toFixed(2)}</div>
-          </div>
-          <div class="bill-card cerita-card">
-            <div class="cerita-card-title">📖 Cerita Pribadi Anak Kos (${sp.completedCharacterArcs?.length ?? 0}/${Object.keys(CHARACTER_ARCS).length})</div>
+          </details>
+          <details class="mini-fold"><summary>📖 Cerita Pribadi Anak Kos (${sp.completedCharacterArcs?.length ?? 0}/${Object.keys(CHARACTER_ARCS).length})</summary>
             ${arcBadges}
-          </div>
-          <div class="bill-card cerita-card">
-            <div class="cerita-card-title">🏁 Koleksi Ending (${sp.seenEndings?.length ?? 0}/${ENDING_CATALOG.length})</div>
+          </details>
+          <details class="mini-fold"><summary>🏁 Koleksi Ending (${sp.seenEndings?.length ?? 0}/${ENDING_CATALOG.length})</summary>
             ${ENDING_CATALOG.map((e) => {
               const seen = (sp.seenEndings ?? []).includes(e.id);
               return `<div class="cerita-ending-row" style="color:${seen ? '#166534' : '#78716c'};">
@@ -162,9 +144,8 @@ function renderRivalTabContent(ctx: RivalTabContentCtx): string {
                 <div><b>${seen ? e.title : 'Ending belum tercapai'}</b><div class="cerita-ending-hint">${seen ? ((sp.endingHistory ?? []).find((h) => h.id === e.id) ? escapeHtml((sp.endingHistory ?? []).filter((h) => h.id === e.id).map((h) => `Hari ${h.day} · Reputasi ${h.reputation} · ${h.arcsDone} arc tuntas`).join(' / ')) : 'Sudah tercapai') : escapeHtml(e.hint)}</div></div>
               </div>`;
             }).join('')}
-          </div>
-          <div class="bill-card cerita-card">
-            <div class="cerita-card-title">🎓 Alumni Kos (${sp.alumni?.length ?? 0})</div>
+          </details>
+          <details class="mini-fold"><summary>🎓 Alumni Kos (${sp.alumni?.length ?? 0})</summary>
             ${
               (sp.alumni?.length ?? 0) === 0
                 ? `<div class="cerita-alumni-empty">Belum ada alumni. Penghuni yang pindah baik-baik akan tercatat di sini &amp; merekomendasikan kos.</div>`
@@ -178,13 +159,13 @@ function renderRivalTabContent(ctx: RivalTabContentCtx): string {
                     )
                     .join('')
             }
-          </div>
-          ${(st.prestigeHistory ?? []).length ? `<div class="bill-card cerita-card"><div class="cerita-card-title">Riwayat Cabang Prestige</div>
+          </details>
+          ${(st.prestigeHistory ?? []).length ? `<details class="mini-fold"><summary>Riwayat Cabang Prestige</summary>
             ${(st.prestigeHistory ?? []).slice().reverse().map(h => `<div class="cerita-alumni-row"><b>Cabang #${h.branch}</b><span>Hari ${h.day} · ★${h.rating.toFixed(2)} · ${h.tenants} penghuni · ${formatRp(h.revenue)}</span></div>`).join('')}
-          </div>` : ''}
-          ${(sp.departures ?? []).length ? `<div class="bill-card cerita-card"><div class="cerita-card-title">Riwayat Perpisahan (${sp.departures?.length})</div>
+          </details>` : ''}
+          ${(sp.departures ?? []).length ? `<details class="mini-fold"><summary>Riwayat Perpisahan (${sp.departures?.length})</summary>
             ${(sp.departures ?? []).slice(-6).reverse().map(a => `<div class="cerita-alumni-row"><b>${escapeHtml(a.name)}</b><span>Hari ${a.day} · ${escapeHtml(a.reason.replaceAll('_', ' '))}</span></div>`).join('')}
-          </div>` : ''}
+          </details>` : ''}
         `
       : `
           ${(() => {
@@ -217,39 +198,35 @@ function renderRivalTabContent(ctx: RivalTabContentCtx): string {
               : '';
             return `${evHtml}${wcHtml}`;
           })()}
-          <div class="shop-tabs" style="margin:2px 0 8px;">
-            <button type="button" class="shop-tab ${view.rivalAchTab === 'active' ? 'active' : ''}" data-ach-tab="active">Aktif (${activeCount})</button>
-            <button type="button" class="shop-tab ${view.rivalAchTab === 'claimed' ? 'active' : ''}" data-ach-tab="claimed">Selesai (${claimedCount})</button>
-            <button type="button" class="shop-tab ${view.rivalAchTab === 'all' ? 'active' : ''}" data-ach-tab="all">Semua</button>
+          <div class="compact-tabs">
+            <button aria-pressed="${view.rivalAchTab === 'active'}" data-ach-tab="active">Aktif (${activeCount})</button>
+            <button aria-pressed="${view.rivalAchTab === 'claimed'}" data-ach-tab="claimed">Selesai (${claimedCount})</button>
+            <button aria-pressed="${view.rivalAchTab === 'all'}" data-ach-tab="all">Semua</button>
           </div>
           ${achRows}
-        `;;
+        `;
 }
 
 function renderAchRows(filtered: { ach: (typeof ACHIEVEMENTS)[number]; claimed: boolean; unlocked: boolean }[], st: GameState): string {
-  return     filtered.length > 0
+  return filtered.length > 0
       ? filtered
           .map(({ ach, claimed, unlocked }) => {
             const hidden = ach.secret && !claimed && !unlocked;
             const progress = !hidden ? ach.progress?.(st) : undefined;
             const reward = ach.trophy ? `🏆 ${escapeHtml(ach.trophy)}` : `+${formatRp(ach.rewardMoney)} &amp; +${ach.rewardRating.toFixed(2)}★`;
-            const actionHtml = claimed
-              ? `<span class="bill-badge ok">Diklaim</span>`
-              : unlocked
-                ? `<button type="button" class="cal-remind-btn" style="background:#f59e0b;" data-claim-ach="${ach.id}">Klaim ${ach.trophy ? '🏆' : '+' + formatRp(ach.rewardMoney)}</button>`
-                : `<span class="bill-badge" style="background:#e2e8f0;color:#475569;">Terkunci</span>`;
+            const ready = unlocked && !claimed;
+            const status = claimed ? 'Diklaim' : ready ? 'Siap diklaim' : 'Terkunci';
             return `
-        <div class="bill-card" style="${unlocked && !claimed ? 'border-color:#f59e0b;background:#fffbeb;' : ''}">
-          <div class="cal-detail-top">
-            <strong>${hidden ? 'Prestasi Rahasia' : escapeHtml(ach.title)}</strong>
-            ${actionHtml}
-          </div>
-          <div class="cal-detail-desc">${hidden ? 'Terungkap saat syarat tercapai.' : escapeHtml(ach.desc) + ' · Hadiah ' + reward}${progress ? ` · ${Math.min(progress.current, progress.target)}/${progress.target}` : ''}</div>
-        </div>
-      `;
+              <details class="mini-fold achievement"${ready ? ' open' : ''}>
+                <summary>${hidden ? 'Prestasi Rahasia' : escapeHtml(ach.title)}
+                  <small>${status}${progress ? ` · ${Math.min(progress.current, progress.target)}/${progress.target}` : ''}</small>
+                </summary>
+                <p>${hidden ? 'Terungkap saat syarat tercapai.' : escapeHtml(ach.desc) + ' · Hadiah ' + reward}</p>
+                ${ready ? `<button class="ops-action" data-claim-ach="${ach.id}">Klaim ${ach.trophy ? '🏆' : '+' + formatRp(ach.rewardMoney)}</button>` : ''}
+              </details>`;
           })
           .join('')
-      : `<div class="bill-card" style="text-align:center;color:#64748b;">Semua pencapaian di kategori ini sudah tuntas!</div>`;;
+      : `<div class="bill-card" style="text-align:center;color:#64748b;">Semua pencapaian di kategori ini sudah tuntas!</div>`;
 }
 
 function renderArcBadges(st: GameState, sp: ReturnType<typeof ensureStoryProgress>): string {

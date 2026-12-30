@@ -22,15 +22,16 @@ export function buildDistantHomes(scene: THREE.Scene, tiles: THREE.Material, sno
       const style = (side + i) % PAINT.length;
       const [wall, skirt] = PAINT[style];
       const h = [3.28, 3.6, 3.1][style];
-      parts.box(skirt, w, 0.87, d, x, 0.435, z);
-      parts.box(wall, w, h - 0.87, d, x, (h + 0.87) / 2, z);
+      const skirtHeight = [0.68, 0.87, 0.76][style];
+      parts.box(skirt, w, skirtHeight, d, x, skirtHeight / 2, z);
+      parts.box(wall, w, h - skirtHeight, d, x, (h + skirtHeight) / 2, z);
       parts.box(0x844a32, w + 0.69, 0.15, d + 0.62, x, h - 0.075, z);
       // Bingkai dan kaca datar pada sisi yang terlihat dari halaman.
       for (const dir of [-1, 1]) {
         const wx = x + dir * w * 0.24;
         parts.add(new THREE.PlaneGeometry(1.32, 1.32), 0x985d38, wx, 1.92, z + d / 2 + 0.012);
         for (const pane of [-0.29, 0.29]) {
-          parts.add(new THREE.PlaneGeometry(0.5, 1.08), 0x41484a, wx + pane, 1.92, z + d / 2 + 0.028);
+          parts.add(new THREE.PlaneGeometry(0.5, 1.08), [0x51706b, 0x667d7b, 0x58656c][style], wx + pane, 1.92, z + d / 2 + 0.028);
         }
       }
       const facing = x < 0 ? 1 : -1;

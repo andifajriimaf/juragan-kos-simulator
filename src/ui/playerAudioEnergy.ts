@@ -31,7 +31,6 @@ export interface PlayerAudioEnergyHost {
     ): void;
   };
   readonly world: {
-    isPlayerMovementLocked(): boolean;
     fillAllColliders(out: AABB[]): AABB[];
     setPlayerWalking(walking: boolean): void;
     getPassingVehicleSound(px: number, pz: number): { kind: 'motor' | 'car'; proximity: number } | null;
@@ -70,7 +69,7 @@ export function updatePlayerAudioAndEnergyState(
   prevPx: number,
   prevPz: number
 ): boolean {
-  host.controls.movementLocked = Boolean(host.forceMovementLocked) || host.world.isPlayerMovementLocked();
+  host.controls.movementLocked = host.forceMovementLocked;
   host.controls.update(
     dt,
     host.elapsed,

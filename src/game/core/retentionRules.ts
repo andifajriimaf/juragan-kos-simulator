@@ -1,6 +1,7 @@
 // Retensi D1–D7: Daily Login Streak (7 hari) & Offline Income (kap 8 jam).
 // Pure logic tanpa DOM/Three.js, 100% backward-compatible dengan save lama.
 
+import { isLaundryOpen } from './laundryShop.ts';
 import type { GameState, RetentionState, TenantData } from '../../types.ts';
 import { createDefaultRiskState } from '../save/saveState.ts';
 import { applyRatingDelta } from '../../data/economyConfig.ts';
@@ -138,7 +139,7 @@ export function isTenantInArrears(tenant: Pick<TenantData, 'rentStatus' | 'misse
  * - Warung Pecel sudah dinonaktifkan → tidak ada tarif offline warung.
  */
 export function computeOfflineHourlyBreakdown(
-  state: Pick<GameState, 'rooms' | 'sideBusiness'>
+  state: Pick<GameState, 'rooms' | 'sideBusiness' | 'laundry'>
 ): OfflineHourlyBreakdown {
   let regularRooms = 0;
   let lateRooms = 0;
@@ -152,7 +153,7 @@ export function computeOfflineHourlyBreakdown(
   const lateRoomRate = Math.round(
     lateRooms * OFFLINE_PER_OCCUPIED_ROOM_PER_HOUR * OFFLINE_LATE_TENANT_RATE_FACTOR
   );
-  const hasLaundry = state.sideBusiness === 'laundry';
+  const hasLaundry = isLaundryOpen(state);
   const laundryRate = hasLaundry ? OFFLINE_LAUNDRY_PER_HOUR : 0;
   return {
     occupiedRooms: regularRooms + lateRooms,

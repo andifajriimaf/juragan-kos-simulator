@@ -658,6 +658,20 @@ body:has(#creator-overlay:not(.hidden)) .room-door-label {
   animation: toastIn 0.2s ease;
 }
 
+/* Leave the objective and the alert column unobstructed. */
+@media (orientation: landscape) and (max-height: 600px), (orientation: landscape) and (pointer: coarse) {
+  #toast-container {
+    inset-inline: 0;
+    margin-inline: auto;
+    max-width: min(270px, 31vw);
+    align-items: center;
+    text-align: center;
+  }
+}
+body:has(#phone-overlay:not(.hidden)) #toast-container .world-toast:not(.notif-mendesak, .notif-kritis, .notif-peringatan) {
+  display: none;
+}
+
 .toast.warn {
   border-left-color: #f59e0b;
 }
@@ -3167,97 +3181,48 @@ body.auto-landscape-rotated .title-btn-reset {
 /* Visual Guidebook Modal (Buku Panduan Juragan) */
 .guide-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
-}
-
-.guide-card {
-  background: #ffffff;
-  border: 1.5px solid #e7d5b8;
-  border-radius: 14px;
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
-}
-
-.guide-ico {
-  font-size: 20px;
-  line-height: 1;
-  margin-bottom: 2px;
-}
-
-.guide-title {
-  font-size: 13.5px;
-  font-weight: 800;
-  color: #9a3412;
-}
-
-.guide-desc {
-  font-size: 12px;
-  color: #44403c;
-  line-height: 1.45;
-}
-
-.guide-steps {
-  display: flex;
-  flex-direction: column;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
-
-.guide-step {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  background: #ffffff;
-  border: 1.5px solid #e7d5b8;
-  border-radius: 13px;
+.guide-card {
   padding: 10px 12px;
+  background: #fffdf6;
+  border: 1px solid #e3ceb0;
+  border-radius: 15px;
+  color: #58412f;
+  font-size: calc(13px * var(--ui-text-scale, 1));
+  line-height: 1.42;
 }
-
-.guide-num {
-  width: 24px;
-  height: 24px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #fb923c, #ea580c);
-  color: #ffffff;
-  font-size: 12.5px;
-  font-weight: 900;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  margin-top: 1px;
-}
-
-.guide-step strong {
-  display: block;
-  font-size: 13px;
-  color: #1c1917;
-  margin-bottom: 2px;
-}
-
-.guide-step p {
-  margin: 0;
-  font-size: 12px;
-  color: #57534e;
-  line-height: 1.4;
-}
-
-.guide-footer {
-  margin-top: 12px;
+.guide-card h3 {
   display: flex;
-  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 4px;
+  color: #315e49;
+  font-size: 1.08em;
 }
-
+.guide-card h3 span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fae7bb;
+}
+.guide-card b { color: #87421c; }
+.guide-footer {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-height: 430px) {
+  .guide-card { padding: 6px 10px; line-height: 1.35; }
+  .guide-card h3 { margin-bottom: 2px; }
+  .guide-book, .guide-grid { gap: 6px; }
+}
 @media (max-width: 520px) {
-  .guide-grid {
-    grid-template-columns: 1fr;
-  }
+  .guide-grid { grid-template-columns: 1fr; }
 }
-
-
 
 /* Smooth Body/Height Range Sliders in Character Creator */
 .cc-range-head {
@@ -10758,17 +10723,27 @@ body.reduce-motion .hud-money-pulse-loss {
   text-align: right;
 }
 
-/* ── Cozy KosKita 2-Column Simulator Settings Modal ─────────────────── */
-#modal-box:has(.settings-shell) {
-  width: min(760px, 95vw);
-  max-width: min(760px, 95vw);
+/* Pengaturan dan Buku Panduan berbagi panel di layar landscape. */
+#modal-backdrop #modal-box:has(.settings-shell) {
+  width: min(760px, 100%) !important;
+  max-width: min(760px, 100%);
+}
+#modal-box:has(.settings-shell) #modal-body {
+  scroll-padding-top: 74px;
+  padding: 6px 10px 10px;
+}
+#modal-box:has(.settings-shell) .modal-header {
+  padding: 6px 10px 0;
 }
 .settings-shell {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
 }
 .settings-shell .settings-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   background: #f5ead8;
   border: 1.5px solid #e7d3b5;
   border-radius: 14px;
@@ -10776,30 +10751,31 @@ body.reduce-motion .hud-money-pulse-loss {
   margin-bottom: 0;
 }
 .settings-shell .settings-tab {
-  color: #78716c;
+  font-size: calc(13px * var(--ui-text-scale, 1));
+  color: #65482f;
   background: transparent;
   border-radius: 10px;
   font-weight: 800;
 }
 .settings-shell .settings-tab.active {
-  background: linear-gradient(135deg, #ea580c, #f97316);
+  background: linear-gradient(#438366, #326954);
   color: #ffffff;
   font-weight: 900;
-  box-shadow: 0 3px 10px rgba(234, 88, 12, 0.28);
+  box-shadow: 0 3px 10px rgba(42, 90, 65, 0.28);
 }
 .settings-cols-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 8px;
   align-items: start;
 }
 .settings-col-stack {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
 }
 .settings-shell .setting-card {
-  background: #ffffff;
+  background: #fffdf6;
   border: 1.5px solid #ead8be;
   border-radius: 14px;
   padding: 12px 14px;
@@ -10807,12 +10783,20 @@ body.reduce-motion .hud-money-pulse-loss {
   color: #292524;
   box-shadow: 0 3px 10px rgba(120, 72, 24, 0.06);
 }
+#modal-body .settings-shell :is(.setting-card-head, .setting-hint) {
+  font-size: calc(13px * var(--ui-text-scale, 1)) !important;
+}
+@media (min-width: 640px) {
+  #modal-body .settings-shell .settings-cols-2:not(.settings-save-cols) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .settings-shell .setting-card-head {
-  color: #c2410c;
-  font-size: 11.5px;
-  font-weight: 900;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  text-transform: none;
+  letter-spacing: normal;
+  color: #315e49;
+  font-size: calc(13px * var(--ui-text-scale, 1));
+  font-weight: 850;
   margin-bottom: 10px;
 }
 /* Grup setelan lipat (accordion) di tab Kos & Kamera — hemat tempat & gulir. */
@@ -10820,7 +10804,7 @@ body.reduce-motion .hud-money-pulse-loss {
   gap: 8px;
 }
 .settings-shell .setting-group {
-  background: #ffffff;
+  background: #fffdf6;
   border: 1.5px solid #ead8be;
   border-radius: 14px;
   color: #292524;
@@ -10836,11 +10820,9 @@ body.reduce-motion .hud-money-pulse-loss {
   margin: 0;
   cursor: pointer;
   list-style: none;
-  color: #c2410c;
-  font-size: 11.5px;
-  font-weight: 900;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  color: #315e49;
+  font-size: calc(13px * var(--ui-text-scale, 1));
+  font-weight: 850;
   user-select: none;
 }
 .settings-shell .setting-group-head::-webkit-details-marker {
@@ -10872,7 +10854,7 @@ body.reduce-motion .hud-money-pulse-loss {
   border: 1px solid #f0e1cb;
   border-radius: 999px;
   background: #fff7ea;
-  color: #78716c;
+  color: #65482f;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0;
@@ -10952,14 +10934,14 @@ body.reduce-motion .hud-money-pulse-loss {
   font-weight: 700;
 }
 .settings-shell input[type="range"] {
-  accent-color: #ea580c;
+  accent-color: #326954;
   height: 7px;
   cursor: pointer;
 }
 .settings-shell .setting-desc,
 .settings-shell .setting-hint {
-  color: #78716c;
-  font-size: 11.5px;
+  font-size: calc(13px * var(--ui-text-scale, 1));
+  color: #65482f;
 }
 .settings-shell .setting-inline-lbl {
   color: #292524;
@@ -10978,11 +10960,11 @@ body.reduce-motion .hud-money-pulse-loss {
   background: #ede2d2;
 }
 .settings-shell .btn-primary {
-  background: linear-gradient(135deg, #ea580c, #f97316);
+  background: linear-gradient(#438366, #326954);
   color: #ffffff;
   border: none;
   font-weight: 800;
-  box-shadow: 0 2px 8px rgba(234, 88, 12, 0.22);
+  box-shadow: 0 2px 8px rgba(42, 90, 65, 0.22);
 }
 .settings-shell .settings-save-cols {
   grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
@@ -11037,8 +11019,8 @@ body.reduce-motion .hud-money-pulse-loss {
   font-style: italic;
 }
 .settings-shell .setting-slot-time {
-  font-size: 10.5px;
-  color: #78716c;
+  font-size: calc(13px * var(--ui-text-scale, 1));
+  color: #65482f;
 }
 .settings-shell .setting-grid-2,
 .settings-shell .setting-grid-3 {
@@ -11091,13 +11073,13 @@ body.reduce-motion .hud-money-pulse-loss {
   padding: 11px 16px;
   border: none;
   border-radius: 12px;
-  background: linear-gradient(180deg, #22c55e 0%, #16a34a 100%);
+  background: linear-gradient(#438366, #326954);
   color: #ffffff;
   font-size: 14px;
   font-weight: 900;
   letter-spacing: 0.02em;
   cursor: pointer;
-  box-shadow: 0 5px 14px rgba(22, 163, 74, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow: 0 5px 14px rgba(42, 90, 65, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
   transition: transform 0.12s ease, filter 0.12s ease;
 }
 .settings-done-btn:hover {
@@ -13354,7 +13336,7 @@ body.village-cinematic-active #hud-obj-arrow { display: none !important; }
 .map-loading-screen {
   position: absolute;
   inset: 0;
-  background: #344a35 center / cover no-repeat;
+  background: #3c675b center / cover no-repeat;
   color: #fff4d2;
 }
 .map-loading-screen[hidden] { display: none; }
@@ -13362,7 +13344,7 @@ body.village-cinematic-active #hud-obj-arrow { display: none !important; }
   position: absolute;
   inset: auto 0 0;
   padding: 42px max(24px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
-  background: linear-gradient(transparent, rgba(23,45,30,.92) 40%, #203a29);
+  background: linear-gradient(transparent, rgba(29,65,59,.90) 42%, #143731);
 }
 .map-loading-panel h2 {
   font: 700 clamp(22px, 4.2vw, 42px)/1.15 Georgia, serif;
@@ -13622,4 +13604,84 @@ body.village-cinematic-active #hud-obj-arrow { display: none !important; }
   .welcome-note { padding: 8px; }
   .welcome-choices { gap: 6px; }
   .welcome-choices fieldset button { font-size: calc(11px * var(--ui-text-scale, 1)); }
+}
+
+/* Pengaturan — buku kos, hanya saat modal terbuka. */
+#modal-box:has(.settings-shell) {
+  width: min(900px, 96vw) !important;
+  max-width: 100% !important;
+  background: linear-gradient(120deg, #fff9e7, #f6e6c7);
+  border: 3px solid #fff6de;
+  border-radius: 22px;
+  box-shadow: 0 4px 0 #a27449, 0 10px 26px #422b2338;
+  padding: 10px 14px;
+}
+#modal-box:has(.settings-shell) .modal-header { margin: 0 0 6px; padding: 0; }
+#modal-box:has(.settings-shell) #modal-body { padding: 0; }
+#modal-box .settings-shell { gap: 8px; color: #503a29; }
+#modal-box .settings-shell .settings-tabs {
+  display: flex; gap: 4px; padding: 3px;
+  background: #ead9b9; border: 0; border-radius: 16px;
+}
+#modal-box .settings-shell .settings-tab {
+  flex: 1; min-width: 0; min-height: 44px; padding: 4px;
+  color: #61462e; font-size: calc(14px * var(--ui-text-scale, 1));
+}
+#modal-box .settings-shell :is(.settings-tab.active,.btn-primary,.settings-done-btn,.setting-seg button.active) {
+  background: linear-gradient(#40765a, #2a604c); color: #fffce9;
+  border-radius: 13px; box-shadow: inset 0 -3px #214d3e; border: 0;
+}
+#modal-box .settings-shell :is(.setting-card,.setting-group) {
+  background: #fffdf4; border: 1px solid #dfc69e; border-radius: 16px;
+  padding: 10px; min-width: 0;
+}
+#modal-box .settings-shell :is(.setting-card-head,.setting-group-head) {
+  text-transform: none; letter-spacing: normal; color: #315b45;
+  font-size: calc(15px * var(--ui-text-scale, 1)); margin-bottom: 6px;
+}
+.settings-shell .setting-card-head::before {
+  content: ""; display: inline-block; width: 10px; height: 14px;
+  margin-right: 7px; background: #89a765; border-radius: 90% 0; transform: rotate(12deg);
+}
+#modal-box .settings-shell .btn-secondary {
+  background: #ffedc7; color: #603e22; border: 1px solid #dfbc80; border-radius: 12px;
+}
+#modal-box .settings-shell input[type="range"] { accent-color: #397357; }
+#modal-box .settings-shell .settings-current {
+  background: #e1efd9; padding: 8px 12px; color: #29513f; border-radius: 12px;
+  display: grid; gap: 3px; font-size: calc(13px * var(--ui-text-scale, 1));
+  line-height: 1.3; margin-bottom: 7px; overflow-wrap: anywhere;
+}
+#modal-box .settings-shell .setting-slot-row {
+  padding: 7px 9px; background: #fff7e5; gap: 5px;
+}
+#modal-box .settings-shell .setting-slot-empty {
+  flex-direction: row; align-items: center; justify-content: space-between;
+  border-style: dashed; background: transparent;
+}
+#modal-box .settings-shell .setting-slot-empty .setting-slot-actions {
+  border: 0; padding: 0; flex: 0 0 auto; width: auto;
+}
+#modal-box .settings-shell .setting-slot-actions button { padding: 6px 12px; min-height: 44px; }
+#modal-box .settings-shell .setting-slot-badge { background: #efd6a2; color: #593f22; }
+#modal-box .settings-shell .setting-slot-filled .setting-slot-badge { background: #36674f; color: #fff9de; }
+#modal-box .settings-shell .setting-slot-summary-empty { color: #776449; }
+#modal-box .settings-shell .setting-slot-title { overflow-wrap: anywhere; }
+@media (min-width: 680px) and (orientation: landscape) {
+  #modal-box .settings-shell .settings-cols-2 {
+    display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px;
+  }
+  #modal-box .settings-shell .settings-save-cols { grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); }
+}
+#modal-box #modal-body .settings-shell .setting-card-head {
+  font: 800 calc(15px * var(--ui-text-scale, 1))/1.35 system-ui, sans-serif !important;
+}
+#modal-box #modal-body .settings-shell button { min-height: 44px; }
+#modal-box #modal-body .settings-shell .setting-slot-actions { justify-content: stretch; }
+#modal-box #modal-body .settings-shell .setting-slot-actions button { max-width: none; }
+#modal-box #modal-body .settings-shell .btn-danger {
+  background: #fff0e6; border: 1px solid #d79679; color: #993b27; border-radius: 12px;
+}
+#modal-box #modal-body .settings-shell .settings-tabs {
+  position: sticky; top: 0; z-index: 2;
 }

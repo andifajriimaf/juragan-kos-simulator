@@ -5,7 +5,7 @@ import { batchLaundryProps } from './cozyLaundry.ts';
 
 import * as THREE from 'three';
 import type { LaundryMachineState, LaundryState } from '../types';
-import { isLaundryOpenTime } from '../game/economy/businessHours.ts';
+import { stepLaundrySign, type LaundrySign } from './laundrySign.ts';
 import { makeCanvasTexture } from './kosUtils.ts';
 import type { SideBusinessHost } from './sideBusinessBuilder';
 
@@ -37,6 +37,7 @@ export interface LaundrySteamPuffRef {
 }
 
 export interface LaundryRealismRefs {
+  sign: LaundrySign | null;
   pickupBundles: THREE.Object3D[];
   steamPuffs: LaundrySteamPuffRef[];
   interiorLight: THREE.PointLight | null;
@@ -47,6 +48,7 @@ export interface LaundryRealismRefs {
 
 export function createEmptyLaundryRealismRefs(): LaundryRealismRefs {
   return {
+    sign: null,
     pickupBundles: [],
     steamPuffs: [],
     interiorLight: null,
@@ -145,33 +147,38 @@ export function computeVisiblePickupBundles(
 /** Hitung intensitas lampu interior, neon "BUKA", & kecepatan kipas outdoor AC sesuai jam & status buka. */
 export function computeLaundryLightingState(
   hour: number,
-  manuallyClosed = false
+  isOpen: boolean
 ): LaundryLightingAppearance {
   const h = ((hour % 24) + 24) % 24;
   const isNight = h >= 19 || h < 6;
   const isDuskOrDawn = (h >= 6 && h < 8) || (h >= 17 && h < 19);
-  const isOpen = !manuallyClosed && isLaundryOpenTime(h);
+  if (!isOpen) return {
+    interiorIntensity: isNight ? 0.26 : 0.12,
+    pendantEmissiveIntensity: 0.04,
+    openSignEmissiveIntensity: 0,
+    outdoorAcFanSpeed: 0,
+  };
   if (isNight) {
     return {
       interiorIntensity: 1.95,
       pendantEmissiveIntensity: 1.35,
-      openSignEmissiveIntensity: isOpen ? 1.45 : 0,
-      outdoorAcFanSpeed: isOpen ? 5.5 : 0,
+      openSignEmissiveIntensity: 1.45,
+      outdoorAcFanSpeed: 5.5,
     };
   }
   if (isDuskOrDawn) {
     return {
       interiorIntensity: 1.45,
       pendantEmissiveIntensity: 0.85,
-      openSignEmissiveIntensity: isOpen ? 1.35 : 0,
-      outdoorAcFanSpeed: isOpen ? 6.0 : 0,
+      openSignEmissiveIntensity: 1.35,
+      outdoorAcFanSpeed: 6.0,
     };
   }
   return {
     interiorIntensity: 0.88,
     pendantEmissiveIntensity: 0.35,
-    openSignEmissiveIntensity: isOpen ? 0.55 : 0,
-    outdoorAcFanSpeed: isOpen ? 6.5 : 0,
+    openSignEmissiveIntensity: 0.55,
+    outdoorAcFanSpeed: 6.5,
   };
 }
 
@@ -549,7 +556,9 @@ export function stepLaundryRealismEffects(
   }
 
   // 2. Pencahayaan adaptif siang vs malam + neon "BUKA" + kipas outdoor AC
-  const lighting = computeLaundryLightingState(hour, Boolean(laundry?.manuallyClosed));
+  const open = laundry?.acceptingOrders === true;
+  if (refs.sign) stepLaundrySign(refs.sign, open, dt);
+  const lighting = computeLaundryLightingState(hour, open);
   if (refs.interiorLight) {
     refs.interiorLight.intensity = lighting.interiorIntensity;
   }
@@ -557,6 +566,7 @@ export function stepLaundryRealismEffects(
     refs.pendantMats[i].emissiveIntensity = lighting.pendantEmissiveIntensity;
   }
   if (refs.openSignMat) {
+    refs.openSignMat.visible = open;
     refs.openSignMat.emissiveIntensity = lighting.openSignEmissiveIntensity;
   }
   if (refs.outdoorAcFan && lighting.outdoorAcFanSpeed > 0) {

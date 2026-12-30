@@ -268,7 +268,7 @@ export const FEATURE_GUIDES: readonly FeatureGuideDef[] = [
   {
     id: 'laundry',
     title: 'Laundry Kiloan terbuka!',
-    desc: 'Blok B & Kang Ujang sudah siap. Buka usaha Laundry Kiloan untuk pemasukan harian tambahan dari warga sekitar (08.00–18.00).',
+    desc: 'Blok B & Kang Ujang sudah siap. Buka usaha Laundry Kiloan untuk pemasukan harian tambahan dari warga sekitar. Ketuk papan di pintu untuk mulai menerima pesanan.',
     actionLabel: 'Buka Laundry',
     action: 'side_business',
   },

@@ -24,7 +24,7 @@
     /* Mengimbangi padding !important pada chassis HP sempit di style.css. */
     padding: 0 0 0 10px !important; gap: 6px; border: none; box-shadow: none;
   }
-  & .shop-header { background: #a55033; }
+  & .shop-header { background: linear-gradient(120deg, #205b53, #347563); }
   & .rooms-header { background: #446b58; }
   & .phone-header-copy { flex: 1; min-width: 0; }
   & .wa-chat-name { font-size: calc(14px * var(--ui-text-scale)); font-weight: 750; color: inherit; }
@@ -141,7 +141,7 @@
   }
   & .shop-grid-card:nth-child(3n+2) .slim-art { background-color: #e1edd9; }
   & .shop-grid-card:nth-child(3n) .slim-art { background-color: #fce0d0; }
-  & .slim-price { color: #a24528; font-weight: 700; }
+  & .slim-price { color: #24604a; font-weight: 700; }
   & .slim-product { display: grid; gap: 5px; padding: 3px 6px 7px; text-align: center; }
   & .shop-payback-note { font-size: var(--label); padding: 6px; }
   & :is(.phone-paint-grid,.phone-shop-grid) { grid-template-columns: 1fr; }

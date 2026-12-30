@@ -1,0 +1,167 @@
+import { formatRp } from '../data/data.ts';
+import {
+  OWNER_FURNITURE_CATALOG as products, OWNER_FURNITURE_LIMIT, buyOwnerFurniture,
+  resalePrice, sellOwnerFurniture, type FurnitureSku, type OwnedFurniture,
+} from '../game/core/ownerFurniture.ts';
+import type { OwnerLayout } from '../world/ownerLayout';
+import { bindDecorSwipe, decorThumbnail } from './ownerDecorCatalog';
+import './ownerDecorShop.css';
+
+export interface DecorShopHost {
+  wallet: Parameters<typeof buyOwnerFurniture>[0];
+  traded(label: string, amount: number, installing?: boolean): void;
+  startInShop: boolean;
+}
+
+const featured: FurnitureSku[] = ['nightstand', 'beanbag', 'plant', 'desk_lamp', 'bookshelf'];
+const skus = featured.concat((Object.keys(products) as FurnitureSku[]).filter(id => !featured.includes(id)));
+const mounts = { floor: 'Lantai', surface: 'Meja atau nakas belanja', window: 'Jendela', wall: 'Dinding' };
+const categories = ['Semua', 'Furnitur', 'Dekorasi', 'Elektronik', 'Dinding', 'Gudang'];
+const price = (n: number) => formatRp(n).replace('Rp ', 'Rp');
+
+function element<K extends keyof HTMLElementTagNameMap>(tag: K, style: string, text = '') {
+  const node = document.createElement(tag);
+  node.className = style;
+  node.textContent = text;
+  return node;
+}
+function button(style: string, label: string, click: () => void) {
+  const node = element('button', style, label);
+  node.type = 'button';
+  node.onclick = click;
+  return node;
+}
+
+// The tray and featured product both sample the existing offline atlas.
+export function createDecorShop(ui: HTMLElement, layout: OwnerLayout, host: DecorShopHost,
+  signal: AbortSignal, prepare: (sku: FurnitureSku, current: () => boolean) => Promise<string>,
+  install: (item: OwnedFurniture) => void, changed: () => void) {
+  const { wallet } = host;
+  const panel = element('section', 'decor-shop');
+  panel.setAttribute('aria-label', 'Toko Furnitur');
+  const balance = element('strong', 'ds-balance');
+  const detail = element('div', 'ds-detail');
+  const message = element('div', 'ds-message');
+  message.setAttribute('role', 'status');
+  const tabs = element('div', 'ds-tabs');
+  const strip = element('div', 'ds-strip');
+  const sliding = bindDecorSwipe(strip);
+  const slidingTabs = bindDecorSwipe(tabs);
+  const back = button('ds-back', '‹  Toko Furnitur', close);
+  back.setAttribute('aria-label', 'Kembali ke dekor');
+  const header = element('div', 'ds-header');
+  header.append(back, balance);
+  const tray = element('div', 'ds-tray');
+  tray.append(tabs, strip);
+  panel.append(header, detail, message, tray);
+  panel.hidden = true;
+  ui.append(panel);
+  let category = 'Semua', sku: FurnitureSku = 'beanbag';
+  let stock: OwnedFurniture | undefined;
+  let version = 0;
+  function close() {
+    version++;
+    panel.hidden = true;
+    ui.classList.remove('decor-shopping');
+  }
+  function trade(item: OwnedFurniture | undefined) {
+    const result = item ? sellOwnerFurniture(wallet, item.id) : buyOwnerFurniture(wallet, sku);
+    if (!result.ok) { message.textContent = result.reason; return; }
+    changed();
+    host.traded(result.name, item ? result.amount : -result.amount);
+    render();
+    message.textContent = (item ? 'Terjual · ' : 'Masuk gudang · ') + result.name;
+  }
+  function confirmTrade(item?: OwnedFurniture) {
+    version++;
+    message.textContent = '';
+    const p = products[sku];
+    detail.replaceChildren(decorThumbnail('sku/' + sku),
+      element('strong', '', (item ? 'Jual ' : 'Beli ') + p.name + '?'),
+      element('span', '', item ? 'Harga jual 50% · ' + price(resalePrice(sku)) : 'Masuk gudang · ' + price(p.price)),
+      button('ds-primary', item ? 'Ya, jual' : 'Ya, beli', () => trade(item)),
+      button('', 'Batal', showProduct));
+  }
+  async function tryProduct() {
+    const request = ++version;
+    message.textContent = 'Menyiapkan ' + products[sku].name + '…';
+    const error = await prepare(sku, () => request === version && !signal.aborted);
+    if (request !== version || signal.aborted) return;
+    if (error) message.textContent = error;
+    else close();
+  }
+  function showProduct() {
+    version++;
+    message.textContent = '';
+    const p = products[sku], item = stock;
+    const count = layout.inventory.items.filter(i => i.sku === sku).length;
+    const size = Math.round(p.width * 100) + ' × ' + Math.round(p.depth * 100) + ' cm';
+    const action = button('ds-primary', item ? 'Pasang' : 'Coba di kamar', () => {
+      if (item) { close(); install(item); }
+      else void tryProduct();
+    });
+    const secondary = button('', item ? 'Jual' : 'Beli ke gudang', () => confirmTrade(item));
+    const full = layout.inventory.items.length >= OWNER_FURNITURE_LIMIT;
+    secondary.disabled = item ? !!wallet.ownerDecor?.[item.id] : full || p.price > wallet.money;
+    if (item && secondary.disabled) message.textContent = 'Simpan dekor dulu sebelum menjual barang ini.';
+    else if (!item && secondary.disabled) message.textContent = full ? 'Kapasitas furnitur penuh.' : 'Saldo belum cukup.';
+    detail.replaceChildren(decorThumbnail('sku/' + sku), element('strong', '', p.name),
+      element('span', '', size + ' · ' + mounts[p.mount]),
+      element('b', '', price(p.price) + '  ·  Punya ' + count), action, secondary);
+    for (const card of strip.children) card.setAttribute('aria-pressed',
+      String(card.getAttribute('data-product') === (item?.id ?? sku)));
+  }
+  function render(reset = false) {
+    version++;
+    const offset = reset ? 0 : strip.scrollLeft;
+    const stored = category === 'Gudang';
+    const options = stored ? layout.warehouse : skus.filter(id => category === 'Semua' || products[id].category === category);
+    balance.textContent = price(wallet.money);
+    balance.title = 'Furnitur ' + layout.inventory.items.length + '/' + OWNER_FURNITURE_LIMIT;
+    message.textContent = '';
+    for (const tab of tabs.children) tab.setAttribute('aria-pressed', String(tab.textContent === category));
+    strip.replaceChildren();
+    if (!options.length) {
+      detail.replaceChildren(element('strong', '', 'Gudang masih kosong'));
+      return;
+    }
+    const first = options[0];
+    if (typeof first !== 'string') {
+      stock = layout.warehouse.find(i => i.id === stock?.id) ?? first;
+      sku = stock.sku;
+    } else {
+      stock = undefined;
+      if (category !== 'Semua' && products[sku].category !== category) sku = first;
+    }
+    for (const option of options) {
+      const item = typeof option === 'string' ? undefined : option;
+      const id = typeof option === 'string' ? option : option.sku;
+      const p = products[id];
+      const card = button('ds-card', '', () => {
+        if (sliding()) return;
+        sku = id;
+        stock = item;
+        showProduct();
+      });
+      card.dataset.product = item?.id ?? id;
+      card.append(decorThumbnail('sku/' + id), element('span', '', p.name),
+        element('b', '', item ? '#' + item.id.slice(6) : price(p.price)));
+      strip.append(card);
+    }
+    strip.scrollLeft = offset;
+    showProduct();
+  }
+  for (const label of categories) tabs.append(button('', label, () => {
+    if (slidingTabs()) return;
+    category = label;
+    render(true);
+  }));
+  return {
+    open() {
+      ui.classList.add('decor-shopping');
+      panel.hidden = false;
+      render();
+    },
+    close, panel,
+  };
+}

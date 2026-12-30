@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { addContactShadowDecal } from './buildingContactShadows';
 import { buildDedicatedLaundryBuilding } from './laundryBuildingBuilder';
 import { removeAndDispose } from './disposeObject';
+import { buildLaundrySign } from './laundrySign.ts';
 import { tagInteractable } from './kosUtils';
 import type { LaundryCustomerVisualEntry } from './laundryCustomerSync';
 import type { SideBusinessHost } from './sideBusinessBuilder';
@@ -130,6 +131,12 @@ export function rebuildSideBusinessVisualState(
     addContactShadowDecal(g, { centerX: 0, centerZ: 0, halfWidth: 1.93, halfDepth: 1.3 });
   }
   host.sideBusinessGroup.add(g);
+  if (type === 'laundry') {
+    const sign = buildLaundrySign(laundryLuxury);
+    host.laundryRealismRefs.sign = sign;
+    host.sideBusinessGroup.add(sign.root);
+    host.interactables.push(sign.root);
+  }
   if (type === 'warung') {
     host.sideBusinessGroup.add(host.warungCustomersGroup);
   }

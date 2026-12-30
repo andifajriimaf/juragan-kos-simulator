@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as THREE from 'three';
+import { MarketEntrance, NOTICE_DEPTH } from '../src/world/sideZone/marketEntrance.ts';
 import {
   getMarketGroundY, getMarketShopAssetOffsetZ, getMarketShopBoundsZ, getMarketShopCenterZ,
   getMarketShopFacing, getMarketShopPromoAnchorZ,
@@ -89,6 +90,69 @@ test('V4 shop GLB decodes in actual Three.js loader and aligns with existing map
   assert.ok(MARKET_SOUTH_SELLER_Z + 0.28 < MARKET_SOUTH_SHOP_FACADE_Z, 'south sellers in front of shops');
   assert.ok(MARKET_SOUTH_SELLER_Z - 0.28 > 15.25 + 0.28, 'south walking lane stays clear');
   assert.ok(bytes.length < 1_200_000);
+});
+
+test('papan tutup menempel pada tembok asli ketujuh ruko V4', async () => {
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const { scene } = await loader.parseAsync(Uint8Array.from(readGlb('shops').bytes).buffer, '');
+  for (const [shop, x] of shops) {
+    const wall = scene.getObjectByName(shop);
+    assert.ok(wall instanceof THREE.Mesh);
+    wall.position.z += getMarketShopAssetOffsetZ(shop);
+    wall.updateMatrixWorld();
+    const facing = getMarketShopFacing(shop);
+    const group = new THREE.Group();
+    group.position.set(x, 0, facing === 1 ? MARKET_NORTH_SHOP_CENTER_Z : MARKET_SOUTH_SHOP_CENTER_Z);
+    const board = new THREE.Mesh();
+    group.add(board);
+    const entrance = new MarketEntrance(shop, group, board);
+    entrance.sync(false, false);
+    assert.equal(board.visible, false, 'tunggu bangunan selesai dimuat');
+    entrance.mountV4();
+    assert.ok(board.visible);
+    const center = board.getWorldPosition(new THREE.Vector3());
+    const ray = new THREE.Raycaster();
+    for (const dx of [-0.57, 0, 0.57]) {
+      for (const dy of [-0.24, 0, 0.24]) {
+        ray.ray.origin.set(center.x + dx, center.y + dy, center.z + facing * 0.25);
+        ray.ray.direction.set(0, 0, -facing);
+        const hit = ray.intersectObject(wall)[0];
+        assert.ok(hit && Math.abs(hit.distance - 0.25 - NOTICE_DEPTH / 2) < 0.001, shop);
+      }
+    }
+  }
+});
+
+test('pedagang berjalan sampai di balik pintu sebelum papan tutup muncul', () => {
+  for (const [shop, x] of shops) {
+    const facing = getMarketShopFacing(shop);
+    const group = new THREE.Group();
+    group.position.x = x;
+    const board = new THREE.Mesh();
+    const entrance = new MarketEntrance(shop, group, board);
+    entrance.mountV4();
+    const actor = new THREE.Group();
+    const startZ = facing === 1 ? MARKET_NORTH_SELLER_Z : MARKET_SOUTH_SELLER_Z;
+    actor.position.set(x, MARKET_SIDEWALK_TOP_Y, startZ);
+    actor.rotation.y = facing === 1 ? 0 : Math.PI;
+    entrance.sync(false, true);
+    let entered = false;
+    let done = false;
+    for (let i = 0; i < 240 && !done; i++) {
+      assert.equal(board.visible, false);
+      const previous = actor.position.clone();
+      done = entrance.advance(actor, 1 / 30);
+      assert.ok(actor.position.distanceTo(previous) < 0.06, shop + ' tidak teleport');
+      if ((actor.position.z - entrance.doorway.position.z) * facing < 0 && !entered) {
+        assert.ok(entrance.doorway.visible);
+        assert.ok(Math.abs(actor.position.x - x + facing * 3) < 0.001, shop + ' masuk lewat pintu');
+        entered = true;
+      }
+    }
+    assert.ok(done && entered && board.visible && !entrance.doorway.visible, shop);
+    entrance.sync(true, false);
+    assert.ok(!board.visible && !entrance.closing);
+  }
 });
 
 test('11 V4 NPCs have one material each, V4 rig, Idle/Walk/Wave and compressed buffers decode', async () => {

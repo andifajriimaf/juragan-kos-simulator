@@ -144,15 +144,14 @@ test('layar Cuaca & Jam: header biru langit + tombol kembali, jam besar, cuaca, 
   assert.match(html, /lonceng angin lebih jarang/i);
 });
 
-test('aplikasi Cuaca terpasang di beranda HP, pakai tab landscape, & tombol kembali terhubung', () => {
+test('aplikasi Cuaca terpasang di beranda HP, tetap ramping, & tombol kembali terhubung', () => {
   const st = createInitialState();
   const home = renderHomeTab(st, { phoneTheme: 'daylight', showPhoneGuide: false });
   assert.match(home, /data-app="cuaca"/);
   assert.match(home, /Cuaca &amp; Jam/);
 
   const uiSrc = readFileSync(resolve('src/ui/phone/JuraganPhoneUI.ts'), 'utf8');
-  const landscapeBody = uiSrc.match(/export function isLandscapePhoneTab\([\s\S]*?\n\}/)?.[0] ?? '';
-  assert.ok(landscapeBody.includes("tab === 'cuaca'"), 'Cuaca memakai chassis landscape agar muat di HP pendek');
+  assert.doesNotMatch(uiSrc, /phone-landscape/);
   assert.ok(uiSrc.includes("this.activeTab === 'cuaca'"));
   assert.ok(uiSrc.includes('renderWeatherApp(st)'));
   assert.ok(uiSrc.includes("'cuaca'"));

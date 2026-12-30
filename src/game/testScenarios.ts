@@ -18,7 +18,7 @@ export interface TestScenarioConfig {
   furnitureComplete: boolean;
   /** Kang Ujang (penjaga kos) langsung direkrut. */
   staffHired: boolean;
-  /** Laundry Kiloan langsung dibuka (butuh Blok B + penjaga). */
+  /** Laundry Kiloan langsung dibangun (butuh Blok B + penjaga). */
   laundryOpen: boolean;
 }
 
@@ -33,6 +33,6 @@ export const TEST_SCENARIOS: ReadonlyArray<{ id: TestModeVariant; label: string;
   { id: 'money-only', label: '💰 Duit Saja', desc: 'Saldo Rp50jt, semua aset dibeli sendiri dari awal.' },
   { id: 'blok-a-full', label: '🏠 Blok A Penuh', desc: 'Kamar 101–103 terisi + furnitur lengkap. Siap uji syarat Lantai 2.' },
   { id: 'blok-a-lt2-full', label: '🏢 Blok A Lt.2 Penuh', desc: 'Lantai 2 dibangun, semua kamar Blok A terisi & furnitur lengkap. Siap uji Blok B.' },
-  { id: 'all-full', label: '🏙️ Semua Blok Penuh', desc: 'Blok A + B + Lt.2 kedua blok dibangun & penuh, penjaga direkrut, laundry buka.' },
+  { id: 'all-full', label: '🏙️ Semua Blok Penuh', desc: 'Blok A + B + Lt.2 kedua blok dibangun & penuh, penjaga direkrut, laundry siap dibuka lewat papan.' },
   { id: 'unlock-all', label: '✨ Showcase Lengkap', desc: 'Semua upgrade terbuka + demo penghuni, ojol, & laundry aktif.' },
 ];

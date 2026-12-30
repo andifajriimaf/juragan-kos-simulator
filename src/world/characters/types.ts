@@ -39,6 +39,7 @@ export interface AnimatedFbxCharacter {
   setUmbrella: (visible: boolean, canopyHex?: number) => void;
   setRaincoat?: (visible: boolean, colorHex?: number) => void;
   setBuildAndHeight: (bodyBuild: number, heightRatio: number) => void;
+  readonly activeGesture?: CharacterGesture | null;
   playGesture?: (gesture: CharacterGesture, duration?: number) => void;
   setLookTarget?: (worldPos: THREE.Vector3 | null) => void;
   /** Writes the character-local palm position of left/right hand into `out` (zero allocation). */

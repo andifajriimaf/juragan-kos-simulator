@@ -13,13 +13,17 @@ function makeState(overrides: Partial<GameState> = {}): GameState {
   return st;
 }
 
-test('Mbak Rini mengabari pulang jam 18.00 (ikut jam tutup Laundry)', () => {
+test('Mbak Rini mengabari pulang jam 18.00 (tanpa menutup toko)', () => {
   const msgs = staffGoingHomeWaMessages(makeState(), 17, 18);
   assert.equal(msgs.length, 1);
   assert.equal(msgs[0].name, 'Mbak Rini');
   assert.match(msgs[0].text, /18\.00/);
   assert.match(msgs[0].text, /pulang/);
   assert.match(msgs[0].text, /08\.00/);
+  const st = makeState();
+  st.laundry!.acceptingOrders = true;
+  assert.match(staffGoingHomeWaMessages(st, 17, 18)[0].text, /masih buka/);
+  assert.equal(st.laundry?.acceptingOrders, true);
 });
 
 test('Kang Ujang mengabari pulang jam 23.00 setelah selesai jaga gerbang', () => {

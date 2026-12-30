@@ -28,6 +28,8 @@ const vite = await createServer({
   appType: 'custom',
 });
 try {
+  const { buyPlacedFurniture, layoutError } = await vite.ssrLoadModule('/src/game/core/ownerDecorTrade.ts');
+  const { readOwnerFurniture } = await vite.ssrLoadModule('/src/game/core/ownerFurniture.ts');
   const { OwnerRoomScene } = await vite.ssrLoadModule('/src/world/ownerRoomScene.ts');
   const { syncOwnerHouseFacade, OWNER_HOME_FACADE_NAME } = await vite.ssrLoadModule('/src/world/ownerHouseFacade.ts');
   const { disposeObject3D } = await vite.ssrLoadModule('/src/world/disposeObject.ts');
@@ -78,6 +80,44 @@ try {
       }
       assert.ok(collides(bounds.maxX, z), `Lv${tier} wardrobe remains solid`);
     }
+    // Trial, rejection, cancellation and save/reload use the real room collider array.
+    const { layout } = room;
+    room.setEditing(true);
+    const before = layout.snapshot();
+    const solids = room.colliders.length;
+    const wallet = { money: 1250000 };
+    for (const sku of ['beanbag', 'curtains', 'wall_clock', 'rug']) {
+      const piece = layout.preview(sku);
+      assert.ok(piece, `Lv${tier}: preview ${sku}`);
+      assert.equal(layout.preview(sku), undefined, 'one trial at a time');
+      assert.equal(layout.inventory.items.length, 0);
+      assert.equal(room.colliders.length, solids + Number(piece.solid));
+      layout.store(piece.id);
+      assert.equal(piece.root.parent, null);
+      assert.equal(room.colliders.length, solids);
+      assert.deepEqual(layout.snapshot(), before);
+    }
+    assert.equal(layout.preview('laptop'), undefined, 'no eligible purchased table');
+    const trial = layout.preview('beanbag');
+    const pose = { x: trial.x, z: trial.z, turn: 1 };
+    const order = { id: trial.id, sku: trial.sku };
+    layout.move(trial, { x: 0, z: 1.3, turn: 0 });
+    assert.ok(collides(OWNER_ROOM_ENTRY.x, OWNER_ROOM_ENTRY.z));
+    assert.equal(buyPlacedFurniture(wallet, order, layout.snapshot(), layout.items, tier).ok, false);
+    assert.deepEqual(wallet, { money: 1250000 });
+    layout.move(trial, pose);
+    assert.equal(layoutError(layout.items, tier), '');
+    assert.ok(buyPlacedFurniture(wallet, order, layout.snapshot(), layout.items, tier).ok);
+    assert.equal(wallet.money, 1115000);
+    assert.equal(readOwnerFurniture(wallet.ownerFurniture).items.length, 1);
+    room.setEditing(false);
+    layout.load(wallet.ownerDecor, wallet.ownerFurniture);
+    assert.equal(room.colliders.length, solids + 1);
+    assert.ok(collides(OWNER_ROOM_ORIGIN_X + pose.x, OWNER_ROOM_ORIGIN_Z + pose.z));
+    assert.ok(!collides(OWNER_ROOM_ENTRY.x, OWNER_ROOM_ENTRY.z));
+    assert.deepEqual(layout.snapshot()[order.id], pose);
+    layout.load(before);
+    assert.equal(room.colliders.length, solids);
     assert.equal(room.toggleLamp(), false);
     assert.equal(room.toggleLamp(), true);
     syncOwnerHouseFacade(scene, tier);

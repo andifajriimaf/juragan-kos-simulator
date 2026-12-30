@@ -428,7 +428,8 @@ export function buildDedicatedLaundryBuilding(
     for (const side of [-1, 1]) {
       const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.18, 0.065), clothMat);
       sleeve.position.set(side * 0.165, 0.09, 0);
-      sleeve.rotation.z = side * 0.28;
+      sleeve.rotation.z = side * 0.44;
+      sleeve.rotation.y = side * 0.23;
       sg.add(sleeve);
     }
     addFixedProps(parent, sg);
@@ -739,7 +740,7 @@ export function buildDedicatedLaundryBuilding(
 
   // 9. ROOF + MODERN EXTERIOR FACADE SIGN (hides cleanly when Juragan walks inside!)
   const roofGrp = laundryRoof(true);
-  laundryDetails(frontWallGrp, true);
+  host.laundryRealismRefs.pendantMats.push(laundryDetails(frontWallGrp, true));
   // Exterior fascia signboard displaying dynamic "<KosName> Laundry"
   const extTex = makeCanvasTexture(512, 112, (ctx, w, h) => {
     ctx.fillStyle = isLuxLaundry ? '#123f38' : '#0369a1';
@@ -754,7 +755,7 @@ export function buildDedicatedLaundryBuilding(
     ctx.fillText(brandName.toUpperCase(), w / 2, h / 2 - 10, w - 36);
     ctx.fillStyle = '#fde68a';
     ctx.font = 'bold 20px sans-serif';
-    ctx.fillText('LAUNDRY KILAT · SETRIKA UAP · BUKA 08.00–18.00', w / 2, h / 2 + 28, w - 36);
+    ctx.fillText('LAUNDRY KILAT · SETRIKA UAP · CUCI LIPAT', w / 2, h / 2 + 28, w - 36);
   });
   host.addBox(6.3, 0.96, 0.14, 0, 3.92, 4.32, slateDarkMat, roofGrp, false, false);
   const extFace = new THREE.Mesh(new THREE.PlaneGeometry(6.16, 0.85), new THREE.MeshBasicMaterial({ map: extTex }));

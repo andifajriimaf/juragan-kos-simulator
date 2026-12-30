@@ -3,7 +3,6 @@ import type { GameState } from '../types';
 import { quaterniusChars, type AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
 import { pickDynamicTenantGlb } from './tenantModels';
 import { makeBadgeSprite, makeCanvasTexture, tagInteractable } from './kosUtils';
-import { isLaundryOpenTime } from '../game/economy/businessHours.ts';
 import { removeAndDispose } from './disposeObject.ts';
 
 export interface LaundryCustomerVisualEntry {
@@ -49,7 +48,9 @@ export function syncLaundryCustomersVisuals(
   for (const [cid, vis] of host.laundryCustomerVisuals.entries()) {
     if (!activeIds.has(cid)) {
       host.removeInteractable(vis.root);
-      const laundryClosed = Boolean(laundry.manuallyClosed) || !isLaundryOpenTime(state.timeOfDay);
+      vis.badge.visible = true;
+      vis.badge.position.set(0, 2.15, 0);
+      const laundryClosed = !laundry.acceptingOrders && vis.basket.visible;
       if (laundryClosed) {
         const closedTex = makeCanvasTexture(380, 74, (ctx, w, h) => {
           ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
@@ -104,6 +105,7 @@ export function syncLaundryCustomersVisuals(
   }
 
   const isLux = Boolean(state.upgrades.laundry_mewah);
+  const nextDropoff = laundry.customers.findIndex(customer => customer.status === 'waiting_dropoff');
   const queueZ = isLux ? 1.65 : 2.65;
   laundry.customers.forEach((cust, idx) => {
     const sx = isLux ? SLOT_XS[idx % SLOT_XS.length] : [-0.9, 0, 0.9][idx % 3];
@@ -122,8 +124,6 @@ export function syncLaundryCustomersVisuals(
       basket.position.set(0, 0.86, 0.34);
       root.add(basket);
       const badge = makeBadgeSprite(`${cust.clothesCount}PCS`, '#f97316');
-      badge.scale.set(0.62, 0.62, 1);
-      badge.position.set(0, 2.15, 0);
       root.add(badge);
       const hit = new THREE.Mesh(
         new THREE.BoxGeometry(0.75, 1.75, 0.75),
@@ -211,6 +211,10 @@ export function syncLaundryCustomersVisuals(
       vis.lastBadgeKey = bKey;
       host.setSpriteBadge(vis.badge, bText, bColor);
     }
+    // Give priority to the payment target, otherwise show the first waiting customer.
+    vis.badge.visible = held?.clean ? readyToHandBack : idx === Math.max(0, nextDropoff);
+    vis.badge.position.set(0, isLux ? 1.9 : 1.76, -0.26);
+    vis.badge.scale.set(0.68, 0.34, 1);
     tagInteractable(vis.root, {
       id: `laundry_customer_${cust.id}`,
       kind: 'laundry_customer',

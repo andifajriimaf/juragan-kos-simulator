@@ -124,8 +124,8 @@ export function buildRoomVipExtrasGroup(
   const tubWater = new THREE.Mesh(
     new THREE.CylinderGeometry(0.39, 0.39, 0.04, 20),
     new THREE.MeshPhysicalMaterial({
-      color: 0x38bdf8,
-      emissive: 0x0ea5e9,
+      color: 0x9edbd2,
+      emissive: 0x458e8c,
       emissiveIntensity: 0.16,
       transparent: true,
       opacity: 0.78,
@@ -133,8 +133,8 @@ export function buildRoomVipExtrasGroup(
       metalness: 0.1,
     })
   );
-  tubWater.scale.set(1.94, 1, 0.9);
-  tubWater.position.set(0, 0.44, 0);
+  tubWater.scale.set(2, 1, 0.97);
+  tubWater.position.set(0, 0.553, 0);
   tubGroup.add(tubWater);
   const faucetBase = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.04, 12), vipGold);
   faucetBase.position.set(0.94, 0.02, -0.26);

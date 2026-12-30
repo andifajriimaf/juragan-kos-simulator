@@ -88,6 +88,7 @@ export function laundryDetails(g: THREE.Group, premium: boolean) {
     p.box(timber, 4.86, 0.1, 0.07, 0, 0.15, 2.14);
   }
   g.add(paint(p));
+  return lamp;
 }
 
 export function laundryPlants(g: THREE.Group, premium: boolean) {

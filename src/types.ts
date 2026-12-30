@@ -408,7 +408,8 @@ export interface LaundryState {
   machines: LaundryMachineState[];
   held: LaundryHeldBundle | null;
   doorOpen?: boolean;
-  manuallyClosed?: boolean;
+  acceptingOrders?: boolean;
+  nextArrivalSeconds?: number;
   todayCustomersServed: number;
   todayClothesWashed: number;
   todayRevenue: number;
@@ -1025,6 +1026,7 @@ export interface InteractableInfo {
     | 'laundry_machine'
     | 'laundry_stain_board'
     | 'laundry_ironing'
+    | 'laundry_sign'
     | 'laundry_door'
     | 'warung_tenda'
     | 'ac'

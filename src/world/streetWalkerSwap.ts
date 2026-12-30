@@ -91,7 +91,7 @@ export function rotateStreetWalkerFor(host: StreetWalkerSwapHost, w: StreetWalke
     })
     .then((newRig) => {
       w.swapping = false;
-      if (host.talkingStreetNpcId === w.id || !host.streetWalkers.includes(w)) {
+      if (!w.rig.group.visible || host.talkingStreetNpcId === w.id || !host.streetWalkers.includes(w)) {
         newRig.dispose?.();
         return;
       }

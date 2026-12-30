@@ -142,7 +142,7 @@ function drawWeatheredGateSign(
   ctx.fillText(text.title, w / 2, y, w - 96);
   if (text.subtitle) {
     ctx.font = 'bold 22px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText(text.subtitle, w / 2, h * 0.76, w - 48);
+    ctx.fillText(text.subtitle, w / 2, h * 0.74, w * 0.74);
   }
   ctx.restore();
 
@@ -221,7 +221,7 @@ function drawPaintedGateSign(
   ctx.font = 'bold 20px "Plus Jakarta Sans", system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText(text.subtitle, w / 2, 127, w - 46);
+  ctx.fillText(text.subtitle, w / 2, 119, w * 0.74);
 
   // Keling logam di tiap sudut.
   for (const [nx, ny] of [

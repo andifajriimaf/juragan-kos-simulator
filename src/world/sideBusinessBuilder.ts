@@ -60,7 +60,7 @@ export function buildSideBusinessShell(host: SideBusinessHost, type: string, g: 
     buildSideBusinessRoof(host, g, isLaundry, isLuxLaundry, accent);
     buildSideBusinessCounter(host, g, isLaundry, isLuxLaundry);
     if (isLaundry) {
-      laundryDetails(g, false);
+      host.laundryRealismRefs.pendantMats.push(laundryDetails(g, false));
       laundryPlants(g, false);
       batchLaundryProps(g);
     }

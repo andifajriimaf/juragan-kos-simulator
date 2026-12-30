@@ -84,6 +84,8 @@ test('late arrivals, shop hours and umbrella changes invalidate visible shadows 
     assert.equal(shadows.prepare(seller, false), false);
   }
   checkRefresh();
+  seller.position.z -= 0.5; // Turn from the sidewalk toward the door.
+  checkRefresh();
   shadows.invalidateRain();
   checkRefresh();
   seller.visible = false;

@@ -104,19 +104,19 @@ test('computeVisiblePickupBundles sinkron dengan order aktif & selesai dan di-cl
 });
 
 test('computeLaundryLightingState menyesuaikan intensitas lampu interior, neon BUKA, & kipas AC sesuai jam buka & tutup manual', () => {
-  const noon = computeLaundryLightingState(12);
-  const duskOpen = computeLaundryLightingState(17.5);
-  const closedAfterHours = computeLaundryLightingState(18.5);
-  const lateNight = computeLaundryLightingState(23);
-  const manuallyClosedNoon = computeLaundryLightingState(12, true);
+  const noon = computeLaundryLightingState(12, true);
+  const duskOpen = computeLaundryLightingState(17.5, true);
+  const closedAfterHours = computeLaundryLightingState(18.5, false);
+  const lateNight = computeLaundryLightingState(23, true);
+  const manuallyClosedNoon = computeLaundryLightingState(12, false);
 
   assert.ok(lateNight.interiorIntensity > noon.interiorIntensity);
   assert.ok(lateNight.pendantEmissiveIntensity > noon.pendantEmissiveIntensity);
   assert.ok(duskOpen.openSignEmissiveIntensity > noon.openSignEmissiveIntensity);
   assert.equal(closedAfterHours.openSignEmissiveIntensity, 0);
   assert.equal(closedAfterHours.outdoorAcFanSpeed, 0);
-  assert.equal(lateNight.openSignEmissiveIntensity, 0);
-  assert.equal(lateNight.outdoorAcFanSpeed, 0);
+  assert.ok(lateNight.openSignEmissiveIntensity > 0);
+  assert.ok(lateNight.outdoorAcFanSpeed > 0);
   assert.equal(manuallyClosedNoon.openSignEmissiveIntensity, 0);
   assert.equal(manuallyClosedNoon.outdoorAcFanSpeed, 0);
   assert.ok(noon.outdoorAcFanSpeed > 0);
@@ -150,6 +150,7 @@ test('stepLaundryRealismEffects menyalakan bungkusan rak pickup, uap pooled, & k
   );
 
   const laundry = makeSampleLaundry(['drying', 'done', 'idle'], ['waiting_pickup']);
+  laundry.acceptingOrders = true;
   stepLaundryRealismEffects(refs, 0.1, 1.5, 17.5, laundry);
 
   const visibleCount = refs.pickupBundles.filter((b) => b.visible).length;

@@ -19,7 +19,6 @@ export interface TestModeUnlockHost {
   getAvailableRoomRents(): number[];
   getExistingTenantNames(): string[];
   pushWaComplaint(roomIndex: number, complaint: TenantComplaint): void;
-  spawnLaundryCustomer(silent?: boolean): void;
   syncAndSave(): void;
   toast(msg: string, tone?: 'ok' | 'warn' | 'danger'): void;
 }
@@ -119,7 +118,7 @@ export function runUnlockAllForTesting(host: TestModeUnlockHost, variant: TestMo
         ? 'Mode Tes: Blok A penuh — kamar dasar terisi & furnitur lengkap. Syarat Lantai 2 terpenuhi!'
         : variant === 'blok-a-lt2-full'
           ? 'Mode Tes: Blok A Lt.2 penuh — syarat buka Lahan Blok B terpenuhi!'
-          : 'Mode Tes: Semua blok dibangun & penuh, Kang Ujang direkrut, laundry buka. Tinggal uji endgame!'
+          : 'Mode Tes: Semua blok dibangun & penuh, Kang Ujang direkrut, laundry siap dibuka lewat papan. Tinggal uji endgame!'
     );
     return;
   }
@@ -213,7 +212,7 @@ export function runCustomTestScenario(host: TestModeUnlockHost, cfg: TestScenari
   host.toast(
     `Mode Tes custom aktif: ${filled.length} kamar terisi${cfg.furnitureComplete ? ' + furnitur lengkap' : ''}` +
       `${cfg.moneyUnlimited ? ', uang unlimited' : ''}${cfg.staffHired ? ', Kang Ujang direkrut' : ''}` +
-      `${cfg.laundryOpen ? ', laundry buka' : ''}. Selamat menguji!`
+      `${cfg.laundryOpen ? ', laundry siap dibuka lewat papan' : ''}. Selamat menguji!`
   );
 }
 
@@ -377,11 +376,9 @@ function spawnTestProspectiveTenant(host: TestModeUnlockHost): void {
 }
 
 function activateTestLaundry(host: TestModeUnlockHost): void {
-  // Activate Laundry Simulator at 10:30 pagi with 2 customers ready at Blok B; Warung Bu Dewi is always open across the street!
+  // Mode tes juga dimulai dengan papan TUTUP.
   host.state.sideBusiness = 'laundry';
   host.state.timeOfDay = 10.5;
   host.state.laundry = createDefaultLaundryState();
-  host.spawnLaundryCustomer(true);
-  host.spawnLaundryCustomer(true);
 }
 

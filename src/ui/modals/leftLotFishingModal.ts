@@ -200,10 +200,6 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
   activeCleanup = cleanup;
 
   const onKeyDown = (ev: KeyboardEvent) => {
-    if (ev.key === 'Escape') {
-      closeLeftLotFishingOverlay();
-      return;
-    }
     if (ev.code === 'Space' && phase === 'reel' && !ev.repeat) {
       ev.preventDefault();
       handleTapReel?.();
@@ -248,8 +244,8 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
-          <button id="fi-open-bag" style="${SECONDARY_BTN_STYLE}color:${bagColor};">🎒 ${bag.used}/${bag.capacity}</button>
-          <button id="fi-close" aria-label="Tutup" style="${SECONDARY_BTN_STYLE}color:#e2e8f0;font-size:11px;">✕</button>
+          <button id="fi-open-bag" ${isLeftLotFishingCastInProgress() ? 'disabled' : ''} style="${SECONDARY_BTN_STYLE}color:${bagColor};">🎒 ${bag.used}/${bag.capacity}</button>
+          <button id="fi-close" aria-label="Tutup mancing" style="${SECONDARY_BTN_STYLE}color:#e2e8f0;font-size:16px;min-width:44px;min-height:44px;">✕</button>
         </div>
       </div>
     `;
