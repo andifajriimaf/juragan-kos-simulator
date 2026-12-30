@@ -11,6 +11,8 @@ export class KosActorVisibility {
   private readonly active: KosPanel[] = [];
   private readonly hidden: THREE.SkinnedMesh[] = [];
   private readonly suppressed: THREE.SkinnedMesh[] = [];
+  private readonly casters: ActorPart[] = [];
+  private lightView?: THREE.Frustum;
   private readonly eye = new THREE.Vector3();
   private readonly ray = new THREE.Vector3();
   private readonly center = new THREE.Vector3();
@@ -32,6 +34,7 @@ export class KosActorVisibility {
     this.eye.setFromMatrixPosition(camera.matrixWorld);
     this.ray.subVectors(sun.position, sun.target.position).normalize();
     const cast = refresh && sun.castShadow && sun.parent === scene && sun.shadow.camera.layers.mask === 1;
+    this.lightView = cast ? sun.shadow.getFrustum() : undefined;
     for (let k = 0; k < 2; k++) {
       const panels = k ? this.shop : this.building;
       for (let i = 0; i < panels.length; i++) {
@@ -59,10 +62,12 @@ export class KosActorVisibility {
         if (color && panel.color && panel.covers(this.center, this.half, false)) color = false;
         if (shadow && panel.shadow && panel.covers(this.center, this.half, true)) shadow = false;
       }
-      // If the sun sees the actor, leave it available to Three's shadow pass.
       if (!color && !shadow) {
         mesh.visible = false;
         this.hidden.push(mesh);
+      } else if (!color && this.lightView) {
+        parts[i].shadowOnly(this.lightView);
+        this.casters.push(parts[i]);
       } else if (!shadow && this.refresh && mesh.castShadow) {
         mesh.castShadow = false;
         this.suppressed.push(mesh);
@@ -72,9 +77,10 @@ export class KosActorVisibility {
 
   restore() {
     if (this.camera) actorViews.delete(this.camera);
-    this.camera = this.view = this.volume = undefined;
+    this.camera = this.view = this.volume = this.lightView = undefined;
+    for (let i = 0; i < this.casters.length; i++) this.casters[i].restore();
     for (let i = 0; i < this.hidden.length; i++) this.hidden[i].visible = true;
     for (let i = 0; i < this.suppressed.length; i++) this.suppressed[i].castShadow = true;
-    this.active.length = this.hidden.length = this.suppressed.length = 0;
+    this.active.length = this.hidden.length = this.suppressed.length = this.casters.length = 0;
   }
 }

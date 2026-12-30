@@ -1,4 +1,5 @@
 import { KosInstancePass } from './kosInstancePass.ts';
+import { KosScene } from './kosScene.ts';
 import { KosShadowVolume } from './kosShadowVolume.ts';
 import { installSunShadowTarget } from './sunShadowTarget.ts';
 import { getSeasonGrassTint } from '../game/core/seasons.ts';
@@ -364,7 +365,7 @@ export interface RoomVisuals {
 }
 
 export class KosWorld {
-  public scene: THREE.Scene;
+  public scene: KosScene;
   public colliders: AABB[] = [];
   public interactables: THREE.Object3D[] = [];
   public playerRoot = new THREE.Group();
@@ -728,8 +729,7 @@ export class KosWorld {
   private readonly ownerRoomAssets = new OwnerRoomAssets(undefined, () => { this.shadowDirty = true; });
   private ownerRoomScene = new OwnerRoomScene();
   private readonly ownerRoomEffects = new THREE.Group();
-  private ownerRoomActive = false;
-  private readonly ownerRoomHiddenVisible = new Map<THREE.Object3D, boolean>();
+  private get ownerRoomActive() { return this.scene.inOwnerRoom; }
   private readonly ownerRoomBackdrop = new THREE.Color(0xe5ddcf);
   private readonly outdoorFog = new THREE.Fog(0x9bd6f2, 28, 78);
 
@@ -855,7 +855,7 @@ export class KosWorld {
   }
 
   private constructor() {
-    this.scene = new THREE.Scene();
+    this.scene = new KosScene();
     this.treeBatches = new KosTreeBatches(this.scene);
     this.kosanPlantScatter = new SeasonalPlantScatter(this.scene, 'kosan', this.treeBatches);
     this.sultanFx = new SultanThemeFx(this.scene);
@@ -3802,6 +3802,7 @@ export class KosWorld {
     removeAndDispose(this.scene, previous.group);
     this.ownerRoomScene = next;
     this.scene.add(next.group);
+    if (this.ownerRoomActive) this.scene.showOwnerRoom(next.group, this.playerRoot);
     for (const obj of next.getInteractables()) this.interactables.push(obj);
     this.shadowDirty = true;
     return true;
@@ -3829,41 +3830,21 @@ export class KosWorld {
       if (this.ownerRoomAssets.ready && !this.ownerRoomScene.assets) {
         this.syncOwnerRoomProgress(this.ownerRoomScene.progress, this.ownerRoomScene.layout.saved, this.ownerRoomScene.layout.savedInventory);
       }
-      this.ownerRoomActive = true;
-      this.ownerRoomHiddenVisible.clear();
       this.treeBatches.setSuspended(true);
       this.scene.background = this.ownerRoomBackdrop;
       this.scene.fog = null;
     }
-    this.ownerRoomScene.group.visible = true;
-    this.hideExteriorForOwnerRoom();
+    this.scene.showOwnerRoom(this.ownerRoomScene.group, this.playerRoot);
     this.shadowDirty = true;
   }
 
   public exitOwnerRoom(): void {
     if (!this.ownerRoomActive) return;
-    this.ownerRoomActive = false;
-    this.ownerRoomScene.group.visible = false;
-    this.ownerRoomHiddenVisible.forEach((visible, obj) => {
-      obj.visible = visible;
-    });
-    this.ownerRoomHiddenVisible.clear();
+    this.scene.showExterior();
     this.treeBatches.setSuspended(false);
     this.scene.background = this.weatherSky.currentSky;
     this.scene.fog = this.outdoorFog;
     this.shadowDirty = true;
-  }
-
-  /** Sembunyikan dunia luar, termasuk sky dome, selama di dalam rumah. */
-  private hideExteriorForOwnerRoom(): void {
-    const children = this.scene.children;
-    for (let i = 0; i < children.length; i++) {
-      const c = children[i];
-      if (c === this.ownerRoomScene.group || c === this.playerRoot) continue;
-      if (c instanceof THREE.Light) continue;
-      if (!this.ownerRoomHiddenVisible.has(c)) this.ownerRoomHiddenVisible.set(c, c.visible);
-      c.visible = false;
-    }
   }
 
   public update(
@@ -3954,7 +3935,7 @@ export class KosWorld {
     if (this.ownerRoomActive) {
       this.ownerRoomScene.setLampForHour(state.timeOfDay);
       this.ownerRoomScene.updateWallCutaway(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z);
-      this.hideExteriorForOwnerRoom();
+      this.scene.showOwnerRoom(this.ownerRoomScene.group, this.playerRoot);
     }
   }
 

@@ -62,6 +62,43 @@ function setup() {
   return { scene, camera, sun, cache, material, shadowMap, mount, ...actor };
 }
 
+test('a wall can block the camera without removing the animated shadow or changing the rig test', () => {
+  const { scene, cache, material, sun, skin, mount } = setup();
+  const wall = new THREE.Mesh(cache.get(5, 4, 0.2), material);
+  wall.position.z = -3;
+  scene.add(wall);
+  const { project, after, dispose } = mount();
+  const main = new THREE.Frustum();
+  const light = sun.shadow.getFrustum();
+  let allow = true;
+  const original = () => allow;
+  skin.intersectsFrustum = original;
+  for (const culled of [false, true]) {
+    skin.frustumCulled = culled;
+    allow = true;
+    project();
+    assert.ok(skin.visible && skin.castShadow && skin.frustumCulled);
+    assert.equal(skin.intersectsFrustum(main), false);
+    assert.equal(skin.intersectsFrustum(light), true);
+    allow = false;
+    assert.equal(skin.intersectsFrustum(light), !culled);
+    after();
+    assert.equal(skin.frustumCulled, culled);
+    assert.equal(skin.intersectsFrustum, original);
+  }
+  project(false);
+  assert.equal(skin.visible, false);
+  after();
+  material.transparent = true;
+  project();
+  assert.equal(skin.intersectsFrustum, original, 'see through the faded wall');
+  after();
+  material.transparent = false;
+  project();
+  dispose();
+  assert.equal(skin.intersectsFrustum, original, 'dispose during a render');
+});
+
 test('sun must be blocked across the entire animated pose, even on a sloped roof', () => {
   const { scene, cache, material, sun, skin, bone, mount } = setup();
   const roof = new THREE.Mesh(cache.get(6, 0.2, 6), material);
