@@ -729,7 +729,7 @@ export class KosWorld {
   }>();
   /** Interior Rumah Juragan (kamar pribadi pemilik kos) — tersembunyi sampai pemain masuk. */
   private readonly ownerRoomAssets = new OwnerRoomAssets(undefined, () => { this.shadowDirty = true; });
-  private ownerRoomScene = new OwnerRoomScene();
+  private ownerRoomScene = new OwnerRoomScene(undefined, undefined, this.ownerRoomAssets);
   private readonly ownerRoomEffects = new THREE.Group();
   private get ownerRoomActive() { return this.scene.inOwnerRoom; }
   private readonly ownerRoomBackdrop = new THREE.Color(0xe5ddcf);
@@ -3802,7 +3802,7 @@ export class KosWorld {
     const previous = this.ownerRoomScene;
     if (progress.house !== previous.progress.house) syncOwnerHouseFacade(this.scene, progress.house);
     const assets = previous.assets ?? (this.ownerRoomAssets.ready && !this.ownerRoomActive ? this.ownerRoomAssets : undefined);
-    const next = new OwnerRoomScene(progress, assets);
+    const next = new OwnerRoomScene(progress, assets, this.ownerRoomAssets);
     next.layout.load(decor, inventory);
     next.group.visible = this.ownerRoomActive;
     if (!previous.lampEnabled) next.toggleLamp();

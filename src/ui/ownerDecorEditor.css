@@ -1,8 +1,8 @@
 body.decor-open > :not(#game-container):not(.decor-ui) { visibility: hidden !important; }
 .decor-ui {
   --decor-cream: #fff8e8;
-  --decor-ink: #34462b;
-  --decor-line: #dfcaa9;
+  --decor-ink: #294824;
+  --decor-line: #dfb774;
   --decor-top-inset: max(8px, env(safe-area-inset-top));
   --decor-bottom-inset: max(8px, env(safe-area-inset-bottom));
   position: fixed; inset: 0; z-index: 2147483646; touch-action: none;
@@ -37,13 +37,12 @@ body.auto-landscape-rotated > .decor-ui { position: absolute; }
 }
 .decor-ui .decor-save { background: #426739; color: #fff; border-color: #426739; padding-inline: 16px; }
 .decor-dock {
-  position: absolute; bottom: var(--decor-bottom-inset); left: 50%; transform: translateX(-50%);
+  position: absolute; bottom: var(--decor-bottom-inset); left: var(--decor-left);
 }
 .decor-camera {
   position: absolute; bottom: var(--decor-bottom-inset); right: max(8px, env(safe-area-inset-right));
 }
-.decor-camera span { font-size: 11px; }
-.decor-ui .decor-catalog-toggle { background: #e2edcf; border-color: #c0d4ad; min-width: 120px; }
+.decor-ui .decor-catalog-toggle { background: #e2edcf; border-color: #c0d4ad; min-width: 0; }
 .decor-panel { position: absolute; z-index: 3; padding: 8px; }
 .decor-options {
   top: calc(var(--decor-top-inset) + 58px); right: max(8px, env(safe-area-inset-right));
@@ -84,12 +83,11 @@ body.auto-landscape-rotated > .decor-ui { position: absolute; }
 .decor-card-install { color: #426739; font-size: 10px; font-weight: 750; pointer-events: none; }
 .decor-catalog-empty { margin: 0; width: 100%; min-height: 94px; display: grid; place-items: center; font-size: 12px; }
 .decor-selection {
-  position: absolute; transform: translate(-50%, -100%); gap: 3px;
-  max-width: min(280px, 70%); flex-wrap: wrap; justify-content: center;
+  position: absolute; gap: 3px; width: max-content; justify-content: center;
 }
 .decor-selection .decor-item-name { padding-inline: 6px; font-size: 12px; }
-.decor-selection button { padding-inline: 8px; }
-.decor-selection button[aria-label="Putar 90°"] { font-size: 21px; }
+.decor-selection button { padding-inline: 8px; flex-shrink: 0; }
+
 .decor-panel-open .decor-selection { visibility: hidden; pointer-events: none; }
 .decor-status {
   position: absolute; bottom: calc(var(--decor-bottom-inset) + 63px);
@@ -104,11 +102,67 @@ body.auto-landscape-rotated > .decor-ui { position: absolute; }
   .decor-ui .decor-save { padding-inline: 8px; }
   .decor-top { gap: 3px; }
   .decor-top-actions { gap: 0; }
-  .decor-camera span { display: none; }
-  .decor-dock { left: max(8px, env(safe-area-inset-left)); transform: none; }
 }
 
 @media (max-height: 360px) {
   .decor-ui .decor-furniture-card { flex-basis: 88px; width: 88px; min-height: 80px; }
   .decor-card-thumbnail { width: 48px; height: 48px; flex-basis: 48px; }
+}
+
+/* Keep thumb controls independent of the size and projection of the selection. */
+.decor-ui {
+  --decor-left: max(8px, env(safe-area-inset-left));
+  --decor-right: max(8px, env(safe-area-inset-right));
+  container-type: size;
+}
+.decor-ui button { border-radius: 14px; font-weight: 750; }
+.decor-ui button:active:not(:disabled) { transform: translateY(1px); }
+.decor-heading, .decor-top-actions, .decor-dock, .decor-camera, .decor-views, .decor-wallet, .decor-selection {
+  background: linear-gradient(#fffdf1,#ffedcc); border: 1px solid var(--decor-line);
+  border-radius: 19px; box-shadow: 0 2px 0 #ac753e, 0 4px 10px #341f0f26;
+}
+.decor-views, .decor-wallet { display: flex; gap: 2px; align-items: center; padding: 4px; pointer-events: auto; }
+.decor-wallet { padding-inline: 14px; }
+.decor-views button[aria-pressed=true], .decor-ui .decor-save, .decor-ui .decor-shop-toggle {
+  background: linear-gradient(#668f39,#386327); border-color: #406420; color: #fff;
+}
+.decor-views button { background: transparent; border-color: transparent; }
+.decor-selection {
+  bottom: var(--decor-bottom-inset); left: 50%; transform: translateX(-50%);
+  max-width: calc(100% - var(--decor-left) - var(--decor-right)); flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.decor-selection button[aria-label="Putar 90°"] { font-size: 13px; }
+.decor-selection .decor-item-name { max-width: 125px; white-space: pre-line; text-align: center; }
+.decor-ui:not(.decor-trying) .decor-wallet, .decor-trying .decor-top-actions,
+.decor-trying .decor-dock, .decor-trying .decor-camera { display: none; }
+.decor-trying .decor-status:not(.decor-error) { background: #3f702d; color: white; }
+.decor-confirm {
+  position: absolute; inset: 0; margin: auto; width: min(340px,85%); height: max-content;
+  padding: 16px; border-radius: 18px; background: var(--decor-cream); text-align: center;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 12px; box-shadow: 0 0 0 200vmax #28341e88;
+  z-index: 8;
+}
+.decor-confirm strong, .decor-confirm span { grid-column: 1/-1; }
+.decor-ui:has(.decor-confirm:not([hidden])) > :not(.decor-confirm) { pointer-events: none; }
+@container (max-width: 790px) {
+  .decor-selection:not([hidden]) ~ .decor-camera { display: none; }
+  .decor-ui:not(.decor-trying) .decor-selection { left: auto; transform: none; right: var(--decor-right); }
+  .decor-ui button { padding-inline: 7px; }
+  .decor-top-actions, .decor-heading { gap: 1px; }
+}
+@container (max-width: 620px) {
+  .decor-ui:not(.decor-trying) .decor-heading strong { display: none; }
+  .decor-selection .decor-item-name { max-width: 85px; font-size: 11px; }
+  .decor-ui .decor-selection button, .decor-dock button { font-size: 11px; padding-inline: 5px; }
+}
+
+@container (max-width: 540px) {
+  .decor-selection:not([hidden]) ~ .decor-dock { display: none; }
+  .decor-selection .decor-item-name { max-width: 74px; }
+}
+/* The doorway and the trial spot are both near the lower centre. */
+.decor-trying .decor-status {
+  bottom: auto; top: calc(var(--decor-top-inset) + 60px);
+  left: var(--decor-left); transform: none; max-width: 28%;
 }

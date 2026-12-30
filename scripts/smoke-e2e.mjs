@@ -1207,9 +1207,22 @@ async function runStage(chromeBin, stage) {
       const ui = document.querySelector('.decor-ui');
       return ui.querySelector('.decor-inventory').hidden &&
         ui.querySelector('.decor-options').hidden && ui.querySelector('.decor-selection').hidden &&
-        [...ui.querySelectorAll('button')].filter(b => b.getClientRects().length).length === 8;
+        ui.querySelector('.decor-shop').hidden && ui.querySelector('.decor-confirm').hidden &&
+        [...ui.querySelectorAll('button')].filter(b => b.getClientRects().length).length === 11;
     })()`);
     if (!decorDefault) throw new Error('Dekor: kontrol lanjutan harus disembunyikan saat masuk.');
+    await cdp.click('.decor-views button:nth-child(2)', 'Denah dari atas');
+    await cdp.waitFor("document.querySelector('.decor-views button:nth-child(2)').getAttribute('aria-pressed') === 'true'", 'Denah aktif');
+    await cdp.click('.decor-views button:first-child', 'Kembali ke 3D');
+    await cdp.click('.decor-shop-toggle', 'Toko dari dekor');
+    await cdp.waitFor("document.querySelectorAll('.ds-card').length === 24", 'Katalog lengkap');
+    const balanceBefore = await cdp.eval("document.querySelector('.ds-balance').textContent");
+    await cdp.click('.ds-detail .ds-primary', 'Coba bean bag');
+    await cdp.waitFor("document.querySelector('.decor-trying .decor-item-name')?.textContent.includes('Bean bag')", 'Pratinjau aktif', 15000);
+    await cdp.click('[aria-label="Batal mencoba"]', 'Batal mencoba');
+    await cdp.waitFor("!document.querySelector('.decor-shop').hidden", 'Kembali ke toko');
+    if (balanceBefore !== await cdp.eval("document.querySelector('.ds-balance').textContent")) throw new Error('Uji coba mengubah saldo');
+    await cdp.click('.ds-back', 'Kembali ke dekor');
     await cdp.click('.decor-catalog-toggle', 'Buka katalog');
     await cdp.waitFor("!document.querySelector('.decor-inventory').hidden", 'Katalog terbuka');
     const cardsReady = await cdp.eval(`(() => {
