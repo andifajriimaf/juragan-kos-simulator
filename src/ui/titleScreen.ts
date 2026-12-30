@@ -10,6 +10,7 @@ import {
 import { isValidSaveState } from '../game/save/saveCode';
 import { deleteSlot, listSaveSlots, readSlot } from '../game/save/saveSlots';
 import { getDefaultSaveStorage } from '../game/save/saveStorage';
+import { archiveBeforeNewGame, firstFreeSlot } from '../game/save/newGameArchive.ts';
 import { rotateBackup } from '../game/save/saveBackup';
 import {
   DIFFICULTY_ORDER,
@@ -174,6 +175,14 @@ export function openTitleSlotPickerModal(host: TitleScreenHost): void {
 
 /** Menampilkan modal pilihan kesulitan & memulai run baru (dengan creator karakter). */
 export function openNewGameDifficultyModal(host: TitleScreenHost): void {
+  const storage = getDefaultSaveStorage();
+  const hasSave = host.hasExistingSave();
+  const slot = firstFreeSlot(storage);
+  if (hasSave && slot <= 0) {
+    host.toast(slot === 0 ? 'Semua slot penuh. Kosongkan satu slot dulu untuk menyimpan progres lama.' : 'Slot belum bisa dibaca. Coba lagi.', 'warn');
+    if (slot === 0) openTitleSlotPickerModal(host);
+    return;
+  }
   let chosenDiff: DifficultyId = loadDifficultyPreference(localStorage);
   const cardsHtml = DIFFICULTY_ORDER.map((id) => {
     const p = DIFFICULTY_PRESETS[id];
@@ -188,7 +197,7 @@ export function openNewGameDifficultyModal(host: TitleScreenHost): void {
     'Pilih Tingkat Kesulitan',
     `<div class="newgame-picker">
       <div id="newgame-diff-list" class="newgame-diff-list">${cardsHtml}</div>
-      <p class="setting-hint">Setelah pilih karakter, autosave lama diganti. Slot 1–3 tetap aman.</p>
+      <p class="setting-hint">${hasSave ? `Setelah karakter dikonfirmasi, progres lama disalin ke Slot ${slot}. Permainan baru punya autosave sendiri.` : 'Progres pertamamu akan disimpan otomatis.'}</p>
       <div class="newgame-diff-actions">
         <button id="btn-newgame-cancel" class="btn-secondary" type="button">Batal</button>
         <button id="btn-newgame-confirm" class="btn-primary" type="button">Pilih Karakter →</button>
@@ -228,7 +237,13 @@ export function openNewGameDifficultyModal(host: TitleScreenHost): void {
       false,
       async (appearance, kosName) => {
         if (!await host.prepareWorld()) return;
-        clearAllSaveProgress(getDefaultSaveStorage());
+        const archived = await archiveBeforeNewGame(storage, hasSave, slot);
+        if (!archived) {
+          host.getStartOverlay().classList.remove('hidden');
+          host.toast('Progres lama belum bisa dicadangkan. Periksa slot dan ruang penyimpanan dulu.', 'warn');
+          return;
+        }
+        clearAllSaveProgress(storage);
         freshState.player = appearance;
         freshState.kosName = kosName;
         host.setState(freshState);
