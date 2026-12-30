@@ -10,7 +10,7 @@ import {
   type TrafficPlayerPosition,
   type TrafficRoadProfile,
 } from './roadTraffic.ts';
-import { activeActorCount } from './streetCrowdSchedule.ts';
+import { activeActorCount, isPedestrianNight } from './streetCrowdSchedule.ts';
 import type { AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
 
 export interface StreetWalkerEntity {
@@ -92,10 +92,27 @@ export function updateStreetWalkersSystem(
   maxWalkers = Number.POSITIVE_INFINITY
 ): void {
   const { walkers, talkingStreetNpcId, animFrameParity } = ctx;
-  const activeWalkers = activeActorCount(walkers.length, pedestrianDensity, maxWalkers);
+  const night = isPedestrianNight(state.timeOfDay);
+  const activeWalkers = night ? 0 : activeActorCount(walkers.length, pedestrianDensity, maxWalkers);
+  let available = activeWalkers;
   for (let i = 0; i < walkers.length; i++) {
     const w = walkers[i];
-    if (i >= activeWalkers || w.rig.group.visible) continue;
+    if (!w.rig.group.visible) continue;
+    if (night && w.id !== talkingStreetNpcId) {
+      // Termasuk saat memuat save malam atau melompati jam dengan percepatan waktu.
+      w.rig.group.visible = false;
+      w.kresekMesh.visible = false;
+      w.pecelPhase = 'walk';
+      w.pecelTimer = w.pecelCooldown = w.zOffset = 0;
+    } else {
+      available--;
+    }
+  }
+  // Model jalur warung bisa selesai dimuat belakangan. Tunggu warga lama keluar dulu.
+  for (let i = 0; available > 0 && i < activeWalkers; i++) {
+    const w = walkers[i];
+    if (w.rig.group.visible) continue;
+    available--;
     // Warga yang diparkir dini hari/hujan masuk lagi dari ujung trotoar begitu jalan ramai,
     // supaya tidak ada yang muncul mendadak di tengah jalan.
     w.rig.group.visible = true;
@@ -135,6 +152,7 @@ export function updateStreetWalkersSystem(
     if (w.pecelCooldown > 0) w.pecelCooldown = Math.max(0, w.pecelCooldown - dt);
     if (
       w.pecelPhase === 'walk' &&
+      activeWalkers > 0 &&
       warungOpenNow &&
       // Hanya lajur sisi warung yang boleh mampir agar tidak memotong arus lawan.
       w.laneZ > ROAD_CENTER_Z && w.dir === 1 &&

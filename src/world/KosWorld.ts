@@ -811,7 +811,7 @@ export class KosWorld {
    *  lalu level aktif digeser halus (approach) setiap frame agar tidak melompat. */
   private readonly streetCrowdLevels: StreetCrowdLevels = {
     phase: 'midday',
-    pedestrianDensity: 1,
+    pedestrianDensity: 0,
     trafficDensity: 1,
     trafficSpeedMultiplier: 1,
   };
@@ -1255,7 +1255,7 @@ export class KosWorld {
     this.rain.setDensityScale(cfg.weatherParticleScale);
     this.applyPresetScaledLiveliness();
     this.streetWalkers.forEach((w, idx) => {
-      w.rig.group.visible = idx < cfg.maxStreetWalkers;
+      if (idx >= cfg.maxStreetWalkers) w.rig.group.visible = false;
     });
     this.trafficVehicles.forEach((v, idx) => {
       v.group.visible = idx < cfg.maxTrafficVehicles;

@@ -125,7 +125,7 @@ test('street walker leaving warung frees the slot for a later walker in the same
   const leaving = makeWalker('w1', 4.7, 'waiting', 3.15);
   const passing = makeWalker('w2', 5.1, 'walk', 0);
   const state = createInitialState();
-  state.timeOfDay = 19;
+  state.timeOfDay = 17.5;
 
   updateStreetWalkersSystem(
     {
