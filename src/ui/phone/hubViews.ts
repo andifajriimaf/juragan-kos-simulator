@@ -1,3 +1,4 @@
+import { agendaIcon, agendaSheet } from './agendaUi.ts';
 import type { GameState, FurnitureType } from '../../types.ts';
 import { formatRp, FURNITURE_CATALOG } from '../../data/data.ts';
 import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
@@ -15,15 +16,32 @@ import {
 import { notificationToneClass, resolveNotificationVisual } from '../notifications/notificationVisuals.ts';
 import { renderUiState } from '../uiStates.ts';
 
-function page(title: string, html: string) {
-  return `<div class="phone-app-header rooms-header"><strong>${title}</strong></div>
-    <div class="phone-scroll-body phone-clean-body hp-hub">${html}</div>`;
+function page(icon: 'book' | 'store' | 'bell', title: string, subtitle: string, html: string) {
+  return `<div class="phone-app-header" data-agenda="${icon}">
+      ${agendaIcon(icon)}<div class="agenda-copy">${title}<small>${subtitle}</small></div>
+    </div>
+    <div class="phone-scroll-body agenda-body compact hub-list">${html}</div>`;
+}
+
+function hubRow(icon: Parameters<typeof agendaIcon>[0], title: string, note = '') {
+  return `<span class="agenda-card"><span class="agenda-tile">${agendaIcon(icon)}</span>
+    <span class="agenda-copy">${title}${note ? `<small>${note}</small>` : ''}</span>${agendaIcon('next')}</span>`;
 }
 
 export function renderGuide() {
-  return page('Panduan Juragan', PHONE_GUIDE_STEPS.map(step =>
-    `<button class="hp-card" data-app="${step.appId}"><strong>${escapeHtml(step.title)}</strong>
-      <span>${escapeHtml(step.desc)}</span></button>`).join(''));
+  const groups = [
+    ['Harian', ['wa', 'tugas', 'calendar', 'cuaca', 'notices']],
+    ['Kelola kos', ['rooms', 'billing', 'renovasi', 'shop', 'staf']],
+    ['Usaha & progres', ['bank', 'laporan', 'usaha', 'peta', 'rival']],
+  ] as const;
+  const topics = [...PHONE_GUIDE_STEPS, { appId: 'notices', title: 'Notifikasi', desc: 'Buka kabar terbaru dan cek keluhan penghuni.' }];
+  return page('book', 'Panduan Juragan', 'Pilih aplikasi', groups.map(([label, ids]) =>
+    `<strong class="mini-heading">${label}</strong>` + ids.map(id => {
+      const step = topics.find(item => item.appId === id);
+      return step ? `<button class="agenda-card" data-app="${id}"><span class="agenda-copy">${escapeHtml(step.title)}
+        <small>${escapeHtml(step.desc)}</small></span>${agendaIcon('next')}</button>` : '';
+    }).join('')
+  ).join(''));
 }
 
 export function renderNotices(
@@ -58,16 +76,15 @@ export function renderNotices(
   const emptyHtml = renderUiState('empty', 'Belum ada kabar.', {
     hint: 'Notifikasi penting, pengingat, & pencapaian akan muncul di sini.',
   });
-  return page(
-    'Notifikasi',
-    `<details class="hp-card"><summary>Keluhan penghuni (${complaints.length})</summary>
-      ${complaints.join('') || 'Belum ada keluhan.'}<button data-app="wa">Buka WhatsApp</button></details>
-    <details class="hp-card"><summary>Pemasukan &amp; pengeluaran</summary>
-      ${transactions.join('') || 'Belum ada transaksi.'}<button data-app="bank">Buka Bank</button></details>
-    <p>Riwayat notifikasi sesi ini</p>
+  const complaintsPanel = agendaSheet('Keluhan penghuni', hubRow('staff', `Keluhan penghuni (${complaints.length})`),
+    (complaints.join('') || '<p>Belum ada keluhan.</p>') + '<button data-app="wa">Buka WhatsApp</button>');
+  const ledger = agendaSheet('Pemasukan &amp; pengeluaran', hubRow('swap', 'Arus kas'),
+    (transactions.join('') || '<p>Belum ada transaksi.</p>') + '<button data-app="bank">Buka Bank</button>');
+  return page('bell', 'Notifikasi', `${rows.length} kabar sesi ini`, `
+    ${complaintsPanel}${ledger}
+    <strong class="mini-heading">Riwayat notifikasi sesi ini</strong>
     ${cards || emptyHtml}
-    <button data-app="billing">Tagihan</button> <button data-app="wa">WhatsApp</button>`
-  );
+    <div class="compact-links"><button data-app="billing">Tagihan</button><button data-app="wa">WhatsApp</button></div>`);
 }
 
 export function renderBusiness(st: GameState) {
@@ -76,19 +93,29 @@ export function renderBusiness(st: GameState) {
   const machines = st.laundry?.machines ?? [];
   const queueCap = getLaundryQueueCapacity(st);
   const profit = computeLaundryNetProfit(st);
-  const laundry = st.sideBusiness === 'laundry' ? `
-    <div class="hp-card"><strong>Laundry · ${st.laundry?.customers.length ?? 0}/${queueCap} pelanggan</strong>
-    <span>Mesin aktif ${machines.filter(m => m.status !== 'idle').length}/${machines.length} · Mbak Rini ${st.laundryStaffHired ? 'direkrut' : 'belum direkrut'}</span>
-    ${machines.map((m,i) => `<span>Mesin ${i+1} · kondisi ${Math.round(m.condition ?? 100)}%</span>`).join('')}
-    <span>Deterjen untuk ${stock} pakaian${stock < 8 ? ' · Stok menipis' : ''}</span>
-    <span>Laba bersih hari ini ${formatRp(profit.netProfit)} (omzet ${formatRp(profit.revenue)} − bahan ${formatRp(profit.supplyCost)} − listrik ${formatRp(profit.electricityCost)} − air ${formatRp(profit.waterCost)} − gaji ${formatRp(profit.wageCost)})</span>
-    <button id="phone-buy-supplies">Beli stok +${ECONOMY_CONFIG.sideBusiness.laundrySupplyPackUnits} · ${formatRp(cost)}</button></div>`
-    : '<button data-app="renovasi">Lihat renovasi Laundry</button>';
-  return page('Usaha Saya', `${laundry}
-    <div class="hp-card"><strong>Kios Teras</strong><span>Galon · ${st.galonStock ?? '—'}</span>
-    <span>Kuota token · ${st.tokenQuota == null ? '—' : formatRp(st.tokenQuota)}</span></div>
-    <button data-app="staf">Staf Kos</button> <button data-app="peta">Peta</button>
-    <button data-app="laporan">Laporan</button>
+  const active = machines.filter(m => m.status !== 'idle').length;
+  const open = st.sideBusiness === 'laundry';
+  const laundry = open ? `
+    <div class="hub-hero"><small>Laba bersih hari ini</small><strong>${formatRp(profit.netProfit)}</strong>
+      Laundry · ${st.laundry?.customers.length ?? 0}/${queueCap} pelanggan</div>
+    <div class="supply-card">
+      <b>Deterjen untuk ${stock} pakaian</b>${stock < 8 ? '<small>Stok menipis</small>' : ''}
+      <button id="phone-buy-supplies">Beli stok +${ECONOMY_CONFIG.sideBusiness.laundrySupplyPackUnits} · ${formatRp(cost)}</button>
+    </div>
+    ${agendaSheet('Laundry', hubRow('wash', 'Mesin laundry', `${active}/${machines.length} aktif`),
+      `<p>Mbak Rini ${st.laundryStaffHired ? 'direkrut' : 'belum direkrut'}</p>
+      ${machines.map((m,i) => `<p>Mesin ${i+1} · kondisi ${Math.round(m.condition ?? 100)}%</p>`).join('')}`)}
+    ${agendaSheet('Laba hari ini', hubRow('chart', 'Rincian laba'), `
+      <p>Omzet ${formatRp(profit.revenue)}</p>
+      <p>Bahan ${formatRp(profit.supplyCost)}<br>Listrik ${formatRp(profit.electricityCost)}
+      <br>Air ${formatRp(profit.waterCost)}<br>Gaji ${formatRp(profit.wageCost)}</p>
+      <strong>Bersih ${formatRp(profit.netProfit)}</strong>`)}`
+    : '<button data-app="renovasi" data-laundry-renov>Lihat renovasi Laundry</button>';
+  return page('store', 'Usaha Saya', `Saldo ${formatRp(st.money)}`, `${laundry}
+    <div class="hub-hero kiosk"><strong>Kios Teras</strong>Galon · ${st.galonStock ?? '—'}<br>
+      Kuota token · ${st.tokenQuota == null ? '—' : formatRp(st.tokenQuota)}</div>
+    <div class="compact-links"><button data-app="staf">Staf Kos</button><button data-app="peta">Peta</button>
+      <button data-app="laporan">Laporan</button></div>
     ${renderSideBusinessEvalCard(st)}
     ${renderRandomEventEvalCard(st)}`);
 }

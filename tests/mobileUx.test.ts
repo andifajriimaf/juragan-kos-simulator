@@ -81,21 +81,9 @@ test('clampFloatingJoyOrigin: menjaga ring joystick tidak terpotong tepi layar',
   assert.deepEqual(tiny, { x: 40, y: 30 });
 });
 
-test('JuraganPhoneUI: tab padat data masuk daftar phone-landscape', () => {
+test('HP Juragan mempertahankan bingkai beranda saat berpindah aplikasi', () => {
   const src = readFileSync(resolve('src/ui/phone/JuraganPhoneUI.ts'), 'utf8');
-  const match = src.match(/export function isLandscapePhoneTab\([\s\S]*?\n\}/);
-  assert.ok(match, 'isLandscapePhoneTab harus diekspor di JuraganPhoneUI.ts');
-  const body = match[0];
-  for (const tab of ['renovasi', 'tema_kos', 'peta', 'cuaca']) {
-    assert.ok(body.includes(`'${tab}'`), `tab '${tab}' harus memakai phone-landscape`);
-  }
-  for (const tab of ['wa', 'shop', 'rooms', 'billing', 'laporan', 'staf']) {
-    assert.ok(!body.includes(`'${tab}'`), `tab '${tab}' harus tetap ramping seperti beranda`);
-  }
-  assert.ok(src.includes('isLandscapePhoneTab(this.activeTab)'), 'syncPhoneOrientation harus memakai isLandscapePhoneTab');
-  for (const tab of ['tugas', 'calendar', 'bank', 'keuangan']) {
-    assert.ok(!body.includes(`'${tab}'`), `tab '${tab}' harus tetap ramping seperti beranda`);
-  }
+  assert.doesNotMatch(src, /phone-landscape|phone-rot-to-land|phone-rot-to-port/);
 });
 
 test('style.css: target sentuh mobile, grid landscape HP, dan sinkronisasi auto-landscape-rotated', () => {
