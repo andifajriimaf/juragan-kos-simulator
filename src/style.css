@@ -2381,174 +2381,242 @@ body.auto-landscape-rotated .title-btn-reset {
   }
 }
 
-/* Pause Menu Overlay (Pilihan A — Cozy Krem & Terakota) */
+/* Menu jeda — ukur ruang sesudah rotasi dan inset layar HP. */
 #pause-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(24, 18, 14, 0.62);
-  backdrop-filter: blur(5px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 18px;
   z-index: 65;
-}
-
-#pause-overlay.hidden {
-  display: none;
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: max(6px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+           max(6px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background: rgba(29, 23, 18, 0.62);
+  backdrop-filter: blur(5px);
+  container: pause / size;
 }
 
 .pause-card {
-  width: 100%;
-  max-width: 390px;
-  background: #fffbeb;
-  border: 3px solid #e7d5b8;
-  border-radius: 22px;
-  overflow: hidden;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  --pause-gap: 12px;
+  --pause-edge: #e4d3b9;
+  --pause-green: #326954;
+  width: min(408px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--pause-gap);
+  padding: 14px 20px;
+  background: #fff8e9;
+  color: var(--c-teak-800);
+  border: 2px solid #fffdf6;
+  border-radius: 24px;
+  box-shadow: 0 4px #d9bd95, 0 14px 36px #1b120f52;
+  font-family: ui-rounded, 'Segoe UI', system-ui, sans-serif;
 }
 
 .pause-header {
-  background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%);
-  padding: 15px 18px 14px;
-  text-align: center;
-}
-
-.pause-header-eyebrow {
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  color: #ffedd5;
-  margin-bottom: 2px;
-}
-
-.pause-header-title {
-  font-size: 20px;
-  font-weight: 900;
-  color: #ffffff;
-}
-
-.pause-body {
-  padding: 16px 18px 16px;
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-1);
+}
+
+.pause-cat {
+  width: 19%;
+  max-height: 48px;
+}
+
+#pause-title {
+  font-size: clamp(18px, 5vmin, 22px);
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  text-align: center;
+  margin-right: 4%;
+}
+
+.pause-card button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: var(--touch-min);
+  border: 1px solid var(--pause-edge);
+  border-radius: var(--radius-md);
+  color: inherit;
+  background: #fffdf7;
+  box-shadow: 0 2px #ebdcc5;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.1s ease, filter 0.1s ease;
+}
+
+.pause-card button svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#btn-pause-mute {
+  min-width: var(--touch-min);
+  border-radius: 50%;
+  background: #e4efe1;
+  border-color: #c6dcc8;
+  color: var(--pause-green);
+  stroke: currentColor;
+  box-shadow: none;
+}
+
+#btn-pause-mute[aria-pressed="true"],
+#btn-pause-exit-test {
+  color: #934326;
+  border-color: #efc9ac;
+  background: #ffebd8;
+}
+
+#btn-pause-mute[aria-pressed="true"] .pause-waves,
+#btn-pause-mute[aria-pressed="false"] .pause-cross {
+  display: none;
 }
 
 .pause-stats-strip {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  background: #fef3c7;
-  border: 1.5px solid #fde68a;
-  border-radius: 13px;
-  padding: 8px 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: var(--sp-1) 0;
+  padding: 7px 0;
+  border-radius: var(--radius-md);
+  background: #f5ead5;
+  color: #704f35;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.3;
   text-align: center;
 }
 
-.pause-stat-cell {
+.pause-stats-strip span {
+  flex: 1 auto;
+  padding: 0 6px;
+  overflow-wrap: anywhere;
+}
+
+#pause-stat-lvl {
+  border-inline: 1px solid #d7c5a9;
+}
+
+#pause-stat-money {
+  color: var(--pause-green);
+}
+
+#btn-pause-resume {
+  min-height: 48px;
+  background: linear-gradient(#438366, var(--pause-green));
+  color: #fffdf6;
+  border-color: var(--pause-green);
+  box-shadow: 0 3px #214c3d;
+  font-size: 16px;
+}
+
+.pause-actions {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 0 4px;
+  gap: 10px;
 }
 
-.pause-stat-cell + .pause-stat-cell {
-  border-left: 1px solid #fcd34d;
-}
-
-.pause-stat-lbl {
-  font-size: 9.5px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  color: #9a3412;
-}
-
-.pause-stat-val {
-  font-size: 12.5px;
-  font-weight: 900;
-  color: #1c1917;
-  white-space: nowrap;
-}
-
-.pause-stat-val.money {
-  color: #15803d;
-}
-
-.pause-btn-resume {
-  width: 100%;
-  padding: 13px 18px;
-  border-radius: 14px;
-  border: none;
-  background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
-  color: #ffffff;
-  font-size: 15.5px;
-  font-weight: 900;
-  cursor: pointer;
-  box-shadow: 0 4px 0 #9a3412, 0 10px 20px rgba(234, 88, 12, 0.28);
-  transition: transform 0.1s ease, filter 0.12s ease;
-}
-
-.pause-btn-resume:hover {
-  filter: brightness(1.06);
-  transform: translateY(-1px);
-}
-
-.pause-btn-resume:active {
-  transform: translateY(2px);
-  box-shadow: 0 2px 0 #9a3412;
+.pause-actions button {
+  flex: 1;
 }
 
 .pause-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
-.pause-grid-btn {
+.pause-grid button {
+  justify-content: start;
+  padding-left: 13%;
+}
+
+@media (hover: hover) {
+  .pause-card button:hover {
+    filter: brightness(0.96);
+  }
+}
+
+.pause-card button:active {
+  transform: translateY(2px);
+  filter: brightness(0.92);
+}
+
+.pause-card button:focus-visible {
+  outline-color: var(--c-orange-700);
+}
+
+.pause-footer {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 12px 10px;
-  border-radius: 13px;
-  background: #ffffff;
-  border: 1.8px solid #e7d5b8;
-  color: #292524;
-  font-size: 13px;
-  font-weight: 800;
-  cursor: pointer;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
-  transition: transform 0.1s ease, border-color 0.12s ease, background 0.12s ease;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  font-size: var(--text-xs);
+  line-height: 1.3;
+  color: #725d4c;
 }
 
-.pause-grid-btn:hover {
-  border-color: #ea580c;
-  background: #fff7ed;
-  transform: translateY(-1px);
+#app-version {
+  font-size: var(--text-min);
 }
 
-.pause-grid-btn.danger {
-  background: #fff1f2;
-  border-color: #fecdd3;
-  color: #9f1239;
+@container pause (max-height: 320px) {
+  .pause-card {
+    --pause-gap: 8px;
+    padding: 8px 16px;
+  }
+  .pause-cat {
+    max-height: 44px;
+  }
+  .pause-grid {
+    gap: 8px;
+  }
+  #btn-pause-resume {
+    min-height: var(--touch-min);
+  }
 }
 
-.pause-grid-btn.danger:hover {
-  border-color: #fb7185;
-  background: #ffe4e6;
+@container pause (max-height: 284px) {
+  .pause-card {
+    --pause-gap: 6px;
+    padding-block: 4px;
+  }
+  .pause-stats-strip {
+    padding-block: 4px;
+  }
+  .pause-grid {
+    row-gap: 6px;
+  }
 }
 
-.pause-grid-ico {
-  font-size: 18px;
-  line-height: 1;
-}
-
-.pause-footer-note {
-  font-size: 11.5px;
-  color: #78716c;
-  text-align: center;
-  line-height: 1.35;
+@container pause (max-width: 360px) {
+  .pause-card {
+    padding-inline: 10px;
+  }
+  .pause-actions #btn-pause-resume,
+  .pause-grid button {
+    justify-content: center;
+    padding-left: 0;
+    gap: 5px;
+    font-size: var(--text-sm);
+  }
+  .pause-stats-strip {
+    font-size: var(--text-xs);
+  }
 }
 
 /* Level & Sub-Mission Checklist Cards */
@@ -8663,18 +8731,16 @@ body.auto-landscape-rotated .phone-home.tour-active .phone-app-icon.tour-spotlig
   margin-top: 6px;
 }
 
-/* Mobile landscape safeguard for ALL modals, RPG dialogue, Character Picker, & Pause menu */
+/* Mobile landscape safeguard for ALL modals, RPG dialogue & Character Picker */
 @media (max-height: 520px) {
   #modal-backdrop,
-  #creator-overlay,
-  #pause-overlay {
+  #creator-overlay {
     padding: 6px max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left)) !important;
     align-items: center !important;
   }
   #modal-backdrop > div,
   .modal-card,
-  .creator-card,
-  .pause-card {
+  .creator-card {
     max-height: calc(100% - 12px) !important;
     overflow-y: auto !important;
     -webkit-overflow-scrolling: touch;
@@ -9177,7 +9243,6 @@ body.auto-landscape-rotated #modal-box,
 body.auto-landscape-rotated .rpg-dialogue-box,
 body.auto-landscape-rotated .creator-card,
 body.auto-landscape-rotated .modal-card,
-body.auto-landscape-rotated .pause-card,
 body.auto-landscape-rotated #modal-backdrop > div {
   max-height: calc(100% - 12px) !important;
   overflow-y: auto !important;
@@ -11859,29 +11924,6 @@ body.auto-landscape-rotated .hud-obj-arrow {
 }
 .hud-autosave-dot.hidden {
   display: none;
-}
-.pause-header {
-  position: relative;
-}
-.pause-mute-btn {
-  position: absolute;
-  top: 10px;
-  right: 12px;
-  min-width: 40px;
-  min-height: 40px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  background: rgba(255, 255, 255, 0.16);
-  color: #fff;
-  font-size: 17px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.pause-mute-btn.muted {
-  background: rgba(220, 38, 38, 0.45);
-  border-color: rgba(254, 202, 202, 0.65);
 }
 body.joy-size-compact #joystick-base {
   width: 96px;

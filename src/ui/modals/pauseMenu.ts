@@ -33,12 +33,12 @@ export function formatAutosaveRelative(lastSavedAtMs?: number, nowMs = Date.now(
 export function pauseMenuText(input: PauseMenuInput): PauseMenuText {
   const rel = formatAutosaveRelative(input.lastSavedAtMs, input.nowMs);
   const saveNote = input.testMode
-    ? 'Mode Tes aktif — progres tes hanya di memori & tidak menimpa save asli.'
+    ? 'Mode Tes · progres asli tetap aman'
     : rel
-      ? `Tersimpan otomatis · ${rel}${input.lastSavedClockText ? ` (${input.lastSavedClockText})` : ''}. Dimuat lagi di tempat yang sama.`
+      ? `Tersimpan otomatis · ${rel}${input.lastSavedClockText ? ` (${input.lastSavedClockText})` : ''}`
       : input.lastSavedClockText
-        ? `Tersimpan otomatis · terakhir pukul ${input.lastSavedClockText}. Dimuat lagi di tempat yang sama.`
-        : 'Tersimpan otomatis · Dimuat lagi di tempat yang sama.';
+        ? `Tersimpan otomatis · ${input.lastSavedClockText}`
+        : 'Tersimpan otomatis';
   return {
     day: `Hari ${input.day}`,
     level: `Lv.${input.level} · ★${input.rating.toFixed(1)}`,
