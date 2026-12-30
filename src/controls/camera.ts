@@ -62,11 +62,13 @@ export function isInsideLaundryArea(pos: MutablePoint, state?: GameState): boole
 /** Write the target camera position/look-at into `out` (normal isometric orbit or third-person). */
 export function computeDesiredCamera(view: CameraView, insideLaundry: boolean, out: CameraPose): CameraPose {
   const { pos, look } = out;
+  const bounds = view.customWalkBounds;
+  const ownerBounds = bounds && isOwnerRoomWalkBounds(bounds) ? bounds : null;
+  // The lake and market reuse negative Z coordinates for outdoor paths.
+  const outsideKos = bounds != null && !ownerBounds;
   if (view.cameraMode === 'isometric') {
-    const inRoom = view.playerPos.z < -3.35 || insideLaundry;
+    const inRoom = !outsideKos && (view.playerPos.z < -3.35 || insideLaundry);
     // Cozy close-up dollhouse framing when inside a room or Laundry (same steady camera as kos rooms)
-    const bounds = view.customWalkBounds;
-    const ownerBounds = bounds && isOwnerRoomWalkBounds(bounds) ? bounds : null;
     // Wide shots shift from the player toward the room centre; close shots
     // still follow the player. Remap the full gesture range without a dead zone.
     const wide = ownerBounds ? Math.max(0, Math.min(1,
@@ -96,26 +98,24 @@ export function computeDesiredCamera(view: CameraView, insideLaundry: boolean, o
   }
 
   // Third-person over-the-shoulder fallback (also supports zoom!)
-  const inRoom = view.playerPos.z < -3.4 || insideLaundry;
+  const inRoom = !outsideKos && (view.playerPos.z < -3.4 || insideLaundry);
   const dist = (inRoom ? 1.9 : 3.3) * Math.max(0.65, Math.min(1.6, view.isoZoom));
   const sinY = Math.sin(view.yaw);
   const cosY = Math.cos(view.yaw);
   const cosP = Math.cos(view.pitch);
   const sinP = Math.sin(view.pitch);
-  // Ekspansi Rumah Juragan memerlukan ruang orbit ekstra di tepi kanan;
-  // batas kamera luar rumah & zona lain tetap seperti sebelumnya.
-  const maxCameraX = view.customWalkBounds && isOwnerRoomWalkBounds(view.customWalkBounds)
-    ? Math.max(36, view.customWalkBounds.maxX + 3.5)
-    : 36;
-  // Trotoar barat pasar berada di luar batas X kamera kos.
-  const minCameraX = Math.min(-11.5, view.customWalkBounds?.minX ?? -11.5);
+  // Side-zone limits constrain feet, not the orbit. Clamping to the path
+  // puts the eye in front of the player on the north pier and west pavement.
+  const x = view.playerPos.x + sinY * cosP * dist + cosY * 0.25;
+  const z = view.playerPos.z + cosY * cosP * dist - sinY * 0.25;
+  const maxCameraX = ownerBounds ? Math.max(36, ownerBounds.maxX + 3.5) : 36;
   pos.set(
-    Math.max(minCameraX, Math.min(maxCameraX, view.playerPos.x + sinY * cosP * dist + cosY * 0.25)),
+    outsideKos ? x : Math.max(-11.5, Math.min(maxCameraX, x)),
     Math.max(
       view.playerPos.y + 0.9,
       Math.min(view.playerPos.y + (inRoom ? 2.85 : 6.2), view.playerPos.y + 1.55 - sinP * dist)
     ),
-    Math.max(-14.0, Math.min(25.5, view.playerPos.z + cosY * cosP * dist - sinY * 0.25))
+    outsideKos ? z : Math.max(-14, Math.min(25.5, z))
   );
   look.set(
     view.playerPos.x - sinY * 3.0,

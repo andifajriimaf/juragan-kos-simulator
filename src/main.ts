@@ -41,6 +41,7 @@ import './style.css';
 import { bindAccessibility } from './ui/settings/accessibility';
 import { setMaxProceduralTextureSize, setTextureMaxAnisotropy, setTextureQualityScale } from './world/stylized';
 import { createAndroidFxaa } from './world/androidFxaa';
+import { ActorShadowClock } from './world/actorShadowClock';
 import { createPostProcess, type PostProcessRig } from './world/postProcess';
 import { configureGltfKtx2Support } from './world/gltfLoader';
 import { ProceduralEnvMap, syncSceneMetalnessFallback } from './world/proceduralEnvMap';
@@ -1084,7 +1085,6 @@ class JuraganKosGame {
       // Use the real output chain under the loading overlay too. The first
       // visible frame then reuses the HDR, bloom and AA programs and targets.
       this.activeZone === 'kos' &&
-      !this.zoneTransitioning &&
       mode !== 'direct' &&
       !this.postProcessDisabled
     ) {
@@ -3688,7 +3688,7 @@ class JuraganKosGame {
   private objectiveArrowTimer = 0;
   private lastToneExposure = 1.18;
   /** Jeda antar-refresh shadow map saat ada aktor bergerak (detik). */
-  private shadowActorRefreshTimer = 0;
+  private readonly actorShadows = new ActorShadowClock();
   // Deteksi kamera diam untuk temporal AA (skalar, tanpa alokasi objek di render loop).
   private aaCamX = Number.NaN;
   private aaCamY = 0;
@@ -6634,8 +6634,6 @@ class JuraganKosGame {
   private dailyAlertsTimer = 0;
   /** Waktu cek terakhir panduan fitur baru (dibatasi ~1,5 dtk agar tidak memindai state tiap 0,5 dtk). */
   private lastFeatureGuideCheckAt = 0;
-  /** Penanda pemain baru berhenti di mobile → satu kali refresh bayangan terakhir. */
-  private shadowWasMoving = false;
   private readonly _clockTickResult = { prevHour: 0, curHour: 0 };
 
   /** Modal konfirmasi keluar in-game untuk tombol Back Android di aplikasi native Capacitor (tanpa window.confirm). */
@@ -7006,38 +7004,8 @@ class JuraganKosGame {
             ? playerStep > 0.002
             : this.world.hasMovingActors(this.controls.playerPos);
         actorsMoving = worldMoving;
-        let shadowMoved: boolean;
-        if (this.activeZone !== 'kos') {
-          shadowMoved = playerStep > 0.002;
-        } else if (this.isMobileDevice) {
-          // Di HP, bayangan hanya di-refresh saat pemain bergerak (bukan tiap kali NPC latar berjalan)
-          // supaya tidak ada depth-pass berkala 4×/dtk yang membuat frame tersendat.
-          if (playerStep > 0.002) {
-            this.shadowWasMoving = true;
-            shadowMoved = true;
-          } else if (this.shadowWasMoving) {
-            // Pemain baru berhenti: satu kali segarkan agar bayangan mendarat di posisi akhir.
-            this.shadowWasMoving = false;
-            this.shadowActorRefreshTimer = 0;
-            shadowMoved = true;
-          } else {
-            shadowMoved = false;
-          }
-        } else {
-          shadowMoved = worldMoving;
-        }
-        // Market walking at 45 Hz covers 0.102 units per frame. Use the
-        // sprint state instead of accidentally selecting the fast cadence.
-        const rushing = this.started && (isSprintingNow || (this.activeZone !== 'market' && playerStep > 0.085));
-        this.shadowActorRefreshTimer -= dt;
-        if (shadowMoved && !photoModeNow && this.shadowActorRefreshTimer <= 0) {
-          this.shadowActorRefreshTimer = this.isMobileDevice
-            ? rushing
-              ? 0.14
-              : 0.25
-            : rushing
-              ? 0.05
-              : 0.12;
+        const moved = this.isMobileDevice ? playerStep > 0.002 : worldMoving;
+        if (!photoModeNow && this.actorShadows.tick(dt, this.isMobileDevice, isSprintingNow, moved)) {
           this.renderer.shadowMap.needsUpdate = true;
         }
       }

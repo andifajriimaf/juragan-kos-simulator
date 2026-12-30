@@ -2,6 +2,7 @@
 // penghuni, penempatan aktivitas (tidur, taman, kios, halaman), badge emosi, & HP.
 // Dipisah dari KosWorld; host menyediakan state aktor & aksi pemanggil.
 
+import { installTenantVisibility } from './tenantVisibility.ts';
 import { seatOnBed } from './tenantSeating.ts';
 import * as THREE from 'three';
 import type { FurnitureType, GameState } from '../types';
@@ -227,6 +228,7 @@ export function syncRoomShellState(
           if (host.movingInTenant && host.movingInTenant.roomIndex === idx) {
             rig.group.visible = false;
           }
+          installTenantVisibility(rig.group, rv);
           parentObj.add(rig.group);
           host.interactables.push(rig.group);
           rv.tenantRig = rig;

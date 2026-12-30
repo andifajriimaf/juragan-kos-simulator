@@ -1,3 +1,4 @@
+import { KosSceneryRow } from '../kosSceneryRow.ts';
 import { gardenSoil } from './gardenSoil.ts';
 // Kebun alami: satu instanced mesh tanah + satu batch per jenis/tahap tanaman.
 import * as THREE from 'three';
@@ -19,6 +20,8 @@ export class GardenPlotBuilder {
   public readonly group = new THREE.Group();
   public readonly colliders: AABB[] = []; // petak rata tanah bisa dilalui
   public readonly interactables: THREE.Mesh[] = [];
+  private readonly rows: KosSceneryRow[] = [];
+  private readonly view = new THREE.Frustum();
   private readonly soil: THREE.InstancedMesh;
   private readonly gold: THREE.InstancedMesh;
   private readonly batches = new Map<string, THREE.InstancedMesh>();
@@ -35,6 +38,8 @@ export class GardenPlotBuilder {
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       this.group.add(mesh);
       this.batches.set(key, mesh);
+      // Sprouts can change scale every tick. Keep those on the original path.
+      if (mesh.frustumCulled) this.addRow(mesh);
     }
     return mesh;
   }
@@ -44,7 +49,9 @@ export class GardenPlotBuilder {
   private readonly tint = new THREE.Color();
   private readonly soilIndex = new Int16Array(GARDEN_FIELD_MAX);
   private renderedKey = '';
-  constructor() {
+  private readonly scene?: THREE.Scene;
+  constructor(scene?: THREE.Scene) {
+    this.scene = scene;
     this.group.name = 'left_lot_garden_plots';
     const geo = gardenSoil();
     this.soil = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({roughness:.95,vertexColors:true}), GARDEN_FIELD_MAX);
@@ -63,6 +70,27 @@ export class GardenPlotBuilder {
       this.interactables.push(trigger); this.group.add(trigger);
     });
     this.syncState();
+    // Soil tint storage is created by the initial sync.
+    this.addRow(this.soil);
+    this.addRow(this.gold);
+  }
+  private addRow(source: THREE.InstancedMesh): void {
+    if (!this.scene) return;
+    const row = new KosSceneryRow(source);
+    row.mount(this.scene);
+    this.rows.push(row);
+  }
+  // Only the display copy is packed. Animation, harvesting and interaction
+  // always index the original arrays, even when the camera is turned away.
+  prepareView(camera: THREE.Camera, refresh: boolean): void {
+    this.restoreView();
+    if (!(camera instanceof THREE.PerspectiveCamera) || 'isArrayCamera' in camera ||
+        !(camera.layers.mask & 1) || this.scene?.overrideMaterial) return;
+    this.view.setFromProjectionMatrix(this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (let i = 0; i < this.rows.length; i++) this.rows[i].sync(this.view, refresh);
+  }
+  restoreView(): void {
+    for (let i = 0; i < this.rows.length; i++) this.rows[i].restore();
   }
   /** Rebuild instance tables only on a changed garden state (not each frame). */
   public syncState(garden?: LeftLotGardenState): void {
@@ -129,6 +157,8 @@ export class GardenPlotBuilder {
   // Satu batch kilau emas, tanpa alokasi atau update per-instance saat frame.
   public updateSparkles(elapsedSec:number):void{if(this.gold.visible)this.gold.position.y=.06*Math.sin(elapsedSec*3.1)}
   public dispose():void{
+    for (const row of this.rows) row.dispose();
+    this.rows.length = 0;
     this.group.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.dispose()});
     disposeObject3D(this.group);if(this.batches.size===0)this.cropMat.dispose();this.group.removeFromParent();this.batches.clear();
   }

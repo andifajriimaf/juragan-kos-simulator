@@ -439,7 +439,7 @@ export class PlayerControls {
   }
 
   public isInsideLaundry(state?: GameState): boolean {
-    return isInsideLaundryArea(this.playerPos, state);
+    return !this.customWalkBounds && isInsideLaundryArea(this.playerPos, state);
   }
 
   private readonly _desiredCam: CameraPose = {

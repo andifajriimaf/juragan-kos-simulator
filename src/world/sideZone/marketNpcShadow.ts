@@ -71,6 +71,7 @@ export class MarketNpcShadow {
     }
   };
 
+  private readonly lastFeet = new Vector3();
   private readonly renderedX = new Map<Object3D, number>();
   private rainChanged = false;
 
@@ -83,8 +84,12 @@ export class MarketNpcShadow {
       const x = this.renderedX.get(group);
       // A late-loaded rig, returning seller or previously omitted caster.
       if (x === undefined) return group.visible && this.reachesView(group);
-      // Clear the old footprint even if the walker just left the view.
-      return !group.visible || this.rainChanged || Math.abs(group.position.x - x) >= WALKER_SHADOW_STEP;
+      if (this.rainChanged) return true;
+      if (group.visible && Math.abs(group.position.x - x) < WALKER_SHADOW_STEP) return false;
+      // Walkers move along X only. Keep the last rendered footprint until a
+      // real refresh so a camera turn also clears a previously deferred shadow.
+      this.lastFeet.copy(group.position).x = x;
+      return this.intersects(this.lastFeet) || (group.visible && this.intersects(group.position));
     }
     if (!group.visible) return false;
     if (this.reachesView(group)) {

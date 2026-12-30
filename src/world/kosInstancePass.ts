@@ -57,8 +57,10 @@ export class KosInstancePass {
       if (camera.layers.mask & 1) {
         for (let i = 0; i < pass.rows.length; i++) pass.rows[i].sync(pass.view, shadows.enabled && (shadows.autoUpdate || shadows.needsUpdate));
       }
-      pass.sync(pass.building, camera);
-      pass.sync(pass.shop, camera);
+      // During a depth pass keep each caster in the existing sun culler.
+      const refreshing = shadows.enabled && (shadows.autoUpdate || shadows.needsUpdate);
+      pass.sync(pass.building, camera, refreshing);
+      pass.sync(pass.shop, camera, refreshing);
     };
     scene.onAfterRender = function (renderer, world, camera, geometry, material, group) {
       pass.restore();
@@ -103,7 +105,7 @@ export class KosInstancePass {
       }
       if (!(mesh instanceof THREE.Mesh) || mesh.children.length ||
           (mesh instanceof THREE.InstancedMesh && !mesh.userData.fixedBoxes) ||
-          mesh instanceof THREE.SkinnedMesh || mesh.morphTargetInfluences || mesh.castShadow ||
+          mesh instanceof THREE.SkinnedMesh || mesh.morphTargetInfluences ||
           mesh.renderOrder || mesh.layers.mask !== 1 || !mesh.frustumCulled ||
           mesh.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender ||
           mesh.onAfterRender !== THREE.Object3D.prototype.onAfterRender) return;
@@ -112,7 +114,11 @@ export class KosInstancePass {
           mat instanceof THREE.MeshBasicMaterial) || mat.transparent || mat.alphaTest || mat.depthWrite === false) return;
       const geometry = mesh.geometry;
       const box = geometry instanceof THREE.BoxGeometry && (geometry.userData.canonicalBox || mesh.userData.fixedBoxes);
-      const key = [box ? 'cube' : geometry.uuid, mat.uuid, mesh.receiveShadow].join('/');
+      // Merge only existing unit-cube batches for shadow casters. Replacing
+      // ordinary boxes with a scaled cube can move edges by a pixel when the
+      // depth pass switches back to the originals.
+      if (mesh.castShadow && (!(mesh instanceof THREE.InstancedMesh) || !box)) return;
+      const key = [box ? 'cube' : geometry.uuid, mat.uuid, mesh.receiveShadow, mesh.castShadow].join('/');
       const size = box ? new THREE.Vector3(geometry.parameters.width, geometry.parameters.height, geometry.parameters.depth) : undefined;
       const part = { mesh, geometry, size };
       const list = groups.get(key);
@@ -121,8 +127,10 @@ export class KosInstancePass {
     };
     visit(root);
     for (const sources of groups.values()) {
-      if (sources.length < 2) continue;
       const first = sources[0];
+      // A pair saves only one call on cached frames and reorders adjacent
+      // surfaces at the gate. Leave pairs in their original render order.
+      if (sources.length < (first.mesh.castShadow ? 3 : 2)) continue;
       let capacity = 0;
       for (const { mesh } of sources) capacity += mesh instanceof THREE.InstancedMesh ? mesh.count : 1;
       const draw = new THREE.InstancedMesh(first.size ? this.cube : first.geometry, first.mesh.material, capacity);
@@ -130,24 +138,27 @@ export class KosInstancePass {
       draw.visible = draw.frustumCulled = draw.matrixAutoUpdate = false;
       draw.raycast = () => {};
       draw.receiveShadow = first.mesh.receiveShadow;
+      draw.castShadow = first.mesh.castShadow;
       draw.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       this.scene.add(draw);
       batches.push({ draw, sources, stream: new ActiveBuffer() });
     }
   }
 
-  private sync(batches: Batch[], camera: THREE.Camera): void {
+  private sync(batches: Batch[], camera: THREE.Camera, refreshing: boolean): void {
     if (!(camera.layers.mask & 1)) return;
     for (let i = 0; i < batches.length; i++) {
       const { sources, draw, stream } = batches[i];
+      if (refreshing && draw.castShadow) continue;
       if (Array.isArray(draw.material) || draw.material.transparent || !draw.material.visible) continue;
       const start = this.hidden.length;
       let count = 0;
       let changed = false;
       for (let j = 0; j < sources.length; j++) {
         const { mesh, size, geometry } = sources[j];
+        if (draw.castShadow && !mesh.matrixWorld.equals(identity)) continue;
         if (mesh.material !== draw.material || mesh.geometry !== geometry || mesh.layers.mask !== 1 ||
-            mesh.receiveShadow !== draw.receiveShadow || mesh.castShadow || mesh.renderOrder ||
+            mesh.receiveShadow !== draw.receiveShadow || mesh.castShadow !== draw.castShadow || mesh.renderOrder ||
             !shown(mesh, this.scene) || !mesh.intersectsFrustum(this.view) || mesh.matrixWorld.determinant() <= 0) continue;
         this.hidden.push(mesh);
         if (mesh instanceof THREE.InstancedMesh) {

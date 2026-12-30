@@ -218,7 +218,12 @@ export class LeftLotZone {
     this.buildWeatherParticles();
     this.buildLightningBolt();
 
-    this.gardenPlots = new GardenPlotBuilder();
+    this.gardenPlots = new GardenPlotBuilder(this.scene);
+    this.scene.onBeforeRender = (renderer, _scene, camera) => {
+      const shadow = renderer.shadowMap;
+      this.gardenPlots.prepareView(camera, shadow.enabled && (shadow.autoUpdate || shadow.needsUpdate));
+    };
+    this.scene.onAfterRender = () => this.gardenPlots.restoreView();
     this.scene.add(this.gardenPlots.group);
     this.gardenFieldDecor = new GardenFieldDecor();
     this.scene.add(this.gardenFieldDecor.group);

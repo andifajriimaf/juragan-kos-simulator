@@ -18,12 +18,15 @@ export class KosSceneryRow {
 
   constructor(source: THREE.InstancedMesh) {
     this.source = source;
-    const draw = this.draw = new THREE.InstancedMesh(source.geometry, source.material, source.count);
-    this.indices = new Int32Array(source.count).fill(-1);
-    for (let i = 0; i < source.count; i++) this.bounds.push(new THREE.Sphere());
+    // Garden rows grow after unlocking land. Allocate once for the backing
+    // buffer capacity even if the batch starts with only ten members.
+    const capacity = source.instanceMatrix.count;
+    const draw = this.draw = new THREE.InstancedMesh(source.geometry, source.material, capacity);
+    this.indices = new Int32Array(capacity).fill(-1);
+    for (let i = 0; i < capacity; i++) this.bounds.push(new THREE.Sphere());
     draw.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     if (source.instanceColor) {
-      draw.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(source.count * 3), 3);
+      draw.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
       draw.instanceColor.setUsage(THREE.DynamicDrawUsage);
     }
     draw.name = 'visible-' + source.name;

@@ -93,3 +93,22 @@ test('late arrivals, shop hours and umbrella changes invalidate visible shadows 
   seller.visible = true;
   checkRefresh();
 });
+
+test('defer a walker outside both shadow footprints and clear its trail on camera return', () => {
+  const shadows = new MarketNpcShadow();
+  const camera = new PerspectiveCamera(60, 1, 0.1, 100);
+  const walker = new Group();
+  walker.position.z = -12;
+  shadows.begin(camera);
+  shadows.prepare(walker, true);
+  camera.rotation.y = Math.PI;
+  camera.updateMatrixWorld();
+  shadows.begin(camera);
+  walker.position.x = 20;
+  assert.equal(shadows.prepare(walker, false), false);
+  // The old footprint still lies in the original view.
+  camera.rotation.y = 0;
+  camera.updateMatrixWorld();
+  shadows.begin(camera);
+  assert.equal(shadows.prepare(walker, false), true);
+});
