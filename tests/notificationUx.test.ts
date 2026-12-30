@@ -73,7 +73,7 @@ test('antrean notifikasi: maks 2 toast aktif, sisanya antre, dan pesan sama dide
   assert.equal(out.length, 0, 'antrean menunggu toast aktif habis');
   assert.equal(c.queue.length, 2);
 
-  // Setelah 3,6 dtk toast aktif hilang & antrean jalan lagi.
+  // Setelah 2,8 dtk toast aktif hilang & antrean jalan lagi.
   tickNotificationCenter(c, 5400 + TOAST_VISIBLE_MS + 10, out);
   assert.ok(out.length >= 1);
   assert.equal(c.queue.length, 1);
@@ -209,7 +209,7 @@ test('wiring: pusat notifikasi, peringatan harian, & riwayat dialog terpasang di
   assert.ok(mainSrc.includes('pushIncomeNotification('));
   assert.ok(mainSrc.includes('this.tickNotifications(now)'));
   assert.ok(mainSrc.includes('this.checkDailyAlerts()'));
-  assert.ok(mainSrc.includes('reopenNotification('));
+  assert.ok(!mainSrc.includes('hud-notif-history'));
   assert.ok(mainSrc.includes('predictCashShortfall(this.state)'));
   assert.ok(mainSrc.includes('forecastLeavingTenants(this.state)'));
   assert.ok(mainSrc.includes('findNearBrokenFurniture(this.state)'));
@@ -224,7 +224,7 @@ test('wiring: pusat notifikasi, peringatan harian, & riwayat dialog terpasang di
 
   const css = readFileSync(resolve('src/style.css'), 'utf8');
   assert.ok(css.includes('.notif-banner {'));
-  assert.ok(css.includes('.hud-notif-history-panel {'));
+  assert.ok(css.includes('#btn-phone[data-unread-notice]'));
   assert.ok(css.includes('.rpg-history-panel {'));
 });
 
@@ -304,4 +304,21 @@ test('8C: pesan berselang tetap dedupe, eskalasi dan pemasukan asli tidak hilang
   tickNotificationCenter(c, 7200, []);
   c.queue.splice(c.queue.indexOf(first), 1);
   assert.ok(pushIncomeNotification(c, 'Sewa', 100, 7300, rp));
+});
+
+test('titik penting aktif sejak pesan mengantre, tidak menyala ulang setelah dibaca', () => {
+  const c = createNotificationCenter();
+  pushNotification(c, 'sukses', 'Sewa diterima', 1000);
+  assert.equal(c.unreadImportant, false);
+  pushNotification(c, 'mendesak', 'Keluhan', 1100);
+  assert.equal(c.unreadImportant, true);
+  c.unreadImportant = false;
+  tickNotificationCenter(c, 1200, []);
+  tickNotificationCenter(c, 1800, []);
+  assert.equal(c.unreadImportant, false);
+  pushNotification(c, 'kritis', 'Gagal simpan', 2000);
+  assert.equal(c.unreadImportant, true);
+  resetNotificationCenter(c);
+  assert.equal(c.unreadImportant, false);
+  assert.ok(TOAST_VISIBLE_MS >= 2000 && TOAST_VISIBLE_MS <= 3000);
 });

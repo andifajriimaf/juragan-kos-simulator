@@ -408,7 +408,7 @@ export class JuraganPhoneUI {
     } else if (this.activeTab === 'panduan') {
       this.screenEl.innerHTML = renderGuide();
     } else if (this.activeTab === 'notices') {
-      this.screenEl.innerHTML = renderNotices(this.cb.phoneNotices?.() ?? []);
+      this.screenEl.innerHTML = renderNotices(this.cb.phoneNotices?.() ?? [], st);
     } else if (PHONE_THEME_ENABLED && this.activeTab === 'theme') {
       this.screenEl.innerHTML = renderPhoneThemeTab(this.phoneTheme);
     } else if (this.activeTab === 'home') {

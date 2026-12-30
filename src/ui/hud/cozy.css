@@ -48,8 +48,7 @@ body:not(.hud-tour-active) #hud-rating-chip #hud-money-val { color: #14633d; tex
 #hud-topbar :is(#hud-clock-card, #btn-settings),
 #hud-left-stack #hud-objective:not(.obj-ready),
 #hud-dock :is(#btn-cam-menu, #btn-hud-bag[data-bag-state="ok"]):not([aria-expanded="true"]):enabled,
-#touch-sprint-btn:not(.active),
-body #hud-notif-history {
+#touch-sprint-btn:not(.active) {
   background: var(--kos-wood);
   border-color: #ffcb84;
   border-radius: 16px;
