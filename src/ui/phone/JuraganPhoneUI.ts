@@ -52,9 +52,7 @@ export function isLandscapePhoneTab(tab: PhoneAppTab): boolean {
     tab === 'rooms' ||
     tab === 'peta' ||
     tab === 'laporan' ||
-    tab === 'cuaca' ||
-    tab === 'bank' ||
-    tab === 'keuangan'
+    tab === 'cuaca'
   );
 }
 
@@ -180,8 +178,17 @@ export class JuraganPhoneUI {
       this.activeWaMsgId = null;
       this.render();
     } else if (this.activeTab !== 'home') {
-      this.activeTab = 'home';
-      this.activeWaMsgId = null;
+      const sheet = this.screenEl.querySelector<HTMLDetailsElement>('.agenda-sheet[open]');
+      if (sheet) {
+        sheet.open = false;
+        return;
+      }
+      if (this.activeTab === 'bank' && this.bankTab !== 'ringkasan') {
+        this.bankTab = 'ringkasan';
+      } else {
+        this.activeTab = 'home';
+        this.activeWaMsgId = null;
+      }
       this.render();
     } else {
       this.close();
@@ -271,6 +278,7 @@ export class JuraganPhoneUI {
     }
     this.state = state;
     this.activeTab = tab;
+    if (tab === 'bank') this.bankTab = 'ringkasan';
     this.activeWaMsgId = null;
     this.mapSelectedPin = null;
     if (tab !== 'rooms') this.roomsFocusRoomId = null;

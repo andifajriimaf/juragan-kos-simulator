@@ -1,8 +1,5 @@
-// Layar m-Banking di HP Juragan (tab "bank"): saldo, laporan, tagihan, stok usaha,
-// promo, pinjaman + cicilan, dan riwayat mutasi. Dipindah dari
-// `JuraganPhoneUI.renderBank` supaya tiap aplikasi HP punya modul sendiri (SRP).
-// Isi & perilakunya tidak diubah, hanya pindah file.
-
+import { agendaIcon, agendaMenu } from './agendaUi.ts';
+import { getCalendarDate } from './calendarTab.ts';
 import type { GameState } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
 import { computeMinInstallment, ECONOMY_CONFIG, getRatingTierInfo } from '../../data/economyConfig.ts';
@@ -28,17 +25,65 @@ export interface BankTabView {
   showInstallmentForm: boolean;
 }
 
-/** HTML layar m-Banking sesuai sub-tab aktif. */
-export function renderBankTab(st: GameState, view: BankTabView): string {
-  const allTx = st.bankHistory || [];
-  const history = [...allTx].reverse();
-  const sewaIn = allTx.filter((t) => t.amount > 0 && t.category === 'sewa').reduce((s, t) => s + t.amount, 0);
-  const usahaIn = allTx.filter((t) => t.amount > 0 && t.category !== 'sewa').reduce((s, t) => s + t.amount, 0);
-  const totalOut = st.totalSpent || allTx.filter((t) => t.amount < 0).reduce((s, t) => s + Math.abs(t.amount), 0);
-  const netProfit = st.totalEarned - totalOut;
+const bankTitles = { ringkasan: 'Bank Juragan', keuangan: 'Keuangan', pinjaman: 'Pinjaman', mutasi: 'Mutasi' };
 
-  const tier = getRatingTierInfo(st.rating);
-  const occRooms = st.rooms.filter((r) => r.tenant);
+/** Hanya render sub-menu aktif. Mutasi dan investasi bisa berisi banyak baris. */
+export function renderBankTab(st: GameState, view: BankTabView): string {
+  const tab = view.bankTab;
+  const date = getCalendarDate(st.day);
+  const subtitle = tab === 'ringkasan' ? 'Ringkasan' : tab === 'mutasi' ? 'Semua transaksi'
+    : tab === 'keuangan' ? `${date.monthName} ${date.year}` : 'Saldo ' + formatRp(st.money);
+  const leading = tab === 'ringkasan' ? agendaIcon('bank') :
+    `<button type="button" data-bank-tab="ringkasan" aria-label="Kembali ke Bank">${agendaIcon('back')}</button>`;
+  const totalOut = st.totalSpent || (tab === 'ringkasan'
+    ? (st.bankHistory ?? []).reduce((n, t) => n + Math.max(0, -t.amount), 0) : 0);
+  const info = tab !== 'ringkasan' ? '' : agendaMenu('Info rekening', 'info', `
+    <p>${escapeHtml(st.player.name)} · Saldo ${formatRp(st.money)}</p>
+    <p>Total masuk ${formatRp(st.totalEarned)}<br>Total keluar ${formatRp(totalOut)}</p>
+    ${renderAccountReport(st, totalOut)}`);
+  const header = `<div class="phone-app-header bank-header" data-agenda>
+      ${leading}<div class="agenda-copy">${bankTitles[tab]}<small class="bank-sub">${subtitle}</small></div>${info}
+    </div>`;
+  if (tab === 'mutasi') return header + renderHistory(st);
+  const body = tab === 'keuangan' ? renderFinanceBody(st)
+    : tab === 'pinjaman' ? renderLoans(st, view)
+    : renderBalance(st, date.monthName, totalOut);
+  return header + `<div class="phone-scroll-body agenda-body bank-${tab}">${body}</div>`;
+}
+
+function bankLink(tab: Exclude<BankSubTab, 'ringkasan'>, note: string): string {
+  const icon = tab === 'keuangan' ? 'chart' : tab === 'mutasi' ? 'swap' : 'wallet';
+  return `<button type="button" class="agenda-card" data-bank-tab="${tab}">
+    <span class="agenda-tile ${icon}">${agendaIcon(icon)}</span>
+    <span class="agenda-copy">${bankTitles[tab]}<small>${note}</small></span>${agendaIcon('next')}
+  </button>`;
+}
+
+function renderBalance(st: GameState, month: string, totalOut: number): string {
+  const debt = st.risk?.loanBalance ?? 0;
+  const note = st.money < 0 ? 'Saldo minus · Cek opsi' : st.risk?.unpaidStaffSalary ? 'Gaji tertunggak'
+    : debt > 0 ? 'Utang ' + formatRp(debt) : 'Tidak ada cicilan';
+  return `<div class="agenda-wallet">
+      <div class="agenda-saldo"><small>Saldo aktif</small><strong>${formatRp(st.money)}</strong></div>
+      <div class="agenda-totals">
+        <div>Masuk<b class="in">${formatRp(st.totalEarned)}</b></div>
+        <div>Keluar<b class="out">${formatRp(totalOut)}</b></div>
+      </div>
+    </div>
+    ${bankLink('mutasi', (st.bankHistory?.length ?? 0) + ' transaksi')}
+    ${bankLink('keuangan', 'Arus kas ' + month)}
+    ${bankLink('pinjaman', note)}
+    <details data-phone-section="invest" class="hp-card"><summary>Target investasi</summary>
+      ${renderInvestmentGoalCard(st)}
+    </details>`;
+}
+
+function renderAccountReport(st: GameState, totalOut: number): string {
+  const allTx = st.bankHistory ?? [];
+  const sewaIn = allTx.reduce((s, t) => t.amount > 0 && t.category === 'sewa' ? s + t.amount : s, 0);
+  const usahaIn = allTx.reduce((s, t) => t.amount > 0 && t.category !== 'sewa' ? s + t.amount : s, 0);
+  const netProfit = st.totalEarned - totalOut;
+  const occRooms = st.rooms.filter(r => r.tenant);
   const acCount = occRooms.filter((r) => r.furniture.ac).length;
   const fanCount = occRooms.filter((r) => r.furniture.kipas || r.block === 'B').length;
   const mb = ECONOMY_CONFIG.monthlyBills;
@@ -48,6 +93,37 @@ export function renderBankTab(st: GameState, view: BankTabView): string {
     (st.staffHired ? getStaffSalary(st, 'ujang') : 0) +
     (st.laundryStaffHired && st.sideBusiness === 'laundry' ? getStaffSalary(st, 'rini') : 0);
   const estMonthlyTotal = estElec + estWater + mb.rtAndTrashFee + estStaff;
+  return `
+    <div class="bank-report-grid">
+      <div class="bank-report-box">
+        <div class="bank-report-lbl">Sewa (mutasi)</div>
+        <div class="bank-report-val in">+${formatRp(sewaIn)}</div>
+      </div>
+      <div class="bank-report-box">
+        <div class="bank-report-lbl">Non-sewa (mutasi)</div>
+        <div class="bank-report-val in">+${formatRp(usahaIn)}</div>
+      </div>
+      <div class="bank-report-box">
+        <div class="bank-report-lbl">Selisih total</div>
+        <div class="bank-report-val ${netProfit >= 0 ? 'in' : 'out'}">${netProfit >= 0 ? '+' : '−'}${formatRp(Math.abs(netProfit))}</div>
+      </div>
+    </div>
+    <div class="bill-card bank-section-card">
+      <div class="phone-detail-row bank-section-head">
+        <strong>⚡ Estimasi Tagihan (10 Hari)</strong>
+        <span class="bank-section-amt">${formatRp(estMonthlyTotal)}/10 hari</span>
+      </div>
+      <div class="cal-detail-desc bank-section-desc">
+        Listrik (${acCount} AC, ${fanCount} Kipas): <b>${formatRp(estElec)}</b> · Air: <b>${formatRp(estWater)}</b><br/>
+        Iuran RT: <b>${formatRp(mb.rtAndTrashFee)}</b>${estStaff > 0 ? ` · Staf: <b>${formatRp(estStaff)}</b>` : ''} · PBB/thn: <b>${formatRp(mb.annualPbbTax)}</b>
+      </div>
+    </div>
+  `;
+}
+
+function renderLoans(st: GameState, view: BankTabView): string {
+  const tier = getRatingTierInfo(st.rating);
+  const occRooms = st.rooms.filter(r => r.tenant);
   const risk = st.risk;
   const loanBal = risk?.loanBalance ?? 0;
   const loanSource = risk?.loanSource ?? 'none';
@@ -57,151 +133,58 @@ export function renderBankTab(st: GameState, view: BankTabView): string {
     risk?.criticalDebtStartDay != null
       ? Math.max(0, ECONOMY_CONFIG.debt.criticalDebtDays - (st.day - risk.criticalDebtStartDay))
       : null;
-  const txHtml = renderBankTxList(history, st.day);
-  const loanCardHtml = renderBankLoanCard(st, view, loanBal, loanSource, unpaidStaffArrears, criticalLeft, risk, tier, occRooms);
-  const recoveryPlan = buildCashRecoveryPlan(st);
-  const recoveryCardHtml = recoveryPlan.active ? renderRecoveryPlanCard(recoveryPlan) : '';
-  const investmentCardHtml = renderInvestmentGoalCard(st);
-  const ctx: BankTabContentCtx = { st, view, sewaIn, usahaIn, totalOut, netProfit, estMonthlyTotal, acCount, fanCount, estElec, estWater, mb, estStaff, tier, loanCardHtml, recoveryCardHtml, investmentCardHtml, txHtml, history, risk };
-  const bankTabContent = renderBankTabContent(ctx);
-  return `
-      <div class="phone-app-header bank-header">
-        <div class="phone-header-copy phone-header-summary">
-          <div>
-            <div class="wa-chat-name">m-Banking</div>
-            <div class="wa-chat-sub">${escapeHtml(st.player.name)}</div>
-          </div>
-          <div class="shop-bal-pill">${formatRp(st.money)}</div>
-        </div>
+  const plan = buildCashRecoveryPlan(st);
+  return `${plan.active ? renderRecoveryPlanCard(plan) : ''}
+    ${renderBankLoanCard(st, view, loanBal, loanSource, unpaidStaffArrears, criticalLeft, risk, tier, occRooms)}
+    <div class="bill-card bank-section-card" style="border-left:4px solid ${tier.badgeColor};">
+      <div class="cal-detail-top">
+        <strong style="color:${tier.badgeColor};font-size:10.5px;">${tier.label}</strong>
+        <span style="font-size:9.5px;font-weight:700;color:#475569;">Reputasi ${st.reputation ?? 60}/100</span>
       </div>
-      <div class="phone-sub-tabs bank-tabs">
-        <button type="button" class="phone-sub-tab ${view.bankTab === 'ringkasan' ? 'active' : ''}" data-bank-tab="ringkasan">Ringkasan</button>
-        <button type="button" class="phone-sub-tab ${view.bankTab === 'keuangan' ? 'active' : ''}" data-bank-tab="keuangan">Keuangan</button>
-        <button type="button" class="phone-sub-tab ${view.bankTab === 'pinjaman' ? 'active' : ''}" data-bank-tab="pinjaman">Pinjaman${loanBal > 0 ? ' <span class="sub-tab-dot danger">!</span>' : ''}</button>
-        <button type="button" class="phone-sub-tab ${view.bankTab === 'mutasi' ? 'active' : ''}" data-bank-tab="mutasi">Mutasi</button>
-      </div>
-      <div class="phone-scroll-body phone-clean-body">
-        ${bankTabContent}
-      </div>
-    `;
-}
-interface BankTabContentCtx {
-  st: GameState;
-  view: BankTabView;
-  sewaIn: number;
-  usahaIn: number;
-  totalOut: number;
-  netProfit: number;
-  estMonthlyTotal: number;
-  acCount: number;
-  fanCount: number;
-  estElec: number;
-  estWater: number;
-  mb: typeof ECONOMY_CONFIG.monthlyBills;
-  estStaff: number;
-
-  tier: ReturnType<typeof getRatingTierInfo>;
-  loanCardHtml: string;
-  /** Rencana penyelamatan kas saat saldo minus (kosong bila saldo aman). */
-  recoveryCardHtml: string;
-  /** Kartu target investasi akhir permainan (opsional). */
-  investmentCardHtml: string;
-  txHtml: string;
-  history: NonNullable<GameState['bankHistory']>;
-  risk: GameState['risk'];
+      <div class="cal-detail-desc bank-section-desc">${tier.effectsSummary}</div>
+    </div>
+  `;
 }
 
-function renderBankTabContent(ctx: BankTabContentCtx): string {
-  const { st, view, sewaIn, usahaIn, totalOut, netProfit, estMonthlyTotal, acCount, fanCount, estElec, estWater, mb, estStaff, tier, loanCardHtml, recoveryCardHtml, investmentCardHtml, txHtml, history } = ctx;
-  return     view.bankTab === 'keuangan'
-      ? renderFinanceBody(st)
-      : view.bankTab === 'ringkasan'
-      ? `
-          <div class="bank-card">
-            <div class="bank-card-lbl">SALDO REKENING AKTIF</div>
-            <div class="bank-card-bal">${formatRp(st.money)}</div>
-            <div class="bank-card-stats">
-              <div class="bank-card-stat">
-                <span class="bank-card-stat-lbl">Total masuk</span>
-                <b class="bank-card-stat-val in">${formatRp(st.totalEarned)}</b>
-              </div>
-              <div class="bank-card-stat">
-                <span class="bank-card-stat-lbl">Total keluar</span>
-                <b class="bank-card-stat-val out">${formatRp(totalOut)}</b>
-              </div>
-            </div>
-          </div>
-          <div class="bank-report-grid">
-            <div class="bank-report-box">
-              <div class="bank-report-lbl">Sewa (mutasi)</div>
-              <div class="bank-report-val in">+${formatRp(sewaIn)}</div>
-            </div>
-            <div class="bank-report-box">
-              <div class="bank-report-lbl">Non-sewa (mutasi)</div>
-              <div class="bank-report-val in">+${formatRp(usahaIn)}</div>
-            </div>
-            <div class="bank-report-box">
-              <div class="bank-report-lbl">Selisih total</div>
-              <div class="bank-report-val ${netProfit >= 0 ? 'in' : 'out'}">${netProfit >= 0 ? '+' : '−'}${formatRp(Math.abs(netProfit))}</div>
-            </div>
-          </div>
-          <div class="bill-card bank-section-card">
-            <div class="phone-detail-row bank-section-head">
-              <strong>⚡ Estimasi Tagihan (10 Hari)</strong>
-              <span class="bank-section-amt">${formatRp(estMonthlyTotal)}/10 hari</span>
-            </div>
-            <div class="cal-detail-desc bank-section-desc">
-              Listrik (${acCount} AC, ${fanCount} Kipas): <b>${formatRp(estElec)}</b> · Air: <b>${formatRp(estWater)}</b><br/>
-              Iuran RT: <b>${formatRp(mb.rtAndTrashFee)}</b>${estStaff > 0 ? ` · Staf: <b>${formatRp(estStaff)}</b>` : ''} · PBB/thn: <b>${formatRp(mb.annualPbbTax)}</b>
-            </div>
-          </div>
-          ${investmentCardHtml}
-        `
-      : view.bankTab === 'pinjaman'
-      ? `
-          ${recoveryCardHtml}
-          ${loanCardHtml}
-          <div class="bill-card bank-section-card" style="border-left:4px solid ${tier.badgeColor};">
-            <div class="cal-detail-top">
-              <strong style="color:${tier.badgeColor};font-size:10.5px;">${tier.label}</strong>
-              <span style="font-size:9.5px;font-weight:700;color:#475569;">Reputasi ${st.reputation ?? 60}/100</span>
-            </div>
-            <div class="cal-detail-desc bank-section-desc">${tier.effectsSummary}</div>
-          </div>
-        `
-      : `
-          <div class="phone-sub-heading" style="margin-top:0;">Riwayat Mutasi (${history.length})</div>
-          <div class="hp-tools">
-            <input type="search" aria-label="Cari mutasi" placeholder="Cari transaksi" data-hp-filter="txquery"><select aria-label="Urutkan mutasi" data-hp-filter="txsort"><option value="">Terbaru</option><option value="old">Terlama</option><option value="amount">Nominal terbesar</option></select>
-            <select aria-label="Arah mutasi" data-hp-filter="flow"><option value="">Semua</option><option value="in">Masuk</option><option value="out">Keluar</option></select>
-            <select aria-label="Kategori" data-hp-filter="cat"><option value="">Kategori</option>${['sewa','perbaikan','usaha','belanja','lainnya'].map(c => '<option>'+c+'</option>').join('')}</select>
-            <select aria-label="Periode" data-hp-filter="age"><option value="">Riwayat</option><option value="1">Hari ini</option><option value="7">7 hari</option><option value="10">10 hari</option><option value="30">30 hari</option></select>
-          </div><small data-hp-empty hidden>Tidak ada transaksi yang cocok.</small>
-          <div class="bank-tx-list">${txHtml}</div>
-        `;;
+function renderHistory(st: GameState): string {
+  const history = [...(st.bankHistory ?? [])].reverse();
+  const filter = agendaMenu('Filter mutasi', 'filter', `<div class="hp-tools">
+    <select aria-label="Urutkan mutasi" data-hp-filter="txsort"><option value="">Terbaru</option><option value="old">Terlama</option><option value="amount">Nominal terbesar</option></select>
+    <select aria-label="Arah mutasi" data-hp-filter="flow"><option value="">Semua</option><option value="in">Masuk</option><option value="out">Keluar</option></select>
+    <select aria-label="Kategori" data-hp-filter="cat"><option value="">Kategori</option>${['sewa','perbaikan','usaha','belanja','lainnya'].map(c => '<option>'+c+'</option>').join('')}</select>
+    <select aria-label="Periode" data-hp-filter="age"><option value="">Riwayat</option><option value="1">Hari ini</option><option value="7">7 hari</option><option value="10">10 hari</option><option value="30">30 hari</option></select>
+  </div>`);
+  return `<div class="agenda-search">
+      <label>${agendaIcon('search')}<input type="search" aria-label="Cari mutasi" placeholder="Cari transaksi" data-hp-filter="txquery"></label>
+      ${filter}
+    </div>
+    <div class="phone-scroll-body agenda-body agenda-history">
+      ${history.length ? '<small data-hp-empty hidden>Tidak ada transaksi yang cocok.</small>' : ''}
+      <div>${renderBankTxList(history, st.day)}</div>
+    </div>`;
 }
 
 function renderBankTxList(history: NonNullable<GameState['bankHistory']>, today: number): string {
-  return     history.length === 0
+  return history.length === 0
       ? renderUiState('empty', 'Belum ada mutasi transaksi rekening.', {
           hint: 'Transaksi sewa, belanja, & usaha akan tercatat di sini.',
           extraClass: 'phone-empty',
         })
       : history
-          .map(
-            (tx) => `
-              <div class="bank-tx-row" data-flow="${tx.amount >= 0 ? 'in' : 'out'}" data-cat="${tx.category}" data-age="${today - tx.day}" data-tx-amount="${Math.abs(tx.amount)}">
-                <div>
-                  <div class="bank-tx-title">${transactionIconFor(tx.category, tx.title).icon} ${escapeHtml(tx.title)}</div>
-                  <div class="bank-tx-sub">Hari ${tx.day} · ${tx.category.toUpperCase()}</div>
-                </div>
-                <div class="bank-tx-amt ${tx.amount >= 0 ? 'in' : 'out'}">
-                  ${tx.amount >= 0 ? '+' : '−'}${formatRp(Math.abs(tx.amount))}
-                </div>
-              </div>
-            `
-          )
-          .join('');;
+          .map(tx => {
+            const flow = tx.amount >= 0 ? 'in' : 'out';
+            const date = getCalendarDate(tx.day);
+            const title = escapeHtml(tx.title);
+            return `<details class="agenda-tx" data-flow="${flow}" data-cat="${escapeHtml(tx.category)}" data-age="${today - tx.day}" data-tx-amount="${Math.abs(tx.amount)}">
+              <summary>
+                <span aria-hidden="true" class="agenda-arrow ${flow}">${agendaIcon(flow === 'in' ? 'incoming' : 'outgoing')}</span>
+                <span class="agenda-copy"><span>${title}</span><small>${date.date} ${date.monthName}</small></span>
+                <b class="${flow}">${flow === 'in' ? '+' : '−'}${formatRp(Math.abs(tx.amount))}</b>
+              </summary>
+              <p>${transactionIconFor(tx.category, tx.title).icon} ${title}<br>Hari ${tx.day} · ${escapeHtml(tx.category.toUpperCase())}</p>
+            </details>`;
+          })
+          .join('');
 }
 
 function renderBankLoanCard(st: GameState, view: BankTabView, loanBal: number, loanSource: NonNullable<GameState['risk']>['loanSource'], unpaidStaffArrears: number, criticalLeft: number | null, risk: GameState['risk'], tier: ReturnType<typeof getRatingTierInfo>, occRooms: GameState['rooms']): string {

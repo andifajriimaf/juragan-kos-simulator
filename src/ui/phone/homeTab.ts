@@ -51,14 +51,14 @@ export const PHONE_APP_TIPS: Readonly<Record<string, { title: string; desc: stri
   billing: { title: 'Tips Tagihan', desc: 'Kirim pengingat WA sekali ketuk ke penghuni yang jatuh tempo agar sewa cepat cair.' },
   rooms: { title: 'Tips Kamar Kos', desc: 'Pantau kebersihan, fasilitas, dan tarif sewa kamar. Gunakan filter di atas untuk cari cepat.' },
   peta: { title: 'Tips Peta Kos', desc: 'Titik kuning menandakan posisimu sekarang—pakai denah untuk cek kamar & fasilitas sekitar.' },
-  bank: { title: 'Tips m-Banking', desc: 'Cek arus kas, mutasi transaksi, dan opsi pinjaman modal darurat di sub-menu atas.' },
+  bank: { title: 'Tips m-Banking', desc: 'Cek arus kas, mutasi transaksi, dan opsi pinjaman modal darurat lewat ringkasan Bank.' },
   laporan: { title: 'Tips Laporan', desc: 'Bandingkan pemasukan & pengeluaran mingguan untuk menjaga arus kas kos tetap sehat.' },
   cuaca: { title: 'Tips Cuaca & Jam', desc: 'Cek jam in-game, cuaca sekarang, perkiraan 6 jam ke depan, & jam terbit/terbenam matahari.' },
   shop: { title: 'Tips Toko Online', desc: 'Pilih target kamar di atas lalu beli kasur, kipas/AC, atau cat untuk menaikkan tarif sewa.' },
   renovasi: { title: 'Tips Renovasi', desc: 'Upgrade bertahap membuka Lantai 2, Blok B, hingga Laundry Kiloan untuk penghasilan ekstra.' },
   staf: { title: 'Tips Staf Kos', desc: 'Staf membantu menyapu dan menjaga operasional harian saat kamar makin penuh.' },
   rival: { title: 'Tips Prestasi & Rival', desc: 'Klaim hadiah prestasi uang tunai di sini sambil memantau progres melawan Kos Melati.' },
-  tugas: { title: 'Tips Tugas Harian', desc: 'Ketuk tugas yang belum selesai untuk langsung diarahkan ke lokasinya.' },
+  tugas: { title: 'Tips Tugas Harian', desc: 'Ketuk tugas untuk melihat petunjuk, melacak, atau menuju lokasinya.' },
 };
 
 function loadSeenAppTips(): Set<string> {

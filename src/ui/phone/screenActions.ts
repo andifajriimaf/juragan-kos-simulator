@@ -89,6 +89,15 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
     host.screenEl.querySelector('[data-purchase-preview]')?.remove();
     return;
   }
+  const close = pick('.agenda-close');
+  if (close) {
+    const sheet = close.closest('details');
+    if (sheet) {
+      sheet.open = false;
+      sheet.querySelector('summary')?.focus({ preventScroll: true });
+    }
+    return;
+  }
   const tipBtn = pick('#btn-dismiss-phone-tip');
   if (tipBtn) {
     const appId = tipBtn.dataset.tipApp;
@@ -283,6 +292,7 @@ function handlePhoneHomeSection(ctx: PhoneClickCtx): boolean {
     if (!PHONE_THEME_ENABLED && app === 'theme') return true;
     host.activeTab = app;
     host.activeWaMsgId = null;
+    if (app === 'bank') host.bankTab = 'ringkasan';
     if (app === 'wa') host.cb.onMarkWaRead();
     host.render();
     return true;
@@ -342,6 +352,12 @@ function handlePhoneTasksSection(ctx: PhoneClickCtx): boolean {
   const { host, pick, click } = ctx;
   // ── Tugas Harian ──
   // P4-03: pilih fokus target aktivitas harian sesuai strategi pemain.
+  if (pick('[data-agenda-more]')) {
+    const sheet = host.screenEl.querySelector<HTMLDetailsElement>('.agenda-sheet[open]');
+    if (sheet) sheet.open = false;
+    host.screenEl.querySelector('.agenda-more')?.scrollIntoView({ block: 'start' });
+    return true;
+  }
   const focusBtn = pick('[data-task-focus]');
   if (focusBtn) {
     const focusId = focusBtn.dataset.taskFocus;

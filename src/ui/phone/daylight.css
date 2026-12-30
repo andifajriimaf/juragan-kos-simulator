@@ -1,3 +1,5 @@
+@import './agenda.css';
+
 /* Daylight only. Keep the existing app layout, tour and navigation. */
 div.phone-device[data-phone-theme="daylight"] {
   background: #674837;
