@@ -12,7 +12,7 @@ export function gardenSoil(): THREE.BufferGeometry {
     points.push(x,y,z);
     tones.push(light,light,light);
   }
-  for (const [scale, height, shade] of [[1,-.066,.48],[.92,-.012,.84],[.79,.004,1.12]]) {
+  for (const [scale, height, shade] of [[1,-.054,.61],[.91,-.013,.86],[.79,.003,1.04]]) {
     for (const [x,z] of border) vertex(x*scale,height,z*scale,shade);
   }
   vertex(0,.009,0,1);

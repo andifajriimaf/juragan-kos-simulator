@@ -55,7 +55,7 @@ export function produceGeometry(crop: GardenCropId, material: THREE.MeshStandard
   if (crop==='wortel') {
     k.cyl(0xfa8122,0,-.024,0,.075,.009,.241,8);
   } else if (crop==='tomat') {
-    k.ball(0xec4533,0,0,0,.128,.11,.128);
+    k.add(new THREE.IcosahedronGeometry(1,1).scale(.122,.106,.122),0xe54a2f,0,0,0);
   } else if (crop==='cabai') {
     k.cyl(0xe83820,0,.035,0,.048,.033,.15,8);
     k.cyl(0xeb4026,.024,-.085,0,.035,.004,.114,7,0,0,.45);
@@ -66,12 +66,12 @@ export function produceGeometry(crop: GardenCropId, material: THREE.MeshStandard
   const leafy = crop==='kangkung'||crop==='sawi';
   for(let i=0;i<5;i++){
     const a=i*Math.PI*2/5;
-    const length=leafy ? .136 : crop==='jagung' ? .096 : crop==='wortel' ? .062 : .025;
-    const width=crop==='sawi' ? .062 : leafy ? .036 : .024;
+    const length=leafy ? (crop==='sawi' ? .111 : .148) : crop==='jagung' ? .096 : crop==='wortel' ? .062 : .025;
+    const width=crop==='sawi' ? .078 : leafy ? .028 : .024;
     const y=leafy ? .01 : crop==='jagung' ? -.065 : .105;
     k.add(new THREE.IcosahedronGeometry(1,0).scale(width,length,.023),
       i%2?0x76ad3e:0x42833b,Math.sin(a)*.045,y,Math.cos(a)*.045,
-      crop==='tomat'?1.34:.43,a);
+      crop === 'tomat' ? 1.34 : crop === 'sawi' ? .62 : .33, a);
   }
   if(leafy) k.cyl(0xb8d96b,0,-.09,0,.044,.028,.106);
   k.finish();

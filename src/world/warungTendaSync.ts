@@ -47,7 +47,7 @@ export function syncWarungTendaVisuals(host: WarungTendaSyncHost): void {
 
   const gltfLoader = createGltfLoader();
   gltfLoader.load(
-    './models/smooth/warung-pecel-lele.glb?v=2',
+    './models/smooth/warung-pecel-lele.glb?v=3',
     (gltf) => {
       const model = gltf.scene;
       const box = new THREE.Box3().setFromObject(model);
@@ -88,7 +88,7 @@ export function syncWarungTendaVisuals(host: WarungTendaSyncHost): void {
     new THREE.SphereGeometry(0.09, 10, 8),
     new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 1.8 })
   );
-  bulb.position.set(0, 2.38, 0.25);
+  bulb.position.set(0, 1.76, 0.25);
   g.add(bulb);
 
   const embers = new THREE.Mesh(
@@ -156,10 +156,10 @@ export function syncWarungTendaVisuals(host: WarungTendaSyncHost): void {
     })
     .catch((err) => host.logAssetError('Gagal memuat bu-dewi.glb:', err));
 
-  const closedBadge = makeBadgeSprite('WARUNG TUTUP (17:00-03:00)', '#b91c1c');
+  const closedBadge = makeBadgeSprite('Buka 17.00 - 03.00', '#21533f');
   closedBadge.name = 'warung_closed_badge';
-  closedBadge.scale.set(1.45, 0.42, 1);
-  closedBadge.position.set(0.15, 1.55, 0.42);
+  closedBadge.scale.set(1.22, 0.39, 1);
+  closedBadge.position.set(0.48, 0.61, 1.31);
   closedBadge.visible = false;
   g.add(closedBadge);
 

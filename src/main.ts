@@ -1653,6 +1653,7 @@ class JuraganKosGame {
     const legacy = level === 'peringatan' ? 'warn' : level === 'kritis' ? 'danger' : '';
     div.className = `toast ${legacy} notif-${level}`.trim();
     const cue = level === 'kritis' ? 'Kritis · ' : level === 'peringatan' ? 'Perhatian · ' : '';
+    if (!this.phone?.visible) div.classList.add('world-toast');
     div.textContent = cue + msg;
     this.elToastContainer.appendChild(div);
     setTimeout(() => {
@@ -5817,8 +5818,8 @@ class JuraganKosGame {
     const p = this.state.player;
     const portraitImage =
       p.gender === 'female'
-        ? './portraits/pemilik_wanita.jpg'
-        : './portraits/pemilik_pria.jpg';
+        ? './portraits/hud-ibu.webp'
+        : './portraits/hud-bapak.webp';
     this.openRpgDialogue({
       speakerName: p.name,
       speakerRole: `Pemilik ${this.state.kosName || 'Kos Berkah'}`,

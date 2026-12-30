@@ -185,7 +185,9 @@ export function buildRoomFront(host: RoomInteriorHost, cx: number, idx: number, 
   const { leakDropsGroup, leakDrops } = createRoomLeakDrops(cx, baseY, parent);
   const brokenAlertSprite = makeBadgeSprite('🔧', '#ea580c');
   brokenAlertSprite.position.set(cx, baseY + 2.28, -4.35);
-  brokenAlertSprite.scale.set(0.58, 0.58, 1);
+  brokenAlertSprite.material.sizeAttenuation = false;
+  brokenAlertSprite.material.depthWrite = false;
+  brokenAlertSprite.scale.set(0.052, 0.052, 1);
   brokenAlertSprite.visible = false;
   parent.add(brokenAlertSprite);
   const statusIndicator = buildRoomStatusIndicator(cx, baseY, parent);
@@ -539,21 +541,25 @@ function buildRoomPlantAndPoster(host: RoomInteriorHost, cx: number, idx: number
   host.addBox(0.92, 0.68, 0.05, 0, 0, 0, darkWoodMat, posterGroup);
   const artTex = makeCanvasTexture(200, 140, (ctx, w, h) => {
     const grad = ctx.createLinearGradient(0, 0, w, h);
-    grad.addColorStop(0, '#fbcfe8');
-    grad.addColorStop(0.5, '#fde68a');
-    grad.addColorStop(1, '#bae6fd');
+    const style = idx % 3;
+    grad.addColorStop(0, ['#f3af86', '#87b8bb', '#ecada1'][style]);
+    grad.addColorStop(0.55, '#ffe6ad');
+    grad.addColorStop(1, '#b6dccc');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#f97316';
     ctx.beginPath();
-    ctx.arc(w * 0.65, h * 0.38, 28, 0, Math.PI * 2);
+    ctx.arc(w * (style === 1 ? .33 : .68), h * .35, 25, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#0f766e';
-    ctx.beginPath();
-    ctx.moveTo(0, h);
-    ctx.lineTo(w * 0.45, h * 0.45);
-    ctx.lineTo(w * 0.85, h);
-    ctx.fill();
+    for (let layer = 0; layer < 2; layer++) {
+      ctx.fillStyle = layer ? ['#32725c', '#246061', '#6d7451'][style] : '#86a794';
+      const summit = w * (style === 1 ? .7 : .35);
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      ctx.lineTo(layer ? summit : w - summit, h * (layer ? .46 : .6));
+      ctx.lineTo(w, h);
+      ctx.fill();
+    }
   });
   const artPlane = new THREE.Mesh(
     new THREE.PlaneGeometry(0.82, 0.58),

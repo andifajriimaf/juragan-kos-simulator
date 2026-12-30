@@ -52,8 +52,12 @@ export function makeRackRow() {
     const transform = new THREE.Matrix4();
     for (let i = 0; i < 3; i++) {
       const x = center + (i - 1) * 4;
-      racks.setMatrixAt(i, transform.makeTranslation(x - 1.18, surfaceY - 0.12, -3.18));
-      mats.setMatrixAt(i, transform.makeTranslation(x, surfaceY + 0.009, -2.55));
+      const style = (i + (center ? 1 : 0) + (surfaceY > 3 ? 1 : 0)) % 3;
+      racks.setMatrixAt(i, transform.makeRotationY(style === 1 ? Math.PI : 0)
+        .setPosition(x - 1.18, surfaceY - 0.12, -3.18));
+      mats.setMatrixAt(i, transform.makeRotationY(.035 * (style - 1))
+        .setPosition(x, surfaceY + 0.009, -2.55));
+      mats.setColorAt(i, new THREE.Color([0xfff9ec, 0xbfeddb, 0xffc5ae][style]));
     }
     racks.receiveShadow = mats.receiveShadow = true;
     target.add(racks, mats);

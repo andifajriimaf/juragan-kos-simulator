@@ -17,8 +17,8 @@ const CLOUD_SIZE = 128;
 const TAU = Math.PI * 2;
 
 // Warna permukaan per jenis cuaca (sRGB). Kedalaman dangkal di tepi memudar ke biru tua.
-const SHALLOW_THAWED = 0x89e1bf;
-const DEEP_THAWED = 0x348eaa;
+const SHALLOW_THAWED = 0x97e4c8;
+const DEEP_THAWED = 0x29889c;
 const SHALLOW_FROZEN = 0xf4fbff;
 const DEEP_FROZEN = 0xb9d7e6;
 /** Jarak (meter) dari tepi barat/selatan sampai air mencapai warna paling dalam. */

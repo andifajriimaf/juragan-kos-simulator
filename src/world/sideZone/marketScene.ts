@@ -8,7 +8,8 @@ import { activePointCount } from './lakeRenderPerf.ts';
 import { MarketPlantShadows } from './marketCaster.ts';
 import { batchRigidChildren } from '../rigidBatches.ts';
 import { marketMarkings, patioTiles, curbStone } from './marketPolish.ts';
-import { addRipples, plantTreeBeds, rainStreak } from './marketFinish.ts';
+import { addRipples, plantTreeBeds } from './marketFinish.ts';
+import { rainStreak } from './rainStreak.ts';
 import { dressMarketGate } from './marketGateDecor.ts';
 import { marketPaving, dressMarketWalk } from './marketWalk.ts';
 import { streetDecor, patioFence, eastFence, streetXs, sidewalks } from './marketStreetDecor.ts';
@@ -148,8 +149,8 @@ export class MarketZone {
   private readonly hemiLight: THREE.HemisphereLight;
   private readonly sunLight: THREE.DirectionalLight;
   private readonly fog: THREE.Fog;
-  private readonly skyColor = new THREE.Color(0x9bd3f7);
-  private readonly fogColor = new THREE.Color(0xbce0f7);
+  private readonly skyColor = new THREE.Color(0xa4d9ef);
+  private readonly fogColor = new THREE.Color(0xc5e3ee);
   private readonly sunColor = new THREE.Color(0xfff4dd);
   private readonly hemiSky = new THREE.Color(0x9fd7ff);
   private readonly hemiGround = new THREE.Color(0x5b6470);
@@ -207,7 +208,7 @@ export class MarketZone {
 
   constructor(day = 1, staged = false) {
     this.scene.background = this.skyColor.clone();
-    this.fog = new THREE.Fog(0xbce0f7, 34, 96);
+    this.fog = new THREE.Fog(0xc5e3ee, 34, 96);
     this.scene.fog = this.fog;
 
     this.hemiLight = new THREE.HemisphereLight(0x9fd7ff, 0x5b6470, 0.92);
@@ -1448,13 +1449,13 @@ export class MarketZone {
       this.sunLight.intensity = isRain ? 0.82 : 1.08;
       this.hemiLight.intensity = 0.92;
     } else {
-      this.skyColor.setHex(isRain ? 0x8ea4bc : isCloudy ? 0xa8b8bd : 0x9bd3f7);
-      this.fogColor.setHex(isRain ? 0xa1b5ca : isCloudy ? 0xb9c8cc : 0xbce0f7);
+      this.skyColor.setHex(isRain ? 0x8ea4bc : isCloudy ? 0xa8b8bd : 0xa4d9ef);
+      this.fogColor.setHex(isRain ? 0xa1b5ca : isCloudy ? 0xb9c8cc : 0xc5e3ee);
       this.sunColor.setHex(isRain ? 0xe5eef8 : 0xfff4dd);
       this.hemiSky.setHex(isRain ? 0xb8cade : 0xa3daff);
-      this.hemiGround.setHex(0x5f6b76);
+      this.hemiGround.setHex(isRain ? 0x5f6b76 : 0x967e68);
       this.sunLight.intensity = isRain ? 0.92 : isCloudy ? 1.15 : 1.42;
-      this.hemiLight.intensity = isRain ? 0.98 : 0.95;
+      this.hemiLight.intensity = isRain ? 0.98 : 1.05;
     }
 
     (this.scene.background as THREE.Color).copy(this.skyColor);

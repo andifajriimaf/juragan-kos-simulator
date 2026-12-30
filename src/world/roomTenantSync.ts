@@ -138,7 +138,13 @@ export function syncRoomShellState(
     const shouldShow = installed && !hiddenByUpgrade;
     rv.furnitureMeshes[ft].userData.installed = shouldShow;
     rv.furnitureMeshes[ft].visible = shouldShow && !rv.interiorCulled;
-    rv.slotMeshes[ft].visible = !installed && (state.inventory[ft] ?? 0) > 0;
+    // Keep the upgrade target raycastable without painting the blue box over installed furniture.
+    const occupied = hiddenByUpgrade ||
+      (ft === 'kasur_mewah' && rState.furniture.kasur) ||
+      (ft === 'meja_bagus' && rState.furniture.meja);
+    const slot = rv.slotMeshes[ft];
+    slot.visible = !installed && (state.inventory[ft] ?? 0) > 0;
+    if (!Array.isArray(slot.material)) slot.material.visible = !occupied;
   }
 
   // 6.1.3: lampu + ikon status kamar di depan pintu (rusak/kotor/terisi/kosong).
