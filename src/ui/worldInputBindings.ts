@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import type { InteractableInfo } from '../types.ts';
 import { sfx } from '../audio/index.ts';
+import { closeLeftLotFishingOverlay, isLeftLotFishingOverlayOpen } from './modals/leftLotFishingModal.ts';
 
 export interface WorldInputBindingsHost {
   readonly started: boolean;
@@ -12,6 +13,7 @@ export interface WorldInputBindingsHost {
   readonly pakRtIntroLocked: boolean;
   readonly hudTourActive: boolean;
   readonly photoModeActive: boolean;
+  readonly playerActivityActive: boolean;
   readonly currentTarget: InteractableInfo | null;
   readonly elTouchInteract: HTMLElement;
   readonly btnPlaceCarriedPlant: HTMLElement;
@@ -48,7 +50,7 @@ export interface WorldInputBindingsHost {
 }
 
 function isWorldInteractionBlocked(host: WorldInputBindingsHost): boolean {
-  return !host.started || host.modalOpen || host.dialogueVisible ||
+  return !host.started || host.modalOpen || host.dialogueVisible || host.playerActivityActive ||
     host.pakRtIntroLocked || host.hudTourActive || host.photoModeActive ||
     host.phoneVisible || !host.elPauseOverlay.classList.contains('hidden');
 }
@@ -168,6 +170,13 @@ export function bindKeyboardShortcuts(host: WorldInputBindingsHost): void {
           sfx.playClick();
           host.exitPhotoMode();
         }
+        return;
+      }
+      // Hanya tutup lapisan teratas. Esc saat mancing tidak sekaligus membuka jeda.
+      if ((e.code === 'Escape' || e.code === 'KeyX') && isLeftLotFishingOverlayOpen() &&
+          !host.modalOpen && !host.dialogueVisible && !host.phoneVisible && host.elPauseOverlay.classList.contains('hidden')) {
+        e.preventDefault();
+        closeLeftLotFishingOverlay();
         return;
       }
       if (e.code === 'Escape') {

@@ -89,7 +89,6 @@ import {
 } from './ui/modals/leftLotGardenModal';
 import {
   closeLeftLotFishingOverlay,
-  isLeftLotFishingCastInProgress,
   isLeftLotFishingOverlayOpen,
   openLeftLotFishingModal,
   type LeftLotFishingModalHost,
@@ -441,6 +440,7 @@ import {
   type GameClockTickHost,
 } from './game/core/gameClockTick';
 import { tickNightGuestEventsState, type NightGuestTickHost } from './game/core/nightGuestTick';
+import { isPlayerActivityActive } from './ui/playerActivity';
 import {
   updatePlayerAudioAndEnergyState,
   type PlayerAudioEnergyHost,
@@ -2585,19 +2585,11 @@ class JuraganKosGame {
       toggleCameraMode: () => this.controls.toggleCameraMode(),
       togglePhotoMode: () => this.togglePhotoMode(),
       openBagModal: () => {
-        if (isLeftLotFishingCastInProgress()) {
-          this.toast('Selesaikan tarikan pancing dulu sebelum membuka Tas!', 'warn');
-          return;
-        }
-        closeLeftLotFishingOverlay();
+        if (this.blockedByFishing()) return;
         openLeftLotBagModal(this.leftLotBagHost());
       },
       openFastTravelMap: () => {
-        if (isLeftLotFishingCastInProgress()) {
-          this.toast('Selesaikan tarikan pancing dulu sebelum membuka Peta!', 'warn');
-          return;
-        }
-        closeLeftLotFishingOverlay();
+        if (this.blockedByFishing()) return;
         this.openPhone('peta');
       },
       exitPhotoMode: () => this.exitPhotoMode(),
@@ -2657,6 +2649,7 @@ class JuraganKosGame {
       get photoModeActive() {
         return self.photoModeActive;
       },
+      get playerActivityActive() { return self.playerActivityActive; },
       get currentTarget() {
         return self.currentTarget;
       },
@@ -6134,6 +6127,7 @@ class JuraganKosGame {
   }
 
   private returnToMainMenu() {
+    this.stopLeftLotActivities();
     if (this.photoModeActive) this.exitPhotoMode(false);
     this.setCameraPanelOpen(false);
     this.started = false;
@@ -6620,6 +6614,7 @@ class JuraganKosGame {
     this.viewportResizeObserver = null;
     this.hudTopbarResizeObserver?.disconnect();
     this.hudTopbarResizeObserver = null;
+    this.stopLeftLotActivities();
     this.uiAbort.abort();
     this.phone.dispose();
     this._sleepCutscene?.dispose();
@@ -6843,6 +6838,7 @@ class JuraganKosGame {
     this.maybeDisposeIdleSideZones(dt);
     const canWalkthrough =
       this.started &&
+      !this.controls.movementLocked &&
       !photoModeNow &&
       !this.zoneTransitioning &&
       !this.ownerRoomActive &&
@@ -7327,6 +7323,10 @@ class JuraganKosGame {
     }, 2400);
   }
 
+  private get playerActivityActive(): boolean {
+    return isPlayerActivityActive(this.world, this.activeZone === 'left_lot' ? this.leftLotZone : null);
+  }
+
   private _playerAudioEnergyHost: PlayerAudioEnergyHost | null = null;
 
   /** Update pemain per frame (gerak, ambience, energi) — isinya di `./ui/playerAudioEnergy.ts`. */
@@ -7348,7 +7348,9 @@ class JuraganKosGame {
           return null;
         },
         get activeZone() { return self.activeZone; },
-        get forceMovementLocked() { return self.zoneTransitioning || self.ownerRoomTransitioning; },
+        get forceMovementLocked() {
+          return self.zoneTransitioning || self.ownerRoomTransitioning || self.playerActivityActive;
+        },
         get introWalkActive() { return self.introWalkActive; },
         get isStarted() { return self.started; },
         get isModalOpen() { return self.modalOpen; },
@@ -7561,7 +7563,20 @@ class JuraganKosGame {
     updateAutoCloseDoorsState(host);
   }
 
+  private blockedByFishing(): boolean {
+    if (!isLeftLotFishingOverlayOpen()) return false;
+    this.toast('Tekan ✕ untuk berhenti mancing dulu.', 'warn');
+    return true;
+  }
+
+  private canStartFastTravel(): boolean {
+    if (!this.playerActivityActive) return true;
+    if (!this.blockedByFishing()) this.toast('Tunggu kegiatan selesai dulu.', 'warn');
+    return false;
+  }
+
   private fastTravelTo(targetId: FastTravelTargetId): void {
+    if (!this.canStartFastTravel()) return;
     if (this.ownerRoomActive || this.ownerRoomTransitioning) this.exitOwnerRoomImmediate();
     const spots = buildFastTravelSpots(this.state);
     const spot = spots.find((s) => s.id === targetId);
@@ -7651,6 +7666,7 @@ class JuraganKosGame {
 
   /** Lompat cepat ke Rumah Juragan dari pin Peta Kos: langsung masuk lewat pintu rumah. */
   private fastTravelToOwnerRoom(): void {
+    if (!this.canStartFastTravel()) return;
     if (this.ownerRoomActive || this.ownerRoomTransitioning) {
       this.toast('Kamu sudah di Rumah Juragan.', 'ok');
       return;
@@ -7887,14 +7903,18 @@ class JuraganKosGame {
     }
   }
 
+  private stopLeftLotActivities(): void {
+    closeLeftLotFishingOverlay();
+    this.leftLotZone?.cancelGardenActionAnim(this.world.playerRoot);
+  }
+
   private returnToKosZoneImmediate(): void {
     if (this.ownerRoomActive || this.ownerRoomTransitioning) this.exitOwnerRoomImmediate();
     if (this.activeZone === 'kos') return;
     const prevZone = this.activeZone;
     this.sideZoneOcclusion.restoreAll();
     this.sideZoneDisposer.touch(prevZone, Date.now());
-    closeLeftLotFishingOverlay();
-    this.leftLotZone?.cancelGardenActionAnim(this.world.playerRoot);
+    this.stopLeftLotActivities();
     this.activeZone = 'kos';
     this.controls.customWalkBounds = null;
     this.controls.customGroundY = null;
@@ -8142,8 +8162,7 @@ class JuraganKosGame {
       // Wait before reparenting the player; on timeout the previous map stays usable.
       await waitForMapAssets(assetStart, report, loadAbort.signal);
       if (this.disposed) return;
-      closeLeftLotFishingOverlay();
-      this.leftLotZone?.cancelGardenActionAnim(this.world.playerRoot);
+      this.stopLeftLotActivities();
       if (target === 'left_lot') {
         if (!this.leftLotZone) {
           throw new Error('Side zone was not built');

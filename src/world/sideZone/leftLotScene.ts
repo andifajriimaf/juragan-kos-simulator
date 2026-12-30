@@ -1074,6 +1074,10 @@ export class LeftLotZone {
     return dx * dx + dz * dz > 0.001 ? Math.atan2(dx, dz) : null;
   }
 
+  public get gardenActionActive(): boolean {
+    return this.gardenAnimator.state.active;
+  }
+
   /** Batalkan animasi kebun yang sedang berjalan (aman saat pindah zona). */
   public cancelGardenActionAnim(playerRoot?: THREE.Object3D | null): void {
     this.gardenAnimator.state.active = false;

@@ -78,6 +78,11 @@ export function endHudActivity(): void {
   timedDurationMs = 0;
 }
 
+// Hanya pekerjaan Juragan. Timer mesin Laundry tetap berjalan saat pemain pergi.
+export function isTimedActivityActive(atMs?: number): boolean {
+  return timedLabel !== '' && (atMs ?? nowMs()) - timedStartMs < timedDurationMs;
+}
+
 /** Isi snapshot dari aktivitas berdurasi yang sedang berjalan; selesai → otomatis berhenti. */
 export function readTimedActivity(atMs: number, out: HudActivitySnapshot): void {
   out.active = false;
@@ -87,7 +92,7 @@ export function readTimedActivity(atMs: number, out: HudActivitySnapshot): void 
   if (!timedLabel) return;
   const elapsedSec = (atMs - timedStartMs) / 1000;
   const durationSec = timedDurationMs / 1000;
-  if (elapsedSec >= durationSec) {
+  if (!isTimedActivityActive(atMs)) {
     endHudActivity();
     return;
   }
