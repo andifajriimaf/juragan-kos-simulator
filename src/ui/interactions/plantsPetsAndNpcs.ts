@@ -327,14 +327,48 @@ export function performStreetNpcInteraction(host: PlantsPetsAndNpcsHost, target:
   const st = host.currentState();
   sfx.playClick();
   host.setTalkingStreetNpc(target.id);
+  const npcName = target.npcName || 'Warga Sekitar';
+  const npcRole = target.npcRole || 'Pejalan Kaki';
+  const speaker = {
+    speakerName: npcName,
+    speakerRole: npcRole,
+    portrait: applyNpcModelToPortrait(host.portraitForStreetNpc(npcName), target.npcModel),
+  };
+  const sellerShop = target.marketShop;
+  const leave = {
+    label: sellerShop ? 'Aku pamit dulu, ya. Terima kasih!' : 'Aku pamit dulu, ya. Hati-hati di jalan!',
+    onSelect: () => {
+      sfx.playClick();
+      host.closeModal();
+    },
+  };
+
+  if (sellerShop) {
+    host.openRpgDialogue({
+      ...speaker,
+      text: `"${getMarketSellerGreeting(sellerShop)}"`,
+      choices: [
+        {
+          label: getMarketSellerBuyLabel(sellerShop),
+          sublabel: getMarketSellerBuySublabel(sellerShop, st.day),
+          tone: 'success',
+          onSelect: () => {
+            sfx.playClick();
+            host.openMarketShop(sellerShop);
+          },
+        },
+        leave,
+      ],
+    });
+    return;
+  }
+
   const spGreet = ensureStoryProgress(st);
   if (!host.hasGreetedStreetNpc(target.id)) {
     host.markGreetedStreetNpc(target.id);
     spGreet.passersbyGreetedCount = (spGreet.passersbyGreetedCount ?? 0) + 1;
     host.save();
   }
-  const npcName = target.npcName || 'Warga Sekitar';
-  const npcRole = target.npcRole || 'Pejalan Kaki';
   const kosName = st.kosName || 'Kos Berkah';
   const bizHint =
     st.sideBusiness === 'laundry'
@@ -353,19 +387,13 @@ export function performStreetNpcInteraction(host: PlantsPetsAndNpcsHost, target:
   const helpedIds = streetChores.helpedStreetNpcIds ?? [];
   const promotedIds = streetChores.promotedStreetNpcIds ?? [];
   const alreadyInteractedNpc = helpedIds.includes(target.id) || promotedIds.includes(target.id);
-  const sellerShop = target.marketShop;
-  const greeting = sellerShop
-    ? getMarketSellerGreeting(sellerShop)
-    : alreadyInteractedNpc
-      ? `Ketemu lagi, Juragan! Makasih buat tadi, ya. Besok kita sambung lagi.`
-      : lines[Math.floor(Math.random() * lines.length)];
-  const canHelpToday = !alreadyInteractedNpc && (streetChores.streetHelpCount ?? 0) < 4;
-  const canPromoteNpc = !alreadyInteractedNpc;
+  const greeting = alreadyInteractedNpc
+    ? `Ketemu lagi, Juragan! Makasih buat tadi, ya. Besok kita sambung lagi.`
+    : lines[Math.floor(Math.random() * lines.length)];
   // Promo Furnitur Keliling baru terbuka setelah ekspansi Blok B (lahan_baru) & muncul jarang-jarang (~25% warga)
   let npcDealHash = st.day * 31;
   for (let i = 0; i < target.id.length; i++) npcDealHash = (npcDealHash * 17 + target.id.charCodeAt(i)) >>> 0;
   const canStreetDeal =
-    !sellerShop &&
     Boolean(st.upgrades.lahan_baru) &&
     !alreadyInteractedNpc &&
     !streetChores.streetDealUsed &&
@@ -373,35 +401,13 @@ export function performStreetNpcInteraction(host: PlantsPetsAndNpcsHost, target:
   const dealItem = FURNITURE_CATALOG[st.day % FURNITURE_CATALOG.length];
   const dealPrice = Math.round((dealItem.price * 0.7) / 5000) * 5000;
   host.openRpgDialogue({
-    speakerName: npcName,
-    speakerRole: npcRole,
+    ...speaker,
     text: `"${greeting}"`,
-    portrait: applyNpcModelToPortrait(host.portraitForStreetNpc(npcName), target.npcModel),
     choices: [
-      ...(sellerShop
-        ? [
-            {
-              label: getMarketSellerBuyLabel(sellerShop),
-              sublabel: getMarketSellerBuySublabel(sellerShop, st.day),
-              tone: 'success' as const,
-              onSelect: () => {
-                if (!sellerShop) return;
-                sfx.playClick();
-                host.openMarketShop(sellerShop);
-              },
-            },
-          ]
-        : []),
       ...buildPromoteStreetNpcChoice(host, st, target, npcName, kosName, hasReadyRoom, streetChores),
       ...buildStreetDealChoice(host, st, target, streetChores, canStreetDeal, dealItem, dealPrice),
       ...buildHelpStreetNpcChoice(host, st, target, npcName, streetChores),
-      {
-        label: 'Aku pamit dulu, ya. Hati-hati di jalan!',
-        onSelect: () => {
-          sfx.playClick();
-          host.closeModal();
-        },
-      },
+      leave,
     ],
   });
 }

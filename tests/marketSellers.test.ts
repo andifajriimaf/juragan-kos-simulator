@@ -10,6 +10,9 @@ import {
 import { MARKET_DAILY_PROMO_POOL, getDailyMarketPromo } from '../src/game/sideZone/marketRules.ts';
 import { applyNpcModelToPortrait } from '../src/ui/dialogue/rpgDialogueLauncher.ts';
 import type { QuaterniusCharOptions } from '../src/world/QuaterniusCharacterLoader.ts';
+import { createInitialState } from '../src/game/save/saveState.ts';
+import { performStreetNpcInteraction, type PlantsPetsAndNpcsHost } from '../src/ui/interactions/plantsPetsAndNpcs.ts';
+import type { DialogueOpenConfig } from '../src/ui/dialogue/NpcDialogueUI.ts';
 import type { MarketShopId } from '../src/types.ts';
 
 const villagers = readFileSync(resolve('src/world/sideZone/marketVillagers.ts'), 'utf8');
@@ -57,6 +60,57 @@ test('jual beli lewat obrolan penjual: dialog punya tombol beli yang membuka dag
   for (const shop of ALL_SHOPS) {
     assert.doesNotMatch(marketScene, new RegExp(`kind: 'market_${shop}_shop'`));
   }
+});
+
+function talkToNpc(marketShop?: MarketShopId) {
+  const state = createInitialState();
+  state.upgrades.lahan_baru = true;
+  const dialogs: DialogueOpenConfig[] = [];
+  const events: string[] = [];
+  const host: Partial<PlantsPetsAndNpcsHost> = {
+    currentState: () => state,
+    setTalkingStreetNpc: () => {},
+    portraitForStreetNpc: () => undefined,
+    hasGreetedStreetNpc: () => false,
+    markGreetedStreetNpc: () => {},
+    save: () => {},
+    ensureDailyChores: () => ({
+      day: state.day, sweptMorning: false, wateredAfternoon: false,
+      codDelivered: false, coffeeSoldCount: 0, galonRefilled: false,
+    }),
+    openRpgDialogue: (cfg) => dialogs.push(cfg),
+    openMarketShop: (shop) => events.push(shop),
+    closeModal: () => events.push('close'),
+  };
+  performStreetNpcInteraction(host as PlantsPetsAndNpcsHost, {
+    id: 'market_villager_1', kind: 'street_npc', label: 'Ngobrol', npcName: 'Bu Tarmi', marketShop,
+  });
+  assert.equal(dialogs.length, 1);
+  return { dialog: dialogs[0], events, state };
+}
+
+test('pedagang hanya menawarkan dagangan tokonya dan pilihan pamit', () => {
+  for (const shop of ALL_SHOPS) {
+    const { dialog, events, state } = talkToNpc(shop);
+    assert.equal(dialog.choices.length, 2, shop);
+    const [buy, leave] = dialog.choices;
+    assert.equal(buy.label, getMarketSellerBuyLabel(shop));
+    assert.equal(buy.sublabel, getMarketSellerBuySublabel(shop, state.day));
+    assert.match(leave.label, /pamit/i);
+    assert.deepEqual(events, []);
+    buy.onSelect();
+    assert.deepEqual(events, [shop]);
+    leave.onSelect();
+    assert.deepEqual(events, [shop, 'close']);
+    assert.equal(state.story?.passersbyGreetedCount ?? 0, 0);
+  }
+});
+
+test('warga pasar yang berjalan tetap bisa dibantu dan diajak promosi kos', () => {
+  const { dialog, state } = talkToNpc();
+  assert.ok(dialog.choices.some(({ label }) => label.startsWith('Bantu ')));
+  assert.ok(dialog.choices.some(({ label }) => label.startsWith('Promosikan ')));
+  assert.equal(state.story?.passersbyGreetedCount, 1);
 });
 
 test('potret dialog penjual Pasar RT 04 mengikuti model 3D NPC yang berdiri di depannya', () => {
