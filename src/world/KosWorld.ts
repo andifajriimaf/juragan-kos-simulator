@@ -284,6 +284,7 @@ import {
   quaterniusChars,
   quaterniusOptsFromPlayer,
 } from './QuaterniusCharacterLoader';
+import { isStationaryGesture } from './characters/stationaryGesture';
 
 export const FLOOR2_Y = 3.28;
 
@@ -1391,12 +1392,13 @@ export class KosWorld {
   }
 
   public playPlayerGesture(gesture: CharacterGesture, duration = 1.15) {
+    // Rig mengabaikan gestur saat berjalan, termasuk ketika joystick masih ditahan.
+    if (isStationaryGesture(gesture)) this.setPlayerWalking(false);
     this.playerRig?.playGesture?.(gesture, duration);
   }
 
-  /** Kunci gerak pemain sementara saat animasi menyapu sampah berlangsung agar tidak meluncur aneh. */
   public isPlayerMovementLocked(): boolean {
-    return this.playerHandPropKind === 'broom' && this.playerHandPropTimer > 0;
+    return this.playerHandPropTimer > 0 || isStationaryGesture(this.playerRig?.activeGesture);
   }
 
   private _transientResetHost: TransientResetHost | null = null;
@@ -1499,7 +1501,7 @@ export class KosWorld {
             : kind === 'serve_coffee'
               ? 'serve_coffee'
               : 'water';
-      this.playerRig.playGesture(gesture, duration);
+      this.playPlayerGesture(gesture, duration);
     }
   }
 

@@ -486,6 +486,7 @@ export function createRiggedGlbNpc(
       }
     },
     setBuildAndHeight(_bodyBuild: number, _heightRatio: number) {},
+    get activeGesture() { return gestureTimer > 0 ? gestureKind : null; },
     playGesture(gesture: CharacterGesture, duration = 1.6) {
       // While walking, keep the locomotion clip: swapping it for a gesture makes the feet slide.
       if (walking) return;

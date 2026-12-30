@@ -1,5 +1,8 @@
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import { createInitialState } from '../src/game/save/saveState.ts';
+import { isPlayerActivityActive } from '../src/ui/playerActivity.ts';
+import { closeLeftLotFishingOverlay, openLeftLotFishingModal } from '../src/ui/modals/leftLotFishingModal.ts';
 import * as THREE from 'three';
 import { bindTouchInput } from '../src/controls/touchInput.ts';
 import type { InputHost } from '../src/controls/inputHost.ts';
@@ -164,7 +167,7 @@ function worldFixture(t: TestContext) {
   replaceGlobal(t, 'window', win);
   const host: { -readonly [K in keyof WorldInputBindingsHost]: WorldInputBindingsHost[K] } = {
     started: true, modalOpen: false, dialogueVisible: false, pakRtIntroLocked: false,
-    hudTourActive: false, photoModeActive: false, phoneVisible: false, wasDragging: false,
+    hudTourActive: false, photoModeActive: false, phoneVisible: false, wasDragging: false, playerActivityActive: false,
     currentTarget: { id: 'door', kind: 'door' as const, label: 'Pintu' },
     elTouchInteract: interact as unknown as HTMLElement,
     btnPlaceCarriedPlant: place as unknown as HTMLElement,
@@ -194,7 +197,7 @@ function worldFixture(t: TestContext) {
 
 test('landscape: modal/dialog/HP/tur/pause/foto memblokir interaksi dunia & tombol HUD', (t) => {
   const { host, events, pause, clickAll, key } = worldFixture(t);
-  for (const field of ['modalOpen', 'dialogueVisible', 'pakRtIntroLocked', 'hudTourActive', 'photoModeActive', 'phoneVisible'] as const) {
+  for (const field of ['modalOpen', 'dialogueVisible', 'pakRtIntroLocked', 'hudTourActive', 'photoModeActive', 'phoneVisible', 'playerActivityActive'] as const) {
     host[field] = true;
     clickAll(); key('KeyE'); key('KeyF');
     assert.deepEqual(events, [], field);
@@ -221,4 +224,35 @@ test('landscape: input teks dan key repeat tidak memicu shortcut game', (t) => {
   assert.deepEqual(events, []);
   key('KeyP'); key('Tab');
   assert.deepEqual(events, ['phone', 'rooms']);
+});
+
+test('mancing mengunci gerak sejak panel dibuka sampai ✕, X atau Esc ditekan', t => {
+  const { key, host, pause } = worldFixture(t);
+  const close = new EventTarget();
+  replaceGlobal(t, 'document', {
+    body: { appendChild() {} },
+    createElement: () => ({
+      style: {}, appendChild() {}, remove() {}, querySelectorAll: () => [],
+      querySelector: (selector: string) => selector === '#fi-close' ? close : null,
+    }),
+  });
+  t.after(closeLeftLotFishingOverlay);
+  const world = { isPlayerMovementLocked: () => false };
+  const lot = { gardenActionActive: false };
+  const active = () => isPlayerActivityActive(world, lot);
+  for (const button of ['touch', 'KeyX', 'Escape']) {
+    openLeftLotFishingModal({
+      state: createInitialState('normal'), getWeather: () => 'sunny',
+      setFishingAnimState() {}, openBagModal() {}, openShopModal() {}, toast() {}, syncAndSave() {},
+    });
+    assert.equal(active(), true);
+    host.modalOpen = true;
+    key('KeyX');
+    assert.equal(active(), true);
+    host.modalOpen = false;
+    if (button === 'touch') close.dispatchEvent(new Event('click'));
+    else key(button);
+    assert.equal(active(), false);
+    assert.ok(pause.classList.contains('hidden'));
+  }
 });
