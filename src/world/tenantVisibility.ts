@@ -47,6 +47,7 @@ export function behindRoomPanel(wall: THREE.Mesh, camera: THREE.PerspectiveCamer
 
 export interface TenantView {
   camera?: THREE.PerspectiveCamera;
+  trackPhonePart?: (mesh: THREE.Mesh) => void;
   readonly frustum: THREE.Frustum;
 }
 

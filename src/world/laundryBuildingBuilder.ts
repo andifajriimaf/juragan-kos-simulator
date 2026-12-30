@@ -163,13 +163,15 @@ export function buildDedicatedLaundryBuilding(
   host.laundryBackWall = backWall;
 
   const rightWall = host.addBox(0.18, 3.35, 7.4, 4.85, 1.74, 0, wallWarmMat, g, true, true);
+  rightWall.userData.kosSidePanel = true;
   host.laundryRightWall = rightWall;
 
   // Left storefront glass wall (tall windows like IMG_0805!)
   const leftWallSolid = new THREE.Group();
   host.addBox(0.18, 0.35, 7.4, -4.85, 0.24, 0, wallWarmMat, leftWallSolid, false, true);
   host.addBox(0.18, 0.55, 7.4, -4.85, 3.12, 0, wallWarmMat, leftWallSolid, false, false);
-  host.addBox(0.18, 2.4, 3.2, -4.85, 1.62, -2.1, wallWarmMat, leftWallSolid, false, true);
+  const panel = host.addBox(0.18, 2.4, 3.2, -4.85, 1.62, -2.1, wallWarmMat, leftWallSolid, false, true);
+  panel.userData.kosSidePanel = true;
   // Tall glass window bay on front-left
   host.addBox(0.06, 2.42, 3.8, -4.85, 1.62, 1.65, glassWinMat, leftWallSolid, false, false);
   for (const mz of [-0.25, 1.0, 2.25, 3.55]) {

@@ -1,3 +1,5 @@
+import { KosPanels } from './kosPanels.ts';
+import { KosTransforms } from './kosTransforms.ts';
 import { KosSceneryRow } from './kosSceneryRow.ts';
 import { ActiveBuffer } from './activeBuffer.ts';
 import * as THREE from 'three';
@@ -23,12 +25,16 @@ export class KosInstancePass {
   private readonly building: Batch[] = [];
   private readonly shop: Batch[] = [];
   readonly tenantView: TenantView = { frustum: this.view };
+  private readonly panels = new KosPanels(this.tenantView);
+  private readonly transforms: KosTransforms;
   private readonly depth: KosSunBatch[] = [];
   private readonly scene: THREE.Scene;
   readonly dispose: () => void;
 
   constructor(scene: THREE.Scene, skip: THREE.Object3D[], sun?: THREE.DirectionalLight) {
     this.scene = scene;
+    this.transforms = new KosTransforms(scene);
+    this.tenantView.trackPhonePart = mesh => this.panels.install(mesh);
     this.collect(scene, this.building, skip, sun);
     for (const row of this.rows) row.mount(scene);
     const before = scene.onBeforeRender;
@@ -41,6 +47,7 @@ export class KosInstancePass {
           scene.overrideMaterial || !scene.matrixWorld.equals(identity)) return;
       pass.view.setFromProjectionMatrix(pass.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       pass.tenantView.camera = camera;
+      pass.panels.prepare(scene, camera);
       const shadows = renderer.shadowMap;
       const refreshing = shadows.enabled && (shadows.autoUpdate || shadows.needsUpdate);
       if (camera.layers.mask & 1) {
@@ -58,6 +65,9 @@ export class KosInstancePass {
     };
     this.dispose = () => {
       this.restore();
+      this.tenantView.trackPhonePart = undefined;
+      this.panels.dispose();
+      this.transforms.dispose();
       this.clear(this.shop);
       this.clear(this.building);
       for (const row of this.rows) row.dispose();
@@ -71,6 +81,8 @@ export class KosInstancePass {
   }
 
   replaceShop(root: THREE.Group): void {
+    this.panels.resetShop();
+    this.transforms.resetShop();
     this.clear(this.shop);
     this.collect(root, this.shop, []);
   }
@@ -86,11 +98,13 @@ export class KosInstancePass {
 
   private collect(root: THREE.Object3D, batches: Batch[], skip: THREE.Object3D[], sun?: THREE.DirectionalLight): void {
     const shop = batches === this.shop;
+    const props = new Set<THREE.Mesh>();
     const shadowGroups = new Map<THREE.BufferGeometry, KosPart[]>();
     const shapes = new Map<string, THREE.BufferGeometry>();
     const groups = new Map<string, KosPart[]>();
     const visit = (mesh: THREE.Object3D): void => {
       if (skip.includes(mesh) || mesh instanceof THREE.LOD || mesh instanceof THREE.Bone) return;
+      this.transforms.watch(mesh, shop);
       for (const child of mesh.children) visit(child);
       if (root === this.scene && mesh instanceof THREE.InstancedMesh &&
           (mesh.name.startsWith('distant-tree-') || mesh.name.startsWith('road-curb-') ||
@@ -105,6 +119,7 @@ export class KosInstancePass {
           mesh.renderOrder || mesh.layers.mask !== 1 || !mesh.frustumCulled ||
           mesh.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender ||
           mesh.onAfterRender !== THREE.Object3D.prototype.onAfterRender) return;
+      props.add(mesh);
       const mat = mesh.material;
       if (!(mat instanceof THREE.MeshStandardMaterial || mat instanceof THREE.MeshLambertMaterial ||
           mat instanceof THREE.MeshBasicMaterial) || mat.transparent || mat.alphaTest || mat.depthWrite === false) return;
@@ -142,6 +157,11 @@ export class KosInstancePass {
       const first = sources[0];
       // Leave pairs of adjacent casters at the gate in their original order.
       if (sources.length < (first.mesh.castShadow ? 3 : 2)) continue;
+      // A partially hidden batch still costs one draw. Spend the panel
+      // checks on individual props and large fixed building sections.
+      for (const { mesh } of sources) {
+        if (!(mesh instanceof THREE.InstancedMesh) && !mesh.userData.kosSidePanel) props.delete(mesh);
+      }
       let capacity = 0;
       for (const { mesh } of sources) capacity += mesh instanceof THREE.InstancedMesh ? mesh.instanceMatrix.count : 1;
       const tinted = sources.some(part => part.material !== first.material);
@@ -163,6 +183,7 @@ export class KosInstancePass {
       batches.push({ draw, sources, stream: new ActiveBuffer(), colors: tinted ? new ActiveBuffer() : undefined,
         caster: first.mesh.castShadow });
     }
+    for (const mesh of props) this.panels.collect(mesh, shop);
   }
 
   private sync(batches: Batch[], camera: THREE.Camera, refreshing: boolean): void {

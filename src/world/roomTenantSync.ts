@@ -507,6 +507,9 @@ function syncTenantPhonePropFor(host: RoomTenantSyncHost, rv: RoomVisuals, chill
       new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.9 }),
       pg
     );
+    for (const part of pg.children) {
+      if (part instanceof THREE.Mesh) host.tenantView?.trackPhonePart?.(part);
+    }
     pg.position.set(0.04, 0.96, 0.34);
     pg.rotation.x = -0.55;
     rig.group.add(pg);
