@@ -52,6 +52,52 @@ export function disposeBadgeTextures(): void {
   badgeTextureCache.clear();
 }
 
+function paintBadge(ctx: CanvasRenderingContext2D, w: number, h: number, text: string, bg: string, fg: string) {
+  const isLong = text.length > 3;
+  ctx.clearRect(0, 0, w, h);
+  if (isLong) {
+    ctx.beginPath();
+    ctx.roundRect(10, 16, w - 20, h - 32, 44);
+    ctx.fillStyle = bg;
+    ctx.fill();
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+    ctx.fillStyle = fg;
+    ctx.font = `bold ${text.length > 6 ? 34 : 40}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, w / 2, h / 2 + 2, w - 44);
+  } else {
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2, 48, 0, Math.PI * 2);
+    ctx.fillStyle = bg;
+    ctx.fill();
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+    ctx.fillStyle = fg;
+    ctx.font = `bold ${text.length > 2 ? 32 : 52}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, w / 2, h / 2 + 3);
+  }
+}
+
+// Only repaint a private progress texture. Static labels share the badge cache.
+export function repaintProgress(sprite: THREE.Sprite, text: string, bg: string): boolean {
+  const texture = sprite.material.map;
+  if (!(texture instanceof THREE.CanvasTexture) || !texture.userData.machineProgress ||
+      texture.userData.shared || text.length <= 3) return false;
+  const canvas = texture.image;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return false;
+  // makeCanvasTexture already applied the device scale to this context.
+  paintBadge(ctx, 256, 128, text, bg, '#ffffff');
+  texture.needsUpdate = true;
+  return true;
+}
+
 /** Rounded badge or circular icon sprite used above characters and objects. */
 export function makeBadgeSprite(
   text: string,
@@ -67,36 +113,7 @@ export function makeBadgeSprite(
     tex = makeCanvasTexture(
       cw,
       128,
-      (ctx, w, h) => {
-        ctx.clearRect(0, 0, w, h);
-        if (isLong) {
-          ctx.beginPath();
-          ctx.roundRect(10, 16, w - 20, h - 32, 44);
-          ctx.fillStyle = bg;
-          ctx.fill();
-          ctx.lineWidth = 8;
-          ctx.strokeStyle = '#ffffff';
-          ctx.stroke();
-          ctx.fillStyle = fg;
-          ctx.font = `bold ${text.length > 6 ? 34 : 40}px sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(text, w / 2, h / 2 + 2, w - 44);
-        } else {
-          ctx.beginPath();
-          ctx.arc(w / 2, h / 2, 48, 0, Math.PI * 2);
-          ctx.fillStyle = bg;
-          ctx.fill();
-          ctx.lineWidth = 8;
-          ctx.strokeStyle = '#ffffff';
-          ctx.stroke();
-          ctx.fillStyle = fg;
-          ctx.font = `bold ${text.length > 2 ? 32 : 52}px sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(text, w / 2, h / 2 + 3);
-        }
-      },
+      (ctx, w, h) => paintBadge(ctx, w, h, text, bg, fg),
       { generateMipmaps: false }
     );
     if (cache) {

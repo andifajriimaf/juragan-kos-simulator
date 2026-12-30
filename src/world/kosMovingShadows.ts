@@ -63,23 +63,29 @@ export class KosMovingShadows {
     if (!this.remaining || !(box.min.y >= FLOOR)) return true;
     this.remaining--;
     const pad = margin + PAD;
-    let enter = 0;
-    let leave = (box.max.y + pad - FLOOR) / -ray.y;
-    for (let i = 0; i < 6; i++) {
-      const plane = view.planes[i], n = plane.normal;
-      const distance = plane.constant + pad +
-        n.x * (n.x > 0 ? box.max.x : box.min.x) +
-        n.y * (n.y > 0 ? box.max.y : box.min.y) +
-        n.z * (n.z > 0 ? box.max.z : box.min.z);
-      const speed = n.dot(ray);
-      if (speed > 0) enter = Math.max(enter, -distance / speed);
-      else if (speed < 0) leave = Math.min(leave, -distance / speed);
-      else if (distance < 0) leave = -1;
-      if (leave < enter) {
-        this.omitted = true;
-        return false;
-      }
-    }
-    return true;
+    if (poseReachesView(box, view, ray, pad)) return true;
+    this.omitted = true;
+    return false;
   }
+}
+
+// Only valid in the kos exterior, with a downward sun and every possible
+// receiver above FLOOR. Extend all six planes by the full filter radius.
+export function poseReachesView(box: THREE.Box3, view: THREE.Frustum, ray: THREE.Vector3, pad: number): boolean {
+  if (!(ray.y <= -0.8) || !(box.min.y >= FLOOR)) return true;
+  let enter = 0;
+  let leave = (box.max.y + pad - FLOOR) / -ray.y;
+  for (let i = 0; i < 6; i++) {
+    const plane = view.planes[i], n = plane.normal;
+    const distance = plane.constant + pad +
+      n.x * (n.x > 0 ? box.max.x : box.min.x) +
+      n.y * (n.y > 0 ? box.max.y : box.min.y) +
+      n.z * (n.z > 0 ? box.max.z : box.min.z);
+    const speed = n.dot(ray);
+    if (speed > 0) enter = Math.max(enter, -distance / speed);
+    else if (speed < 0) leave = Math.min(leave, -distance / speed);
+    else if (distance < 0) leave = -1;
+    if (leave < enter) return false;
+  }
+  return true;
 }

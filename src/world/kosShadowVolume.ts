@@ -1,4 +1,4 @@
-import { KosMovingShadows } from './kosMovingShadows.ts';
+import { KosMovingShadows, poseReachesView } from './kosMovingShadows.ts';
 import { KosScene } from './kosScene.ts';
 import * as THREE from 'three';
 
@@ -26,6 +26,9 @@ export class KosShadowVolume {
   private readonly motion = new KosMovingShadows();
   private readonly skipped = Array.from({ length: 384 }, () => new THREE.Sphere());
   private count = 0;
+  private readonly poses = Array.from({ length: 32 }, () => new THREE.Box3());
+  private poseCount = 0;
+  private exterior = false;
   private readonly ray = new THREE.Vector3();
   private readonly view = new THREE.Frustum();
   private readonly matrix = new THREE.Matrix4();
@@ -68,12 +71,27 @@ export class KosShadowVolume {
     return !this.highSun || this.motion.keep(box, this.view, this.ray, this.margin);
   }
 
+  // A stationary camera, orbit or sprint zoom may not qualify for the
+  // translation-only cache. Store a bounded snapshot of omitted casters
+  // and revalidate their swept shadows before reusing the map.
+  keepExteriorPose(box: THREE.Box3): boolean {
+    if (!this.highSun || !this.exterior || this.poseCount >= this.poses.length ||
+        poseReachesView(box, this.view, this.ray, this.margin + 1.5)) return true;
+    this.poses[this.poseCount++].copy(box);
+    return false;
+  }
+
   private prepare(sun: THREE.DirectionalLight, map: THREE.WebGLShadowMap, camera: THREE.Camera,
                   player?: THREE.Vector3): void {
     const shadow = sun.shadow;
     const supported = sun.castShadow && map.enabled && map.type === THREE.PCFShadowMap &&
       camera instanceof THREE.PerspectiveCamera && !('isArrayCamera' in camera);
     this.active = false;
+    this.exterior = !!player && camera.layers.mask === 1;
+    if (this.poseCount && (!supported || !this.exterior)) {
+      map.needsUpdate = true;
+      this.poseCount = 0;
+    }
     if (this.count && !supported) {
       map.needsUpdate = true;
       this.count = 0;
@@ -82,6 +100,12 @@ export class KosShadowVolume {
     if (!supported) return;
     this.view.setFromProjectionMatrix(this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     if (!map.autoUpdate && !map.needsUpdate) {
+      for (let i = 0; i < this.poseCount; i++) {
+        if (poseReachesView(this.poses[i], this.view, this.ray, this.margin)) {
+          map.needsUpdate = true;
+          break;
+        }
+      }
       for (let i = 0; i < this.count; i++) {
         if (reachesView(this.view, this.skipped[i], this.ray, this.margin)) {
           map.needsUpdate = true;
@@ -90,7 +114,7 @@ export class KosShadowVolume {
       }
     }
     if (!map.autoUpdate && !map.needsUpdate) return;
-    this.count = 0;
+    this.poseCount = this.count = 0;
     this.ray.subVectors(sun.target.position, sun.position).normalize();
     const c = shadow.camera;
     const texel = Math.max((c.right - c.left) / shadow.mapSize.x, (c.top - c.bottom) / shadow.mapSize.y) / c.zoom;

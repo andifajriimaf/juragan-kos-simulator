@@ -2,6 +2,7 @@
 // penghuni, penempatan aktivitas (tidur, taman, kios, halaman), badge emosi, & HP.
 // Dipisah dari KosWorld; host menyediakan state aktor & aksi pemanggil.
 
+import { roomFronts, seatedViews } from './roomSight.ts';
 import { seatOnBed } from './tenantSeating.ts';
 import * as THREE from 'three';
 import type { FurnitureType, GameState } from '../types';
@@ -236,6 +237,12 @@ export function syncRoomShellState(
           parentObj.add(rig.group);
           host.interactables.push(rig.group);
           rv.tenantRig = rig;
+          const front = roomFronts.get(rv.frontWallGroup);
+          if (front) {
+            front.hidden = false;
+            front.phone = undefined;
+            seatedViews.set(rig.group, front);
+          }
         })
         .catch((err) => {
           if (!host.isGameStarted() || host.tenantIds[idx] !== wantedId ||
@@ -516,6 +523,8 @@ function syncTenantPhonePropFor(host: RoomTenantSyncHost, rv: RoomVisuals, chill
     phoneProp = pg;
   }
   if (phoneProp) phoneProp.visible = chillingOnBed;
+  const sight = seatedViews.get(rig.group);
+  if (sight) sight.phone = phoneProp;
 }
 
 function placeSleepingTenantFor(host: RoomTenantSyncHost, rState: RoomState, rv: RoomVisuals): void {

@@ -41,13 +41,13 @@ export class KosInstancePass {
   private readonly shopDepth: KosSunBatch[] = [];
   private extraActive = false;
   private readonly depth: KosSunBatch[] = [];
-  private readonly actors = new KosActorVisibility();
+  private readonly hidden: THREE.Mesh[] = [];
+  private readonly actors = new KosActorVisibility(this.hidden);
   private readonly parts = new KosStaticVisibility();
   private readonly rows: KosSceneryRow[] = [];
   private readonly cube = new THREE.BoxGeometry();
   private readonly view = new THREE.Frustum();
   private readonly matrix = new THREE.Matrix4();
-  private readonly hidden: THREE.Mesh[] = [];
   private readonly building: Batch[] = [];
   private readonly shop: Batch[] = [];
   private readonly scene: THREE.Scene;
@@ -175,14 +175,14 @@ export class KosInstancePass {
       const geometry = mesh.geometry;
       const box = geometry instanceof THREE.BoxGeometry && (geometry.userData.canonicalBox || mesh.userData.fixedBoxes);
       if (mesh instanceof THREE.InstancedMesh && mesh.instanceColor) return;
-      const shape = box ? 'cube' : shop ? shopGeometryKey(geometry, shapes) : geometry.uuid;
-      const surface = shop && !mesh.userData.keepMaterialOrder
+      const shape = box ? 'cube' : shopGeometryKey(geometry, shapes);
+      const surface = !mesh.userData.keepMaterialOrder && !mat.userData.roomPlaster
         ? surfaceKey(mat) : mat.userData.roomPlaster ? 'plaster' : mat.uuid;
       const key = [shape, surface, mesh.receiveShadow].join('/');
       const size = box ? new THREE.Vector3(geometry.parameters.width, geometry.parameters.height, geometry.parameters.depth) : undefined;
       const part = { mesh, material: mat, geometry, size };
       if (sun && mesh.castShadow) {
-        const depthGeometry = box ? this.cube : geometry;
+        const depthGeometry = box ? this.cube : (groups.get(key)?.[0].geometry ?? geometry);
         const casters = shadowGroups.get(depthGeometry);
         if (casters) casters.push(part);
         else shadowGroups.set(depthGeometry, [part]);
@@ -207,7 +207,7 @@ export class KosInstancePass {
       const first = sources[0];
       let capacity = 0;
       for (const { mesh } of sources) capacity += mesh instanceof THREE.InstancedMesh ? mesh.instanceMatrix.count : 1;
-      const tinted = shop && sources.some(part => part.material !== first.material);
+      const tinted = !first.material.userData.roomPlaster && sources.some(part => part.material !== first.material);
       const material = tinted ? first.material.clone() : first.material;
       const draw = new THREE.InstancedMesh(first.size ? this.cube : first.geometry, material, capacity);
       if (tinted && (material instanceof THREE.MeshStandardMaterial || material instanceof THREE.MeshLambertMaterial)) {
