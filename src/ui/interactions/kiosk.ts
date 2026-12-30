@@ -149,7 +149,7 @@ function bindDispenserButtons(host: KioskHost, target: InteractableInfo, ctx: Di
     host.closeModal();
     host.openQuickRepairMinigame(
       '💧 Isi Ulang Galon Bersama',
-      `Ketuk saat jarum di zona hijau untuk ganti galon bersama (+${formatRupiah(galonPay)} & +0,06★ Rating)!`,
+      `Isi ulang galon bersama (+${formatRupiah(galonPay)} & +0,06★ Rating)!`,
       () => {
         chores.galonRefilled = true;
         if (!st.testMode) {

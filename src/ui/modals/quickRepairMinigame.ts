@@ -1,5 +1,5 @@
-import { sfx } from '../../audio';
-import { QUICK_REPAIR_DURATION_SEC } from '../../game/core/minigameBonuses';
+import { sfx } from '../../audio/index.ts';
+import { openChore, targets, type Chore } from './cozyChore.ts';
 
 export interface QuickRepairMinigameHost {
   readonly staffHired: boolean;
@@ -19,136 +19,106 @@ export function launchQuickRepairMinigame(
   desc: string,
   onDone: (perfect?: boolean) => void
 ): void {
-  let progress = 0;
-  let perfectHits = 0;
-  let pos = 10;
-  let dir = 1;
-  let rafId = 0;
-  let timeLeft = QUICK_REPAIR_DURATION_SEC;
-  let lastTs = performance.now();
-  let finished = false;
-
-  const cleanup = () => {
-    if (rafId) cancelAnimationFrame(rafId);
-    rafId = 0;
-  };
-
-  host.openModal(
-    title,
-    `
-        <div style="font-size:12px;color:#44403c;margin-bottom:6px;line-height:1.35;">${desc}</div>
-        <div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;font-weight:700;margin-bottom:4px;">
-          <span style="color:#15803d;">Ketuk di <strong>Zona Hijau</strong> → Sempurna = Hemat 40% &amp; Lebih Awet!</span>
-          <span id="repair-timer" style="color:#b45309;white-space:nowrap;">⏱ ${QUICK_REPAIR_DURATION_SEC.toFixed(1)} dtk</span>
-        </div>
-        <div id="repair-track" style="position:relative;height:30px;border-radius:999px;background:#cbd5e1;overflow:hidden;border:2px solid #94a3b8;margin-bottom:6px;">
-          <div style="position:absolute;left:35%;width:30%;top:0;bottom:0;background:rgba(34,197,94,0.55);border-left:2px solid #15803d;border-right:2px solid #15803d;"></div>
-          <div id="repair-needle" style="position:absolute;left:0;top:2px;bottom:2px;width:10px;border-radius:5px;background:#dc2626;box-shadow:0 0 6px rgba(220,38,38,0.8);will-change:transform;transform:translate3d(20px,0,0);"></div>
-        </div>
-        <div style="background:#e2e8f0;border-radius:999px;height:10px;overflow:hidden;margin-bottom:6px;">
-          <div id="repair-bar-fill" style="height:100%;width:0%;background:linear-gradient(90deg,#f59e0b,#22c55e);transition:width 0.14s;"></div>
-        </div>
-        <div id="repair-feedback" style="text-align:center;font-size:11.5px;font-weight:700;min-height:16px;color:#0f766e;margin-bottom:6px;"></div>
-        <div class="btn-row" style="gap:6px;flex-wrap:wrap;">
-          <button id="btn-repair-tap" class="btn-success" style="flex:1;font-size:13.5px;padding:9px 10px;">
-            🔧 Sambung / Putar! (0%)
-          </button>
-          <button id="btn-repair-instant" class="btn-secondary" style="font-size:12px;padding:9px 10px;">
-            ⚡ Bayar Instan
-          </button>
-          ${
-            host.staffHired
-              ? `<button id="btn-repair-skip" class="btn-secondary" style="font-size:12px;padding:9px 10px;">Serahkan Kang Ujang</button>`
-              : ''
-          }
-        </div>
-      `
-  );
-
-  const track = document.getElementById('repair-track') as HTMLElement | null;
-  const needle = document.getElementById('repair-needle') as HTMLElement | null;
-  const bar = document.getElementById('repair-bar-fill') as HTMLElement | null;
-  const timerEl = document.getElementById('repair-timer') as HTMLElement | null;
-  const fb = document.getElementById('repair-feedback') as HTMLElement | null;
-  const btn = document.getElementById('btn-repair-tap') as HTMLButtonElement | null;
-  const instantBtn = document.getElementById('btn-repair-instant') as HTMLButtonElement | null;
-  const skipBtn = document.getElementById('btn-repair-skip') as HTMLButtonElement | null;
-  const trackW = Math.max(120, (track?.clientWidth || 260) - 8);
-
-  const finishAction = (isPerfect: boolean) => {
-    if (finished) return;
-    finished = true;
-    cleanup();
-    host.closeModal();
-    host.recordWeeklyProgress('repair_or_clean', 1);
-    if (isPerfect) {
-      host.clampRating(0.04);
-    }
-    onDone(isPerfect);
-  };
-
-  const tick = (now: number) => {
-    if (finished || !host.modalOpen || !needle) {
-      cleanup();
-      return;
-    }
-    const dt = Math.min(0.05, (now - lastTs) / 1000);
-    lastTs = now;
-    timeLeft = Math.max(0, timeLeft - dt);
-    if (timerEl) {
-      timerEl.textContent = `⏱ ${timeLeft.toFixed(1)} dtk`;
-    }
-    if (timeLeft <= 0) {
-      finishAction(false);
-      return;
-    }
-    pos += dir * dt * 112;
-    if (pos >= 96) {
-      pos = 96;
-      dir = -1;
-    } else if (pos <= 4) {
-      pos = 4;
-      dir = 1;
-    }
-    const curTrackW = Math.max(120, (track?.clientWidth || trackW || 260) - 10);
-    needle.style.transform = `translate3d(${((pos / 100) * curTrackW).toFixed(1)}px,0,0)`;
-    rafId = requestAnimationFrame(tick);
-  };
-  rafId = requestAnimationFrame(tick);
-
-  instantBtn?.addEventListener('click', () => {
-    sfx.playClick();
-    finishAction(false);
+  const kind = repairScene(title);
+  const game = openChore(host, kind, title, desc, artwork[kind], manual => {
+    if (manual) host.clampRating(0.04);
+    onDone(manual);
   });
-
-  btn?.addEventListener('click', () => {
-    const inZone = pos >= 36 && pos <= 64;
-    if (inZone) {
-      progress += 50;
-      perfectHits += 1;
-      sfx.playComboStep(perfectHits + 1);
-      if (fb) {
-        fb.style.color = '#15803d';
-        fb.textContent = 'PAS SEMPURNA! Kerja super rapi!';
+  const { board, meter, hint, signal, drag, finish } = game;
+  const tool = board.querySelector('i')!;
+  if (kind === 'jug') {
+    let started = 0;
+    let frame = 0;
+    function stop() {
+      cancelAnimationFrame(frame);
+      board.classList.remove('flowing');
+    }
+    signal.addEventListener('abort', stop, { once: true });
+    function fill(now: number) {
+      meter.value = Math.min(1, Math.max(0, now - started) / 1650);
+      tool.style.transform = 'scaleY(' + meter.value + ')';
+      if (meter.value < 1) frame = requestAnimationFrame(fill);
+      else { stop(); finish(); }
+    }
+    drag((x, y, start) => {
+      if (!start || x < 25 || x > 79 || y > 45) return;
+      sfx.playWaterPlant();
+      started = performance.now() - meter.value * 1650;
+      board.classList.add('flowing');
+      frame = requestAnimationFrame(fill);
+    }, stop);
+  } else if (kind === 'wifi') {
+    let plugged = false;
+    drag((x, y, start) => {
+      if (!plugged && y > 43 && y < 94 && x > 55 && x < 100 && (start || x < 69)) {
+        plugged = true;
+        meter.value = 0.5;
+        sfx.playClick();
+        board.classList.add('plugged');
+        hint.textContent = 'Tekan tombol daya untuk menyalakan WiFi';
+      } else if (plugged && start && Math.hypot(x - 44, (y - 71)/2) < 11) {
+        finish();
       }
-    } else {
-      progress += 34;
-      sfx.playComboStep(1);
-      if (fb) {
-        fb.style.color = '#b45309';
-        fb.textContent = 'Lumayan! Coba pas di zona hijau ya.';
-      }
-    }
-    const pct = Math.min(100, Math.round(progress));
-    if (bar) bar.style.width = `${pct}%`;
-    if (btn) btn.textContent = `Kerjakan Sekarang! (${pct}%)`;
-    if (progress >= 100) {
-      finishAction(perfectHits >= 2);
-    }
-  });
-
-  skipBtn?.addEventListener('click', () => {
-    sfx.playClick();
-    finishAction(false);
-  });
+    });
+  } else if (kind === 'bulb') {
+    let angle = 0;
+    drag((x, y, start) => {
+      const next = Math.atan2(y - 61, (x - 50)*2);
+      if (start) {
+        if (Math.hypot(x - 50, (y - 61)/2) > 22) { angle = NaN; return; }
+        meter.value += 1/3;
+        sfx.playClick();
+      } else if (Number.isFinite(angle)) {
+        const delta = Math.atan2(Math.sin(next-angle), Math.cos(next-angle));
+        meter.value += Math.abs(delta) / (2*Math.PI);
+      } else return;
+      angle = next;
+      tool.style.transform = 'translateY(' + (1-meter.value)*16 + '%) rotate(' + (1-meter.value)*-18 + 'deg)';
+      if (meter.value >= 0.999) finish();
+    });
+  } else if (kind === 'ac') {
+    const patches = board.querySelectorAll('b');
+    let cleaned = 0;
+    drag((x, y) => {
+      if (x < 14 || x > 84 || y < 19 || y > 73) return;
+      tool.style.left = x + '%';
+      tool.style.top = y + '%';
+      patches.forEach((patch, i) => {
+        if (patch.hidden || Math.abs(x - (26 + i*12)) > 9) return;
+        patch.hidden = true;
+        sfx.playSweep();
+        meter.value = ++cleaned / patches.length;
+        if (cleaned === patches.length) finish();
+      });
+    });
+  } else {
+    let count = 0;
+    board.querySelectorAll('button').forEach((btn, i) => {
+      btn.addEventListener('click', () => {
+        btn.disabled = true;
+        tool.style.top = [17, 42, 68][i] + '%';
+        tool.animate([{ transform: 'rotate(-12deg)' }, { transform: 'rotate(12deg)' }], 280);
+        sfx.playComboStep(++count);
+        meter.value = count / 3;
+        if (count === 3) finish();
+      }, { once: true, signal });
+    });
+  }
 }
+
+type Repair = Exclude<Chore, 'water' | 'sweep' | 'coffee'>;
+export function repairScene(title: string): Repair {
+  if (title.includes('Router')) return 'wifi';
+  if (title.includes('Galon')) return 'jug';
+  if (title.includes('Bohlam')) return 'bulb';
+  if (title.includes('Perbaiki AC')) return 'ac';
+  return 'screws';
+}
+
+const artwork: Record<Repair, string> = {
+  bulb: '<i><svg viewBox="0 0 100 104"><path fill="#fff2b9" stroke="#be7726" stroke-width="4" d="M29 1h42v13a46 46 0 1 1-42 0Z"/><path d="M40 3l3 55q-18-20-13 1t20-1q16-22 20 1t-14 0l5-56" fill="none" stroke="#eda12d" stroke-width="5"/></svg></i>',
+  ac: Array.from({ length: 5 }, (_, i) => `<b style="left:${20+i*12}%"></b>`).join('') + '<i></i>',
+  wifi: '<i></i><b></b>',
+  jug: '<i></i><b></b>',
+  screws: targets(3, 'Baut') + '<i></i>',
+};
