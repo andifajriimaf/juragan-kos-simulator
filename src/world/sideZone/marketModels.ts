@@ -1,3 +1,4 @@
+import { waitMarketDetail } from './marketDetail.ts';
 import { DefaultLoadingManager } from 'three';
 import { createGltfLoader } from '../gltfLoader';
 import { polishGltfMaterials } from '../gltfMaterialPolish';
@@ -30,6 +31,7 @@ export async function loadMarketModel(url: string) {
       files.set(key, data);
       bytes += data.byteLength;
     }
+    await waitMarketDetail();
     return gltf;
   } catch (error) {
     manager.itemError(key);

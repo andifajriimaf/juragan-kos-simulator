@@ -483,7 +483,9 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
           }
         }
       }
+      if (!refresh && raining) refresh = umbrellas.prepareShadows(false);
       if (refresh) {
+        if (raining) umbrellas.prepareShadows(true);
         shadows.reset();
         for (const v of villagers) shadows.prepare(v.rig.group, true);
       }

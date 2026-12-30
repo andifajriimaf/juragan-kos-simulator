@@ -1,5 +1,6 @@
 import { bindPalmUmbrella, createPalmUmbrellaMesh } from '../handPropMeshes.ts';
-import { Camera, Group, MeshStandardMaterial, Frustum, InstancedMesh, Matrix4, Mesh, Object3D, Scene } from 'three';
+import { shadowInView } from './marketCaster.ts';
+import { Box3, Vector3, Camera, Group, MeshStandardMaterial, Frustum, InstancedMesh, Matrix4, Mesh, Object3D, Scene } from 'three';
 
 // All market umbrellas come from the same batched factory. Keep each
 // articulated transform, canopy colour and shadow. Instance only the five
@@ -39,6 +40,9 @@ export class MarketUmbrellas {
     return bindPalmUmbrella(holder, dome.parent, fabric);
   };
   private readonly batches: InstancedMesh[] = [];
+  private readonly shadowBounds = new Box3();
+  private readonly corner = new Vector3();
+  private readonly domes: { mesh: Mesh; holder: Object3D; root: Object3D; omitted: boolean; suppressed: boolean }[] = [];
   private readonly sources: { root: Object3D; holder: Object3D; parts: Mesh[] }[] = [];
   private readonly frustum = new Frustum();
   private readonly projection = new Matrix4();
@@ -58,6 +62,8 @@ export class MarketUmbrellas {
           part.geometry.dispose();
           part.geometry = this.dome;
         }
+        if (!part.geometry.boundingBox) part.geometry.computeBoundingBox();
+        this.domes.push({ mesh: part, holder, root, omitted: true, suppressed: false });
       }
     });
     if (!parts.length || this.sources.length >= capacity) return;
@@ -99,7 +105,37 @@ export class MarketUmbrellas {
     }
   }
 
+  // prepare(camera) has already updated the frustum. The canopy can project
+  // past a hidden actor, so test its own swept box and track re-entry.
+  prepareShadows(refresh: boolean): boolean {
+    for (const dome of this.domes) {
+      const mesh = dome.mesh;
+      if (!dome.root.visible || !dome.holder.visible || !mesh.visible || !mesh.castShadow) {
+        if (refresh) dome.omitted = true;
+        continue;
+      }
+      if (!refresh && !dome.omitted) continue;
+      const box = mesh.geometry.boundingBox;
+      const reaches = !box || shadowInView(this.frustum,
+        this.shadowBounds.copy(box).applyMatrix4(mesh.matrixWorld), this.corner);
+      if (!refresh) {
+        if (reaches) return true;
+        continue;
+      }
+      dome.omitted = !reaches;
+      if (dome.omitted) {
+        mesh.castShadow = false;
+        dome.suppressed = true;
+      }
+    }
+    return refresh;
+  }
+
   restore(): void {
+    for (const dome of this.domes) {
+      if (dome.suppressed) dome.mesh.castShadow = true;
+      dome.suppressed = false;
+    }
     for (let i = 0; i < this.hidden.length; i++) this.hidden[i].visible = true;
     this.hidden.length = 0;
     for (let i = 0; i < this.batches.length; i++) this.batches[i].visible = false;
@@ -115,6 +151,6 @@ export class MarketUmbrellas {
     this.owned.clear();
     this.template = undefined;
     this.dome = undefined;
-    this.sources.length = this.batches.length = 0;
+    this.domes.length = this.sources.length = this.batches.length = 0;
   }
 }

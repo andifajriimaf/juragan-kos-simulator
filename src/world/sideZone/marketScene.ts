@@ -1,4 +1,5 @@
-import { trimMarketAssembly } from './marketScenery.ts';
+import { warmMarketDetail } from './marketDetail.ts';
+import { beginMarketTrim, trimMarketAssembly } from './marketScenery.ts';
 import { MarketInstances } from './marketInstances.ts';
 import { yieldWorldFrame } from '../worldBuildStages.ts';
 import { prepareSunShadowTarget } from '../sunShadowTarget.ts';
@@ -236,6 +237,7 @@ export class MarketZone {
   }
 
   static async build(day: number, cancelled: () => boolean) {
+    void warmMarketDetail();
     const zone = new MarketZone(day, true);
     let complete = false;
     try {
@@ -315,6 +317,7 @@ export class MarketZone {
     });
     this.villagers.load();
     this.scene.onBeforeRender = (renderer, _scene, camera) => {
+      beginMarketTrim(this.scene);
       this.villagers.prepareRain(camera);
       this.instances.prepare(this.marketTrees, this.plantScatter.renderGroup);
       const shadow = renderer.shadowMap;

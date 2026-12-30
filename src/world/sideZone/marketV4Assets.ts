@@ -1,5 +1,6 @@
 import type { MarketUmbrellas } from './marketUmbrellas.ts';
-import { installMarketVisibility } from './marketVisibility.ts';
+import { installMarketActorDetail, installMarketRigidDetail } from './marketDetail.ts';
+import { installMarketVisibility, warmMarketWalls } from './marketVisibility.ts';
 import { setMarketRigBounds } from './marketRigBounds.ts';
 // Approved cozy V4 assets are scoped to the market. Keep the original scene's
 // gameplay, collisions, hours, traffic and weather; only replace shop visuals.
@@ -77,7 +78,10 @@ export async function loadMarketV4Npc(asset: string, height: number, createUmbre
     const rig = createRiggedGlbNpc({ modelUrl: marketV4NpcUrl(asset), scene: gltf.scene, clips: gltf.animations }, height, undefined, createUmbrella);
     setMarketRigBounds(rig.group, height);
     rig.group.traverse(part => {
-      if (part instanceof THREE.SkinnedMesh) installMarketVisibility(part);
+      if (part instanceof THREE.SkinnedMesh) {
+        installMarketVisibility(part);
+        installMarketActorDetail(part, asset, rig.group);
+      }
       else if (part instanceof THREE.Mesh && part.parent === rig.group &&
         part.material instanceof THREE.MeshBasicMaterial && !part.material.colorWrite &&
         !part.material.depthWrite && part.material.opacity === 0) part.material = pickOnly;
@@ -153,6 +157,7 @@ export async function installMarketV4Shops(host: ShopSwapHost): Promise<boolean>
       mesh.castShadow = false;
       mesh.receiveShadow = true;
       trimMarketMesh(mesh);
+      if (id === entry.shop) installMarketRigidDetail(mesh, id, 18);
       if (id.endsWith('_glow') && mesh.material instanceof THREE.MeshStandardMaterial) {
         glow.add(mesh.material);
         mesh.material.userData.mutable = true;
@@ -167,6 +172,7 @@ export async function installMarketV4Shops(host: ShopSwapHost): Promise<boolean>
   });
   model.name = 'marketV4Shops';
   host.scene.add(model);
+  warmMarketWalls(host.scene, model);
   // Old storefront materials/geometries are only used by the discarded shops.
   // Shared decals/textures are explicitly protected by disposeObject3D.
   disposeObject3D(old);

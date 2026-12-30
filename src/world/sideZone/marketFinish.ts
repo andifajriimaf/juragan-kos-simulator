@@ -41,7 +41,7 @@ export function plantTreeBeds(scene: THREE.Scene, spots: readonly [number, numbe
     mesh.geometry.setIndex(new THREE.BufferAttribute(indices, 1));
     const sizes: number[] = [];
     for (let i = 0; i < spots.length; i++) sizes.push(count / spots.length);
-    trimScenery(mesh, sizes, 0, 1);
+    trimScenery(mesh, sizes, 0, 1, true);
   }
   scene.add(group);
 }
