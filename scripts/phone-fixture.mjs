@@ -55,6 +55,11 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
     const scale = getComputedStyle(document.body).getPropertyValue('--ui-text-scale');
     check(Number(scale) === (large ? 1.15 : 1), 'Skala teks tidak diterapkan');
     const device = document.getElementById('phone-device');
+    const nav = device.querySelector('.phone-nav-bar');
+    check(nav.offsetHeight <= (expectedHeight <= 520 ? 35 : 41), 'Navigasi HP terlalu tinggi');
+    const navButtons = [...nav.querySelectorAll('.phone-nav-btn')];
+    check(navButtons.length === 3 && navButtons.every(btn => btn.offsetWidth >= 44 && btn.offsetHeight >= 34),
+      'Area ketuk navigasi HP terlalu kecil');
     const homeWidth = device.offsetWidth;
     check(device.offsetWidth <= device.offsetHeight * 0.65, 'Beranda HP terlalu lebar');
     const buttons = [...body.querySelectorAll('.phone-app-icon[data-app], .hp-tools [data-app]')];
