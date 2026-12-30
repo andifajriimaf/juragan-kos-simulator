@@ -41,7 +41,9 @@ const CAST_RAISE_HAND_LIFT = 0.62;
 const CAST_RAISE_HAND_BACK = 0.18;
 const CAST_SWING_HAND_THRUST = 0.2;
 const CAUGHT_DURATION = 1.05;
-const CAUGHT_SURFACE_ARC = 0.55;
+const CAUGHT_SURFACE_ARC = 0.64;
+const REEL_SURFACE_TENSION = 0.5;
+const CATCH_GLINT_SECONDS = 1.65;
 const WATER_SURFACE_Y = 0.096;
 const ICE_SURFACE_Y = 0.104;
 const FLOAT_HEIGHT = 0.04;
@@ -124,6 +126,10 @@ export class FishingActionAnimator {
   private lastWaterX = 8.55;
   private lastWaterZ = -1.72;
   private hasWaterPoint = false;
+  private lastWaterY = WATER_SURFACE_Y;
+  private surfaceYaw = Math.PI;
+  private surfaceTilt = 0;
+  private hasSpecies = false;
   private anglerX = DEFAULT_ANGLER_X;
   private anglerY = DEFAULT_ANGLER_Y;
   private anglerZ = DEFAULT_ANGLER_Z;
@@ -333,6 +339,7 @@ export class FishingActionAnimator {
 
   /** Tampilkan model ikan sesuai spesies tangkapan (nol alokasi saat berganti). */
   private selectCaughtFishKind(kind: GameFishKind): void {
+    this.hasSpecies = kind !== 'generic';
     const next = this.caughtFishModels.get(kind);
     if (!next || next === this.activeCaughtModel) return;
     this.activeCaughtModel.group.visible = false;
@@ -385,6 +392,9 @@ export class FishingActionAnimator {
       this.strikeFish.visible = false;
       this.splashTimer = 0;
       for (let i = 0; i < this.splashDrops.length; i++) this.splashDrops[i].visible = false;
+      this.hasWaterPoint = false;
+      this.surfaceYaw = Math.PI;
+      this.surfaceTilt = 0;
       this.splashBatch.hide();
       this.sparkleBatch.hide();
       for (let i = 0; i < this.rippleRings.length; i++) {
@@ -393,8 +403,27 @@ export class FishingActionAnimator {
       }
     } else {
       this.biteSignSprite.visible = phase === 'bite';
-      this.caughtFish.visible = phase === 'caught';
+      if (phase !== 'reeling') this.caughtFish.visible = phase === 'caught';
       this.sparkleGroup.visible = phase === 'caught';
+    }
+  }
+
+  /** Kait jadi poros. Saat badan dan ekor mengayun, mulut tetap tepat di ujung tali. */
+  private poseHookedFish(x: number, y: number, z: number, yaw: number, tilt: number, effort: number): void {
+    const model = this.activeCaughtModel;
+    const reach = model.mouthX * Math.cos(tilt);
+    this.caughtFish.position.set(
+      x - Math.cos(yaw) * reach,
+      y - Math.sin(tilt) * model.mouthX,
+      z + Math.sin(yaw) * reach
+    );
+    this.caughtFish.rotation.set(0, yaw, tilt);
+    const beat = this.clock * 21;
+    model.tailPivot.rotation.y = Math.sin(beat - 0.9) * (0.08 + effort * 0.58);
+    model.tailPivot.rotation.z = Math.cos(beat) * effort * 0.24;
+    for (let i = 0; i < model.pectorals.length; i++) {
+      model.pectorals[i].rotation.z = PECTORAL_DROOP_RAD +
+        Math.sin(beat * 0.72 + i * 1.7) * PECTORAL_FLUTTER_RAD * (0.55 + effort * 1.6);
     }
   }
 
@@ -560,6 +589,7 @@ export class FishingActionAnimator {
       strikeFishYaw = Math.atan2(-Math.cos(swimAng), -Math.sin(swimAng));
       strikeFishTailWiggle = Math.sin(this.clock * 4.2) * 0.28;
       this.lastWaterX = bobberX;
+      this.lastWaterY = bobberY;
       this.lastWaterZ = bobberZ;
       this.hasWaterPoint = true;
     } else if (phase === 'bite') {
@@ -581,6 +611,7 @@ export class FishingActionAnimator {
       strikeFishYaw = Math.sin(t * 9.2) * 1.2;
       strikeFishTailWiggle = Math.sin(t * 19) * 0.52;
       this.lastWaterX = bobberX;
+      this.lastWaterY = bobberY;
       this.lastWaterZ = bobberZ;
       this.hasWaterPoint = true;
     } else if (phase === 'reeling') {
@@ -615,12 +646,23 @@ export class FishingActionAnimator {
       rippleStrength = 0.95;
       rippleRate = 1.65 + tension * 0.35;
       this.splashTimer = 0.28;
-      showStrikeFish = !isFrozen;
-      strikeFishX = bobberX + Math.sin(t * 11.5) * 0.09;
-      strikeFishZ = bobberZ + Math.cos(t * 11.5) * 0.09;
-      strikeFishYaw = Math.sin(t * 11.5) * 1.4;
-      strikeFishTailWiggle = Math.sin(t * 22) * 0.55;
+      // Kepala mengarah ke pemancing. Ganti siluet dengan model asli saat mendekati permukaan.
+      this.surfaceYaw = Math.atan2(-dirZ, dirX) + Math.sin(this.clock * 10.5) * 0.44;
+      this.surfaceTilt = 0.12 + Math.sin(this.clock * 13) * 0.14;
+      this.caughtFish.visible = this.hasSpecies && !isFrozen && tension >= REEL_SURFACE_TENSION;
+      showStrikeFish = !isFrozen && !this.caughtFish.visible;
+      strikeFishYaw = this.surfaceYaw;
+      strikeFishX = bobberX - Math.cos(strikeFishYaw) * 0.2;
+      strikeFishZ = bobberZ + Math.sin(strikeFishYaw) * 0.2;
+      strikeFishTailWiggle = Math.sin(this.clock * 21 - 0.9) * 0.55;
+      if (this.caughtFish.visible) {
+        const rise = smooth01((tension - REEL_SURFACE_TENSION) / 0.35);
+        bobberY = Math.max(surfaceY + 0.012, bobberY + 0.07 * rise);
+        lineEndY = bobberY;
+        this.poseHookedFish(bobberX, bobberY, bobberZ, this.surfaceYaw, this.surfaceTilt, 1);
+      }
       this.lastWaterX = bobberX;
+      this.lastWaterY = bobberY;
       this.lastWaterZ = bobberZ;
       this.hasWaterPoint = true;
     } else if (phase === 'caught') {
@@ -628,50 +670,38 @@ export class FishingActionAnimator {
       const eased = easeOutCubic(p);
       const startX = this.hasWaterPoint ? this.lastWaterX : targetX;
       const startZ = this.hasWaterPoint ? this.lastWaterZ : targetZ;
-      const endX = handX + fwdX * 0.45 + rightX * 0.06;
-      const endZ = handZ + fwdZ * 0.45 + rightZ * 0.06;
-      const endY = handY + 0.32;
-      const fishX = lerp(startX, endX, eased);
-      const fishZ = lerp(startZ, endZ, eased);
-      const fishY = lerp(surfaceY + 0.02, endY, p) + Math.sin(p * Math.PI) * CAUGHT_SURFACE_ARC;
-      const dx = endX - startX;
-      const dz = endZ - startZ;
-      const horizontal = Math.hypot(dx, dz);
-      const dirYaw = horizontal > 0.001 ? Math.atan2(-dz, dx) : yaw;
-      const dyPerP =
-        endY - (surfaceY + 0.02) + Math.cos(p * Math.PI) * Math.PI * CAUGHT_SURFACE_ARC;
-      const arcTilt = Math.max(-1.1, Math.min(1.1, Math.atan2(dyPerP, Math.max(0.25, horizontal))));
-      const hangBlend = smooth01((p - 0.68) / 0.32);
-      const tilt = lerp(arcTilt, 1.18, hangBlend);
-      const fishYaw = dirYaw + Math.sin(t * (p < 1 ? 15 : 9)) * (0.16 + 0.14 * p);
-      this.caughtFish.position.set(fishX, fishY, fishZ);
-      this.caughtFish.rotation.set(0, fishYaw, tilt);
-      this.activeCaughtModel.tailPivot.rotation.y = Math.sin(t * 24) * (0.45 + 0.25 * p);
-      const pectorals = this.activeCaughtModel.pectorals;
-      for (let pi = 0; pi < pectorals.length; pi++) {
-        pectorals[pi].rotation.z =
-          PECTORAL_DROOP_RAD + Math.sin(t * 17 + pi * 1.7) * PECTORAL_FLUTTER_RAD;
-      }
-      const cosTilt = Math.cos(tilt);
-      const mouthX = this.activeCaughtModel.mouthX;
-      lineEndX = fishX + Math.cos(fishYaw) * cosTilt * mouthX;
-      lineEndY = fishY + Math.sin(tilt) * mouthX;
-      lineEndZ = fishZ - Math.sin(fishYaw) * cosTilt * mouthX;
+      const startY = this.hasWaterPoint ? this.lastWaterY : surfaceY + 0.02;
+      const hang = smooth01((p - 0.42) / 0.58);
+      const sway = Math.sin(t * 5.4) * (0.04 + 0.12 * (1 - hang));
+      lineEndX = lerp(startX, handX + fwdX * 0.76 + rightX * sway, eased);
+      lineEndZ = lerp(startZ, handZ + fwdZ * 0.76 + rightZ * sway, eased);
+      lineEndY = lerp(startY, handY + 0.74, p) + Math.sin(p * Math.PI) * CAUGHT_SURFACE_ARC;
+
+      // Kibasan kuat saat melompat, lalu sesekali saat menggantung. Fase ekor tidak direset.
+      const pulse = Math.max(0, Math.sin(t * 3.6));
+      const effort = lerp(1, 0.08 + 0.43 * pulse * pulse, hang);
+      const turn = smooth01(p / 0.28);
+      const fishYaw = this.surfaceYaw + turn * (Math.sin(t * 3) * 0.46 + Math.sin(this.clock * 21) * effort * 0.19);
+      const tilt = lerp(this.surfaceTilt, 0.78 + hang * 0.51 + Math.sin(t * 8) * effort * 0.23, turn);
+      this.poseHookedFish(lineEndX, lineEndY, lineEndZ, fishYaw, tilt, effort);
       lineSagWanted = 0.05;
       bobberVisible = false;
       rippleStrength = 0;
       rippleCenterX = startX;
       rippleCenterZ = startZ;
       dripMode = true;
-      this.sparkleGroup.position.set(fishX, fishY, fishZ);
-      for (let i = 0; i < this.sparkles.length; i++) {
-        const ang = t * 5.2 + (i * Math.PI * 2) / this.sparkles.length;
-        const rad = 0.36 + Math.sin(t * 7 + i) * 0.08;
-        this.sparkles[i].position.set(Math.cos(ang) * rad, Math.sin(ang * 1.3) * 0.24, Math.sin(ang) * rad);
-        const sc = 0.7 + 0.45 * Math.sin(t * 10 + i);
-        this.sparkles[i].scale.set(sc, sc, sc);
+      const glint = smooth01(t / 0.35) * (1 - smooth01((t - 1) / (CATCH_GLINT_SECONDS - 1)));
+      this.sparkleGroup.visible = glint > 0;
+      if (this.sparkleGroup.visible) {
+        this.sparkleGroup.position.copy(this.caughtFish.position);
+        for (let i = 0; i < this.sparkles.length; i++) {
+          const ang = t * 2.4 + (i * Math.PI * 2) / this.sparkles.length;
+          const rad = 0.46 + Math.sin(t * 7 + i) * 0.08;
+          this.sparkles[i].position.set(Math.cos(ang) * rad, Math.sin(ang * 2) * 0.34, Math.sin(ang) * rad);
+          this.sparkles[i].scale.setScalar(glint * (0.64 + 0.36 * Math.sin(t * 10 + i)));
+        }
+        this.sparkleBatch.sync(this.sparkles);
       }
-      this.sparkleBatch.sync(this.sparkles);
     }
 
     if (this.splashTimer > 0) {
@@ -736,7 +766,7 @@ export class FishingActionAnimator {
           continue;
         }
         const c = (this.clock * 1.5 + i * 0.19) % 1;
-        drop.visible = caughtP < 0.96;
+        drop.visible = caughtP < 0.96 && fishY - 0.08 - c * c * 0.85 > surfaceY;
         const ang = i * 2.1;
         drop.position.set(
           fishX + Math.cos(ang) * 0.07,

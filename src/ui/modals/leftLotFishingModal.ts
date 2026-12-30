@@ -33,6 +33,7 @@ import {
   storeCatchInBag,
   type FishingCatchSpec,
 } from '../../game/sideZone/fishingRules.ts';
+import { fishingCatchPortrait } from './fishingCatchPortrait.ts';
 import { getBagStatus } from '../../game/sideZone/bagRules.ts';
 import { FISHING_CAST_DURATION_MS } from '../../game/sideZone/fishingCastAnim.ts';
 import { sfx } from '../../audio/index.ts';
@@ -291,9 +292,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
       card.innerHTML = `
         ${headerHtml}
         <div style="display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;background:rgba(30,41,59,0.85);border:1px solid ${rarityCss};margin-bottom:8px;">
-          <div style="width:46px;height:46px;border-radius:14px;background:rgba(15,23,42,0.55);border:1px solid ${rarityCss};display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0;">
-            ${activeCatch.emoji}
-          </div>
+          ${fishingCatchPortrait(activeCatch)}
           <div style="flex:1;min-width:0;">
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
               <span style="font-size:14px;font-weight:800;color:#f8fafc;">${activeCatch.name}</span>
@@ -301,7 +300,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
               ${trophyBadge}${recordBadge}
             </div>
             <div style="font-size:11px;color:#cbd5e1;margin-top:3px;line-height:1.3;">
-              <b>${activeWeightKg.toFixed(1)} kg</b>
+              <b style="font-size:14px;color:#fef3c7;">${activeWeightKg.toFixed(1)} kg</b>
             </div>
           </div>
         </div>

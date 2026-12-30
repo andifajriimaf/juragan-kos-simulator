@@ -25,10 +25,10 @@ interface SkinPalette {
 }
 
 const SKIN_PALETTE: Readonly<Record<FishSkinKind, SkinPalette>> = {
-  lele: { back: '#2c322c', flank: '#5d6556', belly: '#c9c3af' },
-  nila: { back: '#3a5549', flank: '#8da295', belly: '#e4e9e1' },
-  patin: { back: '#44596a', flank: '#a2b6c2', belly: '#eef3f6' },
-  gurame: { back: '#4c3120', flank: '#9b7349', belly: '#e4cda9' },
+  lele: { back: '#293b51', flank: '#798da1', belly: '#dfdfcf' },
+  nila: { back: '#1b5158', flank: '#68bcb0', belly: '#e4e9e1' },
+  patin: { back: '#304f77', flank: '#99c7e3', belly: '#eef3f6' },
+  gurame: { back: '#804122', flank: '#dfa246', belly: '#ffe5aa' },
   generic: { back: '#485d6a', flank: '#a3b5bf', belly: '#edf2f4' },
   koi_kohaku: { back: '#e6e0d1', flank: '#f5f1e6', belly: '#fbf8ef' },
   koi_sanke: { back: '#e6e0d1', flank: '#f5f1e6', belly: '#fbf8ef' },
@@ -176,13 +176,13 @@ function drawSkinPattern(ctx: CanvasRenderingContext2D, w: number, h: number, ki
       const y = h * (0.04 + ((i * 13) % 24) / 100);
       const rx = 3 + ((i * 7) % 5);
       const ry = 1.2 + ((i * 3) % 3) * 0.5;
-      fillEllipse(ctx, x, y, rx, ry, i % 2 === 0 ? 'rgba(22, 27, 22, 0.32)' : 'rgba(168, 176, 148, 0.16)');
+      fillEllipse(ctx, x, y, rx, ry, i % 2 === 0 ? 'rgba(17, 29, 46, 0.32)' : 'rgba(223, 236, 235, 0.42)');
     }
   } else if (kind === 'nila') {
     const barXs = [0.17, 0.29, 0.41, 0.53, 0.65, 0.77];
     for (let i = 0; i < barXs.length; i++) {
       const bx = w * barXs[i];
-      fillEllipse(ctx, bx, h * 0.21, 4.2, h * 0.2, 'rgba(28, 54, 44, 0.22)');
+      fillEllipse(ctx, bx, h * 0.21, 4.2, h * 0.2, 'rgba(18, 56, 62, 0.4)');
       fillEllipse(ctx, bx, h * 0.19, 2.1, h * 0.17, 'rgba(22, 46, 38, 0.28)');
     }
   } else if (kind === 'gurame') {
@@ -191,6 +191,9 @@ function drawSkinPattern(ctx: CanvasRenderingContext2D, w: number, h: number, ki
       fillEllipse(ctx, x, h * (0.16 + (i % 2) * 0.04), 2.4, 1.6, 'rgba(42, 26, 14, 0.34)');
     }
   } else if (kind === 'patin' || kind === 'generic') {
+    if (kind === 'patin') {
+      fillEllipse(ctx, w * 0.39, h * 0.19, w * 0.39, 2.1, 'rgba(27, 55, 91, 0.6)');
+    }
     fillEllipse(ctx, w * 0.45, h * 0.1, w * 0.26, 1.7, 'rgba(232, 244, 250, 0.16)');
   } else {
     drawKoiPatches(ctx, w, h, kind);
@@ -204,7 +207,7 @@ function getFishSkinTexture(kind: FishSkinKind): THREE.CanvasTexture {
   const tex = makeCanvasTexture(SKIN_TEX_W, SKIN_TEX_H, (ctx, w, h) => {
     drawBaseGradient(ctx, w, h, pal);
     drawBothHalves(ctx, h, () => {
-      if (kind !== 'koi_ogon') {
+      if (kind !== 'koi_ogon' && kind !== 'lele' && kind !== 'patin') {
         const scaleAlpha = kind.startsWith('koi_') ? 0.08 : kind === 'gurame' ? 0.2 : 0.14;
         drawScaleTexture(ctx, w, h, scaleAlpha);
       }
