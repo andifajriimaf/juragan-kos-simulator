@@ -47,7 +47,9 @@ export function createDecorToolbar() {
   catalog.className = 'decor-catalog-toggle';
   const shopButton = button('Toko', 'Toko Furnitur');
   shopButton.className = 'decor-shop-toggle';
-  dock.append(catalog, shopButton);
+  const renovate = button('Renovasi', 'Renovasi Rumah');
+  renovate.className = 'decor-renovate';
+  dock.append(catalog, shopButton, renovate);
   const camera = group('decor-camera');
   camera.append(leftView, rightView);
 
@@ -68,7 +70,6 @@ export function createDecorToolbar() {
   prompt.hidden = true;
   const summary = document.createElement('strong');
   const info = document.createElement('span');
-  info.textContent = 'Posisi baru dan perubahan dekor akan disimpan.';
   const accept = button('Konfirmasi'), reject = button('Kembali');
   accept.className = 'ds-primary';
   prompt.append(summary, info, reject, accept);
@@ -98,6 +99,6 @@ export function createDecorToolbar() {
   catalog.onclick = () => toggle(inventoryBar, catalog);
   closePanels();
   ui.append(top, options, inventoryBar, status, contextual, dock, camera, prompt);
-  return { ui, status, shopButton, iso, plan, title, wallet, buy, abort, prompt, summary, accept, reject, furnitureCatalog, store, undo, redo, reset, cancel, save,
+  return { ui, status, shopButton, renovate, info, iso, plan, title, wallet, buy, abort, prompt, summary, accept, reject, furnitureCatalog, store, undo, redo, reset, cancel, save,
     leftView, rightView, rotate, move, place, contextual, name, closePanels };
 }

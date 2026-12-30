@@ -1224,7 +1224,8 @@ async function runStage(chromeBin, stage) {
       return ui.querySelector('.decor-inventory').hidden &&
         ui.querySelector('.decor-options').hidden && ui.querySelector('.decor-selection').hidden &&
         ui.querySelector('.decor-shop').hidden && ui.querySelector('.decor-confirm').hidden &&
-        [...ui.querySelectorAll('button')].filter(b => b.getClientRects().length).length === 11;
+        ui.querySelector('.decor-dock .decor-renovate').getClientRects().length > 0 &&
+        [...ui.querySelectorAll('button')].filter(b => b.getClientRects().length).length === 12;
     })()`);
     if (!decorDefault) throw new Error('Dekor: kontrol lanjutan harus disembunyikan saat masuk.');
     await cdp.click('.decor-views button:nth-child(2)', 'Denah dari atas');
@@ -1255,6 +1256,10 @@ async function runStage(chromeBin, stage) {
     await cdp.waitFor("document.querySelector('.decor-inventory').hidden && !document.querySelector('.decor-selection').hidden", 'Aksi kursi muncul');
     await cdp.click('[aria-label="Putar 90°"]', 'Putar kursi');
     await cdp.waitFor("!document.querySelector('[aria-label=Urungkan]').disabled", 'Undo aktif');
+    await cdp.click('.decor-renovate', 'Renovasi dengan dekor belum disimpan');
+    await cdp.waitFor("!document.querySelector('.decor-confirm').hidden", 'Konfirmasi simpan dekor');
+    await cdp.click('.decor-confirm button:first-of-type', 'Kembali mengedit');
+    await cdp.waitFor("document.querySelector('.decor-confirm').hidden && !document.querySelector('[aria-label=Urungkan]').disabled", 'Perubahan masih bisa diurungkan');
     await cdp.click('[aria-label="Urungkan"]', 'Undo dekor');
     await cdp.click('[aria-label="Ulangi"]', 'Redo dekor');
     await cdp.click('[aria-label="Urungkan"]', 'Kembalikan tata letak');
@@ -1288,6 +1293,11 @@ async function runStage(chromeBin, stage) {
     await cdp.click('#btn-owner-decor', 'Buka ulang dekor');
     await cdp.click('.decor-save', 'Simpan dekor');
     await cdp.waitFor("!document.querySelector('.decor-ui')", 'Simpan dekor selesai');
+    await cdp.click('#btn-owner-decor', 'Dekor untuk renovasi');
+    await cdp.click('.decor-renovate', 'Renovasi rumah dari dekor');
+    await cdp.waitFor("!document.querySelector('.decor-ui') && !document.body.classList.contains('decor-open') && document.getElementById('owner-house-upgrade-house')", 'Menu perluasan tanpa editor bertumpuk');
+    await cdp.click('#owner-house-close', 'Tutup renovasi');
+    await cdp.waitFor("document.getElementById('modal-backdrop').classList.contains('hidden')", 'Kembali ke rumah');
     console.log('      ✓ Dekor rumah: kartu bergambar, swipe, pasang/simpan gudang, putar, undo/redo, batal dan simpan.');
 
     await checkBrowser();

@@ -126,6 +126,9 @@ body.auto-landscape-rotated > .decor-ui { position: absolute; }
 .decor-views button[aria-pressed=true], .decor-ui .decor-save, .decor-ui .decor-shop-toggle {
   background: linear-gradient(#668f39,#386327); border-color: #406420; color: #fff;
 }
+.decor-ui .decor-renovate {
+  color: #653e1e; background: linear-gradient(#fff0cc, #f6d89d); border-color: #dba65c;
+}
 .decor-views button { background: transparent; border-color: transparent; }
 .decor-selection {
   bottom: var(--decor-bottom-inset); left: 50%; transform: translateX(-50%);
@@ -145,6 +148,9 @@ body.auto-landscape-rotated > .decor-ui { position: absolute; }
 }
 .decor-confirm strong, .decor-confirm span { grid-column: 1/-1; }
 .decor-ui:has(.decor-confirm:not([hidden])) > :not(.decor-confirm) { pointer-events: none; }
+@container (min-width: 791px) and (max-width: 950px) {
+  .decor-ui:not(.decor-trying) .decor-selection { left: calc(50% + 60px); }
+}
 @container (max-width: 790px) {
   .decor-selection:not([hidden]) ~ .decor-camera { display: none; }
   .decor-ui:not(.decor-trying) .decor-selection { left: auto; transform: none; right: var(--decor-right); }
