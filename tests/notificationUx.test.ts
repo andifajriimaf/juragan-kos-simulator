@@ -8,6 +8,7 @@ import { createInitialState } from '../src/game/save/saveState.ts';
 import {
   createNotificationCenter,
   isBannerLevel,
+  markWaNoticesRead,
   pushIncomeNotification,
   pushNotification,
   recentHistory,
@@ -312,7 +313,7 @@ test('titik penting aktif sejak pesan mengantre, tidak menyala ulang setelah dib
   assert.equal(c.unreadImportant, false);
   pushNotification(c, 'mendesak', 'Keluhan', 1100);
   assert.equal(c.unreadImportant, true);
-  c.unreadImportant = false;
+  c.pendingImportant.clear();
   tickNotificationCenter(c, 1200, []);
   tickNotificationCenter(c, 1800, []);
   assert.equal(c.unreadImportant, false);
@@ -321,4 +322,35 @@ test('titik penting aktif sejak pesan mengantre, tidak menyala ulang setelah dib
   resetNotificationCenter(c);
   assert.equal(c.unreadImportant, false);
   assert.ok(TOAST_VISIBLE_MS >= 2000 && TOAST_VISIBLE_MS <= 3000);
+});
+
+test('baca WA hanya memadamkan penanda kamar terkait, tanpa menghapus riwayat', () => {
+  const c = createNotificationCenter();
+  pushNotification(c, 'peringatan', 'WA Baru dari Budi (K.101): WiFi lemot!', 1000);
+  pushNotification(c, 'peringatan', 'WA Baru dari Sari (Kamar 102)! Ada keluhan kamar', 1100);
+  markWaNoticesRead(c, 101, true);
+  assert.equal(c.unreadImportant, true);
+  markWaNoticesRead(c, 102, false);
+  assert.equal(c.unreadImportant, false);
+  tickNotificationCenter(c, 2000, []);
+  assert.equal(c.unreadImportant, false);
+  assert.equal(recentHistory(c).length, 2);
+  pushNotification(c, 'peringatan', 'WA Baru dari Budi (K.101): Minta AC', 3000);
+  assert.equal(c.unreadImportant, true);
+});
+
+test('WA umum menunggu semua chat dibaca, peringatan lain tetap aktif', () => {
+  const c = createNotificationCenter();
+  pushNotification(c, 'mendesak', 'Keluhan baru via WA', 1000);
+  markWaNoticesRead(c, 101, true);
+  assert.equal(c.unreadImportant, true);
+  markWaNoticesRead(c, 102, false);
+  assert.equal(c.unreadImportant, false);
+
+  pushNotification(c, 'kritis', 'Gagal simpan', 2000);
+  pushNotification(c, 'peringatan', 'Keluhan Kamar 101', 2100);
+  markWaNoticesRead(c, 101, false);
+  assert.equal(c.unreadImportant, true);
+  for (let i = 0; i < HISTORY_LIMIT - 1; i++) pushNotification(c, 'info', String(i), 3000 + i);
+  assert.equal(c.unreadImportant, false);
 });

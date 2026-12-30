@@ -5,6 +5,8 @@ import { PHONE_THEME_KEY } from '../src/ui/phone/themeTab.ts';
 import { checkPhase8bPhone } from './phase8b-phone-checks.mjs';
 import '../src/ui/phone/hub.css';
 import '../src/style.css';
+import { createNotificationCenter, markWaNoticesRead, pushNotification } from '../src/ui/notifications/notificationCenter.ts';
+import { createPhoneCallbacks } from '../src/ui/phone/phoneCallbacks.ts';
 import { JuraganPhoneUI } from '../src/ui/phone/JuraganPhoneUI.ts';
 import '../src/ui/settings/accessibility.css';
 import { createInitialState } from '../src/game/save/saveState.ts';
@@ -28,7 +30,13 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
   const previousTheme = localStorage.getItem(PHONE_THEME_KEY);
   localStorage.setItem(PHONE_THEME_KEY, 'glass');
   const recipients = [];
-  const phone = new JuraganPhoneUI({ onSendRentReminder(i) { recipients.push(i); }, onMarkWaRead() {}, onClose() { closed++; } });
+  const notices = createNotificationCenter();
+  const { onMarkWaRead } = createPhoneCallbacks({
+    get state() { return phone.state; },
+    markWaNoticesRead: (roomId, hasUnreadWa) => markWaNoticesRead(notices, roomId, hasUnreadWa),
+    updateHUD() {}, save() {},
+  });
+  const phone = new JuraganPhoneUI({ onSendRentReminder(i) { recipients.push(i); }, onMarkWaRead, onClose() { closed++; } });
   const body = document.getElementById('phone-screen-body');
   let back;
   const lifecycle = await initCapacitorLifecycle({
@@ -230,9 +238,12 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
     phone.render();
     const oldList = body.querySelector('.phone-shop-body');
     oldList.scrollTop = oldList.scrollHeight;
+    pushNotification(notices, 'peringatan', 'WA Baru dari Sari (Kamar 102)! Ada keluhan kamar', 1000);
     phone.open(paintState, 'wa');
+    check(notices.unreadImportant, 'Membuka daftar WA menandai keluhan sudah dibaca');
     phone.shopRoomIdx = 0;
     body.querySelector('[data-mid]').click();
+    check(!notices.unreadImportant, 'Titik merah HP masih aktif setelah chat keluhan dibaca');
     body.querySelector('[data-wa-action="shop"]').click();
     await frame();
     const list = body.querySelector('.phone-shop-body').getBoundingClientRect();

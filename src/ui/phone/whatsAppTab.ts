@@ -158,6 +158,28 @@ export function getWhatsAppThreadKey(m: Pick<WhatsAppMessage, 'senderName' | 'ro
   return `${m.senderName}::${m.roomId}`;
 }
 
+/** Tandai hanya chat yang dibuka, termasuk keluhan yang dipulihkan dari data kamar. */
+export function markWhatsAppThreadRead(st: GameState, threadKey: string) {
+  const messages = collectWhatsAppMessages(st);
+  const savedCount = st.whatsappMessages?.length ?? 0;
+  let roomId: number | undefined;
+  let hasUnreadWa = false;
+  for (let i = 0; i < messages.length; i++) {
+    const msg = messages[i];
+    if (getWhatsAppThreadKey(msg) !== threadKey) {
+      if (!msg.read) hasUnreadWa = true;
+      continue;
+    }
+    roomId = msg.roomId;
+    msg.read = true;
+    // Simpan juga pesan pemulihan agar tidak muncul lagi sebagai belum dibaca.
+    if (i >= savedCount) (st.whatsappMessages ??= []).push(msg);
+  }
+  // Pengumuman staf dan pesan penghuni bisa berbagi nomor kamar yang sama.
+  if (roomId === undefined || messages.some(m => !m.read && m.roomId === roomId)) return null;
+  return { roomId, hasUnreadWa };
+}
+
 export interface WaThread {
   key: string;
   items: NonNullable<GameState['whatsappMessages']>;

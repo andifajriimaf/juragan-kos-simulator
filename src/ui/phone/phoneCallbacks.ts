@@ -67,7 +67,7 @@ import {
   nextRentBillDay,
 } from '../../data/economyConfig.ts';
 import { supplyPackCost } from '../../game/economy/supplyService.ts';
-import { getWhatsAppThreadKey } from './whatsAppTab.ts';
+import { markWhatsAppThreadRead } from './whatsAppTab.ts';
 import {
   applyEmergencyAdvanceRent,
   getEmergencyDailyRentOffer,
@@ -98,6 +98,7 @@ type BankCategory = 'sewa' | 'usaha' | 'belanja' | 'perbaikan' | 'lainnya';
 export interface PhoneCallbacksHost {
   openPhoneSettings?(): void;
   phoneNotices?: PhoneCallbacks['phoneNotices'];
+  markWaNoticesRead(roomId: number, hasUnreadWa: boolean): void;
   readonly state: GameState;
   toast(msg: string, variant?: 'ok' | 'warn' | 'danger'): void;
   clampRating(delta: number, source?: RatingSource): void;
@@ -276,9 +277,8 @@ function phoneWaCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
     onNotifyDoorPackage: () => host.notifyDoorPackageWa(),
     onMarkWaRead: (threadKey?: string) => {
       if (threadKey) {
-        (host.state.whatsappMessages || []).forEach((m) => {
-          if (getWhatsAppThreadKey(m) === threadKey) m.read = true;
-        });
+        const read = markWhatsAppThreadRead(host.state, threadKey);
+        if (read) host.markWaNoticesRead(read.roomId, read.hasUnreadWa);
         syncPhoneBadgeSeen(host.state);
       } else {
         const spWa = ensureStoryProgress(host.state);

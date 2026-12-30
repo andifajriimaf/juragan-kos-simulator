@@ -10,6 +10,7 @@ import './ui/phone/hub.css';
 import {
   createNotificationCenter,
   isBannerLevel,
+  markWaNoticesRead,
   pushIncomeNotification,
   pushNotification,
   recentHistory,
@@ -1435,8 +1436,12 @@ class JuraganKosGame {
     const self = this;
     return {
       openPhoneSettings: () => this.openSettingsModal(),
+      markWaNoticesRead: (roomId, hasUnreadWa) => {
+        markWaNoticesRead(this._notifications, roomId, hasUnreadWa);
+        this.syncNoticeDot();
+      },
       phoneNotices: () => {
-        this._notifications.unreadImportant = false;
+        this._notifications.pendingImportant.clear();
         this.syncNoticeDot();
         return recentHistory(this._notifications, 30);
       },
