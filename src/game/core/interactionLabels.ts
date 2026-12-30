@@ -60,6 +60,7 @@ export function resolveInteractionLabel(info: InteractableInfo, state: GameState
     return roomAcNeedsRepair(room) ? `Perbaiki AC Kamar ${room.id}` : `Cek AC Kamar ${room.id}`;
   }
 
+  if (info.kind === 'laundry_sign') return state.laundry?.acceptingOrders ? 'Tutup Laundry' : 'Buka Laundry';
   if (info.kind === 'laundry_machine') {
     const mIdx = info.laundryIndex ?? 0;
     const machine = state.laundry?.machines?.[mIdx];

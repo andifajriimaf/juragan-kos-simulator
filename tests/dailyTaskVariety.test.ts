@@ -205,6 +205,9 @@ test('P4-04: evaluasi waktu kosong saat menunggu penghuni atau pelanggan', () =>
   laundry.timeOfDay = 9;
   laundry.upgrades.lahan_baru = true;
   laundry.sideBusiness = 'laundry';
+  assert.notEqual(evaluateIdleWait(laundry).kind, 'laundry_open');
+  laundry.laundry!.acceptingOrders = true;
+  laundry.laundry!.nextArrivalSeconds = 7;
   const shop = evaluateIdleWait(laundry);
   assert.equal(shop.kind, 'laundry_open');
   assert.ok(shop.hoursLeft > 0);

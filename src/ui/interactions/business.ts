@@ -4,6 +4,8 @@
 // `performInteraction` di `main.ts` supaya tiap kelompok interaksi punya modul
 // sendiri; teks & efeknya tidak diubah.
 
+import { closeLaundryShop, openLaundryShop } from '../../game/core/laundryShop.ts';
+import { formatRp } from '../../data/data.ts';
 import type { GameState } from '../../types.ts';
 import type { LaundryCamView } from '../../controls/camera.ts';
 import { sfx } from '../../audio/index.ts';
@@ -42,6 +44,23 @@ export function performSideBusinessInteraction(host: BusinessInteractionHost): v
   } else {
     host.openSideBusinessModal();
   }
+}
+
+/** Papan di samping pintu. Keluar-masuk ruangan tidak mengubah status usaha. */
+export function performLaundrySignInteraction(host: BusinessInteractionHost): void {
+  if (host.currentState().sideBusiness !== 'laundry') return;
+  const laundry = host.ensureLaundry();
+  if (laundry.acceptingOrders) {
+    closeLaundryShop(laundry);
+    const pending = laundry.customers.length;
+    host.toast(`Laundry tutup · ${laundry.todayCustomersServed} pelanggan · ${formatRp(laundry.todayRevenue)}` +
+      (pending ? ` · ${pending} cucian masih diproses` : ''));
+  } else {
+    openLaundryShop(laundry);
+    host.toast('Laundry buka! Pelanggan akan datang bertahap.');
+  }
+  sfx.playDoor(Boolean(laundry.doorOpen));
+  host.syncAndSave();
 }
 
 /** Pelanggan Laundry di konter: terima pakaian atau kasir. */
@@ -142,7 +161,7 @@ export function performLaundryDoorInteraction(host: BusinessInteractionHost): vo
       host.clearWalkTarget();
       host.syncAndSave();
       host.updateLaundryServeBar();
-      host.toast('Masuk ke ruang Laundry! Tap pelanggan di depan konter untuk menerima cucian.');
+      host.toast(host.ensureLaundry().acceptingOrders ? 'Tap pelanggan untuk menerima cucian.' : 'Toko tutup. Ketuk papan di sebelah pintu untuk buka.');
     } else {
       host.setLaundryDoorOpen(false);
       sfx.playDoor(false);
@@ -166,7 +185,7 @@ export function performLaundryDoorInteraction(host: BusinessInteractionHost): vo
     host.clearWalkTarget();
     host.syncAndSave();
     host.updateLaundryServeBar();
-    host.toast('Masuk ke kios Laundry! Tap pelanggan di depan konter untuk menerima cucian.');
+    host.toast(host.ensureLaundry().acceptingOrders ? 'Tap pelanggan untuk menerima cucian.' : 'Toko tutup. Ketuk papan di sebelah pintu untuk buka.');
   } else {
     host.setLaundryDoorOpen(false);
     sfx.playDoor(false);

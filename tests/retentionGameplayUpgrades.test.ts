@@ -133,6 +133,7 @@ describe('Item #10: Daily Login Streak 7 hari, Offline Income cap 8 jam, & Kalen
     const st = createInitialState();
     st.rooms[0].tenant = generateProspectiveTenant(false, [500_000]);
     st.sideBusiness = 'laundry';
+    st.laundry!.acceptingOrders = true;
 
     const t0 = new Date(2026, 5, 10, 8, 0).getTime();
     touchLastSeenTimestamp(st, t0);

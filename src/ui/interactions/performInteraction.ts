@@ -26,6 +26,7 @@ import { performLakeBenchInteraction } from './lakeBench.ts';
 import {
   performLaundryCustomerInteraction,
   performLaundryDoorInteraction,
+  performLaundrySignInteraction,
   performLaundryIroningInteraction,
   performLaundryMachineInteraction,
   performLaundryStainBoardInteraction,
@@ -273,6 +274,10 @@ export function dispatchWorldInteraction(
     }
     case 'laundry_ironing': {
       performLaundryIroningInteraction(host.businessInteractionHost());
+      break;
+    }
+    case 'laundry_sign': {
+      performLaundrySignInteraction(host.businessInteractionHost());
       break;
     }
     case 'laundry_door': {

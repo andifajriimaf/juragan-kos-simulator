@@ -119,7 +119,7 @@ export function renderHelpModalHtml(active: HelpTab): string {
           <div class="guide-card">
             <div class="guide-ico">👷</div>
             <div class="guide-title">Rekrut Staf Kos &amp; Laundry</div>
-            <div class="guide-desc"><b>Kang Ujang</b> membantu jaga kebersihan &amp; keamanan kos; <b>Mbak Rini</b> melayani pelanggan &amp; mesin cuci Laundry otomatis!</div>
+            <div class="guide-desc"><b>Kang Ujang</b> membantu jaga kebersihan &amp; keamanan kos; <b>Mbak Rini</b> membantu pukul 08.00–18.00. Ketuk papan di samping pintu untuk membuka atau menutup laundry.</div>
           </div>
           <div class="guide-card">
             <div class="guide-ico">🐾</div>

@@ -63,7 +63,7 @@ export function handleLaundryCustomerInteraction(
 
   if (cust.status === 'waiting_dropoff') {
     if (!host.isLaundryOpen()) {
-      host.toast('Laundry sudah tutup (jam operasional 08:00–18:00).', 'warn');
+      host.toast('Laundry tutup. Ketuk papan di samping pintu untuk buka.', 'warn');
       return;
     }
     if (held) {

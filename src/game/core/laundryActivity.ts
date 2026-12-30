@@ -4,7 +4,7 @@
 
 import { LAUNDRY_WASH_SECONDS } from '../../data/data.ts';
 import { getRiniLaundrySpeedMultiplier } from './automationUpgrades.ts';
-import { isStaffOnStrike } from '../economy/staffSalary.ts';
+import { isRiniOnDuty } from './laundryShop.ts';
 import { isPointInsideLaundryInterior } from '../../world/laundryBounds.ts';
 import type { GameState } from '../../types.ts';
 
@@ -33,7 +33,7 @@ export function fillActiveLaundryActivity(state: GameState, out: ActiveLaundryPr
   out.remainingSec = 0;
   const laundry = state.laundry;
   if (!laundry || !laundry.machines) return;
-  const riniMult = !isStaffOnStrike(state, 'rini', state.day)
+  const riniMult = isRiniOnDuty(state)
     ? getRiniLaundrySpeedMultiplier(state)
     : 1;
   const baseSec =

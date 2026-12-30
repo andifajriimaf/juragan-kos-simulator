@@ -3,9 +3,9 @@ import type { GameState } from '../types';
 import { isStaffOnStrike } from '../game/economy/staffSalary';
 import {
   isKosGuardOnDutyTime,
-  isLaundryOpenTime,
   KOS_GUARD_NIGHT_SHIFT_HOUR,
 } from '../game/economy/businessHours.ts';
+import { isRiniOnDuty } from '../game/core/laundryShop.ts';
 import type { AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
 
 /** Waypoint patroli halaman Kang Ujang (lega dari kolam, kursi taman lama, tangga, & pagar; zero-allocation per frame). */
@@ -209,16 +209,11 @@ export function updateStaffSystem(
     }
   }
 
-  // Mbak Rini (Staf Penjaga Laundry): ikut jam buka Laundry 08.00–18.00 (sembunyi saat mogok atau ditutup manual)
+  // Rini menunggu di konter saat papan masih TUTUP.
   if (host.laundryStaffRig) {
-    const riniStrike = isStaffOnStrike(state, 'rini', state.day);
-    const laundryOpen =
-      !riniStrike &&
-      state.sideBusiness === 'laundry' &&
-      !state.laundry?.manuallyClosed &&
-      isLaundryOpenTime(state.timeOfDay);
-    host.laundryStaffRig.group.visible = laundryOpen;
-    if (laundryOpen) {
+    const onDuty = isRiniOnDuty(state);
+    host.laundryStaffRig.group.visible = onDuty;
+    if (onDuty) {
       const pos = host.laundryStaffRig.group.position;
       const dx = host.laundryStaffTargetX - pos.x;
       const dz = host.laundryStaffTargetZ - pos.z;

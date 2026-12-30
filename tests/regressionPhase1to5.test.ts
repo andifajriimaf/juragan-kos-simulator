@@ -100,7 +100,6 @@ function makeUnlockHost(st: GameState): TestModeUnlockHost {
     getAvailableRoomRents: () => [500_000, 600_000, 700_000],
     getExistingTenantNames: () => st.rooms.map((r) => r.tenant?.name).filter((n): n is string => Boolean(n)),
     pushWaComplaint: () => {},
-    spawnLaundryCustomer: () => {},
     syncAndSave: () => {},
     toast: () => {},
   };

@@ -78,6 +78,7 @@ export function renderBusiness(st: GameState) {
   const profit = computeLaundryNetProfit(st);
   const laundry = st.sideBusiness === 'laundry' ? `
     <div class="hp-card"><strong>Laundry · ${st.laundry?.customers.length ?? 0}/${queueCap} pelanggan</strong>
+    <span>${st.laundry?.acceptingOrders ? 'BUKA' : 'TUTUP'} · Ketuk papan di samping pintu untuk ${st.laundry?.acceptingOrders ? 'tutup' : 'buka'}.</span>
     <span>Mesin aktif ${machines.filter(m => m.status !== 'idle').length}/${machines.length} · Mbak Rini ${st.laundryStaffHired ? 'direkrut' : 'belum direkrut'}</span>
     ${machines.map((m,i) => `<span>Mesin ${i+1} · kondisi ${Math.round(m.condition ?? 100)}%</span>`).join('')}
     <span>Deterjen untuk ${stock} pakaian${stock < 8 ? ' · Stok menipis' : ''}</span>
