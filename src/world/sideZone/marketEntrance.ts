@@ -5,7 +5,7 @@ import { getMarketShopCenterZ, getMarketShopFacing, MARKET_SIDEWALK_TOP_Y } from
 // Local X and height of a clear patch of wall on each shops.glb storefront.
 // The electronics display has an extra backing panel 10 cm ahead of the wall.
 const WALL_MOUNTS: Record<MarketShopId, readonly [number, number]> = {
-  seed: [-0.95, 1.55],
+  seed: [-0.65, 1.55],
   fishing: [-0.55, 1.55],
   furniture: [0, 1.17],
   electronics: [1.38, 1.56],
