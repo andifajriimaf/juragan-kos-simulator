@@ -15,6 +15,14 @@ export function filterPhoneRows(root: HTMLElement, st: GameState) {
   const txQuery = value('txquery'), txSort = value('txsort'), waQuery = value('waquery');
   const includesWords = (haystack: string, needle: string) =>
     needle.split(/\s+/).every(word => haystack.toLowerCase().includes(word));
+  const transactionHeader = root.querySelector('.bank-header .bank-sub');
+  const search = root.querySelector('.agenda-search');
+  if (transactionHeader && search) {
+    const label = flow === 'in' ? 'Uang masuk' : flow === 'out' ? 'Uang keluar' : 'Semua transaksi';
+    const subtitle = cat || days ? 'Filter aktif' : label;
+    if (transactionHeader.textContent !== subtitle) transactionHeader.textContent = subtitle;
+    search.classList.toggle('filtered', Boolean(flow || cat || days || txSort));
+  }
   const txRows = Array.from(root.querySelectorAll<HTMLElement>('[data-flow]'));
   // Stable ordering within the original list; restore the initial order on reset.
   txRows.forEach((row, index) => { row.dataset.txOrder ??= String(index); });

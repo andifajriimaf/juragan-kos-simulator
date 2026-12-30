@@ -93,6 +93,9 @@ test('JuraganPhoneUI: tab padat data masuk daftar phone-landscape', () => {
     assert.ok(!body.includes(`'${tab}'`), `tab '${tab}' harus tetap ramping seperti beranda`);
   }
   assert.ok(src.includes('isLandscapePhoneTab(this.activeTab)'), 'syncPhoneOrientation harus memakai isLandscapePhoneTab');
+  for (const tab of ['tugas', 'calendar', 'bank', 'keuangan']) {
+    assert.ok(!body.includes(`'${tab}'`), `tab '${tab}' harus tetap ramping seperti beranda`);
+  }
 });
 
 test('style.css: target sentuh mobile, grid landscape HP, dan sinkronisasi auto-landscape-rotated', () => {
