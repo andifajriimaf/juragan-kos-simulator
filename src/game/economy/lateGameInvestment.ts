@@ -45,7 +45,7 @@ export const LATE_GAME_INVESTMENT_CATALOG: Readonly<
 > = {
   reksa_kos: {
     id: 'reksa_kos',
-    name: 'Reksa Dana KosKita',
+    name: 'Reksa Dana Kampung',
     icon: '📈',
     target: 5_000_000,
     minDeposit: 250_000,
@@ -73,7 +73,7 @@ export const LATE_GAME_INVESTMENT_CATALOG: Readonly<
   },
   dana_abadi_koskita: {
     id: 'dana_abadi_koskita',
-    name: 'Dana Abadi KosKita',
+    name: 'Dana Abadi Kampung',
     icon: '🏦',
     target: 20_000_000,
     minDeposit: 1_000_000,
@@ -83,7 +83,7 @@ export const LATE_GAME_INVESTMENT_CATALOG: Readonly<
     reputationBonus: 25,
     satisfactionBonus: 15,
     description:
-      'A-10: wakafkan kas berlebih untuk Dana Abadi KosKita (beasiswa anak kos & koperasi warga). Donasi abadi — dana tidak kembali, tidak wajib.',
+      'Wakafkan kas berlebih untuk Dana Abadi Kampung (beasiswa anak kos & koperasi warga). Donasi abadi — dana tidak kembali, tidak wajib.',
     benefitLabel: 'Donasi abadi (dana tidak kembali) · Rating +0,8★ · Reputasi +25 · Semua penghuni +15% kepuasan',
   },
 };

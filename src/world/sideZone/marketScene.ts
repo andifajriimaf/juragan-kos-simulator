@@ -1112,7 +1112,7 @@ export class MarketZone {
     const westSignY = 3.15;
     const westSignZ = (westPostZs[1] + westPostZs[2]) / 2;
     const backSignTex = makeGateSignTexture(westSignW, westSignH, {
-      title: '← PULANG KE KOSKITA',
+      title: '← PULANG KE KOS',
       subtitle: 'Jalan Raya Kos RT 04',
     });
     const backSignMat = new THREE.MeshStandardMaterial({ map: backSignTex, emissiveMap: backSignTex, emissive: 0xffe6c2, emissiveIntensity: 0.52, roughness: 0.68 });
@@ -1167,7 +1167,7 @@ export class MarketZone {
     tagInteractable(backTrigger, {
       id: 'zone_portal_kos_from_market',
       kind: 'zone_portal_kos',
-      label: '← Pulang ke KosKita',
+      label: '← Pulang ke Kos',
     });
     this.scene.add(backTrigger);
     this.interactables.push(backTrigger);

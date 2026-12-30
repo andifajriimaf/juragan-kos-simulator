@@ -20,7 +20,7 @@ export function buildPakRtNameReactionText(chosenName: string, playerName: strin
 /** Referensi tur lanjutan, bukan daftar mekanik yang wajib dibaca di intro. */
 export function buildPakRtVillageTourText(chosenName: string): string {
   const kos = chosenName.trim() || 'Kos Berkah';
-  return `Kelak ${kos} bisa diperluas ke Lantai 2 & Blok B. Di Kebun KosKita dan Danau Mancing, hasilnya dapat dikirim lewat Kotak Kirim. Kunjungi Warung Pecel Bu Dewi, kelola Laundry atau Kios Teras jika tersedia, dan sapa warga, beri bingkisan, serta ikuti Festival 4 Musim untuk membuka Heart Events.`;
+  return `Kelak ${kos} bisa diperluas ke Lantai 2 & Blok B. Di Kebun Juragan dan Danau Mancing, hasilnya dapat dikirim lewat Kotak Kirim. Kunjungi Warung Pecel Bu Dewi, kelola Laundry atau Kios Teras jika tersedia, dan sapa warga, beri bingkisan, serta ikuti Festival 4 Musim untuk membuka Heart Events.`;
 }
 
 export function buildIntroClosingMonologueText(kosName: string, motivation: IntroMotivation = 'warisan'): string {

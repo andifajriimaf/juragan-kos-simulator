@@ -77,7 +77,7 @@ export function buildLeftLotExpansionPanel(
     const moneyOk = Boolean(st.testMode) || st.money >= spec.price;
 
     const reqItems: string[] = [
-      `${gardenOk ? '✅' : '❌'} Buka ${spec.requiredInitialGardenPlots} bedeng Kebun KosKita awal (${unlockedGardenCount}/${spec.requiredInitialGardenPlots})`,
+      `${gardenOk ? '✅' : '❌'} Buka ${spec.requiredInitialGardenPlots} bedeng Kebun Juragan awal (${unlockedGardenCount}/${spec.requiredInitialGardenPlots})`,
     ];
     if (reqPlotSpec) {
       reqItems.push(`${reqPlotOk ? '✅' : '❌'} Beli ${reqPlotSpec.name} terlebih dulu`);

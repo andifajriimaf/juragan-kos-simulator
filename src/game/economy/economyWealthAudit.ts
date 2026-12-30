@@ -205,7 +205,7 @@ export function evaluateWealthUsage(state: GameState): WealthUsageReport {
   if (isRich) {
     const hasAbadi = uncompletedLateGoals.includes('dana_abadi_koskita');
     if (hasAbadi) {
-      advice = `Kas ${formatRp(money)} berlebih (≥ ${formatRp(WEALTH_RICH_THRESHOLD)}) — salurkan ke target akhir yang tersisa (${goalNames}) atau wakafkan ke Dana Abadi KosKita (donasi abadi, dana tidak kembali) agar uang tidak menganggur.`;
+      advice = `Kas ${formatRp(money)} berlebih (≥ ${formatRp(WEALTH_RICH_THRESHOLD)}) — salurkan ke target akhir yang tersisa (${goalNames}) atau wakafkan ke Dana Abadi Kampung (donasi abadi, dana tidak kembali) agar uang tidak menganggur.`;
     } else if (uncompletedLateGoals.length > 0) {
       advice = `Kas ${formatRp(money)} berlebih (≥ ${formatRp(WEALTH_RICH_THRESHOLD)}) — salurkan ke target akhir yang tersisa (${goalNames}) agar uang tidak menganggur.`;
     } else {

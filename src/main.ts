@@ -3106,7 +3106,7 @@ class JuraganKosGame {
     if (!kind) return;
     if (this.activeZone !== 'kos') {
       sfx.playAlert();
-      this.toast('Taruh tanaman hias di area halaman Lantai 1 KosKita ya!', 'warn');
+      this.toast('Taruh tanaman hias di halaman kos lantai 1, ya!', 'warn');
       return;
     }
     if (!this.state.plantStock || (this.state.plantStock[kind] || 0) <= 0) {
@@ -5590,17 +5590,11 @@ class JuraganKosGame {
     this.openModal(
       'Beri Nama Kosanmu',
       `
-      <div style="text-align:left;padding:4px 0;">
-        <p style="font-size:13.5px;color:#44403c;line-height:1.5;margin-bottom:12px;">
-          Pak RT Hendra menunggu papan nama kosanmu dipasang di gerbang depan. Mau dinamai apa kosan ini?
-        </p>
+      <div class="welcome-name">
+        <label for="intro-kos-name-input">Nama apa yang ingin kamu pasang di gerbang kos?</label>
         <input id="intro-kos-name-input" type="text" maxlength="20"
-          value="${escapeHtml(this.state.kosName || 'Kos Berkah')}"
-          placeholder="Contoh: Kos Harmoni / Kos Sejahtera"
-          style="width:100%;padding:11px 13px;border-radius:12px;border:2px solid #d6d3d1;font-size:15px;font-weight:700;margin-bottom:12px;" />
-        <button id="btn-confirm-intro-kos" class="btn-primary" style="width:100%;">
-          Pasang Nama Kosan!
-        </button>
+          value="${escapeHtml(this.state.kosName || 'Kos Berkah')}" placeholder="Contoh: Kos Melati" />
+        <button id="btn-confirm-intro-kos" type="button" class="btn-primary">Pasang Nama Kos</button>
       </div>
       `
     );
@@ -6642,10 +6636,10 @@ class JuraganKosGame {
   private openNativeExitConfirmModal(onConfirmExit: () => void): void {
     sfx.playClick();
     this.openModal(
-      'Keluar dari KosKita?',
-      `<div class="setting-card">
-        <p class="setting-hint">Progres kosanmu akan disimpan otomatis sebelum aplikasi ditutup.</p>
-        <div class="newgame-diff-actions">
+      'Keluar dari Juragan Kampung?',
+      `<div class="welcome-exit">
+        <p>Progresmu tersimpan otomatis sebelum game ditutup.</p>
+        <div class="welcome-actions">
           <button id="btn-native-exit-cancel" class="btn-secondary" type="button">Lanjut Main</button>
           <button id="btn-native-exit-confirm" class="btn-danger" type="button">Simpan &amp; Keluar</button>
         </div>
@@ -8275,7 +8269,7 @@ class JuraganKosGame {
           this.controls.playerPos.set(LAKE_MARKET_SPAWN.x, 0, LAKE_MARKET_SPAWN.z);
           this.controls.charFacingYaw = -Math.PI / 2;
         }
-        this.toast('🌱 Kebun & Danau KosKita — siap tanam & panen!', 'ok');
+        this.toast('🌱 Kebun & Danau — siap tanam & panen!', 'ok');
       } else if (target === 'market') {
         if (!this.marketZone) {
           throw new Error('Side zone was not built');
@@ -8318,11 +8312,11 @@ class JuraganKosGame {
           alignStreetEntryCamera(this.controls, 'kos');
           this.controls.playerPos.set(33.5, 0, 6.25);
           this.controls.charFacingYaw = -Math.PI / 2;
-          this.toast('🏠 Kembali ke KosKita (Ujung Jalan Kanan)', 'ok');
+          this.toast('🏠 Kembali ke Kos (Ujung Jalan Kanan)', 'ok');
         } else {
           this.controls.playerPos.set(-10.2, 0, 4.4);
           this.controls.charFacingYaw = 0;
-          this.toast('🏠 Kembali ke KosKita (Gang Samping)', 'ok');
+          this.toast('🏠 Kembali ke Kos (Gang Samping)', 'ok');
         }
       }
       this.controls.syncCameraImmediate();

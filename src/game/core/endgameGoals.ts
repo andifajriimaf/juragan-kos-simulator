@@ -247,7 +247,7 @@ export const ENDGAME_GOALS: readonly EndgameGoalDef[] = [
     phase: 'post_max',
     icon: '🏢',
     title: 'Buka Cabang Prestige ke-2',
-    desc: 'Bawa resep sukses KosKita ke cabang baru lewat Prestige setelah level maksimal.',
+    desc: 'Buka cabang baru lewat Prestige setelah mencapai level tertinggi.',
     target: 2,
     unit: 'cabang',
     rewardBaseRp: 10_000_000,

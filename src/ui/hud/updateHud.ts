@@ -28,7 +28,7 @@ export type HudBagVisualState = 'ok' | 'warn' | 'full';
 export function formatHudZoneBadge(zone: HudZoneId): string {
   if (zone === 'left_lot') return '🌿 Kebun & Danau';
   if (zone === 'market') return '🏪 Pasar RT 04';
-  return '📍 KosKita';
+  return '📍 Kos';
 }
 
 export function computeHudBagDisplay(state: GameState): {
@@ -682,7 +682,7 @@ function updateHudAlertPills(host: HudUpdateHost): void {
             if (liveAlerts.laundryWaitingCount > 0) parts.push(`${liveAlerts.laundryWaitingCount} pelanggan menunggu`);
             host.toast(
               parts.length > 0
-                ? `Kios Laundry KosKita: ${parts.join(' & ')} — kembali ke kios Laundry untuk ambil/layani!`
+                ? `Kios Laundry: ${parts.join(' & ')} — kembali ke kios Laundry untuk ambil/layani!`
                 : 'Semua cucian & antrean Laundry sedang beres.'
             );
           }

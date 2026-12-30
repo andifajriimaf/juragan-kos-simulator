@@ -10,11 +10,11 @@ export type IntroMotivation = typeof INTRO_MOTIVATIONS[number]['id'];
 
 export const INTRO_PROMISE = 'Aku akan membuat tempat ini kembali penuh dengan kehidupan.';
 export const FAMILY_MESSAGE = 'Kos yang baik bukan hanya tempat tinggal, tetapi tempat seseorang merasa diterima.';
-export const INTRO_MEMORY = 'Dulu Ayah memperbaiki kamar, Ibu menyambut penghuni. Setelah merantau, aku kembali ke RT 04 — kali ini tanpa mereka.';
+export const INTRO_MEMORY = 'Dulu Ayah membenahi kamar, Ibu menyambut penghuni. Kini aku pulang tanpa mereka.';
 export const INTRO_LETTER = [
-  'Ayah dan Ibu menitipkan kos lama tiga kamar di RT 04, kebun di belakang kos, dan danau.',
-  'Kami tidak meminta kamu jadi orang paling kaya. Rawatlah tempat ini, para penghuni, dan warga. ' + FAMILY_MESSAGE,
-  'Kalau suatu hari berhasil, ingat dari mana semuanya bermula. Kami selalu bangga padamu, Nak.',
+  'Kami titip tiga kamar di RT 04, kebun di belakang kos, dan danau.',
+  'Jaga penghuni dan tetanggamu, ya. ' + FAMILY_MESSAGE,
+  'Kami selalu bangga padamu, Nak.',
 ] as const;
 
 const MEMORIES = {

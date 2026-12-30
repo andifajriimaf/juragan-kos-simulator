@@ -277,7 +277,7 @@ function addSocialMissions(level: number, objective: string, lower: string, out:
     const count = Number(harvestMatch[1]);
     out.push({
       id: `l${level}_harvest`,
-      label: `Panen total ${count} sayur di Kebun KosKita (Lahan Kiri)`,
+      label: `Panen total ${count} sayur di Kebun Juragan (Lahan Kiri)`,
       progressText: (st) => `${Math.min(count, st.leftLotGarden?.totalHarvested ?? 0)}/${count}`,
       isDone: (st) => (st.leftLotGarden?.totalHarvested ?? 0) >= count,
     });
@@ -477,7 +477,7 @@ function buildMasterLevel(level: number): StoryChapter {
   };
   const mHarvest: StoryMission = {
     id: `l${level}_harvest`,
-    label: `Panen total ${targetHarvest} sayur di Kebun KosKita (Lahan Kiri)`,
+    label: `Panen total ${targetHarvest} sayur di Kebun Juragan (Lahan Kiri)`,
     progressText: (st) => `${Math.min(targetHarvest, st.leftLotGarden?.totalHarvested ?? 0)}/${targetHarvest}`,
     isDone: (st) => (st.leftLotGarden?.totalHarvested ?? 0) >= targetHarvest,
   };

@@ -28,7 +28,7 @@ export const EARLY_MASTER_BEATS: Record<number, { title: string; narrative: stri
   16: {
     title: 'Papan Nama Baru & Panen Kebun',
     narrative:
-      'Kosmu mulai dikenal se-kecamatan. Pak RT Hendra menyarankan merapikan fasad depan sambil memanen sayur segar di Kebun KosKita biar halaman & Lahan Kiri sama-sama hidup.',
+      'Kosmu mulai dikenal se-kecamatan. Pak RT Hendra menyarankan merapikan fasad depan sambil memanen sayur segar di Kebun Juragan biar halaman & Lahan Kiri sama-sama hidup.',
     objective: 'Rapikan fasad & panen 5 sayur kebun',
   },
   17: {
@@ -70,7 +70,7 @@ export const EARLY_MASTER_BEATS: Record<number, { title: string; narrative: stri
   23: {
     title: 'Perbaikan Besar: Atap & Kebun Musim Hujan',
     narrative:
-      'Musim hujan mulai datang. Rawat saluran air & keluhan kamar, sambil manfaatkan tanah subur Kebun KosKita untuk panen lebih banyak.',
+      'Musim hujan mulai datang. Rawat saluran air & keluhan kamar, sambil manfaatkan tanah subur Kebun Juragan untuk panen lebih banyak.',
     objective: 'Selesaikan 6 perbaikan & panen 8 sayur kebun',
   },
   24: {
@@ -198,7 +198,7 @@ export const LATE_MASTER_BEATS: Record<number, { title: string; narrative: strin
   55: {
     title: 'Kang Ujang & Mbak Rini Minta Kenaikan Upah',
     narrative:
-      'Kedua staf sudah setahun bekerja hampir tanpa libur panjang. Jaga kepuasan penghuni & hasil panen Kebun KosKita biar ekonomi kos tetap kokoh.',
+      'Kedua staf sudah setahun bekerja hampir tanpa libur panjang. Jaga kepuasan penghuni & hasil panen Kebun Juragan biar ekonomi kos tetap kokoh.',
     objective: 'Pertahankan 12 penghuni, kepuasan rata-rata 75%, & panen 18 sayur kebun',
   },
   60: {

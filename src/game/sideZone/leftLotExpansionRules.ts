@@ -597,7 +597,7 @@ export function canUnlockExpansionPlot(
   if (openedGardenCount < required) {
     return {
       ok: false,
-      reason: `Buka minimal ${required} petak Kebun KosKita awal dulu.`,
+      reason: `Buka minimal ${required} petak Kebun Juragan awal dulu.`,
     };
   }
   if (spec.requiredPlotId && !exp.plots[spec.requiredPlotId].unlocked) {
