@@ -1,5 +1,4 @@
 import { closeSlimMenu } from './slimControls.ts';
-import { getQuickActions } from '../../game/core/quickActions.ts';
 import { approvePurchase, furniturePurchasePreview, upgradePurchasePreview, maintenancePurchasePreview } from './purchasePreview.ts';
 import { getRoomBlock } from '../../game/economy/roomRent.ts';
 import { getWhatsAppThreadKey } from './whatsAppTab.ts';
@@ -325,9 +324,9 @@ function handlePhoneQuickActionsSection(ctx: PhoneClickCtx): boolean {
   if (!quickBtn) return false;
   if (quickBtn.hasAttribute('disabled')) return true;
   const id = quickBtn.dataset.quickAction;
-  if (id === 'sweep' || id === 'water' || id === 'coffee' || id === 'package') {
+  if (isDailyTaskId(id)) {
     click();
-    host.cb.onTapDailyTask?.(id, getQuickActions(st).find(action => action.id === id)?.targetRoom);
+    host.cb.onTapDailyTask?.(id);
     return true;
   }
   if (id === 'chase_rent') {
@@ -393,7 +392,7 @@ function handlePhoneTasksSection(ctx: PhoneClickCtx): boolean {
   const pin = pick('[data-pin-task]');
   if (pin && isDailyTaskId(pin.dataset.pinTask)) {
     click();
-    togglePin(ctx.st, pin.dataset.pinTask, pin.dataset.targetRoom ? Number(pin.dataset.targetRoom) : undefined);
+    togglePin(ctx.st, pin.dataset.pinTask);
     host.render();
     return true;
   }
@@ -401,7 +400,7 @@ function handlePhoneTasksSection(ctx: PhoneClickCtx): boolean {
   if (!taskRow) return false;
   click();
   const id = taskRow.dataset.task;
-  if (isDailyTaskId(id)) host.cb.onTapDailyTask?.(id, taskRow.dataset.targetRoom ? Number(taskRow.dataset.targetRoom) : undefined);
+  if (isDailyTaskId(id)) host.cb.onTapDailyTask?.(id);
   return true;
 }
 

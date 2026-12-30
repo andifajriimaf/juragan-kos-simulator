@@ -7,7 +7,7 @@ import { escapeHtml } from '../html.ts';
 const KEY = 'koskita.phone.favoriteTasks.v1';
 const TASKS: ReadonlyArray<{ id: DailyTaskId; label: string }> = [
   { id: 'sweep', label: 'Sapu' }, { id: 'water', label: 'Siram' },
-  { id: 'coffee', label: 'Kopi' }, { id: 'package', label: 'Paket' },
+  { id: 'package', label: 'Paket' },
 ];
 let session: DailyTaskId[] = [];
 let initialized = false;

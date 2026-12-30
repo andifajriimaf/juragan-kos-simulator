@@ -135,7 +135,8 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
     body.querySelector('.phone-app-icon[data-app="tugas"]').click();
     checkSlim();
     const tasks = body.querySelectorAll('.agenda-list > details > summary');
-    check(tasks.length === 4 && [...tasks].every(el => el.offsetHeight >= 44), 'Kartu tugas terlalu kecil');
+    check(tasks.length === 3 && !body.querySelector('[data-task="coffee"]'), 'Daftar tugas inti tidak sesuai');
+    check([...tasks].every(el => el.offsetHeight >= 44), 'Kartu tugas terlalu kecil');
     tasks[0].click();
     check(body.querySelector('.agenda-sheet[open] [data-pin-task="sweep"]')?.offsetHeight >= 44, 'Lacak tugas tidak terbuka');
     back();

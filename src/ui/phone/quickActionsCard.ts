@@ -7,8 +7,8 @@ import type { GameState } from '../../types.ts';
 import { getQuickActions, type QuickActionId } from '../../game/core/quickActions.ts';
 import { escapeHtml } from '../html.ts';
 
-/** Aktivitas rutin yang tidak ditawarkan lagi di Beranda HP (sapu, siram, kopi, servis). */
-const HOME_HIDDEN_QUICK_ACTIONS: readonly QuickActionId[] = ['sweep', 'water', 'coffee', 'bulk_maintain'];
+/** Aktivitas rutin yang tidak ditawarkan lagi di Beranda HP (sapu, siram, servis). */
+const HOME_HIDDEN_QUICK_ACTIONS: readonly QuickActionId[] = ['sweep', 'water', 'bulk_maintain'];
 
 /** HTML tombol aksi cepat (string kosong bila tidak ada aksi yang bisa dipakai). */
 export function renderQuickActionsCard(st: GameState): string {

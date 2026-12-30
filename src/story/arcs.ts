@@ -108,12 +108,12 @@ export const CHARACTER_ARCS: Record<NamedArcId, CharacterArcDef> = {
       {
         step: 2,
         title: 'Sidang Skripsi Dimas Besok!',
-        waTeaser: 'Juragan! Besok saya sidang skripsi jam 8 pagi, deg-degan banget. Boleh minta doa & kopi hangat?',
+        waTeaser: 'Juragan! Besok saya sidang skripsi jam 8 pagi, deg-degan banget. Boleh minta doanya?',
         minDaysStayed: 4,
         dialogIntro: () =>
           `"Juragan, besok jadwal sidang akhir saya! Semalaman begadang print berkas, badan rasanya mau tumbang. Juragan sempat kasih semangat bentar?"`,
         optionA: {
-          label: 'Belikan kopi & roti sarapan sidang (Rp 25.000)',
+          label: 'Belikan sarapan sebelum sidang (Rp 25.000)',
           sublabel: 'Biaya Rp 25.000 · Kepuasan +18 · Rating +0,12★ · Reputasi +10',
           cost: 25_000,
           ratingDelta: 0.12,
@@ -738,13 +738,13 @@ export const CHARACTER_ARCS: Record<NamedArcId, CharacterArcDef> = {
       },
       {
         step: 2,
-        title: 'Fajar Nugas Sampai Subuh Butuh Kopi',
-        waTeaser: 'Juragan, saya nugas sampai subuh. Boleh titip kopi saset & air panas di teras buat begadang?',
+        title: 'Fajar Mengejar Tenggat Skripsi',
+        waTeaser: 'Juragan, saya nugas sampai subuh. Boleh minta tolong supaya teras tetap tenang?',
         minDaysStayed: 3,
         dialogIntro: () =>
-          `"Juragan, saya Fajar. Revisi bab 4 makin mepet, boleh titip kopi saset & air panas biar kuat sampai subuh?"`,
+          `"Juragan, saya Fajar. Revisi bab 4 makin mepet, boleh minta tolong supaya teras tetap tenang malam ini?"`,
         optionA: {
-          label: 'Bawakan kopi hangat & camilan (Rp 15.000)',
+          label: 'Jaga suasana tenang & belikan camilan (Rp 15.000)',
           sublabel: 'Biaya Rp 15.000 · Kepuasan +16 · Rating +0,14★',
           cost: 15_000,
           ratingDelta: 0.14,
@@ -753,12 +753,12 @@ export const CHARACTER_ARCS: Record<NamedArcId, CharacterArcDef> = {
           outcomeText: 'Fajar terharu dan makin semangat ngerjain skripsinya.',
         },
         optionB: {
-          label: 'Pinjamkan dispenser & saset kopi',
+          label: 'Ingatkan penghuni lain untuk menjaga ketenangan',
           sublabel: 'Gratis · Kepuasan +8 · Rating +0,06★',
           ratingDelta: 0.06,
           satisfactionDelta: 8,
           reputationDelta: 2,
-          outcomeText: 'Fajar berterima kasih dan lanjut nugas dengan sisa kopi.',
+          outcomeText: 'Fajar berterima kasih dan bisa fokus mengerjakan revisi.',
         },
       },
       {

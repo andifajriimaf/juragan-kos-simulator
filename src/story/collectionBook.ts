@@ -9,7 +9,6 @@ import {
   HEART_EVENTS,
   getFavoriteGiftForNpc,
   type AffinityKey,
-  type GiftItemId,
   type VillageNpcId,
 } from './friendship.ts';
 
@@ -243,8 +242,7 @@ export function getCollectionBookSummary(state: GameState): CollectionBookSummar
   });
   for (const key of Object.keys(discoveredFavs)) {
     if (!key.startsWith('tenant:')) continue;
-    const rawFav = discoveredFavs[key] as GiftItemId;
-    const label = GIFT_ITEM_LABELS[rawFav] ?? GIFT_ITEM_LABELS[getFavoriteGiftForNpc(key as AffinityKey)];
+    const label = GIFT_ITEM_LABELS[getFavoriteGiftForNpc(key as AffinityKey)];
     npcFavorites.push({
       key: key as AffinityKey,
       npcName: key.slice('tenant:'.length),

@@ -72,7 +72,7 @@ export const MAX_AFFINITY = 100;
 export const FAVORITE_GIFT_BONUS = 10;
 const HEART_THRESHOLDS: readonly number[] = [15, 35, 55, 75, 95];
 
-const TENANT_GIFT_CYCLE: readonly GiftItemId[] = ['sayur_kebun', 'ikan_kolam', 'kopi_hangat'];
+const TENANT_GIFT_CYCLE: readonly GiftItemId[] = ['sayur_kebun', 'ikan_kolam', 'olahan_kebun'];
 
 /** Kembalikan bingkisan favorit unik per NPC warga RT 04 maupun penghuni kos. */
 export function getFavoriteGiftForNpc(key: AffinityKey): GiftItemId {
@@ -239,7 +239,7 @@ export function addNpcAffinity(state: GameState, key: AffinityKey, delta: number
   return next;
 }
 
-export function getAvailableGiftItems(state: GameState): GiftItemDef[] {
+export function getAvailableGiftItems(state: GameState, recipient?: AffinityKey): GiftItemDef[] {
   const items: GiftItemDef[] = [];
   const harvested = state.leftLotGarden?.totalHarvested ?? 0;
   const hasLegacyHarvest =
@@ -287,10 +287,11 @@ export function getAvailableGiftItems(state: GameState): GiftItemDef[] {
     });
   }
 
+  if (recipient && !isVillageNpc(recipient)) return items;
   items.push({
     id: 'kopi_hangat',
     label: '☕ Kopi & Gorengan Hangat Teras (Rp 15.000)',
-    sublabel: `Biaya Rp 15.000 · Kedekatan +12 (★ Favorit +${12 + FAVORITE_GIFT_BONUS}: Mbak Rini & beberapa penghuni)`,
+    sublabel: `Biaya Rp 15.000 · Kedekatan +12 (★ Favorit +${12 + FAVORITE_GIFT_BONUS}: Mbak Rini)`,
     cost: 15_000,
     baseAffinity: 12,
     favoriteFor: ['mbak_rini'],
@@ -366,9 +367,7 @@ function getGiftReactionText(key: AffinityKey, giftId: GiftItemId, isFavorite: b
       ? '"Lho, kok Juragan tahu aku paling suka ikan bakar?! Ikan segar Lahan Kiri ini mantap banget, malam ini langsung kita bakar bareng di teras! ★"'
       : '"Wih, dapat ikan segar hasil mancing Juragan! Lumayan banget buat lauk makan malam di kos!"';
   }
-  return isFavorite
-    ? '"Wah kopi & gorengan hangat — pas banget, ini camilan favoritku tiap sore! Juragan paling pengertian se-RT 04! ★"'
-    : '"Makasih banyak kopi & gorengannya, Juragan! Bikin makin betah ngekos di sini!"';
+  return '"Makasih bingkisannya, Juragan!"';
 }
 
 export function pickNextHeartEvent(state: GameState, npcId: VillageNpcId): HeartEventDef | null {
@@ -401,7 +400,7 @@ export function applyNpcGift(state: GameState, key: AffinityKey, giftId: GiftIte
     };
   }
 
-  const available = getAvailableGiftItems(state);
+  const available = getAvailableGiftItems(state, key);
   const item = available.find((g) => g.id === giftId);
   if (!item) {
     return {

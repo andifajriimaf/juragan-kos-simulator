@@ -120,7 +120,7 @@ export function openRivalSomadVisitDialogue(host: StoryEpisodesHost): void {
             finishStage(2, 0, 2, 'Kualitas bicara! Kamu tetap fokus menjaga kenyamanan kos.'),
         },
         {
-          label: 'Traktir ngopi bareng anak kos biar makin kompak!',
+          label: 'Ajak anak kos kumpul di teras biar makin kompak!',
           sublabel: 'Pererat suasana kekeluargaan (+8% kepuasan semua penghuni)',
           tone: 'success',
           onSelect: () =>

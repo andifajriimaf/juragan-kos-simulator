@@ -12,7 +12,7 @@ test('Tugas Harian memakai tanggal game dan menampilkan pin tanpa menambah progr
   togglePin(st, 'water');
   const html = renderTasksTab(st);
   assert.match(html, /Minggu, 14 Februari/);
-  assert.match(html, /0 dari 4 selesai/);
+  assert.match(html, /0 dari 3 selesai/);
   assert.match(html, /data-pin-task="water"[^>]*aria-pressed="true"/);
   assert.match(html, /Dilacak/);
   st.day++;

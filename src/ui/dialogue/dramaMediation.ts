@@ -34,7 +34,7 @@ export function openDramaMediationDialog(host: DramaMediationHost, room: RoomSta
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;">
         <button id="btn-drama-a" class="btn-primary" style="text-align:left;padding:10px 12px;">
-          <b>${isPositive ? 'Ikut Nimbrung & Sumbang Telur/Kopi (-Rp 15.000)' : 'Damaikan dengan Bijak & Buat Jadwal Adil'}</b><br/>
+          <b>${isPositive ? 'Ikut Nimbrung & Beli Telur (-Rp 15.000)' : 'Damaikan dengan Bijak & Buat Jadwal Adil'}</b><br/>
           <span style="font-size:11.5px;opacity:0.9;">${isPositive ? 'Semua anak kos makin akrab (+12% kepuasan, +0,12★)' : 'Win-win solution (+8% kepuasan semua, +0,08★)'}</span>
         </button>
         <button id="btn-drama-b" class="btn-secondary" style="text-align:left;padding:10px 12px;">

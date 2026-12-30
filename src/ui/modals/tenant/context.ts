@@ -33,7 +33,6 @@ export interface TenantModalHost {
   pushWaSimple(roomIndex: number, text: string): void;
   openShopModal(): void;
   openQuickRepairMinigame(title: string, desc: string, onDone: (perfect?: boolean) => void): void;
-  openBrewCoffeeMinigame(title: string, desc: string, onDone: () => void): void;
   openFurnitureRepairModal(roomIndex: number, fId: FurnitureType): void;
   openDramaMediation(room: RoomState): void;
   openCharacterArcStep(roomIndex: number, arcId: keyof typeof CHARACTER_ARCS, stepIdx: number): void;
@@ -48,8 +47,6 @@ export interface TenantModalHost {
   playTenantGesture(roomIndex: number, gesture: 'wave' | 'nod', duration?: number): void;
   /** Efek di atas kamar (uang / hati) sebagai umpan balik. */
   spawnRoomFeedback(roomIndex: number, kind: 'cash' | 'heart'): void;
-  /** Properti tangan pemain (mis. gelas kopi) selama beberapa detik. */
-  setPlayerHandProp(kind: 'coffee' | 'serve_coffee', duration?: number): void;
 }
 
 

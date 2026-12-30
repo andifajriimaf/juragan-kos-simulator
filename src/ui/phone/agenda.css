@@ -70,7 +70,7 @@
     height: clamp(29px, 15cqw, 41px); aspect-ratio: 1; background: #fce5be; color: #9a5932;
   }
   & .agenda-tile:is(.water,.chart) { background: #e1efd7; color: var(--pine); }
-  & .agenda-tile.coffee, & .agenda-arrow.out { background: #fbe1cd; }
+  & .agenda-arrow.out { background: #fbe1cd; }
   & .agenda-tile:is(.package,.swap) { background: #dceceb; color: #336573; }
   & .task-row svg, & .agenda-tile.water svg { width: 90%; height: 90%; }
 

@@ -123,7 +123,7 @@ export interface PhoneCallbacks {
   /** Masuk ke Rumah Juragan (Kamar Pemilik) dari pin Peta Kos. */
   onOpenOwnerRoom?: () => void;
   /** Ketuk baris tugas di aplikasi Tugas (langsung kerjakan / diarahkan ke lokasinya). */
-  onTapDailyTask?: (taskId: DailyTaskId, roomId?: number) => void;
+  onTapDailyTask?: (taskId: DailyTaskId) => void;
   /** P4-03: pilih fokus target aktivitas harian (seimbang / bersih / sosial). */
   onSelectDailyTaskFocus?: (focusId: DailyTaskFocusId) => void;
   /** P4-05: klaim hadiah tantangan aktivitas harian late game. */

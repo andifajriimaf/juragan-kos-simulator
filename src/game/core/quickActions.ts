@@ -2,13 +2,13 @@
 // Murni: hanya menghitung aksi yang relevan dari state — eksekusinya lewat callback HP.
 
 import type { DailyTaskId } from './dailyTaskList.ts';
-import { coffeeRooms, taskStep } from './questAgenda.ts';
+import { taskStep } from './questAgenda.ts';
 import type { GameState } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
 import { computeBulkRoomMaintenanceSummary } from '../economy/roomRent.ts';
 import { supplyPackCost } from '../economy/supplyService.ts';
 
-export type QuickActionId = 'sweep' | 'water' | 'coffee' | 'package' | 'chase_rent' | 'bulk_maintain' | 'buy_supplies';
+export type QuickActionId = DailyTaskId | 'chase_rent' | 'bulk_maintain' | 'buy_supplies';
 
 export interface QuickAction {
   id: QuickActionId;
@@ -18,7 +18,6 @@ export interface QuickAction {
   count?: number;
   cost?: number;
   disabled?: boolean;
-  targetRoom?: number;
 }
 
 /** Ambang stok deterjen laundry menipis (sama dengan kartu Usaha Saya). */
@@ -49,18 +48,16 @@ export function getEligibleRentReminderIndices(st: GameState): number[] {
 interface ChoresToday {
   sweptMorning: boolean;
   wateredAfternoon: boolean;
-  coffeeSoldCount: number;
 }
 
 function choresForToday(state: GameState): ChoresToday {
   const c = state.dailyChores;
   if (!c || c.day !== state.day) {
-    return { sweptMorning: false, wateredAfternoon: false, coffeeSoldCount: 0 };
+    return { sweptMorning: false, wateredAfternoon: false };
   }
   return {
     sweptMorning: Boolean(c.sweptMorning),
     wateredAfternoon: Boolean(c.wateredAfternoon),
-    coffeeSoldCount: c.coffeeSoldCount ?? 0,
   };
 }
 
@@ -85,17 +82,6 @@ export function getQuickActions(state: GameState, favorites: readonly DailyTaskI
       hint: 'Siram tanaman sore — langsung jalan ke halaman',
     });
   }
-  const coffeeRoom = coffeeRooms(state)[0];
-  if (chores.coffeeSoldCount === 0 && coffeeRoom?.tenant) {
-    out.push({
-      id: 'coffee',
-      icon: '☕',
-      label: 'Kopi',
-      hint: `Traktir ${coffeeRoom.tenant.name} · Kamar ${coffeeRoom.id}`,
-      targetRoom: coffeeRoom.id,
-    });
-  }
-
   const order = state.ojolOrder;
   const packageStep = taskStep(state, 'package');
   if (order?.active && !order.notifiedViaWa && (packageStep.status === 'Tersedia' || packageStep.status === 'Dikerjakan')) {

@@ -3,14 +3,14 @@ export async function checkPhase8bPhone(phone, st, body, check) {
   const waitTap = () => new Promise(resolve => setTimeout(resolve, 300));
   // Pastikan favorit tersimpan pada render ulang, bukan sekadar ikon bintang.
   phone.open(st, 'tugas');
-  const favorite = body.querySelector('[data-task-favorite="coffee"]');
+  const favorite = body.querySelector('[data-task-favorite="package"]');
   const before = favorite.getAttribute('aria-pressed');
   favorite.closest('details').open = true;
   favorite.click();
-  check(body.querySelector('[data-task-favorite="coffee"]').getAttribute('aria-pressed') !== before, 'Favorit tidak berubah');
+  check(body.querySelector('[data-task-favorite="package"]').getAttribute('aria-pressed') !== before, 'Favorit tidak berubah');
   await waitTap();
-  body.querySelector('[data-task-favorite="coffee"]').click();
-  check(body.querySelector('[data-task-favorite="coffee"]').getAttribute('aria-pressed') === before, 'Favorit tidak bisa dikembalikan');
+  body.querySelector('[data-task-favorite="package"]').click();
+  check(body.querySelector('[data-task-favorite="package"]').getAttribute('aria-pressed') === before, 'Favorit tidak bisa dikembalikan');
   const oldMoney = st.money;
   const oldCallback = phone.cb.onBuyFurniture;
   let purchased = 0;

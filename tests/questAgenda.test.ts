@@ -23,17 +23,10 @@ test('Agenda: batas jam 14 dan reset pin',()=>{
   assert.deepEqual([1,2,3,4,5,6,99].map(i=>rewardForLevel(2500,i)),[2500,3000,4000,5000,6500,7500,7500]);
 });
 
-test('Agenda: kopi terkunci, rekomendasi dan pilihan kamar',()=>{
+test('Agenda tidak menawarkan kopi sekalipun ada penghuni',()=>{
   const s=createInitialState();
-  for(const r of s.rooms) r.tenant=null;
-  assert.equal(taskStep(s,'coffee').status,'Terkunci');
   s.rooms[0].tenant={name:'A', satisfaction:80} as TenantData;
-  s.rooms[1].tenant={name:'B', satisfaction:40} as TenantData;
-  assert.equal(taskStep(s,'coffee').room,s.rooms[1].id);
-  togglePin(s,'coffee',s.rooms[0].id);
-  assert.equal(activePin(s)?.room,s.rooms[0].id);
-  togglePin(s,'coffee',s.rooms[0].id);
-  assert.equal(activePin(s),undefined);
+  assert.doesNotMatch(renderTasksTab(s), /coffee|kopi/i);
 });
 
 test('Agenda: rute paket berubah dan nama dirender sebagai teks',()=>{

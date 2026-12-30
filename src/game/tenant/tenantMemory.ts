@@ -269,7 +269,7 @@ export function evaluateTenantStayReasons(
     pindahCount > 0
       ? `${pindahCount} penghuni berisiko pindah — cek alasan di daftar & bereskan sebelum akhir siklus.`
       : raguCount > 0
-        ? `${raguCount} penghuni masih ragu — beri perhatian (kopi/tempo/keluhan) supaya betah.`
+        ? `${raguCount} penghuni masih ragu — beri perhatian (tempo/keluhan) supaya betah.`
         : rows.length > 0
           ? 'Semua penghuni punya alasan kuat untuk bertahan — pertahankan pelayanan & hubungan baik.'
           : 'Isi kamar dulu untuk melihat alasan penghuni bertahan atau pindah.';

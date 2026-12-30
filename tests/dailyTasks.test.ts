@@ -5,7 +5,7 @@ import { createInitialState } from '../src/game/save/saveState.ts';
 import {
   buildRecentTaskHistory,
   computeDailyTaskSummary,
-  countPendingDailyTasks,
+  getHistoricalTaskDetails,
   DAILY_TASKS_ALL_DONE_TOAST,
   isDailyTaskId,
   markDailyTasksCelebrated,
@@ -30,38 +30,39 @@ function withChores(overrides: Partial<NonNullable<GameState['dailyChores']>>): 
   return st;
 }
 
-test('daftar tugas harian berisi 4 kegiatan dengan progres dari dailyChores', () => {
+test('daftar tugas harian berisi 3 kegiatan dengan progres dari dailyChores', () => {
   const fresh = computeDailyTaskSummary(createInitialState());
   assert.deepEqual(
     fresh.tasks.map((t) => t.id),
-    ['sweep', 'water', 'coffee', 'package']
+    ['sweep', 'water', 'package']
   );
-  assert.equal(fresh.total, 4);
+  assert.equal(fresh.total, 3);
   assert.equal(fresh.doneCount, 0);
   assert.equal(fresh.percent, 0);
   assert.equal(fresh.tasks.every((t) => !t.done), true);
 
-  const st = withChores({ sweptMorning: true, coffeeSoldCount: 1 });
-  const half = computeDailyTaskSummary(st);
-  assert.equal(half.doneCount, 2);
-  assert.equal(half.percent, 50);
-  assert.equal(half.tasks[0].done, true);
-  assert.equal(half.tasks[1].done, false);
-  assert.equal(half.tasks[2].done, true);
-  assert.equal(half.tasks[3].done, false);
-  assert.match(half.tasks[2].hint, /Kopi hangat sudah ditraktir/);
+  const st = withChores({ sweptMorning: true, codDelivered: true });
+  const partial = computeDailyTaskSummary(st);
+  assert.equal(partial.doneCount, 2);
+  assert.equal(partial.percent, 67);
+  assert.equal(partial.tasks[0].done, true);
+  assert.equal(partial.tasks[1].done, false);
+  assert.equal(partial.tasks[2].done, true);
+
+  assert.equal(isDailyTaskId('coffee'), false);
+  assert.deepEqual(computeDailyTaskSummary(withChores({ coffeeSoldCount: 2 })), computeDailyTaskSummary(withChores({})));
 
   const all = computeDailyTaskSummary(
-    withChores({ sweptMorning: true, wateredAfternoon: true, coffeeSoldCount: 2, codDelivered: true })
+    withChores({ sweptMorning: true, wateredAfternoon: true, codDelivered: true })
   );
-  assert.equal(all.doneCount, 4);
+  assert.equal(all.doneCount, 3);
   assert.equal(all.percent, 100);
 });
 
 test('progres tugas otomatis ter-reset saat dailyChores milik hari sebelumnya', () => {
-  const st = withChores({ sweptMorning: true, wateredAfternoon: true, coffeeSoldCount: 2, codDelivered: true });
+  const st = withChores({ sweptMorning: true, wateredAfternoon: true, codDelivered: true });
   const before = computeDailyTaskSummary(st);
-  assert.equal(before.doneCount, 4);
+  assert.equal(before.doneCount, 3);
   st.day += 1;
   const next = computeDailyTaskSummary(st);
   assert.equal(next.doneCount, 0);
@@ -72,7 +73,7 @@ test('progres tugas otomatis ter-reset saat dailyChores milik hari sebelumnya', 
 test('kunci ringkasan berubah saat progres tugas berubah', () => {
   const a = computeDailyTaskSummary(withChores({}));
   const b = computeDailyTaskSummary(withChores({ sweptMorning: true }));
-  const c = computeDailyTaskSummary(withChores({ sweptMorning: true, coffeeSoldCount: 1 }));
+  const c = computeDailyTaskSummary(withChores({ sweptMorning: true, codDelivered: true }));
   assert.notEqual(a.key, b.key);
   assert.notEqual(b.key, c.key);
   assert.equal(a.key, computeDailyTaskSummary(withChores({})).key);
@@ -86,14 +87,14 @@ test('layar Tugas menampilkan header hijau, persentase, progress bar, dan centan
   assert.match(empty, /Tugas Hari Ini/);
   assert.match(empty, /0%/);
   assert.match(empty, /task-progress-bar/);
-  assert.equal((empty.match(/data-task="/g) || []).length, 4);
-  assert.equal((empty.match(/class="task-row"/g) || []).length, 4);
+  assert.equal((empty.match(/data-task="/g) || []).length, 3);
+  assert.equal((empty.match(/class="task-row"/g) || []).length, 3);
 
-  const html = renderTasksTab(withChores({ sweptMorning: true, coffeeSoldCount: 1 }));
-  assert.match(html, /50%/);
-  assert.match(html, /width:50%/);
+  const html = renderTasksTab(withChores({ sweptMorning: true, codDelivered: true }));
+  assert.match(html, /67%/);
+  assert.match(html, /width:67%/);
   assert.equal((html.match(/class="task-row done"/g) || []).length, 2);
-  assert.equal((html.match(/class="task-row"/g) || []).length, 2);
+  assert.equal((html.match(/class="task-row"/g) || []).length, 1);
   assert.match(html, /class="task-row-check done"[^>]*>✓/);
   assert.match(html, /data-task="package"/);
 });
@@ -109,14 +110,14 @@ test('perayaan semua tugas tuntas hanya sekali per hari dan siap lagi besok', ()
   assert.equal(DAILY_TASKS_ALL_DONE_TOAST, '🎉 Semua Tugas Harian Tuntas!');
   assert.equal(shouldCelebrateDailyTasks(createInitialState()), false);
   assert.equal(
-    shouldCelebrateDailyTasks(withChores({ sweptMorning: true, wateredAfternoon: true, coffeeSoldCount: 1 })),
+    shouldCelebrateDailyTasks(withChores({ sweptMorning: true, wateredAfternoon: true, coffeeSoldCount: 0 })),
     false
   );
 
   const st = withChores({
     sweptMorning: true,
     wateredAfternoon: true,
-    coffeeSoldCount: 1,
+    coffeeSoldCount: 0,
     codDelivered: true,
   });
   assert.equal(shouldCelebrateDailyTasks(st), true);
@@ -136,7 +137,7 @@ test('perayaan semua tugas tuntas hanya sekali per hari dan siap lagi besok', ()
     sweptMorning: true,
     wateredAfternoon: true,
     codDelivered: true,
-    coffeeSoldCount: 1,
+    coffeeSoldCount: 0,
     coffeeTenantIds: [],
     galonRefilled: false,
     celebratedAllDone: false,
@@ -150,7 +151,7 @@ test('perayaan semua tugas tuntas hanya sekali per hari dan siap lagi besok', ()
   const stale = withChores({
     sweptMorning: true,
     wateredAfternoon: true,
-    coffeeSoldCount: 1,
+    coffeeSoldCount: 0,
     codDelivered: true,
   });
   stale.day += 1;
@@ -185,8 +186,8 @@ test('strip riwayat tugas berisi 7 hari terakhir dengan hari ini paling terang',
     day: st.day,
     sweptMorning: true,
     wateredAfternoon: false,
-    codDelivered: false,
-    coffeeSoldCount: 1,
+    codDelivered: true,
+    coffeeSoldCount: 0,
     coffeeTenantIds: [],
     galonRefilled: false,
   };
@@ -201,7 +202,7 @@ test('strip riwayat tugas berisi 7 hari terakhir dengan hari ini paling terang',
   assert.equal(days[5].done, 2);
   assert.equal(days[6].isToday, true);
   assert.equal(days[6].done, 2);
-  assert.equal(days[6].total, 4);
+  assert.equal(days[6].total, 3);
   assert.equal(days[1].hasData, false);
   assert.equal(days[1].done, 0);
 
@@ -216,9 +217,9 @@ test('strip riwayat tugas berisi 7 hari terakhir dengan hari ini paling terang',
   assert.equal((html.match(/task-history-day today/g) || []).length, 1);
   const todayCell = taskHistoryCell(html, 9);
   assert.match(todayCell, /class="task-history-day today"/);
-  assert.match(todayCell, /task-history-count">2\/4</);
+  assert.match(todayCell, /task-history-count">2\/3</);
   assert.match(todayCell, /task-history-label">Hari ini</);
-  assert.match(todayCell, /aria-label="Hari ini: 2\/4 tugas selesai"/);
+  assert.match(todayCell, /aria-label="Hari ini: 2\/3 tugas selesai"/);
   const oldCell = taskHistoryCell(html, 8);
   assert.match(oldCell, /class="task-history-day"/);
   assert.equal(oldCell.includes(' today'), false);
@@ -232,7 +233,7 @@ test('riwayat tugas tercatat otomatis saat ganti hari dan ikut tersimpan di save
   const st = withChores({
     sweptMorning: true,
     wateredAfternoon: true,
-    coffeeSoldCount: 1,
+    coffeeSoldCount: 0,
     codDelivered: true,
   });
   st.day = 4;
@@ -244,7 +245,7 @@ test('riwayat tugas tercatat otomatis saat ganti hari dan ikut tersimpan di save
   const yesterday = days[days.length - 2];
   const today = days[days.length - 1];
   assert.equal(yesterday.day, 4);
-  assert.equal(yesterday.done, 4);
+  assert.equal(yesterday.done, 3);
   assert.equal(yesterday.hasData, true);
   assert.equal(today.day, 5);
   assert.equal(today.isToday, true);
@@ -252,9 +253,18 @@ test('riwayat tugas tercatat otomatis saat ganti hari dan ikut tersimpan di save
 
   const reloaded = JSON.parse(JSON.stringify(st)) as GameState;
   const reloadedDays = buildRecentTaskHistory(reloaded);
-  assert.equal(reloadedDays[reloadedDays.length - 2].done, 4);
+  assert.equal(reloadedDays[reloadedDays.length - 2].done, 3);
   assert.equal(reloadedDays[reloadedDays.length - 2].hasData, true);
   const html = renderTasksTab(reloaded);
   const oldCell = taskHistoryCell(html, 4);
-  assert.match(oldCell, /task-history-count">4\/4</);
+  assert.match(oldCell, /task-history-count">3\/3</);
+});
+
+test('riwayat lama tetap mencatat tugas kopi tanpa menambah tugas hari ini', () => {
+  const details = getHistoricalTaskDetails({
+    day: 1, tasksDone: 1, completedTaskIds: ['coffee'], complaintsTotal: 0, rating: 3,
+  });
+  assert.equal(details?.length, 4);
+  assert.deepEqual(details?.filter(task => task.done).map(task => task.id), ['coffee']);
+  assert.equal(computeDailyTaskSummary(createInitialState()).total, 3);
 });

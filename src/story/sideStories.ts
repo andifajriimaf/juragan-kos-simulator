@@ -9,9 +9,9 @@ export const TENANT_SIDE_STORIES: SideStoryDef[] = [
     id: 'skripsi_begadang',
     title: 'Kisah Skripsi Begadang',
     intro: (name, roomId) =>
-      `"Juragan, maaf ganggu bentar... Saya (${name}, Kamar ${roomId}) minggu depan sidang skripsi nih, lagi lembur revisi bab 4. Boleh pinjam kopi saset & izin WiFi kenceng sampai subuh?"`,
+      `"Juragan, maaf ganggu bentar... Saya (${name}, Kamar ${roomId}) minggu depan sidang skripsi nih, lagi lembur revisi bab 4. Boleh pakai WiFi di teras sampai subuh?"`,
     optionA: {
-      label: 'Bawakan kopi hangat & semangati!',
+      label: 'Belikan camilan & semangati!',
       sublabel: 'Biaya Rp 15.000 · +0.25 Rating · Traktiran lulus nanti',
       cost: 15_000,
       rewardMoney: 75_000,
@@ -120,7 +120,7 @@ export const TENANT_SIDE_STORIES: SideStoryDef[] = [
     intro: (name) =>
       `"Juragan, makasih banget tempo hari dikasih kelonggaran gajian! Sekarang saya (${name}) baru aja naik jabatan jadi Supervisor, dan teman-teman kantor pada nanya kos yang nyaman kayak di sini."`,
     optionA: {
-      label: 'Traktir es kopi & titip brosur kos!',
+      label: 'Traktir makan siang & titip brosur kos!',
       sublabel: 'Biaya Rp 25.000 · +Rp 120.000 bonus referensi · +0.30 Rating',
       cost: 25_000,
       rewardMoney: 120_000,
@@ -507,9 +507,9 @@ export const TENANT_SIDE_STORIES: SideStoryDef[] = [
     id: 'mancing_sore_pak_rt',
     title: 'Mancing Sore Bareng Pak RT Hendra & Kang Ujang',
     intro: (name) =>
-      `"Juragan, tadi saya (${name}) lihat Pak RT Hendra sama Kang Ujang lagi siap-siap mancing santai di kolam Lahan Kiri. Boleh kita ikut gabung bawa kopi hangat buat nemenin sore ini?"`,
+      `"Juragan, tadi saya (${name}) lihat Pak RT Hendra sama Kang Ujang lagi siap-siap mancing santai di kolam Lahan Kiri. Boleh kita ikut gabung sore ini?"`,
     optionA: {
-      label: 'Bawa kopi hangat, umpan ekstra & ikut mancing bareng!',
+      label: 'Beli umpan ekstra & ikut mancing bareng!',
       sublabel: 'Biaya Rp 20.000 · +Rp 55.000 hasil ikan · +0.24 Rating',
       cost: 20_000,
       rewardMoney: 55_000,
@@ -553,15 +553,15 @@ export const TENANT_SIDE_STORIES: SideStoryDef[] = [
     title: 'Kenangan Setahun Tinggal di Kos',
     minDaysStayed: 30,
     intro: (name, roomId) =>
-      `"Juragan, nggak kerasa saya (${name}, Kamar ${roomId}) sudah lama banget ngekos di sini. Banyak kenangan manis yang bikin saya betah — boleh saya ceritakan sambil ngopi?"`,
+      `"Juragan, nggak kerasa saya (${name}, Kamar ${roomId}) sudah lama banget ngekos di sini. Banyak kenangan manis yang bikin saya betah — boleh saya ceritakan sambil duduk di teras?"`,
     optionA: {
-      label: 'Dengarkan ceritanya & siapkan kopi hangat (Rp 10.000)',
+      label: 'Belikan gorengan & dengarkan ceritanya (Rp 10.000)',
       sublabel: 'Biaya Rp 10.000 · +Rp 45.000 kenangan manis · +0.24 Rating',
       cost: 10_000,
       rewardMoney: 45_000,
       rewardRating: 0.24,
       outcome: (name) =>
-        `${name} bercerita panjang tentang perjalanan tinggal di kos sambil menikmati kopi hangat. Dia makin betah & bagi-bagi oleh-oleh kecil (+Rp 45.000 & +0.24 Rating)!`,
+        `${name} bercerita panjang tentang perjalanan tinggal di kos sambil menikmati gorengan. Dia makin betah & bagi-bagi oleh-oleh kecil (+Rp 45.000 & +0.24 Rating)!`,
     },
     optionB: {
       label: 'Dengarkan sebentar & doakan makin kerasan',
@@ -627,7 +627,7 @@ export const TENANT_SIDE_STORIES: SideStoryDef[] = [
     intro: (name, roomId) =>
       `"Juragan, saya (${name}, Kamar ${roomId}) sudah lama ngekos dan paham seluk-beluk kos ini. Boleh saya bantu sambut penghuni baru biar cepat betah?"`,
     optionA: {
-      label: 'Tunjuk dia jadi Buddy Kos & traktir kopi barunya (Rp 15.000)',
+      label: 'Jadikan Buddy Kos & belikan camilan penyambutan (Rp 15.000)',
       sublabel: 'Biaya Rp 15.000 · +Rp 55.000 bonus kekompakan · +0.26 Rating',
       cost: 15_000,
       rewardMoney: 55_000,

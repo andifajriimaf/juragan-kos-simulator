@@ -37,8 +37,8 @@ function withChores(
   return st.dailyChores;
 }
 
-test('P4-01: rotasi varian harian memperkaya 4 aktivitas tanpa mengubah progres inti', () => {
-  const coreIds = ['sweep', 'water', 'coffee', 'package'] as const;
+test('P4-01: rotasi varian harian memperkaya 3 aktivitas tanpa mengubah progres inti', () => {
+  const coreIds = ['sweep', 'water', 'package'] as const;
   for (const id of coreIds) {
     const pool = DAILY_TASK_VARIANTS[id];
     assert.ok(pool.length >= 3, `varian ${id} minimal 3`);
@@ -52,25 +52,24 @@ test('P4-01: rotasi varian harian memperkaya 4 aktivitas tanpa mengubah progres 
     const st = createInitialState();
     st.day = day;
     const sum = computeDailyTaskSummary(st);
-    assert.equal(sum.total, 4);
+    assert.equal(sum.total, 3);
     assert.deepEqual(
       sum.tasks.map((t) => t.id),
-      ['sweep', 'water', 'coffee', 'package']
+      ['sweep', 'water', 'package']
     );
     assert.equal(sum.tasks.every((t) => !t.done), true);
     titles.add(sum.tasks.map((t) => t.title).join('|'));
   }
   assert.ok(titles.size >= 2, 'judul tugas berubah antar hari');
 
-  // Progres 4 tugas inti tetap dibaca dari dailyChores yang sama seperti sebelumnya.
+  // Progres 3 tugas inti tetap dibaca dari dailyChores yang sama seperti sebelumnya.
   const st = createInitialState();
-  withChores(st, { sweptMorning: true, coffeeSoldCount: 1 });
+  withChores(st, { sweptMorning: true, codDelivered: true });
   const sum = computeDailyTaskSummary(st);
   assert.equal(sum.doneCount, 2);
   assert.equal(sum.tasks[0].done, true);
   assert.equal(sum.tasks[1].done, false);
   assert.equal(sum.tasks[2].done, true);
-  assert.equal(sum.tasks[3].done, false);
   assert.equal(sum.tasks[0].variantId, getDailyTaskVariant('sweep', 1).id);
   assert.ok(sum.tasks[0].bonusLabel !== undefined);
 
@@ -93,14 +92,14 @@ test('P4-01: rotasi varian harian memperkaya 4 aktivitas tanpa mengubah progres 
 });
 
 test('P4-02: tugas tambahan muncul sesuai level & fasilitas yang sudah dimiliki', () => {
-  assert.equal(computeDailyTaskSummary(createInitialState()).total, 4);
+  assert.equal(computeDailyTaskSummary(createInitialState()).total, 3);
 
   // Laundry Kiloan (Blok B + usaha Laundry aktif).
   const laundry = createInitialState();
   laundry.upgrades.lahan_baru = true;
   laundry.sideBusiness = 'laundry';
   const sumLaundry = computeDailyTaskSummary(laundry);
-  assert.equal(sumLaundry.total, 5);
+  assert.equal(sumLaundry.total, 4);
   const laundryTask = sumLaundry.tasks.find((t) => t.id === 'laundry');
   assert.equal(laundryTask?.done, false);
   assert.equal(laundryTask?.extra, true);
@@ -113,7 +112,7 @@ test('P4-02: tugas tambahan muncul sesuai level & fasilitas yang sudah dimiliki'
   assert.equal(computeDailyTaskSummary(dispenser).tasks.find((t) => t.id === 'dispenser')?.done, false);
   withChores(dispenser, { galonRefilled: true });
   const sumDispenser = computeDailyTaskSummary(dispenser);
-  assert.equal(sumDispenser.total, 5);
+  assert.equal(sumDispenser.total, 4);
   assert.equal(sumDispenser.tasks.find((t) => t.id === 'dispenser')?.done, true);
 
   // Peliharaan kucing.
@@ -129,7 +128,7 @@ test('P4-02: tugas tambahan muncul sesuai level & fasilitas yang sudah dimiliki'
   ensureStoryProgress(lv3).claimedChapters = [1, 2];
   assert.equal(getDailyTaskLevel(lv3), 3);
   const sumLv3 = computeDailyTaskSummary(lv3);
-  assert.equal(sumLv3.total, 5);
+  assert.equal(sumLv3.total, 4);
   assert.equal(sumLv3.tasks.find((t) => t.id === 'street')?.done, false);
   withChores(lv3, { streetHelpCount: 1 });
   assert.equal(computeDailyTaskSummary(lv3).tasks.find((t) => t.id === 'street')?.done, true);
@@ -138,11 +137,11 @@ test('P4-02: tugas tambahan muncul sesuai level & fasilitas yang sudah dimiliki'
     ['street']
   );
 
-  // Tugas tambahan ikut tampil di layar Tugas tanpa mengubah 4 baris tugas inti.
+  // Tugas tambahan ikut tampil di layar Tugas tanpa mengubah 3 baris tugas inti.
   const html = renderTasksTab(laundry);
   assert.match(html, /class="task-extra-row done"/);
   assert.match(html, /data-extra-task="laundry"/);
-  assert.equal((html.match(/data-task="/g) || []).length, 4);
+  assert.equal((html.match(/data-task="/g) || []).length, 3);
 });
 
 test('P4-03: pilihan fokus target aktivitas harian sesuai strategi pemain', () => {
@@ -151,18 +150,15 @@ test('P4-03: pilihan fokus target aktivitas harian sesuai strategi pemain', () =
   assert.equal(getDailyTaskFocusOption('bersih').bonusPct, 30);
   const baseSweep = getDailyTaskBonusPct(st, 'sweep');
   const baseWater = getDailyTaskBonusPct(st, 'water');
-  const baseCoffee = getDailyTaskBonusPct(st, 'coffee');
   const basePackage = getDailyTaskBonusPct(st, 'package');
 
   assert.equal(setDailyTaskFocus(st, 'bersih'), true);
   assert.equal(getDailyTaskFocus(st), 'bersih');
   assert.equal(getDailyTaskBonusPct(st, 'sweep'), baseSweep + 30);
   assert.equal(getDailyTaskBonusPct(st, 'water'), baseWater + 30);
-  assert.equal(getDailyTaskBonusPct(st, 'coffee'), baseCoffee);
   assert.equal(getDailyTaskBonusPct(st, 'package'), basePackage);
 
   assert.equal(setDailyTaskFocus(st, 'sosial'), true);
-  assert.equal(getDailyTaskBonusPct(st, 'coffee'), baseCoffee + 30);
   assert.equal(getDailyTaskBonusPct(st, 'package'), basePackage + 30);
   assert.equal(getDailyTaskBonusPct(st, 'sweep'), baseSweep);
 
@@ -235,7 +231,6 @@ test('P4-05: tantangan aktivitas harian late game muncul mulai level 6 & diklaim
   // Selesaikan progres sesuai jenis tantangan hari itu.
   const c = withChores(late);
   if (challenge.def.id === 'rajin_5') c.comboCount = 5;
-  else if (challenge.def.id === 'kopi_2') c.coffeeSoldCount = 2;
   else if (challenge.def.id === 'warga_3') c.streetHelpCount = 3;
   else {
     c.galonSoldCount = 2;

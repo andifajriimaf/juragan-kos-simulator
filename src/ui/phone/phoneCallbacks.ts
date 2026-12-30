@@ -172,7 +172,7 @@ export interface PhoneCallbacksHost {
 }
 
 /** Ketuk baris Tugas Harian: langsung kerjakan atau arahkan ke lokasinya. */
-function handleDailyTaskTap(host: PhoneCallbacksHost, taskId: DailyTaskId, roomId?: number): void {
+function handleDailyTaskTap(host: PhoneCallbacksHost, taskId: DailyTaskId): void {
   const st = host.state;
   const chores = host.ensureDailyChores();
   if (taskId === 'sweep') {
@@ -203,22 +203,6 @@ function handleDailyTaskTap(host: PhoneCallbacksHost, taskId: DailyTaskId, roomI
     }
     host.closePhone();
     host.performYardChore();
-    return;
-  }
-  if (taskId === 'coffee') {
-    if (chores.coffeeSoldCount > 0) {
-      sfx.playClick();
-      host.toast('Traktir kopi hangat hari ini sudah beres ✓');
-      return;
-    }
-    const roomIdx = st.rooms.findIndex((r) => Boolean(r.tenant) && (roomId == null || r.id === roomId));
-    if (roomIdx < 0) {
-      sfx.playAlert();
-      host.toast('Belum ada penghuni — isi kamar dulu buat traktir kopi hangat.', 'warn');
-      return;
-    }
-    host.closePhone();
-    host.openTenantModal(roomIdx);
     return;
   }
   // Antar paket Ojol/COD ke kamar penghuni.
@@ -322,7 +306,7 @@ function handleSelectDailyTaskFocus(host: PhoneCallbacksHost, focusId: DailyTask
 
 function phoneTaskCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
   return {
-    onTapDailyTask: (taskId, roomId) => handleDailyTaskTap(host, taskId, roomId),
+    onTapDailyTask: (taskId) => handleDailyTaskTap(host, taskId),
     onSelectDailyTaskFocus: (focusId) => handleSelectDailyTaskFocus(host, focusId),
     onClaimDailyTaskChallenge: () => host.claimDailyTaskChallenge?.(),
     onClaimEndgameGoal: (id) => host.claimEndgameGoal?.(id),

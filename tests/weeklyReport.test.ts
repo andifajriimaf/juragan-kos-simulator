@@ -106,7 +106,7 @@ test('ringkasan mingguan menjumlah pemasukan, pengeluaran, tugas, keluhan, & per
 test('riwayat harian dicatat sekali per hari, dibatasi 56 hari, & reset minggu kosong', () => {
   const st = createInitialState();
   st.day = 3;
-  setChores(st, { sweptMorning: true, coffeeSoldCount: 1 });
+  setChores(st, { sweptMorning: true, codDelivered: true });
   recordDailyReportSnapshot(st);
   recordDailyReportSnapshot(st);
   assert.equal(st.dailyReportHistory?.length, 1);

@@ -404,7 +404,7 @@ test('D-36: aksi cepat sesuai kondisi & hemat klik', () => {
   st.risk = { ...(st.risk ?? { loanBalance: 0 }), laundrySupplies: 2 };
   const full = getQuickActions(st);
   const ids = full.map((a) => a.id);
-  assert.ok(ids.includes('coffee'));
+  assert.ok(full.every(action => !/kopi/i.test(action.label)));
   assert.ok(ids.includes('chase_rent'));
   assert.ok(ids.includes('bulk_maintain'));
   assert.ok(ids.includes('buy_supplies'));
@@ -438,7 +438,7 @@ test('D-36: aksi cepat sesuai kondisi & hemat klik', () => {
 test('D: wiring kartu rekomendasi, aksi cepat, aksi massal kamar, & notifikasi terpasang', () => {
   const actionsSrc = readFileSync(resolve('src/ui/phone/screenActions.ts'), 'utf8');
   assert.ok(actionsSrc.includes("pick('[data-quick-action]')"));
-  assert.ok(actionsSrc.includes("host.cb.onTapDailyTask?.(id,"));
+  assert.ok(actionsSrc.includes("host.cb.onTapDailyTask?.(id)"));
   assert.ok(actionsSrc.includes("pick('[data-batch-install]')"));
   assert.ok(actionsSrc.includes("pick('[data-batch-remind]')"));
   assert.ok(actionsSrc.includes("pick('[data-batch-maintain]')"));

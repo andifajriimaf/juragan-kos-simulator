@@ -106,7 +106,7 @@ export function launchQuickRepairMinigame(
   }
 }
 
-type Repair = Exclude<Chore, 'water' | 'sweep' | 'coffee'>;
+type Repair = Exclude<Chore, 'water' | 'sweep'>;
 export function repairScene(title: string): Repair {
   if (title.includes('Router')) return 'wifi';
   if (title.includes('Galon')) return 'jug';

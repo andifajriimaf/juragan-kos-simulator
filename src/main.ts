@@ -379,7 +379,6 @@ import { updateRaycastTarget, type RaycastTargetHost } from './ui/interactions/r
 import { launchRpgDialogue } from './ui/dialogue/rpgDialogueLauncher';
 import { launchQuickRepairMinigame } from './ui/modals/quickRepairMinigame';
 import { launchWateringMinigame } from './ui/modals/wateringMinigame';
-import { launchBrewCoffeeMinigame } from './ui/modals/brewCoffeeMinigame';
 import { launchSweepCleanMinigame } from './ui/modals/sweepCleanMinigame';
 import { isPointInsideLaundryInterior, LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from './world/laundryBounds';
 import { updateAutoCloseDoorsState, type AutoCloseDoorsHost } from './ui/autoCloseDoors';
@@ -3168,21 +3167,6 @@ class JuraganKosGame {
     );
   }
 
-  private openBrewCoffeeMinigame(title: string, desc: string, onDone: () => void) {
-    const self = this;
-    launchBrewCoffeeMinigame(
-      {
-        get modalOpen() { return self.modalOpen; },
-        openModal: (t, h) => this.openModal(t, h),
-        closeModal: () => this.closeModal(),
-        recordWeeklyProgress: (k, d) => this.recordWeeklyProgress(k, d),
-      },
-      title,
-      desc,
-      onDone
-    );
-  }
-
   private openSweepCleanMinigame(
     title: string,
     desc: string,
@@ -3790,7 +3774,6 @@ class JuraganKosGame {
       pushWaSimple: (roomIdx, text) => this.pushWaSimple(roomIdx, text),
       openShopModal: () => this.openShopModal(),
       openQuickRepairMinigame: (title, desc, onDone) => this.openQuickRepairMinigame(title, desc, onDone),
-      openBrewCoffeeMinigame: (title, desc, onDone) => this.openBrewCoffeeMinigame(title, desc, onDone),
       openFurnitureRepairModal: (roomIdx, fId) => this.openFurnitureRepairModal(roomIdx, fId),
       openDramaMediation: (room) => this.openDramaMediation(room),
       openCharacterArcStep: (roomIdx, arcId, stepIdx) => this.openCharacterArcStep(roomIdx, arcId, stepIdx),
@@ -3800,7 +3783,6 @@ class JuraganKosGame {
       playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
       playTenantGesture: (roomIdx, gesture, duration) => this.world.playTenantGesture(roomIdx, gesture, duration),
       spawnRoomFeedback: (roomIdx, kind) => this.world.spawnRoomFeedback(roomIdx, kind),
-      setPlayerHandProp: (kind, duration) => this.world.setPlayerHandProp(kind, duration),
     };
   }
 
@@ -5345,7 +5327,7 @@ class JuraganKosGame {
     this.checkExpansionReminders();
   }
 
-  /** Perayaan kecil sekali per hari saat keempat tugas harian tuntas. */
+  /** Perayaan kecil sekali per hari saat semua tugas harian tuntas. */
   private checkDailyTasksCelebration() {
     if (!this.started || !shouldCelebrateDailyTasks(this.state)) return;
     markDailyTasksCelebrated(this.state);

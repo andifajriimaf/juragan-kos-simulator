@@ -22,7 +22,7 @@ import {
 import { getCommunityOrderProgress } from '../../game/sideZone/communityOrderRules.ts';
 import { GARDEN_CROPS } from '../../game/sideZone/gardenRules.ts';
 import { getCollectionBookSummary } from '../../story/collectionBook.ts';
-import { activePin, coffeeRooms, taskStep, rewardForLevel } from '../../game/core/questAgenda.ts';
+import { activePin, taskStep, rewardForLevel } from '../../game/core/questAgenda.ts';
 import { evaluateChapterEffort } from '../../game/core/chapterDifficulty.ts';
 import { findChapterBlockers } from '../../game/core/missionBlockers.ts';
 import { isMissionDone } from '../../game/core/missionProgress.ts';
@@ -71,7 +71,6 @@ function renderTaskHistory(st: GameState): string {
 export function renderTasksTab(st: GameState): string {
   const summary = computeDailyTaskSummary(st);
   const pin = activePin(st);
-  const coffee = coffeeRooms(st);
   const chapter = getActiveChapter(st);
   const wc = getCurrentWeeklyChallenge(st);
   const wcEval = evaluateWeeklyChallengeLateGame(st);
@@ -132,22 +131,17 @@ export function renderTasksTab(st: GameState): string {
     .filter((task): task is DailyTaskItem & { id: DailyTaskId } => isDailyTaskId(task.id))
     .map((task) => {
       const pinned = pin?.id === task.id;
-      const step = taskStep(st,task.id,pinned ? pin?.room : undefined);
-      const recipient = task.id === 'coffee' && step.room != null ? 'data-target-room="' + step.room + '"' : '';
+      const step = taskStep(st, task.id);
       const track = task.done || step.status === 'Terlewat' || step.status === 'Terkunci' ? '' :
-        `<button type="button" data-pin-task="${task.id}" ${recipient} aria-pressed="${pinned}">${pinned?'Berhenti melacak':'Lacak'}</button>`;
-      const people = task.id === 'coffee' && !task.done && coffee.length ? `
-        <details data-phone-section="coffee-people"><summary>Pilih penghuni · kepuasan terendah dulu</summary>
-        ${coffee.map(r=>`<div class="hp-tools"><button data-task="coffee" data-target-room="${r.id}">${escapeHtml(r.tenant!.name)} · ${r.id} · ${Math.round(r.tenant!.satisfaction ?? 72)}%</button>
-          <button data-pin-task="coffee" data-target-room="${r.id}">${pinned && step.room===r.id?'Berhenti melacak':'Lacak'}</button></div>`).join('')}</details>` : '';
+        `<button type="button" data-pin-task="${task.id}" aria-pressed="${pinned}">${pinned?'Berhenti melacak':'Lacak'}</button>`;
       const cls = task.done ? 'task-row done' : 'task-row';
       const checkCls = task.done ? 'task-row-check done' : 'task-row-check';
       const title = escapeHtml(task.title);
       const hint = pinned ? 'Dilacak' + (step.room ? ' · ' + step.room : task.id === 'water' ? ' · Taman' : '')
         : step.status === 'Tersedia' && task.id === 'sweep' ? 'Sebelum 14.00'
         : step.status === 'Menunggu' && task.id === 'water' ? 'Mulai 14.00'
-        : step.status === 'Tersedia' && task.id === 'coffee' ? 'Pilih penghuni' : step.status;
-      const action = task.done ? 'Selesai' : task.id === 'coffee' ? 'Traktir kopi'
+        : step.status;
+      const action = task.done ? 'Selesai'
         : task.id === 'package' ? 'Cek paket' : task.id === 'sweep' ? 'Sapu halaman' : 'Siram tanaman';
       const baseReward = !task.done && (task.id === 'sweep' || task.id === 'water') && step.status !== 'Terlewat'
         ? `<p>Dasar ${formatRp(rewardForLevel(2500, chapter?.id ?? 6))} + bonus bila ada sampah</p>` : '';
@@ -160,9 +154,9 @@ export function renderTasksTab(st: GameState): string {
         <p><b>${step.status}</b> · ${escapeHtml(step.hint)}</p>${baseReward}
         ${task.bonusLabel ? `<p>⭐ ${escapeHtml(task.bonusLabel)}</p>` : ''}
         <div class="hp-tools">
-          <button type="button" data-task="${task.id}" ${recipient}>${action}</button>
+          <button type="button" data-task="${task.id}">${action}</button>
           ${track}
-        </div>${people}`);
+        </div>`);
     })
     .join('');
   const extraRows = summary.tasks
