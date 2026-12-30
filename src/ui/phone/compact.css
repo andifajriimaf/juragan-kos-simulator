@@ -1,0 +1,181 @@
+/* Aplikasi HP berbagi palet, panel rincian dan skala teks agenda. */
+#phone-screen-body:has(> [data-agenda]) {
+  & [data-agenda="renov"], & [data-agenda="bell"] { background: #994e34; }
+  & [data-agenda="prize"] { background: #765071; }
+  & [data-agenda="weather"], & [data-agenda="book"] { background: #32617a; }
+  & .compact { overflow-wrap: anywhere; }
+  & .compact > * { flex: none; min-width: 0; }
+  & .compact button, & .compact-tabs button, & [data-renov-filter] {
+    min-height: 44px; white-space: normal; font: inherit; cursor: pointer;
+  }
+  & .compact :is(.hp-card, .agenda-panel) { font-size: var(--copy); line-height: 1.32; }
+  & .compact .hp-card { padding: 6px; margin: 0; border-radius: 11px; }
+  & .compact :is(.hp-card, .agenda-panel, .mini-fold) p { margin: 4px 0 7px; }
+  & .compact button:disabled { cursor: default; }
+  & .compact .mini-heading { font-size: var(--note); color: #785537; padding: 2px 5px; }
+  & .compact :is(.hub-hero, .supply-card, .mini-fold, .sky-now) {
+    border-radius: 12px; padding: 7px 8px; border: 1px solid var(--line); background: var(--paper);
+  }
+  & .compact .hub-hero {
+    background: #dcecdf; color: #245440; border-color: #c5dbbe; line-height: 1.36;
+  }
+  & .hub-hero strong, & .sky-now strong { display: block; font-size: 1.4em; line-height: 1.22; }
+  & .compact small { font-size: var(--note); }
+  & .hub-list .kiosk {
+    color: #743e29; border-color: #edcfac;
+    background: linear-gradient(90deg,#fff0d9,transparent 85%), #fbe1c3 url('./kos-daylight.svg') right bottom/32% auto no-repeat;
+  }
+  & .hub-list .kiosk strong { font-size: 1.1em; margin-bottom: 4px; }
+  & .supply-card small { display: block; color: var(--rust); }
+  & .compact-links, & .compact-tabs { display: flex; gap: 3px; }
+  & .compact-tabs { font-size: var(--note); background: var(--paper); padding: 2px; gap: 0; }
+  & :is(.compact-links, .compact-tabs) button {
+    flex: 1 1 0; padding: 2px; min-width: 0; background: transparent; border: 0;
+    color: #62445d; border-radius: 10px; font-weight: bold;
+  }
+  & .compact-tabs button[aria-pressed=true] { background: #f0dfed; color: #693764; }
+  & .hub-list button:not(.agenda-card,.agenda-close), & .remodel :is(.hp-tools button,.phone-shop-btn),
+  & .awards .phone-shop-btn {
+    border-radius: 10px; background: var(--pine); color: white; padding: 5px;
+    border: 0; width: 100%; font-size: var(--note); font-weight: bold;
+  }
+  & .hub-list :is(.compact-links,.phone-notice-actions) button { background: #deebda; color: #2e5747; }
+  & .supply-card button { margin-top: 5px; }
+  & .hub-list .phone-notice-card { border-left-width: 3px; }
+  & .hub-list .phone-notice-head { display: flex; align-items: center; gap: 5px; margin-bottom: 3px; }
+  & .hub-list .phone-notice-card > span, & .hub-list .agenda-panel .hp-card span { display: block; margin: 3px 0; }
+  & .hub-list .agenda-panel .hp-card { margin-bottom: 5px; }
+  & .compact :is(.mini-fold, .hp-card) > summary {
+    display: flex; align-items: center; gap: 4px; min-height: 44px; cursor: pointer; list-style: none;
+    color: var(--ink); font-weight: 700; font-size: var(--copy);
+  }
+  & .compact :is(.mini-fold, .hp-card) > summary::after {
+    content: '›'; margin-left: auto; color: #916d4b; font-size: 17px;
+  }
+  & .compact details[open] > summary::after { transform: rotate(90deg); }
+  & .compact details.hp-card, & .compact .mini-fold { padding-block: 0; }
+
+  /* Renovasi dan tema fasad */
+  & [data-renov-filter] { margin: 4px 0; color: var(--ink); }
+  & [data-renov-filter][aria-pressed=true] { background: var(--rust); color: white; }
+  & .renov-item { border-radius: 12px; background: var(--paper); }
+  & .renov-item summary { list-style: none; cursor: pointer; }
+  & .renov-item summary small { color: var(--rust); font-weight: 650; }
+  & .renov-item.installed :is(.agenda-tile,small) { color: var(--pine); }
+  & .renov-item.installed .agenda-tile { background-color: #e4edd8; }
+  & .renov-item[open] { padding: 0 6px 6px; border: 1px solid #e4c098; }
+  & .renov-item[open] summary { border: none; box-shadow: none; padding-inline: 3px; }
+  & .renov-item[open] summary > svg { transform: rotate(90deg); }
+  & .renov-item .agenda-tile svg { width: 18px; }
+  & .remodel .phone-shop-btn:disabled { background: #eee4d1; color: #695642; }
+  & .remodel .phone-shop-btn { margin-top: 4px; height: auto; }
+  & .remodel .phone-card-actions { display: grid; grid-template-columns: 1fr; gap: 1px; }
+  & .remodel :is(.phone-shop-card-meta,.phone-req-list,.phone-req-item,.phone-renov-tag,.phone-req-note) {
+    font-size: var(--note); line-height: 1.3; margin: 4px 0; white-space: normal;
+  }
+  & .remodel .phone-req-item { align-items: start; }
+  & .remodel .phone-theme-preview { width: 100%; min-height: 68px; }
+  & .remodel .phone-theme-preview-legend { flex-wrap: wrap; font-size: var(--note); }
+  & .remodel .phone-theme-preview-legend span { font-size: inherit; }
+  & .remodel [data-purchase-preview] .hp-tools { display: grid; grid-template-columns: 1fr; }
+  & .remodel .shop-requested { outline: 2px solid #c47a2d; }
+  & .remodel .agenda-tile:has(svg[viewBox="0 0 40 40"]) { background: #e6efd8; }
+
+  /* Cuaca */
+  & [data-agenda="weather"] .agenda-copy { letter-spacing: -.25px; }
+  @media (max-height: 365px) {
+    & [data-agenda="weather"] .agenda-copy { font-size: var(--copy); }
+    & [data-agenda="weather"] .agenda-copy small { display: none; }
+  }
+  & .sky .sky-now, & .sky-sun { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+  & .sky .sky-now {
+    background: linear-gradient(120deg,#fae6b9,#fdebd6); color: #78461e; border-color: #efcfa5;
+  }
+  & .sky .sky-now:is(.rain,.cloudy) { color: #244f66; background: #d8e9ec; border-color: #bdd4d6; }
+  & .sky-now > div:last-child { text-align: center; font-weight: 700; }
+  & .sky-now strong { font-size: 1.85em; font-variant-numeric: tabular-nums; }
+  & .sky-now span { display: block; font-size: 1.9em; }
+  & .sky-hours { display: grid; gap: 3px; grid-template-columns: repeat(3,minmax(0,1fr)); }
+  & .sky-hours .weather-hour-card {
+    background: var(--paper); border: 1px solid var(--line); border-radius: 10px;
+    display: grid; justify-items: center; align-content: center; padding: 4px 1px; gap: 1px;
+  }
+  & .sky-hours .weather-hour-card span { color: var(--ink); font-size: var(--note); line-height: 1.14; }
+  & .sky-hours .weather-hour-card .weather-hour-ico { font-size: 1.5em; }
+  & .sky-sun { padding: 4px; color: #745233; font-size: var(--note); flex-wrap: wrap; }
+  @media (max-height: 365px) {
+    & .sky .sky-now { padding-block: 3px; }
+    & .sky-hours .weather-hour-card { padding-block: 2px; }
+  }
+
+  /* Rival, cerita dan prestasi */
+  & .awards .cerita-card summary { display: flex; align-items: center; min-height: 44px; }
+  & .awards .scores { color: #603754; border-color: #dfc9d7; background: #f5e7ef; }
+  & .scores > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px; margin-top: 5px; }
+  & .scores small { display: block; color: #734964; }
+  & .awards .achievement summary { display: grid; grid-template-columns: 1fr auto; gap: 0; padding-block: 4px; }
+  & .awards .achievement summary::after { grid-column: 2; grid-row: 1/3; }
+  & .awards .achievement small { color: var(--pine); }
+  & .awards .achievement .ops-action { margin: 4px 0; }
+  & .awards :is(.cal-detail-card,.cerita-arc-row,.cerita-alumni-row,.cerita-ending-row,.bill-card) {
+    font-size: var(--note); line-height: 1.3; padding: 5px 2px; flex-wrap: wrap;
+  }
+  & .awards :is(.cerita-arc-name,.cerita-arc-status,.phone-detail-row) { white-space: normal; flex-wrap: wrap; }
+}
+
+/* Ilustrasi peta tetap utuh. Tujuan dan lantai punya baris sentuh tersendiri. */
+#phone-screen-body:has(> [data-agenda="map"]) {
+  & .atlas-windows {
+    position: absolute; display: flex; justify-content: space-around; height: 8%; pointer-events: none;
+  }
+  & .atlas-windows i { width: 24%; border-radius: 2px; background: #ffe9ac; border: 1px solid #ae8146; }
+  & .atlas-windows .occupied { background: #98c984; border-color: #598c62; }
+  & .atlas-windows .due { background: #f29888; border-color: #b95343; }
+  & .map-board { border: 1px solid #c8b689; box-shadow: none; }
+  & .map-yard, & .map-yard-track {
+    position: absolute; inset: 0; width: 100%; height: 100%; background: none; border: none; box-shadow: none;
+  }
+  & .map-player-pin { font-size: var(--note); transform: translate(-50%,-50%); padding: 1px 3px; }
+  & .map-hint { font-size: var(--note); white-space: normal; color: #765536; padding: 2px; }
+  & .atlas-places, & .map-room-grid { display: grid; gap: 4px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  & .atlas-places button {
+    position: static; transform: none; z-index: auto; min-width: 0; height: auto;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 11px;
+    gap: 2px; line-height: 1.15; font-size: var(--note); font-weight: 700; padding: 4px; box-shadow: none;
+  }
+  & .atlas-places .map-pin:last-child { grid-column: 1 / -1; flex-direction: row; }
+  & .atlas-places .map-pin.selected, & .atlas-places .map-sign.selected { background: #dfefd9; border-color: var(--pine); }
+  & .atlas-places .map-pin-badge, & .atlas-places .map-sign span {
+    font-size: 16px; width: auto; height: auto; background: none; border: 0; box-shadow: none; transform: none;
+  }
+  & .atlas-places .map-pin-name {
+    max-width: 100%; font: inherit; padding: 0; white-space: normal; color: inherit;
+    background: none; box-shadow: none; border: 0; text-shadow: none;
+  }
+  & .map-floor {
+    position: static; display: block; padding: 5px; border: 1px solid var(--line); border-radius: 11px; background: var(--paper);
+  }
+  & .map-floor-head { position: static; display: flex; border: none; box-shadow: none; background: none; justify-content: space-between; margin: 2px 1px 6px; }
+  & .map-floor-head span { font-size: var(--note); color: var(--pine); text-shadow: none; }
+  & .map-room-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  & .map-room { height: auto; border-radius: 10px; box-shadow: none; border: none; font-weight: bold; }
+  & .map-room::before, & .map-room::after { display: none; }
+  & .map-room-num { font-size: var(--copy); text-shadow: none; }
+  & .map-legend { gap: 4px 10px; flex-wrap: wrap; }
+  & .map-legend-item { font-size: var(--note); }
+  & .atlas-layer {
+    position: absolute; inset: 0; display: flex; align-items: end; background: #35251978; z-index: 12; padding: 4px;
+  }
+  & .map-tooltip {
+    width: 100%; max-height: 100%;
+    flex-direction: column; align-items: stretch; overflow: auto; padding: 10px;
+    background: var(--paper); box-shadow: none; color: var(--ink);
+  }
+  & .map-tooltip-title, & .map-tooltip-sub { white-space: normal; line-height: 1.32; font-size: var(--copy); }
+  & .map-tooltip-sub { display: block; overflow: visible; }
+  & .map-tooltip-title { font-size: 1.15em; }
+  & .map-tooltip-actions { display: flex; gap: 3px; }
+  & .map-tooltip-go { flex: 1; padding: 3px; background: var(--pine); border-radius: 10px; }
+  & .map-tooltip-close { width: 44px; font-size: 18px; }
+}

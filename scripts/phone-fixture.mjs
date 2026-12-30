@@ -1,3 +1,4 @@
+import { checkCompactApps } from './phone-compact-checks.mjs';
 import { checkPhoneOperations } from './phone-operations-checks.mjs';
 import { checkSlimApp } from './phone-slim-checks.mjs';
 import { PHONE_THEME_KEY } from '../src/ui/phone/themeTab.ts';
@@ -54,6 +55,7 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
     const scale = getComputedStyle(document.body).getPropertyValue('--ui-text-scale');
     check(Number(scale) === (large ? 1.15 : 1), 'Skala teks tidak diterapkan');
     const device = document.getElementById('phone-device');
+    const homeWidth = device.offsetWidth;
     check(device.offsetWidth <= device.offsetHeight * 0.65, 'Beranda HP terlalu lebar');
     const buttons = [...body.querySelectorAll('.phone-app-icon[data-app], .hp-tools [data-app]')];
     const ids = new Set(buttons.map(b => b.dataset.app));
@@ -81,6 +83,7 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
       check(phone.activeTab === id && !body.querySelector('.phone-app-grid') &&
         body.innerText.trim().length >= 10, 'Layar gagal dibuka: ' + id);
       check(body.scrollWidth <= body.clientWidth + 1, 'Isi melebar keluar layar: ' + id);
+      check(device.offsetWidth === homeWidth && !device.classList.contains("phone-landscape"), "Bingkai HP melebar di " + id);
       checkSlimApp(id, device, body, check);
       const tip = body.querySelector('.phone-ctx-tip');
       if (tip) {
@@ -131,7 +134,6 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
       !body.querySelector('[data-hp-empty]').hidden, 'Cari WA tidak menyaring chat');
     document.getElementById('phone-home-bar').click();
     // Aplikasi agenda mengikuti lebar beranda, juga saat panel dibuka dan ditutup.
-    const homeWidth = device.offsetWidth;
     const checkSlim = () => check(!device.classList.contains('phone-landscape') && device.offsetWidth === homeWidth,
       'Lebar aplikasi berubah: ' + phone.activeTab);
     body.querySelector('.phone-app-icon[data-app="tugas"]').click();
@@ -216,6 +218,7 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
     }
     await checkPhase8bPhone(phone, st, body, check);
     checkPhoneOperations(phone, body, check, checkSlim, back, recipients);
+    checkCompactApps(phone, body, check, checkSlim, back);
     const paintState = createInitialState('normal');
     paintState.rooms[1].tenant = {
       name: 'Sari', archetypeLabel: 'Mahasiswa',

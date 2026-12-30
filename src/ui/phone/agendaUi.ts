@@ -1,5 +1,14 @@
 // Ilustrasi kecil statis, hanya dirender saat aplikasi dibuka.
 const paths = {
+  home: 'M3 11l9-8 9 8M5 10v11h14V10M10 21v-7h4v7',
+  map: 'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15',
+  store: 'M4 12v9h16v-9M3 9l2-6h14l2 6M3 9q0 6 6 2 3 4 6 0 6 4 6-2zM10 21v-6h4v6',
+  book: 'M12 6Q8 3 3 4v15q5-1 9 2 4-3 9-2V4q-5-1-9 2v15',
+  bell: 'M4 18h16l-2-4v-4a6 6 0 1 0-12 0v4zM10 21h4M12 2v2',
+  prize: 'M7 3h10v6a5 5 0 1 1-10 0zM7 5H3q0 7 5 7m9-7h4q0 7-5 7M12 14v6m-5 1h10',
+  sun: 'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
+  wash: 'M4 3h16v18H4zM16 14a4 4 0 1 1-8 0 4 4 0 1 1 8 0M7 6h1m3 0h1',
+  paint: 'M3 3h14v6H3zM17 6h4v7h-9v3M10 16h4v6h-4z',
   bill: 'M5 3h14v18l-3-2-4 2-4-2-3 2zM9 7h6M9 11h6M9 15h3',
   report: 'M3 3v18h18M7 17v-4m5 4V8m5 9V4',
   staff: 'M15 21v-3c0-5-12-5-12 0v3M13 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M16 5q6 3 0 6M17 14q5 0 5 6',
