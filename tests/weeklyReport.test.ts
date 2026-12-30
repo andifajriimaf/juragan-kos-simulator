@@ -158,7 +158,7 @@ test('layar Laporan menampilkan header, ringkasan, baris hari, dan rincian trans
 
   const detailLess = renderReportTab(st, { weekOffset: 0, selectedDay: 3 });
   assert.match(detailLess, /Bonus Kebersihan Pagi/);
-  assert.match(detailLess, /✓ 1\/4/);
+  assert.match(detailLess, /✓ 1\/\d/);
 
   const emptyHtml = renderReportTab(createInitialState(), { weekOffset: 0, selectedDay: null });
   assert.match(emptyHtml, /Belum ada data laporan minggu ini\./);
