@@ -253,7 +253,7 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
           bias = 0.7;
         } else if (info.kind === 'placed_plant') {
           bias = 0.45;
-        } else if (info.kind === 'street_npc') {
+        } else if (info.kind === 'street_npc' && !info.marketShop) {
           const dc = host.state.dailyChores;
           const doneToday =
             dc &&
@@ -283,7 +283,7 @@ export function updateRaycastTarget(host: RaycastTargetHost): void {
     // sehingga prompt ikut berubah tanpa perlu keluar-masuk fokus.
     promptLabel = resolveInteractionLabel(found, host.state);
     if (found.kind === 'lake_bench' && host.isSitting) promptLabel = 'Berdiri';
-    if (found.kind === 'street_npc') {
+    if (found.kind === 'street_npc' && !found.marketShop) {
       const dc = host.state.dailyChores;
       const doneToday =
         dc &&
