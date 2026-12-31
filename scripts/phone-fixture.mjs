@@ -80,7 +80,11 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
     check(!ids.has('theme') && body.querySelector('.phone-home.theme-daylight'), 'Tema HP belum dinonaktifkan');
     check(localStorage.getItem(PHONE_THEME_KEY) === 'glass', 'Preferensi tema lama tertimpa');
     for (const id of required) check(ids.has(id), 'Aplikasi hilang: ' + id);
+    check(body.querySelector('#btn-open-phone-guide')?.offsetHeight >= 44, 'Tombol Panduan terlalu kecil');
     for (const label of body.querySelectorAll('.phone-app-label')) {
+      const style = getComputedStyle(label);
+      check(parseFloat(style.fontSize) >= 10 && label.offsetHeight <= Math.ceil(parseFloat(style.lineHeight)) + 1,
+        'Label terlalu kecil atau patah baris: ' + label.innerText);
       check(label.clientWidth && label.scrollWidth <= label.clientWidth + 1 && label.scrollHeight <= label.clientHeight + 1, 'Label terpotong: ' + label.innerText);
     }
     for (const id of ids) {
@@ -98,6 +102,13 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
       check(body.scrollWidth <= body.clientWidth + 1, 'Isi melebar keluar layar: ' + id);
       check(device.offsetWidth === homeWidth && !device.classList.contains("phone-landscape"), "Bingkai HP melebar di " + id);
       checkSlimApp(id, device, body, check);
+      for (const text of body.querySelectorAll('.slim-room .slim-copy b, .agenda-list .agenda-copy')) {
+        check(text.scrollWidth <= text.clientWidth + 1 && text.scrollHeight <= text.clientHeight + 1,
+          'Teks kamar atau tugas terpotong: ' + text.innerText);
+      }
+      for (const summary of body.querySelectorAll('.agenda-body > details.hp-card > summary')) {
+        check(summary.offsetHeight >= 44, 'Area ketuk kecil: ' + summary.innerText);
+      }
       const tip = body.querySelector('.phone-ctx-tip');
       if (tip) {
         const scroll = tip.closest('.phone-scroll-body, .wa-list, .wa-thread');
@@ -162,7 +173,16 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
     body.querySelector('.phone-app-icon[data-app="calendar"]').click();
     checkSlim();
     check(body.querySelectorAll('.cal-grid [data-cal-date]').length === 30, 'Tanggal tidak lengkap');
-    body.querySelector('.cal-grid [data-cal-date="15"]').click();
+    const dates = [...body.querySelectorAll('.cal-grid [data-cal-date]')];
+    check(dates.every(el => el.offsetHeight >= 44 && el.offsetWidth >= 42), 'Tanggal terlalu kecil');
+    for (const index of [0, 29, 14]) {
+      const date = dates[index];
+      date.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const rect = date.getBoundingClientRect();
+      check(date.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)),
+        'Tanggal tertutup agenda: ' + date.dataset.calDate);
+    }
+    dates[14].click();
     body.querySelector('.agenda-body > details > summary').click();
     check(body.querySelector('.agenda-sheet[open] .agenda-panel')?.innerText.includes('Inspeksi Pak RT Hendra'),
       'Agenda tidak mengikuti tanggal');

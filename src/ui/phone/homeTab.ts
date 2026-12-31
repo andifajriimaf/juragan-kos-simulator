@@ -241,15 +241,7 @@ export function renderHomeParts(st: GameState, view: HomeTabView) {
         ${renderActionRecommendationsCard(st)}
         ${apps.more}
         ${guideHtml}
-        <div class="phone-quick-note">
-          <div class="phone-quick-text">
-            <div class="phone-quick-title">Panduan HP</div>
-            <div class="phone-quick-sub">Kenali fungsi tiap menu HP</div>
-          </div>
-          <div class="phone-quick-actions">
-            <button type="button" class="phone-help-link" id="btn-open-phone-guide">Panduan</button>
-          </div>
-        </div>
+        <button type="button" class="phone-help-link" id="btn-open-phone-guide">Ulangi Panduan HP →</button>
       </div>
     `;
   return { wrapper, hero: heroHtml, content };
@@ -338,5 +330,5 @@ function renderHomeApps(ctx: HomeSectionCtx): { primary: string; more: string } 
       <div class="phone-app-grid hp-four">${apps.map(renderApp).join('')}</div>
     </div>`;
   });
-  return { primary: groups[0] ?? '', more: groups.slice(1).join('') };
+  return { primary: groups.slice(0, 2).join(''), more: groups.slice(2).join('') };
 }

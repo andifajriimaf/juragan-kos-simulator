@@ -150,6 +150,7 @@
   & .room-door { flex: none; width: 34px; height: 38px; background-position: center; background-size: contain; background-repeat: no-repeat; }
   & .slim-copy { flex: 1; min-width: 0; }
   & .slim-copy b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  & .slim-room .slim-copy b { white-space: normal; overflow-wrap: anywhere; }
   & .slim-copy small { display: block; overflow-wrap: normal; font-size: var(--label); color: #715f4f; }
   & .slim-status { max-width: 41%; text-align: center; font-size: calc(9.5px * var(--ui-text-scale)); font-weight: 700; color: #39613f; background: #e2edd8; border-radius: 14px; padding: 4px; }
 
@@ -162,9 +163,9 @@
 }
 
 @container juragan-phone (max-width: 220px) {
-  body.text-scale-besar #phone-screen-body.phone-slim .slim-room > summary {
+  #phone-screen-body.phone-slim .slim-room > summary {
     display: grid; grid-template-columns: 34px minmax(0,1fr); gap: 3px;
   }
-  body.text-scale-besar #phone-screen-body.phone-slim .room-door { grid-row: span 2; }
-  body.text-scale-besar #phone-screen-body.phone-slim .slim-status { max-width: 100%; justify-self: start; padding: 2px 5px; }
+  #phone-screen-body.phone-slim .room-door { grid-row: span 2; }
+  #phone-screen-body.phone-slim .slim-status { max-width: 100%; justify-self: start; padding: 2px 5px; }
 }

@@ -88,6 +88,9 @@
   & .task-row[data-pinned=true] { border-color: #d6954c; }
   & .task-row-check:not(.done) { background: none; color: #a28660; border: none; width: 15px; }
   & [data-pinned=true] .task-row-check { color: var(--rust); }
+  & .agenda-list .agenda-copy { white-space: normal; overflow-wrap: anywhere; }
+  & .agenda-body > details.hp-card { padding-block: 0; }
+  & .agenda-body > details.hp-card > summary { min-height: 44px; align-content: center; }
   & .agenda-more { margin: 8px 0 2px; color: var(--pine); }
 
   /* Kalender */
@@ -98,9 +101,19 @@
   & :is(.cal-grid,.cal-weekdays) { gap: 0; margin: 0; border: 0; padding: 0; }
   & .cal-weekday { color: #75644c; font-size: clamp(8px, 4cqw, 11px); line-height: 1.6; }
   & .cal-cell {
-    width: 100%; height: clamp(24px, 13cqw, 41px); aspect-ratio: auto; border-radius: 8px;
+    width: 100%; height: 44px; aspect-ratio: auto; border-radius: 8px;
     padding: 0; gap: 1px; background: none; border: none; box-shadow: none; color: var(--ink);
     font-size: var(--copy); line-height: 1.08;
+  }
+  & .cal-cell-day { display: none; }
+  /* Layar sempit memakai label hari per tanggal agar area ketuk tetap 44 px. */
+  @container juragan-phone (max-width: 287px) {
+    & .cal-weekdays, & .cal-cell-empty { display: none; }
+    & .cal-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    & .cal-cell-day { display: block; font-size: var(--note); font-weight: 500; }
+  }
+  & .agenda-month + .agenda-sheet:not([open]) {
+    position: sticky; bottom: 0; background: var(--cream); box-shadow: 0 var(--gap) var(--cream);
   }
   & .cal-num { color: inherit; }
   & .is-sunday { color: var(--rust); }
@@ -160,8 +173,6 @@
     --gap: 3px;
     & .agenda-progress { padding: 4px 8px; }
     & .task-row { min-height: 44px; }
-    & .agenda-list .agenda-copy { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-    & .agenda-list .agenda-copy small { overflow: hidden; text-overflow: ellipsis; }
     & .task-row, & .agenda-card { padding-block: 2px; }
     & .agenda-copy small { margin-top: 0; }
     & .agenda-saldo strong { line-height: 1.05; }
@@ -173,7 +184,6 @@
   @media (max-height: 335px) {
     --gap: 2px;
     & .agenda-month-name { display: none; }
-    & .cal-cell { height: 23px; }
     & .task-header { flex-wrap: nowrap; }
     & .task-header > .agenda-copy { padding-bottom: 14px; }
     & .task-header > .agenda-copy small, & .cal-legend { display: none; }
