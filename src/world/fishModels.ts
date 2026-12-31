@@ -245,7 +245,7 @@ function assembleFish(
   // Mata: ikan tangkapan memakai bola mata berlapis; koi cukup mata gelap kecil
   const tEye = detail === 'koi' ? 0.84 : 0.86;
   const sEye = sampleFishBody(stations, tEye);
-  const eyeR = Math.max(0.01, form.maxHeight * (form.barbels ? 0.11 : 0.15));
+  const eyeR = Math.max(detail === 'caught' ? 0.014 : 0.01, form.maxHeight * (detail === 'caught' ? 0.18 : 0.15));
   const eyeX = xAt(tEye);
   const eyeY =
     ((sEye.top - sEye.bottom) * form.maxHeight) * 0.5 +
@@ -274,7 +274,7 @@ function assembleFish(
   }
 
   group.scale.setScalar(scale);
-  return { group, tailPivot, pectorals, mouthX: (form.frontX - 0.035) * scale };
+  return { group, tailPivot, pectorals, mouthX: form.frontX * scale };
 }
 
 export function resolveGameFishKind(catchId?: string): GameFishKind {

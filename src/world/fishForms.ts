@@ -6,7 +6,7 @@ import {
   buildRibbonFinGeometry,
   sampleFishBody,
   type FishBodyStation,
-} from './fishGeometry';
+} from './fishGeometry.ts';
 
 export type GameFishKind = 'lele' | 'nila' | 'patin' | 'gurame' | 'generic';
 export type KoiPattern = 'koi_kohaku' | 'koi_sanke' | 'koi_showa' | 'koi_ogon' | 'koi_tancho';
@@ -70,14 +70,14 @@ export const GAME_FORMS: Readonly<Record<GameFishKind, FishForm>> = {
     tailLen: 0.12,
     tailSpread: 0.95,
     tailFork: 0,
-    dorsal: { start: 0.34, end: 0.52, height: 0.34, sweep: 0.3 },
-    anal: { start: 0.14, end: 0.42, height: 0.4, sweep: 0.35 },
+    dorsal: { start: 0.04, end: 0.67, height: 0.36, sweep: 0.3 },
+    anal: { start: 0.06, end: 0.48, height: 0.38, sweep: 0.35 },
     pectoralLen: 0.48,
     pectoralSpread: 0.8,
     barbels: true,
     threadPelvic: false,
-    finColor: 0x4a4a3e,
-    catchScale: 0.86,
+    finColor: 0x657d8a,
+    catchScale: 1.14,
   },
   nila: {
     length: 0.44,
@@ -91,15 +91,15 @@ export const GAME_FORMS: Readonly<Record<GameFishKind, FishForm>> = {
     tailType: 'forked',
     tailLen: 0.16,
     tailSpread: 1.18,
-    tailFork: 0.45,
-    dorsal: { start: 0.3, end: 0.7, height: 0.7, sweep: 0.3 },
+    tailFork: 0.18,
+    dorsal: { start: 0.18, end: 0.75, height: 0.6, sweep: 0.3 },
     anal: { start: 0.22, end: 0.36, height: 0.5, sweep: 0.3 },
     pectoralLen: 0.62,
     pectoralSpread: 0.9,
     barbels: false,
     threadPelvic: false,
-    finColor: 0x6b5d57,
-    catchScale: 0.94,
+    finColor: 0xe68359,
+    catchScale: 1.21,
   },
   patin: {
     length: 0.44,
@@ -113,15 +113,15 @@ export const GAME_FORMS: Readonly<Record<GameFishKind, FishForm>> = {
     tailType: 'forked',
     tailLen: 0.18,
     tailSpread: 1.22,
-    tailFork: 0.38,
-    dorsal: { start: 0.34, end: 0.46, height: 0.5, sweep: 0.32 },
+    tailFork: 0.56,
+    dorsal: { start: 0.45, end: 0.66, height: 0.78, sweep: 0.32 },
     anal: { start: 0.16, end: 0.5, height: 0.36, sweep: 0.25 },
     pectoralLen: 0.58,
     pectoralSpread: 0.85,
     barbels: false,
     threadPelvic: false,
-    finColor: 0x7b858c,
-    catchScale: 1.02,
+    finColor: 0x759dcc,
+    catchScale: 1.32,
   },
   gurame: {
     length: 0.44,
@@ -142,8 +142,8 @@ export const GAME_FORMS: Readonly<Record<GameFishKind, FishForm>> = {
     pectoralSpread: 0.9,
     barbels: false,
     threadPelvic: true,
-    finColor: 0x7d5e3d,
-    catchScale: 1.06,
+    finColor: 0xda8040,
+    catchScale: 1.42,
   },
   generic: {
     length: 0.44,
@@ -222,16 +222,21 @@ export function makeTailOutline(form: FishForm): [number, number][] {
   const len = form.tailLen;
   const spread = form.maxHeight * form.tailSpread;
   const rootHalf = Math.min(spread * 0.32, form.maxHeight * 0.36);
-  const pts: [number, number][] = [
-    [0.006, rootHalf],
-    [-len * 0.42, spread * 0.62],
-    [-len * 0.82, spread * 0.92],
-    [-len, spread],
-  ];
+  const pts: [number, number][] = [[0.006, rootHalf]];
+  if (form.tailType === 'rounded') {
+    // Lele memiliki cuping ekor membulat, tanpa sudut tajam seperti kipas gurame.
+    for (let i = 1; i <= 9; i++) {
+      const angle = Math.PI * i / 10;
+      pts.push([-len * (0.52 + 0.48 * Math.sin(angle)), spread * 0.84 * Math.cos(angle)]);
+    }
+    pts.push([0.006, -rootHalf]);
+    return pts;
+  }
+  pts.push([-len * 0.42, spread * 0.62], [-len * 0.82, spread * 0.92], [-len, spread]);
   if (form.tailType === 'forked') {
     const notchX = -len * (1 - form.tailFork);
     pts.push([-len * 0.82, spread * 0.42], [notchX, 0], [-len * 0.82, -spread * 0.42]);
-  } else if (form.tailType === 'fan' || form.tailType === 'rounded') {
+  } else if (form.tailType === 'fan') {
     pts.push([-len * 1.03, spread * 0.62], [-len * 1.05, 0], [-len * 1.03, -spread * 0.62]);
   } else {
     pts.push([-len * 0.96, spread * 0.55], [-len, 0], [-len * 0.96, -spread * 0.55]);
