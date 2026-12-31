@@ -4,7 +4,7 @@ import type { GameState, BankTransaction } from '../src/types.ts';
 import { businessSummary, newApp, visitApp } from '../src/ui/phone/hubData.ts';
 import { renderBusiness } from '../src/ui/phone/hubViews.ts';
 import { createInitialState } from '../src/game/save/saveState.ts';
-import { readFileSync } from 'node:fs';
+import { PHONE_GUIDE_STEPS, renderHomeTab } from '../src/ui/phone/homeTab.ts';
 
 test('HP: notifikasi mengikuti pusat notifikasi HUD dan teks aman', async () => {
   const { renderNotices } = await import('../src/ui/phone/hubViews.ts');
@@ -41,12 +41,19 @@ test('HP: arus kas tidak menghitung sewa, pinjaman atau bonus sebagai usaha', ()
   ]);
 });
 
-test('HP: setiap ikon ada tepat sekali di panduan dan grid', () => {
-  const src = readFileSync(new URL('../src/ui/phone/homeTab.ts', import.meta.url).pathname,'utf8');
-  const ids = Array.from(src.matchAll(/\{ id: '([^']+)', color:/g), m => m[1]).sort();
-  const guided = Array.from(src.matchAll(/\{ appId: '([^']+)', title:/g), m => m[1]).sort();
-  const sections = Array.from(src.matchAll(/ids: \[([^\]]+)\]/g), m => m[1].split(', ').map(s => s.slice(1,-1)));
-  assert.deepEqual(sections.map(s=>s.length), [4,4,4,4]);
-  assert.deepEqual(sections.flat().sort(),ids);
-  assert.deepEqual(guided,ids);
+test('HP: panduan menyorot setiap ikon sekali sesuai urutan baris beranda', () => {
+  const state = createInitialState();
+  const view = { phoneTheme: 'daylight', showPhoneGuide: false } as const;
+  const home = renderHomeTab(state, view);
+  const ids = Array.from(home.matchAll(/class="phone-app-icon" data-app="([^"]+)"/g), m => m[1]);
+  assert.deepEqual(ids.slice(0, 4), ['wa', 'billing', 'rooms', 'tugas']);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.deepEqual(PHONE_GUIDE_STEPS.map(step => step.appId), ids);
+  for (const [phoneGuideStep, id] of ids.entries()) {
+    const html = renderHomeTab(state, { ...view, showPhoneGuide: true, phoneGuideStep });
+    const spots = Array.from(html.matchAll(/tour-spotlight" data-app="([^"]+)"/g), m => m[1]);
+    assert.deepEqual(spots, [id]);
+    assert.ok(html.includes(`Panduan HP (${phoneGuideStep + 1}/${ids.length})`));
+    assert.equal(html.includes('Mulai Pakai HP!'), phoneGuideStep === ids.length - 1);
+  }
 });

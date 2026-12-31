@@ -19,25 +19,41 @@ export interface PhoneGuideStep {
   desc: string;
 }
 
-/** Urutan panduan interaktif per-menu HP (gaya spotlight seperti Panduan Awal). */
-export const PHONE_GUIDE_STEPS: readonly PhoneGuideStep[] = [
-  { appId: 'wa', title: 'WhatsApp', desc: 'Baca pesan penghuni dan kabar dari warga.' },
-  { appId: 'calendar', title: 'Kalender', desc: 'Ketuk tanggal untuk melihat acara RT, musim, dan jatuh tempo sewa.' },
-  { appId: 'billing', title: 'Tagihan', desc: 'Ingatkan penghuni yang belum bayar sewa lewat WA.' },
-  { appId: 'rooms', title: 'Kamar Kos', desc: 'Cek penghuni, fasilitas, dan kebersihan tiap kamar.' },
-  { appId: 'peta', title: 'Peta Kos', desc: 'Temukan posisi kamu, kamar, dan tempat penting di sekitar kos.' },
-  { appId: 'bank', title: 'm-Banking', desc: 'Cek saldo, arus kas, pinjaman, dan riwayat transaksi.' },
-  { appId: 'laporan', title: 'Laporan', desc: 'Lihat pemasukan, pengeluaran, dan rating kos minggu ini.' },
-  { appId: 'shop', title: 'Toko Online', desc: 'Belanja perlengkapan kamar atau adopsi teman berbulu.' },
-  { appId: 'renovasi', title: 'Renovasi', desc: 'Tambah taman, lantai, atau blok baru saat kosmu berkembang.' },
-  { appId: 'staf', title: 'Staf Kos', desc: 'Rekrut staf untuk membantu merawat kos.' },
-  { appId: 'rival', title: 'Prestasi & Rival', desc: 'Lihat posisi Juragan Somad dan ambil hadiah prestasimu.' },
-  { appId: 'tugas', title: 'Tugas & Album', desc: 'Cek agenda, pesanan warga, kesukaan mereka, dan koleksi RT 04.' },
-  { appId: 'cuaca', title: 'Cuaca & Jam', desc: 'Cek prakiraan enam jam sebelum keluar kos.' },
-  { appId: 'usaha', title: 'Usaha Saya', desc: 'Pantau stok kios dan mesin laundry, lalu isi ulang deterjen.' },
-  { appId: 'panduan', title: 'Panduan Juragan', desc: 'Buka petunjuk ini kapan saja untuk menemukan menu.' },
-  ...(PHONE_THEME_ENABLED ? [{ appId: 'theme', title: 'Tema HP', desc: 'Ganti tampilan layar beranda HP sesukamu (Daylight, Glass, atau Superapp).' }] : []),
-];
+// Grid dan panduan membaca urutan yang sama, dari kiri ke kanan lalu ke bawah.
+const HOME_SECTIONS = [
+  { title: 'Operasional Harian', apps: [
+    { appId: 'wa', title: 'WhatsApp', desc: 'Baca pesan penghuni dan kabar dari warga.' },
+    { appId: 'billing', title: 'Tagihan', desc: 'Ingatkan penghuni yang belum bayar sewa lewat WA.' },
+    { appId: 'rooms', title: 'Kamar Kos', desc: 'Cek penghuni, fasilitas, dan kebersihan tiap kamar.' },
+    { appId: 'tugas', title: 'Tugas & Album', desc: 'Cek agenda, pesanan warga, kesukaan mereka, dan koleksi RT 04.' },
+  ] },
+  { title: 'Kelola Kos', apps: [
+    { appId: 'bank', title: 'm-Banking', desc: 'Cek saldo, arus kas, pinjaman, dan riwayat transaksi.' },
+    { appId: 'laporan', title: 'Laporan', desc: 'Lihat pemasukan, pengeluaran, dan rating kos minggu ini.' },
+    { appId: 'calendar', title: 'Kalender', desc: 'Ketuk tanggal untuk melihat acara RT, musim, dan jatuh tempo sewa.' },
+    { appId: 'peta', title: 'Peta Kos', desc: 'Temukan posisi kamu, kamar, dan tempat penting di sekitar kos.' },
+  ] },
+  { title: 'Usaha & Toko', apps: [
+    { appId: 'shop', title: 'Toko Online', desc: 'Belanja perlengkapan kamar atau adopsi teman berbulu.' },
+    { appId: 'renovasi', title: 'Renovasi', desc: 'Tambah taman, lantai, atau blok baru saat kosmu berkembang.' },
+    { appId: 'staf', title: 'Staf Kos', desc: 'Rekrut staf untuk membantu merawat kos.' },
+    { appId: 'usaha', title: 'Usaha Saya', desc: 'Pantau stok kios dan mesin laundry, lalu isi ulang deterjen.' },
+  ] },
+  { title: 'Lainnya', apps: [
+    { appId: 'rival', title: 'Prestasi & Rival', desc: 'Lihat posisi Juragan Somad dan ambil hadiah prestasimu.' },
+    { appId: 'cuaca', title: 'Cuaca & Jam', desc: 'Cek prakiraan enam jam sebelum keluar kos.' },
+    { appId: 'panduan', title: 'Panduan Juragan', desc: 'Buka petunjuk ini kapan saja untuk menemukan menu.' },
+    { appId: 'theme', title: 'Tema HP', desc: 'Ganti tampilan layar beranda HP sesukamu (Daylight, Glass, atau Superapp).' },
+  ] },
+] as const;
+
+type HomeAppId = (typeof HOME_SECTIONS)[number]['apps'][number]['appId'];
+const visibleSections = HOME_SECTIONS.map(({ title, apps }) => ({
+  title,
+  apps: apps.filter(app => app.appId !== 'theme' || PHONE_THEME_ENABLED),
+}));
+
+export const PHONE_GUIDE_STEPS: readonly PhoneGuideStep[] = visibleSections.flatMap(section => section.apps);
 
 export const PHONE_TOUR_SEEN_KEY = 'juragan_kos_phone_tour_v1';
 export const PHONE_TIPS_SEEN_KEY = 'juragan_kos_phone_tips_v1';
@@ -280,32 +296,26 @@ function renderHomeApps(ctx: HomeSectionCtx): { primary: string; more: string } 
   const svgMap = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M6 10.5 13 8l10 3 7-2.5v17L23 28l-10-3-7 2.5v-17Z" fill="#fff" fill-opacity="0.2" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/><path d="M13 8v17M23 11v17" stroke="#fff" stroke-width="1.8"/><path d="M18 5.5a4 4 0 0 0-4 4c0 3 4 6 4 6s4-3 4-6a4 4 0 0 0-4-4Z" fill="#fff"/><circle cx="18" cy="9.5" r="1.4" fill="#0f766e"/></svg>`;
   const svgTugas = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><rect x="7" y="6" width="22" height="24" rx="4" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.1"/><path d="M12 13.5l2 2 4-4M12 21.5l2 2 4-4M20.5 14h4M20.5 22h4" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const svgCuaca = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M11.5 13.5V8.5a3 3 0 0 1 6 0v9" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><circle cx="14.5" cy="21" r="3.6" fill="#fff" fill-opacity="0.85"/><path d="M23.5 17.2a4.8 4.8 0 0 1 4.6-3.4 5.2 5.2 0 0 1 5 3.9 3.6 3.6 0 0 1-.8 7.1h-9.7a3.8 3.8 0 0 1 .9-7.6Z" fill="#fff" fill-opacity="0.24" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/><path d="M24 28.5l-1 2M28 28.5l-1 2M32 28.5l-1 2" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>`;
-  const apps = [
-    { id: 'wa', color: 'wa', label: 'WhatsApp', short: 'WA', icon: svgWa, count: unreadWa },
-    { id: 'calendar', color: 'cal', label: 'Kalender', icon: svgCal },
-    { id: 'billing', color: 'bill', label: 'Tagihan', icon: svgBill, count: dueCount },
-    { id: 'rooms', color: 'rooms', label: 'Kamar Kos', short: 'Kamar', icon: svgRooms },
-    { id: 'tugas', color: 'report', label: 'Tugas & Album', short: 'Tugas', icon: svgTugas, count: tugasBadgeCount },
-    { id: 'peta', color: 'map', label: 'Peta Kos', short: 'Peta', icon: svgMap },
-    { id: 'bank', color: 'bank', label: 'm-Banking', short: 'Bank', icon: svgBank },
-    { id: 'laporan', color: 'report', label: 'Laporan', short: 'Lapor', icon: svgReport },
-    { id: 'cuaca', color: 'weather', label: 'Cuaca & Jam', short: 'Cuaca', icon: svgCuaca },
-    { id: 'shop', color: 'shop', label: 'Toko Online', short: 'Toko', icon: svgShop },
-    { id: 'renovasi', color: 'renov', label: 'Renovasi', short: 'Renov', icon: svgRenov },
-    { id: 'staf', color: 'staff', label: 'Staf Kos', short: 'Staf', icon: svgStaff },
-    { id: 'rival', color: 'rival', label: 'Prestasi & Rival', short: 'Prestasi', icon: svgRival, count: claimableAchCount },
-    { id: 'usaha', color: 'shop', label: 'Usaha Saya', short: 'Usaha', icon: '🏪' },
-    { id: 'panduan', color: 'map', label: 'Panduan Juragan', short: 'Panduan', icon: '📖' },
-    ...(PHONE_THEME_ENABLED ? [{ id: 'theme', color: 'theme', label: 'Tema HP', short: 'Tema HP', icon: svgTheme }] : []),
-  ];
-  // Ikon dikelompokkan per fungsi supaya beranda HP Juragan rapi & gampang dicari (UX-56).
-  const sections: { title: string; ids: readonly string[] }[] = [
-    { title: 'Operasional Harian', ids: ['wa', 'billing', 'rooms', 'tugas'] },
-    { title: 'Kelola Kos', ids: ['bank', 'laporan', 'calendar', 'peta'] },
-    { title: 'Usaha & Toko', ids: ['shop', 'renovasi', 'staf', 'usaha'] },
-    { title: 'Lainnya', ids: ['rival', 'cuaca', 'panduan', 'theme'] },
-  ];
-  const renderApp = ({ id, color, label, short, icon, count = 0 }: (typeof apps)[number]) => {
+  const icons: Record<HomeAppId, { color: string; short?: string; icon: string; count?: number }> = {
+    wa: { color: 'wa', short: 'WA', icon: svgWa, count: unreadWa },
+    calendar: { color: 'cal', icon: svgCal },
+    billing: { color: 'bill', icon: svgBill, count: dueCount },
+    rooms: { color: 'rooms', short: 'Kamar', icon: svgRooms },
+    tugas: { color: 'report', short: 'Tugas', icon: svgTugas, count: tugasBadgeCount },
+    peta: { color: 'map', short: 'Peta', icon: svgMap },
+    bank: { color: 'bank', short: 'Bank', icon: svgBank },
+    laporan: { color: 'report', short: 'Lapor', icon: svgReport },
+    cuaca: { color: 'weather', short: 'Cuaca', icon: svgCuaca },
+    shop: { color: 'shop', short: 'Toko', icon: svgShop },
+    renovasi: { color: 'renov', short: 'Renov', icon: svgRenov },
+    staf: { color: 'staff', short: 'Staf', icon: svgStaff },
+    rival: { color: 'rival', short: 'Prestasi', icon: svgRival, count: claimableAchCount },
+    usaha: { color: 'shop', short: 'Usaha', icon: '🏪' },
+    panduan: { color: 'map', short: 'Panduan', icon: '📖' },
+    theme: { color: 'theme', short: 'Tema HP', icon: svgTheme },
+  };
+  const renderApp = ({ appId: id, title: label }: PhoneGuideStep & { appId: HomeAppId }) => {
+    const { color, short, icon, count = 0 } = icons[id];
     const name = escapeHtml(label);
     const isSpot = highlightAppId === id;
     return `
@@ -316,25 +326,12 @@ function renderHomeApps(ctx: HomeSectionCtx): { primary: string; more: string } 
         ${count > 0 ? `<span class="phone-app-badge" aria-hidden="true">${Math.min(count, 99)}${count > 99 ? '+' : ''}</span>` : ''}
       </button>`;
   };
-  const used = new Set<string>();
-  const groups = sections
-    .map((sec) => {
-      const items = sec.ids.flatMap(id => apps.filter(app => app.id === id));
-      for (const item of items) used.add(item.id);
-      if (items.length === 0) return '';
-      return `<div class="phone-app-section">
-        <div class="phone-app-section-title" aria-hidden="true">${escapeHtml(sec.title)}</div>
-        <div class="phone-app-grid hp-four">${items.map((app) => renderApp(app)).join('')}</div>
-      </div>`;
-    });
-  const rest = apps.filter((app) => !used.has(app.id));
-  const restHtml =
-    rest.length > 0
-      ? `<div class="phone-app-section">
-        <div class="phone-app-section-title" aria-hidden="true">Lainnya</div>
-        <div class="phone-app-grid">${rest.map((app) => renderApp(app)).join('')}</div>
-      </div>`
-      : '';
-  return { primary: groups[0] ?? '', more: groups.slice(1).join('') + restHtml };
+  const groups = visibleSections.map(({ title, apps }) => {
+    if (!apps.length) return '';
+    return `<div class="phone-app-section">
+      <div class="phone-app-section-title" aria-hidden="true">${escapeHtml(title)}</div>
+      <div class="phone-app-grid hp-four">${apps.map(renderApp).join('')}</div>
+    </div>`;
+  });
+  return { primary: groups[0] ?? '', more: groups.slice(1).join('') };
 }
-
