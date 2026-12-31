@@ -15,11 +15,11 @@ import { createDecorToolbar } from './ownerDecorToolbar';
 import './ownerDecorEditor.css';
 
 export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, scene: THREE.Scene,
-  renderer: THREE.WebGLRenderer, host: DecorShopHost, finish: (layout?: Layout) => void) {
+  renderer: THREE.WebGLRenderer, host: DecorShopHost, finish: (layout?: Layout, next?: 'renovate') => void) {
   const layout = room.layout;
   const before = layout.snapshot();
   const { ui, status, shopButton, iso, plan, title, wallet, buy, abort, prompt, summary, accept, reject,
-    furnitureCatalog, store, undo, redo, reset, cancel, save,
+    furnitureCatalog, store, undo, redo, reset, cancel, save, renovate, info,
     leftView, rightView, rotate, move, place, contextual, name, closePanels } = createDecorToolbar();
   document.body.append(ui);
   document.body.classList.add('decor-open');
@@ -273,7 +273,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     refresh();
     status.textContent = 'Posisi awal dipulihkan; barang belanja kembali ke gudang. Simpan untuk menerapkan.';
   };
-  function close(commit: boolean) {
+  function close(commit: boolean, next?: 'renovate') {
     if (closed) return;
     stopDrag();
     if (commit) {
@@ -296,7 +296,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     room.setEditing(false);
     room.group.updateMatrixWorld(true);
     renderer.shadowMap.needsUpdate = true;
-    finish(commit ? layout.snapshot() : undefined);
+    finish(commit ? layout.snapshot() : undefined, next);
   }
   function syncStock() {
     layout.savedInventory = host.wallet.ownerFurniture;
@@ -351,8 +351,31 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
   }
   shopButton.onclick = openShop;
   abort.onclick = discardTrial;
+  renovate.onclick = () => {
+    if (closed || trial || !shop.panel.hidden || !prompt.hidden) return;
+    stopDrag();
+    closePanels();
+    const changed = layout.items.length !== Object.keys(before).length || layout.items.some(p => {
+      const old = before[p.id];
+      return !old || old.x !== p.x || old.z !== p.z || old.turn !== p.turn || old.anchor !== p.anchor;
+    });
+    if (!changed) return close(false, 'renovate');
+    const error = layoutError(layout.items, layout.house);
+    if (error) {
+      status.textContent = error;
+      status.classList.add('decor-error');
+      return;
+    }
+    summary.textContent = 'Simpan dekor sebelum renovasi?';
+    info.textContent = 'Biaya renovasi baru dikenakan setelah kamu memilih dan menyetujui upgrade.';
+    accept.textContent = 'Simpan & lanjut';
+    prompt.hidden = false;
+    reject.focus();
+  };
   buy.onclick = () => {
     if (!trial || buy.disabled) return;
+    info.textContent = 'Posisi baru dan perubahan dekor akan disimpan.';
+    accept.textContent = 'Konfirmasi';
     summary.textContent = 'Beli ' + furnitureLabel(selected) + ' seharga ' +
       formatRp(OWNER_FURNITURE_CATALOG[trial.sku].price) + '?';
     prompt.hidden = false;
@@ -360,8 +383,9 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
   };
   reject.onclick = () => { prompt.hidden = true; };
   accept.onclick = () => {
-    if (!trial || prompt.hidden || closed) return;
+    if (prompt.hidden || closed) return;
     prompt.hidden = true;
+    if (!trial) return close(true, 'renovate');
     const result = buyPlacedFurniture(host.wallet, trial, layout.snapshot(), layout.items, layout.house);
     if (!result.ok) {
       status.textContent = result.reason;

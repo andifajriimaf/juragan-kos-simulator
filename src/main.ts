@@ -7554,11 +7554,11 @@ class JuraganKosGame {
             this.logBankTx(`${amount < 0 ? 'Beli' : 'Jual'} Furnitur: ${label}`, amount, amount < 0 ? 'belanja' : 'lainnya');
             if (!installing) this.save();
           },
-        }, layout => {
+        }, (layout, next) => {
           this.decorEditor = null;
           this.modalOpen = false;
           if (this.disposed) return;
-          this.controls.setEnabled(true);
+          if (!next) this.controls.setEnabled(true);
           if (layout) {
             this.state.ownerDecor = layout;
             this.world.ownerInterior.layout.saved = layout;
@@ -7570,6 +7570,7 @@ class JuraganKosGame {
           }
           this.currentTarget = null;
           this.aaResetPending = true;
+          if (next === 'renovate') openOwnerHouseModal(this.ownerHouseHost());
         });
     };
     this.decorButton.onclick = () => open(false);
