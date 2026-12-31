@@ -4260,14 +4260,15 @@ body.reduce-motion .btn-back:active {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   align-items: center;
-  padding: 3px 16px 2px;
+  padding: 1px 16px 0;
   flex-shrink: 0;
 }
 .phone-nav-btn {
   background: transparent;
   border: none;
   color: rgba(248, 250, 252, 0.72);
-  height: 24px;
+  min-width: 44px;
+  height: 40px;
   border-radius: 99px;
   cursor: pointer;
   display: inline-flex;
@@ -4275,9 +4276,11 @@ body.reduce-motion .btn-back:active {
   justify-content: center;
   transition: background 0.14s ease, color 0.14s ease, transform 0.12s ease;
 }
-.phone-nav-btn:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
+@media (hover: hover) {
+  .phone-nav-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+  }
 }
 .phone-nav-btn:active {
   transform: scale(0.9);
@@ -4688,11 +4691,10 @@ body.reduce-motion .btn-back:active {
     border-radius: 18px;
   }
   .phone-nav-bar {
-    padding: 2px 10px 1px;
+    padding-inline: 10px;
   }
   .phone-nav-btn {
-    min-height: 36px;
-    height: 36px;
+    height: 34px;
   }
   .phone-home {
     padding: 6px 8px;
@@ -9335,8 +9337,7 @@ body.auto-landscape-rotated .rpg-choice-sub {
   font-size: 9.5px !important;
 }
 body.auto-landscape-rotated .phone-nav-btn {
-  min-height: 36px;
-  height: 36px;
+  height: 34px;
 }
 body.auto-landscape-rotated .phone-back-btn {
   flex: 0 0 36px;
@@ -11670,7 +11671,6 @@ body.auto-landscape-rotated .icon-menu-btn {
   font-size: 15px !important;
   flex-shrink: 0;
 }
-.phone-nav-btn,
 .phone-back-btn,
 .modal-close-btn {
   min-width: 44px;
