@@ -64,7 +64,7 @@ export function handleLaundryCustomerInteraction(
 
   if (cust.status === 'waiting_dropoff') {
     if (!host.isLaundryOpen()) {
-      host.toast('Laundry tutup. Ketuk papan di samping pintu untuk buka.', 'warn');
+      host.toast(host.state.laundryStaffHired ? 'Laundry tutup. Cek WA Mbak Rini.' : 'Laundry tutup. Ketuk papan di samping pintu untuk buka.', 'warn');
       return;
     }
     if (held) {

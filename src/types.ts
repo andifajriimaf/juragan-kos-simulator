@@ -126,6 +126,8 @@ export interface WhatsAppMessage {
   complaintId?: string;
   replyText?: string;
   isReminder?: boolean;
+  laundryPermission?: 'open' | 'close';
+  laundryDeferred?: boolean;
   rentUpgradeDay?: number;
   isRentNegotiation?: boolean;
   /** Konteks percakapan agar pilihan balasan cepat WA cocok dengan isi chat. */
@@ -411,8 +413,7 @@ export interface LaundryState {
   held: LaundryHeldBundle | null;
   doorOpen?: boolean;
   acceptingOrders?: boolean;
-  autoSchedule?: boolean;
-  lastShift?: boolean;
+  closedByRiniDay?: number;
   todayLate?: number;
   todayRepairs?: number;
   lowStockNotified?: boolean;

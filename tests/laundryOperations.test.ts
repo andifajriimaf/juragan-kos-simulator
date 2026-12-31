@@ -2,11 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { LaundryCustomer } from '../src/types.ts';
 import { createInitialState, createDefaultLaundryState, migrateSave } from '../src/game/save/saveState.ts';
+import { answerLaundryWa, requestLaundryWa } from '../src/game/economy/laundryWa.ts';
 import { tickLaundrySystem } from '../src/game/laundryTick.ts';
 import { closeLaundryShop } from '../src/game/core/laundryShop.ts';
 import { computeLaundryNetProfit, getLaundryDailyCapacity } from '../src/game/economy/laundryAudit.ts';
 import {
-  nextLaundryCustomer, nextLaundryMachine, repairPrice, serviceMachine, startLaundryWash, syncLaundrySchedule,
+  nextLaundryCustomer, nextLaundryMachine, repairPrice, serviceMachine, startLaundryWash,
 } from '../src/game/economy/laundryOperations.ts';
 import { collectAllDoneLaundryMachines } from '../src/ui/modals/laundryPanelModal.ts';
 import { machineStatus } from '../src/ui/laundryStatus.ts';
@@ -129,21 +130,78 @@ test('Kerusakan menahan cucian baru, servis tercatat sekali dan mesin aktif teta
   assert.equal(l.todayCustomersServed, 1);
 });
 
-test('Jadwal opsional mengikuti sif dan menghormati papan manual sampai batas berikutnya', () => {
+test('Rini meminta izin sekali per sif, menunggu jawaban, dan menjaga cucian saat tutup', () => {
   const { l, st, run } = setup();
+  st.player.gender = 'female';
+  st.timeOfDay = 7.99;
   run(1);
-  assert.equal(l.acceptingOrders, false);
-  l.autoSchedule = true;
-  run(1);
-  assert.ok(l.acceptingOrders);
-  closeLaundryShop(l);
+  assert.equal(st.whatsappMessages?.length ?? 0, 0);
+  st.timeOfDay = 8;
   run(10);
+  const open = st.whatsappMessages?.at(-1);
+  assert.ok(open && open.laundryPermission === 'open');
+  assert.match(open.text, /^Mbak,/);
   assert.equal(l.acceptingOrders, false);
-  st.timeOfDay = 18;
+  assert.ok(answerLaundryWa(st, open.id, false));
+  assert.equal(l.acceptingOrders, false);
+  st.timeOfDay = 11;
   run(1);
-  assert.equal(syncLaundrySchedule(l, true), true);
-  assert.equal(syncLaundrySchedule(l, false), true);
+  assert.equal(st.whatsappMessages?.length, 1);
+  assert.ok(answerLaundryWa(st, open.id, true));
+  assert.equal(answerLaundryWa(st, open.id, true), false);
+  assert.ok(l.acceptingOrders);
+  st.timeOfDay = 18;
+  run(10);
+  const close = st.whatsappMessages?.at(-1);
+  assert.ok(close && close.laundryPermission === 'close');
+  assert.match(close.text, /^Mbak,/);
+  assert.equal(st.whatsappMessages?.length, 2);
+  assert.ok(l.acceptingOrders);
+  l.customers.push(customer('A'), { ...customer('B'), status: 'waiting_pickup' });
+  const saved = migrateSave(JSON.stringify(st));
+  assert.ok(saved?.laundry);
+  assert.equal(requestLaundryWa(saved), undefined);
+  assert.ok(answerLaundryWa(saved, close.id, true));
+  assert.equal(saved.laundry.acceptingOrders, false);
+  assert.deepEqual(saved.laundry.customers.map(c => c.id), ['B']);
+  saved.day++;
+  saved.timeOfDay = 8;
+  assert.ok(requestLaundryWa(saved));
+});
+
+test('Sapaan Mas, izin kedaluwarsa, mogok dan staf belum direkrut', () => {
+  const { st, l, run } = setup();
+  st.player.gender = 'male';
+  st.player.useIbuKosModel = false;
+  st.laundryStaffHired = false;
+  run(1);
+  assert.equal(requestLaundryWa(st), undefined);
+  st.laundryStaffHired = true;
+  run(1);
+  const msg = st.whatsappMessages?.at(-1);
+  assert.ok(msg);
+  assert.match(msg.text, /^Mas,/);
+  st.staffStrikeDays = { rini: st.day };
+  assert.equal(answerLaundryWa(st, msg.id, true), false);
+  st.staffStrikeDays = {};
+  st.timeOfDay = 18;
+  assert.equal(answerLaundryWa(st, msg.id, true), false);
+  st.timeOfDay = 9;
+  st.day++;
+  assert.equal(answerLaundryWa(st, msg.id, true), false);
   assert.equal(l.acceptingOrders, false);
+});
+
+test('Izin tutup lebih awal melalui WA bertahan sampai besok', () => {
+  const { st, l, run } = setup();
+  l.acceptingOrders = true;
+  const close = requestLaundryWa(st, true);
+  assert.ok(close);
+  assert.equal(l.acceptingOrders, true);
+  assert.ok(answerLaundryWa(st, close.id, true));
+  run(1);
+  assert.equal(l.acceptingOrders, false);
+  assert.equal(requestLaundryWa(st), undefined);
 });
 
 test('Antrean Kilat yang masih bisa tepat waktu didahulukan juga saat penyerahan', () => {

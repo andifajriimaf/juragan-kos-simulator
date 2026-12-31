@@ -1,14 +1,13 @@
 import { escapeHtml } from '../html.ts';
 import { machineStatus } from '../laundryStatus.ts';
 import { getLaundryStepGuide } from './laundryMinigames.ts';
-import { needsService, repairPrice, serviceMachine, riniStatus, syncLaundrySchedule, recordLaundryDelivery } from '../../game/economy/laundryOperations.ts';
+import { needsService, repairPrice, serviceMachine, riniStatus, recordLaundryDelivery } from '../../game/economy/laundryOperations.ts';
 // Modal "Laundry Simulator": panel konter Laundry Kiloan — daftar pelanggan
 // (terima pakaian kotor / kasir cucian bersih), 3 mesin cuci bertingkat
 // (bawah cuci, atas pengering), status papan Laundry, dan ganti usaha.
 
 import type { DebtAndRiskState, GameState } from '../../types.ts';
 import { formatRp as formatRupiah } from '../../data/data.ts';
-import { isRiniOnDuty } from '../../game/core/laundryShop.ts';
 import {
   LAUNDRY_KILAT_ONTIME_TIP,
   applyTenantLaundryReward,
@@ -104,7 +103,7 @@ export interface LaundryPanelModalHost {
   openModal(title: string, html: string): void;
   closeModal(): void;
   /** Perbarui panel Laundry. */
-  openLaundryPanelModal(): void;
+  openRiniWa(): void;
   /** Tandai panel Laundry terbuka / tertutup. */
   setLaundryPanelOpen(open: boolean): void;
   /** Ganti ke modal pilih usaha (Warung Tenda / Laundry). */
@@ -124,7 +123,7 @@ function renderCustomers(st: GameState, laundry: Shop, isOpen: boolean): string 
   const held = laundry.held;
   return laundry.customers.length === 0
       ? `<div style="font-size:13px; color:#64748b; padding:6px 0;">
-             ${isOpen ? 'Menunggu pelanggan laundry datang...' : 'Laundry tutup. Ketuk papan di samping pintu untuk buka.'}
+             ${isOpen ? 'Menunggu pelanggan laundry datang...' : st.laundryStaffHired ? 'Laundry tutup. Cek WA Mbak Rini.' : 'Laundry tutup. Ketuk papan di samping pintu untuk buka.'}
            </div>`
       : laundry.customers
           .map(c => {
@@ -189,9 +188,8 @@ function renderManagement(st: GameState, l: Shop): string {
         `<button data-service="${i}" data-price="${cost}">Servis · ${formatRupiah(cost)}</button>`}</div>`;
   });
   return `<div class="card-row"><div><b>Sif Rini · 08.00–18.00</b>
-    <p>${st.laundryStaffHired ? 'Papan tetap bisa dipakai sampai pergantian sif.' : 'Rekrut Mbak Rini untuk jadwal otomatis.'}</p></div>
-    <button data-schedule aria-pressed="${!!l.autoSchedule}" ${st.laundryStaffHired ? '' : 'disabled'}>
-      ${l.autoSchedule ? 'Otomatis aktif' : 'Aktifkan otomatis'}</button></div>
+    <p>${st.laundryStaffHired ? 'Rini minta izin lewat WA sebelum buka dan tutup.' : 'Buka dan tutup sendiri lewat papan di pintu.'}</p></div>
+    ${st.laundryStaffHired ? '<button data-rini-wa>WA Mbak Rini</button>' : ''}</div>
     <p>Saldo ${formatRupiah(st.money)} · Servis mengembalikan kondisi ke 100%.</p>${machines.join('')}
     <div class="laundry-report"><b>Hari ini · ${l.todayCustomersServed} pelanggan · ${l.todayClothesWashed} pakaian · ${l.todayLate ?? 0} Kilat terlambat</b>
       <p>Omzet ${formatRupiah(l.todayRevenue)} · Biaya ${formatRupiah(profit.totalCost)} · Bersih ${formatRupiah(profit.netProfit)}</p>
@@ -270,11 +268,9 @@ export function openLaundryPanelModal(host: LaundryPanelModalHost, initial?: Lau
       host.openSideBusinessModal();
       return;
     }
-    if (button.hasAttribute('data-schedule') && st.laundryStaffHired) {
-      l.autoSchedule = !l.autoSchedule;
-      l.lastShift = undefined;
-      syncLaundrySchedule(l, isRiniOnDuty(st));
-      host.toast(l.autoSchedule ? 'Laundry mengikuti sif Mbak Rini.' : 'Buka dan tutup lewat papan Laundry.');
+    if (button.hasAttribute('data-rini-wa') && st.laundryStaffHired) {
+      host.openRiniWa();
+      return;
     } else if (service !== undefined) {
       const cost = Number(price);
       const idx = Number(service);

@@ -1,7 +1,8 @@
+import { requestLaundryWa } from './economy/laundryWa.ts';
 import { sfx } from '../audio/index.ts';
 import {
   trackLaundryJob, freeLaundryMachine, laundryPhaseSeconds, LOW_DETERGENT, needsService, nextLaundryCustomer,
-  nextLaundryMachine, recordLaundryDelivery, startLaundryWash, syncLaundrySchedule, URGENT_SECONDS,
+  nextLaundryMachine, recordLaundryDelivery, startLaundryWash, URGENT_SECONDS,
 } from './economy/laundryOperations.ts';
 import { LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from '../world/laundryBounds.ts';
 import type { applyRatingDelta } from '../data/economyConfig.ts';
@@ -56,10 +57,18 @@ export function tickLaundrySystem(host: LaundryTickHost, dt: number): void {
   flags.anyWashing = flags.needsSync = false;
   flags.onDuty = isRiniOnDuty(host.state);
 
-  if (syncLaundrySchedule(laundry, flags.onDuty)) {
-    flags.needsSync = true;
-    host.toast(flags.onDuty ? 'Laundry buka · Mbak Rini mulai bertugas.' : 'Sif selesai · Laundry tutup. Cucian yang diterima tetap aman.');
-    host.save();
+  // Periksa hanya saat jam, status staf, atau sesi Laundry berubah.
+  const hour = host.state.day * 24 + Math.floor(host.state.timeOfDay);
+  if (flags.shop !== laundry || flags.hour !== hour || flags.staffed !== host.state.laundryStaffHired || flags.duty !== flags.onDuty) {
+    flags.shop = laundry;
+    flags.hour = hour;
+    flags.staffed = host.state.laundryStaffHired;
+    flags.duty = flags.onDuty;
+    const request = requestLaundryWa(host.state);
+    if (request) {
+      host.toast(`WA Mbak Rini · Izin ${request.laundryPermission === 'open' ? 'buka' : 'tutup'} Laundry`, 'warn');
+      host.save();
+    }
   }
   advanceLaundryMachines(host, laundry, dt, flags);
   syncLaundryCustomerSpawning(host, laundry, dt);
@@ -70,6 +79,10 @@ export function tickLaundrySystem(host: LaundryTickHost, dt: number): void {
 }
 
 interface LaundryTickFlags {
+  shop?: LaundryState;
+  hour?: number;
+  staffed?: boolean;
+  duty?: boolean;
   onDuty: boolean;
   anyWashing: boolean;
   needsSync: boolean;

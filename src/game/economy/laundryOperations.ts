@@ -2,7 +2,7 @@ import type { GameState, LaundryState, LaundryCustomer, LaundryMachineState, Deb
 import { ECONOMY_CONFIG, hasSuppliesInStock } from '../../data/economyConfig.ts';
 import { LAUNDRY_WASH_SECONDS } from '../../data/data.ts';
 import { getRiniLaundrySpeedMultiplier } from '../core/automationUpgrades.ts';
-import { closeLaundryShop, isRiniOnDuty, openLaundryShop } from '../core/laundryShop.ts';
+import { isRiniOnDuty } from '../core/laundryShop.ts';
 import { consumeLaundrySupplies } from './laundryService.ts';
 
 export const LOW_DETERGENT = 8;
@@ -30,16 +30,6 @@ export function serviceMachine(st: GameState, index: number, quote: number): boo
   l.todayRepairs = (l.todayRepairs ?? 0) + quote;
   m.condition = 100;
   l.serviceNotified = l.machines.some(needsService);
-  return true;
-}
-
-// Papan manual tetap berlaku sampai perubahan sif berikutnya.
-export function syncLaundrySchedule(l: LaundryState, onDuty: boolean): boolean {
-  if (!l.autoSchedule || l.lastShift === onDuty) return false;
-  l.lastShift = onDuty;
-  if (Boolean(l.acceptingOrders) === onDuty) return false;
-  if (onDuty) openLaundryShop(l);
-  else closeLaundryShop(l);
   return true;
 }
 

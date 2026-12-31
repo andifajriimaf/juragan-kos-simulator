@@ -35,7 +35,6 @@ export function settleSideBusinessAndOvernight(ctx: AdvanceDayCtx): void {
     l.todayRevenue = 0;
     l.todayRepairs = 0;
     l.todayLate = 0;
-    l.lastShift = false;
     closeLaundryShop(l);
     l.machines.forEach((m, mIdx) => {
       // Laundry machine condition degrades faster

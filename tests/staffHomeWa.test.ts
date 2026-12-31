@@ -22,7 +22,7 @@ test('Mbak Rini mengabari pulang jam 18.00 (tanpa menutup toko)', () => {
   assert.match(msgs[0].text, /08\.00/);
   const st = makeState();
   st.laundry!.acceptingOrders = true;
-  assert.match(staffGoingHomeWaMessages(st, 17, 18)[0].text, /masih buka/);
+  assert.deepEqual(staffGoingHomeWaMessages(st, 17, 18), [], 'Jangan gandakan permintaan izin tutup');
   assert.equal(st.laundry?.acceptingOrders, true);
 });
 

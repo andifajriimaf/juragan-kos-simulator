@@ -98,7 +98,7 @@ export function renderBusiness(st: GameState) {
   const laundry = open ? `
     <div class="hub-hero"><small>Laba bersih hari ini</small><strong>${formatRp(profit.netProfit)}</strong>
       Laundry · ${queue.length}/${queueCap} pelanggan<br>
-      <small>${st.laundry?.acceptingOrders ? 'BUKA' : 'TUTUP'} · ${st.laundry?.autoSchedule ? 'Ikut sif Rini' : 'Papan di pintu'}</small></div>
+      <small>${st.laundry?.acceptingOrders ? 'BUKA' : 'TUTUP'} · ${st.laundryStaffHired ? 'Izin via WA Rini' : 'Papan di pintu'}</small></div>
     <div class="supply-card">
       <b>Deterjen untuk ${stock} pakaian</b>${stock < LOW_DETERGENT ? '<small>Stok menipis</small>' : ''}
       <button id="phone-buy-supplies">Beli stok +${ECONOMY_CONFIG.sideBusiness.laundrySupplyPackUnits} · ${formatRp(cost)}</button>

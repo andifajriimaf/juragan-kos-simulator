@@ -24,6 +24,7 @@ export interface BusinessInteractionHost {
   clearWalkTarget(): void;
   updateLaundryServeBar(): void;
   openLaundryPanelModal(): void;
+  openRiniWa(): void;
   openSideBusinessModal(): void;
   openBuDewiWarungModal(): void;
   handleLaundryCustomerInteract(slotIdx: number): void;
@@ -49,6 +50,10 @@ export function performSideBusinessInteraction(host: BusinessInteractionHost): v
 /** Papan di samping pintu. Keluar-masuk ruangan tidak mengubah status usaha. */
 export function performLaundrySignInteraction(host: BusinessInteractionHost): void {
   if (host.currentState().sideBusiness !== 'laundry') return;
+  if (host.currentState().laundryStaffHired) {
+    host.openRiniWa();
+    return;
+  }
   const laundry = host.ensureLaundry();
   if (laundry.acceptingOrders) {
     closeLaundryShop(laundry);
@@ -161,7 +166,7 @@ export function performLaundryDoorInteraction(host: BusinessInteractionHost): vo
       host.clearWalkTarget();
       host.syncAndSave();
       host.updateLaundryServeBar();
-      host.toast(host.ensureLaundry().acceptingOrders ? 'Tap pelanggan untuk menerima cucian.' : 'Toko tutup. Ketuk papan di sebelah pintu untuk buka.');
+      host.toast(host.ensureLaundry().acceptingOrders ? 'Tap pelanggan untuk menerima cucian.' : host.currentState().laundryStaffHired ? 'Laundry tutup. Cek WA Mbak Rini.' : 'Toko tutup. Ketuk papan di sebelah pintu untuk buka.');
     } else {
       host.setLaundryDoorOpen(false);
       sfx.playDoor(false);
@@ -185,7 +190,7 @@ export function performLaundryDoorInteraction(host: BusinessInteractionHost): vo
     host.clearWalkTarget();
     host.syncAndSave();
     host.updateLaundryServeBar();
-    host.toast(host.ensureLaundry().acceptingOrders ? 'Tap pelanggan untuk menerima cucian.' : 'Toko tutup. Ketuk papan di sebelah pintu untuk buka.');
+    host.toast(host.ensureLaundry().acceptingOrders ? 'Tap pelanggan untuk menerima cucian.' : host.currentState().laundryStaffHired ? 'Laundry tutup. Cek WA Mbak Rini.' : 'Toko tutup. Ketuk papan di sebelah pintu untuk buka.');
   } else {
     host.setLaundryDoorOpen(false);
     sfx.playDoor(false);

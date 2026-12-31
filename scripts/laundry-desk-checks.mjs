@@ -1,3 +1,5 @@
+import { requestLaundryWa, RINI_THREAD } from '../src/game/economy/laundryWa.ts';
+import { performLaundrySignInteraction } from '../src/ui/interactions/business.ts';
 import { createInitialState } from '../src/game/save/saveState.ts';
 import { openLaundryPanelModal, refreshLaundryPanel } from '../src/ui/modals/laundryPanelModal.ts';
 
@@ -17,9 +19,11 @@ export function checkLaundryDesk(check) {
   const title = document.getElementById('modal-title');
   const oldTitle = title.textContent;
   const tx = [];
+  let chatOpened = false;
   const host = {
     currentState: () => st, ensureLaundry: () => l, elModalBody: body,
     isLaundryOpen: () => l.acceptingOrders, setLaundryPanelOpen() {}, toast() {}, syncAndSave() {},
+    openRiniWa() { chatOpened = true; },
     logBankTx: (...args) => tx.push(args),
     openModal(name, html) {
       title.textContent = name;
@@ -47,8 +51,8 @@ export function checkLaundryDesk(check) {
     refreshLaundryPanel(body);
     check(body.innerText.includes('50%') && Math.abs(body.scrollTop - top) <= 1, 'Pembaruan mesin menggeser daftar');
     tap('nav [data-tab="manage"]');
-    tap('[data-schedule]');
-    check(l.acceptingOrders && l.autoSchedule, 'Sif Rini tidak membuka Laundry');
+    tap('[data-rini-wa]');
+    check(!l.acceptingOrders && chatOpened, 'Kelola harus mengarah ke WA tanpa membuka Laundry');
     tap('[data-service="1"]');
     check(l.machines[1].condition === 100 && tx.length === 1 && st.money === 500_000 + tx[0][1], 'Servis tidak sesuai biaya');
     tap('nav [data-tab="customers"]');
@@ -57,4 +61,48 @@ export function checkLaundryDesk(check) {
     title.textContent = oldTitle;
     backdrop.classList.add('hidden');
   }
+}
+
+export function checkLaundryWa(phone, body, check) {
+  const st = createInitialState('normal');
+  st.sideBusiness = 'laundry';
+  st.timeOfDay = 8;
+  const l = st.laundry;
+  const board = {
+    currentState: () => st, ensureLaundry: () => l, toast() {}, syncAndSave() {},
+    openRiniWa() {
+      requestLaundryWa(st, true);
+      phone.open(st, 'wa');
+      phone.openWaThread(RINI_THREAD);
+    },
+  };
+  performLaundrySignInteraction(board);
+  check(l.acceptingOrders, 'Papan tanpa staf tidak bisa membuka Laundry');
+  performLaundrySignInteraction(board);
+  check(!l.acceptingOrders, 'Papan tanpa staf tidak bisa menutup Laundry');
+  st.laundryStaffHired = true;
+  st.player.gender = 'female';
+  requestLaundryWa(st);
+  phone.open(st, 'wa');
+  const tap = selector => {
+    const btn = body.querySelector(selector);
+    check(btn?.offsetHeight >= 44 && btn.scrollWidth <= btn.clientWidth + 1 && btn.scrollHeight <= btn.clientHeight + 1,
+      'Pilihan izin Laundry terpotong ' + selector);
+    btn.click();
+  };
+  const allow = '[data-wa-action="laundry-allow"]';
+  tap('[data-mid="' + RINI_THREAD + '"]');
+  check(body.innerText.includes('Mbak,') && !l.acceptingOrders, 'Membaca WA membuka Laundry atau sapaan keliru');
+  tap('[data-wa-action="laundry-later"]');
+  check(!l.acceptingOrders, 'Nanti tidak boleh membuka Laundry');
+  performLaundrySignInteraction(board);
+  check(phone.activeWaMsgId === RINI_THREAD && !l.acceptingOrders, 'Papan harus membuka WA Rini');
+  tap(allow);
+  check(l.acceptingOrders && !body.querySelector(allow), 'Izin buka gagal');
+  st.timeOfDay = 18;
+  requestLaundryWa(st);
+  performLaundrySignInteraction(board);
+  check(l.acceptingOrders && body.innerText.includes('Boleh tutup'), 'Papan menutup tanpa izin');
+  tap(allow);
+  check(!l.acceptingOrders && !body.querySelector(allow), 'Izin tutup gagal');
 }

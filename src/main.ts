@@ -362,6 +362,7 @@ import { supplyPackCost } from './game/economy/supplyService';
 import { isLaundryOpen, closeLaundryShop } from './game/core/laundryShop';
 import { isBuDewiOpenTime } from './game/economy/businessHours';
 import { computeKosAttractivenessDelayFactor, getLaundryQueueCapacity } from './game/economy/laundryAudit';
+import { requestLaundryWa, riniAvailable, RINI_THREAD } from './game/economy/laundryWa';
 import { staffGoingHomeWaMessages } from './game/economy/staffHomeWa';
 import { openExportSaveModal, openImportSaveModal } from './ui/modals/saveModals';
 import { sendRentReminderWaAction } from './ui/interactions/rentReminderWa';
@@ -3530,6 +3531,7 @@ class JuraganKosGame {
       },
       clearWalkTarget: () => this.controls.clearWalkTarget(),
       updateLaundryServeBar: () => this.updateLaundryServeBar(),
+      openRiniWa: () => this.openRiniWa(),
       openLaundryPanelModal: () => this.openLaundryPanelModal(),
       openSideBusinessModal: () => this.openSideBusinessModal(),
       openBuDewiWarungModal: () => this.openBuDewiWarungModal(),
@@ -4257,6 +4259,21 @@ class JuraganKosGame {
     this.phone.refresh(this.state);
   }
 
+  private openRiniWa() {
+    if (!riniAvailable(this.state)) {
+      this.toast('Mbak Rini sedang mogok. Cek Staf Kos.', 'warn');
+      return;
+    }
+    requestLaundryWa(this.state, true);
+    if (!this.state.whatsappMessages?.some(m => m.laundryPermission && m.day === this.state.day)) {
+      this.toast('Mbak Rini minta izin lewat WA saat sif mulai pukul 08.00.');
+      return;
+    }
+    this.laundryPanelOpen = false;
+    this.openPhone('wa');
+    this.phone.openWaThread(RINI_THREAD);
+  }
+
   private hireLaundryStaff() {
     if (this.state.laundryStaffHired) {
       this.toast('Mbak Rini (Staf Penjaga Laundry) sudah bekerja menjaga Laundry!');
@@ -4276,7 +4293,8 @@ class JuraganKosGame {
     this.logBankTx('Rekrut Mbak Rini (Staf Penjaga Laundry)', -1_500_000, 'belanja');
     sfx.playCash();
     this.world.playPlayerGesture('celebrate', 1.1);
-    this.toast('Mbak Rini resmi jaga Laundry! Pelanggan & mesin cuci sekarang dilayani otomatis.');
+    const request = requestLaundryWa(this.state);
+    this.toast(request ? 'Mbak Rini sudah bergabung. Cek izin Laundry di WA.' : 'Mbak Rini bergabung! Izin buka dan tutup lewat WA.');
     this.syncAndSave();
     this.phone.refresh(this.state);
   }
@@ -4344,10 +4362,10 @@ class JuraganKosGame {
       ensureRisk: () => this.ensureRisk(),
       logBankTx: (label, amount, category) => this.logBankTx(label, amount, category),
       isLaundryOpen: () => this.isLaundryOpen(),
+      openRiniWa: () => this.openRiniWa(),
       elModalBody: this.elModalBody,
       openModal: (title, html) => this.openModal(title, html),
       closeModal: () => this.closeModal(),
-      openLaundryPanelModal: () => this.openLaundryPanelModal(),
       setLaundryPanelOpen: (open) => {
         this.laundryPanelOpen = open;
       },
@@ -4425,6 +4443,10 @@ class JuraganKosGame {
       return;
     }
     const closeShop = this.isLaundryOpen();
+    if (closeShop && riniAvailable(this.state)) {
+      this.openRiniWa();
+      return;
+    }
     if (!force && (closeShop || needsEarlySleepConfirmation(this.state.timeOfDay, this.state.energy ?? 100, Boolean(this.state.testMode)))) {
       const hh = Math.floor(this.state.timeOfDay);
       const mm = Math.floor((this.state.timeOfDay - hh) * 60);
@@ -4657,8 +4679,8 @@ class JuraganKosGame {
     const mm = String(Math.floor((this.state.timeOfDay % 1) * 60)).padStart(2, '0');
     this.state.whatsappMessages.push({
       id: `wa_${Date.now()}_${Math.floor(Math.random() * 999)}`,
-      roomIndex: Math.max(0, roomIndex),
-      roomId: room?.id ?? 101,
+      roomIndex: senderOverride?.name === 'Mbak Rini' ? -1 : Math.max(0, roomIndex),
+      roomId: senderOverride?.name === 'Mbak Rini' ? 0 : room?.id ?? 101,
       senderName: senderOverride?.name ?? t?.name ?? 'Pak RT Hendra',
       senderRole: senderOverride?.role ?? (room ? `Kamar ${room.id}` : 'Pengumuman RT 04'),
       avatarUrl: t ? this.portraitImageForTenant(t) : '',
@@ -7079,7 +7101,7 @@ class JuraganKosGame {
         // & Kang Ujang (23.00, selesai jaga gerbang). Bukan jaga 24 jam.
         const staffHomeWa = staffGoingHomeWaMessages(this.state, prevHour, curHour);
         for (const msg of staffHomeWa) {
-          this.pushWaSimple(0, msg.text, { name: msg.name, role: msg.role });
+          this.pushWaSimple(msg.name === 'Mbak Rini' ? -1 : 0, msg.text, { name: msg.name, role: msg.role });
         }
         if (staffHomeWa.length > 0) {
           this.syncAndSave();

@@ -621,6 +621,11 @@ function handlePhoneWaSection(ctx: PhoneClickCtx): boolean {
   if (waAction) {
     const roomIdx = Number(waAction.dataset.waRoom ?? 0);
     switch (waAction.dataset.waAction) {
+      case 'laundry-allow':
+      case 'laundry-later':
+        click();
+        host.cb.onLaundryPermission?.(waAction.dataset.waMsgId ?? '', waAction.dataset.waAction === 'laundry-allow');
+        break;
       case 'repair':
         host.cb.onResolvePaidComplaint(roomIdx);
         break;
