@@ -11,13 +11,22 @@ function pair(name, x, y, z, tx, tz) {
   camera.fov = 58;
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
+  function check(stage) {
+    const error = gl.getError();
+    if (error !== gl.NO_ERROR) throw Error('WebGL ' + error + ' during ' + name + ' / ' + stage);
+  }
+  check('before camera change');
+  const target = r.getRenderTarget();
   function draw() {
+    r.setRenderTarget(null);
     r.shadowMap.needsUpdate = true;
     r.info.reset();
     r.render(scene, camera);
+    check('render');
     const pixels = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
     gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-    if (gl.getError() !== gl.NO_ERROR) throw Error('WebGL error during ' + name);
+    check('readPixels');
+    r.setRenderTarget(target);
     const { calls, triangles } = r.info.render;
     return { calls, triangles, pixels };
   }
@@ -79,6 +88,7 @@ export async function checkFullKos(cdp) {
     return true;
   })()`);
   await cdp.waitFor('qaGame.world.rooms.length === 12 && qaGame.world.rooms.every(v => v.tenantRig) && qaGame.world.petCatGroup && qaGame.world.petDogGroup', '12 occupied rooms with pets', 120000);
+  await cdp.waitFor('!qaGame.modalOpen', 'world ready for camera pairs', 30000);
   const rows = [];
   for (const args of [
     ['east', -10.7, 2.4, 7.25, 15, 7.25],

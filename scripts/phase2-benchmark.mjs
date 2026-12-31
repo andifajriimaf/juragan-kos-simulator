@@ -310,6 +310,12 @@ export async function benchmark(cdp, androidPort, device) {
     assert.equal(await cdp.eval('framesDrawn'), paused);
     await cdp.eval(`window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))`);
     await cdp.waitFor('framesDrawn > ' + paused, 'resume');
+    // Finish the full-room pairs on the original WebGL context. Run the
+    // independent context loss and recovery test on this same full lot.
+    if (validationSmoke) {
+      const { checkFullKos } = await import('./kos-full-room-check.mjs');
+      report.fullKos = await checkFullKos(cdp);
+    }
     await cdp.eval("window.ext = qaGame.renderer.getContext().getExtension('WEBGL_lose_context'); ext.loseContext()");
     await cdp.waitFor('qaGame.contextLost', 'context lost');
     await cdp.eval('ext.restoreContext()');
@@ -343,10 +349,6 @@ export async function benchmark(cdp, androidPort, device) {
       assert.equal(fps.verdict, 'halus', fps.summary);
     } else {
       console.log('Diagnosis SwiftShader saja. FPS perangkat belum diuji.');
-    }
-    if (validationSmoke) {
-      const { checkFullKos } = await import('./kos-full-room-check.mjs');
-      report.fullKos = await checkFullKos(cdp);
     }
     report.status = 'passed';
   } catch (error) {
