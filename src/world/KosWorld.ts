@@ -1,4 +1,4 @@
-import { markRoomInterior } from './kosTransforms.ts';
+import { deferHiddenVisual, markRoomInterior } from './kosTransforms.ts';
 import { seatedViews } from './roomSight.ts';
 import { registerKosSurface } from './kosSurface.ts';
 import { KosInstancePass } from './kosInstancePass.ts';
@@ -1058,6 +1058,7 @@ export class KosWorld {
     // Rumah Juragan: interior hangat (ditampilkan saat masuk) + gerbang rumah seberang
     // jalan di samping Warung Bu Dewi.
     this.ownerRoomScene.group.add(this.ownerRoomEffects);
+    deferHiddenVisual(this.ownerRoomScene.group);
     this.scene.add(this.ownerRoomScene.group);
     for (const obj of this.ownerRoomScene.getInteractables()) this.interactables.push(obj);
     // Load without blocking the title screen. Swap only while the owner room is hidden,
@@ -1477,6 +1478,7 @@ export class KosWorld {
     root.add(broom, watering, coffee);
     root.visible = false;
     this.playerRoot.add(root);
+    deferHiddenVisual(root);
     this.playerHandPropGroup = root;
     this.playerHandPropMeshes = { broom, watering, coffee };
   }
@@ -2689,9 +2691,9 @@ export class KosWorld {
         get laundryStaffSpawning() { return self.laundryStaffSpawning; },
         set laundryStaffSpawning(v) { self.laundryStaffSpawning = v; },
         get laundryStaffBasketDirty() { return self.laundryStaffBasketDirty; },
-        set laundryStaffBasketDirty(v) { self.laundryStaffBasketDirty = v; },
+        set laundryStaffBasketDirty(v) { if (v) deferHiddenVisual(v); self.laundryStaffBasketDirty = v; },
         get laundryStaffBasketClean() { return self.laundryStaffBasketClean; },
-        set laundryStaffBasketClean(v) { self.laundryStaffBasketClean = v; },
+        set laundryStaffBasketClean(v) { if (v) deferHiddenVisual(v); self.laundryStaffBasketClean = v; },
         get onRivalArrived() { return self.onRivalArrived; },
         removeInteractable: (obj) => this.removeInteractable(obj),
         createLaundryBasketMesh: (clean, cnt) => this.createLaundryBasketMesh(clean, cnt),
@@ -3331,17 +3333,17 @@ export class KosWorld {
         get playerLaundryBasket() { return self.playerLaundryBasket; },
         set playerLaundryBasket(v) { self.playerLaundryBasket = v; },
         get playerBasketDirtyGroup() { return self.playerBasketDirtyGroup; },
-        set playerBasketDirtyGroup(v) { self.playerBasketDirtyGroup = v; },
+        set playerBasketDirtyGroup(v) { if (v) deferHiddenVisual(v); self.playerBasketDirtyGroup = v; },
         get playerBasketCleanGroup() { return self.playerBasketCleanGroup; },
-        set playerBasketCleanGroup(v) { self.playerBasketCleanGroup = v; },
+        set playerBasketCleanGroup(v) { if (v) deferHiddenVisual(v); self.playerBasketCleanGroup = v; },
         get playerCarryPkgGroup() { return self.playerCarryPkgGroup; },
-        set playerCarryPkgGroup(v) { self.playerCarryPkgGroup = v; },
+        set playerCarryPkgGroup(v) { if (v) deferHiddenVisual(v); self.playerCarryPkgGroup = v; },
         get playerCarryKresekGroup() { return self.playerCarryKresekGroup; },
-        set playerCarryKresekGroup(v) { self.playerCarryKresekGroup = v; },
+        set playerCarryKresekGroup(v) { if (v) deferHiddenVisual(v); self.playerCarryKresekGroup = v; },
         get doorDroppedKresekGroup() { return self.doorDroppedKresekGroup; },
-        set doorDroppedKresekGroup(v) { self.doorDroppedKresekGroup = v; },
+        set doorDroppedKresekGroup(v) { if (v) deferHiddenVisual(v); self.doorDroppedKresekGroup = v; },
         get doorDroppedPkgGroup() { return self.doorDroppedPkgGroup; },
-        set doorDroppedPkgGroup(v) { self.doorDroppedPkgGroup = v; },
+        set doorDroppedPkgGroup(v) { if (v) deferHiddenVisual(v); self.doorDroppedPkgGroup = v; },
         mat: (color, roughness, map, mutable?: boolean) => self.mat(color, roughness, map, mutable),
         createLaundryBasketMesh: (clean, count) => self.createLaundryBasketMesh(clean, count),
       },
