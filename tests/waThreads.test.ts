@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { GameState } from '../src/types.ts';
 import { createInitialState } from '../src/game/save/saveState.ts';
-import { getWhatsAppThreadKey, renderWhatsAppTab } from '../src/ui/phone/whatsAppTab.ts';
+import { getWhatsAppThreadKey, markWhatsAppThreadRead, renderWhatsAppTab } from '../src/ui/phone/whatsAppTab.ts';
 
 function makeState(twoBlocks: boolean): GameState {
   const st = createInitialState();
@@ -107,4 +107,20 @@ test('kartu Titipan Aktif di WA hanya muncul untuk titipan yang berasal dari WA'
   const waView = renderWhatsAppTab(st, { activeWaMsgId: budiKey, showWaGuide: false });
   assert.ok(waView.html.includes('Titipan Aktif'));
   assert.ok(waView.html.includes('budewi-cancel'));
+});
+
+test('baca WA per pengirim, termasuk keluhan yang dipulihkan tanpa mengulang pesan', () => {
+  const st = makeState(false);
+  const budi = st.rooms[0].tenant;
+  assert.ok(budi && st.whatsappMessages);
+  budi.complaint = { id: 'c1', kind: 'ac', message: 'Minta AC', resolved: false, rewardMoney: 0 };
+  st.whatsappMessages.push({ ...st.whatsappMessages[0], id: 'rt', senderName: 'Pak RT Hendra' });
+  assert.equal(markWhatsAppThreadRead(st, 'Pak RT Hendra::101'), null);
+  assert.equal(st.whatsappMessages[0].read, false);
+  assert.deepEqual(markWhatsAppThreadRead(st, 'Budi::101'), { roomId: 101, hasUnreadWa: true });
+  assert.equal(st.whatsappMessages[1].read, false);
+  assert.equal(st.whatsappMessages.find(m => m.complaintId === 'c1')?.read, true);
+  markWhatsAppThreadRead(st, 'Budi::101');
+  assert.equal(st.whatsappMessages.length, 4);
+  assert.deepEqual(markWhatsAppThreadRead(st, 'Sari::102'), { roomId: 102, hasUnreadWa: false });
 });

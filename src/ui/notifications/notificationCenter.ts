@@ -22,7 +22,8 @@ export interface NotificationEntry {
 }
 
 export interface NotificationCenter {
-  unreadImportant: boolean;
+  readonly unreadImportant: boolean;
+  readonly pendingImportant: Set<NotificationEntry>;
   nextId: number;
   queue: NotificationEntry[];
   active: NotificationEntry[];
@@ -48,7 +49,8 @@ export const HISTORY_LIMIT = 30;
 
 export function createNotificationCenter(): NotificationCenter {
   return {
-    unreadImportant: false,
+    pendingImportant: new Set(),
+    get unreadImportant() { return this.pendingImportant.size > 0; },
     nextId: 1,
     queue: [],
     active: [],
@@ -62,7 +64,7 @@ export function createNotificationCenter(): NotificationCenter {
 
 /** Kosongkan antrean, aktif, & riwayat notifikasi saat mulai run baru atau memuat save lain. */
 export function resetNotificationCenter(center: NotificationCenter): void {
-  center.unreadImportant = false;
+  center.pendingImportant.clear();
   center.nextId = 1;
   center.queue.length = 0;
   center.active.length = 0;
@@ -75,8 +77,23 @@ export function resetNotificationCenter(center: NotificationCenter): void {
 
 function rememberHistory(center: NotificationCenter, entry: NotificationEntry): void {
   center.history.unshift(entry);
-  if (isBannerLevel(entry.level) || entry.level === 'mendesak') center.unreadImportant = true;
-  while (center.history.length > HISTORY_LIMIT) center.history.pop();
+  if (isBannerLevel(entry.level) || entry.level === 'mendesak') center.pendingImportant.add(entry);
+  if (center.history.length > HISTORY_LIMIT) {
+    const expired = center.history.pop();
+    if (expired) center.pendingImportant.delete(expired);
+  }
+}
+
+/** Membaca chat tidak menghapus riwayat atau peringatan aplikasi lain. */
+export function markWaNoticesRead(center: NotificationCenter, roomId: number, hasUnreadWa: boolean): void {
+  for (const entry of center.pendingImportant) {
+    const action = entry.action;
+    if (action?.app !== 'wa') continue;
+    // Peringatan WA tanpa nomor kamar baru bisa dianggap selesai setelah semua chat dibaca.
+    if (action.roomId === roomId || (action.roomId === undefined && !hasUnreadWa)) {
+      center.pendingImportant.delete(entry);
+    }
+  }
 }
 
 /** Tambah notifikasi baru; pesan sama dalam 5 dtk atau mentok antrean → ditolak. */
