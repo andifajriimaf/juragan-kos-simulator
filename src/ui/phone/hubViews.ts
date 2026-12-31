@@ -6,7 +6,7 @@ import { supplyPackCost } from '../../game/economy/supplyService.ts';
 import { computeLaundryNetProfit, getLaundryQueueCapacity } from '../../game/economy/laundryAudit.ts';
 import { escapeHtml } from '../html.ts';
 import { businessSummary } from './hubData.ts';
-import { PHONE_GUIDE_STEPS } from './homeTab.ts';
+import { visibleSections } from './homeTab.ts';
 import { renderSideBusinessEvalCard } from './sideBusinessEvalCard.ts';
 import { renderRandomEventEvalCard } from './randomEventEvalCard.ts';
 import {
@@ -29,19 +29,16 @@ function hubRow(icon: Parameters<typeof agendaIcon>[0], title: string, note = ''
 }
 
 export function renderGuide() {
-  const groups = [
-    ['Harian', ['wa', 'tugas', 'calendar', 'cuaca', 'notices']],
-    ['Kelola kos', ['rooms', 'billing', 'renovasi', 'shop', 'staf']],
-    ['Usaha & progres', ['bank', 'laporan', 'usaha', 'peta', 'rival']],
-  ] as const;
-  const topics = [...PHONE_GUIDE_STEPS, { appId: 'notices', title: 'Notifikasi', desc: 'Buka kabar terbaru dan cek keluhan penghuni.' }];
-  return page('book', 'Panduan Juragan', 'Pilih aplikasi', groups.map(([label, ids]) =>
-    `<strong class="mini-heading">${label}</strong>` + ids.map(id => {
-      const step = topics.find(item => item.appId === id);
-      return step ? `<button class="agenda-card" data-app="${id}"><span class="agenda-copy">${escapeHtml(step.title)}
-        <small>${escapeHtml(step.desc)}</small></span>${agendaIcon('next')}</button>` : '';
-    }).join('')
-  ).join(''));
+  const groups = visibleSections.map(({ title, apps }) => {
+    const links = apps.filter(app => app.appId !== 'panduan').map(step =>
+      `<button type="button" class="agenda-card" data-app="${step.appId}"><span class="agenda-copy">${escapeHtml(step.title)}
+        <small>${escapeHtml(step.desc)}</small></span>${agendaIcon('next')}</button>`
+    ).join('');
+    return links ? `<strong class="mini-heading">${escapeHtml(title)}</strong>${links}` : '';
+  });
+  return page('book', 'Panduan Juragan', 'Pilih aplikasi', groups.join('') +
+    `<button type="button" class="agenda-card" data-app="notices"><span class="agenda-copy">Notifikasi
+      <small>Buka kabar terbaru dan cek keluhan penghuni.</small></span>${agendaIcon('next')}</button>`);
 }
 
 export function renderNotices(
@@ -51,8 +48,8 @@ export function renderNotices(
   const complaints = st?.rooms.flatMap(room => {
     const issue = room.tenant?.complaint;
     if (!issue) return [];
-    return [`<div class="hp-card"><strong>Kamar ${room.id} · ${issue.resolved ? 'Selesai' : 'Perlu ditangani'}</strong>
-      <span>${escapeHtml(issue.message)}</span></div>`];
+    return [`<button type="button" class="hp-card hp-complaint" data-map-room="${room.id}"><strong>Kamar ${room.id} · ${issue.resolved ? 'Selesai' : 'Perlu ditangani'}</strong>
+      <span>${escapeHtml(issue.message)}</span><small>Lihat kamar →</small></button>`];
   }) ?? [];
   const transactions = st?.bankHistory?.slice(-30).reverse().map(tx =>
     `<div class="hp-card"><strong>Hari ${tx.day} · ${tx.amount < 0 ? 'Pengeluaran −' : 'Pemasukan +'}${formatRp(Math.abs(tx.amount))}</strong>
@@ -77,9 +74,9 @@ export function renderNotices(
     hint: 'Notifikasi penting, pengingat, & pencapaian akan muncul di sini.',
   });
   const complaintsPanel = agendaSheet('Keluhan penghuni', hubRow('staff', `Keluhan penghuni (${complaints.length})`),
-    (complaints.join('') || '<p>Belum ada keluhan.</p>') + '<button data-app="wa">Buka WhatsApp</button>');
+    (complaints.join('') || renderUiState('empty', 'Belum ada keluhan.', { icon: agendaIcon('home'), hint: 'Kalau penghuni butuh bantuan, kabarnya muncul di sini.' })) + '<button data-app="wa">Buka WhatsApp</button>');
   const ledger = agendaSheet('Pemasukan &amp; pengeluaran', hubRow('swap', 'Arus kas'),
-    (transactions.join('') || '<p>Belum ada transaksi.</p>') + '<button data-app="bank">Buka Bank</button>');
+    (transactions.join('') || renderUiState('empty', 'Belum ada transaksi.', { icon: agendaIcon('book'), hint: 'Pemasukan dan pengeluaran pertamamu akan tercatat di sini.' })) + '<button data-app="bank">Buka Bank</button>');
   return page('bell', 'Notifikasi', `${rows.length} kabar sesi ini`, `
     ${complaintsPanel}${ledger}
     <strong class="mini-heading">Riwayat notifikasi sesi ini</strong>

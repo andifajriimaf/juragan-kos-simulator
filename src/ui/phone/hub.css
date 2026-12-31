@@ -137,3 +137,9 @@
   #phone-screen-body .phone-home .hp-new { font-size: 8px; padding: 1px 3px; }
   #phone-screen-body .phone-home :is(.hp-new, .phone-app-badge) { right: 0; top: 0; }
 }
+
+.hp-complaint small { color: #216448; font-weight: 700; }
+.hp-complaint:active { background: #f0ebcf; }
+.agenda-panel .ui-state-empty .ui-state-icon svg { width: 26px; height: 26px; color: #407657; }
+.phone-home .phone-rec-card summary { min-height: 44px; align-content: center; }
+.phone-home.tour-active .phone-rec-card { display: none; }

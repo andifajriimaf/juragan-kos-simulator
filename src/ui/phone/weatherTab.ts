@@ -39,7 +39,7 @@ export function renderWeatherApp(st: GameState): string {
     <p>${effects.terraceLightsOn ? '💡' : '☀️'} ${escapeHtml(effects.note)}</p>`;
   return `
     <div class="phone-app-header weather-header" data-agenda="weather">
-      <button type="button" data-weather-back aria-label="Kembali ke beranda HP">${agendaIcon('back')}</button>
+      <button type="button" data-weather-back aria-label="Kembali">${agendaIcon('back')}</button>
       <div class="agenda-copy"><span>Cuaca &amp; Jam</span><small>${cal.dayName}, ${cal.date} ${cal.monthName}</small></div>
       ${agendaMenu('Cuaca hari ini', 'info', info)}
     </div>

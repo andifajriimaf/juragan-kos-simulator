@@ -1,13 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialState } from '../src/game/save/saveState.ts';
-import { renderGuide } from '../src/ui/phone/hubViews.ts';
+import { PHONE_GUIDE_STEPS } from '../src/ui/phone/homeTab.ts';
+import { renderGuide, renderNotices } from '../src/ui/phone/hubViews.ts';
 import { renderRivalTab } from '../src/ui/phone/rivalTab.ts';
 import { renderRenovasiApp, renderKosThemeApp, type RenovasiFilter } from '../src/ui/phone/shopTab.ts';
 import { KOS_THEME_CATALOG } from '../src/data/data.ts';
 
 test('Panduan membuka semua tujuan HP lain satu kali tanpa mengarahkan ke dirinya sendiri', () => {
   const ids = Array.from(renderGuide().matchAll(/data-app="([^"]+)"/g), match => match[1]);
+  assert.deepEqual(ids, [...PHONE_GUIDE_STEPS.map(step => step.appId).filter(id => id !== 'panduan'), 'notices']);
   assert.deepEqual(ids.sort(), 'wa calendar billing rooms tugas peta bank laporan cuaca shop renovasi staf rival usaha notices'.split(' ').sort());
 });
 
@@ -35,4 +37,11 @@ test('Ulasan Rival menampilkan teks dari simpanan sebagai teks biasa', () => {
   const html = renderRivalTab(st, { rivalTab: 'rival', rivalAchTab: 'active' });
   assert.match(html, /&lt;nama&gt;[\s\S]*&lt;tag&gt;[\s\S]*&lt;ulasan&gt;/);
   assert.doesNotMatch(html, /<nama>|<tag>|<ulasan>/);
+});
+
+test('Notifikasi menampilkan petunjuk kosong untuk keluhan dan transaksi', () => {
+  const html = renderNotices([], { rooms: [], bankHistory: [] });
+  assert.match(html, /Belum ada keluhan/);
+  assert.match(html, /Belum ada transaksi/);
+  assert.doesNotMatch(html, /data-map-room/);
 });

@@ -48,7 +48,7 @@ const HOME_SECTIONS = [
 ] as const;
 
 type HomeAppId = (typeof HOME_SECTIONS)[number]['apps'][number]['appId'];
-const visibleSections = HOME_SECTIONS.map(({ title, apps }) => ({
+export const visibleSections = HOME_SECTIONS.map(({ title, apps }) => ({
   title,
   apps: apps.filter(app => app.appId !== 'theme' || PHONE_THEME_ENABLED),
 }));
@@ -176,6 +176,11 @@ export interface HomeTabView {
 
 /** HTML layar Beranda HP: hero widget, panduan per-menu, dan grid aplikasi. */
 export function renderHomeTab(st: GameState, view: HomeTabView): string {
+  const { wrapper, hero, content } = renderHomeParts(st, view);
+  return wrapper + hero + content;
+}
+
+export function renderHomeParts(st: GameState, view: HomeTabView) {
   const unreadWa = (st.whatsappMessages || []).filter((m) => !m.read).length;
   const dueCount = st.rooms.filter(
     (r) => r.tenant && (r.tenant.rentStatus === 'due' || r.tenant.rentStatus === 'late')
@@ -228,9 +233,8 @@ export function renderHomeTab(st: GameState, view: HomeTabView): string {
   const heroHtml = renderHomeHero(ctx);
   const apps = renderHomeApps(ctx);
 
-  return `
-      <div class="phone-home theme-${theme}${tourActive ? ' tour-active' : ''}">
-        ${heroHtml}
+  const wrapper = `<div class="phone-home theme-${theme}${tourActive ? ' tour-active' : ''}">`;
+  const content = `
         <div class="hp-tools"><button data-app="notices">🔔 Notifikasi</button><button id="hp-settings">⚙ Pengaturan</button></div>
         ${apps.primary}
         ${renderQuickActionsCard(st)}
@@ -248,6 +252,7 @@ export function renderHomeTab(st: GameState, view: HomeTabView): string {
         </div>
       </div>
     `;
+  return { wrapper, hero: heroHtml, content };
 }
 interface HomeSectionCtx {
   st: GameState;
