@@ -1,4 +1,5 @@
 import { warmMarketDetail } from './marketDetail.ts';
+import { marketCurbs } from './marketCurbs.ts';
 import { beginMarketTrim, trimMarketAssembly } from './marketScenery.ts';
 import { MarketInstances } from './marketInstances.ts';
 import { yieldWorldFrame } from '../worldBuildStages.ts';
@@ -172,6 +173,7 @@ export class MarketZone {
   private plantScatterSeason: string | null = null;
   /** Tutup salju tajuk pohon pasar (tampil hanya saat musim hujan). */
   private readonly instances = new MarketInstances(this.scene);
+  private readonly curbs: ReturnType<typeof marketCurbs>[] = [];
   private readonly plantShadows = new MarketPlantShadows();
   private readonly marketTrees: THREE.Group[] = [];
   private readonly treeSnowCaps: THREE.Mesh[] = [];
@@ -318,6 +320,7 @@ export class MarketZone {
     this.villagers.load();
     this.scene.onBeforeRender = (renderer, _scene, camera) => {
       beginMarketTrim(this.scene);
+      for (const curb of this.curbs) curb.prepare(camera);
       this.villagers.prepareRain(camera);
       this.instances.prepare(this.marketTrees, this.plantScatter.renderGroup);
       const shadow = renderer.shadowMap;
@@ -341,6 +344,7 @@ export class MarketZone {
       this.instances.sync(camera, shadow.autoUpdate || shadow.needsUpdate);
     };
     this.scene.onAfterRender = () => {
+      for (const curb of this.curbs) curb.restore();
       this.instances.restore();
       this.plantShadows.restore();
       this.villagers.restoreShadows();
@@ -625,6 +629,7 @@ export class MarketZone {
     curbBlackInst.instanceMatrix.needsUpdate = true;
     curbWhiteInst.instanceMatrix.needsUpdate = true;
     this.scene.add(curbBlackInst, curbWhiteInst);
+    this.curbs.push(marketCurbs(curbBlackInst), marketCurbs(curbWhiteInst));
   }
 
   private buildSeedShop(): void {

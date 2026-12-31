@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { setMarketDetailLimit } from './marketScenery.ts';
 import { prepareActorDetail } from '../characters/actorLod.ts';
 
 type Entry = { vertices: number; original: number; reduced: number; bytes: Uint8Array };
@@ -139,14 +140,18 @@ export function installMarketRigidDetail(mesh: THREE.Mesh, id: string, distance:
   if (!ids || geo.groups.length || geo.userData.shared) return;
   appendMarketRange(geo, ids);
   const full = geo.drawRange.count;
+  const range = ranges.get(geo);
+  if (!range) return;
   geo.computeBoundingBox();
   const center = geo.boundingBox?.getCenter(new THREE.Vector3());
   const far = distant(distance);
   const before = mesh.onBeforeRender;
   const after = mesh.onAfterRender;
   mesh.onBeforeRender = function(renderer, scene, camera, geometry, material, group) {
+    const distantView = !material.transparent && far(camera, mesh, center);
+    setMarketDetailLimit(mesh, distantView ? range : undefined);
     before.call(this, renderer, scene, camera, geometry, material, group);
-    if (!material.transparent && far(camera, mesh, center)) useMarketRange(geo);
+    if (distantView) useMarketRange(geo);
   };
   mesh.onAfterRender = function(renderer, scene, camera, geometry, material, group) {
     after.call(this, renderer, scene, camera, geometry, material, group);
