@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { MarketOcclusion } from './marketOcclusion.ts';
 import { GRAPHICS_PRESETS, type GraphicsPresetId } from '../../game/core/graphicsPreset.ts';
 
 export type SideZoneId = 'left_lot' | 'market';
@@ -162,6 +163,7 @@ export class SideZoneLightOcclusion {
   private cachedRevision = -1;
   private readonly occluding = new Set<THREE.Mesh>();
   private readonly desired = new Set<THREE.Mesh>();
+  private readonly marketOcclusion = new MarketOcclusion();
   private readonly raycaster = new THREE.Raycaster();
   private readonly dirScratch = new THREE.Vector3();
   private readonly targetScratch = new THREE.Vector3();
@@ -304,6 +306,8 @@ export class SideZoneLightOcclusion {
 
     this.hitsScratch.length = 0;
     this.filtered.length = 0;
+    this.desired.clear();
+    this.marketOcclusion.begin();
     const ray = this.raycaster.ray;
     const farSq = this.raycaster.far ** 2;
     for (let i = 0; i < this.candidates.length; i++) {
@@ -318,12 +322,13 @@ export class SideZoneLightOcclusion {
         : this.boxScratch.copy(cachedBox).applyMatrix4(mesh.matrixWorld);
       if (!box || box.containsPoint(ray.origin) ||
           (ray.intersectBox(box, this.rayHitScratch) && this.rayHitScratch.distanceToSquared(ray.origin) <= farSq)) {
-        this.filtered.push(mesh);
+        const hit = this.marketOcclusion.intersects(mesh, this.raycaster);
+        if (hit === undefined) this.filtered.push(mesh);
+        else if (hit) this.desired.add(mesh);
       }
     }
     this.raycaster.intersectObjects(this.filtered, false, this.hitsScratch);
 
-    this.desired.clear();
     for (let i = 0; i < this.hitsScratch.length; i++) {
       const hitObj = this.hitsScratch[i].object;
       if (hitObj instanceof THREE.Mesh) {

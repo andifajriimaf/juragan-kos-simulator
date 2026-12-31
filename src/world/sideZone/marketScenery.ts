@@ -19,6 +19,10 @@ function marketSections(mesh: THREE.Mesh, sections: Section[], count: number) {
   geo.setIndex(new THREE.BufferAttribute(data, 1).setUsage(THREE.DynamicDrawUsage));
   geo.setDrawRange(0, count);
 
+  // A slot is valid only while this exact immutable section occupies it.
+  // Zero is outside the scratch half, including for a section at source 0.
+  const slots = new Uint32Array(sections.length);
+  let packedIndex = geo.index;
   const upload = { start: count, count: 0 };
   const visible = new Uint8Array(sections.length);
   visible.fill(1);
@@ -31,6 +35,11 @@ function marketSections(mesh: THREE.Mesh, sections: Section[], count: number) {
     prior.call(this, renderer, scene, camera, geometry, material, group);
     const index = geo.index;
     if (!index || (camera as THREE.ArrayCamera).isArrayCamera) return;
+    if (packedIndex !== index) {
+      packedIndex = index;
+      slots.fill(0);
+      deferred = true;
+    }
     projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(mesh.matrixWorld);
     if (!projection.equals(previous) || deferred) {
       previous.copy(projection);
@@ -58,20 +67,41 @@ function marketSections(mesh: THREE.Mesh, sections: Section[], count: number) {
           if (cost <= budget) {
             trimBudget.set(scene, budget - cost);
             let offset = count;
+            let low = count * 2, high = 0;
             for (let i = 0; i < sections.length; i++) {
-              if (!visible[i]) continue;
+              if (!visible[i]) { slots[i] = 0; continue; }
               const part = sections[i];
-              index.array.copyWithin(offset, part.first, part.end);
-              offset += part.end - part.first;
+              const next = offset + part.end - part.first;
+              if (slots[i] !== offset) {
+                slots[i] = offset;
+                index.array.copyWithin(offset, part.first, part.end);
+                low = Math.min(low, offset);
+                high = next;
+              }
+              offset = next;
+            }
+            // A shorter prefix can use the previous bytes without uploading.
+            if (high === 0) {
+              geo.setDrawRange(count, needed);
+              start = count;
+              length = needed;
+              return;
+            }
+            // Another pass may run before WebGL consumes the pending range.
+            for (const pending of index.updateRanges) {
+              low = Math.min(low, pending.start);
+              high = Math.max(high, pending.start + pending.count);
             }
             start = count;
             length = needed;
             upload.count = needed;
+            upload.start = low;
+            if (low !== count || high !== offset) upload.count = high - low;
             index.clearUpdateRanges();
             index.updateRanges.push(upload);
             index.needsUpdate = true;
           } else deferred = cost <= MAX_INDEX_BYTES;
-        }
+        } else slots.fill(0);
       }
     }
     geo.setDrawRange(start, length);
@@ -103,7 +133,10 @@ export function trimScenery(mesh: THREE.Mesh, counts: number[], sway = 0, runSiz
     return { first, end: start, box };
   });
   const index = geo.index;
-  if (market && index && start === index.count) return marketSections(mesh, sections, start);
+  if (market && index && start === index.count) {
+    marketSections(mesh, sections, start);
+    return sections;
+  }
   const original = index?.array.slice();
   const visible = new Uint8Array(sections.length);
   visible.fill(1);
@@ -158,7 +191,7 @@ export function trimMarketMesh(mesh: THREE.Mesh, triangles = 96) {
   const counts: number[] = [];
   const stride = triangles * 3;
   for (let i = 0; i < index.count; i += stride) counts.push(Math.min(stride, index.count - i));
-  if (counts.length > 1) trimScenery(mesh, counts, 0, 1, true);
+  if (counts.length > 1) return trimScenery(mesh, counts, 0, 1, true);
 }
 
 // Static gate and alley trim from the coloured kit uses unindexed triangles.

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Kit } from './gardenKit.ts';
+import { prepareMarketOccluder } from './marketOcclusion.ts';
 import type { AABB } from '../KosWorld';
 import type { ZoneWalkBounds } from './leftLotScene';
 import { MARKET_GANG_CENTER_X, MARKET_GANG_WIDTH, MARKET_PATIO_CENTER_Z, MARKET_PATIO_DEPTH } from './marketGround.ts';
@@ -76,6 +77,9 @@ export function streetDecor(scene: THREE.Scene, lamp: THREE.MeshStandardMaterial
   cloth.setAttribute('position', pos);
   cloth.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   group.add(new THREE.Mesh(cloth, new THREE.MeshBasicMaterial({vertexColors:true, side:THREE.DoubleSide})));
+  for (const mesh of group.children) {
+    if (mesh instanceof THREE.Mesh) prepareMarketOccluder(mesh);
+  }
   return {
     update(phase:number) {
       for(let i=2;i<pos.count;i+=3) {
