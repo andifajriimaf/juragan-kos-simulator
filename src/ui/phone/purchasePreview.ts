@@ -48,6 +48,22 @@ export function renderPurchasePreview(quote: PurchasePreview): string {
     <div class="purchase-totals">Biaya <b>${formatRp(quote.cost)}</b><br>Saldo setelah <b>${formatRp(quote.balance - quote.cost)}</b></div>`;
 }
 
+// Simpan posisi daftar selama konfirmasi, termasuk saat harga atau saldo berubah.
+const purchaseOrigins = new WeakMap<HTMLElement, { source: HTMLElement; top: number }>();
+
+export function dismissPurchasePreview(root: HTMLElement): boolean {
+  const panel = root.querySelector<HTMLElement>('[data-purchase-preview]');
+  if (!panel) return false;
+  const origin = purchaseOrigins.get(panel);
+  const list = panel.parentElement;
+  panel.remove();
+  if (origin && list) {
+    list.scrollTop = origin.top;
+    if (root.contains(origin.source)) origin.source.focus({ preventScroll: true });
+  }
+  return true;
+}
+
 /** True hanya ketika aksi boleh diteruskan. Harga/target/saldo diperiksa ulang saat konfirmasi. */
 export function approvePurchase(root: HTMLElement, source: HTMLElement, quote: PurchasePreview | null): boolean {
   if (!quote) return true;
@@ -58,6 +74,7 @@ export function approvePurchase(root: HTMLElement, source: HTMLElement, quote: P
     return true;
   }
   if (!root.contains(source)) return false;
+  const origin = existing?.contains(source) ? purchaseOrigins.get(existing) : undefined;
   existing?.remove();
   // Tampilkan pratinjau selebar isi aplikasi, bukan di kartu produk yang sempit.
   const container = root.querySelector<HTMLElement>('.phone-scroll-body, .phone-shop-body, .phone-home') ?? root;
@@ -86,6 +103,7 @@ export function approvePurchase(root: HTMLElement, source: HTMLElement, quote: P
   cancel.textContent = 'Batal';
   actions.append(confirm, cancel);
   panel.append(actions);
+  purchaseOrigins.set(panel, origin ?? { source, top: container.scrollTop });
   container.prepend(panel);
   panel.scrollIntoView({ block: 'start', behavior: 'instant' });
   return false;

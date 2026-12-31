@@ -13,6 +13,9 @@ export function checkCompactApps(phone, body, check, checkSlim, back) {
   };
 
   phone.open(st, 'usaha');
+  const kiosk = body.querySelector('.kiosk');
+  check(kiosk.innerText.includes(st.tokenQuota + ' transaksi') && !kiosk.innerText.includes('Rp'),
+    'Kuota token harus ditampilkan sebagai jumlah transaksi');
   tap('[data-laundry-renov]');
   check(body.querySelector('details[open] #phone-shop-side-biz'), 'Syarat Laundry tidak terbuka');
   tap('[data-agenda] summary');

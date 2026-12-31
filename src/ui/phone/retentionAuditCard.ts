@@ -21,7 +21,7 @@ export function renderRetentionEvalCard(st: GameState): string {
   const weekly = evaluateWeeklyChallengeLateGame(st);
 
   return `<details class="hp-card"><summary>📈 Evaluasi Retensi & Motivasi Bermain</summary>
-      <p><b>💤 Offline kamar per jam:</b> ${escapeHtml(offline.room.summary)}<br><small>${escapeHtml(offline.room.advice)}</small></p>
+      <p><b>💤 Offline kamar per jam:</b> ${escapeHtml(offline.room.summary).replaceAll('/', '/<wbr>')}<br><small>${escapeHtml(offline.room.advice)}</small></p>
       <p><b>🧺 Offline Laundry per jam:</b> ${escapeHtml(offline.laundry.summary)}<br><small>${escapeHtml(offline.laundry.advice)}</small></p>
       <p><b>💸 Penghuni menunggak:</b> ${escapeHtml(offline.arrears.summary)}<br><small>${escapeHtml(offline.arrears.advice)}</small></p>
       <p><b>⏱️ Batas offline 8 jam:</b> ${escapeHtml(offline.cap.summary)}<br><small>${escapeHtml(offline.cap.advice)}</small></p>

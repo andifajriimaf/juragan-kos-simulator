@@ -122,6 +122,7 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
       }
       const tip = body.querySelector('.phone-ctx-tip');
       if (tip) {
+        check(tip.querySelector('.phone-ctx-tip-btn')?.offsetHeight >= 44, 'Tombol Paham terlalu kecil di ' + id);
         const scroll = tip.closest('.phone-scroll-body, .wa-list, .wa-thread');
         check(scroll && scroll.clientHeight >= 44 && scroll.scrollWidth <= scroll.clientWidth + 1,
           'Tips atau area gulir terpotong: ' + id);
@@ -185,7 +186,7 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
     checkSlim();
     check(body.querySelectorAll('.cal-grid [data-cal-date]').length === 30, 'Tanggal tidak lengkap');
     const dates = [...body.querySelectorAll('.cal-grid [data-cal-date]')];
-    check(dates.every(el => el.offsetHeight >= 44 && el.offsetWidth >= 42), 'Tanggal terlalu kecil');
+    check(dates.every(el => el.offsetHeight >= 44 && el.offsetWidth >= 44), 'Tanggal terlalu kecil');
     for (const index of [0, 29, 14]) {
       const date = dates[index];
       date.scrollIntoView({ block: 'center', behavior: 'instant' });

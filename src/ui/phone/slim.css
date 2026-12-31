@@ -154,6 +154,8 @@
   & .shop-payback-note { font-size: var(--label); padding: 6px; }
   & :is(.phone-paint-grid,.phone-shop-grid) { grid-template-columns: 1fr; }
   & .phone-rooms-body { display: flex; flex-direction: column; }
+  & .room-rent-adj-btns { display: grid; grid-template-columns: repeat(3, minmax(44px, 1fr)); width: 100%; gap: 3px; }
+  & .slim-room .room-adj-btn { white-space: nowrap; padding-inline: 1px; }
   & .slim-room > summary { display: flex; align-items: center; gap: 4px; min-height: 50px; padding: 4px; }
   & .room-door { flex: none; width: 34px; height: 38px; background-position: center; background-size: contain; background-repeat: no-repeat; }
   & .slim-copy { flex: 1; min-width: 0; }

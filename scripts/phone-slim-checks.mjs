@@ -36,6 +36,10 @@ export function checkSlimApp(id, device, body, check) {
     first.click();
     check(first.parentElement.open && first.parentElement.querySelector('[data-room-delta]').offsetHeight > 0,
       'Detail tarif kamar tersembunyi');
+    for (const button of first.parentElement.querySelectorAll('.room-adj-btn')) {
+      check(button.offsetWidth >= 44 && button.offsetHeight >= 44 && button.scrollWidth <= button.clientWidth + 1,
+        'Tombol tarif kamar terlalu kecil atau terpotong');
+    }
     first.click();
     const manage = body.querySelector('.rooms-header summary');
     manage.click();

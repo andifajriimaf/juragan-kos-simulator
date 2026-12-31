@@ -130,4 +130,21 @@ export function checkPhoneOperations(phone, body, check, checkSlim, back, recipi
     .every(el => el.offsetHeight >= 44 && el.offsetWidth >= 44), 'Kontrol pinjaman terlalu kecil');
   tap('[data-cicil]');
   check(body.querySelector('#phone-installment-input').value === chips[0].dataset.cicil, 'Nominal cicilan tidak sesuai');
+
+  for (const [tab, key, filter, label] of [
+    ['wa', 'wa', 'urgent', 'Keluhan/Tagihan'],
+    ['rooms', 'room', 'due', 'Jatuh Tempo'],
+  ]) {
+    phone.open(st, tab);
+    tap('.slim-tools summary');
+    tap(`[data-${key}-filter="${filter}"]`);
+    const input = body.querySelector('.slim-tools input');
+    input.value = 'Sari';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const active = body.querySelector('.phone-header-copy .wa-chat-sub');
+    check(active?.innerText === label && active.scrollWidth <= active.clientWidth + 1,
+      'Filter aktif hilang atau terpotong saat mencari di ' + tab);
+    tap('.slim-tools summary');
+    tap(`[data-${key}-filter="all"]`);
+  }
 }

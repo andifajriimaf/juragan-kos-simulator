@@ -1,3 +1,5 @@
+import { upgradePurchasePreview } from '../src/ui/phone/purchasePreview.ts';
+
 // Dipakai fixture HP landscape untuk menguji interaksi nyata dengan event delegation.
 export async function checkPhase8bPhone(phone, st, body, check) {
   const waitTap = () => new Promise(resolve => setTimeout(resolve, 300));
@@ -23,6 +25,9 @@ export async function checkPhase8bPhone(phone, st, body, check) {
     const product = buy().closest('details');
     product.querySelector('summary').click();
     check(product.open && buy().offsetHeight >= 44, 'Pesan furnitur tidak dapat diketuk');
+    const list = body.querySelector('.phone-shop-body');
+    buy().scrollIntoView({ block: 'center', behavior: 'instant' });
+    const top = list.scrollTop;
     buy().click();
     check(purchased === 0 && body.querySelector('[data-purchase-preview]'), 'Transaksi mahal langsung berjalan tanpa preview');
     const preview = body.querySelector('[data-purchase-preview]');
@@ -35,6 +40,8 @@ export async function checkPhase8bPhone(phone, st, body, check) {
     check(preview.querySelector('.purchase-copy').clientHeight >= 32, 'Rincian belanja terlalu sempit');
     body.querySelector('[data-cancel-purchase]').click();
     check(!body.querySelector('[data-purchase-preview]') && purchased === 0, 'Batal transaksi tidak aman');
+    check(phone.activeTab === 'shop' && Math.abs(list.scrollTop - top) <= 1 && document.activeElement === buy(),
+      'Batal tidak kembali ke barang semula');
     await waitTap();
     buy().click();
     st.money -= 1000; // harga/saldo harus dibaca ulang sebelum commit.
@@ -42,6 +49,26 @@ export async function checkPhase8bPhone(phone, st, body, check) {
     check(purchased === 0 && body.querySelector('[data-purchase-preview]'), 'Preview saldo kedaluwarsa tetap dieksekusi');
     body.querySelector('[data-confirm-purchase]').click();
     check(purchased === 1 && !body.querySelector('[data-purchase-preview]'), 'Konfirmasi tidak meneruskan pembelian tepat sekali');
+
+    st.money = 12_345_678;
+    phone.open(st, 'renovasi');
+    const upgrade = [...body.querySelectorAll('[data-shop-upg]')]
+      .filter(btn => !btn.disabled && upgradePurchasePreview(st, btn.dataset.shopUpg)).at(-1);
+    check(upgrade, 'Renovasi untuk pratinjau tidak tersedia');
+    const detail = upgrade.closest('details');
+    if (detail) detail.open = true;
+    upgrade.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const renovations = body.querySelector('.phone-scroll-body');
+    const prevTop = renovations.scrollTop;
+    upgrade.click();
+    check(body.querySelector('[data-purchase-preview]'), 'Pratinjau renovasi tidak tampil');
+    st.money -= 1000;
+    body.querySelector('[data-confirm-purchase]').click();
+    check(body.querySelector('[data-purchase-preview]'), 'Saldo renovasi tidak diperiksa ulang');
+    document.getElementById('phone-nav-back').click();
+    check(phone.activeTab === 'renovasi' && !body.querySelector('[data-purchase-preview]') &&
+      Math.abs(renovations.scrollTop - prevTop) <= 1 && document.activeElement === upgrade,
+      'Kembali setelah saldo berubah tidak memulihkan posisi renovasi');
   } finally {
     st.money = oldMoney;
     phone.cb.onBuyFurniture = oldCallback;

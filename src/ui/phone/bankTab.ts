@@ -155,7 +155,7 @@ function renderHistory(st: GameState): string {
     <select aria-label="Periode" data-hp-filter="age"><option value="">Riwayat</option><option value="1">Hari ini</option><option value="7">7 hari</option><option value="10">10 hari</option><option value="30">30 hari</option></select>
   </div>`);
   return `<div class="agenda-search">
-      <label>${agendaIcon('search')}<input type="search" aria-label="Cari mutasi" placeholder="Cari transaksi" data-hp-filter="txquery"></label>
+      <label>${agendaIcon('search')}<input type="search" aria-label="Cari mutasi" placeholder="Cari" data-hp-filter="txquery"></label>
       ${filter}
     </div>
     <div class="phone-scroll-body agenda-body agenda-history">

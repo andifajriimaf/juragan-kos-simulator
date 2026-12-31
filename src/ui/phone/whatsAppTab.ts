@@ -112,10 +112,11 @@ export function renderWhatsAppTab(st: GameState, view: WhatsAppTabView): WhatsAp
         ${phoneIcon('wa')}
         <div class="phone-header-copy">
           <div class="wa-chat-name" aria-label="WhatsApp Juragan · ${unreadCount} pesan belum dibaca">WhatsApp</div>
+          ${activeFilter === 'all' ? '' : `<div class="wa-chat-sub">${activeFilter === 'unread' ? 'Belum dibaca' : 'Keluhan/Tagihan'}</div>`}
         </div>
         <button id="btn-toggle-wa-guide" type="button" aria-label="Panduan WhatsApp">${phoneIcon('info')}</button>
       </div>
-      ${slimSearch('waquery', activeFilter === 'unread' ? 'Belum dibaca' : activeFilter === 'urgent' ? 'Keluhan/Tagihan' : 'Cari chat', filterChipsHtml, activeFilter !== 'all')}
+      ${slimSearch('waquery', filterChipsHtml, activeFilter !== 'all')}
       <div class="wa-list">
         <small data-hp-empty hidden>Tidak ada obrolan yang cocok.</small>
         ${waGuideHtml}

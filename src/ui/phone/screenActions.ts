@@ -1,5 +1,5 @@
 import { closeSlimMenu } from './slimControls.ts';
-import { approvePurchase, furniturePurchasePreview, upgradePurchasePreview, maintenancePurchasePreview } from './purchasePreview.ts';
+import { approvePurchase, dismissPurchasePreview, furniturePurchasePreview, upgradePurchasePreview, maintenancePurchasePreview } from './purchasePreview.ts';
 import { getRoomBlock } from '../../game/economy/roomRent.ts';
 import { getWhatsAppThreadKey } from './whatsAppTab.ts';
 import { toggleFavoriteTask } from './favoriteTasks.ts';
@@ -91,7 +91,7 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
     return;
   }
   if (pick('[data-cancel-purchase]')) {
-    host.screenEl.querySelector('[data-purchase-preview]')?.remove();
+    dismissPurchasePreview(host.screenEl);
     return;
   }
   const close = pick('.agenda-close');

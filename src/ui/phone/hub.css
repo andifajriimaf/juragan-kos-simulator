@@ -88,6 +88,11 @@
 
 /* Tips ikut bergulir bersama isi, termasuk di grid dua kolom Kamar Kos. */
 .phone-ctx-tip { grid-column: 1 / -1; }
+#phone-screen-body .phone-ctx-tip-btn { min-height: 44px; }
+#phone-screen-body .phone-home .phone-hero-kos {
+  min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.18;
+}
+#phone-screen-body .phone-home .phone-hero-rating { flex: none; }
 @container juragan-phone (max-width: 320px) {
   #phone-screen-body .phone-ctx-tip {
     flex-direction: column;
@@ -157,13 +162,15 @@
   body #phone-screen-body .phone-home.theme-daylight .phone-hero-bal {
     font-size: calc(14px * var(--ui-text-scale)) !important;
   }
-  #phone-screen-body .phone-home .hp-tools { gap: 4px; }
+  #phone-screen-body .phone-home > .hp-tools {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+  }
   @media (max-height: 335px) {
     #phone-screen-body .phone-home .phone-hero-widget { padding-block: 2px !important; }
     #phone-screen-body .phone-home.theme-daylight { gap: 1px; }
   }
-  #phone-screen-body .phone-home .hp-tools button {
-    flex: 1 1 0;
+  #phone-screen-body .phone-home > .hp-tools button {
+    overflow-wrap: normal; min-height: 44px; letter-spacing: -.2px;
     font-size: calc(10px * var(--ui-text-scale));
     padding: 2px 1px;
     border-radius: 11px;

@@ -235,7 +235,7 @@ export function renderHomeParts(st: GameState, view: HomeTabView) {
 
   const wrapper = `<div class="phone-home theme-${theme}${tourActive ? ' tour-active' : ''}">`;
   const content = `
-        <div class="hp-tools"><button data-app="notices">🔔 Notifikasi</button><button id="hp-settings">⚙ Pengaturan</button></div>
+        <div class="hp-tools"><button data-app="notices">🔔 Notifikasi</button><button id="hp-settings" aria-label="Setelan (Pengaturan)">⚙ Setelan</button></div>
         ${apps.primary}
         ${renderQuickActionsCard(st)}
         ${renderActionRecommendationsCard(st)}

@@ -22,15 +22,16 @@
   & .hub-hero strong, & .sky-now strong { display: block; font-size: 1.4em; line-height: 1.22; }
   & .compact small { font-size: var(--note); }
   & .hub-list .kiosk {
-    color: #743e29; border-color: #edcfac;
+    color: #743e29; border-color: #edcfac; padding-right: 33%;
     background: linear-gradient(90deg,#fff0d9,transparent 85%), #fbe1c3 url('./kos-daylight.svg') right bottom/32% auto no-repeat;
   }
+  & .hub-list .kiosk span { display: inline-block; max-width: 100%; }
   & .hub-list .kiosk strong { font-size: 1.1em; margin-bottom: 4px; }
   & .supply-card small { display: block; color: var(--rust); }
   & .compact-links, & .compact-tabs { display: flex; gap: 3px; }
   & .compact-tabs { font-size: var(--note); background: var(--paper); padding: 2px; gap: 0; }
   & :is(.compact-links, .compact-tabs) button {
-    flex: 1 1 0; padding: 2px; min-width: 0; background: transparent; border: 0;
+    flex: 1 1 0; padding: 2px; min-width: min-content; overflow-wrap: normal; background: transparent; border: 0;
     color: #62445d; border-radius: 10px; font-weight: bold;
   }
   & .compact-tabs button[aria-pressed=true] { background: #f0dfed; color: #693764; }
@@ -109,6 +110,9 @@
   }
 
   /* Rival, cerita dan prestasi */
+  & .awards :is(.cerita-arc-status, .cerita-ending-hint, .cerita-arc-name small) {
+    font-size: var(--note); line-height: 1.3;
+  }
   & .awards .cerita-card summary { display: flex; align-items: center; min-height: 44px; }
   & .awards .scores { color: #603754; border-color: #dfc9d7; background: #f5e7ef; }
   & .scores > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px; margin-top: 5px; }
