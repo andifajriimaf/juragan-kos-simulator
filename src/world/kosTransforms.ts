@@ -1,5 +1,12 @@
 import * as THREE from 'three';
 
+// The room builder marks only furniture and decorative subtrees. Never
+// suspend gameplay roots, lights, triggers or a whole floor.
+const interiors = new WeakSet<THREE.Group>();
+export function markRoomInterior(group: THREE.Group): void {
+  interiors.add(group);
+}
+
 const base = THREE.Object3D.prototype.updateMatrix;
 
 // Three normally recomposes every local matrix on every scene traversal.
@@ -9,6 +16,7 @@ const base = THREE.Object3D.prototype.updateMatrix;
 export class KosTransforms {
   private readonly fixed: THREE.Object3D[] = [];
   private readonly shop: THREE.Object3D[] = [];
+  private readonly interiors: THREE.Group[] = [];
   private traversing = false;
   readonly dispose: () => void;
 
@@ -25,6 +33,8 @@ export class KosTransforms {
     this.dispose = () => {
       this.resetShop();
       for (const node of this.fixed) node.updateMatrix = base;
+      for (const node of this.interiors) node.updateMatrixWorld = THREE.Object3D.prototype.updateMatrixWorld;
+      this.interiors.length = 0;
       this.fixed.length = 0;
       scene.updateMatrixWorld = update;
     };
@@ -40,6 +50,21 @@ export class KosTransforms {
         (node.updateMatrixWorld !== THREE.Object3D.prototype.updateMatrixWorld && !(node instanceof THREE.Scene)) ||
         !(node instanceof THREE.Group || node instanceof THREE.Mesh || node instanceof THREE.Scene)) return;
     (shop ? this.shop : this.fixed).push(node);
+    if (!shop && node instanceof THREE.Group && interiors.has(node)) {
+      this.interiors.push(node);
+      let deferred = false;
+      const update = node.updateMatrixWorld;
+      node.updateMatrixWorld = force => {
+        if (this.traversing && !node.visible && !force) {
+          deferred = true;
+          return;
+        }
+        // Always replay all child transforms on the first visible frame,
+        // including edits or model swaps made behind a closed door.
+        update.call(node, force || deferred);
+        deferred = false;
+      };
+    }
     let parent: THREE.Object3D | null;
     let x = NaN, y = 0, z = 0, qx = 0, qy = 0, qz = 0, qw = 0, sx = 0, sy = 0, sz = 0;
     node.updateMatrix = () => {

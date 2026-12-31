@@ -4,7 +4,7 @@ import { poseBounds } from './poseBounds.ts';
 
 // Three projects the LOD controller before the model. A scene may use this
 // point to filter the current pose without walking the scene or touching picks.
-export const actorViews = new WeakMap<THREE.Camera, (parts: ActorPart[]) => void>();
+export const actorViews = new WeakMap<THREE.Camera, (parts: ActorPart[], root: THREE.Object3D) => void>();
 
 export class ActorPart {
   readonly mesh: THREE.SkinnedMesh;
@@ -142,7 +142,7 @@ class ActorLod extends THREE.LOD {
   }
 
   override update(camera: THREE.Camera): void {
-    if (this.parts.length) actorViews.get(camera)?.(this.parts);
+    if (this.parts.length && this.parent) actorViews.get(camera)?.(this.parts, this.parent);
     const a = this.matrixWorld.elements;
     const b = camera.matrixWorld.elements;
     const x = a[12] - b[12], y = a[13] - b[13], z = a[14] - b[14];

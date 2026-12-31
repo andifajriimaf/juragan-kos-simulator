@@ -1,5 +1,7 @@
 import type { CozyTenantKit } from './cozyTenantKit';
 import { batchStaticFurniture } from './ownerHouseBatch';
+import { markRoomInterior } from './kosTransforms.ts';
+import { RoomSight, roomFronts } from './roomSight.ts';
 import * as THREE from 'three';
 import type { FurnitureType } from '../types';
 import type { AABB } from './KosWorld';
@@ -56,7 +58,7 @@ export function buildRoomFront(host: RoomInteriorHost, cx: number, idx: number, 
     host.roomFrontKit.build(isVipB, roomNum, wallCream, host.cozyWindowMats);
   frontWallGroup.position.set(cx, baseY, -3.5);
   parent.add(frontWallGroup);
-  host.roomFrontKit.rows.mount(parent, frontWallGroup, fixed);
+  const row = host.roomFrontKit.rows.mount(parent, frontWallGroup, fixed);
   const requireBlockB = block === 'B' ? true : undefined;
   if (addColliders) {
     host.colliders.push({ minX: cx - 2.0, maxX: cx - 0.55, minZ: -3.65, maxZ: -3.35, floor, requireBlockB });
@@ -66,6 +68,7 @@ export function buildRoomFront(host: RoomInteriorHost, cx: number, idx: number, 
   const doorPivot = new THREE.Group();
   doorPivot.position.set(cx - 0.52, baseY + 0.16, -3.5);
   doorPivot.add(doorPanel);
+  if (row) roomFronts.set(frontWallGroup, new RoomSight(frontWallGroup, row[0], row[1], doorPivot, doorPanel));
   tagInteractable(doorPivot, {
     id: `door_${idx}`,
     kind: 'door',
@@ -89,6 +92,7 @@ export function buildRoomFront(host: RoomInteriorHost, cx: number, idx: number, 
 
   const indoorDetails = new THREE.Group();
   indoorDetails.name = 'room-indoor-details';
+  markRoomInterior(indoorDetails);
   parent.add(indoorDetails);
   const bulbMat = new THREE.MeshStandardMaterial({
     color: 0xfef9c3,

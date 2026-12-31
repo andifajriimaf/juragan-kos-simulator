@@ -29,6 +29,7 @@ export interface LaundryTickHost {
   readonly state: GameState;
   readonly world: KosWorld;
   laundrySyncTimer: number;
+  machineFlags?: LaundryTickFlags;
   laundryStaffJob: LaundryStaffJobState;
   ensureLaundry(): LaundryState;
   ensureRisk(): NonNullable<GameState['risk']>;
@@ -49,7 +50,9 @@ export interface LaundryTickHost {
 export function tickLaundrySystem(host: LaundryTickHost, dt: number): void {
   if (host.state.sideBusiness !== 'laundry') return;
   const laundry = host.ensureLaundry();
-  const flags: LaundryTickFlags = { anyWashing: false, needsSync: false, onDuty: isRiniOnDuty(host.state) };
+  const flags = host.machineFlags ??= { anyWashing: false, needsSync: false, onDuty: false };
+  flags.anyWashing = flags.needsSync = false;
+  flags.onDuty = isRiniOnDuty(host.state);
 
   advanceLaundryMachines(host, laundry, dt, flags);
   syncLaundryCustomerSpawning(host, laundry, dt);
@@ -317,7 +320,7 @@ function refreshLaundryBadges(host: LaundryTickHost, dt: number, flags: LaundryT
     host.laundrySyncTimer += dt;
     if (host.laundrySyncTimer >= 0.4) {
       host.laundrySyncTimer = 0;
-      flags.needsSync = true;
+      if (!flags.needsSync) host.world.syncMachineProgress(host.state);
     }
   }
   if (flags.needsSync) {

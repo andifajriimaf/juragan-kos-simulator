@@ -38,6 +38,7 @@ export class RoomFrontRows {
     }));
     row.fronts.push(front);
     this.refresh(row);
+    return row.batches;
   }
 
   sync() {

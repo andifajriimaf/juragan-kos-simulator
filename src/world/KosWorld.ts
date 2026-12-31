@@ -1,3 +1,5 @@
+import { markRoomInterior } from './kosTransforms.ts';
+import { seatedViews } from './roomSight.ts';
 import { registerKosSurface } from './kosSurface.ts';
 import { KosInstancePass } from './kosInstancePass.ts';
 import { KosScene } from './kosScene.ts';
@@ -18,7 +20,7 @@ import { syncSceneMetalnessFallback, type SkyEnvParams } from './proceduralEnvMa
 import { computeLighting, computeMorningMist, type MistWeather } from './lighting';
 import { computeAtmosphereColors } from './atmosphereColors';
 import { isFemaleTenantName, pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './tenantModels';
-import { disposeBadgeTextures, makeBadgeSprite, makeCanvasTexture, segmentIntersectsBox2D, tagInteractable } from './kosUtils';
+import { disposeBadgeTextures, repaintProgress, makeBadgeSprite, makeCanvasTexture, segmentIntersectsBox2D, tagInteractable } from './kosUtils';
 import { isOccluderCandidate, occlusionRayOffsets, rayTarget, sideAxis } from './occlusion';
 import { disposeObject3D, removeAndDispose } from './disposeObject';
 import { clampPlayerPosition } from './walkArea';
@@ -1783,6 +1785,7 @@ export class KosWorld {
       const out = new THREE.MeshLambertMaterial(lambertParams) as unknown as THREE.MeshStandardMaterial;
       if (!mutable) {
         out.userData.shared = true;
+        registerKosSurface(out);
         this.matCache.set(cacheKey, out);
       }
       return out;
@@ -1837,6 +1840,7 @@ export class KosWorld {
     const out = new THREE.MeshStandardMaterial(params);
     if (!mutable) {
       out.userData.shared = true;
+      registerKosSurface(out);
       this.matCache.set(cacheKey, out);
     }
     return out;
@@ -2140,6 +2144,7 @@ export class KosWorld {
       tenantRig: null,
       tenantBadge: null,
     };
+    for (const group of Object.values(furnitureMeshes)) markRoomInterior(group);
     this.rooms.push(rv);
     this.captureFurnitureBase(idx, rv);
   }
@@ -3304,7 +3309,7 @@ export class KosWorld {
     if (state.sideBusiness !== 'laundry' || !state.laundry) return;
     const laundry = state.laundry;
 
-    this.syncLaundryMachinesVisual(state, laundry, held);
+    this.syncLaundryMachinesVisual(laundry, held);
 
     this.syncLaundryCustomersVisual(state, laundry, held);
   }
@@ -3344,11 +3349,18 @@ export class KosWorld {
     );
   }
 
-  private syncLaundryMachinesVisual(state: GameState, laundry: NonNullable<GameState['laundry']>, held: NonNullable<GameState['laundry']>['held']) {
+  public syncMachineProgress(state: GameState): void {
+    if (state.sideBusiness === 'laundry' && state.laundry) {
+      this.syncLaundryMachinesVisual(state.laundry, state.laundry.held ?? null);
+    }
+  }
+
+  private syncLaundryMachinesVisual(laundry: NonNullable<GameState['laundry']>, held: NonNullable<GameState['laundry']>['held']) {
     // 2. Sync 3 stacked washer (bottom) + dryer (top) machines
-    laundry.machines.forEach((m, i) => {
+    for (let i = 0; i < laundry.machines.length; i++) {
+      const m = laundry.machines[i];
       const vm = this.laundryMachines[i];
-      if (!vm) return;
+      if (!vm) continue;
       const inBottom = m.status === 'prep_wash' || m.status === 'washing' || m.status === 'washed';
       const inTop = m.status === 'drying' || m.status === 'done';
       vm.clothesPile.visible = inBottom;
@@ -3405,9 +3417,12 @@ export class KosWorld {
       if (vm.lastBadgeKey !== key) {
         vm.lastBadgeKey = key;
         const cacheBadge = m.status !== 'washing' && m.status !== 'drying';
+        if (!cacheBadge && repaintProgress(vm.badge, badgeText, badgeBg)) continue;
         this.setSpriteBadge(vm.badge, badgeText, badgeBg, cacheBadge);
+        const map = vm.badge.material.map;
+        if (!cacheBadge && map) map.userData.machineProgress = true;
       }
-    });
+    }
   }
 
   private syncLaundryCustomersVisual(state: GameState, laundry: NonNullable<GameState['laundry']>, held: NonNullable<GameState['laundry']>['held']) {
@@ -4963,7 +4978,15 @@ export class KosWorld {
             // Tiered LOD animation rate for large kos (12–16+ tenants): full rate nearby, 1/2 mid, 1/4 far!
             // Ambang jaraknya mengikuti preset grafis (Hemat lebih agresif daripada Tinggi).
             const tenantDist = Math.hypot(tp.x - playerPos.x, tp.z - playerPos.z);
-            if (tenantDist < this.tenantAnimNearDist) {
+            const hiddenIdle = isIsometric && shouldCullInterior && act === 'in_room' &&
+              !rState?.doorOpen && !rState?.invitedIn && !rv.tenantRig.activeGesture &&
+              this.talkingTenantRoomIndex !== idx && !nearJuragan && tp.z < -3.65 &&
+              seatedViews.get(rv.tenantRig.group)?.hidden;
+            if (hiddenIdle) {
+              // Keep simulation and interaction live. Only sample the hidden
+              // idle pose at the far tier, staggered across the four frames.
+              if ((this.animFrameCounter & 3) === (idx & 3)) rv.tenantRig.update(dt * 4);
+            } else if (tenantDist < this.tenantAnimNearDist) {
               rv.tenantRig.update(dt);
             } else if (tenantDist < this.tenantAnimMidDist) {
               if ((this.animFrameCounter & 1) === (idx & 1)) {
