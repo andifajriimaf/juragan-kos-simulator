@@ -180,7 +180,16 @@ test('F6-06: dispose() membersihkan timer indikator autosave', () => {
   const mainSrc = readFileSync(resolve('src/main.ts'), 'utf8');
   const disposeStart = mainSrc.indexOf('public dispose(): void');
   assert.ok(disposeStart !== -1);
-  const disposeBlock = mainSrc.slice(disposeStart, disposeStart + 900);
+  // Buka sampai kurung penutup metode supaya tahan penambahan baris cleanup.
+  const brace = mainSrc.indexOf('{', disposeStart);
+  let depth = 1;
+  let end = brace + 1;
+  while (depth > 0 && end < mainSrc.length) {
+    if (mainSrc[end] === '{') depth++;
+    else if (mainSrc[end] === '}') depth--;
+    end++;
+  }
+  const disposeBlock = mainSrc.slice(disposeStart, end);
   assert.ok(disposeBlock.includes('window.clearTimeout(this.autosaveDotTimer)'));
   assert.ok(disposeBlock.includes('this.autosaveDotTimer = null'));
 });
