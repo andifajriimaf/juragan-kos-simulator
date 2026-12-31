@@ -8,6 +8,9 @@ import { createCatalogModel } from './ownerCatalogModels';
 // Tanpa alokasi objek di render loop.
 
 import * as THREE from 'three';
+import { OwnerGuest } from './ownerGuest';
+import { RoomFinish } from './ownerFinish';
+import { readLook, type HomeLook } from '../game/core/ownerLife.ts';
 import { OwnerLayout } from './ownerLayout';
 import { OwnerRoomAssets, ownerFloorTiles, ownerWallTiles } from './ownerRoomAssets';
 import { segmentIntersectsBox2D, tagInteractable } from './kosUtils';
@@ -72,9 +75,13 @@ const BULB_ON_EMISSIVE = 1.4;
 const BULB_OFF_EMISSIVE = 0.06;
 
 export class OwnerRoomScene {
+  readonly guest = new OwnerGuest();
   public readonly group = new THREE.Group();
   /** Collider perabot (koordinat dunia) supaya Juragan tidak menembus kasur/meja. */
   public readonly layout: OwnerLayout;
+  readonly finish: RoomFinish;
+  savedLook?: HomeLook;
+  private intensity=1;
   get colliders() { return this.layout.colliders; }
   private readonly interactables: THREE.Object3D[] = [];
   private readonly overhead = new THREE.Group();
@@ -126,6 +133,8 @@ export class OwnerRoomScene {
       batchOwnerHouseParts(annex);
       this.backWallGroup.add(annex);
     }
+    this.layout.baseTargets = this.interactables;
+    this.finish=new RoomFinish(this.layout,this.group,this.leftWallGroup,this.rightWallGroup,this.backWallGroup);
     this.layout.setEditing(false);
     if (this.annexLamp) {
       this.annexLamp.position.set(this.size.centerX + 1.5, 2.5, -this.size.extraDepth);
@@ -478,6 +487,23 @@ export class OwnerRoomScene {
     return new THREE.Group().add(chair);
   }
 
+  applyLook(look:HomeLook){
+    this.finish.apply(look);
+    const color=[0xffe2b0,0xffb66b,0xfff6e5,0xffb991][look.lamp];
+    this.intensity=[1,1.45,1.7,.6][look.lamp];
+    this.lamp.color.setHex(color);
+    this.annexLamp?.color.setHex(color);
+    this.applyLampIntensity();
+  }
+
+  loadLook(look?: HomeLook) {
+    if(!look&&!this.savedLook)return;
+    this.savedLook=look;
+    this.layout.setEditing(true);
+    this.applyLook(look??readLook());
+    this.layout.setEditing(false);
+  }
+
   setDecorView(x: number, z: number) {
     this.backWallGroup.visible = z >= 0;
     this.leftWallGroup.visible = x >= 0;
@@ -517,9 +543,17 @@ export class OwnerRoomScene {
   }
 
   private applyLampIntensity(): void {
-    const target = this.lampOn ? (this.lampNight ? LAMP_NIGHT_INTENSITY : LAMP_DAY_INTENSITY) : 0;
+    const target = this.lampOn ? this.intensity*(this.lampNight ? LAMP_NIGHT_INTENSITY : LAMP_DAY_INTENSITY) : 0;
     if (this.lamp.intensity !== target) this.lamp.intensity = target;
     if (this.annexLamp && this.annexLamp.intensity !== target) this.annexLamp.intensity = target;
+    for (const item of this.layout.items) {
+      if (item.sku !== 'lantern' && item.sku !== 'rattanLamp') continue;
+      item.root.traverse(obj => {
+        if (obj instanceof THREE.Mesh && obj.material.name === 'owner-lamp') {
+          obj.material.emissiveIntensity = this.lampOn ? .82 * this.intensity : 0;
+        }
+      });
+    }
     if (this.bulbMat) {
       const emissive = this.lampOn ? BULB_ON_EMISSIVE : BULB_OFF_EMISSIVE;
       if (this.bulbMat.emissiveIntensity !== emissive) this.bulbMat.emissiveIntensity = emissive;
@@ -530,14 +564,26 @@ export class OwnerRoomScene {
    * 360° cutaway: sembunyikan dinding yang berada di antara kamera & Juragan supaya
    * kamera bisa diputar bebas tanpa terhalang. Zero-allocation (hanya angka).
    */
-  public updateWallCutaway(camX: number, camZ: number, playerX: number, playerZ: number): void {
+  public updateWallCutaway(camX: number, camZ: number, playerX: number, playerZ: number, dt = 1/60): void {
     const ox = OWNER_ROOM_ORIGIN_X;
     const oz = OWNER_ROOM_ORIGIN_Z;
+    this.guest.update(dt);
     const panels = this.layout.partitions;
     for (let i = 0; i < panels.length; i++) {
       const panel = panels[i], c = panel.collider;
       if (!c) continue;
-      const blocked = segmentIntersectsBox2D(camX, camZ, playerX, playerZ, c.minX, c.maxX, c.minZ, c.maxZ);
+      const jamb = panel.jamb;
+      if(panel.doors) {
+        const dx = playerX-ox-panel.x, dz=playerZ-oz-panel.z;
+        const dest=dx*dx+dz*dz<2.56 ? .75 : .25;
+        const x=panel.doors[1].position.x;
+        const next=x+Math.max(-dt*4,Math.min(dt*4,dest-x));
+        panel.doors[0].position.x=-next;
+        panel.doors[1].position.x=next;
+      }
+      const blocked = segmentIntersectsBox2D(camX,camZ,playerX,playerZ,
+        jamb?Math.min(c.minX,jamb.minX):c.minX,jamb?Math.max(c.maxX,jamb.maxX):c.maxX,
+        jamb?Math.min(c.minZ,jamb.minZ):c.minZ,jamb?Math.max(c.maxZ,jamb.maxZ):c.maxZ);
       panel.root.scale.y = blocked ? 0.14 : 1;
     }
     this.backWallGroup.visible = !segmentIntersectsBox2D(

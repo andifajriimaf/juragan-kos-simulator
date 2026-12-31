@@ -77,6 +77,7 @@ export interface PerformInteractionHost {
   outdoorHost(): OutdoorHost;
   businessInteractionHost(): BusinessInteractionHost;
   plantsPetsAndNpcsHost(): PlantsPetsAndNpcsHost;
+  useOwnerFurniture(): void;
   ownerRoomDeskHost(): OwnerRoomDeskHost;
   ownerRoomSwitchHost(): OwnerRoomSwitchHost;
   enterOwnerRoom(): void;
@@ -236,6 +237,9 @@ export function dispatchWorldInteraction(
       performOwnerRoomDeskInteraction(host.ownerRoomDeskHost());
       break;
     }
+    case 'owner_room_activity':
+      host.useOwnerFurniture();
+      return;
     case 'owner_room_switch': {
       performOwnerRoomSwitchInteraction(host.ownerRoomSwitchHost());
       break;

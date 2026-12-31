@@ -43,6 +43,10 @@ test('Sekat boleh membagi ruangan selama jalur ke belakang masih ada', () => {
   assert.ok(row.every(p => !placementError(p, row, 2)));
   assert.match(accessError(row, 2), /belakang/);
   assert.equal(accessError(row.slice(1), 2), '');
+  row[1] = { ...row[1], id: 'partition-window-1', ...PARTITIONS.window };
+  assert.match(accessError(row, 2), /belakang/);
+  row[1] = { ...row[1], id: 'partition-door-1', ...PARTITIONS.door };
+  assert.equal(accessError(row, 2), '', 'bukaan pintu cukup untuk karakter');
 });
 
 test('Save lama dan partisi di belakang tersimpan tanpa mengurangi stok furnitur', () => {

@@ -1226,9 +1226,14 @@ async function runStage(chromeBin, stage) {
         ui.querySelector('.decor-options').hidden && ui.querySelector('.decor-selection').hidden &&
         ui.querySelector('.decor-shop').hidden && ui.querySelector('.decor-confirm').hidden &&
         ui.querySelector('.decor-dock .decor-renovate').getClientRects().length > 0 &&
-        [...ui.querySelectorAll('button')].filter(b => b.getClientRects().length).length === 12;
+        ui.querySelector('.decor-style').getClientRects().length > 0 &&
+        [...ui.querySelectorAll('button')].filter(b => b.getClientRects().length).length === 13;
     })()`);
     if (!decorDefault) throw new Error('Dekor: kontrol lanjutan harus disembunyikan saat masuk.');
+    await cdp.click('.decor-style', 'Buka gaya rumah');
+    await cdp.click('.hs-content button', 'Coba Japandi');
+    await cdp.waitFor("document.querySelector('.hs-content button').getAttribute('aria-pressed') === 'true'", 'Tema aktif');
+    await cdp.click('.hs-head > button', 'Tutup gaya');
     await cdp.click('.decor-views button:nth-child(2)', 'Denah dari atas');
     await cdp.waitFor("document.querySelector('.decor-views button:nth-child(2)').getAttribute('aria-pressed') === 'true'", 'Denah aktif');
     await cdp.click('.decor-views button:first-child', 'Kembali ke 3D');

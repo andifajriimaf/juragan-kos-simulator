@@ -187,3 +187,10 @@ body.auto-landscape-rotated > .decor-ui { position: absolute; }
   bottom: auto; top: calc(var(--decor-top-inset) + 60px);
   left: var(--decor-left); transform: none; max-width: 28%;
 }
+.decor-card-thumbnail[data-partition=door]::after {
+  background: linear-gradient(#ffedce 20%,transparent 20%),linear-gradient(90deg,#ffedce 19%,#618776 19% 48%,#754e33 48% 52%,#618776 52% 81%,#ffedce 81%);
+}
+.decor-card-thumbnail[data-partition=window]::after {
+  background: linear-gradient(#ffedce 16%,transparent 16% 51%,#966139 51% 57%,transparent 57% 79%,#ffedce 79%),
+    linear-gradient(90deg,#ffedce 13%,#b6d8d5 13% 48%,#966139 48% 52%,#b6d8d5 52% 87%,#ffedce 87%);
+}

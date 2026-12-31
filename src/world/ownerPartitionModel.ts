@@ -21,7 +21,28 @@ export function buildPartition(kind: PartitionKind) {
   const walnut = 0x895436, honey = 0xc28b58;
   panel(width, 0.14, depth, 0, 0.07, walnut);
   panel(width, 0.08, depth, 0, height - 0.04, honey);
-  if (kind === 'slats') {
+  if (kind === 'door' || kind === 'window') {
+    if (kind === 'door') {
+      const base = root.children[0];
+      root.remove(base);
+      if (base instanceof THREE.Mesh) base.geometry.dispose();
+    }
+    const top = kind === 'door' ? 2.26 : 2.32;
+    const gap = kind === 'door' ? 1 : 1.46;
+    const side = (width-gap)/2;
+    panel(width,height-top-.08,.17,0,(height+top-.08)/2,0xffedce);
+    panel(gap+.16,.09,.2,0,top-.045,walnut);
+    for(const dir of [-1,1]) {
+      panel(side,top,.17,dir*(gap+side)/2,top/2,0xffedce);
+      panel(.075,top,.2,dir*(gap+.075)/2,top/2,walnut);
+    }
+    if (kind==='window') {
+      panel(gap,.89,.17,0,.445,0xffedce);
+      panel(gap+.18,.1,.2,0,.94,honey);
+      panel(.045,1.24,.11,0,1.61,walnut);
+      panel(gap,.045,.11,0,1.78,walnut);
+    }
+  } else if (kind === 'slats') {
     panel(width, 0.48, 0.14, 0, 0.38, 0x829474);
     panel(width, 0.06, depth, 0, 0.65, walnut);
     for (let i = 0; i < 11; i++) panel(0.07, height - 0.76, 0.12, (i - 5) * 0.145, height / 2 + 0.3, honey);

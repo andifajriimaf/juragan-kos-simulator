@@ -63,3 +63,5 @@
   .ds-message { top: 47px; padding: 1px 6px; max-width: 92%; z-index: 2; }
   .ds-tabs { margin-bottom: 2px; }
 }
+.decor-rare { display:grid; place-items:center; font-size:34px; background:radial-gradient(ellipse,#fff6cf,#f5cf9233); border-radius:45%; }
+.ds-week { flex:0 0 40%;padding:10px;font-weight:700;color:#785325;font-size:13px }

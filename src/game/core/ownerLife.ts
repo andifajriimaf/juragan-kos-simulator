@@ -1,0 +1,223 @@
+import type { GameState } from '../../types.ts';
+import { ownerHouseTier, type OwnerHouseTier } from './ownerHouseProgress.ts';
+import { readLayout, isPieceId, type Layout, type PieceId } from './ownerDecor.ts';
+import { isOwnedId, type FurnitureSku, type OwnerFurnitureInventory } from './ownerFurniture.ts';
+import { partitionKind } from './ownerPartitions.ts';
+
+export const paints = ['Asli', 'Kapur', 'Sage', 'Terracotta', 'Biru kabut', 'Kembang', 'Garis rotan'];
+export const floors = ['Asli', 'Parket madu', 'Kayu jati', 'Keramik', 'Tegel batik'];
+export const lights = ['Asli', 'Senja', 'Baca', 'Temaram'];
+export const dyes = ['Asli', 'Gading', 'Hijau teh', 'Bata', 'Biru laut', 'Madu', 'Lavender'];
+export const swatches = ['#e9d7bd', '#fbefd7', '#91b897', '#da8466', '#85aeca', '#e8b364', '#c3addc'];
+export const themes = [
+  { name: 'Japandi', wall: 1, floor: 1, lamp: 1 },
+  { name: 'Minimalis', wall: 2, floor: 3, lamp: 2 },
+  { name: 'Jawa', wall: 6, floor: 4, lamp: 1 },
+  { name: 'Modern', wall: 4, floor: 2, lamp: 2 },
+  { name: 'Vintage', wall: 5, floor: 1, lamp: 3 },
+];
+export interface HomeLook {
+  wall: number;
+  floor: number;
+  lamp: number;
+  colors: Partial<Record<PieceId, number>>;
+}
+export interface HomeDesign {
+  tier: OwnerHouseTier;
+  day: number;
+  layout: Layout;
+  look: HomeLook;
+}
+export interface HomePhoto {
+  before: string;
+  after: string;
+  day: number;
+}
+export type HomeAction = 'sofa' | 'tv' | 'cook' | 'read';
+export interface OwnerLife {
+  look: HomeLook;
+  designs: (HomeDesign | null)[];
+  album: HomePhoto[];
+  awards: string[];
+  lastUse: Partial<Record<HomeAction, number>>;
+  visits: number;
+}
+export type HomeState = Pick<
+  GameState,
+  'ownerLife' | 'ownerHouse' | 'ownerFurniture' | 'ownerDecor' | 'money' | 'energy' | 'day'
+>;
+const index = (n: unknown, length: number) =>
+  typeof n === 'number' && Number.isInteger(n) && n >= 0 && n < length ? n : 0;
+const day = (n: unknown) => index(n, 10_000_000);
+const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+export function readLook(raw?: unknown): HomeLook {
+  const value = record(raw) ? raw : {};
+  const colors: HomeLook['colors'] = {};
+  if (record(value.colors)) {
+    for (const [id, tone] of Object.entries(value.colors).slice(0, 100)) {
+      if (isPieceId(id) && index(tone, dyes.length)) colors[id] = Number(tone);
+    }
+  }
+  return {
+    wall: index(value.wall, paints.length),
+    floor: index(value.floor, floors.length),
+    lamp: index(value.lamp, lights.length),
+    colors,
+  };
+}
+const photo = (s: unknown): s is string =>
+  typeof s === 'string' && s.length <= 24000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(s);
+export function readOwnerLife(input?: unknown): OwnerLife {
+  const raw = record(input) ? input : {};
+  const designs: (HomeDesign | null)[] = [null, null, null];
+  if (Array.isArray(raw.designs))
+    for (let i = 0; i < 3; i++) {
+      const d: unknown = raw.designs[i];
+      if (!record(d) || !record(d.layout) || Object.keys(d.layout).length > 100) continue;
+      const layout = readLayout(d.layout);
+      if (layout.bed && layout.desk && layout.chair)
+        designs[i] = { tier: ownerHouseTier(d.tier), day: day(d.day), layout, look: readLook(d.look) };
+    }
+  const album: HomePhoto[] = [];
+  if (Array.isArray(raw.album))
+    for (const entry of raw.album.slice(0, 3)) {
+      if (record(entry) && photo(entry.before) && photo(entry.after))
+        album.push({ before: entry.before, after: entry.after, day: day(entry.day) });
+    }
+  const lastUse: OwnerLife['lastUse'] = {};
+  if (record(raw.lastUse))
+    for (const action of ['sofa', 'read', 'cook', 'tv'] as const) {
+      if (day(raw.lastUse[action])) lastUse[action] = day(raw.lastUse[action]);
+    }
+  const awards = challenges.filter((c) => Array.isArray(raw.awards) && raw.awards.includes(c.id)).map((c) => c.id);
+  return { look: readLook(raw.look), designs, album, lastUse, awards, visits: day(raw.visits) };
+}
+export function roomStats(layout: Layout, look: HomeLook, inventory?: OwnerFurnitureInventory) {
+  const ids = Object.keys(layout);
+  const installed = new Set<FurnitureSku>();
+  for (const p of inventory?.items ?? []) if (layout[p.id]) installed.add(p.sku);
+  const styled = Number(!!look.wall) + Number(!!look.floor) + Number(!!look.lamp);
+  const painted = ids.some((id) => isPieceId(id) && !partitionKind(id) && look.colors[id]);
+  const dividers = ids.filter((id) => partitionKind(id));
+  const green = installed.has('plant') || installed.has('orchid');
+  const reading = !!layout.bookshelf || installed.has('bookshelf');
+  const cozy =
+    installed.has('desk_lamp') || installed.has('lantern') || installed.has('rattanLamp') || !!look.lamp;
+  const score = Math.min(
+    100,
+    10 +
+      styled * 8 +
+      Number(painted) * 6 +
+      Math.min(4, installed.size) * 6 +
+      Number(dividers.length > 0) * 10 +
+      Number(green) * 6 +
+      Number(reading) * 6 +
+      Number(cozy) * 6 +
+      Number(!!layout.sofa) * 8,
+  );
+  return {
+    score,
+    bonus: Math.floor(score / 20) * 2,
+    painted,
+    surfaces: !!look.wall && !!look.floor,
+    styled,
+    green,
+    reading,
+    cozy,
+    partition: dividers.length > 1,
+    hasDoor: dividers.some((id) => partitionKind(id) === 'door'),
+    table: !!layout.dining,
+    tv: installed.has('tv'),
+  };
+}
+type Stats = ReturnType<typeof roomStats>;
+export const challenges: {
+  id: string;
+  label: string;
+  goal: string;
+  amount: number;
+  done: (s: Stats) => boolean;
+}[] = [
+  {
+    id: 'paint',
+    label: 'Warna baru',
+    goal: 'Ubah dinding, lantai, dan warna satu perabot.',
+    amount: 25000,
+    done: (s) => s.painted && s.surfaces,
+  },
+  {
+    id: 'door',
+    label: 'Ruang sendiri',
+    goal: 'Pasang pintu dan satu sekat lagi.',
+    amount: 35000,
+    done: (s) => s.hasDoor && s.partition,
+  },
+  {
+    id: 'book',
+    label: 'Sudut baca',
+    goal: 'Pasang rak buku, tanaman tambahan, dan pencahayaan.',
+    amount: 65000,
+    done: (s) => s.green && s.reading && s.cozy,
+  },
+  {
+    id: 'comfy',
+    label: 'Betah di rumah',
+    goal: 'Capai 80 kenyamanan.',
+    amount: 95000,
+    done: (s) => s.score >= 80,
+  },
+];
+export function awardDecor(life: OwnerLife, stats: Stats): number {
+  let total = 0;
+  for (const c of challenges)
+    if (!life.awards.includes(c.id) && c.done(stats)) {
+      life.awards.push(c.id);
+      total += c.amount;
+    }
+  return total;
+}
+export function designError(d: HomeDesign, tier: number, current: Layout, inventory: OwnerFurnitureInventory) {
+  if (tier !== d.tier) return 'Desain ini untuk rumah level ' + d.tier + '.';
+  if (Object.keys(d.layout).some((id) => isOwnedId(id) && !inventory.items.some((item) => item.id === id)))
+    return 'Ada perabot desain yang sudah dijual.';
+  if (Object.keys(current).some((id) => isPieceId(id) && !isOwnedId(id) && !partitionKind(id) && !d.layout[id]))
+    return 'Perabot bawaan berubah setelah renovasi. Buat desain baru.';
+  return '';
+}
+export const activityLabels: Record<HomeAction, string> = {
+  sofa: 'Duduk di sofa',
+  cook: 'Masak di dapur',
+  read: 'Baca buku',
+  tv: 'Nonton TV',
+};
+export function activityFor(id: PieceId, sku?: FurnitureSku): HomeAction | undefined {
+  if (id === 'sofa') return 'sofa';
+  if (id === 'kitchen') return 'cook';
+  if (id === 'bookshelf' || sku === 'bookshelf') return 'read';
+  if (sku === 'tv') return 'tv';
+}
+export function restAtHome(state: HomeState, action: HomeAction, layout: Layout) {
+  const life = (state.ownerLife ??= readOwnerLife());
+  if (life.lastUse[action] === state.day) return 0;
+  const energy = state.energy ?? 100;
+  const base = { sofa: 8, read: 5, cook: 14, tv: 6 }[action];
+  const gain = Math.min(100 - energy, base + roomStats(layout, life.look, state.ownerFurniture).bonus);
+  if (gain <= 0) return 0;
+  state.energy = energy + gain;
+  life.lastUse[action] = state.day;
+  return gain;
+}
+export function guestComment(stats: Stats, visits: number) {
+  const lines: string[] = [];
+  if (stats.hasDoor)
+    lines.push('Wah, sekarang bisa tutup pintu kalau mau istirahat. Kamar jadi lebih pribadi, ya!');
+  if (stats.reading && stats.cozy) lines.push('Lampunya pas buat baca buku. Kapan-kapan saya pinjam satu, ya?');
+  if (stats.green) lines.push('Tanamannya bikin rumah ini terasa adem. Jangan lupa dibawa ke teras sesekali, ya.');
+  if (stats.table) lines.push('Meja makannya sudah siap. Besok saya bawakan pisang goreng buat teman ngopi!');
+  if (stats.tv) lines.push('Kalau nanti ada pertandingan, boleh saya ikut nonton di sini?');
+  if (stats.painted || stats.styled)
+    lines.push('Dari pintu tadi saya sudah lihat warna barunya. Cocok sekali sama rumah ini!');
+  if (!lines.length)
+    lines.push('Tempat ini punya banyak kemungkinan. Kalau saya, dekat jendela itu enak buat baca koran pagi.');
+  return lines[visits % lines.length];
+}

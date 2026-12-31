@@ -12,6 +12,7 @@ export const furnitureNames = {
   plant1: 'Tanaman sofa', plant2: 'Tanaman dapur', plant3: 'Tanaman makan',
 };
 export type PieceId = keyof typeof furnitureNames | OwnedId | PartitionId;
+export function isPieceId(id:string): id is PieceId { return Object.hasOwn(furnitureNames,id) || isOwnedId(id) || isPartitionId(id); }
 export interface Placement { x: number; z: number; turn: number; anchor?: string }
 export type Layout = Partial<Record<PieceId, Placement>>;
 export interface Item extends Placement {
@@ -31,7 +32,7 @@ export function readLayout(raw: unknown): Layout {
   if (!raw || typeof raw !== 'object') return result;
   let partitions = 0;
   for (const [id, pose] of Object.entries(raw)) {
-    if ((!Object.hasOwn(furnitureNames, id) && !isOwnedId(id) && !isPartitionId(id)) || !pose || typeof pose !== 'object') continue;
+    if (!isPieceId(id) || !pose || typeof pose !== 'object') continue;
     const { x, z, turn, anchor } = pose;
     if (Number.isFinite(x) && Number.isFinite(z) && Number.isInteger(turn) &&
       turn >= 0 && turn <= 3 && Math.abs(x) <= 11 && z >= ownerRoomSize(4).back && z <= OWNER_ROOM_HALF_DEPTH) {
@@ -104,11 +105,20 @@ export function placementError(p: Item, items: readonly Item[], house: number): 
 
 const PLAYER_RADIUS = 0.25;
 
+// Tapak penuh tetap dipakai saat menata. Saat berjalan hanya sisi kusen yang padat.
+export function doorSides(p: Item) {
+  return [-0.75,0.75].map(dx=>({...p,...atOffset(p,dx,0),width:0.5}));
+}
+
 // Periksa akses saat menata perabot, di luar render loop.
 export function accessError(items: readonly Item[], house: number, mode: 'edit' | 'restore' = 'edit'): string {
   const { extraWidth, extraDepth } = ownerRoomSize(house);
   const maxX = 3.15 + extraWidth, minZ = -2.2 - extraDepth;
-  const solids = items.filter(p => p.solid);
+  const solids: Item[] = [];
+  for(const p of items) if(p.solid) {
+    if(p.id.startsWith('partition-door-')) solids.push(...doorSides(p));
+    else solids.push(p);
+  }
   const free = (x: number, z: number) => x >= -3.15 && x <= maxX && z >= minZ && z <= 2.3 &&
     !solids.some(p => overlaps(p, x, z, PLAYER_RADIUS, PLAYER_RADIUS));
   // Rasterisasi jejak sekali per perubahan. Antrean berisi indeks sel, tanpa objek per titik.

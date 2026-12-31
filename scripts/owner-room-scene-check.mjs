@@ -124,6 +124,28 @@ try {
       assert.equal(room.colliders.length, solids);
       assert.equal(layout.partitions.length, 0);
       assert.equal(panel.root.parent, null);
+      const door = layout.installPartition('door');
+      assert.ok(door);
+      layout.move(door,pose);
+      const withDoor = layout.snapshot();
+      layout.load(withDoor);
+      const installed = layout.get(door.id);
+      assert.equal(room.colliders.length, solids + 2);
+      assert.ok(!collides(x,z) && collides(x+.75,z), 'doorway is open between solid jambs');
+      room.updateWallCutaway(x,z+3,x,z+2,.25);
+      assert.equal(installed.doors[1].position.x,.25);
+      room.updateWallCutaway(x,z+3,x,z+.8,.25);
+      assert.equal(installed.doors[1].position.x,.75);
+      room.setEditing(true);
+      layout.move(installed,{...pose,turn:1});
+      assert.ok(!collides(x,z) && collides(x,z+.75), 'rotated doorway');
+      layout.restore(before);
+      assert.equal(room.colliders.length,solids);
+      assert.ok(layout.indoorTargets.some(obj=>obj.userData.interactable.id==='home-sofa'));
+      room.applyLook({ wall:5, floor:4, lamp:1, colors:{sofa:3} });
+      assert.equal(layout.get('sofa').root.userData.homeTone,3);
+      room.applyLook({ wall:0, floor:0, lamp:0, colors:{} });
+      assert.equal(layout.get('sofa').root.userData.homeTone,0);
     }
     const wallet = { money: 1250000 };
     for (const sku of ['beanbag', 'curtains', 'wall_clock', 'rug']) {

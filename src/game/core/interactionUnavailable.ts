@@ -63,6 +63,7 @@ export function interactionUnavailableReason(
     info.kind === 'owner_room_exit' ||
     info.kind === 'owner_room_bed' ||
     info.kind === 'owner_room_desk' ||
+    info.kind === 'owner_room_activity' ||
     info.kind === 'owner_room_switch'
   ) {
     return isInsideOwnerRoomBounds(p.x, p.z, state.ownerHouse?.house) ? null : 'Masuk ke Rumah Juragan dulu';

@@ -1,9 +1,11 @@
 // Sekat merupakan bagian denah, terpisah dari stok furnitur yang diperjualbelikan.
 export const PARTITION_LIMIT = 32;
-export const PARTITION_KINDS = ['wall', 'short', 'slats', 'low'] as const;
+export const PARTITION_KINDS = ['wall', 'short', 'slats', 'low', 'door', 'window'] as const;
 export type PartitionKind = typeof PARTITION_KINDS[number];
 export type PartitionId = `partition-${PartitionKind}-${number}`;
 export const PARTITIONS = {
+  door: { label: 'Pintu geser', width: 2, depth: 0.2, height: 3 },
+  window: { label: 'Jendela', width: 2, depth: 0.2, height: 3 },
   wall: { label: 'Tembok 2 m', width: 2, depth: 0.2, height: 3 },
   short: { label: 'Tembok 1 m', width: 1, depth: 0.2, height: 3 },
   slats: { label: 'Kisi kayu', width: 1.6, depth: 0.2, height: 2.1 },

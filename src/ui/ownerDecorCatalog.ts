@@ -1,6 +1,6 @@
 import { PARTITIONS, PARTITION_KINDS, partitionKind, type PartitionKind } from '../game/core/ownerPartitions.ts';
 import type { PieceId } from '../game/core/ownerDecor.ts';
-import type { OwnedId } from '../game/core/ownerFurniture.ts';
+import { isWeekly, type OwnedId } from '../game/core/ownerFurniture.ts';
 import atlas from './decorAssets/furniture.webp';
 import thumbnails from './decorAssets/furniture.json';
 
@@ -126,6 +126,12 @@ export function decorThumbnail(key: string) {
   const visual = document.createElement('span');
   visual.className = 'decor-card-thumbnail';
   visual.setAttribute('aria-hidden', 'true');
+  const sku = key.slice(4);
+  if(key.startsWith('sku/') && isWeekly(sku)){
+    visual.textContent={lantern:'🏮',orchid:'🪻',rattanLamp:'💡',stool:'🪑'}[sku];
+    visual.classList.add('decor-rare');
+    return visual;
+  }
   const kind = partitionKind(key.slice(5));
   if (kind) {
     visual.dataset.partition = kind;

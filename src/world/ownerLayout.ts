@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { accessError, halfDepth, halfWidth, placementError, readLayout, worldPoint,
+import { doorSides, accessError, halfDepth, halfWidth, placementError, readLayout, worldPoint,
   type Item, type Layout, type PieceId, type Placement } from '../game/core/ownerDecor.ts';
 import { ownerRoomSize, OWNER_ROOM_ANNEX_WIDTH, OWNER_ROOM_ORIGIN_X, OWNER_ROOM_ORIGIN_Z } from '../game/core/ownerRoom.ts';
 import { buildPartition } from './ownerPartitionModel';
@@ -7,6 +7,8 @@ import { isPartitionId, nextPartitionId, PARTITIONS, partitionKind, type Partiti
 import { batchDecor, batchOwnerHouseParts } from './ownerHouseBatch';
 import { mountChoices, resolveMount } from '../game/core/ownerMounts.ts';
 import { isOwnedId, OWNER_FURNITURE_CATALOG, readOwnerFurniture, type OwnedId, type OwnedFurniture, type OwnerFurnitureInventory, type FurnitureSku, type FurnitureSpec } from '../game/core/ownerFurniture.ts';
+import { activityFor, activityLabels } from '../game/core/ownerLife.ts';
+import { tagInteractable } from './kosUtils';
 import type { AABB } from './KosWorld';
 
 export interface Furniture extends Item {
@@ -15,6 +17,8 @@ export interface Furniture extends Item {
   initial: Placement;
   yaw: number;
   collider?: AABB;
+  jamb?: AABB;
+  doors?: THREE.Mesh[];
 }
 
 const props: Partial<Record<PieceId, [number, number]>> = {
@@ -23,6 +27,8 @@ const props: Partial<Record<PieceId, [number, number]>> = {
 };
 
 export class OwnerLayout {
+  baseTargets: readonly THREE.Object3D[] = [];
+  readonly indoorTargets: THREE.Object3D[] = [];
   readonly items: Furniture[] = [];
   readonly partitions: Furniture[] = [];
   readonly colliders: AABB[] = [];
@@ -43,10 +49,24 @@ export class OwnerLayout {
 
   setEditing(editing: boolean) {
     if (editing) {
-      for (const panel of this.partitions) panel.root.scale.y = 1;
+      for (const panel of this.partitions) {
+        panel.root.scale.y = 1;
+        if(panel.doors) {
+          panel.doors[0].position.x=-.75;
+          panel.doors[1].position.x=.75;
+        }
+      }
       this.unbatch?.();
       this.unbatch = undefined;
     } else if (!this.unbatch) {
+      this.indoorTargets.length = 0;
+      this.indoorTargets.push(...this.baseTargets);
+      for (const item of this.items) {
+        const action = activityFor(item.id, item.sku);
+        if (!action) continue;
+        tagInteractable(item.root, { id: 'home-' + item.id, kind: 'owner_room_activity', label: activityLabels[action] });
+        this.indoorTargets.push(item.root);
+      }
       this.unbatch = batchDecor(this.staticRoot);
     }
   }
@@ -59,7 +79,7 @@ export class OwnerLayout {
     if (collider) this.colliders.push(collider);
     root.name = id;
     batchOwnerHouseParts(root);
-    const interactive = id === 'bed' || id === 'desk' || isPartitionId(id);
+    const interactive = id === 'bed' || id === 'desk' || isPartitionId(id) || !!activityFor(id);
     (interactive ? this.group : this.staticRoot).add(root);
     const initial = { x, z, turn: 0 };
     const item = { id, root, initial, yaw, ...initial, width: size[0], depth: size[1],
@@ -91,6 +111,17 @@ export class OwnerLayout {
     item.root.rotation.y = item.yaw + p.turn * Math.PI / 2;
     if (item.collider) {
       const x = OWNER_ROOM_ORIGIN_X + p.x, z = OWNER_ROOM_ORIGIN_Z + p.z;
+      if (item.jamb) {
+        const sides=doorSides(item);
+        for(let i=0;i<2;i++){
+          const box = i===0 ? item.collider : item.jamb, side=sides[i];
+          box.minX = OWNER_ROOM_ORIGIN_X + side.x - halfWidth(side);
+          box.maxX = OWNER_ROOM_ORIGIN_X + side.x + halfWidth(side);
+          box.minZ = OWNER_ROOM_ORIGIN_Z + side.z - halfDepth(side);
+          box.maxZ = OWNER_ROOM_ORIGIN_Z + side.z + halfDepth(side);
+        }
+        return;
+      }
       item.collider.minX = x - halfWidth(item);
       item.collider.maxX = x + halfWidth(item);
       item.collider.minZ = z - halfDepth(item);
@@ -124,6 +155,7 @@ export class OwnerLayout {
     const spec: FurnitureSpec = OWNER_FURNITURE_CATALOG[p.sku];
     const item = this.add(p.id, this.factory(p.sku), pose.x, pose.z, 0, [spec.width, spec.depth], spec.solid);
     item.sku = p.sku;
+    if (activityFor(p.id, p.sku)) this.group.add(item.root);
     item.flat = spec.flat;
     item.label = spec.name;
     item.mount = spec.mount;
@@ -138,6 +170,17 @@ export class OwnerLayout {
     const item = this.add(id, buildPartition(kind), pose.x, pose.z, 0, [spec.width, spec.depth]);
     item.label = spec.label;
     item.height = spec.height;
+    if (kind==='door') {
+      item.jamb={minX:0,maxX:0,minZ:0,maxZ:0};
+      this.colliders.push(item.jamb);
+      const mat=new THREE.MeshStandardMaterial({color:0x618776,roughness:.8});
+      item.doors=[-1,1].map(dir=>{
+        const leaf=new THREE.Mesh(new THREE.BoxGeometry(.5,2.17,.08),mat);
+        leaf.position.set(dir*.75,1.085,0);
+        item.root.add(leaf);
+        return leaf;
+      });
+    }
     this.partitions.push(item);
     this.move(item, pose);
     return item;
@@ -174,6 +217,7 @@ export class OwnerLayout {
     const [item] = this.items.splice(i, 1);
     if (isPartitionId(id)) this.partitions.splice(this.partitions.indexOf(item), 1);
     if (item.collider) this.colliders.splice(this.colliders.indexOf(item.collider), 1);
+    if(item.jamb) this.colliders.splice(this.colliders.indexOf(item.jamb),1);
     item.root.removeFromParent();
     // The models can share room materials; dispose only their unique geometry.
     const materials = new Set<THREE.Material>();

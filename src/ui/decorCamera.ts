@@ -41,7 +41,7 @@ export function decorCamera(room: OwnerRoomScene, width: number, depth: number, 
     if (plan) {
       camera.zoom = THREE.MathUtils.clamp(camera.zoom + direction * 0.5, 1, 3);
       if (camera.zoom === 1) target.copy(center);
-    } else yaw += direction * Math.PI / 2;
+    } else yaw += direction * Math.PI / 4;
     resize();
   }
   const fingers = new Map<number, THREE.Vector2>();
@@ -103,5 +103,19 @@ export function decorCamera(room: OwnerRoomScene, width: number, depth: number, 
       wall.startsWith('left') ? Math.PI / 5 : Math.PI / 12;
     resize();
   }
-  return { camera, turn, resize, setView, startPan: () => { pan = true; } };
+  function focus(x: number,z: number) {
+    stopDrag();
+    camera.zoom = 2;
+    target.x=room.group.position.x+x;
+    target.z=room.group.position.z+z;
+    resize();
+  }
+  ui.addEventListener('wheel',e=>{
+    if(e.target!==ui)return;
+    e.preventDefault();
+    camera.zoom=THREE.MathUtils.clamp(camera.zoom * Math.exp(-e.deltaY*.0015),1,3);
+    if(camera.zoom===1)target.copy(center);
+    resize();
+  },{passive:false,signal});
+  return { camera, focus, turn, resize, setView, startPan: () => { pan = true; } };
 }

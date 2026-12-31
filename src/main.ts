@@ -391,6 +391,9 @@ import {
   OWNER_ROOM_WAKE_SPOT,
   getOwnerRoomWalkBounds,
 } from './game/core/ownerRoom';
+import { useHomeItem } from './ui/interactions/ownerActivity';
+import { guestComment, roomStats } from './game/core/ownerLife.ts';
+import { rtPortrait } from './world/ownerGuest';
 import { openDecorEditor } from './ui/ownerDecorEditor';
 import { worldPoint } from './game/core/ownerDecor';
 import './ui/modals/ownerFurnitureShop.css';
@@ -534,6 +537,7 @@ class JuraganKosGame {
   private zoneTransitioning = false;
   private zoneLoading = false;
   private mapLoadAbort: AbortController | null = null;
+  private finishHomeAction?: () => void;
   private decorEditor: ReturnType<typeof openDecorEditor> | null = null;
   private readonly decorButton = document.getElementById('btn-owner-decor');
   private readonly furnitureShopButton = document.getElementById('btn-owner-shop');
@@ -2689,6 +2693,7 @@ class JuraganKosGame {
         return self._rayWorldPos;
       },
       get interactables() {
+        if (self.ownerRoomActive) return self.world.ownerInterior.layout.indoorTargets;
         if (self.activeZone === 'left_lot' && self.leftLotZone) {
           return self.leftLotZone.interactables;
         }
@@ -3251,6 +3256,9 @@ class JuraganKosGame {
       this.decorEditor.back();
       return;
     }
+    this.finishHomeAction?.();
+    this.finishHomeAction = undefined;
+    this.world?.ownerInterior.guest.hide();
     this.dialogue.close(true);
     this.modalOpen = false;
     // Selesai membaca Buku Catatan di Rumah Juragan: bangkit dari kursi meja.
@@ -3604,6 +3612,14 @@ class JuraganKosGame {
         businessInteractionHost: () => this.businessInteractionHost(),
         plantsPetsAndNpcsHost: () => this.plantsPetsAndNpcsHost(),
         ownerRoomDeskHost: () => this.ownerRoomDeskHost(),
+        useOwnerFurniture: () => {
+          if (!this.ownerRoomActive || this.modalOpen || this.ownerRoomTransitioning) return;
+          this.finishHomeAction = useHomeItem({
+            controls: this.controls, state: this.state, layout: this.world.ownerInterior.layout,
+            sit: active => this.world.setPlayerSitting(active), save: () => this.save(),
+            open: (title, html) => this.openModal(title, html), close: () => this.closeModal(),
+          }, target.id);
+        },
         ownerRoomSwitchHost: () => this.ownerRoomSwitchHost(),
         enterOwnerRoom: () => this.enterOwnerRoom(),
         exitOwnerRoom: () => this.exitOwnerRoom(),
@@ -6422,6 +6438,7 @@ class JuraganKosGame {
 
   /** Daftar objek interaktif untuk zona yang sedang aktif (KosKita / Lahan Kiri / Pasar). */
   private activeZoneInteractables(): ReadonlyArray<THREE.Object3D> {
+    if (this.ownerRoomActive) return this.world.ownerInterior.layout.indoorTargets;
     if (this.activeZone === 'left_lot' && this.leftLotZone) return this.leftLotZone.interactables;
     if (this.activeZone === 'market' && this.marketZone) return this.marketZone.interactables;
     return this.world.interactables;
@@ -7555,6 +7572,10 @@ class JuraganKosGame {
       this.decorEditor = openDecorEditor(this.world.ownerInterior, this.world.playerRoot,
         this.world.scene, this.renderer, {
           startInShop, wallet: this.state,
+          reward: amount => {
+            this.logBankTx('Hadiah dekor', amount, 'lainnya');
+            this.toast('Tantangan dekor selesai! +' + formatRupiah(amount), 'ok');
+          },
           traded: (label, amount, installing) => {
             this.logBankTx(`${amount < 0 ? 'Beli' : 'Jual'} Furnitur: ${label}`, amount, amount < 0 ? 'belanja' : 'lainnya');
             if (!installing) this.save();
@@ -7570,8 +7591,18 @@ class JuraganKosGame {
             const p = OWNER_ROOM_ENTRY;
             this.controls.resetStandingAt(p.x, p.y, p.z, p.facingYaw);
             this.world.setPlayerSitting(false);
+            const life = this.state.ownerLife;
+            if (next === 'visit' && life) {
+              const room = this.world.ownerInterior;
+              room.guest.show(room.group);
+              this.openRpgDialogue({
+                speakerName: 'Pak RT Hendra', speakerRole: 'Bertamu di Rumah Juragan', portrait: rtPortrait,
+                text: guestComment(roomStats(layout, life.look, this.state.ownerFurniture), life.visits++),
+                onClose: () => room.guest.hide(),
+                choices: [{ label: 'Terima kasih, Pak!', onSelect: () => this.closeModal() }],
+              });
+            } else this.toast('Dekor kamar diterapkan.', 'ok');
             this.save();
-            this.toast('Dekor kamar diterapkan.', 'ok');
           }
           this.currentTarget = null;
           this.aaResetPending = true;
