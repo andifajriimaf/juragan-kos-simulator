@@ -1,3 +1,4 @@
+import { cacheRigTransforms } from '../kosTransforms.ts';
 import { advanceSeatPhase, hipDrop, kneeWeight, lapWeight, seatLean } from './seatMotion.ts';
 import { attachActorLod } from './actorLod.ts';
 import { boundedPoseDelta } from '../../game/core/simulationTiming';
@@ -289,6 +290,7 @@ export function createRiggedGlbNpc(
     }
   }
   const { baseClonedY, mixer, actIdle, actWalk, actRun, switchAction, resetToStandPose, explicitIdle, animState, restThighLX, restThighRX, restShinLX, restShinRX, restArmLX, restArmRX, restForeLX, restForeRX } = setupRigAnimations(cloned, bundle, bones, root, initialClonedY, skeletons);
+  const releaseTransforms = cacheRigTransforms(root);
   const farming = new GardenPose(root,bones,aimBoneToward);
   let walking = false;
   let sprinting = false;
@@ -1013,6 +1015,7 @@ export function createRiggedGlbNpc(
       }
     },
     dispose() {
+      releaseTransforms();
       // Release this clone's mixer bindings; shared GLB geometry/materials belong to the cached template.
       mixer.stopAllAction();
       mixer.uncacheRoot(cloned);

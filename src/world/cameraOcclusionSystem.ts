@@ -1,3 +1,4 @@
+import { transformHalf } from './characters/poseBounds.ts';
 import { refreshBoxBatch } from './buildingBoxBatch.ts';
 import * as THREE from 'three';
 import {
@@ -42,6 +43,28 @@ export interface CameraOcclusionHost {
 const desiredHiddenScratch = new Set<THREE.Mesh>();
 const occHitsScratch: THREE.Intersection[] = [];
 const nearbyCandidatesScratch: THREE.Mesh[] = [];
+const rayCandidates: THREE.Mesh[] = [];
+const worldBounds = new THREE.Box3();
+const center = new THREE.Vector3();
+const half = new THREE.Vector3();
+
+// Reject only definite misses of ordinary solid boxes. Use current matrices
+// (including rotated and scaled parents), never cached building positions.
+export function mayHitWall(ray: THREE.Ray, mesh: THREE.Mesh): boolean {
+  const geometry = mesh.geometry;
+  if (!(geometry instanceof THREE.BoxGeometry) || mesh.raycast !== THREE.Mesh.prototype.raycast ||
+      geometry.morphAttributes.position || mesh.userData.cameraOccluder) return true;
+  if (!geometry.boundingBox) geometry.computeBoundingBox();
+  const box = geometry.boundingBox;
+  if (!box || box.isEmpty()) return true;
+  box.getCenter(center).applyMatrix4(mesh.matrixWorld);
+  box.getSize(half).multiplyScalar(0.5);
+  transformHalf(half, mesh.matrixWorld, half).addScalar(0.01);
+  worldBounds.min.subVectors(center, half);
+  worldBounds.max.addVectors(center, half);
+  return ray.intersectsBox(worldBounds);
+}
+
 const sideScratch = { rx: 1, rz: 0 };
 const targetScratch = { x: 0, y: 0, z: 0 };
 
@@ -315,7 +338,12 @@ export function stepCameraOcclusionFade(
     host.occRaycaster.far = dist - 0.45;
 
     occHitsScratch.length = 0;
-    host.occRaycaster.intersectObjects(nearbyCandidatesScratch, false, occHitsScratch);
+    rayCandidates.length = 0;
+    for (let i = 0; i < nearbyCandidatesScratch.length; ++i) {
+      const mesh = nearbyCandidatesScratch[i];
+      if (mayHitWall(host.occRaycaster.ray, mesh)) rayCandidates.push(mesh);
+    }
+    host.occRaycaster.intersectObjects(rayCandidates, false, occHitsScratch);
     for (let h = 0; h < occHitsScratch.length; h++) {
       const hit = occHitsScratch[h];
       const obj = hit.object;

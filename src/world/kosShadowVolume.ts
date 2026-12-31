@@ -31,6 +31,9 @@ export class KosShadowVolume {
   private exterior = false;
   private readonly ray = new THREE.Vector3();
   private readonly view = new THREE.Frustum();
+  private readonly capture = new THREE.Frustum();
+  private readonly lastAxis = new THREE.Vector3();
+  private previousCamera?: THREE.Camera;
   private readonly matrix = new THREE.Matrix4();
   private active = false;
   private margin = 0;
@@ -60,7 +63,7 @@ export class KosShadowVolume {
   // as static meshes, even when the rig disables Three's sphere culling.
   keepCaster(sphere: THREE.Sphere): boolean {
     if (!this.active || this.count === this.skipped.length ||
-        reachesView(this.view, sphere, this.ray, this.margin + 1.5)) return true;
+        reachesView(this.capture, sphere, this.ray, this.margin + 1.5)) return true;
     this.skipped[this.count++].copy(sphere);
     return false;
   }
@@ -76,7 +79,7 @@ export class KosShadowVolume {
   // and revalidate their swept shadows before reusing the map.
   keepExteriorPose(box: THREE.Box3): boolean {
     if (!this.highSun || !this.exterior || this.poseCount >= this.poses.length ||
-        poseReachesView(box, this.view, this.ray, this.margin + 1.5)) return true;
+        poseReachesView(box, this.capture, this.ray, this.margin + 1.5)) return true;
     this.poses[this.poseCount++].copy(box);
     return false;
   }
@@ -97,8 +100,17 @@ export class KosShadowVolume {
       this.count = 0;
     }
     this.motion.prepare(map, camera, supported && camera.layers.mask === 1 ? player : undefined);
+    if (!supported || !this.exterior) this.previousCamera = undefined;
     if (!supported) return;
     this.view.setFromProjectionMatrix(this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    // During an orbit, include extra casters on the leading side only.
+    // Keep the actual view unchanged for revalidation, including a reversal
+    // or a camera cut. Prediction can only add shadows, never hide one.
+    const e = camera.matrixWorld.elements;
+    const turn = this.previousCamera === camera ? this.lastAxis.x * e[8] +
+      this.lastAxis.y * e[9] + this.lastAxis.z * e[10] : 0;
+    this.lastAxis.setFromMatrixColumn(camera.matrixWorld, 0);
+    this.previousCamera = this.exterior ? camera : undefined;
     if (!map.autoUpdate && !map.needsUpdate) {
       for (let i = 0; i < this.poseCount; i++) {
         if (poseReachesView(this.poses[i], this.view, this.ray, this.margin)) {
@@ -106,7 +118,7 @@ export class KosShadowVolume {
           break;
         }
       }
-      for (let i = 0; i < this.count; i++) {
+      for (let i = 0; !map.needsUpdate && i < this.count; i++) {
         if (reachesView(this.view, this.skipped[i], this.ray, this.margin)) {
           map.needsUpdate = true;
           break;
@@ -114,6 +126,12 @@ export class KosShadowVolume {
       }
     }
     if (!map.autoUpdate && !map.needsUpdate) return;
+    this.capture.copy(this.view);
+    const speed = Math.abs(turn);
+    if (speed > 0.003 && speed < 0.25) {
+      // Project roughly four frames of angular travel at a 20 m radius.
+      this.capture.planes[turn < 0 ? 0 : 1].constant += Math.min(5, speed * 80);
+    }
     this.poseCount = this.count = 0;
     this.ray.subVectors(sun.target.position, sun.position).normalize();
     const c = shadow.camera;
