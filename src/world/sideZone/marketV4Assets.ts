@@ -5,6 +5,7 @@ import { setMarketRigBounds } from './marketRigBounds.ts';
 // Approved cozy V4 assets are scoped to the market. Keep the original scene's
 // gameplay, collisions, hours, traffic and weather; only replace shop visuals.
 import * as THREE from 'three';
+import { prepareMarketOccluder } from './marketOcclusion.ts';
 import type { MarketEntrance } from './marketEntrance';
 import type { MarketShopId } from '../../types';
 import { getMarketShopAssetOffsetZ, getMarketShopCenterZ } from './marketGround';
@@ -156,8 +157,9 @@ export async function installMarketV4Shops(host: ShopSwapHost): Promise<boolean>
       mesh.matrixAutoUpdate = false;
       mesh.castShadow = false;
       mesh.receiveShadow = true;
-      trimMarketMesh(mesh);
+      const sections = trimMarketMesh(mesh);
       if (id === entry.shop) installMarketRigidDetail(mesh, id, 18);
+      if (sections) prepareMarketOccluder(mesh, sections);
       if (id.endsWith('_glow') && mesh.material instanceof THREE.MeshStandardMaterial) {
         glow.add(mesh.material);
         mesh.material.userData.mutable = true;

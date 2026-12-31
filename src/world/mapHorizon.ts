@@ -244,7 +244,10 @@ export function buildMapHorizon(scene: THREE.Scene, zone: keyof typeof HORIZONS)
   if (garden) gardenSectors(scene, 'village-hills', land);
   else {
     const hills = batch(scene, 'village-hills', land);
-    if (market || kos) trimScenery(hills, land.map(g => g.index!.count), 0, market ? 2 : 6, market);
+    // Paired hills can span the whole screen. Limit the finer market pass
+    // to 192 extra boxes per changed view, even if more scenery is added.
+    const runSize = market ? (land.length <= 384 ? 1 : 2) : 6;
+    if (market || kos) trimScenery(hills, land.map(g => g.index!.count), 0, runSize, market);
   }
   const lanterns = new THREE.Mesh(mergeGeometries(lamps), new THREE.MeshBasicMaterial({ color: 0xffdf93 }));
   for (const lamp of lamps) lamp.dispose();

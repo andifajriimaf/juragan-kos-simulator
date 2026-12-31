@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { trimScenery } from './marketScenery.ts';
+import { prepareMarketOccluder } from './marketOcclusion.ts';
 import { Kit } from './gardenKit.ts';
 import { MARKET_GANG_TOP_Y, MARKET_SIDEWALK_WIDTH } from './marketGround.ts';
 import type { GangAlleyDressingOptions } from '../gangAlleyDressing.ts';
@@ -53,6 +55,12 @@ export function marketPaving() {
 // Local coordinates in the alley group. Flowers sit on the existing shrub positions.
 export function dressMarketWalk(group: THREE.Group, layout: GangAlleyDressingOptions) {
   const kit = new Kit(group, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
+  const counts: number[] = [];
+  let start = 0;
+  const mark = () => {
+    counts.push(kit.vertexCount - start);
+    start = kit.vertexCount;
+  };
   const petals = [0xffad52, 0xff8671, 0xfff0b7];
   for (const side of [-1, 1]) {
     const bushes = side < 0 ? layout.leftShrubs : layout.rightShrubs;
@@ -72,12 +80,14 @@ export function dressMarketWalk(group: THREE.Group, layout: GangAlleyDressingOpt
         }
         kit.ball(0xffcf55, x-side*0.025, height+0.025, dz, 0.039, 0.039, 0.039);
       }
+      mark();
     });
   }
   for (let i = 0; i < 14; i++) {
     const stone = new THREE.CylinderGeometry(0.36, 0.38, 0.022, 9).scale(1.32, 1, 0.74);
     kit.add(stone, [0xd8be99, 0xc7ad8d, 0xe4ccaa][i%3],
       i%2 ? 0.13 : -0.13, MARKET_GANG_TOP_Y, 3.52-i*0.64, 0, Math.sin(i*3.7)*0.15);
+    mark();
   }
   for (const z of [2.6, -2.6]) {
     const x = -1.32;
@@ -87,6 +97,18 @@ export function dressMarketWalk(group: THREE.Group, layout: GangAlleyDressingOpt
     kit.box(0xe4ac54, x, 2.49, z, 0.4, 0.035, 0.4);
     kit.cyl(0x39766a, x, 2.58, z, 0.064, 0.31, 0.16, 4, 0, Math.PI/4);
     kit.ball(0xffbd56, x, 2.69, z, 0.055, 0.07, 0.055);
+    mark();
   }
-  kit.finish();
+  const mesh = kit.finish();
+  if (!mesh) return;
+  const geometry = mesh.geometry;
+  const size = geometry.attributes.position.count;
+  // One run per flower bed, paving stone and lamp. Keep the full draw if
+  // future kits exceed the per-view limit or need a wider index.
+  if (size !== start || size > 65535 || counts.length > 32 || geometry.index) return;
+  const ids = new Uint16Array(size);
+  for (let i = 0; i < size; i++) ids[i] = i;
+  geometry.setIndex(new THREE.BufferAttribute(ids, 1));
+  trimScenery(mesh, counts, 0, 1, true);
+  prepareMarketOccluder(mesh);
 }
