@@ -45,17 +45,26 @@ export function transformHalf(out: THREE.Vector3, matrix: THREE.Matrix4, h: THRE
 export function poseBounds(mesh: THREE.SkinnedMesh) {
   const parts = influenceBoxes(mesh);
   const { bones } = mesh.skeleton;
-  const center = new THREE.Vector3(), radius = new THREE.Vector3(), point = new THREE.Vector3();
+  const radius = new THREE.Vector3();
   const body = new THREE.Box3();
   return () => {
     body.makeEmpty();
     for (let i = 0; i < parts.length; i++) {
       const part = parts[i];
       const matrix = bones[part.index].matrixWorld;
-      center.copy(part.center).applyMatrix4(matrix);
+      // Bone transforms are affine. Accumulate extrema without projecting
+      // through homogeneous coordinates or writing intermediate points.
+      const e = matrix.elements, c = part.center;
+      const x = e[0]*c.x + e[4]*c.y + e[8]*c.z + e[12];
+      const y = e[1]*c.x + e[5]*c.y + e[9]*c.z + e[13];
+      const z = e[2]*c.x + e[6]*c.y + e[10]*c.z + e[14];
       transformHalf(radius, matrix, part.half);
-      body.min.min(point.subVectors(center, radius));
-      body.max.max(point.addVectors(center, radius));
+      body.min.x = Math.min(body.min.x, x - radius.x);
+      body.min.y = Math.min(body.min.y, y - radius.y);
+      body.min.z = Math.min(body.min.z, z - radius.z);
+      body.max.x = Math.max(body.max.x, x + radius.x);
+      body.max.y = Math.max(body.max.y, y + radius.y);
+      body.max.z = Math.max(body.max.z, z + radius.z);
     }
     return body.expandByScalar(0.025);
   };

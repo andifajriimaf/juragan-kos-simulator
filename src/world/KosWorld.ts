@@ -379,6 +379,7 @@ export class KosWorld {
   private petGreetCheckTimer = 0;
   private readonly petGreetCooldownByRoom = new Float32Array(12);
   private readonly tmpPetWorld = new THREE.Vector3();
+  private readonly tmpDogWorld = new THREE.Vector3();
 
   private playerRig: AnimatedFbxCharacter | null = null;
   private playerReqId = 0;
@@ -3233,6 +3234,7 @@ export class KosWorld {
   private syncWarungTendaVisual(_state: GameState) {
     const self = this;
     syncWarungTendaVisuals({
+      get shadowVolume() { return self.shadowVolume; },
       scene: this.scene,
       warungTendaGroup: this.warungTendaGroup,
       colliders: this.colliders,
@@ -5062,6 +5064,9 @@ export class KosWorld {
     this.petGreetCheckTimer -= dt;
     if (this.petGreetCheckTimer > 0) return;
     this.petGreetCheckTimer = 1.25;
+    // Query each pet at most once during this sweep across the yard.
+    let cat: THREE.Vector3 | undefined;
+    let dog: THREE.Vector3 | undefined;
 
     for (let idx = 0; idx < this.rooms.length; idx++) {
       if (this.petGreetCooldownByRoom[idx] > 0) continue;
@@ -5081,17 +5086,17 @@ export class KosWorld {
 
       let matchedKind: 'cat' | 'dog' | null = null;
       if (hasCat && this.petCatGroup) {
-        this.petCatGroup.getWorldPosition(this.tmpPetWorld);
-        const dx = this.tmpTenantWorld.x - this.tmpPetWorld.x;
-        const dz = this.tmpTenantWorld.z - this.tmpPetWorld.z;
+        cat ??= this.petCatGroup.getWorldPosition(this.tmpPetWorld);
+        const dx = this.tmpTenantWorld.x - cat.x;
+        const dz = this.tmpTenantWorld.z - cat.z;
         if (dx * dx + dz * dz < 2.6 * 2.6) {
           matchedKind = 'cat';
         }
       }
       if (!matchedKind && hasDog && this.petDogGroup) {
-        this.petDogGroup.getWorldPosition(this.tmpPetWorld);
-        const dx = this.tmpTenantWorld.x - this.tmpPetWorld.x;
-        const dz = this.tmpTenantWorld.z - this.tmpPetWorld.z;
+        dog ??= this.petDogGroup.getWorldPosition(this.tmpDogWorld);
+        const dx = this.tmpTenantWorld.x - dog.x;
+        const dz = this.tmpTenantWorld.z - dog.z;
         if (dx * dx + dz * dz < 2.6 * 2.6) {
           matchedKind = 'dog';
         }
@@ -5099,8 +5104,9 @@ export class KosWorld {
       if (matchedKind) {
         this.petGreetCooldownByRoom[idx] = 45;
         this.triggerPetHappy(matchedKind);
-        this.tmpPetWorld.y += 0.65;
-        this.spawnFeedbackBurst(this.tmpPetWorld, 'heart');
+        const pet = matchedKind === 'cat' ? this.tmpPetWorld : this.tmpDogWorld;
+        pet.y += 0.65;
+        this.spawnFeedbackBurst(pet, 'heart');
         this.onTenantPetWarmMoment?.(idx, matchedKind);
         break;
       }

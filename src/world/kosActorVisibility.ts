@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { actorViews, type ActorPart } from './characters/actorLod.ts';
 import type { KosShadowVolume } from './kosShadowVolume.ts';
 import { seatedViews, type RoomSight } from './roomSight.ts';
+import { KosScene } from './kosScene.ts';
 import { KosPanel } from './kosOccluders.ts';
 
 // Render-only decisions. Never detach the actor, pause its mixer or hide the
@@ -82,8 +83,8 @@ export class KosActorVisibility {
       if (!color && !shadow) {
         mesh.visible = false;
         this.hidden.push(mesh);
-      } else if (!color && this.lightView) {
-        parts[i].shadowOnly(this.lightView);
+      } else if (shadow && this.lightView && (!color || this.scene instanceof KosScene)) {
+        parts[i].filterShadow(this.lightView, color, this.scene instanceof KosScene ? body : undefined);
         this.casters.push(parts[i]);
       } else if (!shadow && this.refresh && mesh.castShadow) {
         mesh.castShadow = false;

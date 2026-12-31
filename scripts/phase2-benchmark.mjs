@@ -147,7 +147,7 @@ export async function benchmark(cdp, androidPort, device) {
       name: 'phase2-local-test', enforce: 'pre',
       transform(code, id) {
         // Freeze only the wall-clock sway during synchronous A/B frame pairs.
-        if (kosAudit && id.endsWith('/src/world/mapHorizon.ts')) {
+        if ((kosAudit || validationSmoke) && id.endsWith('/src/world/mapHorizon.ts')) {
           return code.replace('performance.now()', '(window.kosFrameTime ?? performance.now())');
         }
         if (kosAudit && id.endsWith('/src/world/sideZone/marketScenery.ts')) {
@@ -310,6 +310,12 @@ export async function benchmark(cdp, androidPort, device) {
     assert.equal(await cdp.eval('framesDrawn'), paused);
     await cdp.eval(`window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))`);
     await cdp.waitFor('framesDrawn > ' + paused, 'resume');
+    // Finish the full-room pairs on the original WebGL context. Run the
+    // independent context loss and recovery test on this same full lot.
+    if (validationSmoke) {
+      const { checkFullKos } = await import('./kos-full-room-check.mjs');
+      report.fullKos = await checkFullKos(cdp);
+    }
     await cdp.eval("window.ext = qaGame.renderer.getContext().getExtension('WEBGL_lose_context'); ext.loseContext()");
     await cdp.waitFor('qaGame.contextLost', 'context lost');
     await cdp.eval('ext.restoreContext()');

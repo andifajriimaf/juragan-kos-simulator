@@ -31,6 +31,20 @@ function sameSurface(mat: Surface, other: THREE.Material | THREE.Material[]): bo
     mat.visible && !mat.transparent && mat.opacity === 1 && mat.depthWrite && mat.side === other.side;
 }
 
+// KosSunBatch already checked the live material, winding, depth state
+// and shader callbacks before capturing a caster. Preserve custom order,
+// plaster and planes. Only combine factory props and repeated solid runs.
+function packCaptured(mesh: THREE.Mesh, m: Surface, geometry: THREE.BufferGeometry, sources: number): boolean {
+  if (mesh instanceof THREE.InstancedMesh) return mesh.userData.fixedBoxes && mesh.matrixWorld.equals(identity);
+  if (mesh.userData.keepMaterialOrder || m.userData.roomPlaster || geometry instanceof THREE.PlaneGeometry) return false;
+  if (geometry instanceof THREE.BoxGeometry) {
+    const { width, height, depth } = geometry.parameters;
+    // Keep broad floor and wall faces in their original camera order.
+    if ((width > 2 && (height > 2 || depth > 2)) || (height > 2 && depth > 2)) return false;
+  }
+  return !!(m.userData.shared || geometry.userData.canonicalBox || sources >= 3);
+}
+
 // Shared cached boxes have canonical UVs and normals. Other shapes must
 // share their actual geometry, including UVs.
 export class KosInstancePass {
@@ -237,10 +251,7 @@ export class KosInstancePass {
       let changed = false, recolored = false;
       for (let j = 0; j < sources.length; j++) {
         const { mesh, material, size, geometry, captured } = sources[j];
-        // On a refresh keep individual casters in their original color order.
-        // A fixed, pre-instanced building already has the exact GPU transform.
-        if (refresh && (mesh.castShadow || (captured && (!(mesh instanceof THREE.InstancedMesh) ||
-            !mesh.userData.fixedBoxes || !mesh.matrixWorld.equals(identity))))) continue;
+        if (refresh && (mesh.castShadow || (captured && !packCaptured(mesh, material, geometry, sources.length)))) continue;
         if (mesh.material !== material || (!colors && !sameSurface(material, draw.material)) ||
             (mesh instanceof THREE.InstancedMesh && (mesh.instanceColor || mesh.count > mesh.instanceMatrix.count)) ||
             mesh.geometry !== geometry || mesh.layers.mask !== 1 ||

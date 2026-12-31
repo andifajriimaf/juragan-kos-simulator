@@ -4,6 +4,22 @@ import { computeSkinnedBox3 } from './modelUtils.ts';
 import { createJogClip } from './jogClip.ts';
 import { polishWalkClipVerticalBob } from './walkBobPolish.ts';
 
+// SkeletonUtils duplicates the skeleton per primitive. Only reuse a palette
+// within this actor when all bones and inverse binds have the same identity.
+export function collectSkeleton(mesh: THREE.SkinnedMesh, local: Set<THREE.Skeleton>): void {
+  const current = mesh.skeleton;
+  if (!current || local.has(current)) return;
+  for (const rig of local) {
+    if (!current.boneTexture && !rig.boneTexture &&
+        current.boneInverses === rig.boneInverses && current.bones.length === rig.bones.length &&
+        current.bones.every((bone, i) => bone === rig.bones[i])) {
+      mesh.skeleton = rig;
+      return;
+    }
+  }
+  local.add(current);
+}
+
 // Hanya data sebelum penskalaan dan pose. Mixer, action dan tulang tetap per aktor.
 const templates = new WeakMap<RiggedGlbBundle, ReturnType<typeof prepareTemplate>>();
 
