@@ -31,15 +31,18 @@ function sameSurface(mat: Surface, other: THREE.Material | THREE.Material[]): bo
     mat.visible && !mat.transparent && mat.opacity === 1 && mat.depthWrite && mat.side === other.side;
 }
 
-// On a shadow refresh only pack small opaque factory props whose depth
-// already has a separate draw. Preserve plaster, decals and custom meshes.
-function packCaptured(mesh: THREE.Mesh, m: Surface, geometry: THREE.BufferGeometry): boolean {
+// KosSunBatch already checked the live material, winding, depth state
+// and shader callbacks before capturing a caster. Preserve custom order,
+// plaster and planes. Only combine factory props and repeated solid runs.
+function packCaptured(mesh: THREE.Mesh, m: Surface, geometry: THREE.BufferGeometry, sources: number): boolean {
   if (mesh instanceof THREE.InstancedMesh) return mesh.userData.fixedBoxes && mesh.matrixWorld.equals(identity);
-  if (!(geometry instanceof THREE.BoxGeometry) || !geometry.userData.canonicalBox ||
-      !m.userData.shared || m.userData.roomPlaster || mesh.userData.keepMaterialOrder ||
-      m.opacity !== 1 || m.transparent || m.alphaTest || m.polygonOffset || m.alphaMap) return false;
-  const { width, height, depth } = geometry.parameters;
-  return Math.max(width, height, depth) <= 2;
+  if (mesh.userData.keepMaterialOrder || m.userData.roomPlaster || geometry instanceof THREE.PlaneGeometry) return false;
+  if (geometry instanceof THREE.BoxGeometry) {
+    const { width, height, depth } = geometry.parameters;
+    // Keep broad floor and wall faces in their original camera order.
+    if ((width > 2 && (height > 2 || depth > 2)) || (height > 2 && depth > 2)) return false;
+  }
+  return !!(m.userData.shared || geometry.userData.canonicalBox || sources >= 3);
 }
 
 // Shared cached boxes have canonical UVs and normals. Other shapes must
@@ -248,7 +251,7 @@ export class KosInstancePass {
       let changed = false, recolored = false;
       for (let j = 0; j < sources.length; j++) {
         const { mesh, material, size, geometry, captured } = sources[j];
-        if (refresh && (mesh.castShadow || (captured && !packCaptured(mesh, material, geometry)))) continue;
+        if (refresh && (mesh.castShadow || (captured && !packCaptured(mesh, material, geometry, sources.length)))) continue;
         if (mesh.material !== material || (!colors && !sameSurface(material, draw.material)) ||
             (mesh instanceof THREE.InstancedMesh && (mesh.instanceColor || mesh.count > mesh.instanceMatrix.count)) ||
             mesh.geometry !== geometry || mesh.layers.mask !== 1 ||

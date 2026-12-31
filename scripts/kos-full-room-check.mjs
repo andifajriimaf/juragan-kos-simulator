@@ -31,6 +31,20 @@ function pair(name, x, y, z, tx, tz) {
     return { calls, triangles, pixels };
   }
   draw();
+  // Each skinned primitive used to get a separate palette on clone.
+  // Count only those belonging to loaded character controllers.
+  const palettes = new Set();
+  let primitives = 0, stallRigid = 0;
+  scene.traverseVisible(node => {
+    if (!node.isLOD || !node.parts || !node.path || node.path.includes('/pets-')) return;
+    for (const { mesh } of node.parts) {
+      primitives++;
+      palettes.add(mesh.skeleton);
+    }
+  });
+  w.warungTendaGroup.traverse(node => {
+    if (node.isMesh && !node.isSkinnedMesh && node.geometry.attributes.skinWeight) stallRigid++;
+  });
   const restore = [];
   let before;
   try {
@@ -74,7 +88,7 @@ function pair(name, x, y, z, tx, tz) {
     sum += delta;
   }
   const stats = frame => [frame.calls, frame.triangles];
-  return { name, before: stats(before), after: stats(after), changed, sum, pixels: after.pixels.length / 4 };
+  return { name, before: stats(before), after: stats(after), changed, sum, primitives, palettes: palettes.size, stallRigid, pixels: after.pixels.length / 4 };
 }
 
 export async function checkFullKos(cdp) {
@@ -96,10 +110,20 @@ export async function checkFullKos(cdp) {
     ['street', 5.25, 2.4, 21.2, 5.25, 0],
     ['gate', 0.25, 2.4, 10.2, 0.25, -2],
     ['laundry', 34, 9, 14, 27, 5],
+    ['blockB', 23, 9, 12, 16, 3],
+    ['turn', 20, 2.4, 18, 7, 2],
   ]) {
-    const row = await cdp.eval(`(${pair})(...${JSON.stringify(args)})`);
+    const row = await cdp.eval(`(() => {
+      window.kosFrameTime = performance.now();
+      try {
+        return (${pair})(...${JSON.stringify(args)});
+      } finally {
+        delete window.kosFrameTime;
+      }
+    })()`);
     console.log('Kos A/B', JSON.stringify(row));
     assert.ok(row.before[0] > 0 && row.after[0] > 0 && row.pixels > 0);
+    assert.ok(row.after[0] <= row.before[0], 'Extra draws for ' + row.name);
     rows.push(row);
   }
   return rows;

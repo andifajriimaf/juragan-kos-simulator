@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
+import { KosInstancePass } from '../src/world/kosInstancePass.ts';
+import { KosShadowVolume } from '../src/world/kosShadowVolume.ts';
 import { ActorPart } from '../src/world/characters/actorLod.ts';
 import { collectSkeleton } from '../src/world/characters/rigTemplate.ts';
 import { prepareStall } from '../src/world/kosStall.ts';
@@ -79,4 +81,35 @@ test('stall keeps non-identity bones and non-rigid weights skinned', () => {
     prepareStall(model);
     assert.equal(model.children[1], mesh);
   }
+});
+
+test('small captured props share color draws while an ordered piece retains its own draw', () => {
+  const scene = new THREE.Scene(), sun = new THREE.DirectionalLight();
+  const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 100);
+  const geo = new THREE.BoxGeometry(0.5, 0.5, 0.5);
+  const material = new THREE.MeshStandardMaterial();
+  sun.castShadow = true;
+  sun.position.set(0, 20, 0);
+  scene.add(sun);
+  const props = [-1, 0, 1].map(x => {
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.position.set(x, 0, -5);
+    mesh.castShadow = true;
+    scene.add(mesh);
+    return mesh;
+  });
+  props[2].userData.keepMaterialOrder = true;
+  const volume = new KosShadowVolume(sun, scene);
+  const pass = new KosInstancePass(scene, [], volume);
+  scene.updateMatrixWorld();
+  camera.updateMatrixWorld();
+  const shadowMap = { enabled: true, type: THREE.PCFShadowMap, autoUpdate: false, needsUpdate: true };
+  Reflect.apply(scene.onBeforeRender, scene, [{ shadowMap }, scene, camera]);
+  assert.deepEqual(props.map(p => p.visible), [false, false, true]);
+  assert.ok(scene.getObjectByName('kos-sun-batch')?.visible);
+  assert.ok(scene.getObjectByName('kos-repeated-parts')?.visible);
+  Reflect.apply(scene.onAfterRender, scene, []);
+  assert.ok(props.every(p => p.visible && p.castShadow));
+  pass.dispose();
+  volume.dispose();
 });

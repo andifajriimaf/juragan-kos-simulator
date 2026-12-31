@@ -147,7 +147,7 @@ export async function benchmark(cdp, androidPort, device) {
       name: 'phase2-local-test', enforce: 'pre',
       transform(code, id) {
         // Freeze only the wall-clock sway during synchronous A/B frame pairs.
-        if (kosAudit && id.endsWith('/src/world/mapHorizon.ts')) {
+        if ((kosAudit || validationSmoke) && id.endsWith('/src/world/mapHorizon.ts')) {
           return code.replace('performance.now()', '(window.kosFrameTime ?? performance.now())');
         }
         if (kosAudit && id.endsWith('/src/world/sideZone/marketScenery.ts')) {
