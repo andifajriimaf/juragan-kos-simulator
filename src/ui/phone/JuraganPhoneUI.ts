@@ -23,7 +23,7 @@ import { formatClock } from '../../data/data';
 import { sfx } from '../../audio';
 import { renderBillingTab, type BillingBlockFilter } from './billingTab.ts';
 import { renderBankTab, type BankSubTab } from './bankTab.ts';
-import { isPhoneTourActive, renderHomeTab, renderPhoneContextTip } from './homeTab.ts';
+import { isPhoneTourActive, renderHomeParts, renderPhoneContextTip } from './homeTab.ts';
 import { renderCalendarTab } from './calendarTab.ts';
 import { renderTasksTab } from './tasksTab.ts';
 import { renderRoomsTab } from './roomsTab.ts';
@@ -122,7 +122,20 @@ export interface PhoneCallbacks {
   onClose: () => void;
 }
 
+type PhoneOrigin = {
+  activeTab: PhoneAppTab;
+  activeWaMsgId: string | null;
+  roomsFocusRoomId: number | null;
+  bankTab: BankSubTab;
+  mapSelectedPin: MapPinId | null;
+  sheetIndex: number;
+};
+
 export class JuraganPhoneUI {
+  private readonly origins: PhoneOrigin[] = [];
+  private lastHome: ReturnType<typeof renderHomeParts> | null = null;
+  private transition?: Animation;
+  private returning = false;
   private readonly abort = new AbortController();
   private overlay: HTMLElement;
   private deviceEl: HTMLElement | null = null;
@@ -177,8 +190,21 @@ export class JuraganPhoneUI {
       } else if (this.activeTab === 'bank' && this.bankTab !== 'ringkasan') {
         this.bankTab = 'ringkasan';
       } else {
-        this.activeTab = 'home';
-        this.activeWaMsgId = null;
+        const origin = this.origins.pop();
+        this.activeTab = origin?.activeTab ?? 'home';
+        this.activeWaMsgId = origin?.activeWaMsgId ?? null;
+        if (origin) {
+          this.roomsFocusRoomId = origin.roomsFocusRoomId;
+          this.bankTab = origin.bankTab;
+          this.mapSelectedPin = origin.mapSelectedPin;
+        }
+        this.returning = true;
+        this.render();
+        if (origin && origin.sheetIndex >= 0) {
+          const sheet = this.screenEl.querySelectorAll<HTMLDetailsElement>('.agenda-sheet')[origin.sheetIndex];
+          if (sheet) sheet.open = true;
+        }
+        return;
       }
       this.render();
     } else {
@@ -244,6 +270,7 @@ export class JuraganPhoneUI {
 
   /** Removes every phone listener registered in the constructor. */
   public dispose(): void {
+    this.transition?.cancel();
     this.abort.abort();
     if (this.closeTimer) {
       window.clearTimeout(this.closeTimer);
@@ -267,6 +294,7 @@ export class JuraganPhoneUI {
   }
 
   public open(state: GameState, tab: PhoneAppTab = 'home') {
+    this.origins.length = 0;
     if (this.state !== state) {
       this.viewMemory.clear();
       this.lastRenderKey = null;
@@ -293,6 +321,7 @@ export class JuraganPhoneUI {
 
   public refresh(state: GameState) {
     if (this.state !== state) {
+      this.origins.length = 0;
       this.viewMemory.clear();
       this.lastRenderKey = null;
     }
@@ -367,21 +396,30 @@ export class JuraganPhoneUI {
     const focus = this.lastRenderKey ? this.viewMemory.capture(this.screenEl, this.lastRenderKey) : null;
     const focusRoom = this.activeTab === 'rooms' && !sameView && this.roomsFocusRoomId !== null;
     const statusTime = document.getElementById('phone-status-time');
-    if (statusTime) statusTime.textContent = formatClock(st.timeOfDay);
+    const clock = formatClock(st.timeOfDay);
+    if (statusTime && statusTime.textContent !== clock) statusTime.textContent = clock;
     if (this.deviceEl) {
-      this.deviceEl.dataset.phoneTheme = this.phoneTheme;
+      if (this.deviceEl.dataset.phoneTheme !== this.phoneTheme) this.deviceEl.dataset.phoneTheme = this.phoneTheme;
       this.deviceEl.classList.toggle('phone-tour-locked', this.isTourLocked());
     }
 
     const slim = this.activeTab === 'wa' || this.activeTab === 'rooms' || this.activeTab === 'shop';
     this.screenEl.classList.toggle('phone-slim', slim);
     visitApp(st, this.activeTab);
-    const tabChanged = !sameView && this.lastRenderKey !== null;
-    if (tabChanged && typeof document !== 'undefined' && !document.body.classList.contains('reduce-motion')) {
-      this.screenEl.classList.remove('phone-tab-enter');
-      void this.screenEl.offsetWidth;
-      this.screenEl.classList.add('phone-tab-enter');
+    if (this.activeTab === 'home') this.origins.length = 0;
+    else this.lastHome = null;
+    // Animasi hanya saat berganti aplikasi, tanpa memaksa browser menghitung layout.
+    if (this.lastRenderKey && this.lastRenderKey.split(':')[0] !== this.activeTab) {
+      this.transition?.cancel();
+      if (!document.body.classList.contains('reduce-motion') && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const back = this.returning || this.activeTab === 'home';
+        this.transition = this.screenEl.animate?.([
+          { opacity: 0.72, transform: `translateX(${back ? -6 : 6}px)` },
+          { opacity: 1, transform: 'none' },
+        ], { duration: 140, easing: 'ease-out' });
+      }
     }
+    this.returning = false;
     try {
     if (this.activeTab === 'usaha') {
       this.screenEl.innerHTML = renderBusiness(st);
@@ -392,11 +430,20 @@ export class JuraganPhoneUI {
     } else if (PHONE_THEME_ENABLED && this.activeTab === 'theme') {
       this.screenEl.innerHTML = renderPhoneThemeTab(this.phoneTheme);
     } else if (this.activeTab === 'home') {
-      this.screenEl.innerHTML = renderHomeTab(st, {
+      const next = renderHomeParts(st, {
         phoneTheme: this.phoneTheme,
         showPhoneGuide: this.showPhoneGuide,
         phoneGuideStep: this.phoneGuideStep,
       });
+      // Saldo/rating berubah tanpa perubahan ikon atau aksi: pertahankan DOM grid dan fokus.
+      const hero = sameView ? this.screenEl.querySelector('.phone-hero-widget') : null;
+      if (hero && this.lastHome?.wrapper === next.wrapper && this.lastHome.content === next.content) {
+        if (this.lastHome.hero !== next.hero) hero.outerHTML = next.hero.trim();
+        this.lastHome = next;
+        return;
+      }
+      this.lastHome = next;
+      this.screenEl.innerHTML = next.wrapper + next.hero + next.content;
       const spot = this.screenEl.querySelector<HTMLElement>('.phone-app-icon.tour-spotlight');
       if (spot && typeof spot.scrollIntoView === 'function') {
         spot.scrollIntoView({ block: 'start' });
@@ -525,7 +572,17 @@ export class JuraganPhoneUI {
   // (event delegation di constructor), jadi render tidak perlu memasang
   // ulang listener tiap kali innerHTML diganti.
   private handleScreenClick(ev: MouseEvent): void {
+    const { activeTab, activeWaMsgId, roomsFocusRoomId, bankTab, mapSelectedPin } = this;
+    const sheet = ev.target instanceof Element ? ev.target.closest('.agenda-sheet[open]') : null;
+    const sheetIndex = sheet ? Array.from(this.screenEl.querySelectorAll('.agenda-sheet')).indexOf(sheet) : -1;
+    const depth = this.origins.length;
     handlePhoneScreenClick(ev, this);
+    if (this.activeTab === activeTab || activeTab === 'home' || this.activeTab === 'home') return;
+    if (this.origins.length < depth) return;
+    // Potong siklus A → B → A dan batasi riwayat ke satu entri per aplikasi.
+    const previous = this.origins.findIndex(origin => origin.activeTab === this.activeTab);
+    if (previous >= 0) this.origins.length = previous;
+    else this.origins.push({ activeTab, activeWaMsgId, roomsFocusRoomId, bankTab, mapSelectedPin, sheetIndex });
   }
 
 }

@@ -11,6 +11,42 @@ export function checkPhoneOperations(phone, body, check, checkSlim, back, recipi
     check(el?.offsetHeight >= 44 && !el.disabled, 'Target ketuk tidak tersedia atau terlalu kecil ' + selector);
     el.click();
   };
+  phone.open(st);
+  const quick = '[data-phone-section="quick-actions"]';
+  const grid = body.querySelector('.phone-app-grid');
+  const balance = body.querySelector('.phone-hero-bal').textContent;
+  tap(quick + ' summary');
+  st.money += 1000;
+  phone.refresh(st);
+  check(body.querySelector('.phone-hero-bal').textContent !== balance, 'Saldo HP tidak diperbarui');
+  check(body.querySelector('.phone-app-grid') === grid, 'Grid dibuat ulang ketika saldo berubah');
+  check(!body.querySelector(quick).open, 'Aksi cepat terbuka lagi setelah refresh');
+  st.money -= 1000;
+  st.rooms[0].tenant.complaint = { kind: 'mati_lampu', message: 'Lampu mati', resolved: false };
+  tap('.phone-app-icon[data-app="panduan"]');
+  tap('[data-app="notices"]');
+  tap('.agenda-body summary');
+  tap('.hp-complaint');
+  check(phone.activeTab === 'rooms' && phone.roomsFocusRoomId === st.rooms[0].id && body.querySelector('#room-card-' + st.rooms[0].id), 'Keluhan salah kamar');
+  back();
+  check(phone.activeTab === 'notices' && body.querySelector('.agenda-sheet[open] .hp-complaint'), 'Back kehilangan daftar keluhan');
+  back();
+  back();
+  check(phone.activeTab === 'panduan', 'Back kehilangan asal Panduan');
+  const reduced = document.body.classList.contains('reduce-motion');
+  document.body.classList.add('reduce-motion');
+  try {
+    tap('[data-app="cuaca"]');
+    check(!body.getAnimations().some(a => a.playState === 'running'), 'Transisi tetap aktif saat gerakan dikurangi');
+    tap('[data-weather-back]');
+  } finally {
+    document.body.classList.toggle('reduce-motion', reduced);
+  }
+  check(phone.activeTab === 'panduan', 'Back Cuaca kehilangan Panduan');
+  back();
+  check(phone.activeTab === 'home' && !body.querySelector(quick).open, 'Beranda kehilangan pilihan ringkas');
+  delete st.rooms[0].tenant.complaint;
+
   const checkPanel = () => {
     checkSlim();
     const panel = body.querySelector('.agenda-sheet[open] .agenda-panel');

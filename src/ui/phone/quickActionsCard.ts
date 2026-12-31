@@ -27,5 +27,8 @@ export function renderQuickActionsCard(st: GameState): string {
       </button>`;
     })
     .join('');
-  return `<div class="phone-quick-actions" data-quick-actions="1" role="group" aria-label="Aksi Cepat">${buttons}</div>`;
+  return `<details class="hp-card phone-rec-card" data-phone-section="quick-actions" open>
+    <summary>🌿 Aksi Cepat (${actions.length})</summary>
+    <div class="phone-quick-actions" data-quick-actions="1" role="group" aria-label="Aksi Cepat">${buttons}</div>
+  </details>`;
 }
