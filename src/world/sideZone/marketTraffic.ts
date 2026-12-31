@@ -9,6 +9,7 @@ import { trimMarketMesh } from './marketScenery.ts';
 import { marketAxles } from './marketAxles.ts';
 import { loadMarketModel } from './marketModels';
 import type { AABB } from '../KosWorld.ts';
+import { computeStreetCrowdLevels, computeStreetCrowdLevelsInto } from '../streetCrowdSchedule.ts';
 import { buildRealisticCar, type VehicleFactoryHost } from '../vehicleFactory.ts';
 import { mountCozyVehicle } from '../cozyVehicles.ts';
 import { makeOmelanSprite as createOmelanSprite } from '../signTextures.ts';
@@ -65,6 +66,7 @@ export class MarketTraffic {
   private readonly carBounds = new THREE.Sphere(new THREE.Vector3(), 3.5);
   private readonly parked: THREE.Object3D[] = [];
   private readonly vehicles: MarketTrafficVehicle[] = [];
+  private readonly levels = computeStreetCrowdLevels(12);
   private readonly ctx: TrafficUpdateContext;
   private readonly host: MarketTrafficHost;
   private readonly passingSoundOut: { kind: 'motor' | 'car'; proximity: number } = { kind: 'motor', proximity: 0 };
@@ -72,6 +74,7 @@ export class MarketTraffic {
   constructor(host: MarketTrafficHost) {
     this.host = host;
     this.ctx = {
+      initialPlacement: true,
       vehicles: this.vehicles,
       activeOjolScooter: null,
       ojolHonkCooldown: 0,
@@ -129,6 +132,10 @@ export class MarketTraffic {
     }
   }
 
+  syncSchedule(hour: number, raining: boolean): void {
+    computeStreetCrowdLevelsInto(this.levels, hour, raining);
+  }
+
   /** Update kendaraan pasar: rem, zebra cross, antre, putar roda, & collider (nol alokasi). */
   update(dt: number, playerPos?: TrafficPlayerPosition | null, camera?: THREE.Camera): void {
     if (!Number.isFinite(dt) || dt <= 0) return;
@@ -149,7 +156,7 @@ export class MarketTraffic {
       this.ctx,
       dt,
       playerPos ?? IDLE_PLAYER_POS,
-      1,
+      this.levels.trafficDensity,
       1,
       Number.POSITIVE_INFINITY,
       MARKET_TRAFFIC_PROFILE

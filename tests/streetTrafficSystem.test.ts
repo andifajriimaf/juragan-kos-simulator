@@ -8,7 +8,8 @@ import {
   type TrafficUpdateContext,
   type TrafficVehicleEntity,
 } from '../src/world/streetTrafficSystem.ts';
-import { MARKET_TRAFFIC_PROFILE } from '../src/world/roadTraffic.ts';
+import { computeStreetCrowdLevels } from '../src/world/streetCrowdSchedule.ts';
+import { MARKET_TRAFFIC_PROFILE, STREET_TRAFFIC_PROFILE } from '../src/world/roadTraffic.ts';
 import { createInitialState } from '../src/game/save/saveState.ts';
 
 function makeVehicle(overrides: Partial<TrafficVehicleEntity> = {}): TrafficVehicleEntity {
@@ -374,5 +375,41 @@ test('roda Cozy mengikuti jarak tempuh dan berhenti ketika kendaraan diam', () =
       updateTrafficSystem(ctx, 0.1, { x: v.group.position.x + dir * 3, z: v.laneZ });
       assert.equal(wheel.rotation.z, angle);
     }
+  }
+});
+
+test('dua kendaraan Kos dan Pasar makin jarang melintas hingga jalan kosong malam hari', () => {
+  for (const road of [STREET_TRAFFIC_PROFILE, MARKET_TRAFFIC_PROFILE]) {
+    const vehicles = [makeVehicle(), makeVehicle({ dir: -1 })];
+    const ctx: TrafficUpdateContext = {
+      initialPlacement: true, vehicles, activeOjolScooter: null, ojolHonkCooldown: 0,
+      makeOmelanSprite: () => new THREE.Sprite(),
+    };
+    const step = (hour: number) => updateTrafficSystem(
+      ctx, 0.1, { x: 0, z: -50 }, computeStreetCrowdLevels(hour).trafficDensity, 1, 2, road
+    );
+    step(17);
+    step(18);
+    assert.ok(vehicles.every(v => v.group.visible), 'selesaikan perjalanan saat kepadatan turun');
+    for (const hour of [18, 19, 20, 21]) {
+      for (const v of vehicles) if (v.group.visible) v.group.position.x = road.wrapX * v.dir;
+      step(hour);
+      assert.ok(vehicles.every(v => !v.group.visible && v.currentSpeed === 0));
+      let ticks = 0;
+      while (!vehicles[0].group.visible && ticks < 210) {
+        step(hour);
+        ticks++;
+      }
+      assert.ok(ticks > (hour - 18) * 50 && ticks < (hour - 17) * 50);
+      assert.equal(vehicles[1].group.visible, false);
+    }
+    vehicles[0].group.position.x = road.wrapX;
+    for (let i = 0; i < 400; i++) step(22);
+    assert.ok(vehicles.every(v => !v.group.visible));
+    step(8);
+    assert.ok(vehicles.every(v => v.group.visible));
+    ctx.initialPlacement = true;
+    step(0);
+    assert.ok(vehicles.every(v => !v.group.visible && Math.abs(v.group.position.x) === road.parkedX));
   }
 });

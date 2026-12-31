@@ -34,6 +34,7 @@ export interface TrafficVehicleEntity {
   wheels: THREE.Object3D[];
   dir: 1 | -1;
   baseSpeed: number;
+  parkedSeconds?: number;
   currentSpeed: number;
   laneZ: number;
   halfLen: number;
@@ -73,6 +74,7 @@ export interface StreetWalkerUpdateContext {
 }
 
 export interface TrafficUpdateContext {
+  initialPlacement?: boolean;
   readonly vehicles: readonly TrafficVehicleEntity[];
   readonly activeOjolScooter: THREE.Object3D | null;
   ojolHonkCooldown: number;
@@ -317,7 +319,19 @@ function markActiveVehicles(
   }
 }
 
-/** Animasi lalu lintas jalan depan: rem darurat untuk Juragan/Ojol, antrean mobil, & balon omelan supir. */
+// Dengan dua slot, jumlah kendaraan saja hanya memberi tiga tingkat keramaian.
+// Di bawah ambang dua kendaraan, tambah jeda hingga 20 detik sebelum masuk lagi.
+const TWO_VEHICLE_DENSITY = 0.75;
+const WAIT_SECONDS_PER_DENSITY = 40;
+
+function parkVehicle(v: TrafficVehicleEntity, road: TrafficRoadProfile): void {
+  v.group.visible = false;
+  v.group.position.x = -v.dir * road.parkedX;
+  v.currentSpeed = 0;
+  v.parkedSeconds = 0;
+}
+
+/** Animasi lalu lintas, rem darurat, antrean, dan balon omelan. */
 export function updateTrafficSystem(
   ctx: TrafficUpdateContext,
   dt: number,
@@ -339,12 +353,24 @@ export function updateTrafficSystem(
 
   // Kendaraan yang diparkir saat jalan lengang masuk lagi dari ujung jalan yang jauh;
   // kendaraan nonaktif tetap menunggu giliran, bukan ikut muncul kembali.
+  const gap = Math.max(0, TWO_VEHICLE_DENSITY - trafficDensity) * WAIT_SECONDS_PER_DENSITY;
+  if (ctx.initialPlacement) {
+    for (let i = 0; i < vehicles.length; i++) {
+      if (!activeVehicleScratch[i]) parkVehicle(vehicles[i], road);
+    }
+    ctx.initialPlacement = false;
+  }
   let visibleCount = 0;
   for (const v of vehicles) if (v.group.visible) visibleCount++;
   const visibleCap = Number.isFinite(maxVehicles) ? Math.max(0, Math.floor(maxVehicles)) : vehicles.length;
   for (let i = 0; i < vehicles.length; i++) {
     const v = vehicles[i];
-    if (activeVehicleScratch[i] !== true || v.group.visible || visibleCount >= visibleCap) continue;
+    if (v.group.visible) continue;
+    if (v.parkedSeconds !== undefined) {
+      v.parkedSeconds += dt;
+      if (v.parkedSeconds < gap) continue;
+    }
+    if (!activeVehicleScratch[i] || visibleCount >= visibleCap) continue;
     v.group.visible = true;
     visibleCount++;
     v.currentSpeed = v.baseSpeed * safeSpeedMul;
@@ -490,14 +516,11 @@ export function updateTrafficSystem(
         }
       }
     }
+    if (v.dir * v.group.position.x > road.wrapX && (!activeVehicleScratch[vi] || gap > 0)) {
+      parkVehicle(v, road);
+      continue;
+    }
     if (v.dir === 1 && v.group.position.x > road.wrapX) {
-      if (activeVehicleScratch[vi] !== true) {
-        // Jalan lengang: sebagian kendaraan diparkir di luar peta, bukan diputar lagi.
-        v.group.visible = false;
-        v.group.position.x = -road.parkedX;
-        v.currentSpeed = 0;
-        continue;
-      }
       let spawnX = -(road.respawnFarX + Math.random() * road.respawnSpreadX);
       for (const other of vehicles) {
         if (other !== v && other.dir === 1 && Math.abs(other.laneZ - v.laneZ) <= 0.75) {
@@ -509,12 +532,6 @@ export function updateTrafficSystem(
       v.group.position.x = spawnX;
     }
     if (v.dir === -1 && v.group.position.x < -road.wrapX) {
-      if (activeVehicleScratch[vi] !== true) {
-        v.group.visible = false;
-        v.group.position.x = road.parkedX;
-        v.currentSpeed = 0;
-        continue;
-      }
       let spawnX = road.respawnFarX + Math.random() * road.respawnSpreadX;
       for (const other of vehicles) {
         if (other !== v && other.dir === -1 && Math.abs(other.laneZ - v.laneZ) <= 0.75) {
