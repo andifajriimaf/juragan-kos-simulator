@@ -1,3 +1,5 @@
+import { weeklyItem,isWeekly } from '../game/core/ownerFurniture.ts';
+import type { HomeState } from '../game/core/ownerLife.ts';
 import { formatRp } from '../data/data.ts';
 import {
   OWNER_FURNITURE_CATALOG as products, OWNER_FURNITURE_LIMIT, buyOwnerFurniture,
@@ -8,15 +10,16 @@ import { bindDecorSwipe, decorThumbnail } from './ownerDecorCatalog';
 import './ownerDecorShop.css';
 
 export interface DecorShopHost {
-  wallet: Parameters<typeof buyOwnerFurniture>[0];
+  wallet: HomeState;
+  reward?(amount:number):void;
   traded(label: string, amount: number, installing?: boolean): void;
   startInShop: boolean;
 }
 
 const featured: FurnitureSku[] = ['nightstand', 'beanbag', 'plant', 'desk_lamp', 'bookshelf'];
-const skus = featured.concat((Object.keys(products) as FurnitureSku[]).filter(id => !featured.includes(id)));
+const skus = featured.concat((Object.keys(products) as FurnitureSku[]).filter(id => !featured.includes(id) && !isWeekly(id)));
 const mounts = { floor: 'Lantai', surface: 'Meja atau nakas belanja', window: 'Jendela', wall: 'Dinding' };
-const categories = ['Semua', 'Furnitur', 'Dekorasi', 'Elektronik', 'Dinding', 'Gudang'];
+const categories = ['Semua', 'Minggu ini', 'Furnitur', 'Dekorasi', 'Elektronik', 'Dinding', 'Gudang'];
 const price = (n: number) => formatRp(n).replace('Rp ', 'Rp');
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, style: string, text = '') {
@@ -115,12 +118,17 @@ export function createDecorShop(ui: HTMLElement, layout: OwnerLayout, host: Deco
     version++;
     const offset = reset ? 0 : strip.scrollLeft;
     const stored = category === 'Gudang';
-    const options = stored ? layout.warehouse : skus.filter(id => category === 'Semua' || products[id].category === category);
+    const weekly = category==='Minggu ini';
+    const options = stored ? layout.warehouse : weekly ? [weeklyItem(wallet.day)] : skus.filter(id => category === 'Semua' || products[id].category === category);
     balance.textContent = price(wallet.money);
     balance.title = 'Furnitur ' + layout.inventory.items.length + '/' + OWNER_FURNITURE_LIMIT;
     message.textContent = '';
     for (const tab of tabs.children) tab.setAttribute('aria-pressed', String(tab.textContent === category));
     strip.replaceChildren();
+    if(weekly) {
+      const note=element('span','ds-week','Edisi terbatas · Berganti hari ke-'+(Math.floor(((wallet.day||1)-1)/7)*7+8));
+      strip.append(note);
+    }
     if (!options.length) {
       detail.replaceChildren(element('strong', '', 'Gudang masih kosong'));
       return;
@@ -131,7 +139,7 @@ export function createDecorShop(ui: HTMLElement, layout: OwnerLayout, host: Deco
       sku = stock.sku;
     } else {
       stock = undefined;
-      if (category !== 'Semua' && products[sku].category !== category) sku = first;
+      if (!options.some(option=>option===sku)) sku = first;
     }
     for (const option of options) {
       const item = typeof option === 'string' ? undefined : option;

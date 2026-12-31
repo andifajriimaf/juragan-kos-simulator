@@ -34,7 +34,7 @@ try {
   const { syncOwnerHouseFacade, OWNER_HOME_FACADE_NAME } = await vite.ssrLoadModule('/src/world/ownerHouseFacade.ts');
   const { disposeObject3D } = await vite.ssrLoadModule('/src/world/disposeObject.ts');
   const {
-    getOwnerRoomWalkBounds, OWNER_ROOM_ORIGIN_X, OWNER_ROOM_ORIGIN_Z,
+    getOwnerRoomWalkBounds, ownerRoomSize, OWNER_ROOM_ORIGIN_X, OWNER_ROOM_ORIGIN_Z,
     OWNER_ROOM_ENTRY, OWNER_ROOM_WAKE_SPOT,
   } = await vite.ssrLoadModule('/src/game/core/ownerRoom.ts');
   let previousWidth = 0;
@@ -65,6 +65,7 @@ try {
     if (tier === 1) baseMeshes = meshes;
     assert.ok(meshes <= baseMeshes + 100, 'annex mesh budget');
     assert.ok(size.x > previousWidth);
+    assert.ok(Math.abs(size.z - ownerRoomSize(tier).depth) < 0.1, 'lantai memanjang ke belakang');
     assert.equal(room.getInteractables().length, 4);
     assert.equal(new Set(room.getInteractables()).size, 4);
     assert.ok(room.colliders.every((c) => c.minX < c.maxX && c.minZ < c.maxZ));
@@ -85,10 +86,75 @@ try {
     room.setEditing(true);
     const before = layout.snapshot();
     const solids = room.colliders.length;
+    if (tier > 1) {
+      const partition = layout.installPartition('wall');
+      assert.ok(partition);
+      const pose = { x: 0, z: -3.6, turn: 0 };
+      layout.move(partition, pose);
+      assert.equal(layoutError(layout.items, tier), '');
+      const snapshot = layout.snapshot();
+      if (tier < 4) {
+        const expanded = new OwnerRoomScene({ ...progress, house: tier + 1 });
+        expanded.layout.load(snapshot);
+        const upgraded = expanded.layout.snapshot();
+        for (const [id, saved] of Object.entries(snapshot)) {
+          assert.deepEqual(upgraded[id], saved, 'upgrade preserves ' + id);
+        }
+        assert.equal(layoutError(expanded.layout.items, tier + 1), '');
+        disposeObject3D(expanded.group);
+      }
+      layout.store(partition.id);
+      assert.equal(room.colliders.length, solids);
+      layout.load(snapshot);
+      const panel = layout.get(partition.id);
+      assert.equal(panel.root.children.length, 1, 'one mesh per panel');
+      assert.equal(room.colliders.length, solids + 1);
+      const x = OWNER_ROOM_ORIGIN_X, z = OWNER_ROOM_ORIGIN_Z + pose.z;
+      assert.ok(collides(x, z + .18));
+      assert.ok(!collides(x + 1.4, z));
+      room.updateWallCutaway(x, z - 2, x, z + 1);
+      assert.ok(panel.root.scale.y < 1, 'wall cutaway');
+      room.updateWallCutaway(x, z + 2, x, z + 1);
+      assert.equal(panel.root.scale.y, 1);
+      room.setEditing(true);
+      layout.move(panel, { ...pose, turn: 1 });
+      assert.ok(collides(x + .18, z + .7), 'rotation updates collision');
+      assert.ok(!collides(x + .7, z));
+      layout.restore(before);
+      assert.equal(room.colliders.length, solids);
+      assert.equal(layout.partitions.length, 0);
+      assert.equal(panel.root.parent, null);
+      const door = layout.installPartition('door');
+      assert.ok(door);
+      layout.move(door,pose);
+      const withDoor = layout.snapshot();
+      layout.load(withDoor);
+      const installed = layout.get(door.id);
+      assert.equal(room.colliders.length, solids + 2);
+      assert.ok(!collides(x,z) && collides(x+.75,z), 'doorway is open between solid jambs');
+      room.updateWallCutaway(x,z+3,x,z+2,.25);
+      assert.equal(installed.doors[1].position.x,.25);
+      room.updateWallCutaway(x,z+3,x,z+.8,.25);
+      assert.equal(installed.doors[1].position.x,.75);
+      room.setEditing(true);
+      layout.move(installed,{...pose,turn:1});
+      assert.ok(!collides(x,z) && collides(x,z+.75), 'rotated doorway');
+      layout.restore(before);
+      assert.equal(room.colliders.length,solids);
+      assert.ok(layout.indoorTargets.some(obj=>obj.userData.interactable.id==='home-sofa'));
+      room.applyLook({ wall:5, floor:4, lamp:1, colors:{sofa:3} });
+      assert.equal(layout.get('sofa').root.userData.homeTone,3);
+      room.applyLook({ wall:0, floor:0, lamp:0, colors:{} });
+      assert.equal(layout.get('sofa').root.userData.homeTone,0);
+    }
     const wallet = { money: 1250000 };
     for (const sku of ['beanbag', 'curtains', 'wall_clock', 'rug']) {
       const piece = layout.preview(sku);
       assert.ok(piece, `Lv${tier}: preview ${sku}`);
+      if (sku === 'curtains') {
+        const z = piece.root.getWorldPosition(new Vector3()).z;
+        assert.ok(Math.abs(z - OWNER_ROOM_ORIGIN_Z - ownerRoomSize(tier).back - .22) < 1e-5);
+      }
       assert.equal(layout.preview(sku), undefined, 'one trial at a time');
       assert.equal(layout.inventory.items.length, 0);
       assert.equal(room.colliders.length, solids + Number(piece.solid));

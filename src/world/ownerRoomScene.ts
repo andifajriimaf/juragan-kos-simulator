@@ -8,6 +8,9 @@ import { createCatalogModel } from './ownerCatalogModels';
 // Tanpa alokasi objek di render loop.
 
 import * as THREE from 'three';
+import { OwnerGuest } from './ownerGuest';
+import { RoomFinish } from './ownerFinish';
+import { readLook, type HomeLook } from '../game/core/ownerLife.ts';
 import { OwnerLayout } from './ownerLayout';
 import { OwnerRoomAssets, ownerFloorTiles, ownerWallTiles } from './ownerRoomAssets';
 import { segmentIntersectsBox2D, tagInteractable } from './kosUtils';
@@ -18,7 +21,7 @@ import {
   OWNER_ROOM_ORIGIN_Z,
   OWNER_ROOM_HALF_WIDTH,
   OWNER_ROOM_HALF_DEPTH,
-  OWNER_ROOM_ANNEX_WIDTH,
+  ownerRoomSize,
 } from '../game/core/ownerRoom.ts';
 import { normalizeOwnerHouse, type OwnerHouseProgress } from '../game/core/ownerHouseProgress';
 import { batchOwnerHouseParts } from './ownerHouseBatch';
@@ -72,9 +75,13 @@ const BULB_ON_EMISSIVE = 1.4;
 const BULB_OFF_EMISSIVE = 0.06;
 
 export class OwnerRoomScene {
+  readonly guest = new OwnerGuest();
   public readonly group = new THREE.Group();
   /** Collider perabot (koordinat dunia) supaya Juragan tidak menembus kasur/meja. */
   public readonly layout: OwnerLayout;
+  readonly finish: RoomFinish;
+  savedLook?: HomeLook;
+  private intensity=1;
   get colliders() { return this.layout.colliders; }
   private readonly interactables: THREE.Object3D[] = [];
   private readonly overhead = new THREE.Group();
@@ -90,7 +97,7 @@ export class OwnerRoomScene {
   private lampOn = true;
   private bulbMat: THREE.MeshStandardMaterial | null = null;
 
-  private readonly annexWidth: number;
+  private readonly size: ReturnType<typeof ownerRoomSize>;
   private readonly annexLamp: THREE.PointLight | null;
   public readonly progress: OwnerHouseProgress;
 
@@ -98,8 +105,8 @@ export class OwnerRoomScene {
     public readonly catalogAssets: OwnerRoomAssets | undefined = assets) {
     this.progress = progress;
     this.layout = new OwnerLayout(this.group, progress.house);
-    this.annexWidth = (progress.house - 1) * OWNER_ROOM_ANNEX_WIDTH;
-    this.annexLamp = this.annexWidth > 0 ? new THREE.PointLight(0xffe2b0, LAMP_DAY_INTENSITY, 12, 1.1) : null;
+    this.size = ownerRoomSize(progress.house);
+    this.annexLamp = this.size.extraWidth > 0 ? new THREE.PointLight(0xffe2b0, LAMP_DAY_INTENSITY, 12, 1.1) : null;
     this.group.name = 'ownerRoomGroup';
     this.group.position.set(OWNER_ROOM_ORIGIN_X, 0, OWNER_ROOM_ORIGIN_Z);
     this.group.visible = false;
@@ -113,6 +120,7 @@ export class OwnerRoomScene {
     const rugTopMat = new THREE.MeshStandardMaterial({ map: makeRugTexture(), roughness: 0.96 });
     const doorMatTopMat = new THREE.MeshStandardMaterial({ map: makeDoorMatTexture(), roughness: 0.96 });
 
+    this.backWallGroup.position.z = -this.size.extraDepth;
     this.buildShell(photoMat, clockFaceMat, calendarMat, doorMatTopMat);
     this.buildFurniture(photoMat, ledgerMat, rugTopMat);
     this.layout.factory = sku => createCatalogModel(sku, this.catalogAssets);
@@ -123,11 +131,13 @@ export class OwnerRoomScene {
       annex.name = 'ownerHouseAnnex';
       buildOwnerHouseAnnex(annex, this.materials, this.layout, progress.house, progress.lounge);
       batchOwnerHouseParts(annex);
-      this.group.add(annex);
+      this.backWallGroup.add(annex);
     }
+    this.layout.baseTargets = this.interactables;
+    this.finish=new RoomFinish(this.layout,this.group,this.leftWallGroup,this.rightWallGroup,this.backWallGroup);
     this.layout.setEditing(false);
     if (this.annexLamp) {
-      this.annexLamp.position.set(ROOM_HALF_W + this.annexWidth / 2, 2.5, 0.1);
+      this.annexLamp.position.set(this.size.centerX + 1.5, 2.5, -this.size.extraDepth);
       this.group.add(this.annexLamp);
     }
     // Dispose local fallback materials not attached to the final room. Shared
@@ -158,33 +168,24 @@ export class OwnerRoomScene {
     const g = this.group;
     const m = this.materials;
 
-    // Lantai papan kayu & plint.
-    const floor = ownerFloorTiles(this.assets, ROOM_HALF_W * 2 + this.annexWidth, ROOM_HALF_D * 2, this.annexWidth / 2);
+    const { width, depth, centerX, centerZ } = this.size;
+    const floor = ownerFloorTiles(this.assets, width, depth, centerX);
     if (floor) {
-      // Solid backing under the tiny plank seams, at the original room footprint.
-      addBox(g, ROOM_HALF_W * 2 + this.annexWidth, 0.03, ROOM_HALF_D * 2,
-        this.annexWidth / 2, -0.085, 0, m.floorTrim, false, true);
+      floor.position.z = centerZ;
+      addBox(g, width, 0.03, depth, centerX, -0.085, centerZ, m.floorTrim, false, true);
       g.add(floor);
-    } else addBox(g, ROOM_HALF_W * 2, 0.1, ROOM_HALF_D * 2, 0, -0.05, 0, m.floor, false, true);
+    } else addBox(g, width, 0.1, depth, centerX, -0.05, centerZ, m.floor, false, true);
     if (!this.assets?.has('wall_panel')) {
-      addBox(g, 7.0, 0.12, 0.06, 0, 0.06, BACK_WALL_Z + 0.09, m.floorTrim, false, true);
-      addBox(g, 0.06, 0.12, 5.2, -3.47, 0.06, 0, m.floorTrim, false, true);
-      addBox(g, 0.06, 0.12, 5.2, 3.47 + this.annexWidth, 0.06, 0, m.floorTrim, false, true);
+      addBox(this.backWallGroup, width - 0.2, 0.12, 0.06, centerX, 0.06, BACK_WALL_Z + 0.09, m.floorTrim, false, true);
+      for (const x of [-3.47, 3.47 + this.size.extraWidth]) {
+        addBox(g, 0.06, 0.12, depth - 0.2, x, 0.06, centerZ, m.floorTrim, false, true);
+      }
     }
 
-    // Ekspansi hanya dibangun bila terbeli, dengan lantai bertekstur berulang per ruang.
-    for (let i = 0; i < this.progress.house - 1; i++) {
-      const x = ROOM_HALF_W + (i + 0.5) * OWNER_ROOM_ANNEX_WIDTH;
-      if (!floor) addBox(g, OWNER_ROOM_ANNEX_WIDTH, 0.1, ROOM_HALF_D * 2, x, -0.05, 0, m.floor, false, true);
-      if (!this.assets?.has('wall_panel')) addBox(this.backWallGroup, OWNER_ROOM_ANNEX_WIDTH, WALL_H, WALL_T, x, WALL_H / 2, BACK_WALL_Z, m.wall);
-      addBox(this.backWallGroup, OWNER_ROOM_ANNEX_WIDTH, 0.08, 0.06, x, 2.95, BACK_WALL_Z + 0.07, m.wallTrim, false, true);
-      if (!this.assets?.has('wall_panel')) addBox(g, OWNER_ROOM_ANNEX_WIDTH, 0.12, 0.06, x, 0.06, BACK_WALL_Z + 0.09, m.floorTrim, false, true);
-    }
-
-    // Dinding belakang (ikut jendela, gorden, jam, & bingkai foto agar cutaway-nya rapi).
-    const backWall = ownerWallTiles(this.assets, ROOM_HALF_W * 2 + this.annexWidth, this.annexWidth / 2, BACK_WALL_Z + 0.05, 0);
+    // Dinding dan semua hiasan belakang bergeser sebagai satu grup.
+    const backWall = ownerWallTiles(this.assets, width, centerX, BACK_WALL_Z + 0.05, 0);
     if (backWall) this.backWallGroup.add(backWall);
-    else addBox(this.backWallGroup, ROOM_HALF_W * 2, WALL_H, WALL_T, 0, WALL_H / 2, BACK_WALL_Z, m.wall);
+    else addBox(this.backWallGroup, width, WALL_H, WALL_T, centerX, WALL_H / 2, BACK_WALL_Z, m.wall);
     const window = this.assets?.create('window');
     if (window) {
       window.position.set(0, 1.04, BACK_WALL_Z + 0.07);
@@ -248,7 +249,7 @@ export class OwnerRoomScene {
     clock.position.set(-2.15, newClock ? 1.86 : 2.05, BACK_WALL_Z + 0.08);
     this.backWallGroup.add(clock);
     // Lis plafon kayu.
-    addBox(this.backWallGroup, ROOM_HALF_W * 2, 0.08, 0.06, 0, 2.95, BACK_WALL_Z + 0.07, m.wallTrim, false, true);
+    addBox(this.backWallGroup, width, 0.08, 0.06, centerX, 2.95, BACK_WALL_Z + 0.07, m.wallTrim, false, true);
     batchOwnerHouseParts(this.backWallGroup);
     batchOwnerHouseParts(this.originalCurtains);
     this.originalCurtains.name = 'owner-original-curtains';
@@ -256,15 +257,15 @@ export class OwnerRoomScene {
     this.group.add(this.backWallGroup);
 
     // Dinding kiri & kanan + lis plafon + kalender & gantungan baju.
-    const leftWall = ownerWallTiles(this.assets, ROOM_HALF_D * 2, -ROOM_HALF_W + 0.12, 0, Math.PI / 2);
+    const leftWall = ownerWallTiles(this.assets, depth, -ROOM_HALF_W + 0.12, centerZ, Math.PI / 2);
     if (leftWall) this.leftWallGroup.add(leftWall);
-    else addBox(this.leftWallGroup, WALL_T, WALL_H, ROOM_HALF_D * 2, -ROOM_HALF_W + 0.06, WALL_H / 2, 0, m.wall);
-    addBox(this.leftWallGroup, 0.08, 0.08, ROOM_HALF_D * 2, -ROOM_HALF_W + 0.12, 2.95, 0, m.wallTrim, false, true);
+    else addBox(this.leftWallGroup, WALL_T, WALL_H, depth, -ROOM_HALF_W + 0.06, WALL_H / 2, centerZ, m.wall);
+    addBox(this.leftWallGroup, 0.08, 0.08, depth, -ROOM_HALF_W + 0.12, 2.95, centerZ, m.wallTrim, false, true);
 
-    const rightWall = ownerWallTiles(this.assets, ROOM_HALF_D * 2, ROOM_HALF_W - 0.12, 0, -Math.PI / 2);
+    const rightWall = ownerWallTiles(this.assets, depth, ROOM_HALF_W - 0.12, centerZ, -Math.PI / 2);
     if (rightWall) this.rightWallGroup.add(rightWall);
-    else addBox(this.rightWallGroup, WALL_T, WALL_H, ROOM_HALF_D * 2, ROOM_HALF_W - 0.06, WALL_H / 2, 0, m.wall);
-    addBox(this.rightWallGroup, 0.08, 0.08, ROOM_HALF_D * 2, ROOM_HALF_W - 0.12, 2.95, 0, m.wallTrim, false, true);
+    else addBox(this.rightWallGroup, WALL_T, WALL_H, depth, ROOM_HALF_W - 0.06, WALL_H / 2, centerZ, m.wall);
+    addBox(this.rightWallGroup, 0.08, 0.08, depth, ROOM_HALF_W - 0.12, 2.95, centerZ, m.wallTrim, false, true);
     const newCalendar = this.assets?.create('calendar');
     const calendar = newCalendar ?? buildOwnerWallCalendar(m, calendarMat);
     calendar.position.set(ROOM_HALF_W - 0.145, newCalendar ? 1.65 : 1.85, -1.5);
@@ -276,11 +277,11 @@ export class OwnerRoomScene {
     hooks.rotation.y = -Math.PI / 2;
     this.rightWallGroup.add(hooks);
     batchOwnerHouseParts(this.rightWallGroup);
-    this.rightWallGroup.position.x = this.annexWidth;
+    this.rightWallGroup.position.x = this.size.extraWidth;
     this.group.add(this.leftWallGroup, this.rightWallGroup);
 
     // Tiang sudut depan (sisi depan sengaja terbuka supaya kamera leluasa melihat masuk).
-    for (const px of [-ROOM_HALF_W + 0.12, ROOM_HALF_W - 0.12 + this.annexWidth]) {
+    for (const px of [-ROOM_HALF_W + 0.12, ROOM_HALF_W - 0.12 + this.size.extraWidth]) {
       addBox(this.overhead, 0.2, WALL_H, 0.2, px, WALL_H / 2, FRONT_DOOR_Z, m.wallTrim);
     }
 
@@ -440,7 +441,7 @@ export class OwnerRoomScene {
       newWardrobe.scale.set(1, 1, 0.84);
     }
     const wardrobe = newWardrobe ? new THREE.Group().add(newWardrobe) : buildOwnerWardrobe(m, this.progress.storage);
-    addPiece('wardrobe', wardrobe, 3.12 + this.annexWidth, 0.6, 0, [0.64, 1.22]);
+    addPiece('wardrobe', wardrobe, 3.12 + this.size.extraWidth, 0.6, 0, [0.64, 1.22]);
     const rug = this.assets?.create('rug');
     if (rug) rug.scale.set(1.4, 0.72, 1.08);
     addPiece('rug', rug ? new THREE.Group().add(rug) : buildOwnerRug(m, rugTopMat), 0, 0.35, 0);
@@ -486,6 +487,23 @@ export class OwnerRoomScene {
     return new THREE.Group().add(chair);
   }
 
+  applyLook(look:HomeLook){
+    this.finish.apply(look);
+    const color=[0xffe2b0,0xffb66b,0xfff6e5,0xffb991][look.lamp];
+    this.intensity=[1,1.45,1.7,.6][look.lamp];
+    this.lamp.color.setHex(color);
+    this.annexLamp?.color.setHex(color);
+    this.applyLampIntensity();
+  }
+
+  loadLook(look?: HomeLook) {
+    if(!look&&!this.savedLook)return;
+    this.savedLook=look;
+    this.layout.setEditing(true);
+    this.applyLook(look??readLook());
+    this.layout.setEditing(false);
+  }
+
   setDecorView(x: number, z: number) {
     this.backWallGroup.visible = z >= 0;
     this.leftWallGroup.visible = x >= 0;
@@ -525,9 +543,17 @@ export class OwnerRoomScene {
   }
 
   private applyLampIntensity(): void {
-    const target = this.lampOn ? (this.lampNight ? LAMP_NIGHT_INTENSITY : LAMP_DAY_INTENSITY) : 0;
+    const target = this.lampOn ? this.intensity*(this.lampNight ? LAMP_NIGHT_INTENSITY : LAMP_DAY_INTENSITY) : 0;
     if (this.lamp.intensity !== target) this.lamp.intensity = target;
     if (this.annexLamp && this.annexLamp.intensity !== target) this.annexLamp.intensity = target;
+    for (const item of this.layout.items) {
+      if (item.sku !== 'lantern' && item.sku !== 'rattanLamp') continue;
+      item.root.traverse(obj => {
+        if (obj instanceof THREE.Mesh && obj.material.name === 'owner-lamp') {
+          obj.material.emissiveIntensity = this.lampOn ? .82 * this.intensity : 0;
+        }
+      });
+    }
     if (this.bulbMat) {
       const emissive = this.lampOn ? BULB_ON_EMISSIVE : BULB_OFF_EMISSIVE;
       if (this.bulbMat.emissiveIntensity !== emissive) this.bulbMat.emissiveIntensity = emissive;
@@ -538,18 +564,37 @@ export class OwnerRoomScene {
    * 360° cutaway: sembunyikan dinding yang berada di antara kamera & Juragan supaya
    * kamera bisa diputar bebas tanpa terhalang. Zero-allocation (hanya angka).
    */
-  public updateWallCutaway(camX: number, camZ: number, playerX: number, playerZ: number): void {
+  public updateWallCutaway(camX: number, camZ: number, playerX: number, playerZ: number, dt = 1/60): void {
     const ox = OWNER_ROOM_ORIGIN_X;
     const oz = OWNER_ROOM_ORIGIN_Z;
+    this.guest.update(dt);
+    const panels = this.layout.partitions;
+    for (let i = 0; i < panels.length; i++) {
+      const panel = panels[i], c = panel.collider;
+      if (!c) continue;
+      const jamb = panel.jamb;
+      if(panel.doors) {
+        const dx = playerX-ox-panel.x, dz=playerZ-oz-panel.z;
+        const dest=dx*dx+dz*dz<2.56 ? .75 : .25;
+        const x=panel.doors[1].position.x;
+        const next=x+Math.max(-dt*4,Math.min(dt*4,dest-x));
+        panel.doors[0].position.x=-next;
+        panel.doors[1].position.x=next;
+      }
+      const blocked = segmentIntersectsBox2D(camX,camZ,playerX,playerZ,
+        jamb?Math.min(c.minX,jamb.minX):c.minX,jamb?Math.max(c.maxX,jamb.maxX):c.maxX,
+        jamb?Math.min(c.minZ,jamb.minZ):c.minZ,jamb?Math.max(c.maxZ,jamb.maxZ):c.maxZ);
+      panel.root.scale.y = blocked ? 0.14 : 1;
+    }
     this.backWallGroup.visible = !segmentIntersectsBox2D(
       camX,
       camZ,
       playerX,
       playerZ,
       ox - ROOM_HALF_W,
-      ox + ROOM_HALF_W + this.annexWidth,
-      oz - ROOM_HALF_D - 0.02,
-      oz - ROOM_HALF_D + 0.2
+      ox + ROOM_HALF_W + this.size.extraWidth,
+      oz + this.size.back - 0.02,
+      oz + this.size.back + 0.2
     );
     this.leftWallGroup.visible = !segmentIntersectsBox2D(
       camX,
@@ -558,7 +603,7 @@ export class OwnerRoomScene {
       playerZ,
       ox - ROOM_HALF_W - 0.02,
       ox - ROOM_HALF_W + 0.14,
-      oz - ROOM_HALF_D,
+      oz + this.size.back,
       oz + ROOM_HALF_D
     );
     this.rightWallGroup.visible = !segmentIntersectsBox2D(
@@ -566,9 +611,9 @@ export class OwnerRoomScene {
       camZ,
       playerX,
       playerZ,
-      ox + ROOM_HALF_W + this.annexWidth - 0.14,
-      ox + ROOM_HALF_W + this.annexWidth + 0.02,
-      oz - ROOM_HALF_D,
+      ox + ROOM_HALF_W + this.size.extraWidth - 0.14,
+      ox + ROOM_HALF_W + this.size.extraWidth + 0.02,
+      oz + this.size.back,
       oz + ROOM_HALF_D
     );
   }

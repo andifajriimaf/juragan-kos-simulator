@@ -1,9 +1,13 @@
+import { weeklyModel } from './ownerWeeklyModel';
+import { isWeekly } from '../game/core/ownerFurniture.ts';
+import { tintFurniture } from './ownerFinish';
 import * as THREE from 'three';
 import { OWNER_FURNITURE_CATALOG, type FurnitureSku } from '../game/core/ownerFurniture.ts';
 import type { OwnerRoomAssets } from './ownerRoomAssets';
 
 /** Normalize catalogue models to the authoritative collision footprint and attachment origin. */
 export function createCatalogModel(sku: FurnitureSku, assets?: OwnerRoomAssets): THREE.Group {
+  if(isWeekly(sku)) return weeklyModel(sku);
   const spec = OWNER_FURNITURE_CATALOG[sku];
   const wall = spec.mount === 'wall' || spec.mount === 'window';
   const root = new THREE.Group();
@@ -28,6 +32,10 @@ export function createCatalogModel(sku: FurnitureSku, assets?: OwnerRoomAssets):
         placeholder.geometry.dispose();
         placeholder.material.dispose();
         attachModel(root, sku, loaded);
+        if (root.userData.interactable) loaded.traverse(obj => {
+          obj.userData.interactable = root.userData.interactable;
+        });
+        if(root.userData.homeTone) tintFurniture(root, root.userData.homeTone);
         assets.onInstalled?.();
       });
     }

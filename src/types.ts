@@ -778,6 +778,7 @@ export interface GameState {
   ownerHouse?: import("./game/core/ownerHouseProgress.ts").OwnerHouseProgress;
   ownerFurniture?: import("./game/core/ownerFurniture.ts").OwnerFurnitureInventory;
   ownerDecor?: import("./game/core/ownerDecor.ts").Layout;
+  ownerLife?: import("./game/core/ownerLife.ts").OwnerLife;
   player: PlayerAppearance;
   money: number;
   day: number;
@@ -1058,6 +1059,7 @@ export interface InteractableInfo {
     | 'owner_room_exit'
     | 'owner_room_bed'
     | 'owner_room_desk'
+    | 'owner_room_activity'
     | 'owner_room_switch';
   label: string;
   roomIndex?: number;

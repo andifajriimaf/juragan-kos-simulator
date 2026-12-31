@@ -76,6 +76,21 @@ body.auto-landscape-rotated > .decor-ui { position: absolute; }
   display: block; width: 58px; height: 58px; flex: 0 0 58px; pointer-events: none;
   background-repeat: no-repeat;
 }
+.decor-card-thumbnail[data-partition] {
+  display: grid; place-items: center;
+}
+.decor-card-thumbnail[data-partition]::after {
+  content: ""; width: 78%; height: 70%; box-sizing: border-box;
+  background: linear-gradient(#ffedce 67%, #c28b58 67% 73%, #ecd4b0 73%);
+  border-block: 4px solid #966139; border-inline: 1px solid #cba776;
+  box-shadow: 4px 2px #795337; transform: skewY(6deg);
+}
+.decor-card-thumbnail[data-partition=short]::after { width: 42%; }
+.decor-card-thumbnail[data-partition=low]::after { height: 34%; background: #98ae90; }
+.decor-card-thumbnail[data-partition=slats]::after {
+  height: 58%; background: linear-gradient(transparent 70%, #829474 70%),
+    repeating-linear-gradient(90deg, #bc8350 0 3px, transparent 3px 6px);
+}
 .decor-card-label {
   display: block; font-size: 11px; line-height: 1.15; text-align: center;
   overflow-wrap: anywhere; pointer-events: none;
@@ -171,4 +186,11 @@ body.auto-landscape-rotated > .decor-ui { position: absolute; }
 .decor-trying .decor-status {
   bottom: auto; top: calc(var(--decor-top-inset) + 60px);
   left: var(--decor-left); transform: none; max-width: 28%;
+}
+.decor-card-thumbnail[data-partition=door]::after {
+  background: linear-gradient(#ffedce 20%,transparent 20%),linear-gradient(90deg,#ffedce 19%,#618776 19% 48%,#754e33 48% 52%,#618776 52% 81%,#ffedce 81%);
+}
+.decor-card-thumbnail[data-partition=window]::after {
+  background: linear-gradient(#ffedce 16%,transparent 16% 51%,#966139 51% 57%,transparent 57% 79%,#ffedce 79%),
+    linear-gradient(90deg,#ffedce 13%,#b6d8d5 13% 48%,#966139 48% 52%,#b6d8d5 52% 87%,#ffedce 87%);
 }

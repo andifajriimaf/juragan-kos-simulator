@@ -31,8 +31,11 @@ export function createDecorToolbar() {
   const options = group('decor-options decor-panel');
   options.id = 'decor-options';
   const reset = button('Reset tata letak'), place = button('Pindah', 'Ketuk lantai untuk menaruh');
-  options.append(reset);
-  heading.append(cancel, title);
+  const styles=button('Gaya','Gaya rumah'),dye=button('Warna','Warna perabot');
+  styles.className='decor-style';dye.className='decor-dye';
+  const designs=button('Desain tersimpan'), album=button('Album renovasi'), tasks=button('Tantangan dekor'), visit=button('Undang Pak RT'), focus=button('Fokus perabot');
+  options.append(designs,album,tasks,visit,focus,reset);
+  heading.append(cancel, title, styles);
   const actions = group('decor-top-actions');
   actions.append(undo, redo, more, save);
   const views = group('decor-views');
@@ -65,7 +68,7 @@ export function createDecorToolbar() {
   const store = button('Ke gudang');
   const buy = button('Beli & Pasang'), abort = button('Batal', 'Batal mencoba');
   buy.className = 'ds-primary';
-  contextual.append(name, place, rotate, move, store, abort, buy);
+  contextual.append(name, place, rotate, move, dye, store, abort, buy);
   const prompt = group('decor-confirm');
   prompt.hidden = true;
   const summary = document.createElement('strong');
@@ -99,6 +102,6 @@ export function createDecorToolbar() {
   catalog.onclick = () => toggle(inventoryBar, catalog);
   closePanels();
   ui.append(top, options, inventoryBar, status, contextual, dock, camera, prompt);
-  return { ui, status, shopButton, renovate, info, iso, plan, title, wallet, buy, abort, prompt, summary, accept, reject, furnitureCatalog, store, undo, redo, reset, cancel, save,
+  return { styles,dye,designs,album,tasks,visit,focus,ui, status, shopButton, renovate, info, iso, plan, title, wallet, buy, abort, prompt, summary, accept, reject, furnitureCatalog, store, undo, redo, reset, cancel, save,
     leftView, rightView, rotate, move, place, contextual, name, closePanels };
 }

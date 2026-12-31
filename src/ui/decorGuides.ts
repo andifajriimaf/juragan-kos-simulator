@@ -1,14 +1,15 @@
 import * as THREE from 'three';
+import { isPartitionId } from '../game/core/ownerPartitions.ts';
 import { halfDepth, halfWidth } from '../game/core/ownerDecor.ts';
 import { OWNER_ROOM_HALF_DEPTH, OWNER_ROOM_HALF_WIDTH } from '../game/core/ownerRoom.ts';
 import type { Furniture } from '../world/ownerLayout';
 
-export function createDecorGuides(group: THREE.Group, scene: THREE.Scene, width: number, initial: Furniture) {
+export function createDecorGuides(group: THREE.Group, scene: THREE.Scene, width: number, depth: number, initial: Furniture) {
   const lines: number[] = [];
-  const depth = OWNER_ROOM_HALF_DEPTH;
+  const front = OWNER_ROOM_HALF_DEPTH, back = front - depth;
   const left = -OWNER_ROOM_HALF_WIDTH, right = left + width;
-  for (let x = left; x <= right; x += 0.3) lines.push(x, 0, -depth, x, 0, depth);
-  for (let z = -depth; z <= depth; z += 0.3) lines.push(left, 0, z, right, 0, z);
+  for (let x = left; x <= right; x += 0.3) lines.push(x, 0, back, x, 0, front);
+  for (let z = back; z <= front; z += 0.3) lines.push(left, 0, z, right, 0, z);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3));
   const grid = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: 0xffeacf }));
@@ -29,7 +30,7 @@ export function createDecorGuides(group: THREE.Group, scene: THREE.Scene, width:
     update(selected: Furniture, chosen: boolean, mounted: boolean, plan: boolean, invalid: boolean) {
       grid.visible = plan || (chosen && !mounted);
       marker.visible = chosen && !mounted;
-      outline.visible = chosen && mounted;
+      outline.visible = chosen && (mounted || isPartitionId(selected.id));
       const color = invalid ? 0xff584b : 0x93ff98;
       if (marker.visible) {
         marker.material.color.setHex(color);

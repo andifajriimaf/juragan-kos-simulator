@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { computeDesiredCamera, type CameraView } from '../src/controls/camera.ts';
-import { getOwnerRoomWalkBounds, OWNER_ROOM_ORIGIN_X, OWNER_ROOM_ORIGIN_Z, OWNER_ROOM_HALF_WIDTH, OWNER_ROOM_HALF_DEPTH, OWNER_ROOM_ANNEX_WIDTH } from '../src/game/core/ownerRoom.ts';
+import { ownerRoomSize, getOwnerRoomWalkBounds, OWNER_ROOM_ORIGIN_X, OWNER_ROOM_ORIGIN_Z, OWNER_ROOM_HALF_WIDTH, OWNER_ROOM_HALF_DEPTH, OWNER_ROOM_ANNEX_WIDTH } from '../src/game/core/ownerRoom.ts';
 import { KosTreeBatches } from '../src/world/kosTreeBatches.ts';
 
 test('owner diorama centres wide shots across all house sizes without changing the close camera', () => {
@@ -51,7 +51,7 @@ test('max zoom fits the entire owner-room shell across camera angles on HP lands
         camera.lookAt(out.look);
         camera.updateMatrixWorld();
         for (const x of [OWNER_ROOM_ORIGIN_X - OWNER_ROOM_HALF_WIDTH, OWNER_ROOM_ORIGIN_X + OWNER_ROOM_HALF_WIDTH + (tier - 1) * OWNER_ROOM_ANNEX_WIDTH]) {
-          for (const z of [OWNER_ROOM_ORIGIN_Z - OWNER_ROOM_HALF_DEPTH, OWNER_ROOM_ORIGIN_Z + OWNER_ROOM_HALF_DEPTH]) {
+          for (const z of [OWNER_ROOM_ORIGIN_Z + ownerRoomSize(tier).back, OWNER_ROOM_ORIGIN_Z + OWNER_ROOM_HALF_DEPTH]) {
             for (const y of [0, 3]) {
               const screen = new THREE.Vector3(x, y, z).project(camera);
               assert.ok(Math.abs(screen.x) < 1 && Math.abs(screen.y) < 1, 'room corner fits in viewport');

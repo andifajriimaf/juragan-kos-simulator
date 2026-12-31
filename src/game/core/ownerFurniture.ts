@@ -6,7 +6,17 @@ export interface FurnitureSpec {
   name: string; category: string; price: number; width: number; depth: number; height: number;
   mount: FurnitureMount; solid: boolean; flat: boolean; top?: number;
 }
+export const WEEKLY_ITEMS=['lantern','orchid','rattanLamp','stool'] as const;
+export type WeeklySku=typeof WEEKLY_ITEMS[number];
+export function weeklyItem(day=1) {
+  return WEEKLY_ITEMS[Math.floor((Math.max(1,day)-1)/7)%WEEKLY_ITEMS.length];
+}
+export function isWeekly(sku: string):sku is WeeklySku { return WEEKLY_ITEMS.some(k=>k===sku); }
 export const OWNER_FURNITURE_CATALOG = {
+  lantern: {name:'Lentera senja', category:'Koleksi', price:115000, width:.46, depth:.46, height:.76, mount:'floor',solid:true,flat:false},
+  orchid: {name:'Anggrek ungu', category:'Koleksi', price:85000, width:.58, depth:.54, height:.96, mount:'floor',solid:true,flat:false},
+  rattanLamp: {name:'Lampu rotan', category:'Koleksi', price:195000, width:.56, depth:.56, height:1.63, mount:'floor',solid:true,flat:false},
+  stool: {name:'Bangku batik', category:'Koleksi', price:125000, width:.62, depth:.62, height:.49, mount:'floor',solid:true,flat:false},
   bed: { name: 'Kasur kayu', category: 'Furnitur', price: 310000, width: 1.29, depth: 2.095, height: 0.985, mount: 'floor', solid: true, flat: false },
   desk: { name: 'Meja kerja', category: 'Furnitur', price: 220000, width: 1.16, depth: 0.609, height: 0.768, mount: 'floor', solid: true, flat: false, top: 0.768 },
   chair: { name: 'Kursi kayu', category: 'Furnitur', price: 125000, width: 0.46, depth: 0.46, height: 0.9, mount: 'floor', solid: true, flat: false },
@@ -65,12 +75,13 @@ export function filterOwnedLayout(layout: Layout, inventory: OwnerFurnitureInven
   const valid = new Set(inventory.items.map(p => p.id));
   return Object.fromEntries(Object.entries(layout).filter(([id]) => !isOwnedId(id) || valid.has(id)));
 }
-type Wallet = Pick<GameState, 'money' | 'ownerDecor' | 'ownerFurniture'>;
+type Wallet = Pick<GameState, 'money' | 'ownerDecor' | 'ownerFurniture'> & { day?:number };
 type Trade = { ok: true; name: string; amount: number } | { ok: false; reason: string };
 export const resalePrice = (sku: FurnitureSku) => Math.floor(OWNER_FURNITURE_CATALOG[sku].price / 2);
 export function buyOwnerFurniture(state: Wallet, sku: FurnitureSku, marketPrice?: number): Trade {
   if (!isSku(sku)) return { ok: false, reason: 'Barang tidak tersedia.' };
   const inventory = readOwnerFurniture(state.ownerFurniture);
+  if(isWeekly(sku) && weeklyItem(state.day)!==sku) return {ok:false,reason:'Koleksi minggu ini sudah berganti.'};
   const item = OWNER_FURNITURE_CATALOG[sku];
   const price = marketPrice ?? item.price;
   // Harga promo tidak boleh melebihi katalog atau lebih rendah dari nilai jual kembali.

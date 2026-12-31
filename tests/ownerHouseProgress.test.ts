@@ -58,7 +58,7 @@ test('Perluasan rumah menambah area jalan, tidak mengubah pintu/spawn & aturan i
   for (const tier of [1, 2, 3, 4] as const) {
     const b = getOwnerRoomWalkBounds(tier);
     assert.equal(b.minX, original.minX);
-    assert.equal(b.minZ, original.minZ);
+    assert.equal(b.minZ, original.minZ - 2.9 * (tier - 1));
     assert.equal(b.maxZ, original.maxZ);
     assert.equal(b.maxX, original.maxX + OWNER_ROOM_ANNEX_WIDTH * (tier - 1));
     assert.ok(isInsideOwnerRoomBounds(OWNER_ROOM_ENTRY.x, OWNER_ROOM_ENTRY.z, tier));
@@ -85,6 +85,12 @@ test('Kamera third-person tidak terpotong di tepi ruang baru', () => {
     yaw: Math.PI / 2, pitch: 0, laundryCamView: 'free', customWalkBounds: b,
   }, false, out);
   assert.ok(out.pos.x > 36);
+  computeDesiredCamera({
+    playerPos: new Vector3(b.minX, 0, b.minZ),
+    cameraMode: 'third_person', isoZoom: 1, isoYaw: 0, isoPitch: 0.7,
+    yaw: Math.PI, pitch: 0, laundryCamView: 'free', customWalkBounds: b,
+  }, false, out);
+  assert.ok(out.pos.z < b.minZ);
 });
 
 test('Menu renovasi menampilkan harga, status terkunci dan level maksimal', () => {
@@ -97,4 +103,5 @@ test('Menu renovasi menampilkan harga, status terkunci dan level maksimal', () =
   html = renderOwnerHouseModal(state);
   assert.equal(html.includes('owner-house-upgrade-'), false);
   assert.match(html, /Sudah level maksimal/);
+  assert.match(html, /14,1 × 14,1 m/);
 });

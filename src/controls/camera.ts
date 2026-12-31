@@ -17,21 +17,21 @@ const ROOM_HALF_HEIGHT = 1.5;
 // Distance required by a perspective view of the room's bounding box.
 // Support functions find the furthest corner in each frustum direction,
 // without constructing vectors, boxes or arrays per frame.
-function boxSupport(x: number, y: number, z: number, halfWidth: number): number {
-  return Math.abs(x) * halfWidth + Math.abs(y) * ROOM_HALF_HEIGHT + Math.abs(z) * OWNER_ROOM_HALF_DEPTH;
+function boxSupport(x: number, y: number, z: number, halfWidth: number, halfDepth: number): number {
+  return Math.abs(x) * halfWidth + Math.abs(y) * ROOM_HALF_HEIGHT + Math.abs(z) * halfDepth;
 }
 
-function ownerWideDistance(halfWidth: number, yaw: number, pitch: number, aspect: number): number {
+function ownerWideDistance(halfWidth: number, halfDepth: number, yaw: number, pitch: number, aspect: number): number {
   const sx = Math.sin(yaw), sz = Math.cos(yaw);
   const sp = Math.sin(pitch), cp = Math.cos(pitch);
   const x = sx * cp, z = sz * cp;
   const v = 1 / (Math.tan(ROOM_CAMERA_HALF_FOV) * FRAME_MARGIN);
   const h = v / Math.max(1, aspect);
   return Math.max(
-    boxSupport(x - sx * sp * v, sp + cp * v, z - sz * sp * v, halfWidth),
-    boxSupport(x + sx * sp * v, sp - cp * v, z + sz * sp * v, halfWidth),
-    boxSupport(x + sz * h, sp, z - sx * h, halfWidth),
-    boxSupport(x - sz * h, sp, z + sx * h, halfWidth),
+    boxSupport(x - sx * sp * v, sp + cp * v, z - sz * sp * v, halfWidth, halfDepth),
+    boxSupport(x + sx * sp * v, sp - cp * v, z + sz * sp * v, halfWidth, halfDepth),
+    boxSupport(x + sz * h, sp, z - sx * h, halfWidth, halfDepth),
+    boxSupport(x - sz * h, sp, z + sx * h, halfWidth, halfDepth),
   );
 }
 
@@ -77,6 +77,7 @@ export function computeDesiredCamera(view: CameraView, insideLaundry: boolean, o
     const base = ISO_BASE_DIST * (inRoom ? 0.56 : 1.0);
     const maxDistance = ownerBounds && wide > 0
       ? ownerWideDistance(OWNER_ROOM_HALF_WIDTH + (ownerBounds.maxX - OWNER_ROOM_WALK_BOUNDS.maxX) / 2,
+        OWNER_ROOM_HALF_DEPTH + (OWNER_ROOM_WALK_BOUNDS.minZ - ownerBounds.minZ) / 2,
         view.isoYaw, pitch, view.camera?.aspect ?? 16 / 9)
       : 0;
     const dist = wide > 0 ? base + wide * (Math.max(base, maxDistance) - base) : base * view.isoZoom;
@@ -115,7 +116,7 @@ export function computeDesiredCamera(view: CameraView, insideLaundry: boolean, o
       view.playerPos.y + 0.9,
       Math.min(view.playerPos.y + (inRoom ? 2.85 : 6.2), view.playerPos.y + 1.55 - sinP * dist)
     ),
-    outsideKos ? z : Math.max(-14, Math.min(25.5, z))
+    outsideKos || ownerBounds ? z : Math.max(-14, Math.min(25.5, z))
   );
   look.set(
     view.playerPos.x - sinY * 3.0,

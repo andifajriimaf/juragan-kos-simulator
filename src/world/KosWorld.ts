@@ -2489,7 +2489,7 @@ export class KosWorld {
   }
 
   public syncState(state: GameState) {
-    const roomReloaded = this.syncOwnerRoomProgress(state.ownerHouse, state.ownerDecor, state.ownerFurniture);
+    const roomReloaded = this.syncOwnerRoomProgress(state.ownerHouse, state.ownerDecor, state.ownerFurniture, state.ownerLife?.look);
     const layout = this.ownerRoomScene.layout;
     // If a renovation made a purchased item's pose invalid, the item stays owned
     // in the warehouse. Reconcile its saved pose so it can be placed/sold again.
@@ -3802,13 +3802,14 @@ export class KosWorld {
   /** Rebuild hanya ketika progres berubah; root efek tidur tetap stabil. */
   public get ownerInterior() { return this.ownerRoomScene; }
 
-  private syncOwnerRoomProgress(raw: OwnerHouseProgress | undefined, decor: GameState['ownerDecor'], inventory?: GameState['ownerFurniture']): boolean {
+  private syncOwnerRoomProgress(raw: OwnerHouseProgress | undefined, decor: GameState['ownerDecor'], inventory?: GameState['ownerFurniture'], look?: OwnerRoomScene['savedLook']): boolean {
     const progress = normalizeOwnerHouse(raw);
     const useNewAssets = this.ownerRoomAssets.ready && !this.ownerRoomScene.assets && !this.ownerRoomActive;
     if (sameOwnerHouse(progress, this.ownerRoomScene.progress) && !useNewAssets) {
       const layout = this.ownerRoomScene.layout;
-      if (layout.saved !== decor || layout.savedInventory !== inventory) {
+      if (layout.saved !== decor || layout.savedInventory !== inventory || this.ownerRoomScene.savedLook !== look) {
         layout.load(decor, inventory);
+        this.ownerRoomScene.loadLook(look);
         this.shadowDirty = true;
         return true;
       }
@@ -3819,10 +3820,12 @@ export class KosWorld {
     const assets = previous.assets ?? (this.ownerRoomAssets.ready && !this.ownerRoomActive ? this.ownerRoomAssets : undefined);
     const next = new OwnerRoomScene(progress, assets, this.ownerRoomAssets);
     next.layout.load(decor, inventory);
+    next.loadLook(look);
     next.group.visible = this.ownerRoomActive;
     if (!previous.lampEnabled) next.toggleLamp();
     for (const obj of previous.getInteractables()) this.removeInteractable(obj);
     next.group.add(this.ownerRoomEffects);
+    previous.guest.hide();
     removeAndDispose(this.scene, previous.group);
     this.ownerRoomScene = next;
     this.scene.add(next.group);
@@ -3852,7 +3855,7 @@ export class KosWorld {
     if (!this.ownerRoomActive) {
       // If loading finished since the last world sync, install before the room becomes visible.
       if (this.ownerRoomAssets.ready && !this.ownerRoomScene.assets) {
-        this.syncOwnerRoomProgress(this.ownerRoomScene.progress, this.ownerRoomScene.layout.saved, this.ownerRoomScene.layout.savedInventory);
+        this.syncOwnerRoomProgress(this.ownerRoomScene.progress, this.ownerRoomScene.layout.saved, this.ownerRoomScene.layout.savedInventory, this.ownerRoomScene.savedLook);
       }
       this.treeBatches.setSuspended(true);
       this.scene.background = this.ownerRoomBackdrop;
@@ -3958,7 +3961,7 @@ export class KosWorld {
     this.updateAmbientWindAndSteam(dt, raining);
     if (this.ownerRoomActive) {
       this.ownerRoomScene.setLampForHour(state.timeOfDay);
-      this.ownerRoomScene.updateWallCutaway(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z);
+      this.ownerRoomScene.updateWallCutaway(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, dt);
       this.scene.showOwnerRoom(this.ownerRoomScene.group, this.playerRoot);
     }
   }
@@ -5283,6 +5286,7 @@ export class KosWorld {
 
   /** Disposes scene GPU resources and clears runtime collections when tearing down the world. */
   public dispose(): void {
+    this.ownerRoomScene.guest.hide();
     this.ownerRoomAssets.dispose();
     this._gameStarted = false;
     for (const room of this.rooms) room.tenantRig?.dispose?.();

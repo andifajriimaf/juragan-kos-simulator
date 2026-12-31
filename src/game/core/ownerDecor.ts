@@ -1,6 +1,7 @@
 import { resolveMount } from './ownerMounts.ts';
 import { isOwnedId, type OwnedId, type FurnitureMount } from './ownerFurniture.ts';
-import { OWNER_ROOM_HALF_WIDTH, OWNER_ROOM_ANNEX_WIDTH, OWNER_ROOM_ORIGIN_X, OWNER_ROOM_ORIGIN_Z } from './ownerRoom.ts';
+import { isPartitionId, PARTITION_LIMIT, PARTITIONS, partitionKind, type PartitionId } from './ownerPartitions.ts';
+import { ownerRoomSize, OWNER_ROOM_HALF_WIDTH, OWNER_ROOM_ANNEX_WIDTH, OWNER_ROOM_HALF_DEPTH, OWNER_ROOM_ORIGIN_X, OWNER_ROOM_ORIGIN_Z } from './ownerRoom.ts';
 
 export const furnitureNames = {
   bed: 'Kasur', chair: 'Kursi kerja', desk: 'Meja kerja', wardrobe: 'Lemari', plant: 'Tanaman',
@@ -10,7 +11,8 @@ export const furnitureNames = {
   dining: 'Meja makan', leftSeat: 'Kursi makan 1', rightSeat: 'Kursi makan 2',
   plant1: 'Tanaman sofa', plant2: 'Tanaman dapur', plant3: 'Tanaman makan',
 };
-export type PieceId = keyof typeof furnitureNames | OwnedId;
+export type PieceId = keyof typeof furnitureNames | OwnedId | PartitionId;
+export function isPieceId(id:string): id is PieceId { return Object.hasOwn(furnitureNames,id) || isOwnedId(id) || isPartitionId(id); }
 export interface Placement { x: number; z: number; turn: number; anchor?: string }
 export type Layout = Partial<Record<PieceId, Placement>>;
 export interface Item extends Placement {
@@ -28,11 +30,13 @@ export interface Item extends Placement {
 export function readLayout(raw: unknown): Layout {
   const result: Layout = {};
   if (!raw || typeof raw !== 'object') return result;
+  let partitions = 0;
   for (const [id, pose] of Object.entries(raw)) {
-    if ((!Object.hasOwn(furnitureNames, id) && !isOwnedId(id)) || !pose || typeof pose !== 'object') continue;
+    if (!isPieceId(id) || !pose || typeof pose !== 'object') continue;
     const { x, z, turn, anchor } = pose;
     if (Number.isFinite(x) && Number.isFinite(z) && Number.isInteger(turn) &&
-      turn >= 0 && turn <= 3 && Math.abs(x) <= 11 && Math.abs(z) <= 2.7) {
+      turn >= 0 && turn <= 3 && Math.abs(x) <= 11 && z >= ownerRoomSize(4).back && z <= OWNER_ROOM_HALF_DEPTH) {
+      if (isPartitionId(id) && ++partitions > PARTITION_LIMIT) continue;
       Object.assign(result, { [id]: { x, z, turn, ...(isOwnedId(id) && typeof anchor === 'string' && /^(window|(?:left|right|back|annex)-[1-3]|owned-[1-9]\d{0,8})$/.test(anchor) ? { anchor } : {}) } });
     }
   }
@@ -55,7 +59,15 @@ export function worldPoint(p: Placement, dx: number, dz: number, yaw = 0) {
 }
 
 const flat = (p: Item) => p.flat ?? (p.id === 'rug' || p.id === 'mat');
-export const furnitureLabel = (p: Item) => p.label ?? (isOwnedId(p.id) ? 'Furnitur' : furnitureNames[p.id]);
+export function furnitureLabel(p: Item) {
+  if (p.label) return p.label;
+  if (isOwnedId(p.id)) return 'Furnitur';
+  if (isPartitionId(p.id)) {
+    const kind = partitionKind(p.id);
+    return kind ? PARTITIONS[kind].label : 'Partisi';
+  }
+  return furnitureNames[p.id];
+}
 function overlaps(p: Item, x: number, z: number, w: number, d: number) {
   return Math.abs(p.x - x) < halfWidth(p) + w - 0.001 &&
     Math.abs(p.z - z) < halfDepth(p) + d - 0.001;
@@ -77,9 +89,9 @@ export function placementError(p: Item, items: readonly Item[], house: number): 
     }
     return '';
   }
-  const right = OWNER_ROOM_HALF_WIDTH + (house - 1) * OWNER_ROOM_ANNEX_WIDTH;
+  const { right, extraDepth } = ownerRoomSize(house);
   if (p.x - halfWidth(p) < -3.51 || p.x + halfWidth(p) > right - 0.09 ||
-      Math.abs(p.z) + halfDepth(p) > 2.55) return 'Di luar kamar';
+      p.z - halfDepth(p) < -2.55 - extraDepth || p.z + halfDepth(p) > 2.55) return 'Di luar kamar';
   if (!flat(p) && overlaps(p, 0, 1.85, 0.64, 0.93)) return 'Jangan tutup pintu';
   if (p.solid && overlaps(p, -3.36, 2, 0.13, 0.24)) return 'Akses saklar terhalang';
   for (const q of items) {
@@ -93,31 +105,60 @@ export function placementError(p: Item, items: readonly Item[], house: number): 
 
 const PLAYER_RADIUS = 0.25;
 
+// Tapak penuh tetap dipakai saat menata. Saat berjalan hanya sisi kusen yang padat.
+export function doorSides(p: Item) {
+  return [-0.75,0.75].map(dx=>({...p,...atOffset(p,dx,0),width:0.5}));
+}
+
 // Periksa akses saat menata perabot, di luar render loop.
 export function accessError(items: readonly Item[], house: number, mode: 'edit' | 'restore' = 'edit'): string {
-  const maxX = 3.15 + (house - 1) * OWNER_ROOM_ANNEX_WIDTH;
-  const solids = items.filter(p => p.solid);
-  const free = (x: number, z: number) => x >= -3.15 && x <= maxX && z >= -2.2 && z <= 2.3 &&
-    !solids.some(p => overlaps(p, x, z, PLAYER_RADIUS, PLAYER_RADIUS));
-  const step = 0.15;
-  const cols = Math.floor((maxX + 3.15) / step) + 1;
-  const seen = new Set<number>();
-  const queue = [21 + cols * 23];
-  const reachable: {x: number; z: number}[] = [];
-  for (let i = 0; i < queue.length; i++) {
-    const k = queue[i];
-    if (seen.has(k)) continue;
-    seen.add(k);
-    const col = k % cols;
-    const x = (col - 21) * step, z = (Math.floor(k / cols) - 23) * step + 1.3;
-    if (!free(x, z)) continue;
-    reachable.push({ x, z });
-    if (col > 0) queue.push(k - 1);
-    if (col < cols - 1) queue.push(k + 1);
-    queue.push(k - cols, k + cols);
+  const { extraWidth, extraDepth } = ownerRoomSize(house);
+  const maxX = 3.15 + extraWidth, minZ = -2.2 - extraDepth;
+  const solids: Item[] = [];
+  for(const p of items) if(p.solid) {
+    if(p.id.startsWith('partition-door-')) solids.push(...doorSides(p));
+    else solids.push(p);
   }
-  const near = (x: number, z: number, distance: number) =>
-    reachable.some(q => Math.hypot(q.x - x, q.z - z) < distance);
+  const free = (x: number, z: number) => x >= -3.15 && x <= maxX && z >= minZ && z <= 2.3 &&
+    !solids.some(p => overlaps(p, x, z, PLAYER_RADIUS, PLAYER_RADIUS));
+  // Rasterisasi jejak sekali per perubahan. Antrean berisi indeks sel, tanpa objek per titik.
+  const step = 0.15, entryZ = 1.3;
+  const left = Math.round(3.15 / step), rear = Math.floor((entryZ - minZ) / step);
+  const cols = left + Math.floor(maxX / step) + 1, rows = rear + Math.floor((2.3 - entryZ) / step) + 1;
+  const grid = new Uint8Array(cols * rows);
+  const queue = new Uint16Array(grid.length);
+  for (const p of solids) {
+    const w = halfWidth(p) + PLAYER_RADIUS - 0.001, d = halfDepth(p) + PLAYER_RADIUS - 0.001;
+    const x0 = Math.max(0, left + Math.ceil((p.x - w) / step));
+    const x1 = Math.min(cols - 1, left + Math.floor((p.x + w) / step));
+    const z0 = Math.max(0, rear + Math.ceil((p.z - d - entryZ) / step));
+    const z1 = Math.min(rows - 1, rear + Math.floor((p.z + d - entryZ) / step));
+    for (let row = z0; row <= z1; row++) grid.fill(1, row * cols + x0, row * cols + x1 + 1);
+  }
+  let count = 0, furthestX = 0, furthestZ = entryZ;
+  function visit(k: number) {
+    if (grid[k] !== 0) return;
+    grid[k] = 2;
+    queue[count++] = k;
+  }
+  visit(rear * cols + left);
+  for (let i = 0; i < count; i++) {
+    const k = queue[i], col = k % cols;
+    furthestX = Math.max(furthestX, (col - left) * step);
+    furthestZ = Math.min(furthestZ, (Math.floor(k / cols) - rear) * step + entryZ);
+    if (col > 0) visit(k - 1);
+    if (col < cols - 1) visit(k + 1);
+    if (k >= cols) visit(k - cols);
+    if (k + cols < grid.length) visit(k + cols);
+  }
+  function near(x: number, z: number, distance: number) {
+    for (let i = 0; i < count; i++) {
+      const dx = (queue[i] % cols - left) * step - x;
+      const dz = (Math.floor(queue[i] / cols) - rear) * step + entryZ - z;
+      if (dx * dx + dz * dz < distance * distance) return true;
+    }
+    return false;
+  }
   if (!near(-3.3, 2, 1)) return 'Buka jalur ke saklar';
   for (const p of items) {
     if (p.id === 'desk' && !near(p.x, p.z, 1.35)) return 'Buka jalur ke meja';
@@ -128,11 +169,12 @@ export function accessError(items: readonly Item[], house: number, mode: 'edit' 
       return p.id === 'bed' ? 'Sisakan ruang di kaki kasur' : 'Sisakan ruang di belakang kursi';
     }
   }
-  // Semua ruang tersambung berurutan. Cukup capai ruang terakhir lewat jalur mana pun.
+  // Jalur boleh memutar, tetapi kedua sisi perluasan harus bisa dicapai.
   // Tata letak lama yang menutup lorong tetap bisa dimuat untuk diperbaiki di editor.
   if (house > 1 && mode === 'edit') {
     const edge = OWNER_ROOM_HALF_WIDTH + (house - 2) * OWNER_ROOM_ANNEX_WIDTH;
-    if (!reachable.some(q => q.x >= edge + PLAYER_RADIUS)) return 'Buka jalur ke ruang tambahan';
+    if (furthestX < edge + PLAYER_RADIUS) return 'Buka jalur ke ruang tambahan';
+    if (furthestZ > ownerRoomSize(house - 1).back - PLAYER_RADIUS) return 'Buka jalur ke ruang belakang';
   }
   return '';
 }

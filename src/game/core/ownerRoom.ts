@@ -5,9 +5,7 @@ import { southZ } from './streetLayout.ts';
 //
 // Interior dibangun terpisah dari halaman kos (jauh di belakang blok) dan hanya
 // ditampilkan saat pemain masuk, jadi tidak bentrok dengan collider, peta kamar,
-// maupun sistem NPC kos. Koordinatnya dipilih agar tetap di dalam clamp kamera
-// third-person (x -11.5..36, z -14..25.5) dan memicu framing dekat "inRoom"
-// kamera isometrik (z < -3.35).
+// maupun sistem NPC kos. Batas kamera dan dekor mengikuti ukuran tiap level.
 
 export const OWNER_ROOM_ORIGIN_X = 25.5;
 export const OWNER_ROOM_ORIGIN_Z = -9.5;
@@ -23,13 +21,32 @@ export const OWNER_ROOM_WALK_BOUNDS = {
   maxZ: OWNER_ROOM_ORIGIN_Z + 2.3,
 } as const;
 
-/** Lebar setiap sayap baru; tetap di dalam batas kamera dunia. */
+/** Pintu depan dan koordinat lokal dekor lama tetap di tempat. */
 export const OWNER_ROOM_ANNEX_WIDTH = 2.3;
 export const OWNER_ROOM_HALF_WIDTH = 3.6;
 export const OWNER_ROOM_HALF_DEPTH = 2.7;
-const WALK_BOUNDS_BY_TIER = ([1, 2, 3, 4] as const).map((tier) => ({
+const ANNEX_DEPTH = 2.9;
+const ROOM_SIZES = ([1, 2, 3, 4] as const).map(tier => {
+  const extraWidth = (tier - 1) * OWNER_ROOM_ANNEX_WIDTH;
+  const extraDepth = (tier - 1) * ANNEX_DEPTH;
+  return {
+    extraWidth, extraDepth,
+    width: 2 * OWNER_ROOM_HALF_WIDTH + extraWidth,
+    depth: 2 * OWNER_ROOM_HALF_DEPTH + extraDepth,
+    centerX: extraWidth / 2, centerZ: -extraDepth / 2,
+    back: -OWNER_ROOM_HALF_DEPTH - extraDepth,
+    right: OWNER_ROOM_HALF_WIDTH + extraWidth,
+  } as const;
+});
+
+export function ownerRoomSize(house: number) {
+  return ROOM_SIZES[ownerHouseTier(house) - 1];
+}
+
+const WALK_BOUNDS_BY_TIER = ROOM_SIZES.map(({ extraWidth, extraDepth }) => ({
   ...OWNER_ROOM_WALK_BOUNDS,
-  maxX: OWNER_ROOM_WALK_BOUNDS.maxX + (tier - 1) * OWNER_ROOM_ANNEX_WIDTH,
+  maxX: OWNER_ROOM_WALK_BOUNDS.maxX + extraWidth,
+  minZ: OWNER_ROOM_WALK_BOUNDS.minZ - extraDepth,
 }));
 
 export function getOwnerRoomWalkBounds(tier: OwnerHouseTier = 1) {
