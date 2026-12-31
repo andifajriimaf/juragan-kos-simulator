@@ -170,6 +170,9 @@ export class KosStaticVisibility {
 
   forView(view: THREE.Frustum): CoverList | undefined {
     if (view === this.light) return this.sun;
+    // Detail ranges are tested before Three projects the remaining meshes.
+    // Do not bind the renderer's frustum slot to our own prepass camera.
+    if (view === this.camera) return this.color;
     // The renderer owns its frustum. Match all planes once per render and
     // leave unrelated lights, probes and other cameras on their normal path.
     if (!this.projected && this.camera) {

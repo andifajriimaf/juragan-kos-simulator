@@ -9,7 +9,7 @@ export type KosPart = {
   captured?: boolean;
 };
 
-export function shown(mesh: THREE.Mesh, scene: THREE.Scene): boolean {
+export function shown(mesh: THREE.Object3D, scene: THREE.Scene): boolean {
   for (let node: THREE.Object3D | null = mesh; node; node = node.parent) {
     if (!node.visible) return false;
     if (node === scene) return true;

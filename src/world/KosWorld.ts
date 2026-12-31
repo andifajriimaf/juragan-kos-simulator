@@ -851,7 +851,7 @@ export class KosWorld {
       world.instances = new KosInstancePass(world.scene, [
         world.sideBusinessGroup, world.ownerRoomScene.group, world.playerRoot,
         ...world.trafficVehicles.map(slot => slot.group),
-      ], world.shadowVolume);
+      ], world.shadowVolume, world.rooms);
       return world;
     } catch (error) {
       world.dispose();

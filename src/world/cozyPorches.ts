@@ -28,6 +28,7 @@ class TrimBatch {
         m.setMatrixAt(i, matrix);
         m.setColorAt(i, this.tint[k][i]);
       });
+      m.name = 'kos-porch-trim';
       m.receiveShadow = true;
       m.castShadow = !k;
       parent.add(m);

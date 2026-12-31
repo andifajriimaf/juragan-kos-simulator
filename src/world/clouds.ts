@@ -89,6 +89,7 @@ export class CloudSystem {
     // Smooth normals retain the soft profile of the 54 distant puffs.
     const sphereGeo = new THREE.SphereGeometry(1, 8, 6);
     const inst = new THREE.InstancedMesh(sphereGeo, cloudMat, totalInstances);
+    inst.name = 'kos-cloud-puffs';
     // The usual single sphere spans the full row, including empty sky.
     // Keep the original draw intact if even one cluster may be in view.
     const world = new THREE.Sphere();

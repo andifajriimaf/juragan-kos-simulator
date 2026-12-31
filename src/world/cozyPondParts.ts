@@ -51,11 +51,11 @@ export function cozyKoi(index: number, material: T.Material) {
     body.oval(cream, side * .085, 0, .01, .063, .012, .034, side * .6);
     body.oval(0x25222c, side * .046, .025, .143, .013, .013, .013);
   }
-  body.finish(group, material);
+  body.finish(group, material).geometry.userData.koiBody = true;
   tailPivot.position.z = -.15;
   const tail = new PondParts();
   for (const side of [-1, 1]) tail.oval(cream, side * .035, 0, -.064, .034, .02, .093, -side * .54);
-  tail.finish(tailPivot, material);
+  tail.finish(tailPivot, material).geometry.userData.koiTail = true;
   group.add(tailPivot);
   return { group, tailPivot };
 }
