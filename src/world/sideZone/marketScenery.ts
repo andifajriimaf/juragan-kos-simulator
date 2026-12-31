@@ -8,6 +8,13 @@ export function beginMarketTrim(scene: THREE.Scene) {
   trimBudget.set(scene, MAX_INDEX_BYTES);
 }
 
+// Rigid LOD decides whether the packed run can win before we touch its buffer.
+type DetailRange = { start: number; count: number };
+const detailLimit = new WeakMap<THREE.Mesh, DetailRange | undefined>();
+export function setMarketDetailLimit(mesh: THREE.Mesh, range: DetailRange | undefined) {
+  detailLimit.set(mesh, range);
+}
+
 type Section = { first: number; end: number; box: THREE.Box3 };
 
 function marketSections(mesh: THREE.Mesh, sections: Section[], count: number) {
@@ -26,16 +33,19 @@ function marketSections(mesh: THREE.Mesh, sections: Section[], count: number) {
   const projection = new THREE.Matrix4();
   const frustum = new THREE.Frustum();
   const prior = mesh.onBeforeRender;
-  let start = 0, length = count, deferred = false;
+  let start = 0, length = count, deferred = false, skipped = false;
   mesh.onBeforeRender = function(renderer, scene, camera, geometry, material, group) {
     prior.call(this, renderer, scene, camera, geometry, material, group);
     const index = geo.index;
     if (!index || (camera as THREE.ArrayCamera).isArrayCamera) return;
     projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(mesh.matrixWorld);
-    if (!projection.equals(previous) || deferred) {
+    const limit = detailLimit.get(mesh);
+    // A fade or return to close detail can happen with the same visible sections.
+    const retry = deferred || (skipped && !limit);
+    if (!projection.equals(previous) || retry) {
       previous.copy(projection);
       frustum.setFromProjectionMatrix(projection);
-      let first = count, end = 0, needed = 0, changed = deferred;
+      let first = count, end = 0, needed = 0, changed = retry;
       for (let i = 0; i < sections.length; i++) {
         const part = sections[i];
         const show = frustum.intersectsBox(part.box) ? 1 : 0;
@@ -51,12 +61,21 @@ function marketSections(mesh: THREE.Mesh, sections: Section[], count: number) {
         // for this draw and retry even if the camera has stopped.
         start = needed ? first : 0;
         length = end - start;
-        deferred = false;
+        deferred = skipped = false;
         if (length > needed) {
           const cost = needed * index.array.BYTES_PER_ELEMENT;
           const budget = trimBudget.get(scene) ?? MAX_INDEX_BYTES;
           if (cost <= budget) {
             trimBudget.set(scene, budget - cost);
+            // Keep the same budget/order and strict LOD comparison as before.
+            length = needed;
+            if (limit && limit.count < needed) {
+              skipped = true;
+              start = limit.start;
+              length = limit.count;
+              geo.setDrawRange(start, length);
+              return;
+            }
             let offset = count;
             for (let i = 0; i < sections.length; i++) {
               if (!visible[i]) continue;
@@ -65,7 +84,6 @@ function marketSections(mesh: THREE.Mesh, sections: Section[], count: number) {
               offset += part.end - part.first;
             }
             start = count;
-            length = needed;
             upload.count = needed;
             index.clearUpdateRanges();
             index.updateRanges.push(upload);

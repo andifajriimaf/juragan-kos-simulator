@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { trimScenery } from './marketScenery.ts';
 import { Kit } from './gardenKit.ts';
 import type { AABB } from '../KosWorld';
 import type { ZoneWalkBounds } from './leftLotScene';
@@ -71,6 +72,14 @@ export function streetDecor(scene: THREE.Scene, lamp: THREE.MeshStandardMaterial
   frame.finish();
   glass.finish();
   lanterns.finish();
+  // Each static kit emits the same contiguous run per crossing. Keep the
+  // animated flags, light pools and lights independent of the camera.
+  for (const mesh of group.children) {
+    if (!(mesh instanceof THREE.Mesh) || mesh instanceof THREE.InstancedMesh ||
+        mesh.castShadow || mesh.geometry.index) continue;
+    const size = mesh.geometry.attributes.position.count / streetXs.length;
+    if (size % 3 === 0) trimScenery(mesh, streetXs.map(() => size), 0.02, 1);
+  }
   const cloth = new THREE.BufferGeometry();
   const pos = new THREE.Float32BufferAttribute(vertices, 3).setUsage(THREE.DynamicDrawUsage);
   cloth.setAttribute('position', pos);

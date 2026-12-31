@@ -194,3 +194,58 @@ test('shop wall data is ready before first view and respects later fades', () =>
   wall.material.transparent = true;
   assert.equal(check(), false);
 });
+
+test('distant rigid detail skips scratch uploads until the first fade or close draw', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async url => new Response(file(String(url)));
+  try {
+    await warmMarketDetail();
+  } finally { globalThis.fetch = originalFetch; }
+  const entry = readMarketDetail(data).get('seed');
+  assert.ok(entry);
+  // Match the real pack layout, with exactly one internal triangle off screen.
+  const geo = new T.BufferGeometry();
+  const points = new T.BufferAttribute(new Float32Array(entry.vertices * 3), 3);
+  points.setX(1, 12);
+  points.setX(2, 1);
+  geo.setAttribute('position', points);
+  const indices = new Uint16Array(entry.original);
+  indices.fill(1, 3, 6);
+  indices.fill(2, 6);
+  geo.setIndex(new T.BufferAttribute(indices, 1));
+  const mesh = new T.Mesh(geo, new T.MeshBasicMaterial());
+  trimScenery(mesh, [3, 3, entry.original - 6], 0, 1, true);
+  installMarketRigidDetail(mesh, 'seed', 18);
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(20, 1);
+  const index = geo.index!;
+  const draw = (distance: number, faded: boolean) => {
+    beginMarketTrim(scene);
+    cam.position.z = distance;
+    cam.updateMatrixWorld();
+    mesh.material.transparent = faded;
+    const args = [null!,scene,cam,geo,mesh.material,null!] as const;
+    mesh.onBeforeRender(...args);
+    const range = { ...geo.drawRange };
+    mesh.onAfterRender(...args);
+    assert.deepEqual(geo.drawRange, { start: 0, count: entry.original });
+    return range;
+  };
+  const far = { start: 2 * entry.original, count: entry.reduced };
+  const close = { start: entry.original, count: entry.original - 3 };
+  assert.deepEqual(draw(25,false), far);
+  assert.deepEqual(draw(25,false), far);
+  assert.equal(index.version, 0);
+  assert.deepEqual(draw(25,true), close);
+  assert.equal(index.version, 1);
+  assert.deepEqual(index.array.slice(close.start,close.start+6), new Uint16Array([0,0,0,2,2,2]));
+  assert.deepEqual(draw(25,false), far);
+  assert.deepEqual(draw(8,false), close);
+  assert.equal(index.version, 1);
+  // Expose the gap and hide it again, then approach without a fade.
+  assert.deepEqual(draw(80,false), far);
+  assert.deepEqual(draw(25,false), far);
+  assert.equal(index.version, 1);
+  assert.deepEqual(draw(8,false), close);
+  assert.equal(index.version, 2);
+  assert.deepEqual(index.array.slice(0,entry.original), indices);
+});
