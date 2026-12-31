@@ -57,6 +57,13 @@
   .hp-four .phone-app-label-short { display: inline; }
 }
 
+/* Kolom 44–55 px perlu nama yang muat juga dengan font sistem yang lebar. */
+.hp-four .phone-label-compact { display: none; }
+@container (width < 56px) {
+  .hp-four .phone-label-regular { display: none; }
+  .hp-four .phone-label-compact { display: inline; }
+}
+
 /* D-31/D-32/D-35/D-36: rekomendasi, aksi cepat, notifikasi bertindak, & kelola semua kamar. */
 .phone-quick-actions { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
 .phone-quick-act-btn { flex:1 1 64px; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; border:1px solid #cbdcbe; background:#f3f7e9; color:#315840; border-radius:12px; font:inherit; font-size:11px; font-weight:700; padding:6px 4px; min-height:44px; cursor:pointer; }

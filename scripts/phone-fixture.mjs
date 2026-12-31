@@ -81,12 +81,23 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
     check(localStorage.getItem(PHONE_THEME_KEY) === 'glass', 'Preferensi tema lama tertimpa');
     for (const id of required) check(ids.has(id), 'Aplikasi hilang: ' + id);
     check(body.querySelector('#btn-open-phone-guide')?.offsetHeight >= 44, 'Tombol Panduan terlalu kecil');
-    for (const label of body.querySelectorAll('.phone-app-label')) {
-      const style = getComputedStyle(label);
-      check(parseFloat(style.fontSize) >= 10 && label.offsetHeight <= Math.ceil(parseFloat(style.lineHeight)) + 1,
-        'Label terlalu kecil atau patah baris: ' + label.innerText);
-      check(label.clientWidth && label.scrollWidth <= label.clientWidth + 1 && label.scrollHeight <= label.clientHeight + 1, 'Label terpotong: ' + label.innerText);
-    }
+    // Lebar font sistem berbeda antarperangkat dan runner Linux.
+    const labels = body.querySelectorAll('.phone-app-label');
+    const checkLabels = () => {
+      for (const label of labels) {
+        const style = getComputedStyle(label);
+        const info = label.innerText + ' (' + style.fontFamily + ', ' + label.clientWidth + 'px)';
+        check(label.innerText.trim() && parseFloat(style.fontSize) >= 10 &&
+          label.offsetHeight <= Math.ceil(parseFloat(style.lineHeight)) + 1,
+          'Label kosong, terlalu kecil atau patah baris: ' + info);
+        check(label.clientWidth && label.scrollWidth <= label.clientWidth + 1 &&
+          label.scrollHeight <= label.clientHeight + 1, 'Label terpotong: ' + info);
+      }
+    };
+    checkLabels();
+    for (const label of labels) label.style.fontFamily = '"DejaVu Sans", system-ui, sans-serif';
+    checkLabels();
+    for (const label of labels) label.style.removeProperty('font-family');
     for (const id of ids) {
       const button = body.querySelector(`.phone-app-icon[data-app="${id}"], .hp-tools [data-app="${id}"]`);
       check(button?.offsetWidth && button.offsetHeight, 'Ikon tersembunyi: ' + id);
