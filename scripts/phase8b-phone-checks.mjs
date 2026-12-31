@@ -25,6 +25,14 @@ export async function checkPhase8bPhone(phone, st, body, check) {
     check(product.open && buy().offsetHeight >= 44, 'Pesan furnitur tidak dapat diketuk');
     buy().click();
     check(purchased === 0 && body.querySelector('[data-purchase-preview]'), 'Transaksi mahal langsung berjalan tanpa preview');
+    const preview = body.querySelector('[data-purchase-preview]');
+    const viewport = preview.parentElement.getBoundingClientRect();
+    for (const button of preview.querySelectorAll('button')) {
+      const rect = button.getBoundingClientRect();
+      check(button.offsetHeight >= 44 && rect.top >= viewport.top - 1 && rect.bottom <= viewport.bottom + 1 &&
+        button.scrollWidth <= button.clientWidth + 1, 'Tombol pembelian terpotong: ' + button.textContent);
+    }
+    check(preview.querySelector('.purchase-copy').clientHeight >= 32, 'Rincian belanja terlalu sempit');
     body.querySelector('[data-cancel-purchase]').click();
     check(!body.querySelector('[data-purchase-preview]') && purchased === 0, 'Batal transaksi tidak aman');
     await waitTap();

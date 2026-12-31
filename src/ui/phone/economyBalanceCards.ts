@@ -19,7 +19,7 @@ import {
 } from '../../game/economy/economyWealthAudit.ts';
 
 const ROW_STYLE =
-  'display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:8px;margin-top:5px;font-size:11px;line-height:1.35;';
+  'padding:6px 8px;border-radius:8px;margin-top:5px;font-size:11px;line-height:1.35;';
 
 /** A-6: kartu prediksi arus kas 5–10 hari ke depan di layar Keuangan. */
 export function renderCashFlowForecastCard(st: GameState): string {
@@ -32,12 +32,12 @@ export function renderCashFlowForecastCard(st: GameState): string {
         row.net === 0 ? 'Rp 0' : `${row.net > 0 ? '+' : '−'}${formatRp(Math.abs(row.net))}`;
       const notes = row.notes.map((n) => escapeHtml(n)).join(' · ') || 'Tidak ada transaksi.';
       return `
-        <div style="${ROW_STYLE}background:${negative ? '#fef2f2' : '#ffffff'};border:1px solid ${negative ? '#fca5a5' : '#e2e8f0'};">
+        <div class="fin-detail-row" style="${ROW_STYLE}background:${negative ? '#fef2f2' : '#ffffff'};border:1px solid ${negative ? '#fca5a5' : '#e2e8f0'};">
           <div style="min-width:0;color:#1e293b;">
             <b>Hari ${row.day}</b> <span style="color:#64748b;font-size:10px;">(+${row.offset} hr)</span><br/>
             <span style="font-size:10px;color:#475569;">${notes}</span>
           </div>
-          <div style="text-align:right;white-space:nowrap;">
+          <div style="text-align:right;">
             <b style="color:${netTone};">${netText}</b><br/>
             <span style="font-size:10px;font-weight:700;color:${negative ? '#b91c1c' : '#0f172a'};">Saldo ${formatRp(row.balance)}</span>
           </div>
@@ -75,12 +75,12 @@ export function renderInvestmentPaybackCard(st: GameState): string {
           ? 'belum langsung balik'
           : `±${row.days} hari (${row.cycles} siklus)`;
       return `
-        <div style="${ROW_STYLE}background:${isBest ? '#f0fdf4' : '#ffffff'};border:1px solid ${isBest ? '#86efac' : '#e2e8f0'};">
+        <div class="fin-detail-row" style="${ROW_STYLE}background:${isBest ? '#f0fdf4' : '#ffffff'};border:1px solid ${isBest ? '#86efac' : '#e2e8f0'};">
           <div style="min-width:0;color:#1e293b;">
             <b>${escapeHtml(row.icon)} ${escapeHtml(row.label)}</b>${isBest ? ' ⭐' : ''}<br/>
             <span style="font-size:10px;color:#475569;">${escapeHtml(row.note)}</span>
           </div>
-          <div style="text-align:right;white-space:nowrap;">
+          <div style="text-align:right;">
             <b>${formatRp(row.cost)}</b><br/>
             <span style="font-size:10px;color:#475569;">${escapeHtml(gain)}</span><br/>
             <span style="font-size:10px;font-weight:700;color:${row.days === null ? '#94a3b8' : '#0f172a'};">${escapeHtml(payback)}</span>

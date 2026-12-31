@@ -77,7 +77,7 @@
   & .remodel .phone-theme-preview { width: 100%; min-height: 68px; }
   & .remodel .phone-theme-preview-legend { flex-wrap: wrap; font-size: var(--note); }
   & .remodel .phone-theme-preview-legend span { font-size: inherit; }
-  & .remodel [data-purchase-preview] .hp-tools { display: grid; grid-template-columns: 1fr; }
+  & .phone-theme-preview-state { font-size: var(--note); }
   & .remodel .shop-requested { outline: 2px solid #c47a2d; }
   & .remodel .agenda-tile:has(svg[viewBox="0 0 40 40"]) { background: #e6efd8; }
 
@@ -92,10 +92,10 @@
     background: linear-gradient(120deg,#fae6b9,#fdebd6); color: #78461e; border-color: #efcfa5;
   }
   & .sky .sky-now:is(.rain,.cloudy) { color: #244f66; background: #d8e9ec; border-color: #bdd4d6; }
-  & .sky-now > div:last-child { text-align: center; font-weight: 700; }
+  & .sky-now > div:last-child { flex: none; white-space: nowrap; text-align: center; font-weight: 700; }
   & .sky-now strong { font-size: 1.85em; font-variant-numeric: tabular-nums; }
   & .sky-now span { display: block; font-size: 1.9em; }
-  & .sky-hours { display: grid; gap: 3px; grid-template-columns: repeat(3,minmax(0,1fr)); }
+  & .sky-hours { display: grid; gap: 3px; grid-template-columns: repeat(auto-fit,minmax(max(30%, 4em),1fr)); }
   & .sky-hours .weather-hour-card {
     background: var(--paper); border: 1px solid var(--line); border-radius: 10px;
     display: grid; justify-items: center; align-content: center; padding: 4px 1px; gap: 1px;

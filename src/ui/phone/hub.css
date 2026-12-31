@@ -18,6 +18,23 @@
 .hp-hub button:not(.hp-card) { background:#11645c; color:white; margin:3px 0; }
 .hp-tools button, .hp-hub button, .hp-card summary { cursor:pointer; }
 .hp-card summary {font-weight:700}
+
+/* Rincian panjang bergulir sendiri agar biaya dan keputusan tetap terlihat. */
+#phone-screen-body [data-purchase-preview].hp-card {
+  display: flex; flex-direction: column; max-height: 100%; gap: 4px; padding: 6px; margin: 0;
+  color: var(--ink); background: var(--paper); border-color: var(--line);
+  font-size: calc(11px * var(--ui-text-scale)); line-height: 1.25;
+  & .purchase-copy { overflow-y: auto; min-height: 0; }
+  & .purchase-copy p { margin: 3px 0; }
+  & .purchase-totals { flex: none; font-size: calc(10.5px * var(--ui-text-scale)); color: var(--pine); overflow-wrap: normal; }
+  & .purchase-totals b { white-space: nowrap; }
+  & .hp-tools { display: grid; grid-template-columns: 1fr auto; margin: 0; gap: 4px; flex: none; }
+  & .hp-tools button {
+    min-height: 44px; padding: 4px 6px; font: inherit; font-weight: 700;
+    background: var(--sand, #f5ead6); color: var(--ink); overflow-wrap: normal;
+  }
+  & .hp-tools [data-confirm-purchase]:enabled { background: var(--pine); color: white; }
+}
 [data-wa-search][hidden], [data-room-card][hidden], [data-flow][hidden], [data-hp-empty][hidden] {display:none !important}
 /* Penanda "Baru": menempel di pojok kanan-atas ikon & digambar di atas glyph. */
 .hp-new {position:absolute; top:-2px; right:calc(50% - 23px); z-index:2; font-size:10px; font-weight:800; line-height:1.1; white-space:nowrap; background:#ffda76; color:#503600; padding:2px 4px; border-radius:6px; box-shadow:0 1px 4px rgba(15,23,42,0.25)}

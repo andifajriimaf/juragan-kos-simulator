@@ -90,7 +90,20 @@
   & [data-pinned=true] .task-row-check { color: var(--rust); }
   & .agenda-list .agenda-copy { white-space: normal; overflow-wrap: anywhere; }
   & .agenda-body > details.hp-card { padding-block: 0; }
-  & .agenda-body > details.hp-card > summary { min-height: 44px; align-content: center; }
+  & :is(.agenda-body, .agenda-panel) :is(.hp-card, [data-phone-section="guidance"] details) > summary,
+  & .task-focus-chip { min-height: 44px; align-content: center; }
+  & :is(.task-focus-hint, .task-history-title, .task-history-label, .task-idle-tag, .task-extra-title,
+    .task-section small, .agenda-panel small, .bank-report-lbl, .bank-section-desc, .fin-summary-day, .fin-sec-lbl,
+    .fin-summary-box span, .fin-card small, .loan-quick-chip) {
+    font-size: var(--note);
+  }
+  /* Biarkan nilai turun utuh sebelum kolom keterangan menjadi terlalu sempit. */
+  & :is(.gp-goal-row, .fin-detail-row) {
+    display: flex; flex-wrap: wrap; align-items: start; gap: 4px 8px; overflow-wrap: normal;
+  }
+  & :is(.gp-goal-row, .fin-detail-row) > :first-child { flex: 1 1 132px; }
+  & :is(.gp-goal-row, .fin-detail-row) > :last-child { margin-left: auto; max-width: 100%; }
+  & :is(.fin-card-head, .gp-posttut-card > div:first-child) { flex-wrap: wrap; }
   & .agenda-more { margin: 8px 0 2px; color: var(--pine); }
 
   /* Kalender */
@@ -141,6 +154,20 @@
   & .agenda-totals > div + div { border-left: 1px solid var(--line); }
   & :is(.agenda-totals,.agenda-tx) .in { color: #347153; }
   & :is(.agenda-totals,.agenda-tx) .out { color: #ac4d2f; }
+  & .bank-section-card :is(button, input) {
+    min-height: 44px; min-width: 44px; max-width: 100%; overflow-wrap: normal; white-space: normal;
+  }
+  & .bank-deposits, & .bank-loan-actions, & .bank-auto-debit {
+    display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px;
+  }
+  & .bank-deposits button, & .bank-loan-actions > button { flex: 1 1 124px; font-size: var(--note); }
+  & .bank-auto-debit { width: 100%; align-items: center; }
+  & .bank-auto-debit > div { flex: 1 1 110px; }
+  & .bank-auto-debit button { flex: 1 0 44px; }
+  & .loan-installment-box .phone-card-actions {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px;
+  }
+  & .loan-installment-box :is(input, .phone-shop-btn, .loan-quick-chip:first-child) { grid-column: 1 / -1; }
   & .bank-report-grid { grid-template-columns: 1fr; }
   & .agenda-search {
     background: var(--paper); display: flex; align-items: center; flex: none; padding-left: 8px;

@@ -67,8 +67,10 @@
     margin: 0 0 4px; white-space: normal; color: var(--ink); background: var(--sand);
     border: none; padding: 6px; text-align: center;
   }
-  & .slim-panel .phone-batch-row { flex-wrap: wrap; }
-  & .slim-panel .phone-batch-tenant { min-width: 64px; }
+  & .slim-panel .hp-card > summary { min-height: 44px; align-content: center; }
+  & .slim-panel .phone-batch-row { display: grid; grid-template-columns: minmax(0,1fr) 44px; gap: 2px; }
+  & .phone-batch-row .phone-ops-mini-btn { grid-area: 1 / 2 / 3; width: 44px; }
+  & .slim-panel .phone-batch-tenant { min-width: 0; }
   & .slim-panel .room-filter-count { margin-left: 6px; }
   & .slim-panel :is(.wa-filter-chip,.room-filter-chip,.phone-shop-tab).active { background: var(--pine); color: #fff; }
   & .phone-scroll-body, & .wa-list, & .wa-thread {
@@ -113,6 +115,9 @@
     background-clip: content-box; padding: 5px 0; border-radius: 20px; text-align: center;
     color: var(--pine); font-weight: 700; white-space: normal;
   }
+  @media (max-height: 380px) {
+    & .shop-header + .slim-tools:has(+ .phone-shop-body > [data-purchase-preview]) { display: none; }
+  }
   & .shop-header + .slim-tools { padding: 0 5px; gap: 4px; }
   & .shop-header + .slim-tools summary, & .slim-tools .slim-target { background-color: #fae6ce; color: #884226; }
   & .slim-target { position: relative; }
@@ -143,6 +148,9 @@
   & .shop-grid-card:nth-child(3n) .slim-art { background-color: #fce0d0; }
   & .slim-price { color: #24604a; font-weight: 700; }
   & .slim-product { display: grid; gap: 5px; padding: 3px 6px 7px; text-align: center; }
+  & :is(.shop-grid-tag, .shop-grid-rent, .shop-req-badge, .phone-shop-card-meta) {
+    font-size: var(--label); white-space: normal; line-height: 1.25;
+  }
   & .shop-payback-note { font-size: var(--label); padding: 6px; }
   & :is(.phone-paint-grid,.phone-shop-grid) { grid-template-columns: 1fr; }
   & .phone-rooms-body { display: flex; flex-direction: column; }

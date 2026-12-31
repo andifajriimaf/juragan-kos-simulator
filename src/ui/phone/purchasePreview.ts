@@ -43,9 +43,9 @@ export function maintenancePurchasePreview(st: GameState): PurchasePreview | nul
 }
 
 export function renderPurchasePreview(quote: PurchasePreview): string {
-  return `<strong>Konfirmasi ${escapeHtml(quote.title)}</strong>
-    <p>${escapeHtml(quote.consequence)}</p>
-    <p>Biaya: <b>${formatRp(quote.cost)}</b> · Saldo setelah: <b>${formatRp(quote.balance - quote.cost)}</b></p>`;
+  return `<div class="purchase-copy"><strong>${escapeHtml(quote.title)}</strong>
+    <p>${escapeHtml(quote.consequence)}</p></div>
+    <div class="purchase-totals">Biaya <b>${formatRp(quote.cost)}</b><br>Saldo setelah <b>${formatRp(quote.balance - quote.cost)}</b></div>`;
 }
 
 /** True hanya ketika aksi boleh diteruskan. Harga/target/saldo diperiksa ulang saat konfirmasi. */
@@ -87,6 +87,6 @@ export function approvePurchase(root: HTMLElement, source: HTMLElement, quote: P
   actions.append(confirm, cancel);
   panel.append(actions);
   container.prepend(panel);
-  panel.scrollIntoView({ block: 'nearest' });
+  panel.scrollIntoView({ block: 'start', behavior: 'instant' });
   return false;
 }

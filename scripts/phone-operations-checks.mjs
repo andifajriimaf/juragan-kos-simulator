@@ -1,4 +1,5 @@
 import { createInitialState } from '../src/game/save/saveState.ts';
+import { startInvestmentGoal } from '../src/game/economy/lateGameInvestment.ts';
 
 export function checkPhoneOperations(phone, body, check, checkSlim, back, recipients) {
   const st = createInitialState('normal');
@@ -94,4 +95,39 @@ export function checkPhoneOperations(phone, body, check, checkSlim, back, recipi
   check(body.querySelector('[data-staff-automation="ujangAutoMaintain"]')?.offsetHeight >= 44, 'Otomasi tidak muncul');
   back();
   check(phone.activeTab === 'staf' && !body.querySelector('.agenda-sheet[open]'), 'Back detail staf gagal');
+
+  phone.open(st, 'tugas');
+  tap('[data-phone-section="guidance"] > summary');
+  const checkRows = selector => {
+    const rows = [...body.querySelectorAll(selector)];
+    check(rows.length && rows.every(row => row.firstElementChild.offsetWidth >= 90 &&
+      row.scrollWidth <= row.clientWidth + 1), 'Kolom deskripsi terjepit ' + selector);
+  };
+  checkRows('.gp-goal-row');
+
+  st.money = 12_345_678;
+  phone.open(st, 'bank');
+  tap('[data-phone-section="invest"] > summary');
+  check(body.querySelector('[data-invest-goal]')?.offsetHeight >= 44, 'Pilih Target terlalu kecil');
+  check(startInvestmentGoal(st, 'reksa_kos').ok, 'Investasi uji gagal dimulai');
+  phone.render();
+  body.querySelector('[data-phone-section="invest"]').open = true;
+  const deposits = [...body.querySelectorAll('[data-invest-deposit]')];
+  check(deposits.length && deposits.every(button => {
+    const range = document.createRange();
+    range.selectNodeContents(button);
+    return button.offsetHeight >= 44 && range.getClientRects().length === 1 &&
+      button.scrollWidth <= button.clientWidth + 1;
+  }), 'Nominal setoran terpecah atau terpotong');
+  tap('[data-bank-tab="keuangan"]');
+  checkRows('.fin-detail-row');
+  st.risk = { ...st.risk, loanBalance: 3_000_000, loanSource: 'bank', unpaidStaffSalary: 250_000 };
+  phone.open(st, 'bank');
+  tap('[data-bank-tab="pinjaman"]');
+  tap('#phone-toggle-installment');
+  const chips = body.querySelectorAll('[data-cicil]');
+  check(chips.length === 3 && [...body.querySelectorAll('.bank-section-card :is(button,input)')]
+    .every(el => el.offsetHeight >= 44 && el.offsetWidth >= 44), 'Kontrol pinjaman terlalu kecil');
+  tap('[data-cicil]');
+  check(body.querySelector('#phone-installment-input').value === chips[0].dataset.cicil, 'Nominal cicilan tidak sesuai');
 }

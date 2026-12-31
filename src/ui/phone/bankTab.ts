@@ -204,7 +204,7 @@ function renderBankLoanCard(st: GameState, view: BankTabView, loanBal: number, l
               </div>`
             : ''
         }
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+        <div class="bank-loan-actions">
           ${
             loanBal > 0
               ? (() => {
@@ -214,15 +214,15 @@ function renderBankLoanCard(st: GameState, view: BankTabView, loanBal: number, l
                   const defaultCicil = Math.min(loanBal, Math.max(minCicil, Math.min(Math.max(0, st.money), quarter)));
                   const autoDebitOn = Boolean(risk?.loanAutoDebit);
                   return `
-                    <div style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:9px;background:${autoDebitOn ? '#f0fdf4' : '#f8fafc'};border:1px solid ${autoDebitOn ? '#86efac' : '#cbd5e1'};margin-bottom:4px;">
+                    <div class="bank-auto-debit" style="padding:7px 9px;border-radius:9px;background:${autoDebitOn ? '#f0fdf4' : '#f8fafc'};border:1px solid ${autoDebitOn ? '#86efac' : '#cbd5e1'};margin-bottom:4px;">
                       <div style="font-size:11px;line-height:1.35;color:#1e293b;">
                         <b>Auto-Debit Bulanan:</b> <span style="color:${autoDebitOn ? '#15803d' : '#64748b'};font-weight:800;">${autoDebitOn ? 'AKTIF' : 'NONAKTIF'}</span><br/>
                         <span style="color:#64748b;font-size:10px;">Potong otomatis min. ${formatRp(minCicil)} tiap 30 hari jika saldo cukup</span>
                       </div>
-                      <button type="button" id="phone-toggle-loan-autodebit" class="phone-shop-btn ${autoDebitOn ? 'buy' : ''}" style="white-space:nowrap;width:auto;padding:5px 10px;font-size:11px;${autoDebitOn ? 'background:#16a34a;' : 'background:#e2e8f0;color:#334155;'}">${autoDebitOn ? 'ON' : 'OFF'}</button>
+                      <button type="button" id="phone-toggle-loan-autodebit" class="phone-shop-btn ${autoDebitOn ? 'buy' : ''}" style="padding:5px 10px;font-size:11px;${autoDebitOn ? 'background:#16a34a;' : 'background:#e2e8f0;color:#334155;'}">${autoDebitOn ? 'ON' : 'OFF'}</button>
                     </div>
-                    <button id="phone-repay-full" class="phone-shop-btn buy" style="flex:1;background:linear-gradient(135deg,#16a34a,#15803d);">Lunasin (${formatRp(loanBal)})</button>
-                    <button id="phone-toggle-installment" class="phone-shop-btn" style="flex:1;background:${view.showInstallmentForm ? '#0f172a' : '#ea580c'};color:#fff;">${view.showInstallmentForm ? 'Tutup Cicilan' : 'Nyicil Utang'}</button>
+                    <button id="phone-repay-full" class="phone-shop-btn buy" style="background:linear-gradient(135deg,#16a34a,#15803d);">Lunasin (${formatRp(loanBal)})</button>
+                    <button id="phone-toggle-installment" class="phone-shop-btn" style="background:${view.showInstallmentForm ? '#0f172a' : '#ea580c'};color:#fff;">${view.showInstallmentForm ? 'Tutup Cicilan' : 'Nyicil Utang'}</button>
                     ${
                       view.showInstallmentForm
                         ? `
@@ -249,18 +249,18 @@ function renderBankLoanCard(st: GameState, view: BankTabView, loanBal: number, l
               : tier.loanAllowed
               ? `${
                   !st.upgrades.lantai_2 && occRooms.length >= 3
-                    ? `<button id="phone-loan-kur" class="phone-shop-btn buy" style="flex:1;background:linear-gradient(135deg,#15803d,#16a34a);">🏗️ KUR Lantai 2 +Rp 2.500.000 (5%/bln)</button>`
+                    ? `<button id="phone-loan-kur" class="phone-shop-btn buy" style="background:linear-gradient(135deg,#15803d,#16a34a);">🏗️ KUR Lantai 2 +Rp 2.500.000 (5%/bln)</button>`
                     : ''
-                }<button id="phone-loan-bank" class="phone-shop-btn buy" style="flex:1;">Pinjam Bank +${formatRp(ECONOMY_CONFIG.debt.bankLoanAmount)} (10%/bln)</button>`
-              : `<button id="phone-loan-shark" class="phone-shop-btn buy" style="flex:1;background:#b91c1c;">Bank Menolak! Pinjam Rentenir +${formatRp(ECONOMY_CONFIG.debt.sharkLoanAmount)} (20%/bln)</button>`
+                }<button id="phone-loan-bank" class="phone-shop-btn buy">Pinjam Bank +${formatRp(ECONOMY_CONFIG.debt.bankLoanAmount)} (10%/bln)</button>`
+              : `<button id="phone-loan-shark" class="phone-shop-btn buy" style="background:#b91c1c;">Bank Menolak! Pinjam Rentenir +${formatRp(ECONOMY_CONFIG.debt.sharkLoanAmount)} (20%/bln)</button>`
           }
         </div>
         ${
           st.money < 0 || criticalLeft !== null || loanBal > 0
-            ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:7px;">
-                <button id="phone-emg-sell" class="phone-shop-btn" style="flex:1;background:#f59e0b;color:#fff;font-size:10.5px;">Jual Barang (50%)</button>
-                <button id="phone-emg-daily" class="phone-shop-btn" style="flex:1;background:#0284c7;color:#fff;font-size:10.5px;">Sewa Harian</button>
-                <button id="phone-emg-advance" class="phone-shop-btn" style="flex:1;background:#7c3aed;color:#fff;font-size:10.5px;">Bayar Muka</button>
+            ? `<div class="bank-loan-actions">
+                <button id="phone-emg-sell" class="phone-shop-btn" style="background:#f59e0b;color:#fff;font-size:10.5px;">Jual Barang (50%)</button>
+                <button id="phone-emg-daily" class="phone-shop-btn" style="background:#0284c7;color:#fff;font-size:10.5px;">Sewa Harian</button>
+                <button id="phone-emg-advance" class="phone-shop-btn" style="background:#7c3aed;color:#fff;font-size:10.5px;">Bayar Muka</button>
               </div>`
             : ''
         }
@@ -331,7 +331,7 @@ function renderInvestmentGoalCard(st: GameState): string {
       .filter((amt) => amt > 0)
       .map((amt) => {
         const canPay = st.testMode || st.money >= amt;
-        return `<button type="button" data-invest-deposit="${amt}" class="phone-shop-btn ${canPay ? 'buy' : 'locked'}" style="flex:1;font-size:10.5px;padding:5px 6px;" ${canPay ? '' : 'disabled'}>Setor ${formatRp(amt)}</button>`;
+        return `<button type="button" data-invest-deposit="${amt}" class="phone-shop-btn ${canPay ? 'buy' : 'locked'}" style="padding:5px 6px;" ${canPay ? '' : 'disabled'}>Setor ${formatRp(amt)}</button>`;
       })
       .join('');
     return `
@@ -345,7 +345,7 @@ function renderInvestmentGoalCard(st: GameState): string {
           <div style="width:${progressPct}%;height:100%;background:linear-gradient(90deg,#0ea5e9,#2563eb);"></div>
         </div>
         <div class="cal-detail-desc bank-section-desc">Sisa target <b>${formatRp(remaining)}</b> · manfaat: ${escapeHtml(spec.benefitLabel)}</div>
-        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;">${depositBtns}</div>
+        <div class="bank-deposits">${depositBtns}</div>
         <button type="button" data-invest-cancel="1" class="phone-shop-btn" style="width:100%;margin-top:5px;background:#e2e8f0;color:#334155;font-size:10.5px;">Batalkan Target (kembalikan ${formatRp(saved)})</button>
         <div class="cal-detail-desc" style="margin-top:4px;font-size:10px;color:#64748b;">Setor bertahap kapan saja — tidak wajib. ${escapeHtml(spec.description)}</div>
         ${completedRows}

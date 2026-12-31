@@ -34,13 +34,13 @@ export function renderPostTutorialCard(st: GameState): string {
     .map((g) => {
       const isPrimary = obj.primary?.id === g.id;
       return `
-        <div class="gp-goal-row" style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:5px 7px;border-radius:8px;margin-top:4px;background:${g.done ? '#f0fdf4' : isPrimary ? '#fffbeb' : '#ffffff'};border:1px solid ${g.done ? '#86efac' : isPrimary ? '#fcd34d' : '#e2e8f0'};">
+        <div class="gp-goal-row" style="padding:5px 7px;border-radius:8px;margin-top:4px;background:${g.done ? '#f0fdf4' : isPrimary ? '#fffbeb' : '#ffffff'};border:1px solid ${g.done ? '#86efac' : isPrimary ? '#fcd34d' : '#e2e8f0'};">
           <div style="min-width:0;font-size:11px;line-height:1.35;color:#1e293b;">
-            <b>${g.done ? '✅' : g.icon} ${escapeHtml(g.title)}</b>${isPrimary ? ' <span style="font-size:9px;font-weight:800;color:#b45309;">FOKUS</span>' : ''}<br/>
+            <b>${g.done ? '✅' : g.icon} ${escapeHtml(g.title)}</b>${isPrimary ? ' <span style="font-size:var(--note);font-weight:800;color:#b45309;">FOKUS</span>' : ''}<br/>
             <span style="font-size:10px;color:#475569;">${escapeHtml(g.detail)}</span><br/>
             <span style="font-size:9.5px;color:#64748b;">${escapeHtml(g.menuHint)}</span>
           </div>
-          <span style="font-size:10px;font-weight:800;color:${g.done ? '#15803d' : '#0f172a'};white-space:nowrap;">${escapeHtml(g.progress)}</span>
+          <span style="font-size:10px;font-weight:800;color:${g.done ? '#15803d' : '#0f172a'};">${escapeHtml(g.progress)}</span>
         </div>`;
     })
     .join('');
