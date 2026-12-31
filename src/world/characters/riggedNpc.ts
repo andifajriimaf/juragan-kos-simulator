@@ -331,6 +331,7 @@ export function createRiggedGlbNpc(
   let walkTimeScale = 1;
   let umbrella: ReturnType<typeof createPalmUmbrellaMesh> | null = null;
   let umbrellaHex = -1;
+  const palmInverse = new THREE.Matrix4();
   let handPhoneGroup: THREE.Group | null = null;
   if (actIdle && explicitIdle && explicitIdle.duration > 0.1) {
     // Randomize idle clip starting phase so nearby NPCs never bob in robotic unison
@@ -1001,10 +1002,12 @@ export function createRiggedGlbNpc(
         } else {
           umbrella.group.visible = true;
           bHandR.getWorldPosition(_vA);
-          root.worldToLocal(_vA);
+          // getWorldPosition refreshed the hand and all its ancestors.
+          palmInverse.copy(root.matrixWorld).invert();
+          _vA.applyMatrix4(palmInverse);
           if (bForeR) {
-            bForeR.getWorldPosition(_vB);
-            root.worldToLocal(_vB);
+            if (bHandR.parent !== bForeR) bForeR.updateWorldMatrix(true, false);
+            _vB.setFromMatrixPosition(bForeR.matrixWorld).applyMatrix4(palmInverse);
             // The hand joint is at the wrist. Scale the reach to the character's forearm.
             _vB.subVectors(_vA, _vB);
             _vA.addScaledVector(_vB, PALM_REACH_FOREARM_RATIO);
