@@ -42,6 +42,8 @@ export class ActorPart {
 }
 
 type Geometry = THREE.BufferGeometry;
+// Optional domain-specific range, installed before the distant buffer reaches WebGL.
+export const prepareActorDetail = new WeakMap<Geometry, (far: Geometry) => void>();
 type Detail = { far?: Geometry[]; pending?: Promise<void>; disposed: boolean };
 
 // SkeletonUtils clones share the template's vertex buffers and distant indices.
@@ -71,6 +73,7 @@ function decode(data: ArrayBuffer, originals: Geometry[]): Geometry[] {
     const geo = new THREE.BufferGeometry();
     for (const [name, attr] of Object.entries(source.attributes)) geo.setAttribute(name, attr);
     geo.setIndex(new THREE.BufferAttribute(indices[i], 1));
+    prepareActorDetail.get(source)?.(geo);
     geo.boundingBox = source.boundingBox;
     geo.boundingSphere = source.boundingSphere;
     return geo;

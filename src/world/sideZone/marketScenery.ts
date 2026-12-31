@@ -1,9 +1,88 @@
 import * as THREE from 'three';
 
+// Market only. Never mutate the original range used for picking or walls.
+// Keep a contiguous scratch region for visible runs in the same GPU buffer.
+const trimBudget = new WeakMap<THREE.Scene, number>();
+const MAX_INDEX_BYTES = 128 * 1024;
+export function beginMarketTrim(scene: THREE.Scene) {
+  trimBudget.set(scene, MAX_INDEX_BYTES);
+}
+
+type Section = { first: number; end: number; box: THREE.Box3 };
+
+function marketSections(mesh: THREE.Mesh, sections: Section[], count: number) {
+  const geo = mesh.geometry;
+  const source = geo.index;
+  if (!source) return;
+  const data = source.array instanceof Uint16Array ? new Uint16Array(count * 2) : new Uint32Array(count * 2);
+  data.set(source.array);
+  geo.setIndex(new THREE.BufferAttribute(data, 1).setUsage(THREE.DynamicDrawUsage));
+  geo.setDrawRange(0, count);
+
+  const upload = { start: count, count: 0 };
+  const visible = new Uint8Array(sections.length);
+  visible.fill(1);
+  const previous = new THREE.Matrix4().makeScale(0, 0, 0);
+  const projection = new THREE.Matrix4();
+  const frustum = new THREE.Frustum();
+  const prior = mesh.onBeforeRender;
+  let start = 0, length = count, deferred = false;
+  mesh.onBeforeRender = function(renderer, scene, camera, geometry, material, group) {
+    prior.call(this, renderer, scene, camera, geometry, material, group);
+    const index = geo.index;
+    if (!index || (camera as THREE.ArrayCamera).isArrayCamera) return;
+    projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(mesh.matrixWorld);
+    if (!projection.equals(previous) || deferred) {
+      previous.copy(projection);
+      frustum.setFromProjectionMatrix(projection);
+      let first = count, end = 0, needed = 0, changed = deferred;
+      for (let i = 0; i < sections.length; i++) {
+        const part = sections[i];
+        const show = frustum.intersectsBox(part.box) ? 1 : 0;
+        if (show !== visible[i]) changed = true;
+        visible[i] = show;
+        if (!show) continue;
+        first = Math.min(first, part.first);
+        end = part.end;
+        needed += part.end - part.first;
+      }
+      if (changed) {
+        // Always cover every visible section. If busy, include internal gaps
+        // for this draw and retry even if the camera has stopped.
+        start = needed ? first : 0;
+        length = end - start;
+        deferred = false;
+        if (length > needed) {
+          const cost = needed * index.array.BYTES_PER_ELEMENT;
+          const budget = trimBudget.get(scene) ?? MAX_INDEX_BYTES;
+          if (cost <= budget) {
+            trimBudget.set(scene, budget - cost);
+            let offset = count;
+            for (let i = 0; i < sections.length; i++) {
+              if (!visible[i]) continue;
+              const part = sections[i];
+              index.array.copyWithin(offset, part.first, part.end);
+              offset += part.end - part.first;
+            }
+            start = count;
+            length = needed;
+            upload.count = needed;
+            index.clearUpdateRanges();
+            index.updateRanges.push(upload);
+            index.needsUpdate = true;
+          } else deferred = cost <= MAX_INDEX_BYTES;
+        }
+      }
+    }
+    geo.setDrawRange(start, length);
+  };
+  mesh.onAfterRender = () => geo.setDrawRange(0, count);
+}
+
 // Dedicated non-casting scenery only. Pack visible indexed sections into
 // a single draw, preserving their order. Keep the rest at the end so the
 // complete geometry is still available for raycasts and subsequent views.
-export function trimScenery(mesh: THREE.Mesh, counts: number[], sway = 0, runSize = 6) {
+export function trimScenery(mesh: THREE.Mesh, counts: number[], sway = 0, runSize = 6, market = false) {
   const geo = mesh.geometry;
   const { position } = geo.attributes;
   const point = new THREE.Vector3();
@@ -24,6 +103,7 @@ export function trimScenery(mesh: THREE.Mesh, counts: number[], sway = 0, runSiz
     return { first, end: start, box };
   });
   const index = geo.index;
+  if (market && index && start === index.count) return marketSections(mesh, sections, start);
   const original = index?.array.slice();
   const visible = new Uint8Array(sections.length);
   visible.fill(1);
@@ -78,7 +158,7 @@ export function trimMarketMesh(mesh: THREE.Mesh, triangles = 96) {
   const counts: number[] = [];
   const stride = triangles * 3;
   for (let i = 0; i < index.count; i += stride) counts.push(Math.min(stride, index.count - i));
-  if (counts.length > 1) trimScenery(mesh, counts, 0, 1);
+  if (counts.length > 1) trimScenery(mesh, counts, 0, 1, true);
 }
 
 // Static gate and alley trim from the coloured kit uses unindexed triangles.

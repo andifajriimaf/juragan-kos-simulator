@@ -11,6 +11,7 @@ import { loadMarketModel } from './marketModels';
 import type { AABB } from '../KosWorld.ts';
 import { computeStreetCrowdLevels, computeStreetCrowdLevelsInto } from '../streetCrowdSchedule.ts';
 import { buildRealisticCar, type VehicleFactoryHost } from '../vehicleFactory.ts';
+import { installMarketRigidDetail } from './marketDetail.ts';
 import { mountCozyVehicle } from '../cozyVehicles.ts';
 import { makeOmelanSprite as createOmelanSprite } from '../signTextures.ts';
 import {
@@ -127,7 +128,13 @@ export class MarketTraffic {
           v.wheels = v.axles = marketAxles(wheels);
           // The market has no headlight registry. Its old beam was permanently transparent.
           const body = built.group.getObjectByName('Body');
-          if (body instanceof THREE.Mesh) trimMarketMesh(body, 64);
+          if (body instanceof THREE.Mesh) {
+            trimMarketMesh(body, 64);
+            installMarketRigidDetail(body, sp.model, 16);
+          }
+          if (v.axles.length === 2) v.axles.forEach((axle, i) => {
+            if (axle instanceof THREE.Mesh) installMarketRigidDetail(axle, sp.model + i, 14);
+          });
         }, fallback);
     }
   }

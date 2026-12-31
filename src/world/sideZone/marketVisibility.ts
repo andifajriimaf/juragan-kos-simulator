@@ -20,7 +20,7 @@ export function shopWalls(model: THREE.Group): Wall[] {
     const { index, attributes } = mesh.geometry;
     if (!index) return;
     const box = new THREE.Box3();
-    for (let i = 0; i+5 < index.count; i += 3) {
+    for (let i = 0; i+5 < Math.min(index.count, mesh.geometry.drawRange.count); i += 3) {
       box.makeEmpty();
       for (let k = 0; k < 6; k++) {
         box.expandByPoint(points[k].fromBufferAttribute(attributes.position, index.getX(i+k)).applyMatrix4(mesh.matrixWorld));
@@ -75,6 +75,10 @@ export function behindWall(wall: Wall, eye: THREE.Vector3, body: THREE.Box3, nea
 
 export const marketPoseBoxes = new WeakMap<THREE.Object3D, ReturnType<typeof poseBounds>>();
 const shopCache = new WeakMap<THREE.Scene, Wall[]>();
+export function warmMarketWalls(scene: THREE.Scene, model: THREE.Group) {
+  shopCache.set(scene, shopWalls(model));
+}
+
 export function installMarketVisibility(mesh: THREE.SkinnedMesh) {
   if (mesh.morphTargetInfluences?.length || mesh.bindMode !== THREE.AttachedBindMode) return;
   const bounds = poseBounds(mesh);
@@ -82,13 +86,14 @@ export function installMarketVisibility(mesh: THREE.SkinnedMesh) {
   const eye = new THREE.Vector3(), projection = new THREE.Matrix4(), frustum = new THREE.Frustum();
   const sphere = new THREE.Sphere();
   let range = mesh.geometry.drawRange;
-  let saved = 0;
+  let saved = 0, savedStart = 0;
   // The normal render pass runs after shadow maps. Keep animation, shadows,
   // raycast proxies and the original draw range for every other pass intact.
   mesh.onBeforeRender = (_, scene, camera) => {
     // LOD swaps geometry, so the startup range is not necessarily the one being drawn.
     range = mesh.geometry.drawRange;
     saved = range.count;
+    savedStart = range.start;
     const view = camera as THREE.PerspectiveCamera;
     if (!view.isPerspectiveCamera || (camera as THREE.ArrayCamera).isArrayCamera || scene.overrideMaterial) return;
     eye.setFromMatrixPosition(camera.matrixWorld);
@@ -113,7 +118,7 @@ export function installMarketVisibility(mesh: THREE.SkinnedMesh) {
     if (street) return;
     if (hiddenByShop(scene, view, eye, box)) range.count = 0;
   };
-  mesh.onAfterRender = () => { range.count = saved; };
+  mesh.onAfterRender = () => { range.start = savedStart; range.count = saved; };
 }
 
 export function hiddenByShop(scene: THREE.Scene, view: THREE.PerspectiveCamera, eye: THREE.Vector3, box: THREE.Box3) {
