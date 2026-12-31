@@ -1,9 +1,11 @@
+import { builtInArt, manualAnchor, supportedBy } from './ownerWallFaces.ts';
 import { resolveMount } from './ownerMounts.ts';
 import { isOwnedId, type OwnedId, type FurnitureMount } from './ownerFurniture.ts';
 import { isPartitionId, PARTITION_LIMIT, PARTITIONS, partitionKind, type PartitionId } from './ownerPartitions.ts';
 import { ownerRoomSize, OWNER_ROOM_HALF_WIDTH, OWNER_ROOM_ANNEX_WIDTH, OWNER_ROOM_HALF_DEPTH, OWNER_ROOM_ORIGIN_X, OWNER_ROOM_ORIGIN_Z } from './ownerRoom.ts';
 
 export const furnitureNames = {
+  ...builtInArt,
   bed: 'Kasur', chair: 'Kursi kerja', desk: 'Meja kerja', wardrobe: 'Lemari', plant: 'Tanaman',
   slippers: 'Sandal', nightstand: 'Nakas', rug: 'Karpet', bin: 'Tempat sampah', satchel: 'Tas',
   powerStrip: 'Stopkontak', cabinet: 'Kabinet', bookshelf: 'Rak buku', hamper: 'Keranjang', fan: 'Kipas',
@@ -37,7 +39,12 @@ export function readLayout(raw: unknown): Layout {
     if (Number.isFinite(x) && Number.isFinite(z) && Number.isInteger(turn) &&
       turn >= 0 && turn <= 3 && Math.abs(x) <= 11 && z >= ownerRoomSize(4).back && z <= OWNER_ROOM_HALF_DEPTH) {
       if (isPartitionId(id) && ++partitions > PARTITION_LIMIT) continue;
-      Object.assign(result, { [id]: { x, z, turn, ...(isOwnedId(id) && typeof anchor === 'string' && /^(window|(?:left|right|back|annex)-[1-3]|owned-[1-9]\d{0,8})$/.test(anchor) ? { anchor } : {}) } });
+      const owned = isOwnedId(id);
+      const valid = typeof anchor === 'string' && (
+        ((owned || Object.hasOwn(builtInArt,id)) && manualAnchor(anchor)) ||
+        (owned && /^(window|(?:left|right|back|annex)-[1-3]|owned-[1-9]\d{0,8})$/.test(anchor))
+      );
+      result[id] = { x, z, turn, ...(valid ? { anchor } : {}) };
     }
   }
   return result;
@@ -83,7 +90,22 @@ export function placementError(p: Item, items: readonly Item[], house: number): 
       // Wall items must not intersect tall floor furniture.
       const inward = atOffset(point, 0, p.depth / 2);
       const projected = { ...p, ...point, ...inward };
-      if (items.some(q => q.id !== p.id && (!q.mount || q.mount === 'floor') &&
+      if (p.mount === 'wall') {
+        const top = point.y + (p.height ?? 0);
+        if (point.roomWall === 'back' && Math.abs(point.x) < 1.21+p.width/2 &&
+          point.y < 2.62 && top > .94) return 'Jangan tutup jendela';
+        if (point.roomWall === 'left' && Math.abs(point.z-2) < .13+p.width/2 &&
+          point.y < 1.5 && top > 1.05) return 'Jangan tutup saklar';
+        for (const q of items) {
+          if (q.id === p.id || q.mount !== 'wall') continue;
+          const other = resolveMount(q,items,house);
+          if (!other || point.y >= other.y+(q.height??0) || top <= other.y) continue;
+          const pos = atOffset(other,0,q.depth/2);
+          const box = {...q,turn:other.turn};
+          if (overlaps(projected,pos.x,pos.z,halfWidth(box),halfDepth(box))) return 'Hiasan bertumpuk';
+        }
+      }
+      if (items.some(q => q.id !== p.id && !supportedBy(p.anchor,q.id) && (!q.mount || q.mount === 'floor') &&
         (q.height ?? (q.id === 'wardrobe' ? 2.1 : q.id === 'bookshelf' || q.id === 'fridge' ? 1.8 : 1.1)) > point.y &&
         overlaps(projected, q.x, q.z, halfWidth(q), halfDepth(q)))) return 'Terhalang furnitur tinggi';
     }

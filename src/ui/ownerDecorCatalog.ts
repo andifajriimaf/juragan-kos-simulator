@@ -33,7 +33,7 @@ export function createDecorCatalog(close: () => void) {
   };
   const roomTab = button('Di rumah');
   const warehouseTab = button('Gudang (0)');
-  const partitionTab = button('Partisi');
+  const partitionTab = button('Dinding');
   partitionTab.className = 'decor-partition-tab';
   const hide = button('Tutup ▾');
   hide.onclick = close;
@@ -126,6 +126,13 @@ export function decorThumbnail(key: string) {
   const visual = document.createElement('span');
   visual.className = 'decor-card-thumbnail';
   visual.setAttribute('aria-hidden', 'true');
+  if (key === 'room/calendar' || key === 'room/hooks') {
+    visual.textContent = key === 'room/calendar' ? '📅' : '🧥';
+    visual.classList.add('decor-rare');
+    return visual;
+  }
+  if (key === 'room/homeClock') key = 'sku/wall_clock';
+  if (key === 'room/homePhoto' || key === 'room/smallPhoto') key = 'sku/family_photo';
   const sku = key.slice(4);
   if(key.startsWith('sku/') && isWeekly(sku)){
     visual.textContent={lantern:'🏮',orchid:'🪻',rattanLamp:'💡',stool:'🪑'}[sku];

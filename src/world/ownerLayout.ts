@@ -1,3 +1,4 @@
+import { supportedBy, type ArtId, faceFor, wallPose } from '../game/core/ownerWallFaces.ts';
 import * as THREE from 'three';
 import { doorSides, accessError, halfDepth, halfWidth, placementError, readLayout, worldPoint,
   type Item, type Layout, type PieceId, type Placement } from '../game/core/ownerDecor.ts';
@@ -19,6 +20,7 @@ export interface Furniture extends Item {
   collider?: AABB;
   jamb?: AABB;
   doors?: THREE.Mesh[];
+  art?: THREE.Group[];
 }
 
 const props: Partial<Record<PieceId, [number, number]>> = {
@@ -51,6 +53,8 @@ export class OwnerLayout {
     if (editing) {
       for (const panel of this.partitions) {
         panel.root.scale.y = 1;
+        if (panel.art) for (const root of panel.art) root.visible = true;
+        panel.art = undefined;
         if(panel.doors) {
           panel.doors[0].position.x=-.75;
           panel.doors[1].position.x=.75;
@@ -59,6 +63,9 @@ export class OwnerLayout {
       this.unbatch?.();
       this.unbatch = undefined;
     } else if (!this.unbatch) {
+      for (const panel of this.partitions) {
+        panel.art = this.items.filter(q => supportedBy(q.anchor,panel.id)).map(q=>q.root);
+      }
       this.indoorTargets.length = 0;
       this.indoorTargets.push(...this.baseTargets);
       for (const item of this.items) {
@@ -89,13 +96,30 @@ export class OwnerLayout {
     return item as Furniture;
   };
 
+  addArt(id: ArtId, model: THREE.Object3D, anchor: string, width: number, height: number, depth: number) {
+    const root = new THREE.Group();
+    root.add(model);
+    const item = this.add(id,root,0,0,0,[width,depth],false);
+    item.mount = 'wall';
+    item.height = height;
+    item.initial.anchor = anchor;
+    this.move(item,item.initial);
+    item.initial = { x:item.x,z:item.z,turn:item.turn,anchor };
+  }
+
   move(item: Furniture, p: Placement) {
     if (item.mount && item.mount !== 'floor') {
       item.anchor = p.anchor;
-      const pose = resolveMount(item, this.items, this.house);
+      let pose = resolveMount(item, this.items, this.house);
+      if (!pose && item.initial.anchor) {
+        item.anchor = item.initial.anchor;
+        pose = resolveMount(item,this.items,this.house);
+      }
       if (pose) {
         item.x = pose.x; item.z = pose.z; item.turn = pose.turn;
-        const parent = pose.roomWall && this.wallParent?.(pose.roomWall);
+        const parent = pose.roomWall ? this.wallParent?.(pose.roomWall) :
+          item.mount === 'wall' ? this.group : undefined;
+        item.root.visible = true;
         if (parent && item.root.parent !== parent) parent.add(item.root);
         item.root.position.set(pose.x - (parent ? parent.position.x : 0), pose.y, pose.z - (parent ? parent.position.z : 0));
         item.root.rotation.y = pose.turn * Math.PI / 2;
@@ -128,7 +152,7 @@ export class OwnerLayout {
       item.collider.maxZ = z + halfDepth(item);
     }
     // A tabletop decoration follows its supporting furniture including rotation.
-    for (const q of this.items) if (q.mount === 'surface' && q.anchor === item.id) this.move(q, q);
+    for (const q of this.items) if ((q.mount === 'surface' && q.anchor === item.id) || supportedBy(q.anchor,item.id)) this.move(q, q);
   }
 
   get(id: PieceId) {
@@ -211,7 +235,10 @@ export class OwnerLayout {
   }
 
   store(id: OwnedId | PartitionId) {
-    for (const child of [...this.items]) if (child.anchor === id && isOwnedId(child.id)) this.store(child.id);
+    for (const child of [...this.items]) if (child.anchor === id || supportedBy(child.anchor,id)) {
+      if (isOwnedId(child.id)) this.store(child.id);
+      else this.move(child,child.initial);
+    }
     const i = this.items.findIndex(p => p.id === id);
     if (i < 0) return;
     const [item] = this.items.splice(i, 1);
@@ -241,6 +268,20 @@ export class OwnerLayout {
     return this.findSpace({ id, sku }, true);
   }
 
+  private freeWallPose(item: Item) {
+    const keys = ['back','left','right',...this.partitions.flatMap(q=>[q.id+'+',q.id+'-'])];
+    for (const key of keys) {
+      const face = faceFor(key,this.items,this.house);
+      if (!face) continue;
+      for (const y of [1.5,2.1,1,.5,2.5]) {
+        for (let u=face.min+item.width/2+.01;u<face.max;u+=.2) {
+          const pose = wallPose(face,item,u,y);
+          if (pose && !placementError({...item,...pose},this.items,this.house)) return pose;
+        }
+      }
+    }
+  }
+
   private findSpace(p: OwnedFurniture, trial = false) {
     const { id } = p;
     const spec: FurnitureSpec = OWNER_FURNITURE_CATALOG[p.sku];
@@ -248,6 +289,10 @@ export class OwnerLayout {
       const item = { id, ...spec, label: spec.name, x: 0, z: 0, turn: 0 };
       for (const pose of mountChoices(item, this.items, this.house)) {
         if (!placementError({ ...item, ...pose }, this.items, this.house)) return this.putOwned(p, pose);
+      }
+      if (spec.mount === 'wall') {
+        const pose = this.freeWallPose(item);
+        if (pose) return this.putOwned(p,pose);
       }
       return;
     }
@@ -303,7 +348,8 @@ export class OwnerLayout {
       const sameModel = this.inventory.items.some(p => p.id === item.id && p.sku === item.sku);
       if (!sameModel || !layout[item.id] || (item.mount && item.mount !== 'floor')) this.store(item.id);
     }
-    for (const item of this.items) this.move(item, layout[item.id] ?? item.initial);
+    for (const item of this.items) if (!item.mount || item.mount === 'floor') this.move(item, layout[item.id] ?? item.initial);
+    for (const item of this.items) if (item.mount === 'wall') this.move(item, layout[item.id] ?? item.initial);
     const warehouse = [...this.warehouse];
     for (const p of warehouse) {
       const pose = layout[p.id];
@@ -328,13 +374,13 @@ export class OwnerLayout {
   // Prioritaskan dekor tersimpan. Perabot baru bisa menutup akses tanpa menabrak
   // perabot lain, misalnya kabinet yang menghalangi titik bangun di kaki kasur.
   private fitNewFurniture(poses: Layout) {
-    const placed = this.items.filter(p => poses[p.id]);
+    const placed = this.items.filter(p => poses[p.id] || p.mount === 'wall');
     // Barang baru tidak bisa membuka jalan yang sudah tertutup di save lama.
     // Hindari mencoba seluruh grid untuk setiap barang dalam kondisi ini.
     const mode = accessError(placed, this.house) ? 'restore' : 'edit';
     if (mode === 'restore' && accessError(placed, this.house, mode)) return;
     for (const item of this.items) {
-      if (poses[item.id]) continue;
+      if (poses[item.id] || item.mount === 'wall') continue;
       const candidate = { ...item };
       const trial = [...placed, candidate];
       const fits = () => !placementError(candidate, trial, this.house) &&
@@ -361,6 +407,15 @@ export class OwnerLayout {
     const poses = readLayout(layout);
     this.restore(poses);
     if (!Object.keys(poses).length) return;
+    // Old saves could place a wardrobe over a fixed clock or hooks.
+    // Move only that newly editable decoration, preserving the player's layout.
+    for (const item of this.items) {
+      if (item.mount !== 'wall' || poses[item.id] || !item.initial.anchor) continue;
+      if (placementError(item,this.items,this.house)) {
+        const pose = this.freeWallPose(item);
+        if (pose) this.move(item,pose);
+      }
+    }
     const overlaps = () => this.items.some(p => placementError(p, this.items, this.house));
     if (this.items.some(p => !poses[p.id])) {
       if (!overlaps() && !accessError(this.items, this.house)) return;

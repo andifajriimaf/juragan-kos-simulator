@@ -1,7 +1,7 @@
 // Run: node scripts/owner-room-scene-check.mjs
 // Canvas stubs are for texture creation only; this test does not render pixels.
 import { createServer } from 'vite';
-import { Box3, Vector3, Scene, Group } from 'three';
+import { Ray, Box3, Vector3, Scene, Group } from 'three';
 import assert from 'node:assert/strict';
 import { resolvePlayerCollisions } from '../src/controls/collision.ts';
 
@@ -28,6 +28,7 @@ const vite = await createServer({
   appType: 'custom',
 });
 try {
+  const { wallDrag } = await vite.ssrLoadModule('/src/ui/decorWallDrag.ts');
   const { buyPlacedFurniture, layoutError } = await vite.ssrLoadModule('/src/game/core/ownerDecorTrade.ts');
   const { readOwnerFurniture } = await vite.ssrLoadModule('/src/game/core/ownerFurniture.ts');
   const { OwnerRoomScene } = await vite.ssrLoadModule('/src/world/ownerRoomScene.ts');
@@ -85,6 +86,13 @@ try {
     const { layout } = room;
     room.setEditing(true);
     const before = layout.snapshot();
+    const clock = layout.get('homeClock');
+    const ray = new Ray(room.group.position.clone().add(new Vector3(clock.x,2,3)),new Vector3(0,0,-1));
+    const drag = wallDrag(layout,room.group.position,ray,clock,false);
+    ray.origin.y += .15;
+    assert.equal(drag().anchor,'back@-215,201');
+    ray.origin.x += .24;
+    assert.equal(drag().anchor,'back@-191,201');
     const solids = room.colliders.length;
     if (tier > 1) {
       const partition = layout.installPartition('wall');
@@ -92,13 +100,33 @@ try {
       const pose = { x: 0, z: -3.6, turn: 0 };
       layout.move(partition, pose);
       assert.equal(layoutError(layout.items, tier), '');
+      const art = layout.get('homeClock');
+      const initial = layout.snapshot();
+      ray.origin.copy(room.group.position).add(new Vector3(.23,1.755,3));
+      const place = wallDrag(layout,room.group.position,ray,art,true);
+      assert.equal(place().anchor,partition.id+'+@23,156');
+      layout.move(art,place());
+      assert.equal(layoutError(layout.items,tier),'');
+      assert.equal(art.root.position.y,1.56);
+      const attached = layout.snapshot();
+      layout.move(partition,{...pose,turn:1});
+      assert.equal(art.turn,1);
+      assert.ok(Math.abs(art.z-(pose.z-.23))<1e-6);
+      layout.restore(attached);
+      assert.deepEqual(layout.snapshot(),attached);
+      layout.store(partition.id);
+      assert.equal(art.anchor,art.initial.anchor);
+      layout.restore(initial);
       const snapshot = layout.snapshot();
       if (tier < 4) {
         const expanded = new OwnerRoomScene({ ...progress, house: tier + 1 });
         expanded.layout.load(snapshot);
         const upgraded = expanded.layout.snapshot();
         for (const [id, saved] of Object.entries(snapshot)) {
-          assert.deepEqual(upgraded[id], saved, 'upgrade preserves ' + id);
+          const expected = {...saved};
+          if (saved.anchor?.startsWith('back@')) expected.z = ownerRoomSize(tier+1).back+.16;
+          if (saved.anchor?.startsWith('right@')) expected.x = ownerRoomSize(tier+1).right-.16;
+          assert.deepEqual(upgraded[id], expected, 'upgrade preserves ' + id);
         }
         assert.equal(layoutError(expanded.layout.items, tier + 1), '');
         disposeObject3D(expanded.group);

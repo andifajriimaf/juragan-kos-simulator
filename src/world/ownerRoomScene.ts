@@ -121,10 +121,11 @@ export class OwnerRoomScene {
     const doorMatTopMat = new THREE.MeshStandardMaterial({ map: makeDoorMatTexture(), roughness: 0.96 });
 
     this.backWallGroup.position.z = -this.size.extraDepth;
+    this.layout.wallParent = wall => wall === 'back' ? this.backWallGroup : wall === 'left' ? this.leftWallGroup : this.rightWallGroup;
+    this.rightWallGroup.position.x = this.size.extraWidth;
     this.buildShell(photoMat, clockFaceMat, calendarMat, doorMatTopMat);
     this.buildFurniture(photoMat, ledgerMat, rugTopMat);
     this.layout.factory = sku => createCatalogModel(sku, this.catalogAssets);
-    this.layout.wallParent = wall => wall === 'back' ? this.backWallGroup : wall === 'left' ? this.leftWallGroup : this.rightWallGroup;
     this.layout.onWindowChanged = replaced => { this.originalCurtains.visible = !replaced; };
     if (progress.house > 1) {
       const annex = new THREE.Group();
@@ -222,13 +223,14 @@ export class OwnerRoomScene {
       sillDecor.position.set(0, 1.065, BACK_WALL_Z + 0.16);
       this.backWallGroup.add(sillDecor);
     }
+    batchOwnerHouseParts(this.backWallGroup);
     // Dua bingkai foto keluarga di dinding belakang (di atas meja).
     for (const [px, py, rot, scale] of [
       [1.55, 2.05, 0, 1],
       [2.15, 1.88, -0.08, 0.82],
     ] as const) {
       const frame = new THREE.Group();
-      frame.position.set(px, py, BACK_WALL_Z + 0.08);
+      frame.position.y = .17 * scale;
       frame.rotation.z = rot;
       frame.scale.setScalar(scale);
       const picture = rot === 0 ? this.assets?.create('family_photo') : undefined;
@@ -241,16 +243,16 @@ export class OwnerRoomScene {
         face.position.z = 0.018;
         frame.add(face);
       }
-      this.backWallGroup.add(frame);
+      this.layout.addArt(rot === 0 ? 'homePhoto' : 'smallPhoto',frame,
+        'back@'+Math.round(px*100)+','+Math.round((py-.17*scale)*100),.42*scale,.34*scale,.08);
     }
     // Jam dinding di atas kasur.
     const newClock = this.assets?.create('wall_clock');
     const clock = newClock ?? buildOwnerWallClock(m, clockFaceMat);
-    clock.position.set(-2.15, newClock ? 1.86 : 2.05, BACK_WALL_Z + 0.08);
-    this.backWallGroup.add(clock);
+    clock.position.y = newClock ? 0 : .19;
+    this.layout.addArt('homeClock',clock,'back@-215,186',.39,.39,.11);
     // Lis plafon kayu.
     addBox(this.backWallGroup, width, 0.08, 0.06, centerX, 2.95, BACK_WALL_Z + 0.07, m.wallTrim, false, true);
-    batchOwnerHouseParts(this.backWallGroup);
     batchOwnerHouseParts(this.originalCurtains);
     this.originalCurtains.name = 'owner-original-curtains';
     this.backWallGroup.add(this.originalCurtains);
@@ -266,18 +268,16 @@ export class OwnerRoomScene {
     if (rightWall) this.rightWallGroup.add(rightWall);
     else addBox(this.rightWallGroup, WALL_T, WALL_H, depth, ROOM_HALF_W - 0.06, WALL_H / 2, centerZ, m.wall);
     addBox(this.rightWallGroup, 0.08, 0.08, depth, ROOM_HALF_W - 0.12, 2.95, centerZ, m.wallTrim, false, true);
+    batchOwnerHouseParts(this.rightWallGroup);
     const newCalendar = this.assets?.create('calendar');
     const calendar = newCalendar ?? buildOwnerWallCalendar(m, calendarMat);
-    calendar.position.set(ROOM_HALF_W - 0.145, newCalendar ? 1.65 : 1.85, -1.5);
-    calendar.rotation.y = -Math.PI / 2;
-    this.rightWallGroup.add(calendar);
+    calendar.position.y = newCalendar ? 0 : .2;
+    this.layout.addArt('calendar',calendar,'right@-150,165',.44,.45,.06);
     const newHooks = this.assets?.create('coat_hooks');
     const hooks = newHooks ?? buildOwnerCoatHooks(m);
-    hooks.position.set(ROOM_HALF_W - 0.145, newHooks ? 1.29 : 1.78, 2.1);
-    hooks.rotation.y = -Math.PI / 2;
-    this.rightWallGroup.add(hooks);
-    batchOwnerHouseParts(this.rightWallGroup);
-    this.rightWallGroup.position.x = this.size.extraWidth;
+    hooks.position.y = newHooks ? 0 : .49;
+    this.layout.addArt('hooks',hooks,'right@210,129',.7,.98,.19);
+
     this.group.add(this.leftWallGroup, this.rightWallGroup);
 
     // Tiang sudut depan (sisi depan sengaja terbuka supaya kamera leluasa melihat masuk).
@@ -585,6 +585,8 @@ export class OwnerRoomScene {
         jamb?Math.min(c.minX,jamb.minX):c.minX,jamb?Math.max(c.maxX,jamb.maxX):c.maxX,
         jamb?Math.min(c.minZ,jamb.minZ):c.minZ,jamb?Math.max(c.maxZ,jamb.maxZ):c.maxZ);
       panel.root.scale.y = blocked ? 0.14 : 1;
+      const art = panel.art;
+      if (art) for (let n = 0; n < art.length; n++) art[n].visible = !blocked;
     }
     this.backWallGroup.visible = !segmentIntersectsBox2D(
       camX,

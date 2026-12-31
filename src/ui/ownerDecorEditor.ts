@@ -1,3 +1,4 @@
+import { wallDrag } from './decorWallDrag';
 import { createHomeStudio,decorPhoto,placementEffect } from './homeStudio';
 import { awardDecor,readLook,readOwnerLife,roomStats,type HomeLook } from '../game/core/ownerLife.ts';
 import { createDecorShop, type DecorShopHost } from './ownerDecorShop';
@@ -85,13 +86,15 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
   }
   undo.onclick = () => replay(past, future);
   redo.onclick = () => replay(future, past);
+  let dragWall: ReturnType<typeof wallDrag>;
   let dragStart: Layout | undefined;
   function stopDrag() {
     if (pointerId === -1) return;
     pointerId = -1;
+    dragWall = undefined;
     if (dragStart) {
       const start = dragStart[selected.id];
-      if (start && (start.x !== selected.x || start.z !== selected.z)) {
+      if (start && (start.x !== selected.x || start.z !== selected.z || start.anchor !== selected.anchor)) {
         record(dragStart);
         if(!placementError(selected,layout.items,layout.house))effect.start(selected);
       }
@@ -106,11 +109,13 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     contextual.hidden = !hasSelection || pointerId !== -1;
     name.textContent = furnitureLabel(selected) + (trial ? '\n' + formatRp(OWNER_FURNITURE_CATALOG[trial.sku].price) : '');
     buy.hidden = abort.hidden = !trial;
-    place.hidden = mounted;
+    const art = selected.mount === 'wall';
+    place.hidden = mounted && !art;
+    place.setAttribute('aria-label',art ? 'Pindah ke dinding atau partisi' : 'Ketuk lantai untuk menaruh');
     place.textContent = placeNext ? 'Batal pindah' : 'Pindah';
     rotate.hidden = mounted;
-    move.hidden = !mounted || selected.mount === 'window';
-    place.disabled = !hasSelection || mounted;
+    move.hidden = art || !mounted || selected.mount === 'window';
+    place.disabled = !hasSelection || (mounted && !art);
     if (!mounted) selected.root.position.y = dragStart ? 0.14 : 0;
     const error = placementError(selected, layout.items, layout.house) ||
       layoutError(layout.items, layout.house, !dragStart);
@@ -126,14 +131,14 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     store.setAttribute('aria-label', store.textContent);
     store.title = partition ? 'Bongkar partisi' : layout.items.some(p=>p.anchor===selected.id) ? 'Barang di atasnya juga kembali ke gudang' : 'Simpan barang';
     furnitureCatalog.select(hasSelection ? selected.id : '');
-    status.textContent = error || paymentError || (placeNext ? (partition ? 'Ketuk lantai untuk memasang partisi' : 'Ketuk lantai untuk menaruh perabot') :
-      mounted && hasSelection ? layout.mountLabel(selected) : dragStart ? 'Lepas untuk cek jalur' :
+    status.textContent = error || paymentError || (placeNext && art ? 'Ketuk dinding atau tembok partisi' : placeNext ? (partition ? 'Ketuk lantai untuk memasang partisi' : 'Ketuk lantai untuk menaruh perabot') :
+      mounted && hasSelection ? (art && !selected.anchor?.includes('@') ? 'Seret hiasan untuk mengatur posisi' : layout.mountLabel(selected)) : dragStart ? 'Lepas untuk cek jalur' :
       hasSelection ? '✓ Posisi pas' : 'Ketuk atau seret perabot');
     status.classList.toggle('decor-error', !!error || !!paymentError);
     place.setAttribute('aria-pressed', String(placeNext));
     dirty = true;
   }
-  function choose(p: Furniture) {
+  function choose(p: Furniture, fromScene = false) {
     stopDrag();
     if (p !== selected && placementError(selected, layout.items, layout.house)) {
       furnitureCatalog.select(selected.id);
@@ -141,7 +146,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
       return;
     }
     selected = p;
-    if (p.anchor) view(false, p.anchor);
+    if (p.anchor && (!fromScene || overhead || p.mount !== 'wall')) view(false, p.anchor);
     hasSelection = true;
     closePanels();
     placeNext = false;
@@ -156,6 +161,14 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     point.sub(room.group.position);
   }
   function drag() {
+    if (selected.mount === 'wall') {
+      const pose = dragWall?.();
+      if (!pose || selected.anchor === pose.anchor) return;
+      dragStart ??= layout.snapshot();
+      layout.move(selected,pose);
+      refresh();
+      return;
+    }
     const { x, z } = snapToRoom(selected, layout.house, point.x + dx, point.z + dz, layout.partitions);
     if (selected.x === x && selected.z === z) return;
     dragStart ??= layout.snapshot();
@@ -174,7 +187,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     rightView.textContent = overhead ? '+' : '▶';
     leftView.setAttribute('aria-label', overhead ? 'Perkecil' : 'Kamera kiri');
     rightView.setAttribute('aria-label', overhead ? 'Perbesar' : 'Kamera kanan');
-    setView(overhead, anchor);
+    setView(overhead, anchor, selected.turn);
     refresh();
   }
   const studio=createHomeStudio({ui,room,life,day,selected:()=>selected,closePanels,
@@ -214,8 +227,17 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
         closePanels();
         return startPan();
       }
-      if (!trial) choose(p);
-      if (selected !== p || (p.mount && p.mount !== 'floor')) return;
+      const wasPlan = overhead;
+      if (!trial) choose(p,true);
+      if (selected !== p || (p.mount && p.mount !== 'floor' && (p.mount !== 'wall' || wasPlan))) return;
+    }
+    if (selected.mount === 'wall') {
+      dragWall = wallDrag(layout,room.group.position,ray.ray,selected,placeNext);
+      if (!dragWall) {
+        status.textContent = 'Ketuk sisi tembok yang terlihat di mode 3D';
+        return;
+      }
+      effect.stop();
     }
     pointerId = e.pointerId;
     ui.setPointerCapture(pointerId);
@@ -255,7 +277,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
       const entry = layout.warehouse.find(q=>q.id===id);
       const kind = entry && OWNER_FURNITURE_CATALOG[entry.sku].mount;
       status.textContent = kind === 'surface' ? 'Butuh meja/nakas belanja yang kosong dan cukup lebar.' :
-        kind === 'wall' || kind === 'window' ? 'Tidak ada titik dinding/jendela yang kosong dan sesuai.' :
+        kind === 'wall' || kind === 'window' ? 'Belum ada tempat di dinding atau jendela.' :
         'Belum ada ruang yang cukup. Geser perabot atau perluas rumah.';
       status.classList.add('decor-error');
       return;
@@ -301,6 +323,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
   place.onclick = () => {
     stopDrag();
     closePanels();
+    if (overhead && selected.mount === 'wall') view(false,selected.anchor);
     placeNext = !placeNext;
     refresh();
   };
@@ -390,7 +413,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     refreshItems();
     view(p.anchor ? false : overhead, p.anchor);
     return '';
-  }, item => install(item.id), syncStock);
+  }, item => install(item.id), syncStock, install);
   function openShop() {
     if (trial) return;
     stopDrag();
