@@ -1,3 +1,4 @@
+import { needsService, startLaundryWash } from '../../game/economy/laundryOperations.ts';
 import { sfx } from '../../audio';
 import type { GameState } from '../../types';
 import type { LaundryCamView } from '../../controls/camera';
@@ -99,12 +100,6 @@ export function handleLaundryCustomerInteraction(
       host.toast(`Setrika dulu pakaian ${cust.name} di Meja Setrika Uap (sebelah kanan) biar licin & rapi!`, 'warn');
       return;
     }
-    const risk = host.ensureRisk();
-    if (!host.state.testMode && (risk.laundrySupplies ?? 0) < cust.clothesCount) {
-      sfx.playAlert();
-      host.toast('Stok deterjen & pewangi Laundry kurang! Restok di HP → m-Banking.', 'warn');
-      return;
-    }
     host.openLaundryCashierModal(slotIdx, fromModal);
     return;
   }
@@ -200,8 +195,10 @@ export function openLaundryMachinePrepDialog(
         sfx.playAlert();
         return;
       }
-      m.status = 'washing';
-      m.progress = 0;
+      if (!startLaundryWash(laundry, m, host.ensureRisk(), host.state.testMode)) {
+        host.toast(needsService(m) ? 'Servis mesin di panel Laundry → Kelola.' : 'Isi ulang deterjen di HP → Usaha Saya.', 'warn');
+        return;
+      }
       sfx.playLaundryWash();
       host.toast(`Mesin Cuci Bawah #${machineIdx + 1} mulai mencuci pakaian ${m.customerName}!`);
       host.syncAndSave();

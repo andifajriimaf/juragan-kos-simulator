@@ -368,6 +368,8 @@ export interface LaundryCustomer {
   serviceTier?: LaundryServiceTier;
   /** Sisa waktu layanan (detik nyata) khusus order Kilat untuk bonus tepat waktu. */
   deadlineSeconds?: number;
+  suppliesUsed?: boolean;
+  urgentNotified?: boolean;
   /** ID kamar jika pelanggan ini adalah penghuni kos yang berlangganan Laundry. */
   tenantRoomId?: number;
   shirtColor: number;
@@ -409,6 +411,12 @@ export interface LaundryState {
   held: LaundryHeldBundle | null;
   doorOpen?: boolean;
   acceptingOrders?: boolean;
+  autoSchedule?: boolean;
+  lastShift?: boolean;
+  todayLate?: number;
+  todayRepairs?: number;
+  lowStockNotified?: boolean;
+  serviceNotified?: boolean;
   nextArrivalSeconds?: number;
   todayCustomersServed: number;
   todayClothesWashed: number;

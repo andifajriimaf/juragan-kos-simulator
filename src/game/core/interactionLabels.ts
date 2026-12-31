@@ -7,6 +7,7 @@
 // Murni (tanpa DOM/THREE) supaya bisa dites & dipanggil tiap frame tanpa alokasi.
 
 import type { GameState, InteractableInfo, RoomState } from '../../types.ts';
+import { needsService } from '../economy/laundryOperations.ts';
 import { isBuDewiOpenTime } from '../economy/businessHours.ts';
 import { getMarketShopNoticeLabel } from '../sideZone/marketHours.ts';
 import { roomAcNeedsRepair } from './roomAcState.ts';
@@ -65,6 +66,9 @@ export function resolveInteractionLabel(info: InteractableInfo, state: GameState
   if (info.kind === 'laundry_machine') {
     const mIdx = info.laundryIndex ?? 0;
     const machine = state.laundry?.machines?.[mIdx];
+    if (machine && (machine.status === 'idle' || machine.status === 'prep_wash') && needsService(machine)) {
+      return `Servis Mesin #${mIdx + 1}`;
+    }
     if (machine?.status === 'done') return `Ambil Cucian #${mIdx + 1}`;
     return info.label;
   }

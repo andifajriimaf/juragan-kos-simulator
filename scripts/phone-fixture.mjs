@@ -1,3 +1,4 @@
+import { checkLaundryDesk } from './laundry-desk-checks.mjs';
 import { checkCompactApps } from './phone-compact-checks.mjs';
 import { checkPhoneOperations } from './phone-operations-checks.mjs';
 import { checkSlimApp } from './phone-slim-checks.mjs';
@@ -5,6 +6,7 @@ import { PHONE_THEME_KEY } from '../src/ui/phone/themeTab.ts';
 import { checkPhase8bPhone } from './phase8b-phone-checks.mjs';
 import '../src/ui/phone/hub.css';
 import '../src/style.css';
+import '../src/ui/modals/laundryDesk.css';
 import { createNotificationCenter, markWaNoticesRead, pushNotification } from '../src/ui/notifications/notificationCenter.ts';
 import { createPhoneCallbacks } from '../src/ui/phone/phoneCallbacks.ts';
 import { JuraganPhoneUI } from '../src/ui/phone/JuraganPhoneUI.ts';
@@ -310,6 +312,7 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
     while (phone.visible && performance.now() < closeDeadline) await frame();
     await frame();
     check(!phone.visible && closed === 1, 'HP tidak tertutup tepat sekali');
+    checkLaundryDesk(check);
     return { count: ids.size };
   } finally {
     await lifecycle.dispose();

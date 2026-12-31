@@ -907,6 +907,7 @@ function phoneRepayCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
       host.state.money -= cost;
       if (kind === 'laundry') {
         risk.laundrySupplies = (risk.laundrySupplies ?? 0) + ECONOMY_CONFIG.sideBusiness.laundrySupplyPackUnits;
+        if (host.state.laundry) host.state.laundry.lowStockNotified = false;
         if (cost > 0) host.logBankTx('Beli Stok Deterjen & Pewangi Laundry', -cost, 'belanja');
         host.toast(`Stok deterjen bertambah +${ECONOMY_CONFIG.sideBusiness.laundrySupplyPackUnits} pakaian!`);
       } else {

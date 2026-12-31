@@ -38,6 +38,7 @@ import {
 
 import * as THREE from 'three';
 import './style.css';
+import './ui/modals/laundryDesk.css';
 import { bindAccessibility } from './ui/settings/accessibility';
 import { setMaxProceduralTextureSize, setTextureMaxAnisotropy, setTextureQualityScale } from './world/stylized';
 import { createAndroidFxaa } from './world/androidFxaa';
@@ -456,7 +457,7 @@ import { openTenantModal, type TenantModalHost } from './ui/modals/tenantModal';
 import { openSettingsModal, type SettingsModalHost } from './ui/modals/settingsModal';
 import { openProspectiveModal, type ProspectiveModalHost } from './ui/modals/prospectiveModal';
 import { openLaundryCashierModal, type LaundryCashierModalHost } from './ui/modals/laundryCashierModal';
-import { openLaundryPanelModal, type LaundryPanelModalHost } from './ui/modals/laundryPanelModal';
+import { openLaundryPanelModal, refreshLaundryPanel, type LaundryPanelModalHost } from './ui/modals/laundryPanelModal';
 import { updateHUD, type HudUpdateHost } from './ui/hud/updateHud';
 import {
   computeOffscreenArrowInto,
@@ -4189,7 +4190,7 @@ class JuraganKosGame {
         clampRating: (delta, source) => self.clampRating(delta, source),
         logBankTx: (title, amount, category) => self.logBankTx(title, amount, category),
         save: () => self.save(),
-        toast: (msg, tone) => self.toast(msg, tone),
+        toast: (msg, tone) => self.notify(tone === 'warn' ? 'peringatan' : 'info', 'bisnis', msg),
       };
       this._laundryTickHost = host;
     }
@@ -4321,7 +4322,7 @@ class JuraganKosGame {
         ensureLaundry: () => this.ensureLaundry(),
         ensureRisk: () => this.ensureRisk(),
         openLaundryMachinePrepModal: (idx, fm) => this.openLaundryMachinePrepModal(idx, fm),
-        openLaundryPanelModal: () => this.openLaundryPanelModal(),
+        openLaundryPanelModal: tab => openLaundryPanelModal(this.laundryPanelHost(), tab),
         focusLaundryCamera: (target) => this.focusLaundryCamera(target),
         syncAndSave: () => this.syncAndSave(),
         toast: (msg, tone) => this.toast(msg, tone),
@@ -6727,7 +6728,7 @@ class JuraganKosGame {
       this.laundryModalRefreshTimer += dt;
       if (this.laundryModalRefreshTimer >= 0.6) {
         this.laundryModalRefreshTimer = 0;
-        this.openLaundryPanelModal();
+        refreshLaundryPanel(this.elModalBody);
       }
     }
 
