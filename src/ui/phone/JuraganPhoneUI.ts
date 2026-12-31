@@ -1,3 +1,4 @@
+import { dismissPurchasePreview } from './purchasePreview.ts';
 import { closeSlimMenu } from './slimControls.ts';
 import { PhoneViewMemory } from './viewMemory.ts';
 import { filterPhoneRows } from './hubFilters.ts';
@@ -175,7 +176,7 @@ export class JuraganPhoneUI {
   public navigateBack(): void {
     if (this.isTourLocked()) return;
     sfx.playClick();
-    if (closeSlimMenu(this.screenEl)) return;
+    if (closeSlimMenu(this.screenEl) || dismissPurchasePreview(this.screenEl)) return;
     if (this.activeTab === 'wa' && this.activeWaMsgId) {
       this.activeWaMsgId = null;
       this.render();

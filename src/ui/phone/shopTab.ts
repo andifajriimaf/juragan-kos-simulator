@@ -284,8 +284,8 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
                       ${isReqItem ? `<span class="shop-grid-tag req">${reqTagText}</span>` : needsWaRequest ? `<span class="shop-grid-tag upg">Khusus Request WA</span>` : upgTag ? `<span class="shop-grid-tag upg">${upgTag}</span>` : ''}
                       <div class="shop-grid-name">${item.name}</div>
                       <span class="shop-grid-rent">+${formatRp(item.rentBonus * 4)}/10 hr</span>
-                      <span class="shop-grid-payback" style="font-size:9.5px;line-height:1.25;color:#0f766e;text-align:center;">${payback}</span>
-                      ${compareLine ? `<span class="shop-grid-compare" style="font-size:9.5px;line-height:1.25;color:#1d4ed8;text-align:center;">${escapeHtml(compareLine)}</span>` : ''}
+                      <span class="shop-grid-payback" style="font-size:var(--label);line-height:1.25;color:#0f766e;text-align:center;">${payback}</span>
+                      ${compareLine ? `<span class="shop-grid-compare" style="font-size:var(--label);line-height:1.25;color:#1d4ed8;text-align:center;">${escapeHtml(compareLine)}</span>` : ''}
                       ${btnHtml}
                     </div>
                   </details>
@@ -547,8 +547,8 @@ function renderShopDecorCatSection(ctx: ShopSectionCtx): string {
               <b>${p.name}</b>
               <small>${isCurrent ? 'Aktif' : p.price === 0 ? 'Gratis' : formatRp(p.price)}</small>
               ${isReqPaint ? `<span class="shop-req-badge">${prospectPaint ? `Diminta Calon K.${activeRoom.id}` : `Diminta K.${activeRoom.id}`}</span>` : ''}
-              <small class="phone-paint-payback" style="display:block;font-size:9px;line-height:1.2;color:#0f766e;">${paybackShort}</small>
-              ${paintCompareLine ? `<small class="phone-paint-compare" style="display:block;font-size:9px;line-height:1.2;color:#1d4ed8;">${escapeHtml(paintCompareLine)}</small>` : ''}
+              <small class="phone-paint-payback" style="display:block;font-size:var(--label);line-height:1.2;color:#0f766e;">${paybackShort}</small>
+              ${paintCompareLine ? `<small class="phone-paint-compare" style="display:block;font-size:var(--label);line-height:1.2;color:#1d4ed8;">${escapeHtml(paintCompareLine)}</small>` : ''}
             </span>
           </button>
         `;

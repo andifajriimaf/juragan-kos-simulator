@@ -235,21 +235,13 @@ export function renderHomeParts(st: GameState, view: HomeTabView) {
 
   const wrapper = `<div class="phone-home theme-${theme}${tourActive ? ' tour-active' : ''}">`;
   const content = `
-        <div class="hp-tools"><button data-app="notices">🔔 Notifikasi</button><button id="hp-settings">⚙ Pengaturan</button></div>
+        <div class="hp-tools"><button data-app="notices">🔔 Notifikasi</button><button id="hp-settings" aria-label="Setelan (Pengaturan)">⚙ Setelan</button></div>
         ${apps.primary}
         ${renderQuickActionsCard(st)}
         ${renderActionRecommendationsCard(st)}
         ${apps.more}
         ${guideHtml}
-        <div class="phone-quick-note">
-          <div class="phone-quick-text">
-            <div class="phone-quick-title">Panduan HP</div>
-            <div class="phone-quick-sub">Kenali fungsi tiap menu HP</div>
-          </div>
-          <div class="phone-quick-actions">
-            <button type="button" class="phone-help-link" id="btn-open-phone-guide">Panduan</button>
-          </div>
-        </div>
+        <button type="button" class="phone-help-link" id="btn-open-phone-guide">Ulangi Panduan HP →</button>
       </div>
     `;
   return { wrapper, hero: heroHtml, content };
@@ -301,10 +293,10 @@ function renderHomeApps(ctx: HomeSectionCtx): { primary: string; more: string } 
   const svgMap = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M6 10.5 13 8l10 3 7-2.5v17L23 28l-10-3-7 2.5v-17Z" fill="#fff" fill-opacity="0.2" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/><path d="M13 8v17M23 11v17" stroke="#fff" stroke-width="1.8"/><path d="M18 5.5a4 4 0 0 0-4 4c0 3 4 6 4 6s4-3 4-6a4 4 0 0 0-4-4Z" fill="#fff"/><circle cx="18" cy="9.5" r="1.4" fill="#0f766e"/></svg>`;
   const svgTugas = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><rect x="7" y="6" width="22" height="24" rx="4" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.1"/><path d="M12 13.5l2 2 4-4M12 21.5l2 2 4-4M20.5 14h4M20.5 22h4" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const svgCuaca = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M11.5 13.5V8.5a3 3 0 0 1 6 0v9" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><circle cx="14.5" cy="21" r="3.6" fill="#fff" fill-opacity="0.85"/><path d="M23.5 17.2a4.8 4.8 0 0 1 4.6-3.4 5.2 5.2 0 0 1 5 3.9 3.6 3.6 0 0 1-.8 7.1h-9.7a3.8 3.8 0 0 1 .9-7.6Z" fill="#fff" fill-opacity="0.24" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/><path d="M24 28.5l-1 2M28 28.5l-1 2M32 28.5l-1 2" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>`;
-  const icons: Record<HomeAppId, { color: string; short?: string; icon: string; count?: number }> = {
+  const icons: Record<HomeAppId, { color: string; short?: string; compact?: string; icon: string; count?: number }> = {
     wa: { color: 'wa', short: 'WA', icon: svgWa, count: unreadWa },
-    calendar: { color: 'cal', icon: svgCal },
-    billing: { color: 'bill', icon: svgBill, count: dueCount },
+    calendar: { color: 'cal', compact: 'Jadwal', icon: svgCal },
+    billing: { color: 'bill', compact: 'Tagih', icon: svgBill, count: dueCount },
     rooms: { color: 'rooms', short: 'Kamar', icon: svgRooms },
     tugas: { color: 'report', short: 'Tugas', icon: svgTugas, count: tugasBadgeCount },
     peta: { color: 'map', short: 'Peta', icon: svgMap },
@@ -314,20 +306,26 @@ function renderHomeApps(ctx: HomeSectionCtx): { primary: string; more: string } 
     shop: { color: 'shop', short: 'Toko', icon: svgShop },
     renovasi: { color: 'renov', short: 'Renov', icon: svgRenov },
     staf: { color: 'staff', short: 'Staf', icon: svgStaff },
-    rival: { color: 'rival', short: 'Prestasi', icon: svgRival, count: claimableAchCount },
+    rival: { color: 'rival', short: 'Prestasi', compact: 'Piala', icon: svgRival, count: claimableAchCount },
     usaha: { color: 'shop', short: 'Usaha', icon: '🏪' },
-    panduan: { color: 'map', short: 'Panduan', icon: '📖' },
+    panduan: { color: 'map', short: 'Panduan', compact: 'Tips', icon: '📖' },
     theme: { color: 'theme', short: 'Tema HP', icon: svgTheme },
   };
   const renderApp = ({ appId: id, title: label }: PhoneGuideStep & { appId: HomeAppId }) => {
-    const { color, short, icon, count = 0 } = icons[id];
+    const { color, short, compact, icon, count = 0 } = icons[id];
     const name = escapeHtml(label);
+    const regular = short
+      ? `<span class="phone-app-label-full">${name}</span><span class="phone-app-label-short">${short}</span>`
+      : name;
+    const displayLabel = compact
+      ? `<span class="phone-label-regular">${regular}</span><span class="phone-label-compact">${compact}</span>`
+      : regular;
     const isSpot = highlightAppId === id;
     return `
       <button type="button" class="phone-app-icon${isSpot ? ' tour-spotlight' : ''}" data-app="${id}" aria-label="${name}${newApp(st, id) ? ' baru' : ''}${count > 0 ? ` (${count})` : ''}">
         ${newApp(st, id) ? '<span class="hp-new">Baru</span>' : ''}
         <span class="phone-app-glyph app-${color}" aria-hidden="true">${icon}</span>
-        <span class="phone-app-label" aria-hidden="true">${short ? `<span class="phone-app-label-full">${name}</span><span class="phone-app-label-short">${short}</span>` : name}</span>
+        <span class="phone-app-label" aria-hidden="true">${displayLabel}</span>
         ${count > 0 ? `<span class="phone-app-badge" aria-hidden="true">${Math.min(count, 99)}${count > 99 ? '+' : ''}</span>` : ''}
       </button>`;
   };
@@ -338,5 +336,5 @@ function renderHomeApps(ctx: HomeSectionCtx): { primary: string; more: string } 
       <div class="phone-app-grid hp-four">${apps.map(renderApp).join('')}</div>
     </div>`;
   });
-  return { primary: groups[0] ?? '', more: groups.slice(1).join('') };
+  return { primary: groups.slice(0, 2).join(''), more: groups.slice(2).join('') };
 }

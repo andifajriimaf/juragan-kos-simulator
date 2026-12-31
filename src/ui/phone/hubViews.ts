@@ -111,7 +111,7 @@ export function renderBusiness(st: GameState) {
     : '<button data-app="renovasi" data-laundry-renov>Lihat renovasi Laundry</button>';
   return page('store', 'Usaha Saya', `Saldo ${formatRp(st.money)}`, `${laundry}
     <div class="hub-hero kiosk"><strong>Kios Teras</strong>Galon · ${st.galonStock ?? '—'}<br>
-      Kuota token · ${st.tokenQuota == null ? '—' : formatRp(st.tokenQuota)}</div>
+      Token · <span>${st.tokenQuota == null ? '—' : `${st.tokenQuota} transaksi`}</span></div>
     <div class="compact-links"><button data-app="staf">Staf Kos</button><button data-app="peta">Peta</button>
       <button data-app="laporan">Laporan</button></div>
     ${renderSideBusinessEvalCard(st)}

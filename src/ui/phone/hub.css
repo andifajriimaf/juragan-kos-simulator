@@ -18,6 +18,23 @@
 .hp-hub button:not(.hp-card) { background:#11645c; color:white; margin:3px 0; }
 .hp-tools button, .hp-hub button, .hp-card summary { cursor:pointer; }
 .hp-card summary {font-weight:700}
+
+/* Rincian panjang bergulir sendiri agar biaya dan keputusan tetap terlihat. */
+#phone-screen-body [data-purchase-preview].hp-card {
+  display: flex; flex-direction: column; max-height: 100%; gap: 4px; padding: 6px; margin: 0;
+  color: var(--ink); background: var(--paper); border-color: var(--line);
+  font-size: calc(11px * var(--ui-text-scale)); line-height: 1.25;
+  & .purchase-copy { overflow-y: auto; min-height: 0; }
+  & .purchase-copy p { margin: 3px 0; }
+  & .purchase-totals { flex: none; font-size: calc(10.5px * var(--ui-text-scale)); color: var(--pine); overflow-wrap: normal; }
+  & .purchase-totals b { white-space: nowrap; }
+  & .hp-tools { display: grid; grid-template-columns: 1fr auto; margin: 0; gap: 4px; flex: none; }
+  & .hp-tools button {
+    min-height: 44px; padding: 4px 6px; font: inherit; font-weight: 700;
+    background: var(--sand, #f5ead6); color: var(--ink); overflow-wrap: normal;
+  }
+  & .hp-tools [data-confirm-purchase]:enabled { background: var(--pine); color: white; }
+}
 [data-wa-search][hidden], [data-room-card][hidden], [data-flow][hidden], [data-hp-empty][hidden] {display:none !important}
 /* Penanda "Baru": menempel di pojok kanan-atas ikon & digambar di atas glyph. */
 .hp-new {position:absolute; top:-2px; right:calc(50% - 23px); z-index:2; font-size:10px; font-weight:800; line-height:1.1; white-space:nowrap; background:#ffda76; color:#503600; padding:2px 4px; border-radius:6px; box-shadow:0 1px 4px rgba(15,23,42,0.25)}
@@ -40,18 +57,25 @@
   .hp-four .phone-app-label-short { display: inline; }
 }
 
+/* Kolom 44–55 px perlu nama yang muat juga dengan font sistem yang lebar. */
+.hp-four .phone-label-compact { display: none; }
+@container (width < 56px) {
+  .hp-four .phone-label-regular { display: none; }
+  .hp-four .phone-label-compact { display: inline; }
+}
+
 /* D-31/D-32/D-35/D-36: rekomendasi, aksi cepat, notifikasi bertindak, & kelola semua kamar. */
 .phone-quick-actions { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
-.phone-quick-act-btn { flex:1 1 64px; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; border:1px solid #b9d9d6; background:#f0fbfa; color:#0f4b47; border-radius:12px; font:inherit; font-size:11px; font-weight:700; padding:6px 4px; min-height:44px; cursor:pointer; }
+.phone-quick-act-btn { flex:1 1 64px; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; border:1px solid #cbdcbe; background:#f3f7e9; color:#315840; border-radius:12px; font:inherit; font-size:11px; font-weight:700; padding:6px 4px; min-height:44px; cursor:pointer; }
 .phone-quick-act-btn.is-disabled { opacity:0.55; }
 .phone-quick-act-ico { font-size:15px; line-height:1; }
 .phone-quick-act-lbl { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
 .phone-rec-card summary { line-height:1.3; }
 .phone-rec-list { display:flex; flex-direction:column; gap:5px; margin-top:6px; }
-.phone-rec-row { display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:10px; background:#f0f9ff; border:1px solid #bae6fd; }
+.phone-rec-row { display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:10px; background:#fff9ed; border:1px solid #eadbc5; }
 .phone-rec-copy { min-width:0; flex:1; display:flex; flex-direction:column; gap:1px; }
-.phone-rec-copy strong { font-size:12px; color:#0c4a6e; }
-.phone-rec-copy span { font-size:10.5px; color:#475569; line-height:1.3; }
+.phone-rec-copy strong { font-size:12px; color:#365d42; }
+.phone-rec-copy span { font-size:10.5px; color:#69543e; line-height:1.3; }
 .phone-rec-go { flex:0 0 auto; }
 .phone-notice-card .phone-notice-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:5px; }
 .phone-notice-card .phone-notice-actions button { width:auto; padding:0 10px; }
@@ -64,6 +88,11 @@
 
 /* Tips ikut bergulir bersama isi, termasuk di grid dua kolom Kamar Kos. */
 .phone-ctx-tip { grid-column: 1 / -1; }
+#phone-screen-body .phone-ctx-tip-btn { min-height: 44px; }
+#phone-screen-body .phone-home .phone-hero-kos {
+  min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.18;
+}
+#phone-screen-body .phone-home .phone-hero-rating { flex: none; }
 @container juragan-phone (max-width: 320px) {
   #phone-screen-body .phone-ctx-tip {
     flex-direction: column;
@@ -94,7 +123,27 @@
   padding: 0;
   gap: 0;
 }
-#phone-screen-body .phone-home .phone-rec-card { margin: 2px 0; padding: 6px 8px; }
+#phone-screen-body .phone-home .phone-rec-card {
+  margin: 2px 0;
+  padding: 0 8px;
+  background: #fffaf0;
+  border-color: #e8d3ae;
+  color: #385e46;
+  font-size: calc(12px * var(--ui-text-scale));
+}
+.phone-home .phone-rec-list { margin-bottom: 8px; }
+#phone-screen-body .phone-home .phone-help-link {
+  flex: none;
+  width: 100%;
+  min-height: 44px;
+  border-radius: 12px;
+  background: #e6f0dc;
+  border: 1px solid #c9dab8;
+  color: #315840;
+  font-size: calc(12px * var(--ui-text-scale));
+}
+#phone-screen-body .phone-home.tour-active .phone-help-link { display: none; }
+#phone-screen-body .phone-home.tour-active .tour-spotlight { scroll-margin-top: 28px; }
 #phone-screen-body .phone-home .phone-app-icon {
   min-height: 44px;
   gap: 2px;
@@ -113,9 +162,15 @@
   body #phone-screen-body .phone-home.theme-daylight .phone-hero-bal {
     font-size: calc(14px * var(--ui-text-scale)) !important;
   }
-  #phone-screen-body .phone-home .hp-tools { gap: 4px; }
-  #phone-screen-body .phone-home .hp-tools button {
-    flex: 1 1 0;
+  #phone-screen-body .phone-home > .hp-tools {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+  }
+  @media (max-height: 335px) {
+    #phone-screen-body .phone-home .phone-hero-widget { padding-block: 2px !important; }
+    #phone-screen-body .phone-home.theme-daylight { gap: 1px; }
+  }
+  #phone-screen-body .phone-home > .hp-tools button {
+    overflow-wrap: normal; min-height: 44px; letter-spacing: -.2px;
     font-size: calc(10px * var(--ui-text-scale));
     padding: 2px 1px;
     border-radius: 11px;
@@ -131,7 +186,8 @@
   }
   #phone-screen-body .phone-home .phone-app-glyph svg { width: 16px; height: 16px; }
   #phone-screen-body .phone-home.theme-daylight .phone-app-label {
-    font-size: calc(9px * var(--ui-text-scale));
+    font-size: min(calc(10.5px * var(--ui-text-scale)), 11px);
+    letter-spacing: -0.45px;
     line-height: 1.2;
   }
   #phone-screen-body .phone-home .hp-new { font-size: 8px; padding: 1px 3px; }
@@ -141,5 +197,5 @@
 .hp-complaint small { color: #216448; font-weight: 700; }
 .hp-complaint:active { background: #f0ebcf; }
 .agenda-panel .ui-state-empty .ui-state-icon svg { width: 26px; height: 26px; color: #407657; }
-.phone-home .phone-rec-card summary { min-height: 44px; align-content: center; }
+.phone-home .phone-rec-card summary { min-height: 44px; align-content: center; padding-block: 5px; }
 .phone-home.tour-active .phone-rec-card { display: none; }

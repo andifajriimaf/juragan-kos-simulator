@@ -1,4 +1,5 @@
 import { createInitialState } from '../src/game/save/saveState.ts';
+import { startInvestmentGoal } from '../src/game/economy/lateGameInvestment.ts';
 
 export function checkPhoneOperations(phone, body, check, checkSlim, back, recipients) {
   const st = createInitialState('normal');
@@ -14,13 +15,18 @@ export function checkPhoneOperations(phone, body, check, checkSlim, back, recipi
   phone.open(st);
   const quick = '[data-phone-section="quick-actions"]';
   const grid = body.querySelector('.phone-app-grid');
+  const secondRow = body.querySelectorAll('.phone-app-grid')[1];
+  check(secondRow.getBoundingClientRect().bottom <= body.querySelector(quick).getBoundingClientRect().top,
+    'Aksi cepat menyela dua baris utama');
   const balance = body.querySelector('.phone-hero-bal').textContent;
+  check(!body.querySelector(quick).open, 'Aksi cepat harus terlipat saat pertama dibuka');
   tap(quick + ' summary');
   st.money += 1000;
   phone.refresh(st);
   check(body.querySelector('.phone-hero-bal').textContent !== balance, 'Saldo HP tidak diperbarui');
   check(body.querySelector('.phone-app-grid') === grid, 'Grid dibuat ulang ketika saldo berubah');
-  check(!body.querySelector(quick).open, 'Aksi cepat terbuka lagi setelah refresh');
+  check(body.querySelector(quick).open, 'Aksi cepat tertutup saat refresh');
+  tap(quick + ' summary');
   st.money -= 1000;
   st.rooms[0].tenant.complaint = { kind: 'mati_lampu', message: 'Lampu mati', resolved: false };
   tap('.phone-app-icon[data-app="panduan"]');
@@ -89,4 +95,56 @@ export function checkPhoneOperations(phone, body, check, checkSlim, back, recipi
   check(body.querySelector('[data-staff-automation="ujangAutoMaintain"]')?.offsetHeight >= 44, 'Otomasi tidak muncul');
   back();
   check(phone.activeTab === 'staf' && !body.querySelector('.agenda-sheet[open]'), 'Back detail staf gagal');
+
+  phone.open(st, 'tugas');
+  tap('[data-phone-section="guidance"] > summary');
+  const checkRows = selector => {
+    const rows = [...body.querySelectorAll(selector)];
+    check(rows.length && rows.every(row => row.firstElementChild.offsetWidth >= 90 &&
+      row.scrollWidth <= row.clientWidth + 1), 'Kolom deskripsi terjepit ' + selector);
+  };
+  checkRows('.gp-goal-row');
+
+  st.money = 12_345_678;
+  phone.open(st, 'bank');
+  tap('[data-phone-section="invest"] > summary');
+  check(body.querySelector('[data-invest-goal]')?.offsetHeight >= 44, 'Pilih Target terlalu kecil');
+  check(startInvestmentGoal(st, 'reksa_kos').ok, 'Investasi uji gagal dimulai');
+  phone.render();
+  body.querySelector('[data-phone-section="invest"]').open = true;
+  const deposits = [...body.querySelectorAll('[data-invest-deposit]')];
+  check(deposits.length && deposits.every(button => {
+    const range = document.createRange();
+    range.selectNodeContents(button);
+    return button.offsetHeight >= 44 && range.getClientRects().length === 1 &&
+      button.scrollWidth <= button.clientWidth + 1;
+  }), 'Nominal setoran terpecah atau terpotong');
+  tap('[data-bank-tab="keuangan"]');
+  checkRows('.fin-detail-row');
+  st.risk = { ...st.risk, loanBalance: 3_000_000, loanSource: 'bank', unpaidStaffSalary: 250_000 };
+  phone.open(st, 'bank');
+  tap('[data-bank-tab="pinjaman"]');
+  tap('#phone-toggle-installment');
+  const chips = body.querySelectorAll('[data-cicil]');
+  check(chips.length === 3 && [...body.querySelectorAll('.bank-section-card :is(button,input)')]
+    .every(el => el.offsetHeight >= 44 && el.offsetWidth >= 44), 'Kontrol pinjaman terlalu kecil');
+  tap('[data-cicil]');
+  check(body.querySelector('#phone-installment-input').value === chips[0].dataset.cicil, 'Nominal cicilan tidak sesuai');
+
+  for (const [tab, key, filter, label] of [
+    ['wa', 'wa', 'urgent', 'Keluhan/Tagihan'],
+    ['rooms', 'room', 'due', 'Jatuh Tempo'],
+  ]) {
+    phone.open(st, tab);
+    tap('.slim-tools summary');
+    tap(`[data-${key}-filter="${filter}"]`);
+    const input = body.querySelector('.slim-tools input');
+    input.value = 'Sari';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const active = body.querySelector('.phone-header-copy .wa-chat-sub');
+    check(active?.innerText === label && active.scrollWidth <= active.clientWidth + 1,
+      'Filter aktif hilang atau terpotong saat mencari di ' + tab);
+    tap('.slim-tools summary');
+    tap(`[data-${key}-filter="all"]`);
+  }
 }

@@ -201,10 +201,12 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
     const dayBirthdays = getBirthdaysForDate(st, d);
     const hasDue = Boolean(dueRooms && dueRooms.length > 0);
     const hasEvent = dayEvents.length > 0 || dayBirthdays.length > 0;
-    const isSunday = (d - 1) % 7 === 6;
+    const weekday = getWeekdayForDate(d);
+    const isSunday = weekday.weekdayIndex === 6;
     const eventTitle = dayBirthdays.length > 0 ? `🎂 Ultah ${dayBirthdays[0].name}` : dayEvents[0]?.title ?? '';
     cellsArr.push(`
-        <button type="button" class="cal-cell ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''} ${hasDue ? 'has-due' : ''} ${hasEvent ? 'has-event' : ''} ${isSunday ? 'is-sunday' : ''}" aria-pressed="${isSelected}" data-cal-date="${d}" aria-label="${getWeekdayForDate(d).dayName}, ${d} ${cal.monthName} ${cal.year}" ${isToday ? 'aria-current="date"' : ''}>
+        <button type="button" class="cal-cell ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''} ${hasDue ? 'has-due' : ''} ${hasEvent ? 'has-event' : ''} ${isSunday ? 'is-sunday' : ''}" aria-pressed="${isSelected}" data-cal-date="${d}" aria-label="${weekday.dayName}, ${d} ${cal.monthName} ${cal.year}" ${isToday ? 'aria-current="date"' : ''}>
+          <span class="cal-cell-day" aria-hidden="true">${weekday.dayShort}</span>
           <span class="cal-num">${d}</span>
           <span class="cal-markers">
             ${hasDue ? `<span class="cal-mark-due" title="${dueRooms?.length} tagihan sewa"></span>` : ''}

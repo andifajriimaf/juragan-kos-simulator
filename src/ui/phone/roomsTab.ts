@@ -73,11 +73,11 @@ export function renderRoomsTab(st: GameState, focusRoomId?: number | null): stri
         ${phoneIcon('rooms')}
         <div class="phone-header-copy">
           <div class="wa-chat-name">Kamar Kos</div>
-          <div class="wa-chat-sub">${occupied} dari ${total} terisi</div>
+          <div class="wa-chat-sub">${activeFilter === 'all' ? `${occupied} dari ${total} terisi` : filterLabel[activeFilter]}</div>
         </div>
         ${slimMenu('Kelola kamar', phoneIcon('gear'), manage)}
       </div>
-      ${slimSearch('room', activeFilter === 'all' ? 'Cari kamar' : filterLabel[activeFilter], conditions, activeFilter !== 'all')}
+      ${slimSearch('room', conditions, activeFilter !== 'all')}
       <div class="phone-scroll-body phone-clean-body phone-rooms-body">
         <small data-hp-empty hidden>Tidak ada hasil dalam filter kamar ini.</small>
         ${cards}

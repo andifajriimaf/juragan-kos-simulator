@@ -29,10 +29,10 @@ export function slimMenu(title: string, trigger: string, body: string): string {
   </details>`;
 }
 
-export function slimSearch(key: 'room' | 'waquery', placeholder: string, filters: string, active: boolean): string {
+export function slimSearch(key: 'room' | 'waquery', filters: string, active: boolean): string {
   const noun = key === 'room' ? 'kamar' : 'chat';
   return `<div class="slim-tools${active ? ' filtered' : ''}">
-    <label>${phoneIcon('search')}<input type="search" aria-label="Cari ${noun}" placeholder="${placeholder}" data-hp-filter="${key}"></label>
+    <label>${phoneIcon('search')}<input type="search" aria-label="Cari ${noun}" placeholder="Cari" data-hp-filter="${key}"></label>
     ${slimMenu('Saring ' + noun, phoneIcon('filter'), filters)}
   </div>`;
 }

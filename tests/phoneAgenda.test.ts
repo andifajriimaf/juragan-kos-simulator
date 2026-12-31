@@ -24,6 +24,9 @@ test('Kalender membedakan tanggal pilihan dan hari ini saat berganti tahun', () 
   st.day = 361;
   const { html } = renderCalendarTab(st, 15);
   assert.match(html, /Januari 2025/);
+  const days = Array.from(html.matchAll(/class="cal-cell-day" aria-hidden="true">([^<]+)/g), m => m[1]);
+  assert.equal(days.length, 30);
+  assert.deepEqual(days.slice(0, 7), ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']);
   assert.match(html, /aria-pressed="true" data-cal-date="15"/);
   assert.match(html, /data-cal-date="1"[^>]*aria-current="date"/);
   assert.match(html, /Kembali ke hari ini/);
