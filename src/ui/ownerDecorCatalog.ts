@@ -1,3 +1,4 @@
+import { PARTITIONS, PARTITION_KINDS, partitionKind, type PartitionKind } from '../game/core/ownerPartitions.ts';
 import type { PieceId } from '../game/core/ownerDecor.ts';
 import type { OwnedId } from '../game/core/ownerFurniture.ts';
 import atlas from './decorAssets/furniture.webp';
@@ -32,9 +33,11 @@ export function createDecorCatalog(close: () => void) {
   };
   const roomTab = button('Di rumah');
   const warehouseTab = button('Gudang (0)');
+  const partitionTab = button('Partisi');
+  partitionTab.className = 'decor-partition-tab';
   const hide = button('Tutup ▾');
   hide.onclick = close;
-  tabs.append(roomTab, warehouseTab);
+  tabs.append(roomTab, warehouseTab, partitionTab);
   header.append(tabs, hide);
   const strip = document.createElement('div');
   strip.className = 'decor-card-strip';
@@ -43,9 +46,10 @@ export function createDecorCatalog(close: () => void) {
 
   let room: readonly DecorCard[] = [];
   let warehouse: readonly DecorCard<OwnedId>[] = [];
-  let tab: 'room' | 'warehouse' = 'room';
+  let tab: 'room' | 'warehouse' | 'partition' = 'room';
   let selected: PieceId | '' = '';
   let onChoose: (id: PieceId) => void = () => {};
+  let onPartition: (kind: PartitionKind) => void = () => {};
   let onInstall: (id: OwnedId) => void = () => {};
 
   function card(entry: DecorCard, action: () => void, stored: boolean) {
@@ -71,11 +75,18 @@ export function createDecorCatalog(close: () => void) {
   function render(resetScroll = false) {
     const offset = resetScroll ? 0 : strip.scrollLeft;
     roomTab.setAttribute('aria-pressed', String(tab === 'room'));
+    partitionTab.setAttribute('aria-pressed', String(tab === 'partition'));
     warehouseTab.setAttribute('aria-pressed', String(tab === 'warehouse'));
     warehouseTab.textContent = 'Gudang (' + warehouse.length + ')';
     strip.replaceChildren();
     if (tab === 'room') {
       for (const p of room) strip.append(card(p, () => onChoose(p.id), false));
+    } else if (tab === 'partition') {
+      for (const kind of PARTITION_KINDS) {
+        const id = `partition-${kind}-1` as const;
+        strip.append(card({ id, label: PARTITIONS[kind].label, thumbnail: 'room/' + id },
+          () => onPartition(kind), true));
+      }
     } else {
       for (const p of warehouse) strip.append(card(p, () => onInstall(p.id), true));
       if (!warehouse.length) {
@@ -90,12 +101,13 @@ export function createDecorCatalog(close: () => void) {
   roomTab.onclick = () => { if (tab !== 'room') { tab = 'room'; render(true); } };
   warehouseTab.onclick = () => { if (tab !== 'warehouse') { tab = 'warehouse'; render(true); } };
 
+  partitionTab.onclick = () => { if (tab !== 'partition') { tab = 'partition'; render(true); } };
   const isSwiping = bindDecorSwipe(strip);
 
   return {
     panel,
-    bind(choose: (id: PieceId) => void, install: (id: OwnedId) => void) {
-      onChoose = choose; onInstall = install;
+    bind(choose: (id: PieceId) => void, install: (id: OwnedId) => void, add: (kind: PartitionKind) => void) {
+      onChoose = choose; onInstall = install; onPartition = add;
     },
     render(items: readonly DecorCard[], stored: readonly DecorCard<OwnedId>[]) {
       room = items; warehouse = stored; render();
@@ -114,6 +126,11 @@ export function decorThumbnail(key: string) {
   const visual = document.createElement('span');
   visual.className = 'decor-card-thumbnail';
   visual.setAttribute('aria-hidden', 'true');
+  const kind = partitionKind(key.slice(5));
+  if (kind) {
+    visual.dataset.partition = kind;
+    return visual;
+  }
   const index = thumbnailFrames.get(key) ?? thumbnailFrames.get('room/plant');
   if (index !== undefined) {
     visual.style.backgroundImage = `url("${atlas}")`;

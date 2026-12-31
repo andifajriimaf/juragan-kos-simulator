@@ -40,7 +40,8 @@ test('pembelian tidak boleh menyekat jalur terakhir atau menutup kaki kasur', ()
   for (const house of [2, 3, 4]) {
     const x = 3.2 + (house - 2) * 2.3;
     const p = { ...bag, x, z: 0 };
-    const items: Item[] = [p, ...[-1.5, 1.5].map((z, i): Item => ({
+    const rear = Array.from({ length: (house - 1) * 2 }, (_, i) => -1.5 - (i + 1) * 1.45);
+    const items: Item[] = [p, ...[...rear, -1.5, 1.5].map((z, i): Item => ({
       ...OWNER_FURNITURE_CATALOG.wardrobe, id: `owned-${i+2}`, x, z, turn: 0,
     }))];
     assert.equal(layoutError(items, house, false), '');

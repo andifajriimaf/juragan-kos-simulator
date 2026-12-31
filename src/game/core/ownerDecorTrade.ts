@@ -1,6 +1,7 @@
 import { accessError, halfDepth, halfWidth, placementError, type Item, type Layout } from './ownerDecor.ts';
 import { buyOwnerFurniture, readOwnerFurniture, type OwnedFurniture } from './ownerFurniture.ts';
-import { OWNER_ROOM_ANNEX_WIDTH, OWNER_ROOM_HALF_WIDTH } from './ownerRoom.ts';
+import { isPartitionId } from './ownerPartitions.ts';
+import { ownerRoomSize, OWNER_ROOM_HALF_WIDTH } from './ownerRoom.ts';
 
 type Wallet = Parameters<typeof buyOwnerFurniture>[0];
 
@@ -37,12 +38,38 @@ function snap(value: number, min: number, max: number) {
   return Math.round(value * 10) / 10;
 }
 
-export function snapToRoom(item: Item, house: number, x: number, z: number) {
+// Sambungkan ujung panel yang segaris atau bersudut siku-siku saat jari mendekat.
+function joinPanels(item: Item, x: number, z: number, panels: readonly Item[]) {
+  let best = 0.23 ** 2;
+  let targetX = x, targetZ = z;
+  function consider(px: number, pz: number) {
+    const d = (px - x) ** 2 + (pz - z) ** 2;
+    if (d < best) { best = d; targetX = px; targetZ = pz; }
+  }
+  for (const q of panels) {
+    if (q.id === item.id) continue;
+    const w = halfWidth(item) + halfWidth(q), d = halfDepth(item) + halfDepth(q);
+    if (item.turn % 2 === q.turn % 2) {
+      if (item.turn % 2) { consider(q.x, q.z - d); consider(q.x, q.z + d); }
+      else { consider(q.x - w, q.z); consider(q.x + w, q.z); }
+    } else {
+      const dx = x < q.x ? -1 : 1, dz = z < q.z ? -1 : 1;
+      consider(q.x + dx * w, q.z + dz * (d - item.depth));
+      consider(q.x + dx * (w - item.depth), q.z + dz * d);
+    }
+  }
+  return { x: targetX, z: targetZ };
+}
+
+export function snapToRoom(item: Item, house: number, x: number, z: number, panels: readonly Item[] = []) {
   const edge = OWNER_ROOM_HALF_WIDTH - 0.1 - halfWidth(item);
-  const depth = 2.54 - halfDepth(item);
+  const { extraDepth, extraWidth } = ownerRoomSize(house);
+  const partition = isPartitionId(item.id);
+  const depth = (partition ? 2.5 : 2.54) - halfDepth(item);
+  if (partition) ({ x, z } = joinPanels(item, x, z, panels));
   return {
-    x: snap(x, -edge, edge + (house - 1) * OWNER_ROOM_ANNEX_WIDTH),
-    z: snap(z, -depth, depth),
+    x: snap(x, -edge, edge + extraWidth),
+    z: snap(z, -depth - extraDepth, depth),
     turn: item.turn,
   };
 }

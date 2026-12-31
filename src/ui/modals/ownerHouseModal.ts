@@ -1,3 +1,4 @@
+import { ownerRoomSize } from '../../game/core/ownerRoom.ts';
 import type { GameState } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
 import {
@@ -20,10 +21,15 @@ export interface OwnerHouseModalHost {
 
 const TITLE = 'Renovasi Rumah Juragan';
 
+function dimensions(tier: OwnerHouseTier) {
+  const { width, depth } = ownerRoomSize(tier);
+  return `${width.toFixed(1)} × ${depth.toFixed(1)} m`.replaceAll('.', ',');
+}
+
 export function renderOwnerHouseModal(state: GameState): string {
   const progress = normalizeOwnerHouse(state.ownerHouse);
   return `
-    <div class="dialog-bubble"><strong>Rumah Lv. ${progress.house} · ${OWNER_HOUSE_TIER_LABELS[progress.house - 1]}</strong>
+    <div class="dialog-bubble"><strong>Rumah Lv. ${progress.house} · ${OWNER_HOUSE_TIER_LABELS[progress.house - 1]} · ${dimensions(progress.house)}</strong>
       <div>Saldo: ${formatRp(state.money)} · Renovasi pribadi, tidak mengubah kamar kos.</div>
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:8px;margin:8px 0">
@@ -60,7 +66,7 @@ function confirmUpgrade(host: OwnerHouseModalHost, key: OwnerHouseKey, target: O
     <div class="dialog-bubble">
       <strong>${OWNER_HOUSE_CATALOG[key].label}: ${quote.name} (Lv. ${target})</strong>
       <p>Biaya ${formatRp(quote.price)}. Saldo setelah renovasi: ${formatRp(state.money - quote.price)}.</p>
-      <p>${key === 'house' ? 'Ruang baru akan terbuka dan bisa dimasuki.' : 'Furnitur baru langsung terpasang.'}</p>
+      <p>${key === 'house' ? `Rumah melebar ke kanan dan ke belakang hingga ${dimensions(target)}. Atur sekat lewat Perabot → Partisi.` : 'Furnitur baru langsung terpasang.'}</p>
     </div>
     <div style="display:flex;gap:8px;margin-top:8px">
       <button class="btn-primary" id="owner-house-confirm">Renovasi</button>

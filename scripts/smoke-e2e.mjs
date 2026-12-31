@@ -920,6 +920,7 @@ async function runStage(chromeBin, stage) {
       st.runStats = { activeSeconds: 180, bestRating: 4.25, transactions: 12, trackingSinceDay: 1 };
       st.monthlyCare = { month: 1, qualifyingDays: 3, lastDay: 3, badges: 0 };
       st.money = 1234000;
+      st.ownerHouse = { house: 2, bed: 1, desk: 1, storage: 1, lounge: 1 };
       st.ownerFurniture = { nextId: 9, items: Array.from({ length: 8 }, (_, i) => ({ id: 'owned-' + (i + 1), sku: 'plant' })) };
       st.kosName = 'Kos Harmoni E2E';
       st.timeOfDay = 9.5;
@@ -1291,9 +1292,35 @@ async function runStage(chromeBin, stage) {
     await cdp.click('[aria-label="Batal"]', 'Keluar dekor');
     await cdp.waitFor("!document.querySelector('.decor-ui') && !document.body.classList.contains('decor-open')", 'HUD pulih');
     await cdp.click('#btn-owner-decor', 'Buka ulang dekor');
+    if (viewportArg === 'landscape') {
+      await cdp.click('.decor-views button:nth-child(2)', 'Denah rumah yang diperluas');
+      await cdp.click('.decor-catalog-toggle', 'Perabot untuk partisi');
+      await cdp.click('.decor-partition-tab', 'Tab partisi');
+      await cdp.click('[aria-label="Pasang Tembok 1 m"]', 'Pilih tembok pendek');
+      const point = await cdp.eval(`(() => {
+        const r = document.querySelector('.decor-ui').getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height * .33 };
+      })()`);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await cdp.waitFor("document.querySelector('.decor-selection button[aria-pressed=false]') && !document.querySelector('.decor-save').disabled", 'Partisi di belakang rumah');
+      await cdp.click('[aria-label="Putar 90°"]', 'Putar partisi');
+      await cdp.click('[aria-label="Bongkar"]', 'Bongkar partisi');
+      await cdp.click('[aria-label="Urungkan"]', 'Pulihkan partisi');
+      await cdp.waitFor("!document.querySelector('.decor-save').disabled", 'Sekat dapat disimpan');
+    }
     await cdp.click('.decor-save', 'Simpan dekor');
     await cdp.waitFor("!document.querySelector('.decor-ui')", 'Simpan dekor selesai');
     await cdp.click('#btn-owner-decor', 'Dekor untuk renovasi');
+    if (viewportArg === 'landscape') {
+      await cdp.click('.decor-catalog-toggle', 'Periksa partisi tersimpan');
+      await cdp.click('.decor-furniture-card[data-piece="partition-short-1"]', 'Pilih partisi tersimpan');
+      const saved = await cdp.eval(`(() => {
+        const raw = JSON.parse(localStorage.getItem(${JSON.stringify(SAVE_KEY)}));
+        return (typeof raw.state === 'string' ? JSON.parse(raw.state) : raw).ownerDecor?.['partition-short-1'];
+      })()`);
+      if (!saved || saved.z >= -2.7 || saved.turn !== 1) throw new Error('Dekor: letak atau rotasi partisi belakang salah.');
+    }
     await cdp.click('.decor-renovate', 'Renovasi rumah dari dekor');
     await cdp.waitFor("!document.querySelector('.decor-ui') && !document.body.classList.contains('decor-open') && document.getElementById('owner-house-upgrade-house')", 'Menu perluasan tanpa editor bertumpuk');
     await cdp.click('#owner-house-close', 'Tutup renovasi');

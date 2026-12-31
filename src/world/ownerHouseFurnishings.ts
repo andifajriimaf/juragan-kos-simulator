@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { OwnerHouseTier } from '../game/core/ownerHouseProgress.ts';
-import { OWNER_ROOM_ANNEX_WIDTH, OWNER_ROOM_HALF_WIDTH } from '../game/core/ownerRoom.ts';
+import { OWNER_ROOM_ANNEX_WIDTH, OWNER_ROOM_HALF_WIDTH, ownerRoomSize } from '../game/core/ownerRoom.ts';
 import { addBox, addRoundedBox, addCylinder, addCushion, ownerWood, type OwnerRoomMaterials } from './ownerRoomKit';
 import { buildOwnerPlant } from './ownerPlant';
 import type { OwnerLayout } from './ownerLayout';
@@ -62,7 +62,7 @@ function buildLounge(m: OwnerRoomMaterials, layout: OwnerLayout, x: number, tier
 }
 
 function buildKitchen(m: OwnerRoomMaterials, layout: OwnerLayout, x: number): void {
-  const z = -2.13;
+  const z = -2.13 - ownerRoomSize(layout.house).extraDepth;
   const parent = new THREE.Group();
   addBox(parent, 1.43, 0.83, 0.64, x - 0.28, 0.415, z, m.woodMid);
   addRoundedBox(parent, 1.49, 0.08, 0.7, x - 0.28, 0.87, z, m.ceramic);
@@ -97,7 +97,7 @@ function buildKitchen(m: OwnerRoomMaterials, layout: OwnerLayout, x: number): vo
 }
 
 function buildDining(parent: THREE.Group, m: OwnerRoomMaterials, layout: OwnerLayout, x: number): void {
-  const z = -1.7;
+  const z = -1.7 - ownerRoomSize(layout.house).extraDepth;
   const table = new THREE.Group();
   addRoundedBox(table, 1.25, 0.07, 0.73, x, 0.77, z, m.woodDark);
   for (const dx of [-0.51, 0.51]) for (const dz of [-0.27, 0.27]) {
@@ -134,7 +134,7 @@ function buildDining(parent: THREE.Group, m: OwnerRoomMaterials, layout: OwnerLa
   place(layout, 'dining', table, x, z, [1.25, 0.73]);
 }
 
-/** Ruang bertambah ke kanan; lorong depan kontinu, furnitur asli & pintu tetap di posisi lama. */
+/** Dapur dan meja makan mengikuti dinding belakang jika belum ditata pemain. */
 export function buildOwnerHouseAnnex(
   parent: THREE.Group, m: OwnerRoomMaterials, layout: OwnerLayout, house: OwnerHouseTier, lounge: OwnerHouseTier
 ): void {
@@ -142,7 +142,6 @@ export function buildOwnerHouseAnnex(
     const edge = OWNER_ROOM_HALF_WIDTH + (i - 1) * OWNER_ROOM_ANNEX_WIDTH;
     const x = edge + OWNER_ROOM_ANNEX_WIDTH / 2;
     // Batas ruang visually framed dengan lis & posting di belakang, tanpa menghalangi lorong.
-    addBox(parent, 0.05, 0.022, 5.18, edge, 0.012, 0, m.floorTrim, false, true);
     addBox(parent, 0.1, 2.95, 0.14, edge, 1.475, -2.48, m.wallTrim);
     if (i === 1) buildLounge(m, layout, x, lounge);
     if (i === 2) buildKitchen(m, layout, x);

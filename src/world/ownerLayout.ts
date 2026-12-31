@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { accessError, halfDepth, halfWidth, placementError, readLayout, worldPoint,
   type Item, type Layout, type PieceId, type Placement } from '../game/core/ownerDecor.ts';
-import { OWNER_ROOM_ANNEX_WIDTH, OWNER_ROOM_ORIGIN_X, OWNER_ROOM_ORIGIN_Z } from '../game/core/ownerRoom.ts';
+import { ownerRoomSize, OWNER_ROOM_ANNEX_WIDTH, OWNER_ROOM_ORIGIN_X, OWNER_ROOM_ORIGIN_Z } from '../game/core/ownerRoom.ts';
+import { buildPartition } from './ownerPartitionModel';
+import { isPartitionId, nextPartitionId, PARTITIONS, partitionKind, type PartitionId, type PartitionKind } from '../game/core/ownerPartitions.ts';
 import { batchDecor, batchOwnerHouseParts } from './ownerHouseBatch';
 import { mountChoices, resolveMount } from '../game/core/ownerMounts.ts';
 import { isOwnedId, OWNER_FURNITURE_CATALOG, readOwnerFurniture, type OwnedId, type OwnedFurniture, type OwnerFurnitureInventory, type FurnitureSku, type FurnitureSpec } from '../game/core/ownerFurniture.ts';
@@ -22,6 +24,7 @@ const props: Partial<Record<PieceId, [number, number]>> = {
 
 export class OwnerLayout {
   readonly items: Furniture[] = [];
+  readonly partitions: Furniture[] = [];
   readonly colliders: AABB[] = [];
   saved?: Layout;
   savedInventory?: OwnerFurnitureInventory;
@@ -40,6 +43,7 @@ export class OwnerLayout {
 
   setEditing(editing: boolean) {
     if (editing) {
+      for (const panel of this.partitions) panel.root.scale.y = 1;
       this.unbatch?.();
       this.unbatch = undefined;
     } else if (!this.unbatch) {
@@ -55,7 +59,7 @@ export class OwnerLayout {
     if (collider) this.colliders.push(collider);
     root.name = id;
     batchOwnerHouseParts(root);
-    const interactive = id === 'bed' || id === 'desk';
+    const interactive = id === 'bed' || id === 'desk' || isPartitionId(id);
     (interactive ? this.group : this.staticRoot).add(root);
     const initial = { x, z, turn: 0 };
     const item = { id, root, initial, yaw, ...initial, width: size[0], depth: size[1],
@@ -73,7 +77,7 @@ export class OwnerLayout {
         item.x = pose.x; item.z = pose.z; item.turn = pose.turn;
         const parent = pose.roomWall && this.wallParent?.(pose.roomWall);
         if (parent && item.root.parent !== parent) parent.add(item.root);
-        item.root.position.set(pose.x - (parent ? parent.position.x : 0), pose.y, pose.z);
+        item.root.position.set(pose.x - (parent ? parent.position.x : 0), pose.y, pose.z - (parent ? parent.position.z : 0));
         item.root.rotation.y = pose.turn * Math.PI / 2;
       }
       this.onWindowChanged?.(this.items.some(q => q.mount === 'window'));
@@ -129,11 +133,46 @@ export class OwnerLayout {
     return item;
   }
 
-  store(id: OwnedId) {
+  private putPartition(id: PartitionId, kind: PartitionKind, pose: Placement) {
+    const spec = PARTITIONS[kind];
+    const item = this.add(id, buildPartition(kind), pose.x, pose.z, 0, [spec.width, spec.depth]);
+    item.label = spec.label;
+    item.height = spec.height;
+    this.partitions.push(item);
+    this.move(item, pose);
+    return item;
+  }
+
+  installPartition(kind: PartitionKind) {
+    const id = nextPartitionId(kind, this.partitions);
+    if (!id) return;
+    const { centerX, centerZ, right, back } = ownerRoomSize(this.house);
+    const candidate: Item = { id, ...PARTITIONS[kind], x: 0, z: 0, turn: 0, solid: true };
+    const trial = [...this.items, candidate];
+    // Utamakan area tengah, lalu cari ruang kosong dekat dinding.
+    const fits = (x: number, z: number) => {
+      candidate.x = Math.round(x * 10) / 10;
+      candidate.z = Math.round(z * 10) / 10;
+      return !placementError(candidate, this.items, this.house) &&
+        !this.items.some(q => q.mount && q.mount !== 'floor' && placementError(q, trial, this.house));
+    };
+    if (fits(centerX, centerZ) && !accessError(trial, this.house)) return this.putPartition(id, kind, candidate);
+    for (let turn = 0; turn < 2; turn++) {
+      candidate.turn = turn;
+      for (let z = back + 0.3; z <= 2.4; z += 0.2) {
+        for (let x = -3.4; x < right; x += 0.2) {
+          if (fits(x, z)) return this.putPartition(id, kind, candidate);
+        }
+      }
+    }
+  }
+
+  store(id: OwnedId | PartitionId) {
     for (const child of [...this.items]) if (child.anchor === id && isOwnedId(child.id)) this.store(child.id);
     const i = this.items.findIndex(p => p.id === id);
     if (i < 0) return;
     const [item] = this.items.splice(i, 1);
+    if (isPartitionId(id)) this.partitions.splice(this.partitions.indexOf(item), 1);
     if (item.collider) this.colliders.splice(this.colliders.indexOf(item.collider), 1);
     item.root.removeFromParent();
     // The models can share room materials; dispose only their unique geometry.
@@ -178,7 +217,7 @@ export class OwnerLayout {
       }
     }
     for (let turn = 0; turn < 2; turn++) {
-      for (let z = -2.25; z <= 2.25; z += .15) {
+      for (let z = -2.25 - ownerRoomSize(this.house).extraDepth; z <= 2.25; z += .15) {
         for (let x = -3.25; x <= 3.25 + (this.house - 1) * OWNER_ROOM_ANNEX_WIDTH; x += .15) {
           const candidate = { id, ...spec, label: spec.name, x: Math.round(x * 20) / 20, z: Math.round(z * 20) / 20, turn };
           if (!placementError(candidate, this.items, this.house) &&
@@ -206,6 +245,13 @@ export class OwnerLayout {
   mountLabel(item: Furniture) { return resolveMount(item, this.items, this.house)?.label ?? ''; }
 
   restore(layout: Layout) {
+    for (const item of [...this.partitions]) {
+      if (isPartitionId(item.id) && !layout[item.id]) this.store(item.id);
+    }
+    for (const [id, pose] of Object.entries(layout)) {
+      const kind = partitionKind(id);
+      if (kind && isPartitionId(id) && pose && !this.partitions.some(p => p.id === id)) this.putPartition(id, kind, pose);
+    }
     // Remove attachments first; restoring in two passes prevents orphaned objects.
     for (const item of [...this.items]) {
       if (!isOwnedId(item.id)) continue;
@@ -251,7 +297,7 @@ export class OwnerLayout {
         !placed.some(p => p.mount && p.mount !== 'floor' && placementError(p, trial, this.house)) &&
         !accessError(trial, this.house, mode);
       if (!fits()) {
-        outer: for (let z = -2.2; z <= 2.3; z += 0.25) {
+        outer: for (let z = -2.2 - ownerRoomSize(this.house).extraDepth; z <= 2.3; z += 0.25) {
           for (let x = -3; x <= 3 + (this.house - 1) * OWNER_ROOM_ANNEX_WIDTH; x += 0.25) {
             candidate.x = x;
             candidate.z = z;

@@ -50,11 +50,15 @@ test('dekor memeriksa jalur keluar dari kasur dan kursi, termasuk setelah diputa
 test('dekor Level 2–4 menolak sekat penuh di ruang terakhir, tetapi menerima jalur memutar', () => {
   for (const house of [2, 3, 4]) {
     const x = 3.2 + (house - 2) * OWNER_ROOM_ANNEX_WIDTH;
-    const wall = [-1.7, -0.1, 1.5].map((z, i): Item => ({
-      id: `owned-${i + 1}`, x, z, width: 0.64, depth: 1.22, turn: 0, solid: true,
+    const back = -1.7 - (house - 1) * 2.9;
+    const count = Math.ceil((1.5 - back) / 1.6);
+    const wall = Array.from({ length: count + 1 }, (_, i): Item => ({
+      z: back + (1.5 - back) * i / count,
+      id: `owned-${i + 1}`, x, width: 0.64, depth: 1.22, turn: 0, solid: true,
     }));
     const items = [bed, chair, desk, ...wall];
     assert.ok(items.every(p => !placementError(p, items, house)));
+    assert.equal(accessError(items.filter(p => p.z >= -2.7), house), '', 'bisa memutar lewat belakang');
     assert.match(accessError(items, house), /ruang tambahan/);
     assert.equal(accessError(items.slice(0, -1), house), '');
   }

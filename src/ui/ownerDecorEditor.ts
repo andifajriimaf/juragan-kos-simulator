@@ -5,7 +5,8 @@ import { createDecorGuides } from './decorGuides';
 import { decorCamera } from './decorCamera';
 import * as THREE from 'three';
 import { furnitureLabel, placementError, type Layout, type PieceId } from '../game/core/ownerDecor.ts';
-import { OWNER_ROOM_ANNEX_WIDTH, OWNER_ROOM_HALF_WIDTH } from '../game/core/ownerRoom.ts';
+import { isPartitionId, PARTITION_LIMIT, type PartitionKind } from '../game/core/ownerPartitions.ts';
+import { ownerRoomSize } from '../game/core/ownerRoom.ts';
 import { isOwnedId, OWNER_FURNITURE_CATALOG, type OwnedId, type OwnedFurniture, readOwnerFurniture, OWNER_FURNITURE_LIMIT } from '../game/core/ownerFurniture.ts';
 import type { Furniture } from '../world/ownerLayout';
 import type { OwnerRoomScene } from '../world/ownerRoomScene';
@@ -24,17 +25,17 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
   document.body.append(ui);
   document.body.classList.add('decor-open');
 
-  const extra = (layout.house - 1) * OWNER_ROOM_ANNEX_WIDTH;
-  const width = OWNER_ROOM_HALF_WIDTH * 2 + extra;
+  const { width, depth, centerX, centerZ } = ownerRoomSize(layout.house);
   const center = room.group.position.clone();
-  center.x += extra / 2;
+  center.x += centerX;
+  center.z += centerZ;
   center.y += 1.5;
   const oldFog = scene.fog;
   const wasVisible = player.visible;
   scene.fog = null;
   player.visible = false;
   room.setEditing(true);
-  const guides = createDecorGuides(room.group, scene, width, layout.items[0]);
+  const guides = createDecorGuides(room.group, scene, width, depth, layout.items[0]);
   const ray = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   const point = new THREE.Vector3();
@@ -106,10 +107,13 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     buy.disabled = !!error || !!paymentError || !trial || pointerId !== -1;
     guides.update(selected, hasSelection, mounted, overhead, !!error);
     save.disabled = !!error || !!trial || pointerId !== -1;
-    store.hidden = !!trial || !isOwnedId(selected.id);
-    store.title = layout.items.some(p=>p.anchor===selected.id) ? 'Barang di atasnya juga kembali ke gudang' : 'Simpan barang';
+    const partition = isPartitionId(selected.id);
+    store.hidden = !!trial || (!partition && !isOwnedId(selected.id));
+    store.textContent = partition ? 'Bongkar' : 'Ke gudang';
+    store.setAttribute('aria-label', store.textContent);
+    store.title = partition ? 'Bongkar partisi' : layout.items.some(p=>p.anchor===selected.id) ? 'Barang di atasnya juga kembali ke gudang' : 'Simpan barang';
     furnitureCatalog.select(hasSelection ? selected.id : '');
-    status.textContent = error || paymentError || (placeNext ? 'Ketuk lantai untuk menaruh perabot' :
+    status.textContent = error || paymentError || (placeNext ? (partition ? 'Ketuk lantai untuk memasang partisi' : 'Ketuk lantai untuk menaruh perabot') :
       mounted && hasSelection ? layout.mountLabel(selected) : dragStart ? 'Lepas untuk cek jalur' :
       hasSelection ? '✓ Posisi pas' : 'Ketuk atau seret perabot');
     status.classList.toggle('decor-error', !!error || !!paymentError);
@@ -139,7 +143,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     point.sub(room.group.position);
   }
   function drag() {
-    const { x, z } = snapToRoom(selected, layout.house, point.x + dx, point.z + dz);
+    const { x, z } = snapToRoom(selected, layout.house, point.x + dx, point.z + dz, layout.partitions);
     if (selected.x === x && selected.z === z) return;
     dragStart ??= layout.snapshot();
     layout.move(selected, { x, z, turn: selected.turn });
@@ -147,7 +151,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
   }
   const listeners = new AbortController();
   const { signal } = listeners;
-  const { camera, turn, resize, startPan, setView } = decorCamera(room, width, center, renderer.domElement,
+  const { camera, turn, resize, startPan, setView } = decorCamera(room, width, depth, center, renderer.domElement,
     ui, signal, () => { dirty = true; }, stopDrag);
   function view(planMode: boolean, anchor?: string) {
     overhead = planMode;
@@ -201,8 +205,8 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
   ui.addEventListener('lostpointercapture', e => {
     if (e.pointerId === pointerId) stopDrag();
   }, { signal });
-  furnitureCatalog.bind(id => choose(layout.get(id)), installFromWarehouse);
-  function installFromWarehouse(id: OwnedId) {
+  furnitureCatalog.bind(id => choose(layout.get(id)), install, install);
+  function install(id: OwnedId | PartitionKind) {
     stopDrag();
     if (layoutError(layout.items, layout.house)) {
       status.textContent = 'Selesaikan posisi merah terlebih dahulu.';
@@ -210,8 +214,13 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
       return;
     }
     const previous = layout.snapshot();
-    const p = layout.install(id);
+    const p = isOwnedId(id) ? layout.install(id) : layout.installPartition(id);
     if (!p) {
+      if (!isOwnedId(id) && layout.partitions.length >= PARTITION_LIMIT) {
+        status.textContent = `Maksimal ${PARTITION_LIMIT} partisi. Bongkar satu dulu.`;
+        status.classList.add('decor-error');
+        return;
+      }
       const entry = layout.warehouse.find(q=>q.id===id);
       const kind = entry && OWNER_FURNITURE_CATALOG[entry.sku].mount;
       status.textContent = kind === 'surface' ? 'Butuh meja/nakas belanja yang kosong dan cukup lebar.' :
@@ -225,13 +234,13 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     if (p.anchor) view(false, p.anchor);
     hasSelection = true;
     closePanels();
-    placeNext = false;
+    placeNext = isPartitionId(p.id);
     refreshItems();
     refresh();
   }
   store.onclick = () => {
     stopDrag();
-    if (trial || !isOwnedId(selected.id)) return;
+    if (trial || (!isOwnedId(selected.id) && !isPartitionId(selected.id))) return;
     record(layout.snapshot());
     layout.store(selected.id);
     selected = layout.get('bed');
@@ -327,7 +336,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     refreshItems();
     view(p.anchor ? false : overhead, p.anchor);
     return '';
-  }, item => installFromWarehouse(item.id), syncStock);
+  }, item => install(item.id), syncStock);
   function openShop() {
     if (trial) return;
     stopDrag();

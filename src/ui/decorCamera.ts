@@ -1,9 +1,8 @@
 import * as THREE from 'three';
 import type { OwnerRoomScene } from '../world/ownerRoomScene';
-import { OWNER_ROOM_HALF_DEPTH } from '../game/core/ownerRoom.ts';
 import { toStagePoint } from './interactions/touchPick';
 
-export function decorCamera(room: OwnerRoomScene, width: number, center: THREE.Vector3,
+export function decorCamera(room: OwnerRoomScene, width: number, depth: number, center: THREE.Vector3,
   canvas: HTMLCanvasElement, ui: HTMLElement, signal: AbortSignal, invalidate: () => void,
   stopDrag: () => void) {
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 80);
@@ -15,7 +14,6 @@ export function decorCamera(room: OwnerRoomScene, width: number, center: THREE.V
     const h = Math.max(1, canvas.clientHeight);
     const aspect = Math.max(1, canvas.clientWidth) / h;
     const x = plan ? 0 : Math.sin(yaw), z = plan ? 1 : Math.cos(yaw);
-    const depth = 2 * OWNER_ROOM_HALF_DEPTH;
     const spanX = Math.abs(z) * width + Math.abs(x) * depth;
     const spanZ = Math.abs(x) * width + Math.abs(z) * depth;
     const height = plan ? depth : spanZ * Math.sin(tilt) + 3 * Math.cos(tilt);
@@ -88,7 +86,7 @@ export function decorCamera(room: OwnerRoomScene, width: number, center: THREE.V
       target.x = THREE.MathUtils.clamp(target.x + dx * Math.cos(angle) + dz * Math.sin(angle),
         center.x - width / 2, center.x + width / 2);
       target.z = THREE.MathUtils.clamp(target.z - dx * Math.sin(angle) + dz * Math.cos(angle),
-        center.z - OWNER_ROOM_HALF_DEPTH, center.z + OWNER_ROOM_HALF_DEPTH);
+        center.z - depth / 2, center.z + depth / 2);
     }
     resize();
   }, options);
