@@ -47,7 +47,14 @@ export function renderLaundryServeBar(host: LaundryUiFlowsHost): void {
   if (bar.classList.contains('hidden')) bar.classList.remove('hidden');
   if (guide !== host.lastLaundryServeBarHtml) {
     host.lastLaundryServeBarHtml = guide;
-    bar.textContent = guide;
+    const label = document.createElement('span');
+    label.textContent = guide;
+    const reset = document.createElement('button');
+    reset.type = 'button';
+    reset.dataset.lbarView = 'overview';
+    reset.setAttribute('aria-label', 'Reset kamera laundry');
+    reset.textContent = '↺ Kamera';
+    bar.replaceChildren(label, reset);
   }
 }
 
@@ -76,6 +83,7 @@ export function handleLaundryCustomerInteraction(
       );
       return;
     }
+    host.focusLaundryCamera('counter');
     laundry.held = {
       customerId: cust.id,
       customerName: cust.name,
@@ -105,6 +113,7 @@ export function handleLaundryCustomerInteraction(
       host.toast('Stok deterjen & pewangi Laundry kurang! Restok di HP → m-Banking.', 'warn');
       return;
     }
+    host.focusLaundryCamera('counter');
     host.openLaundryCashierModal(slotIdx, fromModal);
     return;
   }

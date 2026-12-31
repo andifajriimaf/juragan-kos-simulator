@@ -1,3 +1,4 @@
+import { laundrySideWalls } from './wallCutaway.ts';
 import { addFixedProps, batchLaundryProps, laundryDetails, laundryPlants, laundryRoof } from './cozyLaundry.ts';
 import { buildLaundryTowers } from './cozyLaundryMachines.ts';
 import * as THREE from 'three';
@@ -176,6 +177,7 @@ export function buildDedicatedLaundryBuilding(
     host.addBox(0.14, 2.48, 0.1, -4.85, 1.62, mz, aluFrameMat, leftWallSolid, false, false);
   }
   g.add(leftWallSolid);
+  laundrySideWalls.set(backWall, leftWallSolid);
 
   // 3. FRONT GLASS STOREFRONT + DOUBLE GLASS ENTRANCE DOOR + BATIK TRANSOM (lz = +3.65, cutaway-ready!)
   const frontWallGrp = new THREE.Group();

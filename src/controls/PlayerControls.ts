@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { AABB } from '../world/KosWorld';
 import { GameState, type CameraDistancePreset } from '../types';
 import { buildDepartureWaypoints, clampWalkArea } from '../world/walkArea';
+import { LaundryCamera } from './laundryCamera';
 import { computeDesiredCamera, isInsideLaundryArea, type CameraMode, type CameraPose, type LaundryCamView } from './camera';
 import { cameraPresetZoom } from './cameraPresets';
 import {
@@ -51,7 +52,21 @@ export class PlayerControls {
   public isoYaw = Math.atan2(7.2, 9.4); // 360° orbitable camera yaw
   public isoPitch = 0.66; // 0.36 (low) .. 1.12 (high)
   public wasDragging = false; // true after drag so click-to-walk doesn't fire accidentally
-  public laundryCamView: LaundryCamView = 'free';
+  private readonly laundryOrbit = new LaundryCamera();
+  get laundryCamView() { return this.laundryOrbit.view; }
+  set laundryCamView(value: LaundryCamView) {
+    if (value === 'overview' && this.cameraMode === 'third_person') {
+      this.cameraMode = 'isometric';
+      this.applyFovForMode();
+    }
+    this.laundryOrbit.view = value;
+  }
+
+  get movementYaw() {
+    return this.laundryOrbit.active
+      ? Math.atan2(this.smoothCamPos.x - this.smoothLookTarget.x, this.smoothCamPos.z - this.smoothLookTarget.z)
+      : this.isoYaw;
+  }
   /** Target auto-align kamera (dibaca/ditulis oleh `./cameraAutoAlign.ts`). */
   public autoYawTarget: number | null = null;
   public autoPitchTarget: number | null = null;
@@ -447,8 +462,14 @@ export class PlayerControls {
     look: new THREE.Vector3(),
   };
 
-  private computeDesiredCamera(state?: GameState): CameraPose {
-    return computeDesiredCamera(this, this.isInsideLaundry(state), this._desiredCam);
+  private computeDesiredCamera(state?: GameState, dt = 0): CameraPose {
+    const inside = this.isInsideLaundry(state);
+    if (state) {
+      this.laundryOrbit.update(this, this.cameraMode === 'isometric' && inside,
+        Boolean(state.upgrades.laundry_mewah), dt);
+    }
+    if (this.cameraMode === 'isometric' && this.laundryOrbit.active) return this.laundryOrbit.pose(this, this._desiredCam);
+    return computeDesiredCamera(this, inside, this._desiredCam);
   }
 
   public syncCameraImmediate(state?: GameState) {
@@ -597,9 +618,11 @@ export class PlayerControls {
 
     if (this.cinematic.update(dt, this.camera, this.smoothCamPos, this.smoothLookTarget)) return;
 
-    const { pos, look } = this.computeDesiredCamera(state);
-    this.smoothCamPos.lerp(pos, Math.min(1, dt * 8));
-    this.smoothLookTarget.lerp(look, Math.min(1, dt * 10));
+    const leaving = this.laundryOrbit.active && !nowInLaundry;
+    const { pos, look } = this.computeDesiredCamera(state, dt);
+    const blend = this.laundryOrbit.active || leaving ? 1 - Math.exp(-8 * dt) : 0;
+    this.smoothCamPos.lerp(pos, blend || Math.min(1, dt * 8));
+    this.smoothLookTarget.lerp(look, blend || Math.min(1, dt * 10));
     this.camera.position.copy(this.smoothCamPos);
     this.camera.lookAt(this.smoothLookTarget);
   }

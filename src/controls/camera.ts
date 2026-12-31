@@ -5,7 +5,7 @@ import { isOwnerRoomWalkBounds, OWNER_ROOM_HALF_WIDTH, OWNER_ROOM_HALF_DEPTH, OW
 import { isPointInsideLaundryInterior } from '../world/laundryBounds.ts';
 
 export type CameraMode = 'isometric' | 'third_person';
-export type LaundryCamView = 'overview' | 'counter' | 'machines' | 'ironing' | 'free';
+export type LaundryCamView = 'overview' | 'counter' | 'machines' | 'ironing' | 'rack' | 'free';
 
 const ISO_BASE_DIST = 14.5;
 const WIDE_ZOOM_START = 1;
