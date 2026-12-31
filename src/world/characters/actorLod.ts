@@ -11,6 +11,8 @@ export class ActorPart {
   readonly measure: () => THREE.Box3;
   private light?: THREE.Frustum;
   private culled = false;
+  private color = false;
+  private bounds?: THREE.Box3;
   private original: THREE.SkinnedMesh['intersectsFrustum'];
 
   constructor(mesh: THREE.SkinnedMesh) {
@@ -22,10 +24,15 @@ export class ActorPart {
   // Three uses the light's own frustum for shadow draws. Keep the rig's
   // original test there, including rigs that opt out of sphere culling.
   private readonly shadowTest: THREE.SkinnedMesh['intersectsFrustum'] = view =>
-    view === this.light && (!this.culled || this.original.call(this.mesh, view));
+    (view === this.light ? !this.bounds || view.intersectsBox(this.bounds) : this.color) &&
+    (!this.culled || this.original.call(this.mesh, view));
 
-  shadowOnly(light: THREE.Frustum): void {
+  // The sun updates its planes after the color pass is collected. Only
+  // test the pose against the live frustum at shadow submission time.
+  filterShadow(light: THREE.Frustum, color: boolean, body?: THREE.Box3): void {
     if (this.light) return;
+    this.bounds = body;
+    this.color = color;
     this.light = light;
     this.culled = this.mesh.frustumCulled;
     this.original = this.mesh.intersectsFrustum;
@@ -37,6 +44,7 @@ export class ActorPart {
     if (!this.light) return;
     this.mesh.frustumCulled = this.culled;
     this.mesh.intersectsFrustum = this.original;
+    this.bounds = undefined;
     this.light = undefined;
   }
 }

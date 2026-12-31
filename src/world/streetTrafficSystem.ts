@@ -361,7 +361,7 @@ export function updateTrafficSystem(
     ctx.initialPlacement = false;
   }
   let visibleCount = 0;
-  for (const v of vehicles) if (v.group.visible) visibleCount++;
+  for (let i = 0; i < vehicles.length; i++) if (vehicles[i].group.visible) visibleCount++;
   const visibleCap = Number.isFinite(maxVehicles) ? Math.max(0, Math.floor(maxVehicles)) : vehicles.length;
   for (let i = 0; i < vehicles.length; i++) {
     const v = vehicles[i];
@@ -379,6 +379,9 @@ export function updateTrafficSystem(
   }
 
   const playerOnZebra = isPlayerOnZebraCross(playerPos.x, playerPos.z);
+  const onRoad = playerPos.z >= southZ(7.15) && playerPos.z <= southZ(14.95);
+  const pitchBlend = 1 - Math.exp(-8.0 * dt);
+  const accelerate = 1 - Math.exp(-2.8 * dt);
 
   for (let vi = 0; vi < vehicles.length; vi++) {
     const v = vehicles[vi];
@@ -400,7 +403,7 @@ export function updateTrafficSystem(
         zebraYieldGap = distToStopLine;
       }
     }
-    if (!yieldedAtZebra && playerPos.z >= southZ(7.15) && playerPos.z <= southZ(14.95) && Math.abs(v.laneZ - playerPos.z) < 2.05) {
+    if (!yieldedAtZebra && onRoad && Math.abs(v.laneZ - playerPos.z) < 2.05) {
       const aheadPlayer = v.dir === 1 ? playerPos.x - vx : vx - playerPos.x;
       // Hanya rem darurat jika pemain memang masih di depan bumper depan kendaraan;
       // bila badan kendaraan sudah melintang melewati X pemain, biarkan kendaraan tuntas melintas agar tidak mogok menutup zebra cross.
@@ -422,7 +425,8 @@ export function updateTrafficSystem(
 
     let minGapAhead = Infinity;
     let leadSpeed = cruiseSpeed;
-    for (const other of vehicles) {
+    for (let j = 0; j < vehicles.length; j++) {
+      const other = vehicles[j];
       if (other === v || !other.group.visible || other.dir !== v.dir || Math.abs(other.laneZ - v.laneZ) > 0.75) continue;
       const dx = v.dir === 1 ? other.group.position.x - vx : vx - other.group.position.x;
       if (dx <= 0) continue;
@@ -452,12 +456,14 @@ export function updateTrafficSystem(
       targetSpeed = factor <= 0.02 ? 0 : Math.min(cruiseSpeed, leadSpeed + (cruiseSpeed - leadSpeed) * factor);
     }
 
-    const dampRate = targetSpeed < v.currentSpeed ? (brakedForPlayer ? 11.0 : yieldedAtZebra ? 7.5 : 5.5) : 2.8;
-    v.currentSpeed += (targetSpeed - v.currentSpeed) * (1 - Math.exp(-dampRate * dt));
+    const blend = targetSpeed < v.currentSpeed
+      ? 1 - Math.exp(-(brakedForPlayer ? 11.0 : yieldedAtZebra ? 7.5 : 5.5) * dt)
+      : accelerate;
+    v.currentSpeed += (targetSpeed - v.currentSpeed) * blend;
     if (v.currentSpeed < 0.05 && targetSpeed === 0) v.currentSpeed = 0;
 
     const desiredPitch = brakedForPlayer && v.currentSpeed > 0.35 ? -0.03 * v.dir : 0;
-    v.group.rotation.z += (desiredPitch - v.group.rotation.z) * (1 - Math.exp(-8.0 * dt));
+    if (v.group.rotation.z !== desiredPitch) v.group.rotation.z += (desiredPitch - v.group.rotation.z) * pitchBlend;
 
     if (brakedForPlayer && v.omelanTimer <= 0) {
       v.lastOmelanIdx = (v.lastOmelanIdx + 1) % OMELAN_LINES.length;
@@ -507,8 +513,9 @@ export function updateTrafficSystem(
     }
 
     v.group.position.x += v.dir * v.currentSpeed * dt;
-    if (v.wheels.length) {
-      for (const w of v.wheels) {
+    if (v.wheels.length && v.currentSpeed !== 0) {
+      for (let j = 0; j < v.wheels.length; j++) {
+        const w = v.wheels[j];
         if (w.userData.spinAxis === 'x') {
           w.rotation.x += (w.userData.spinDir ?? 1) * v.currentSpeed * dt * 2.8;
         } else {

@@ -344,6 +344,10 @@ export async function benchmark(cdp, androidPort, device) {
     } else {
       console.log('Diagnosis SwiftShader saja. FPS perangkat belum diuji.');
     }
+    if (validationSmoke) {
+      const { checkFullKos } = await import('./kos-full-room-check.mjs');
+      report.fullKos = await checkFullKos(cdp);
+    }
     report.status = 'passed';
   } catch (error) {
     report.status = 'failed';

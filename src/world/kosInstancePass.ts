@@ -31,6 +31,17 @@ function sameSurface(mat: Surface, other: THREE.Material | THREE.Material[]): bo
     mat.visible && !mat.transparent && mat.opacity === 1 && mat.depthWrite && mat.side === other.side;
 }
 
+// On a shadow refresh only pack small opaque factory props whose depth
+// already has a separate draw. Preserve plaster, decals and custom meshes.
+function packCaptured(mesh: THREE.Mesh, m: Surface, geometry: THREE.BufferGeometry): boolean {
+  if (mesh instanceof THREE.InstancedMesh) return mesh.userData.fixedBoxes && mesh.matrixWorld.equals(identity);
+  if (!(geometry instanceof THREE.BoxGeometry) || !geometry.userData.canonicalBox ||
+      !m.userData.shared || m.userData.roomPlaster || mesh.userData.keepMaterialOrder ||
+      m.opacity !== 1 || m.transparent || m.alphaTest || m.polygonOffset || m.alphaMap) return false;
+  const { width, height, depth } = geometry.parameters;
+  return Math.max(width, height, depth) <= 2;
+}
+
 // Shared cached boxes have canonical UVs and normals. Other shapes must
 // share their actual geometry, including UVs.
 export class KosInstancePass {
@@ -237,10 +248,7 @@ export class KosInstancePass {
       let changed = false, recolored = false;
       for (let j = 0; j < sources.length; j++) {
         const { mesh, material, size, geometry, captured } = sources[j];
-        // On a refresh keep individual casters in their original color order.
-        // A fixed, pre-instanced building already has the exact GPU transform.
-        if (refresh && (mesh.castShadow || (captured && (!(mesh instanceof THREE.InstancedMesh) ||
-            !mesh.userData.fixedBoxes || !mesh.matrixWorld.equals(identity))))) continue;
+        if (refresh && (mesh.castShadow || (captured && !packCaptured(mesh, material, geometry)))) continue;
         if (mesh.material !== material || (!colors && !sameSurface(material, draw.material)) ||
             (mesh instanceof THREE.InstancedMesh && (mesh.instanceColor || mesh.count > mesh.instanceMatrix.count)) ||
             mesh.geometry !== geometry || mesh.layers.mask !== 1 ||

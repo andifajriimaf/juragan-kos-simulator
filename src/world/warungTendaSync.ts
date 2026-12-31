@@ -1,3 +1,5 @@
+import { prepareStall } from './kosStall.ts';
+import type { KosShadowVolume } from './kosShadowVolume.ts';
 import { DEWI_SPAWN_Z, southZ } from '../game/core/streetLayout.ts';
 import * as THREE from 'three';
 import { createGltfLoader } from './gltfLoader';
@@ -16,6 +18,7 @@ export interface WarungTendaCollider {
 
 export interface WarungTendaSyncHost {
   readonly scene: THREE.Scene;
+  readonly shadowVolume?: KosShadowVolume;
   readonly warungTendaGroup: THREE.Group;
   readonly colliders: WarungTendaCollider[];
   readonly interactables: THREE.Object3D[];
@@ -78,6 +81,9 @@ export function syncWarungTendaVisuals(host: WarungTendaSyncHost): void {
           }
         }
       });
+      // This static export has an unused Walk clip. Bu Dewi, steam and
+      // embers are separate actors outside the frozen model.
+      prepareStall(model, host.shadowVolume);
       g.add(model);
     },
     undefined,

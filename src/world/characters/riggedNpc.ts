@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { AnimatedFbxCharacter, CarryStyle, CharacterGesture, FishingPose, RiggedGlbBundle } from './types';
 import { applySocialGesture, gestureEnvelope } from './socialGesturePose';
-import { getRigTemplate } from './rigTemplate';
+import { collectSkeleton, getRigTemplate } from './rigTemplate';
 import { createPalmUmbrellaMesh } from '../handPropMeshes';
 import {
   FISHING_CAST_DURATION_SEC,
@@ -60,7 +60,7 @@ function prepareRiggedClone(bundle: RiggedGlbBundle, targetHeight: number) {
   cloned.traverse((obj) => {
     if (obj instanceof THREE.SkinnedMesh) {
       skins.push(obj);
-      if (obj.skeleton) skeletons.add(obj.skeleton);
+      collectSkeleton(obj, skeletons);
     }
     const m = obj as THREE.Mesh;
     if (m.isMesh) {
