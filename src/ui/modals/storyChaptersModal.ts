@@ -12,6 +12,7 @@ import {
   isMissionLatchedOnly,
   summarizeChapterMissions,
 } from '../../game/core/missionProgress.ts';
+import { projects, villageProgress } from '../../game/core/villageProjects.ts';
 import { evaluateChapterEffort } from '../../game/core/chapterDifficulty.ts';
 import { findChapterBlockers } from '../../game/core/missionBlockers.ts';
 import { XP_RULE_LONG, XP_RULE_SHORT } from '../../game/core/levelProgress.ts';
@@ -228,12 +229,16 @@ export function openStoryChaptersModal(host: StoryChaptersModalHost, filter?: St
       const live = host.currentState();
       const liveSp = ensureStoryProgress(live);
       if (!ch || liveSp.claimedChapters.includes(id) || !isChapterReadyToClaim(live, ch)) return;
+      const oldStage = villageProgress(live).stage;
       liveSp.claimedChapters.push(id);
       live.money += ch.rewardMoney;
       live.totalEarned += ch.rewardMoney;
       host.clampRating(ch.rewardRating);
       host.logBankTx(`Hadiah ${ch.title}`, ch.rewardMoney, 'sewa');
       sfx.playLevelUp();
+      if (villageProgress(live).stage > oldStage) {
+        host.toast('Pak RT Hendra · ' + projects[oldStage].title + ' selesai! Lihat Peta Kos.');
+      }
       host.celebrateChapterReward();
       if (id === 1) {
         spawnMiniCelebrationSparkles();

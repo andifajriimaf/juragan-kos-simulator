@@ -98,6 +98,7 @@ export interface PhoneCallbacks {
   onCancelInvestmentGoal?: () => void;
   onBuyKosTheme?: (themeId: KosThemeId) => void;
   onBuyYardDecor?: (decorId: YardDecorId) => void;
+  onVillageFund?: (level: number) => void;
   onRoomsMarkup?: (nextPct: number) => void;
   onRoomsRentDelta?: (roomIdx: number, step: number) => void;
   onRoomsInstall?: (roomIdx: number, itemId: FurnitureType) => void;
