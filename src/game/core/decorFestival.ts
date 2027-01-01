@@ -13,7 +13,12 @@ export const kits: Partial<Record<string,FurnitureSku[]>> = {
 };
 export function matchesProduct(sku:FurnitureSku, query:string, ceiling:number) {
   const {name,price}=products[sku];
-  return name.toLowerCase().includes(query.trim().toLowerCase()) && price<=ceiling;
+  if (price > ceiling) return false;
+  const term = query.trim().toLowerCase();
+  if (name.toLowerCase().includes(term)) return true;
+  // Nama lama tetap bisa dicari setelah katalog berganti label.
+  if (sku === 'counter') return 'kabinet dapur'.includes(term);
+  return sku === 'overhead' && 'kabinet gantung'.includes(term);
 }
 
 // Reward related pieces close together, once per corner, regardless of duplicates.
