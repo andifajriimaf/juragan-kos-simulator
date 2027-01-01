@@ -214,7 +214,7 @@ export function runSelfChecks(): SelfTestResult[] {
       const l61 = chapter(61);
       return l43.narrative.length > 40 && l43.narrative !== l61.narrative;
     },
-    'MASTER_TIER_NARRATIVES harus dipakai per jenjang'
+    'Narasi level 43 dan 61 harus berbeda dan sesuai aktivitasnya'
   );
 
   check(

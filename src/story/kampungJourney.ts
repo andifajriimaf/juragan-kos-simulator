@@ -15,7 +15,7 @@ const chapters: [number, string, string][] = [
   [70, 'Jejak Keluarga', 'Saat memilih wajah baru kos, ingat teras tempat Ayah menerima tamu.'],
   [80, 'Kampung Impian', 'Bisakah semua kamar terisi tanpa kehilangan kehangatan rumah?'],
   [90, 'Ujian Terbesar', 'Bawa nama baik RT 04 ke seluruh kota.'],
-  [99, 'Warisan Juragan', 'Siapa yang akan meneruskan kebiasaan baikmu di kampung ini?'],
+  [99, 'Warisan Juragan', 'Ingat para penghuni dan alumni yang membuat kos keluarga terasa seperti rumah.'],
   [100, 'Legenda Juragan Kampung', 'Dari tiga kamar peninggalan orang tua, tumbuh keluarga besar RT 04.'],
 ];
 

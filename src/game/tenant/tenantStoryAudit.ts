@@ -4,7 +4,8 @@
 //   & peluang kunjungan/oleh-oleh berikutnya.
 // Murni tanpa DOM/Three.js; semua data dibaca dari state & katalog cerita.
 
-import type { GameState, TenantData } from '../../types.ts';
+import type { GameState } from '../../types.ts';
+import { fitsTenant, orderTopics, type TenantProfile } from '../../story/tenantTopics.ts';
 import { rivalrySettled } from '../../story/rivalContinuity.ts';
 import { TENANT_SIDE_STORIES } from '../../story/sideStories.ts';
 
@@ -37,12 +38,13 @@ export interface TenantStoriesAudit {
  */
 export function getAvailableSideStoriesForTenant(
   completedSideStories: readonly string[],
-  tenant: Pick<TenantData, 'name' | 'daysStayed'>,
+  tenant: TenantProfile,
   choices: Readonly<Record<string, 'A' | 'B'>> = {},
   state?: GameState
 ): typeof TENANT_SIDE_STORIES {
   const days = Math.max(0, Math.floor(tenant.daysStayed ?? 0));
-  return TENANT_SIDE_STORIES.filter((s) => {
+  const topics = TENANT_SIDE_STORIES.filter((s) => {
+    if (!fitsTenant(s.id, tenant)) return false;
     if (state) {
       switch (s.id) {
         case 'laundry_numpuk_akhir_pekan':
@@ -73,6 +75,7 @@ export function getAvailableSideStoriesForTenant(
     if ((s.minDaysStayed ?? 0) > days) return false;
     return true;
   });
+  return orderTopics(topics, tenant);
 }
 
 /** C-29: evaluasi cerita personal penghuni lama untuk seluruh penghuni aktif. */

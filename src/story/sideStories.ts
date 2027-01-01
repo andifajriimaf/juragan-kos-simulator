@@ -73,7 +73,7 @@ export const TENANT_SIDE_STORIES: SideStoryDef[] = [
     id: 'titip_paket_kampung',
     title: 'Titip Paket Oleh-Oleh Kampung',
     intro: (name) =>
-      `"Juragan, ibu saya dari kampung kirim paket kerupuk & sambal buat saya, tapi saya masih kerja sampai sore. Boleh titip simpan dulu di teras/kamar Juragan?"`,
+      `"Juragan, ibu saya dari kampung kirim paket kerupuk & sambal buat saya, tapi saya baru pulang sore. Boleh titip simpan dulu di teras/kamar Juragan?"`,
     optionA: {
       label: 'Siap, nanti saya terima & simpan aman!',
       sublabel: 'Gratis · +Rp 40.000 tanda terima kasih · +0.20 Rating',
@@ -231,7 +231,7 @@ export const TENANT_SIDE_STORIES: SideStoryDef[] = [
       cost: 45_000,
       rewardRating: 0.22,
       outcome: (name) =>
-        `Kipas diganti cepat! ${name} bisa kerja tenang lagi dan memuji respons Juragan (+0.22 Rating).`,
+        `Kipas diganti cepat! ${name} bisa beristirahat dengan nyaman dan memuji respons Juragan (+0.22 Rating).`,
     },
     optionB: {
       label: 'Pinjamkan kipas portabel darurat',
@@ -275,7 +275,7 @@ export const TENANT_SIDE_STORIES: SideStoryDef[] = [
       rewardMoney: 60_000,
       rewardRating: 0.25,
       outcome: (name) =>
-        `Cucian ${name} selesai cepat! Dia langsung promosi Laundry ke teman kantornya (+Rp 60.000 & +0.25 Rating).`,
+        `Cucian ${name} selesai cepat! Dia langsung promosi Laundry ke teman-temannya (+Rp 60.000 & +0.25 Rating).`,
     },
     optionB: {
       label: 'Minta tunggu jadwal normal saja',
@@ -352,7 +352,7 @@ export const TENANT_SIDE_STORIES: SideStoryDef[] = [
     id: 'akhir_bulan_mie',
     title: 'Tragedi Akhir Bulan Anak Kos',
     intro: (name) =>
-      `"Juragan, jujur aja ini tanggal tua banget, dompet saya (${name}) tinggal cukup buat makan mie instan doang sampai gajian 3 hari lagi..."`,
+      `"Juragan, jujur aja uang makan saya (${name}) tinggal cukup buat mi instan selama tiga hari..."`,
     optionA: {
       label: 'Kasih beras & telur dari dapur Juragan!',
       sublabel: 'Biaya Rp 25.000 · +0.30 Rating · Kebaikan tak terlupakan',
@@ -360,7 +360,7 @@ export const TENANT_SIDE_STORIES: SideStoryDef[] = [
       rewardMoney: 60_000,
       rewardRating: 0.3,
       outcome: (name) =>
-        `${name} sampai berkaca-kaca! Begitu gajian, dia langsung traktir kopi & memberi rating bintang 5 di ulasan kos (+0.30 Rating)!`,
+        `${name} sampai berkaca-kaca! Begitu ada uang lebih, dia traktir kopi & memberi rating bintang 5 di ulasan kos (+0.30 Rating)!`,
     },
     optionB: {
       label: 'Tawarkan bantu sapu halaman dapat uang saku',
@@ -550,7 +550,7 @@ export const TENANT_SIDE_STORIES: SideStoryDef[] = [
   // ── C-29: cerita personal khusus penghuni lama (min. hari tinggal) ──
   {
     id: 'kenangan_penghuni_lama',
-    title: 'Kenangan Setahun Tinggal di Kos',
+    title: 'Kenangan Tinggal di Kos',
     minDaysStayed: 30,
     intro: (name, roomId) =>
       `"Juragan, nggak kerasa saya (${name}, Kamar ${roomId}) sudah lama banget ngekos di sini. Banyak kenangan manis yang bikin saya betah — boleh saya ceritakan sambil duduk di teras?"`,

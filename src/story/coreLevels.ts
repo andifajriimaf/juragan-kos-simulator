@@ -521,8 +521,8 @@ export const EXPANSION_LEVELS: Record<number, StoryChapter> = {
     id: 60,
     title: 'Level 60: Ekspansi Besar — Laundry Premium',
     narrative:
-      'Laundry makin ramai. Ekspansi besar berikutnya: naikkan ke gedung Laundry Premium.',
-    objectiveLabel: 'Ekspansi Besar: Upgrade Laundry Premium',
+      'Penghuni lama dan baru sama-sama mengandalkan cucian yang rapi. Tingkatkan layanan laundry sambil menyambut penghuni berikutnya.',
+    objectiveLabel: 'Upgrade Laundry Premium dan layani total 16 penghuni',
     rewardMoney: 2_600_000,
     rewardRating: 0.35,
     missions: [
@@ -534,7 +534,7 @@ export const EXPANSION_LEVELS: Record<number, StoryChapter> = {
       },
       {
         id: 'l60_refill',
-        label: 'Isi ulang kamar (total 16 penghuni dilayani)',
+        label: 'Layani total 16 penghuni kos',
         progressText: (st) => `${Math.min(16, st.tenantsServed)}/16`,
         isDone: (st) => st.tenantsServed >= 16,
       },
@@ -562,7 +562,7 @@ export const EXPANSION_LEVELS: Record<number, StoryChapter> = {
     title: 'Level 80: Ekspansi Besar — Kapasitas Maksimal',
     narrative:
       'Semua blok berdiri. Ekspansi besar berikutnya: penuhi seluruh 12 kamar dan tembus omset Rp 85 juta.',
-    objectiveLabel: 'Ekspansi Besar: isi semua 12 kamar & omset Rp 85 juta',
+    objectiveLabel: 'Isi 12 kamar · omzet Rp 85 juta · 5/5 fasilitas premium',
     rewardMoney: 3_500_000,
     rewardRating: 0.4,
     missions: [
@@ -619,7 +619,7 @@ export const EXPANSION_LEVELS: Record<number, StoryChapter> = {
     id: 100,
     title: 'Level 100: Ekspansi Besar — Juragan Sejati',
     narrative: 'Puncak perjalanan: kos legendaris dengan omset Rp 100 juta, seluruh fasilitas premium, dan kedekatan sejati bersama warga RT 04.',
-    objectiveLabel: 'Ekspansi Besar: omset Rp 100 juta, Rating 5.0, & 5/5 fasilitas premium',
+    objectiveLabel: 'Omzet Rp 100 juta · rating 5.0 · 5/5 fasilitas premium · 4 Heart Event',
     rewardMoney: 5_000_000,
     rewardRating: 0.5,
     missions: [

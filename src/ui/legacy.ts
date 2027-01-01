@@ -14,7 +14,7 @@ export function letter(st: GameState) {
     ? 'Hari ke-' + memory.day + ' · ' + memory.served + ' penghuni terlayani · ' + memory.alumni + ' alumni · ' + memory.stories + ' kisah tuntas'
     : '100 bab tuntas · ' + st.tenantsServed + ' penghuni terlayani sejauh ini';
   return `<div class="dialog-bubble"><b>Surat dari ${escapeHtml(String(memory?.name || st.kosName))}</b>
-    <p>Ayah, Ibu,</p><p>${line}</p><p>Besok pagi gerbang ini akan kubuka lagi.</p>
+    <p>Ayah, Ibu,</p><p>${line}</p><p>Ada yang sudah pindah, ada yang masih di sini. Besok pagi gerbang ini akan kubuka lagi, seperti yang kalian ajarkan.</p>
     <small>${escapeHtml(stats)}</small></div>`;
 }
 

@@ -4,9 +4,8 @@ import { ECONOMY_CONFIG } from '../data/economyConfig.ts';
 import {
   EARLY_MASTER_BEATS,
   LATE_MASTER_BEATS,
-  MASTER_TIER_NARRATIVES,
-  MASTER_TIER_TITLES,
 } from './masterBeats.ts';
+import { masterNarratives } from './masterNarratives.ts';
 import { TRAIT_LABELS } from './traits.ts';
 import { CHARACTER_ARCS } from './arcs.ts';
 import { CORE_LEVELS, EXPANSION_LEVELS } from './coreLevels.ts';
@@ -442,11 +441,9 @@ export function buildBeatMissions(level: number, objective: string): StoryMissio
 
 function buildMasterLevel(level: number): StoryChapter {
   const step = Math.max(1, level - CORE_LEVELS.length);
-  const tierIdx = Math.min(MASTER_TIER_TITLES.length - 1, Math.floor((step - 1) / 13));
   const beat = EARLY_MASTER_BEATS[level] ?? LATE_MASTER_BEATS[level];
-  const titleName = level === MAX_STORY_LEVEL ? 'Legenda Abadi Juragan Kos' : MASTER_TIER_TITLES[tierIdx];
-  const title = beat ? `Level ${level}: ${beat.title}` : `Level ${level}: ${titleName}`;
-  const narrative = beat ? beat.narrative : MASTER_TIER_NARRATIVES[tierIdx];
+  const [name, narrative] = beat ? [beat.title, beat.narrative] : masterNarratives[level]!;
+  const title = `Level ${level}: ${name}`;
 
   // Smooth monotonic income curve: Lv.16..40 (Rp 6jt -> 38jt), Lv.41..80 (Rp 40jt -> 85jt), Lv.81..100 (Rp 86jt -> 100jt)
   const targetIncome =
@@ -590,12 +587,20 @@ function buildMasterLevel(level: number): StoryChapter {
     };
   });
 
+  const summaries = [
+    `Omzet Rp ${targetIncome / 1_000_000} juta · ${targetHarvest} panen · ${targetTenants} penghuni`,
+    `${targetFish} ikan · reputasi ${targetReputation} · sapa warga atau sesuaikan kamar`,
+    `Omzet Rp ${targetIncome / 1_000_000} juta · kiriman atau menu · laundry atau konsep kamar`,
+    `${targetHearts} Heart Event · ${targetComplaints} perbaikan · hari ke-${targetDays} atau menu Bu Dewi`,
+    `Omzet Rp ${targetIncome / 1_000_000} juta · ${targetFestivals} festival · ${targetTenants} penghuni`,
+    `${targetHarvest} panen · ${targetFish} ikan · reputasi ${targetReputation}`,
+  ];
   const rewardMoney = 300_000 + Math.min(2_500_000, step * 50_000);
   return makeChapter({
     id: level,
     title,
     narrative,
-    objectiveLabel: beat ? beat.objective : `Selesaikan 3 misi kenaikan Level ${level}`,
+    objectiveLabel: beat?.objective ?? summaries[level % 6],
     rewardMoney,
     rewardRating: 0.1,
     missions,
