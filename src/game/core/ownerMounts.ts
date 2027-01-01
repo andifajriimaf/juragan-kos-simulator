@@ -22,8 +22,9 @@ export function wallSlots(house: number): WallSlot[] {
 export function mountChoices(p: Item, items: readonly Item[], house: number): MountPose[] {
   if (p.mount === 'ceiling') {
     const points:MountPose[]=[];
-    for(let x=-2;x<ownerRoomSize(house).right-.35;x+=2)
-      for(let z=1;z>ownerRoomSize(house).back+.35;z-=2)
+    const size=ownerRoomSize(house);
+    for(let x=-2;x<size.right-Math.max(.35,p.width/2+.1);x+=2)
+      for(let z=1;z>size.back+Math.max(.35,p.depth/2+.1);z-=2)
         points.push({anchor:'ceiling:'+x+':'+z,x,z,y:2.89-(p.height??0),turn:0,label:'Plafon · '+(points.length+1)});
     return points;
   }
@@ -46,15 +47,15 @@ export function mountChoices(p: Item, items: readonly Item[], house: number): Mo
 // Offsets are centimetres in the support's local X axis. Old saves use the centre.
 function surfacePose(p:Item,q:Item,items:readonly Item[],house:number,offset:number):MountPose|undefined {
   if(q.id===p.id || q.top===undefined || q.mount==='surface' ||
-     p.width+Math.abs(offset)/50>q.width-.0199 || p.depth>q.depth-.0199) return;
+     p.width+Math.abs(offset)/50>q.width-.0199 || p.depth+Math.abs(p.inset??0)/50>q.depth-.0199) return;
   const shelf=q.mount==='wall' ? resolveMount(q,items,house) : undefined;
   if(q.mount==='wall' && !shelf) return;
   const base=shelf ?? q;
   const y=(shelf?.y??0)+q.top;
   if(y+(p.height??0)>2.89) return;
-  const along=offset/100, inward=shelf?q.depth/2:0;
+  const along=offset/100, inward=(shelf?q.depth/2:0)+(p.inset??0)/100;
   const a=base.turn*Math.PI/2;
-  return {anchor:q.id,offset,turn:base.turn,y,roomWall:shelf?.roomWall,
+  return {anchor:q.id,offset,inset:p.inset,turn:base.turn,y,roomWall:shelf?.roomWall,
     x:base.x+along*Math.cos(a)+inward*Math.sin(a),
     z:base.z+inward*Math.cos(a)-along*Math.sin(a),
     label:(q.label??q.id)+' · '+(offset===0?'Tengah':Math.abs(offset)+' cm '+(offset<0?'kiri':'kanan'))};

@@ -223,7 +223,7 @@ try {
   const { OWNER_FURNITURE_CATALOG, isWeekly, isRoomSku } = await vite.ssrLoadModule('/src/game/core/ownerFurniture.ts');
   const { createCatalogModel } = await vite.ssrLoadModule('/src/world/ownerCatalogModels.ts');
   const { roomSku } = await vite.ssrLoadModule('/src/game/core/ownerRoomProducts.ts');
-  assert.equal(Object.keys(OWNER_FURNITURE_CATALOG).length,66);
+  assert.equal(Object.keys(OWNER_FURNITURE_CATALOG).length,81);
   for (const [sku,spec] of Object.entries(OWNER_FURNITURE_CATALOG)) {
     if(isWeekly(sku)) continue;
     const model = createCatalogModel(sku,assets);
@@ -236,13 +236,14 @@ try {
   }
   // Surface, wall, window: install, follow parent, restore, store, no orphan.
   const { kits } = await vite.ssrLoadModule('/src/game/core/decorFestival.ts');
+  const { showcases } = await vite.ssrLoadModule('/src/game/core/ownerCollections.ts');
   const { layoutError: kitError } = await vite.ssrLoadModule('/src/game/core/ownerDecorTrade.ts');
   for (const house of [1,2,3,4]) {
     const studio = new OwnerRoomScene({...room.progress,house},assets);
     studio.setEditing(true);
     const layout=studio.layout;
     const initial=layout.snapshot();
-    for(const [name,kit] of Object.entries({...kits,festival:['crescentMat','fireworkMat','championSeat']})) {
+    for(const [name,kit] of Object.entries({...kits,...showcases,plafon:['ceilingFan','chandelier','ivy'],rak:['wall_shelf','cactus','fruit'],pajangan:['writingDesk','aquarium','coralLamp','jadePot'],festival:['crescentMat','fireworkMat','championSeat']})) {
       const trial=[];
       for(const sku of kit) {
         const item=layout.preview(sku,trial.length,false);
@@ -250,6 +251,18 @@ try {
         trial.push(item);
       }
       assert.equal(kitError(layout.items,house),'','Lv'+house+' '+name);
+      if(name==='plafon'){
+        const lamp=trial[1];
+        const mat=lamp.root.children[0].material;
+        studio.applyLook({wall:0,floor:0,lamp:0,colors:{},automatic:true,lamps:{[lamp.id]:[3,3]}});
+        studio.setLampForHour(12);
+        assert.equal(mat.emissiveIntensity,0);
+        studio.setLampForHour(18);
+        assert.ok(mat.emissiveIntensity>1);
+        assert.equal(mat.emissive.getHex(),0xec7985);
+        studio.setLampForHour(7);
+        assert.equal(mat.emissiveIntensity,0);
+      }
       for(const item of trial.reverse()) layout.store(item.id);
       assert.deepEqual(layout.snapshot(),initial);
     }
@@ -369,7 +382,7 @@ try {
   partial.dispose();
   assets.dispose();
   assert.ok(!assets.ready && !assets.has('bed'));
-  console.log('PASS: all 36 GLBs / 62 regular, seasonal and prize models, 6 movable pieces, 4 interaction roots, collision, rotation, lamp, instancing, all tiers, partial load fallback, purchased items, warehouse, restore, persistence and disposal');
+  console.log('PASS: all 36 GLBs / 77 regular, seasonal and prize models, 6 movable pieces, 4 interaction roots, collision, rotation, lamp, instancing, all tiers, partial load fallback, purchased items, warehouse, restore, persistence and disposal');
 } finally {
   await vite.close();
   delete globalThis.document;

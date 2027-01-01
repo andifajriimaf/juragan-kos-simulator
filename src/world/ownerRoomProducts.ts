@@ -1,3 +1,4 @@
+import { details,animateDetail } from './decorDetails';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -55,6 +56,7 @@ export function roomProductModel(sku:RoomSku) {
       Math.cos(angle)*radius,y,Math.sin(angle)*radius);
   }
   switch(sku) {
+    default: details(sku,add);break;
     case 'championSeat':
       disk(teak,0,.04,0,.25,.08);
       disk(deep,0,.21,0,.285,.31);
@@ -266,11 +268,12 @@ export function roomProductModel(sku:RoomSku) {
   const root=new THREE.Group();
   root.userData.ownMaterials=true;
   const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.78}));
-  if(['pendant','wallLight','bedLight','candle'].includes(sku)){
+  if(['chandelier','coralLamp','pendant','wallLight','bedLight','candle'].includes(sku)){
     mesh.material.name='owner-lamp';
     mesh.material.emissive.setHex(0x935222);
     mesh.material.emissiveIntensity=.82;
   }
+  animateDetail(sku,mesh);
   mesh.receiveShadow=true;
   root.add(mesh);
   return root;

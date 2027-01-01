@@ -1,3 +1,5 @@
+import { floorPlan } from '../game/core/ownerFloorPlan.ts';
+import { claimGift } from '../game/core/ownerCollections.ts';
 import { construction } from './decorConstruction';
 import { wallDrag } from './decorWallDrag';
 import { createHomeStudio,decorPhoto,placementEffect } from './homeStudio';
@@ -156,6 +158,12 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     status.textContent = error || paymentError || (placeNext && art ? 'Ketuk dinding atau tembok partisi' : placeNext ? (partition ? 'Ketuk lantai untuk memasang partisi' : 'Ketuk lantai untuk menaruh perabot') :
       mounted && hasSelection ? (art && !selected.anchor?.includes('@') ? 'Seret hiasan untuk mengatur posisi' : layout.mountLabel(selected)) : dragStart ? 'Lepas untuk cek jalur' :
       hasSelection ? '✓ Posisi pas' : 'Ketuk atau seret perabot');
+    if(hasSelection && !dragStart && pointerId===-1 && !error && !paymentError && life.look.names?.length){
+      const plan=floorPlan(layout.house,layout.partitions);
+      const zone=plan.at(selected.x,selected.z);
+      const label=zone>0 && life.look.names.find(n=>plan.at(n.x,n.z)===zone);
+      if(label)status.textContent=label.name+' · '+status.textContent;
+    }
     status.classList.toggle('decor-error', !!error || !!paymentError);
     place.setAttribute('aria-pressed', String(placeNext));
     dirty = true;
@@ -238,7 +246,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
       try {return [firstPhoto,photo()] as const}
       finally {resize();refresh()}
     },
-    wallet:host.wallet,
+    wallet:host.wallet,tenantName:host.tenantName,
     preview(look){room.applyLook(look);dirty=true},
     purchased(name,amount){
       wallet.textContent=formatRp(host.wallet.money);
@@ -274,8 +282,8 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
   });
   const duplicate=tool(contextual,'Duplikat',()=>{if(selected.sku)shop.duplicate(selected.sku)});
   const fine=document.createElement('span');contextual.append(fine);
-  for(const dir of [-1,1]) tool(fine,dir<0?'← 1 cm':'1 cm →',()=>{
-    const pose={...selected,offset:(selected.offset??0)+dir};
+  for(const [key,dir,label] of [['offset',-1,'← 1 cm'],['offset',1,'1 cm →'],['inset',-1,'↑ 1 cm'],['inset',1,'↓ 1 cm']] as const) tool(fine,label,()=>{
+    const pose={...selected,[key]:(selected[key]??0)+dir};
     const why=placementError(pose,layout.items,layout.house);
     if(why){status.textContent=why;return}
     record(layout.snapshot());layout.move(selected,pose);refresh();
@@ -484,6 +492,13 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
       }
       const stats=roomStats(pose,life.look,layout.inventory);
       const reward=awardDecor(life,stats);
+      for(const id of studio.pending){
+        if(claimGift(host.wallet,life,pose,id,!!host.tenantName)){
+          layout.savedInventory=host.wallet.ownerFurniture;
+          layout.inventory=readOwnerFurniture(layout.savedInventory);
+          host.collectionPrize?.(OWNER_FURNITURE_CATALOG[id].name);
+        }
+      }
       if(studio.entered && awardContest(host.wallet,life,stats)){
         layout.savedInventory=host.wallet.ownerFurniture;
         layout.inventory=readOwnerFurniture(layout.savedInventory);
@@ -574,9 +589,9 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     if (closed || trial || !shop.panel.hidden || !prompt.hidden) return;
     stopDrag();
     closePanels();
-    const changed = JSON.stringify(favorites)!==JSON.stringify(host.wallet.ownerLife?.wishlist??[]) || studio.entered || studio.slotChanged || JSON.stringify(life.look)!==JSON.stringify(initialLook) || layout.items.length !== Object.keys(before).length || layout.items.some(p => {
+    const changed = JSON.stringify(favorites)!==JSON.stringify(host.wallet.ownerLife?.wishlist??[]) || studio.pending.size>0 || studio.entered || studio.slotChanged || JSON.stringify(life.look)!==JSON.stringify(initialLook) || layout.items.length !== Object.keys(before).length || layout.items.some(p => {
       const old = before[p.id];
-      return !old || old.x !== p.x || old.z !== p.z || old.turn !== p.turn || old.anchor !== p.anchor || old.span !== p.span || (old.offset??0)!==(p.offset??0);
+      return !old || old.x !== p.x || old.z !== p.z || old.turn !== p.turn || old.anchor !== p.anchor || old.span !== p.span || (old.inset??0)!==(p.inset??0) || (old.offset??0)!==(p.offset??0);
     });
     if (!changed) return close(next!=='renovate',next);
     const error = layoutError(layout.items, layout.house);

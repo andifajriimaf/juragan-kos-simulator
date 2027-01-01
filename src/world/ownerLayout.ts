@@ -114,6 +114,7 @@ export class OwnerLayout {
     if (item.mount && item.mount !== 'floor') {
       item.anchor = p.anchor;
       item.offset = p.offset;
+      item.inset = p.inset;
       let pose = resolveMount(item, this.items, this.house);
       if (!pose && item.initial.anchor) {
         item.anchor = item.initial.anchor;
@@ -186,7 +187,7 @@ export class OwnerLayout {
 
   snapshot(): Layout {
     const layout: Layout = {};
-    for (const { id, x, z, turn, anchor, span, offset } of this.items) layout[id] = { x, z, turn, ...(offset ? {offset} : {}), ...(span ? {span} : {}), ...(anchor ? { anchor } : {}) };
+    for (const { id, x, z, turn, anchor, span, offset, inset } of this.items) layout[id] = { x, z, turn, ...(inset?{inset}:{}), ...(offset ? {offset} : {}), ...(span ? {span} : {}), ...(anchor ? { anchor } : {}) };
     return layout;
   }
 
@@ -195,7 +196,7 @@ export class OwnerLayout {
     const spec: FurnitureSpec = OWNER_FURNITURE_CATALOG[p.sku];
     const item = this.add(p.id, this.factory(p.sku), pose.x, pose.z, 0, [spec.width, spec.depth], spec.solid);
     item.sku = p.sku;
-    if (activityFor(p.id, p.sku) || ['wallLight','bedLight','pendant','candle'].includes(p.sku)) this.group.add(item.root);
+    if (activityFor(p.id, p.sku) || ['wallLight','bedLight','pendant','candle','chandelier','coralLamp','ceilingFan','lantern','rattanLamp'].includes(p.sku)) this.group.add(item.root);
     item.flat = spec.flat;
     item.label = spec.name;
     item.mount = spec.mount;

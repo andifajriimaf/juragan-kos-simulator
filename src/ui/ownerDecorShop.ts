@@ -1,4 +1,5 @@
 import { PARTITIONS, PARTITION_KINDS, type PartitionKind } from '../game/core/ownerPartitions.ts';
+import { openBox,boxPrice,mystery,showcases } from '../game/core/ownerCollections.ts';
 import { kits, matchesProduct } from '../game/core/decorFestival.ts';
 import { ROOM_MENUS, weeklyItem, seasonalItem, isSpecial } from '../game/core/ownerFurniture.ts';
 import type { HomeState } from '../game/core/ownerLife.ts';
@@ -13,6 +14,8 @@ import './ownerDecorShop.css';
 
 export interface DecorShopHost {
   wallet: HomeState;
+  tenantName?:string;
+  collectionPrize?(name:string):void;
   prize?():void;
   reward?(amount:number):void;
   paintBought?(name:string,amount:number):void;
@@ -31,7 +34,7 @@ const bundles:Partial<Record<string,FurnitureSku[]>>={
   'Modern Luxury':['queenBed','tv','vanity','wallLight'],
   Vintage:['dresser','nightstand','radio','rug'],
 };
-const categories = ['Semua', 'Favorit', 'Keranjang', 'Musiman', ...Object.keys(ROOM_MENUS),...Object.keys(bundles), 'Minggu ini', 'Furnitur', 'Dekorasi', 'Elektronik', 'Dinding', 'Gudang'];
+const categories = ['Semua', 'Favorit', 'Keranjang', 'Showroom', 'Misteri', 'Musiman', ...Object.keys(ROOM_MENUS),...Object.keys(bundles), 'Minggu ini', 'Furnitur', 'Dekorasi', 'Elektronik', 'Dinding', 'Gudang'];
 const price = (n: number) => formatRp(n).replace('Rp ', 'Rp');
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, style: string, text = '') {
@@ -167,6 +170,41 @@ export function createDecorShop(ui: HTMLElement, layout: OwnerLayout, host: Deco
     for (const card of strip.children) card.setAttribute('aria-pressed',
       String(card.getAttribute('data-product') === (item?.id ?? sku)));
   }
+  function specials(){
+    favorite.hidden=add.hidden=kit.hidden=toggle.hidden=true;
+    detail.replaceChildren();
+    if(category==='Showroom'){
+      const preview=(name:string,items:FurnitureSku[])=>{
+        detail.replaceChildren(element('strong','',name),
+          element('span','',items.map(id=>products[id].name).join(' · ')),
+          element('b','',price(items.reduce((n,id)=>n+products[id].price,0))),
+          button('ds-primary','Coba ruangan',()=>void tryProduct([...items])));
+      };
+      for(const [name,items] of Object.entries(showcases)){
+        const tile=button('ds-card','',()=>preview(name,items));
+        tile.append(decorThumbnail('sku/'+items[1]),element('strong','',name));
+        strip.append(tile);
+      }
+      const [name,items]=Object.entries(showcases)[0];
+      preview(name,items);
+    }else{
+      for(const id of mystery){
+        const card=element('div','ds-card');
+        card.append(decorThumbnail('sku/'+id),element('span','',products[id].name));
+        strip.append(card);
+      }
+      const purchase=button('ds-primary','Beli kotak',()=>{
+        detail.replaceChildren(element('strong','','Buka satu kotak?'),element('span','',price(boxPrice)),
+          button('ds-primary','Konfirmasi',()=>{
+            const result=openBox(wallet);
+            if(result.ok){changed();host.traded('Kotak misteri',-result.amount)}
+            render();message.textContent=result.ok?result.name+' masuk gudang':result.reason;
+          }),button('','Batal',()=>render()));
+      });
+      detail.append(element('strong','','Kotak misteri'),element('span','','1 dari 6 barang · peluang sama · bisa duplikat'),
+        element('b','',price(boxPrice)+' uang game'),purchase);
+    }
+  }
   function render(reset = false) {
     version++;
     const offset = reset ? 0 : strip.scrollLeft;
@@ -187,6 +225,11 @@ export function createDecorShop(ui: HTMLElement, layout: OwnerLayout, host: Deco
     message.textContent = '';
     for (const tab of tabs.children) tab.setAttribute('aria-pressed', String(tab.textContent === category));
     strip.replaceChildren();
+    toggle.hidden=false;
+    if(category==='Showroom'||category==='Misteri'){
+      filters.hidden=true;header.hidden=false;
+      return specials();
+    }
     if (category === 'Dinding' && !active) {
       for (const kind of PARTITION_KINDS) {
         const tile = button('ds-card','',() => {
