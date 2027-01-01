@@ -2831,15 +2831,8 @@ class JuraganKosGame {
     this.world.setPlayerWalking(false);
     this.world.setPlayerHoldingPhone(true, true);
     if (this.isMobileDevice) {
-      // Render 1 frame pose pegang HP sebelum 3D dipause di HP (tetap 0% panas GPU saat baca HP).
-      this.world.update(
-        0.016,
-        this.elapsed,
-        this.state,
-        this.controls.playerPos,
-        this.camera.position,
-        this.controls.cameraMode === 'isometric'
-      );
+      // Hanya pose HP. Simulasi Kos akan membatasi posisi Danau/Pasar ke halaman Kos.
+      this.world.updatePlayerRigOnly(0.016);
       this.renderer.render(this.scene(), this.camera);
     }
   }

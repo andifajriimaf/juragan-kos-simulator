@@ -3,7 +3,7 @@ import type { MapPinId, MapPoint } from './mapLayout.ts';
 
 // Titik diukur dari ilustrasi, terpisah dari koordinat dunia dan tujuan fast travel.
 const locations = [
-  ['lahan_kiri', 'Kebun & Danau', 48, 26],
+  ['lahan_kiri', 'Kebun & Danau', 48, 38],
   ['gerbang', 'Kos', 41, 66],
   ['pasar', 'Pasar RT 04', 80, 50],
   ['rumah_juragan', 'Rumah Juragan', 15, 87],

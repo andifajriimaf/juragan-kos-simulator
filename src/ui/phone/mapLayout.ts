@@ -1,6 +1,7 @@
 import type { FastTravelTargetId, KosMapPlayerPos } from '../../game/core/kosMap.ts';
 
-import { FIELD_EAST_X, LAKE_ROAD_NORTH_Z, LAKE_ROAD_SOUTH_Z } from '../../game/sideZone/lakeMapLayout.ts';
+import { FIELD_EAST_X } from '../../game/sideZone/lakeMapLayout.ts';
+import { PIER_NORTH, PIER_SOUTH, PIER_WEST, PIER_EAST } from '../../game/sideZone/pierLayout.ts';
 
 export type MapPinId = FastTravelTargetId | 'kompleks' | 'rumah_juragan';
 export type MapZoneId = 'kos' | 'left_lot' | 'market';
@@ -19,10 +20,14 @@ export function playerMarker(zone: MapZoneId, home: boolean, pos?: KosMapPlayerP
   const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
   if (zone === 'left_lot') {
     if (!pos) return { left: 30, top: 44 };
-    const fraction = (LAKE_ROAD_SOUTH_Z - pos.z) / (LAKE_ROAD_SOUTH_Z - LAKE_ROAD_NORTH_Z);
+    // Kedua jalan batu mengikuti tepi danau, dermaga kayu menghubungkan keduanya.
+    const fraction = (PIER_SOUTH - pos.z) / (PIER_SOUTH - PIER_NORTH);
     const left = 30 + 36 * clamp(fraction, 0, 1);
-    // Jangan menutupi nama lokasi pada dermaga.
-    return { left, top: pos.x <= FIELD_EAST_X ? 18 : 44 };
+    if (fraction < 0 || fraction > 1) {
+      return { left, top: clamp(25 + (pos.x - (PIER_WEST + PIER_EAST) / 2) * 5, 22, 44) };
+    }
+    if (pos.x >= PIER_WEST && pos.x <= PIER_EAST) return { left, top: 25 };
+    return { left: clamp(left, 35, 61), top: pos.x <= FIELD_EAST_X ? 18 : 44 };
   }
   if (zone === 'market') {
     return { left: clamp(79 + (pos?.x ?? 0) * .72, 62, 94), top: (pos?.z ?? 0) > 14 ? 85 : 70 };
