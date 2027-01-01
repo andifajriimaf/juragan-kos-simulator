@@ -1,3 +1,4 @@
+import { canSayGoodbye } from '../../../game/tenant/kosLife.ts';
 import { recordTenantDeparture } from '../../../game/tenant/tenantDeparture.ts';
 import { formatRp as formatRupiah } from '../../../data/data.ts';
 import { cleanupBuDewiOrderForVacatedRoom } from '../../../game/economy/buDewiErrand.ts';
@@ -16,6 +17,44 @@ export function addEvictionChoices(ctx: TenantChoiceCtx): void {
         ? evictionDeposit
         : Math.round((rent * 0.5) / 5_000) * 5_000
       : 0;
+  if (canSayGoodbye(st, roomIndex)) {
+    choices.push({
+      label: 'Pamit baik-baik di akhir sewa',
+      sublabel: 'Jadi alumni · Kamar kosong hari ini · Kembalikan deposit ' + formatRupiah(evictionDeposit),
+      onSelect: () => host.openRpgDialogue({
+        speakerName: t.name,
+        speakerRole: 'Akhir masa sewa · Kamar ' + room.id,
+        portrait: host.portraitForTenant(t, roomIndex),
+        portraitImage: host.portraitImageForTenant(t),
+        text: 'Besok waktunya perpanjang sewa. Aku bisa tetap di sini atau mulai langkah baru. Kalau pindah, aku tetap ingin main ke kos!',
+        choices: [
+          { label: 'Tetap tinggal', onSelect: () => host.closeRpgDialogue() },
+          {
+            label: 'Setujui pindah dan kembalikan ' + formatRupiah(evictionDeposit),
+            sublabel: 'Kamar langsung kosong. Undang lagi lewat Prestasi → Cerita setelah 3 hari.',
+            onSelect: () => {
+              if (host.currentState() !== st || st.rooms[roomIndex] !== room || room.tenant !== t ||
+                  !canSayGoodbye(st, roomIndex) || (t.depositPaid ?? 0) !== evictionDeposit) return;
+              if (st.money < evictionDeposit) return host.toast('Saldo belum cukup untuk mengembalikan deposit.', 'warn');
+              if (evictionDeposit > 0) {
+                st.money -= evictionDeposit;
+                host.logBankTx('Pengembalian deposit ' + t.name, -evictionDeposit, 'lainnya');
+              }
+              // Keep the final roster snapshot so syncAlumni registers this departure once.
+              const sp = ensureStoryProgress(st);
+              (sp.tenantRoster ??= {})[String(room.id)] = t.name + '|' + t.archetype;
+              (sp.tenantRosterDetails ??= {})[String(room.id)] = {
+                id: t.id, relationship: t.loyalty ?? 50, satisfaction: t.satisfaction ?? 80,
+              };
+              room.tenant = null;
+              host.syncAndSave();
+              host.closeRpgDialogue();
+            },
+          },
+        ],
+      }),
+    });
+  }
   const executeEviction = () => {
     const name = t.name;
     const deposit = t.depositPaid ?? 0;

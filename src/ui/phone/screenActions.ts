@@ -844,6 +844,16 @@ function handlePhoneRivalSection(ctx: PhoneClickCtx): boolean {
     host.cb.onClaimAchievement(claimAchBtn.dataset.claimAch!);
     return true;
   }
+  const invite = pick('[data-invite-alumni]');
+  if (invite) {
+    const kind = invite.dataset.inviteAlumni;
+    if (kind === 'reuni' || kind === 'berbagi') {
+      click();
+      host.cb.onInviteAlumni?.(Number(invite.dataset.alumniIndex), kind);
+      host.render();
+    }
+    return true;
+  }
   if (pick('#phone-buy-melati')) {
     click();
     host.cb.onBuyKosMelati();

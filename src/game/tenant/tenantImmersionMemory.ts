@@ -13,6 +13,32 @@ function record(value: unknown): Record<string, unknown> {
 export function normalizeTenantImmersionMemory(state: GameState): void {
   if (!state.story || typeof state.story !== 'object' || Array.isArray(state.story)) state.story = undefined;
   const story = ensureStoryProgress(state);
+  const validDay = (day?: number): day is number =>
+    typeof day === 'number' && Number.isSafeInteger(day) && day > 0 && day <= state.day;
+  if (!validDay(story.lastKosMomentDay)) delete story.lastKosMomentDay;
+  if (!validDay(story.lastVisitDay)) delete story.lastVisitDay;
+  if (story.kosMoments !== undefined) {
+    story.kosMoments = Array.isArray(story.kosMoments) ? story.kosMoments.filter(m =>
+      validDay(m?.day) && typeof m.sender === 'string' && typeof m.text === 'string' &&
+      m.sender.length <= 100 && m.text.length <= 500).slice(-8) : [];
+  }
+  if (story.kosFriends !== undefined) {
+    story.kosFriends = Array.isArray(story.kosFriends) ? story.kosFriends.filter(b =>
+      validDay(b?.since) && typeof b.a === 'string' && typeof b.b === 'string' &&
+      [0, 1, 2].includes(b.stage)).slice(0, state.rooms.length) : [];
+  }
+  let pending = false;
+  story.alumni = Array.isArray(story.alumni) ? story.alumni.filter(a =>
+    typeof a?.name === 'string' && Number.isSafeInteger(a.roomId) && Number.isSafeInteger(a.day)).slice(-200) : [];
+  for (const person of story.alumni) {
+    const visit = person.visit;
+    if (!visit) continue;
+    if ((visit.kind !== 'reuni' && visit.kind !== 'berbagi') || typeof visit.completed !== 'boolean' ||
+        !Number.isSafeInteger(visit.day) || visit.day <= person.day || visit.day > state.day + 1 ||
+        (!visit.completed && (pending || person.reason !== 'pindah_baik' || (person.relationship ?? 0) < 50))) {
+      delete person.visit;
+    } else if (!visit.completed) pending = true;
+  }
   // Upgrade yang sudah dimiliki sebelum fitur ini dipasang bukan upgrade baru.
   const facilities: unknown = story.seenFacilityReactions;
   story.seenFacilityReactions = Array.isArray(facilities)
