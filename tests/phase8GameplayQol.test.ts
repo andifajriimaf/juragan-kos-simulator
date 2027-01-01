@@ -63,7 +63,7 @@ test('8.11: preview mahal menghitung ongkir dan sisa saldo tanpa mutasi', () => 
   assert.equal(preview.cost, 632500);
   assert.equal(st.money, 1_000_000);
   assert.match(renderPurchasePreview(preview), /Saldo setelah/);
-  assert.equal(furniturePurchasePreview(st, 1, 'kasur'), null);
+  assert.equal(furniturePurchasePreview(st, 1, 'kasur')?.delivery?.mode, 'regular');
   assert.equal(upgradePurchasePreview(st, 'talang_air')?.cost, 520000);
 });
 test('8.12: stok dasar tidak terbuang pada kamar yang telah memiliki upgrade', () => {

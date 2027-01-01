@@ -35,7 +35,7 @@ import {
   comparePaintUpgrade,
 } from '../../game/economy/upgradeComparison.ts';
 import { getBagStatus } from '../../game/sideZone/bagRules.ts';
-import { computeOnlinePrice, getPendingOnlineOrderCount, hasPendingOnlineOrder } from '../../game/sideZone/marketRules.ts';
+import { DECOR_PLANT_PRICES, computeOnlinePrice, getPendingOnlineOrderCount, hasPendingOnlineOrder } from '../../game/sideZone/marketRules.ts';
 import {
   getDaysUntilFleaMarket,
   getWeekendFleaMarketOffers,
@@ -206,7 +206,7 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
     const pendingOrdersCount = getPendingOnlineOrderCount(st);
     const shippingBannerHtml = `
       <div style="font-size:11px;line-height:1.35;padding:7px 10px;border-radius:10px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;margin-bottom:8px;">
-        🚚 <b>Toko Online HP (+15% ongkir · paket tiba besok pagi)</b>. Beli langsung tanpa ongkir di <b>Pasar RT 04</b>!${
+        🚚 <b>Besok pagi +15% · Instan +30%</b>. Beli langsung tanpa ongkir di <b>Pasar RT 04</b>!${
           pendingOrdersCount > 0
             ? ` <span style="display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;background:#fb923c;color:#fff;font-weight:700;">📦 ${pendingOrdersCount} dikirim</span>`
             : ''
@@ -375,7 +375,7 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
           <h4>Panduan Toko Online</h4>
           <ul class="phone-guide-list">
             <li><b>1. Pilih Kamar:</b> Pilih kamar lewat menu dropdown di atas (kamar kosong butuh Kasur dulu biar bisa dihuni).</li>
-            <li><b>2. Pesan / Beli:</b> Pesan di Toko Online (+15% ongkir, tiba besok pagi) atau beli langsung tanpa ongkir di Pasar RT 04 — barang masuk stok gudang.</li>
+            <li><b>2. Pesan / Beli:</b> Pilih pengiriman ke gudang saat memesan. Reguler tiba besok pagi (+15%), Instan langsung masuk (+30%). Di Pasar RT 04 bebas ongkir.</li>
             <li><b>3. Pasang ke Kamar:</b> Ketuk tombol <b>Pasang</b> di kartu barang untuk kamar terpilih, atau lewat HP → Kamar Kos.</li>
             <li><b>4. Renovasi &amp; Staf:</b> Sekarang punya aplikasi sendiri di Beranda HP Juragan supaya lebih lega.</li>
           </ul>
@@ -724,8 +724,8 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
     }).join('');
     const bonsaiStock = st.plantStock?.bonsai ?? 0;
     const mapleStock = st.plantStock?.maple ?? 0;
-    const bonsaiOnlinePrice = computeOnlinePrice(75_000).totalPrice;
-    const mapleOnlinePrice = computeOnlinePrice(180_000).totalPrice;
+    const bonsaiOnlinePrice = computeOnlinePrice(DECOR_PLANT_PRICES.bonsai).totalPrice;
+    const mapleOnlinePrice = computeOnlinePrice(DECOR_PLANT_PRICES.maple).totalPrice;
     const canBuyBonsaiOnline = st.testMode || st.money >= bonsaiOnlinePrice;
     const canBuyMapleOnline = st.testMode || st.money >= mapleOnlinePrice;
     const placedPlants = st.customPlants?.length ?? 0;
@@ -734,7 +734,7 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
         <details class="renov-item">
           ${renovationTitle('water', `Pohon Bonsai (${bonsaiStock} stok)`, formatRp(bonsaiOnlinePrice))}
           <span class="phone-renov-tag tag-fasad">Tanaman Hias</span>
-          <div class="phone-shop-card-meta">Taruh bebas di halaman · Online +15% ongkir (tiba besok)</div>
+          <div class="phone-shop-card-meta">Taruh bebas di halaman · Besok +15% atau Instan +30%</div>
           <div class="phone-card-actions">
             <button data-buy-plant="bonsai" class="phone-shop-btn ${canBuyBonsaiOnline ? 'buy' : 'locked'}" ${canBuyBonsaiOnline ? '' : 'disabled'}>Pesan ${formatRp(bonsaiOnlinePrice)}</button>
             <button data-place-plant="bonsai" class="phone-shop-btn ${bonsaiStock > 0 ? 'install' : 'locked'}" ${bonsaiStock > 0 ? '' : 'disabled'}>Taruh Sini</button>
@@ -743,7 +743,7 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
         <details class="renov-item">
           ${renovationTitle('water', `Japanese Maple (${mapleStock} stok)`, formatRp(mapleOnlinePrice))}
           <span class="phone-renov-tag tag-fasad">Tanaman Hias</span>
-          <div class="phone-shop-card-meta">Terpasang: ${placedPlants} pohon · Online +15% ongkir (tiba besok)</div>
+          <div class="phone-shop-card-meta">Terpasang: ${placedPlants} pohon · Besok +15% atau Instan +30%</div>
           <div class="phone-card-actions">
             <button data-buy-plant="maple" class="phone-shop-btn ${canBuyMapleOnline ? 'buy' : 'locked'}" ${canBuyMapleOnline ? '' : 'disabled'}>Pesan ${formatRp(mapleOnlinePrice)}</button>
             <button data-place-plant="maple" class="phone-shop-btn ${mapleStock > 0 ? 'install' : 'locked'}" ${mapleStock > 0 ? '' : 'disabled'}>Taruh Sini</button>

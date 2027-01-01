@@ -1,3 +1,4 @@
+import type { DeliveryMode } from '../../game/sideZone/marketRules.ts';
 import { dismissPurchasePreview } from './purchasePreview.ts';
 import { closeSlimMenu } from './slimControls.ts';
 import { PhoneViewMemory } from './viewMemory.ts';
@@ -63,7 +64,7 @@ export interface PhoneCallbacks {
   onBuyExteriorPaint: (paintId: 'default' | 'putih' | 'sage' | 'terakota' | 'biru' | 'krem_cerah') => void;
   onTogglePromo: () => void;
   onInstallStock: (roomIndex: number, itemId: FurnitureType) => void;
-  onBuyFurniture: (roomIndex: number, itemId: FurnitureType) => void;
+  onBuyFurniture: (roomIndex: number, itemId: FurnitureType, mode: DeliveryMode) => void;
   onBuyFleaMarketOffer?: (roomIndex: number, offerId: string) => void;
   onBuyUpgrade: (upgId: GlobalUpgradeType) => void;
   onOpenSideBusiness: () => void;
@@ -77,7 +78,7 @@ export interface PhoneCallbacks {
   onUpgradeBag?: () => void;
   onBuyStaffAutomation?: (id: 'ujangAutoMaintain' | 'riniAutoLaundry') => void;
   onBuyToolUpgrade?: (id: 'autoSprinkler' | 'proFishingRod') => void;
-  onBuyPlant: (kind: 'bonsai' | 'maple') => void;
+  onBuyPlant: (kind: 'bonsai' | 'maple', mode: DeliveryMode) => void;
   onPlacePlant: (kind: 'bonsai' | 'maple') => void;
   onRemoveNearestPlant: () => void;
   onBuyKosMelati: () => void;

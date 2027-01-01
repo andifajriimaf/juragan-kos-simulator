@@ -8,6 +8,8 @@ import { SEASONAL_FESTIVAL_DAY } from '../../story/events.ts';
 
 /** Ongkos kirim Toko Online di HP (+15% dari harga normal Pasar RT 04). */
 export const ONLINE_SHIPPING_FEE_RATE = 0.15;
+export const INSTANT_SHIPPING_FEE_RATE = 0.30;
+export type DeliveryMode = 'regular' | 'instant';
 
 /** Diskon Promo Harian Pasar RT 04 (-15% khusus belanja langsung di ruko yang sedang promo hari itu). */
 export const MARKET_DAILY_PROMO_DISCOUNT_RATE = 0.15;
@@ -110,10 +112,11 @@ export interface OnlineDeliverySettlement {
   readonly summaryLines: readonly string[];
 }
 
-/** Hitung harga pesan lewat Toko Online HP (harga normal + 15% ongkir, dibulatkan ke Rp 1.000 terdekat bila > 0). */
-export function computeOnlinePrice(basePrice: number): OnlinePriceQuote {
+/** Kedua layanan memakai harga katalog dan pembulatan ongkir ke Rp500 terdekat. */
+export function computeOnlinePrice(basePrice: number, mode: DeliveryMode = 'regular'): OnlinePriceQuote {
   const safeBase = Number.isFinite(basePrice) && basePrice > 0 ? Math.round(basePrice) : 0;
-  const shippingFee = safeBase > 0 ? Math.round((safeBase * ONLINE_SHIPPING_FEE_RATE) / 500) * 500 : 0;
+  const rate = mode === 'instant' ? INSTANT_SHIPPING_FEE_RATE : ONLINE_SHIPPING_FEE_RATE;
+  const shippingFee = Math.round((safeBase * rate) / 500) * 500;
   return {
     basePrice: safeBase,
     shippingFee,
@@ -222,47 +225,52 @@ export function buyFurnitureInMarket(
   };
 }
 
-/** Pesan furnitur lewat Toko Online HP (+15% ongkir, masuk `pendingOnlineOrders` dan tiba besok pagi). */
+type OnlineItem =
+  | { kind: 'furniture'; itemId: FurnitureType; roomIndex?: number }
+  | { kind: 'plant'; itemId: 'maple' | 'bonsai' };
+
+function addToStock(state: GameState, item: OnlineItem, quantity: number): void {
+  if (item.kind === 'furniture') {
+    state.inventory[item.itemId] = (state.inventory[item.itemId] ?? 0) + quantity;
+  } else {
+    state.plantStock ??= { bonsai: 0, maple: 0 };
+    state.plantStock[item.itemId] = (state.plantStock[item.itemId] ?? 0) + quantity;
+  }
+}
+
+function checkoutOnline(
+  state: GameState, item: OnlineItem, label: string, price: number, quantity: number, mode: DeliveryMode
+): OnlineOrderResult {
+  const quote = computeOnlinePrice(price * quantity, mode);
+  const totalPrice = state.testMode ? 0 : quote.totalPrice;
+  const shippingFee = state.testMode ? 0 : quote.shippingFee;
+  if (state.money < totalPrice) {
+    return { ok: false, reason: `Saldo kurang! Total dengan ongkir Rp ${totalPrice.toLocaleString('id-ID')}.` };
+  }
+  state.money -= totalPrice;
+  if (mode === 'instant') {
+    addToStock(state, item, quantity);
+  } else {
+    const orders = ensurePendingOnlineOrders(state);
+    orders.push({
+      ...item, id: `ord_${state.day}_${orders.length + 1}_${item.itemId}`,
+      label, quantity, basePrice: quote.basePrice, shippingFee, orderedDay: state.day,
+    });
+  }
+  return { ok: true, label, basePrice: quote.basePrice, shippingFee, totalPrice, pendingCount: getPendingOnlineOrderCount(state) };
+}
+
 export function orderFurnitureOnline(
-  state: GameState,
-  id: FurnitureType,
-  quantity = 1,
-  roomIndex?: number
+  state: GameState, id: FurnitureType, quantity = 1, roomIndex?: number, mode: DeliveryMode = 'regular'
 ): OnlineOrderResult {
   const spec = FURNITURE_CATALOG.find((c) => c.id === id);
   if (!spec) return { ok: false, reason: 'Barang tidak ditemukan di katalog.' };
   const qty = Math.max(1, Math.min(20, Math.floor(Number.isFinite(quantity) ? quantity : 1)));
-  const quote = computeOnlinePrice(spec.price * qty);
-  const cost = state.testMode ? 0 : quote.totalPrice;
-  if (state.money < cost) {
-    return {
-      ok: false,
-      reason: `Saldo kurang! Harga online +15% ongkir Rp ${quote.totalPrice.toLocaleString('id-ID')}.`,
-    };
-  }
-  state.money -= cost;
-  const orders = ensurePendingOnlineOrders(state);
-  orders.push({
-    id: `ord_${state.day}_${orders.length + 1}_${id}`,
-    kind: 'furniture',
-    itemId: id,
-    label: spec.name,
-    quantity: qty,
-    basePrice: quote.basePrice,
-    shippingFee: state.testMode ? 0 : quote.shippingFee,
-    orderedDay: state.day,
+  return checkoutOnline(state, {
+    kind: 'furniture', itemId: id,
     ...(typeof roomIndex === 'number' && Number.isFinite(roomIndex) && roomIndex >= 0
-      ? { roomIndex: Math.floor(roomIndex) }
-      : {}),
-  });
-  return {
-    ok: true,
-    label: spec.name,
-    basePrice: quote.basePrice,
-    shippingFee: state.testMode ? 0 : quote.shippingFee,
-    totalPrice: cost,
-    pendingCount: getPendingOnlineOrderCount(state),
-  };
+      ? { roomIndex: Math.floor(roomIndex) } : {}),
+  }, spec.name, spec.price, qty, mode);
 }
 
 /** Beli tanaman hias halaman (Japanese Maple / Bonsai) langsung di Toko Cat, Dekor & Material Pasar RT 04 (harga normal / -15% saat Promo Harian, langsung masuk stok). */
@@ -284,38 +292,10 @@ export function buyPlantInMarket(state: GameState, kind: 'maple' | 'bonsai'): Ma
   };
 }
 
-/** Pesan tanaman hias lewat Toko Online HP (+15% ongkir, tiba besok pagi). */
-export function orderPlantOnline(state: GameState, kind: 'maple' | 'bonsai'): OnlineOrderResult {
-  const basePrice = DECOR_PLANT_PRICES[kind];
-  const label = DECOR_PLANT_LABELS[kind];
-  const quote = computeOnlinePrice(basePrice);
-  const cost = state.testMode ? 0 : quote.totalPrice;
-  if (state.money < cost) {
-    return {
-      ok: false,
-      reason: `Saldo kurang! Harga online +15% ongkir Rp ${quote.totalPrice.toLocaleString('id-ID')}.`,
-    };
-  }
-  state.money -= cost;
-  const orders = ensurePendingOnlineOrders(state);
-  orders.push({
-    id: `ord_${state.day}_${orders.length + 1}_${kind}`,
-    kind: 'plant',
-    itemId: kind,
-    label,
-    quantity: 1,
-    basePrice: quote.basePrice,
-    shippingFee: state.testMode ? 0 : quote.shippingFee,
-    orderedDay: state.day,
-  });
-  return {
-    ok: true,
-    label,
-    basePrice: quote.basePrice,
-    shippingFee: state.testMode ? 0 : quote.shippingFee,
-    totalPrice: cost,
-    pendingCount: getPendingOnlineOrderCount(state),
-  };
+export function orderPlantOnline(
+  state: GameState, kind: 'maple' | 'bonsai', mode: DeliveryMode = 'regular'
+): OnlineOrderResult {
+  return checkoutOnline(state, { kind: 'plant', itemId: kind }, DECOR_PLANT_LABELS[kind], DECOR_PLANT_PRICES[kind], 1, mode);
 }
 
 /** Kirim & masukkan seluruh pesanan Toko Online yang pending ke stok gudang saat pagi hari baru tiba. */
@@ -329,12 +309,9 @@ export function deliverPendingOnlineOrdersMorning(state: GameState): OnlineDeliv
   for (let i = 0; i < orders.length; i++) {
     const ord = orders[i];
     if (ord.kind === 'furniture') {
-      const ft = ord.itemId as FurnitureType;
-      state.inventory[ft] = (state.inventory[ft] ?? 0) + ord.quantity;
-    } else if (ord.kind === 'plant') {
-      const pk = ord.itemId === 'maple' ? 'maple' : 'bonsai';
-      if (!state.plantStock) state.plantStock = { bonsai: 0, maple: 0 };
-      state.plantStock[pk] = (state.plantStock[pk] || 0) + ord.quantity;
+      addToStock(state, { kind: 'furniture', itemId: ord.itemId as FurnitureType }, ord.quantity);
+    } else if (ord.itemId === 'maple' || ord.itemId === 'bonsai') {
+      addToStock(state, { kind: 'plant', itemId: ord.itemId }, ord.quantity);
     }
     totalItems += ord.quantity;
     countsByLabel.set(ord.label, (countsByLabel.get(ord.label) ?? 0) + ord.quantity);

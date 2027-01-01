@@ -15,8 +15,10 @@ export async function checkPhase8bPhone(phone, st, body, check) {
   check(body.querySelector('[data-task-favorite="package"]').getAttribute('aria-pressed') === before, 'Favorit tidak bisa dikembalikan');
   const oldMoney = st.money;
   const oldCallback = phone.cb.onBuyFurniture;
+  const oldPlant = phone.cb.onBuyPlant;
   let purchased = 0;
-  phone.cb.onBuyFurniture = () => purchased++;
+  let delivery;
+  phone.cb.onBuyFurniture = (_room, _id, mode) => { purchased++; delivery = mode; };
   try {
     st.money = 2_000_000;
     phone.open(st, 'shop');
@@ -44,14 +46,31 @@ export async function checkPhase8bPhone(phone, st, body, check) {
       'Batal tidak kembali ke barang semula');
     await waitTap();
     buy().click();
+    const instant = () => body.querySelector('.delivery-choices [data-delivery="instant"]');
+    check(body.querySelector('[data-delivery="regular"][aria-pressed="true"]'), 'Reguler harus dipilih dulu');
+    instant().click();
+    check(instant().getAttribute('aria-pressed') === 'true' && purchased === 0, 'Pilih instan tidak boleh langsung membayar');
     st.money -= 1000; // harga/saldo harus dibaca ulang sebelum commit.
     body.querySelector('[data-confirm-purchase]').click();
     check(purchased === 0 && body.querySelector('[data-purchase-preview]'), 'Preview saldo kedaluwarsa tetap dieksekusi');
     body.querySelector('[data-confirm-purchase]').click();
-    check(purchased === 1 && !body.querySelector('[data-purchase-preview]'), 'Konfirmasi tidak meneruskan pembelian tepat sekali');
+    check(purchased === 1 && delivery === 'instant' && !body.querySelector('[data-purchase-preview]'), 'Konfirmasi tidak meneruskan pembelian tepat sekali');
 
     st.money = 12_345_678;
     phone.open(st, 'renovasi');
+    const plant = body.querySelector('[data-buy-plant="bonsai"]');
+    check(plant, 'Bonsai tidak ditemukan');
+    plant.closest('details').open = true;
+    let plantOrder;
+    phone.cb.onBuyPlant = (kind, mode) => { plantOrder = kind + ':' + mode; };
+    st.money = 90_000;
+    plant.click();
+    instant().click();
+    check(body.querySelector('[data-confirm-purchase]').disabled && !plantOrder, 'Instan melebihi saldo');
+    body.querySelector('[data-delivery="regular"]').click();
+    body.querySelector('[data-confirm-purchase]').click();
+    check(plantOrder === 'bonsai:regular', 'Pembelian bonsai reguler gagal');
+    st.money = 12_345_678;
     const upgrade = [...body.querySelectorAll('[data-shop-upg]')]
       .filter(btn => !btn.disabled && upgradePurchasePreview(st, btn.dataset.shopUpg)).at(-1);
     check(upgrade, 'Renovasi untuk pratinjau tidak tersedia');
@@ -72,6 +91,7 @@ export async function checkPhase8bPhone(phone, st, body, check) {
   } finally {
     st.money = oldMoney;
     phone.cb.onBuyFurniture = oldCallback;
+    phone.cb.onBuyPlant = oldPlant;
     phone.open(st, 'home');
   }
 }
