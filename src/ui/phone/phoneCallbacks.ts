@@ -6,6 +6,7 @@ import { selectPath } from '../../story/legacy.ts';
 
 import { inviteAlumni } from '../../game/tenant/kosLife.ts';
 import type { FurnitureType, GameState, KosThemeId, RoomState, StaffId, WallPaintId, YardDecorId, DailyTaskFocusId, EndgameGoalId } from '../../types.ts';
+import { identities, isIdentity } from '../../game/core/kosIdentity.ts';
 import { fundProject } from '../../game/core/villageProjects.ts';
 import { answerLaundryWa } from '../../game/economy/laundryWa.ts';
 import type { PhoneCallbacks } from './JuraganPhoneUI.ts';
@@ -516,6 +517,13 @@ function phoneShopCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
         host.triggerExpansionConstruction('cat_bangunan', `Cat Luar ${paint.name}`, 2.4);
       }
       host.refreshPhone();
+    },
+    onKosFocus: (focus) => {
+      if (focus === 'auto') delete host.state.kosFocus;
+      else if (isIdentity(focus)) host.state.kosFocus = focus;
+      else return;
+      host.syncAndSave();
+      host.toast(isIdentity(focus) ? 'Prioritas ' + identities[focus].title + ' mulai besok jika syaratnya lengkap.' : 'Besok kos memilih ciri khas secara otomatis.');
     },
     onTogglePromo: () => {
       host.state.promoDiscountActive = !host.state.promoDiscountActive;

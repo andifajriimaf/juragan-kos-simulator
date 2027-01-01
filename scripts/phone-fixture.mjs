@@ -274,6 +274,28 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
       document.getElementById('phone-home-bar').click();
     }
     await checkPhase8bPhone(phone, st, body, check);
+    const identityState = createInitialState('normal');
+    phone.cb.onKosFocus = createPhoneCallbacks({ state: identityState, syncAndSave() {}, toast() {} }).onKosFocus;
+    phone.open(identityState, 'rooms');
+    body.querySelector('.rooms-header .slim-menu > summary').click();
+    body.querySelector('.kos-identity > summary').click();
+    const paths = [...body.querySelectorAll('.kos-path')];
+    check(paths.length === 5, 'Lima ciri khas kos');
+    for (const path of paths) {
+      path.querySelector('summary').click();
+      const button = path.querySelector('button');
+      const panel = path.closest('.slim-panel');
+      check(button.offsetHeight >= 44 && button.scrollWidth <= button.clientWidth + 1 &&
+        panel.scrollWidth <= panel.clientWidth + 1, 'Syarat dan prioritas kos harus muat: ' + button.dataset.kosFocus);
+    }
+    paths.at(-1).querySelector('button').click();
+    check(identityState.kosFocus === 'keluarga' && !identityState.kosIdentity, 'Prioritas berlaku besok');
+    const auto = body.querySelector('[data-kos-focus="auto"]');
+    auto.closest('details').querySelector('summary').click();
+    check(auto.offsetHeight >= 44, 'Kembali otomatis bisa disentuh');
+    auto.click();
+    check(!identityState.kosFocus, 'Prioritas kos bisa dihapus');
+    delete phone.cb.onKosFocus;
     checkPhoneOperations(phone, body, check, checkSlim, back, recipients);
     checkCompactApps(phone, body, check, checkSlim, back);
     checkLaundryWa(phone, body, check);

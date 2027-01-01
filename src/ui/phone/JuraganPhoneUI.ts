@@ -64,6 +64,7 @@ export interface PhoneCallbacks {
   onMarkWaRead: (threadKey?: string) => void;
   onBuyPaint: (roomIndex: number, paintId: WallPaintId) => void;
   onBuyExteriorPaint: (paintId: 'default' | 'putih' | 'sage' | 'terakota' | 'biru' | 'krem_cerah') => void;
+  onKosFocus?: (focus: string) => void;
   onTogglePromo: () => void;
   onInstallStock: (roomIndex: number, itemId: FurnitureType) => void;
   onBuyFurniture: (roomIndex: number, itemId: FurnitureType, mode: DeliveryMode) => void;

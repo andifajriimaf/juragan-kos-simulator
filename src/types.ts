@@ -799,7 +799,12 @@ export interface PendingOnlineOrder {
   readonly roomIndex?: number;
 }
 
+export type KosIdentity = 'mahasiswa' | 'karyawan' | 'asri' | 'premium' | 'keluarga';
+
 export interface GameState {
+  kosIdentity?: KosIdentity;
+  kosIdentityDay?: number;
+  kosFocus?: KosIdentity;
   kosName: string;
   /** Progres rumah pribadi (opsional untuk save lama). */
   ownerHouse?: import("./game/core/ownerHouseProgress.ts").OwnerHouseProgress;

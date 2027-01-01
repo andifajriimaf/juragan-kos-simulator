@@ -5766,7 +5766,8 @@ class JuraganKosGame {
       this.state.promoDiscountActive,
       this.state.bannerInstalled,
       risk.badReviewPenaltyUntilDay,
-      this.state.day
+      this.state.day,
+      this.state.kosIdentity
     );
     this.prospectiveSpawnTimer -= dt * arrivalRate;
     if (this.prospectiveSpawnTimer <= 0) {

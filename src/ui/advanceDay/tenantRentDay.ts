@@ -1,3 +1,4 @@
+import { refreshIdentity } from '../../game/core/kosIdentity.ts';
 import { recordTenantDeparture } from '../../game/tenant/tenantDeparture.ts';
 import type { GameState, RoomState } from '../../types.ts';
 import { computeRoomRent, formatRp as formatRupiah } from '../../data/data.ts';
@@ -40,6 +41,8 @@ import type { AdvanceDayCtx } from './types.ts';
 /** Fase 4: keausan furnitur, tagihan & keputusan sewa tiap penghuni, teaser arc, & rating kebersihan. */
 export function settleTenantsAndRating(ctx: AdvanceDayCtx): void {
   const { st, rooms, events, risk } = ctx;
+  const identityNews = refreshIdentity(st);
+  if (identityNews) events.push(identityNews);
   // Furniture condition degradation + Tenant billing, polite-pay, keluar setelah nunggak kelamaan, & WA arc teasers!
   const disciplineActive = st.day <= (risk.evictDisciplineUntilDay ?? 0);
   const difficulty = getDifficulty(st);
@@ -167,7 +170,8 @@ function settleRoomRentDay(
     // Undian hanya diambil saat tagihan benar-benar jatuh tempo, supaya urutan acak tidak bergeser.
     isLateRoll: dayReachesBill
       ? Math.random() <
-        scaleLateChance(effectiveLateChance(t.trait, t.lateChance, disciplineActive) * loyaltyMult, difficulty)
+        scaleLateChance(effectiveLateChance(t.trait, t.lateChance, disciplineActive) * loyaltyMult, difficulty) *
+          (st.kosIdentity === 'karyawan' ? 0.8 : 1)
       : false,
   });
 
