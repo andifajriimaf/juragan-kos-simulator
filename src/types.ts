@@ -518,6 +518,7 @@ export interface StoryProgress {
   tenantReactionDayByKey?: Record<string, number>;
   /** 6.5.7: kalimat sapaan terakhir per penghuni agar tidak berulang. */
   recentTenantLines?: Record<string, string[]>;
+  somad?: import('./story/somad').SomadRecord;
   rivalSomadStage?: number;
   buDewiEpisode?: number;
   kangUjangEpisode?: number;

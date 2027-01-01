@@ -58,6 +58,7 @@ import { getContractPeriodText } from '../../game/economy/rentContracts.ts';
 import { shouldGuardBuyBedFirst } from '../../game/core/qaResilience.ts';
 import { syncPhoneBadgeSeen } from '../../game/core/phoneBadge.ts';
 import { createRoom } from '../../game/save/saveState.ts';
+import { startSomad } from '../../story/somad.ts';
 import { ensureStoryProgress, getCurrentPlayerLevel } from '../../story/story.ts';
 import { ACHIEVEMENTS } from '../../story/achievements.ts';
 import {
@@ -763,6 +764,11 @@ function phonePlantCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
 
 function phoneLoanTakeCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
   return {
+    onSomadChoice: (choice) => {
+      if (!startSomad(host.state, choice)) return;
+      host.syncAndSave();
+      host.toast('Somad setuju! Cek progres di Prestasi → Rival.');
+    },
     onBuyKosMelati: () => {
       const st = host.state;
       const sp = ensureStoryProgress(st);
@@ -780,6 +786,7 @@ function phoneLoanTakeCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallback
       }
       st.money -= price;
       if (price > 0) host.logBankTx('Akuisisi Lahan Kos Melati (Seberang)', -price, 'belanja');
+      if (sp.somad?.active) delete sp.somad.active;
       sp.kosMelatiBought = true;
       sp.kosMelatiDefeated = true;
       sp.rivalSomadStage = Math.max(sp.rivalSomadStage ?? 0, 3);
