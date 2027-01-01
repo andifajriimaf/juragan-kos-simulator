@@ -112,10 +112,10 @@ test('TENANT_SIDE_STORIES unik, rantai requiresCompleted valid, dan memuat 4 cer
   }
 });
 
-test('getDailyVillageGossip memuat gosip Lahan Kiri saat hari >= 5', () => {
+test('getDailyVillageGossip menempatkan kebun di belakang kos mulai hari ke-5', () => {
   const seen = new Set<string>();
   for (let day = 5; day <= 15; day++) {
     seen.add(getDailyVillageGossip(mockArcState(day, [])));
   }
-  assert.ok([...seen].some((line) => line.includes('Lahan Kiri')));
+  assert.ok([...seen].some((line) => line.includes('Kebun di belakang')));
 });

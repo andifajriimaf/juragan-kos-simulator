@@ -106,7 +106,7 @@ export function finishAdvanceDay(ctx: AdvanceDayCtx): void {
   // #43 Koran RT 04 Akhir Musim: terbit 1 halaman tiap ganti musim berisi rekor pribadi & tajuk Rival Somad
   const newspaper = buildSeasonalNewspaperIfDue(st);
   if (newspaper) {
-    markSeasonalNewspaperSeen(st, newspaper.seasonIndex);
+    markSeasonalNewspaperSeen(st, newspaper.seasonIndex, newspaper);
     ctx.monthlyBillSummaryHtml = `${renderSeasonalNewspaperHtml(newspaper)}${ctx.monthlyBillSummaryHtml}`;
   }
 

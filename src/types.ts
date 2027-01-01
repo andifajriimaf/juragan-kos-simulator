@@ -594,6 +594,7 @@ export interface StoryProgress {
   bestLaundryDayRevenue?: number;
   /** #43 Indeks musim terakhir yang sudah diterbitkan Koran RT 04-nya. */
   lastNewspaperSeasonIndex?: number;
+  lastNewspaperStats?: { playerScore: number; rivalScore: number; occupied: number; served: number; shipping: number; laundry: number; headline: string };
   /** P4-39..P4-45: catatan random event & dunia (opsional agar save lama tetap kompatibel). */
   randomEvents?: RandomEventTrackerState;
   /** B-14: hari terakhir kejadian acak kontekstual muncul (maks. 1×/hari, opsional). */

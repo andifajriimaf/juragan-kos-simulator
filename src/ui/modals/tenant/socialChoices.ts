@@ -179,7 +179,7 @@ export function addSocialChoices(ctx: TenantChoiceCtx): void {
   const alreadyDidSideStoryToday = (t.lastSideStoryDay ?? -1) >= st.day;
   const nextSideStory = alreadyDidSideStoryToday
     ? undefined
-    : getAvailableSideStoriesForTenant(spTenant.completedSideStories, t, spTenant.sideStoryChoices)
+    : getAvailableSideStoriesForTenant(spTenant.completedSideStories, t, spTenant.sideStoryChoices, st)
         .find((s) => !sideStoryTopics.ids.has(s.id));
   if (nextSideStory) {
     choices.push({

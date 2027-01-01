@@ -4,8 +4,14 @@
 import type { GameState } from '../types';
 import type { StoryChapter } from './story.ts';
 import { ensureStoryProgress, makeChapter } from './story.ts';
-import { roomEssentialsCount } from '../game/progressionRules.ts';
+import { roomEssentialsCount, totalLaundryServed } from '../game/progressionRules.ts';
 import { hasAnyRenovationPurchase, hasFurniturePurchaseOrPaint } from '../game/core/shopPurchaseProgress.ts';
+
+// Sebelum koreksi urutan bab, target yang sama diwajibkan di level 26.
+function laundryCustomers(st: GameState): number {
+  if (st.story?.missionDoneLatch?.includes('l26_served')) return 35;
+  return Math.min(35, totalLaundryServed(st));
+}
 
 /** Kamar Blok A pada satu lantai. */
 function blockARooms(st: GameState, floor: 1 | 2): GameState['rooms'] {
@@ -158,7 +164,7 @@ export const CORE_LEVELS: StoryChapter[] = [
     id: 4,
     title: 'Level 4: Lengkapi Isi Kamar & Panen Perdana',
     narrative:
-      'Suasana kos makin hangat, tapi beberapa anak kos curhat kalau meja belajar & lemari belum lengkap. Sekalian tengok Kebun Juragan di Lahan Kiri dan petik panen sayur pertamamu!',
+      'Suasana kos makin hangat, tapi beberapa anak kos curhat kalau meja belajar & lemari belum lengkap. Sekalian tengok Kebun Juragan di belakang kos dan petik panen sayur pertamamu!',
     objectiveLabel: 'Lengkapi 5 pokok di 2 kamar, Rating 3.2, & panen 1 sayur',
     rewardMoney: 220_000,
     rewardRating: 0.2,
@@ -177,7 +183,7 @@ export const CORE_LEVELS: StoryChapter[] = [
       },
       {
         id: 'l4_harvest',
-        label: 'Panen 1 sayur pertama di Kebun Juragan, Lahan Kiri (beli bibit sayur di Kios Bibit & Tani Pasar RT 04 dulu)',
+        label: 'Panen 1 sayur pertama di Kebun Juragan di belakang kos (beli bibit sayur di Kios Bibit & Tani Pasar RT 04 dulu)',
         progressText: (st) => `${Math.min(1, st.leftLotGarden?.totalHarvested ?? 0)}/1`,
         isDone: (st) => (st.leftLotGarden?.totalHarvested ?? 0) >= 1,
       },
@@ -233,8 +239,8 @@ export const CORE_LEVELS: StoryChapter[] = [
     id: 7,
     title: 'Level 7: Reputasi Naik & Mancing Santai',
     narrative:
-      'Kabar kosanmu yang ramah mulai ramai dibahas di Warung Pecel Bu Dewi. Jaga pelayanan agar rating melejit, lalu coba memancing di Danau Lahan Kiri!',
-    objectiveLabel: 'Capai Rating Kos 3.6 & pancing 1 ikan di Danau Lahan Kiri',
+      'Kabar kosanmu yang ramah mulai ramai dibahas di Warung Pecel Bu Dewi. Jaga pelayanan agar rating melejit, lalu coba memancing di Danau!',
+    objectiveLabel: 'Capai Rating Kos 3.6 & pancing 1 ikan di Danau',
     rewardMoney: 260_000,
     rewardRating: 0.2,
     missions: [
@@ -246,7 +252,7 @@ export const CORE_LEVELS: StoryChapter[] = [
       },
       {
         id: 'l7_fishing',
-        label: 'Pancing 1 ikan pertama di Danau Lahan Kiri (beli Joran Pemula di Toko Pancing & Tas Pasar RT 04 dulu)',
+        label: 'Pancing 1 ikan pertama di Danau (beli Joran Pemula di Toko Pancing & Tas Pasar RT 04 dulu)',
         progressText: (st) => `${Math.min(1, st.leftLotFishing?.totalCaught ?? 0)}/1`,
         isDone: (st) => (st.leftLotFishing?.totalCaught ?? 0) >= 1,
       },
@@ -256,7 +262,7 @@ export const CORE_LEVELS: StoryChapter[] = [
     id: 8,
     title: 'Level 8: Cerita Anak Kos & Kotak Kirim',
     narrative:
-      'Makin banyak penghuni, makin banyak kisah kecil yang hangat. Dengarkan cerita pribadi mereka, dan coba setor hasil panen atau tangkapan ikan ke Kotak Kirim (Shipping Bin) di Lahan Kiri!',
+      'Makin banyak penghuni, makin banyak kisah kecil yang hangat. Dengarkan cerita pribadi mereka, dan coba setor hasil panen atau tangkapan ikan ke Kotak Kirim di area Kebun & Danau!',
     objectiveLabel: 'Selesaikan 4 cerita pribadi & setor 1 hasil ke Kotak Kirim',
     rewardMoney: 300_000,
     rewardRating: 0.2,
@@ -269,7 +275,7 @@ export const CORE_LEVELS: StoryChapter[] = [
       },
       {
         id: 'l8_shipping',
-        label: 'Setor minimal 1 hasil panen/mancing ke Kotak Kirim (Shipping Bin) Lahan Kiri',
+        label: 'Setor minimal 1 hasil panen/mancing ke Kotak Kirim di area Kebun & Danau',
         progressText: (st) => `${Math.min(1, st.leftLotShippingBin?.totalShippedCount ?? 0)}/1`,
         isDone: (st) => (st.leftLotShippingBin?.totalShippedCount ?? 0) >= 1,
       },
@@ -388,7 +394,7 @@ export const CORE_LEVELS: StoryChapter[] = [
     id: 14,
     title: 'Level 14: Omset Meningkat',
     narrative:
-      'Warung Bu Dewi, Laundry Mbak Rini, kebun & kolam Lahan Kiri, sampai kamar bertingkat semuanya berputar serasi. Mantapkan arus kasmu menuju Rp 5 juta!',
+      'Dulu hanya ada tiga kamar. Sekarang lantai dua sudah ramai. Dari uang sewa dan hasil kebun, kumpulkan omzet total Rp 5 juta.',
     objectiveLabel: 'Capai total omset Rp 5.000.000',
     rewardMoney: 400_000,
     rewardRating: 0.2,
@@ -403,9 +409,9 @@ export const CORE_LEVELS: StoryChapter[] = [
   }),
   makeChapter({
     id: 15,
-    title: 'Level 15: Taipan Properti Nusantara',
+    title: 'Level 15: Harapan Baru untuk Kos Keluarga',
     narrative:
-      'Dari kos 3 kamar kumuh warisan orang tua yang dulu diremehkan Juragan Somad, kini rumah ini jadi kebanggaan seluruh RT 04. Rayakan bersama warga di Festival Musiman sebelum bersiap membuka Blok B!',
+      'Tiga kamar peninggalan Ayah dan Ibu kini berkembang jadi kos kebanggaan RT 04. Rayakan bersama warga di Festival Musiman sebelum bersiap membuka Blok B!',
     objectiveLabel: 'Rating 4.4, 6 cerita pribadi, & ikuti 1 Festival Musiman',
     rewardMoney: 2_000_000,
     rewardRating: 0.25,
@@ -458,16 +464,22 @@ export const EXPANSION_LEVELS: Record<number, StoryChapter> = {
     id: 30,
     title: 'Level 30: Ekspansi Besar — Laundry Kiloan',
     narrative:
-      'Blok B sudah berdiri dan terisi. Ekspansi besar berikutnya: buka usaha Laundry Kiloan (butuh penjaga kos Kang Ujang).',
-    objectiveLabel: 'Ekspansi Besar: Buka Laundry Kiloan',
+      'Blok B sudah ramai. Pastikan Laundry Kiloan tersedia untuk penghuni. Kalau belum buka, isi kamar 301–303 dan rekrut Kang Ujang dulu. Pelanggan yang sudah dilayani tetap dihitung.',
+    objectiveLabel: 'Buka Laundry Kiloan dan layani total 35 pelanggan',
     rewardMoney: 1_500_000,
     rewardRating: 0.3,
     missions: [
       {
         id: 'l30_laundry',
-        label: 'Buka Laundry Kiloan di Blok B (HP → Renovasi → Ekspansi; butuh Kang Ujang sebagai penjaga kos)',
+        label: 'Pastikan Laundry Kiloan di Blok B sudah buka (HP → Renovasi → Ekspansi)',
         progressText: (st) => (st.sideBusiness === 'laundry' ? '1/1' : '0/1'),
         isDone: (st) => st.sideBusiness === 'laundry',
+      },
+      {
+        id: 'l30_served',
+        label: 'Layani total 35 pelanggan Laundry',
+        progressText: (st) => `${laundryCustomers(st)}/35`,
+        isDone: (st) => laundryCustomers(st) >= 35,
       },
     ],
   }),
@@ -509,8 +521,8 @@ export const EXPANSION_LEVELS: Record<number, StoryChapter> = {
     id: 60,
     title: 'Level 60: Ekspansi Besar — Laundry Premium',
     narrative:
-      'Laundry makin ramai. Ekspansi besar berikutnya: naikkan ke gedung Laundry Premium.',
-    objectiveLabel: 'Ekspansi Besar: Upgrade Laundry Premium',
+      'Penghuni lama dan baru sama-sama mengandalkan cucian yang rapi. Tingkatkan layanan laundry sambil menyambut penghuni berikutnya.',
+    objectiveLabel: 'Upgrade Laundry Premium dan layani total 16 penghuni',
     rewardMoney: 2_600_000,
     rewardRating: 0.35,
     missions: [
@@ -522,7 +534,7 @@ export const EXPANSION_LEVELS: Record<number, StoryChapter> = {
       },
       {
         id: 'l60_refill',
-        label: 'Isi ulang kamar (total 16 penghuni dilayani)',
+        label: 'Layani total 16 penghuni kos',
         progressText: (st) => `${Math.min(16, st.tenantsServed)}/16`,
         isDone: (st) => st.tenantsServed >= 16,
       },
@@ -550,7 +562,7 @@ export const EXPANSION_LEVELS: Record<number, StoryChapter> = {
     title: 'Level 80: Ekspansi Besar — Kapasitas Maksimal',
     narrative:
       'Semua blok berdiri. Ekspansi besar berikutnya: penuhi seluruh 12 kamar dan tembus omset Rp 85 juta.',
-    objectiveLabel: 'Ekspansi Besar: isi semua 12 kamar & omset Rp 85 juta',
+    objectiveLabel: 'Isi 12 kamar · omzet Rp 85 juta · 5/5 fasilitas premium',
     rewardMoney: 3_500_000,
     rewardRating: 0.4,
     missions: [
@@ -607,7 +619,7 @@ export const EXPANSION_LEVELS: Record<number, StoryChapter> = {
     id: 100,
     title: 'Level 100: Ekspansi Besar — Juragan Sejati',
     narrative: 'Puncak perjalanan: kos legendaris dengan omset Rp 100 juta, seluruh fasilitas premium, dan kedekatan sejati bersama warga RT 04.',
-    objectiveLabel: 'Ekspansi Besar: omset Rp 100 juta, Rating 5.0, & 5/5 fasilitas premium',
+    objectiveLabel: 'Omzet Rp 100 juta · rating 5.0 · 5/5 fasilitas premium · 4 Heart Event',
     rewardMoney: 5_000_000,
     rewardRating: 0.5,
     missions: [

@@ -1,3 +1,4 @@
+import { rivalrySettled } from './rivalContinuity.ts';
 // Gosip harian warga RT 04 & sekitar kos (teks acak yang tampil di HP Juragan).
 // Dipindah dari `story.ts` supaya konten gosip bisa diedit tanpa membuka logika chapter.
 
@@ -7,12 +8,13 @@ export function getDailyVillageGossip(state: GameState): string {
   const occ = state.rooms.filter((r) => r.tenant !== null).length;
   const kos = state.kosName || 'Kos Sejahtera';
   const pool: string[] = [];
+  const settled = rivalrySettled(state);
 
   if (state.risk?.badReviewPenaltyUntilDay && state.day <= state.risk.badReviewPenaltyUntilDay) {
     pool.push(`Grup WA Kampung RT 04: "Hati-hati ngekos di ${kos}, katanya juragannya galak suka tagih paksa!"`);
   }
-  if (state.day >= 4 && !state.story?.kosMelatiBought && !state.story?.kosMelatiDefeated) {
-    pool.push(`Gosip Seberang Jalan: "Kos Melati baru buka pasang tarif murah banget! Katanya siap rebut anak kos ${kos}."`);
+  if (state.day >= 4 && !settled) {
+    pool.push(`Gosip Seberang Jalan: "Kos Melati pasang tarif murah banget! Katanya siap rebut anak kos ${kos}."`);
   } else if (state.story?.kosMelatiBought) {
     pool.push(`Kabar Kampung: "Keren! Lahan Kos Melati di seberang resmi diakuisisi ${kos}!"`);
   }
@@ -21,7 +23,7 @@ export function getDailyVillageGossip(state: GameState): string {
   }
   if (state.rating >= 4.4 && occ >= 5) {
     pool.push(`Gosip Warung Kopi: "Juragan Somad terlihat melongo melihat antrean pencari kamar di depan ${kos}."`);
-  } else if (state.day >= 2 && occ < 3) {
+  } else if (!settled && state.day >= 2 && occ < 3) {
     pool.push(`Obrolan Pos Ronda: "Katanya Juragan Somad lagi sombong, tapi warga yakin ${kos} bakal segera bangkit!"`);
   }
   if (state.upgrades.blok_b_lantai_2) {
@@ -46,8 +48,8 @@ export function getDailyVillageGossip(state: GameState): string {
     pool.push(`Cuaca Kampung: "Hujan rintik bikin suasana teras ${kos} adem, anak kos pada asyik ngopi di kamar."`);
   }
   if (state.day >= 5) {
-    pool.push(`Obrolan Ujung Trotoar: "Lahan Kiri di sebelah ${kos} makin sering dilirik warga — katanya Pak RT Hendra mau bikin acara akhir pekan di sana!"`);
-    pool.push(`Gosip Warung Kopi: "Juragan Somad sewot gara-gara rencananya nebeng parkir di Lahan Kiri dekat ${kos} langsung ketahuan Kang Ujang."`);
+    pool.push(`Obrolan Ujung Trotoar: "Kebun di belakang ${kos} makin sering dilirik warga — katanya Pak RT Hendra mau bikin acara akhir pekan di sana!"`);
+    pool.push(`Gosip Warung Kopi: "Kang Ujang lihat ada yang parkir sembarangan di jalan ke kebun belakang ${kos}."`);
   }
   if (pool.length === 0) {
     pool.push(`Kabar RT 04: "Warga mulai melirik ${kos} yang pelan-pelan makin bersih dan terawat."`);

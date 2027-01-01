@@ -25,7 +25,7 @@ export type GiftItemId = 'sayur_kebun' | 'olahan_kebun' | 'ikan_kolam' | 'kopi_h
 
 export const GIFT_ITEM_LABELS: Readonly<Record<GiftItemId, string>> = {
   sayur_kebun: '🥬 Sayur Segar Kebun',
-  olahan_kebun: '🍯 Buah & Olahan Lahan Kiri',
+  olahan_kebun: '🍯 Buah & Olahan Kebun',
   ikan_kolam: '🐟 Ikan Segar Danau',
   kopi_hangat: '☕ Kopi & Gorengan Hangat',
 };
@@ -256,7 +256,7 @@ export function getAvailableGiftItems(state: GameState, recipient?: AffinityKey)
     const bagNote = gardenInBag > 0 ? `Stok di Tas: ${gardenInBag} panen · ` : '';
     items.push({
       id: 'sayur_kebun',
-      label: '🥬 Bingkisan Sayur Segar Lahan Kiri (Gratis)',
+      label: '🥬 Bingkisan Sayur Segar dari Kebun (Gratis)',
       sublabel: `${bagNote}Hasil panen kebun sendiri · Kedekatan +18 (★ Favorit +${18 + FAVORITE_GIFT_BONUS}: Bu Dewi & beberapa penghuni)`,
       cost: 0,
       baseAffinity: 18,
@@ -267,7 +267,7 @@ export function getAvailableGiftItems(state: GameState, recipient?: AffinityKey)
   if (expInBag > 0) {
     items.push({
       id: 'olahan_kebun',
-      label: '🍯 Buah & Olahan Lahan Kiri dari Tas (Gratis)',
+      label: '🍯 Buah & Olahan Kebun dari Tas (Gratis)',
       sublabel: `Stok di Tas: ${expInBag} item · Buah/Selai/Asapan · Kedekatan +22 (Spesial +5 untuk semua warga!)`,
       cost: 0,
       baseAffinity: 22,
@@ -279,7 +279,7 @@ export function getAvailableGiftItems(state: GameState, recipient?: AffinityKey)
     const bagNote = fishInBag > 0 ? `Stok di Tas: ${fishInBag} ekor · ` : '';
     items.push({
       id: 'ikan_kolam',
-      label: '🐟 Ikan Segar Tangkapan Lahan Kiri (Gratis)',
+      label: '🐟 Ikan Segar dari Danau (Gratis)',
       sublabel: `${bagNote}Hasil mancing sendiri · Kedekatan +18 (★ Favorit +${18 + FAVORITE_GIFT_BONUS}: Pak RT, Kang Ujang & beberapa penghuni)`,
       cost: 0,
       baseAffinity: 18,
@@ -322,7 +322,7 @@ function getGiftReactionText(key: AffinityKey, giftId: GiftItemId, isFavorite: b
   }
   if (key === 'bu_dewi') {
     if (giftId === 'sayur_kebun') {
-      return '"Ya ampun, sayur segar petikan Lahan Kiri! Hijau banget ini, Nak! Langsung Ibu masak buat pecel spesial hari ini!"';
+      return '"Ya ampun, sayur segar petikan kebun belakang kos! Hijau banget ini, Nak! Langsung Ibu masak buat pecel spesial hari ini!"';
     }
     if (giftId === 'ikan_kolam') {
       return '"Wah ikan tangkapan sendiri! Nanti sore Ibu bakar pakai sambal kecap ya, makan bareng di teras!"';
@@ -331,10 +331,10 @@ function getGiftReactionText(key: AffinityKey, giftId: GiftItemId, isFavorite: b
   }
   if (key === 'kang_ujang') {
     if (giftId === 'ikan_kolam') {
-      return '"Mantap betul, Bos! Ikan kolam Lahan Kiri memang paling gurih. Nanti saya gorengin buat makan siang bareng!"';
+      return '"Mantap betul, Bos! Ikan danau memang paling gurih. Nanti saya gorengin buat makan siang bareng!"';
     }
     if (giftId === 'sayur_kebun') {
-      return '"Wih, kangkung segar dari Lahan Kiri! Makasih banyak Bos, makin semangat saya jaga halaman kos!"';
+      return '"Wih, kangkung segar dari kebun! Makasih banyak Bos, makin semangat saya jaga halaman kos!"';
     }
     return '"Alhamdulillah, kopi dan gorengan hangat! Pas banget buat tenaga beres-beres, Bos!"';
   }
@@ -345,26 +345,26 @@ function getGiftReactionText(key: AffinityKey, giftId: GiftItemId, isFavorite: b
     if (giftId === 'sayur_kebun') {
       return '"Segar banget sayurnya! Lumayan banget buat masak makan malam anak saya di rumah. Terima kasih, Juragan!"';
     }
-    return '"Wah dapat ikan segar dari Lahan Kiri! Makasih banyak Juragan, baik banget!"';
+    return '"Wah dapat ikan segar dari danau! Makasih banyak Juragan, baik banget!"';
   }
   if (key === 'pak_rt') {
     if (giftId === 'ikan_kolam') {
-      return '"Wah, dapat ikan besar dari kolam Lahan Kiri! Hobi mancingmu makin jago ya, Nak. Besok sore kita mancing bareng lagi!"';
+      return '"Wah, dapat ikan besar dari danau! Hobi mancingmu makin jago ya, Nak. Besok sore kita mancing bareng lagi!"';
     }
     if (giftId === 'sayur_kebun') {
-      return '"Luar biasa, kebun Lahan Kiri sekarang beneran bermanfaat buat tetangga! Terima kasih banyak ya, Nak!"';
+      return '"Luar biasa, kebun belakang kos sekarang beneran bermanfaat buat tetangga! Terima kasih banyak ya, Nak!"';
     }
     return '"Wah, repot-repot bawain kopi hangat! Mari duduk sebentar ngobrolin kabar warga RT 04."';
   }
   // Penghuni kos (reaksi berbeda antara bingkisan favorit vs biasa)
   if (giftId === 'sayur_kebun') {
     return isFavorite
-      ? '"Wah, ini favoritku banget! Sayur segar petikan Lahan Kiri langsung bikin semangat masak sehat di kos! Makasih banyak, Juragan! ★"'
-      : '"Serius dikasih sayur segar dari kebun Lahan Kiri? Makasih banyak Juragan! Langsung berasa tinggal bareng keluarga sendiri!"';
+      ? '"Wah, ini favoritku banget! Sayur segar petikan kebun belakang kos langsung bikin semangat masak sehat di kos! Makasih banyak, Juragan! ★"'
+      : '"Serius dikasih sayur segar dari kebun belakang kos? Makasih banyak Juragan! Langsung berasa tinggal bareng keluarga sendiri!"';
   }
   if (giftId === 'ikan_kolam') {
     return isFavorite
-      ? '"Lho, kok Juragan tahu aku paling suka ikan bakar?! Ikan segar Lahan Kiri ini mantap banget, malam ini langsung kita bakar bareng di teras! ★"'
+      ? '"Lho, kok Juragan tahu aku paling suka ikan bakar?! Ikan segar dari danau ini mantap banget, malam ini langsung kita bakar bareng di teras! ★"'
       : '"Wih, dapat ikan segar hasil mancing Juragan! Lumayan banget buat lauk makan malam di kos!"';
   }
   return '"Makasih bingkisannya, Juragan!"';
@@ -411,7 +411,7 @@ export function applyNpcGift(state: GameState, key: AffinityKey, giftId: GiftIte
       heartsAfter: heartsBefore,
       pointsAfter: currentPoints,
       delta: 0,
-      reactionText: 'Bingkisan ini belum tersedia — panen kebun atau mancing di Lahan Kiri dulu!',
+      reactionText: 'Bingkisan ini belum tersedia — panen kebun atau mancing di danau dulu!',
       unlockedHeartEvent: null,
     };
   }

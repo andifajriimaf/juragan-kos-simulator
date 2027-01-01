@@ -177,7 +177,7 @@ export function findChapterBlockers(state: GameState, chapter: StoryChapter): Ch
 
     if (suffix === 'harvest') {
       if (!state.leftLotGarden) {
-        push('slow', 'Kebun Juragan belum aktif.', 'Kunjungi Kebun di Lahan Kiri untuk mengaktifkan petak.');
+        push('slow', 'Kebun Juragan belum aktif.', 'Kunjungi kebun di belakang kos untuk mengaktifkan petak.');
         continue;
       }
       const seedStock = getGardenSeedStock(state);
@@ -196,20 +196,20 @@ export function findChapterBlockers(state: GameState, chapter: StoryChapter): Ch
     }
     if (suffix === 'fishing') {
       if (!state.leftLotFishing) {
-        push('slow', 'Danau Lahan Kiri belum aktif di state permainan ini.', 'Kunjungi Danau di Lahan Kiri untuk mulai memancing.');
+        push('slow', 'Kamu belum mulai memancing.', 'Kunjungi dermaga danau untuk mulai memancing.');
         continue;
       }
       if (!hasOwnedFishingRod(state)) {
         push(
           'slow',
           'Belum punya Joran Pancing — memancing butuh Joran Pemula dulu.',
-          'Beli Joran Pemula di Toko Pancing & Tas Pasar RT 04 (07.00–18.00), lalu mancing di Danau Lahan Kiri.'
+          'Beli Joran Pemula di Toko Pancing & Tas Pasar RT 04 (07.00–18.00), lalu mancing di danau.'
         );
       }
       continue;
     }
     if (suffix === 'shipping' && !state.leftLotShippingBin) {
-      push('slow', 'Kotak Kirim belum aktif di state permainan ini.', 'Buka Kotak Kirim di Lahan Kiri untuk menyetor hasil.');
+      push('slow', 'Kotak Kirim belum aktif di state permainan ini.', 'Buka Kotak Kirim di area Kebun & Danau untuk menyetor hasil.');
       continue;
     }
 

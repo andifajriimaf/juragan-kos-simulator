@@ -1,44 +1,19 @@
-// Teks & beat cerita untuk Level 16-100 (judul jenjang, narasi cadangan per jenjang,
-// dan beat tiap 5 level). Dipindah dari `story.ts` supaya konten cerita bisa diedit
-// tanpa membuka logika chapter. Isinya tidak diubah sama sekali, hanya pindah file.
-
-export const MASTER_TIER_TITLES = [
-  'Pengusaha Kos Mandiri',
-  'Bos Properti Kecamatan',
-  'Juragan Kos Favorit Kota',
-  'Taipan Indekos Nusantara',
-  'Raja Properti & Usaha',
-  'Sultan Kosan Sejati',
-  'Konglomerat Properti Kos',
-];
-
-/** Narasi cadangan per jenjang untuk level master yang tidak punya beat khusus */
-export const MASTER_TIER_NARRATIVES = [
-  'Kosmu sudah berdiri sendiri. Sekarang soal menjaga ritme: sewa lancar, penghuni betah, dan kas tidak bocor.',
-  'Nama kosmu mulai disebut di rapat kecamatan. Jaga kualitas pelayanan supaya kepercayaan warga tidak hilang.',
-  'Pencari kos se-kota sudah tahu kosmu. Tinggal pertahankan fasilitas dan kebersihan setiap hari.',
-  'Bisnis kosmu sudah sebesar ini — sekarang soal sistem: staf, jadwal, dan perawatan yang jalan tanpa kamu awasi terus.',
-  'Properti dan usaha sampinganmu saling menopang. Fokus ke efisiensi biaya dan kepuasan penghuni.',
-  'Kamu bukan lagi pemilik kos biasa, tapi penggerak ekonomi kampung. Jaga nama baik dan hubungan dengan warga.',
-  'Semua mata tertuju ke kosmu sebagai contoh. Tinggal satu hal: buktikan warisan ini tetap hangat sampai akhir.',
-];
-
 /** Cerita nyata untuk Level 16-40, supaya tidak langsung jadi template angka */
 export const EARLY_MASTER_BEATS: Record<number, { title: string; narrative: string; objective: string }> = {
   16: {
     title: 'Papan Nama Baru & Panen Kebun',
     narrative:
-      'Kosmu mulai dikenal se-kecamatan. Pak RT Hendra menyarankan merapikan fasad depan sambil memanen sayur segar di Kebun Juragan biar halaman & Lahan Kiri sama-sama hidup.',
+      'Pak RT Hendra mengingatkanmu untuk merapikan bagian depan kos. Selesai dari halaman, tengok juga sayuran di kebun belakang.',
     objective: 'Rapikan fasad & panen 5 sayur kebun',
   },
   17: {
     title: 'Antrean di Gerbang & Danau Sore',
     narrative:
-      'Pencari kos mulai antre di gerbang tiap sore. Setelah sibuk melayani penghuni kos, luangkan soremu memancing di Danau Lahan Kiri.',
+      'Pencari kos mulai antre di gerbang tiap sore. Setelah sibuk melayani penghuni kos, luangkan soremu memancing di Danau.',
     objective: 'Layani 10 penghuni kos & pancing 3 ikan',
   },
   18: {
-    title: 'Teras Asri & Kiriman Lahan Kiri',
+    title: 'Teras Asri & Kotak Kirim',
     narrative:
       'Teras kosmu jadi tempat foto favorit warga sekitar. Jaga kebersihan halaman sambil rutin menyetor hasil kebun & ikan ke Kotak Kirim.',
     objective: 'Bersihkan halaman, setor 4 ke Kotak Kirim, & capai Rating 4.4',
@@ -88,8 +63,8 @@ export const EARLY_MASTER_BEATS: Record<number, { title: string; narrative: stri
   26: {
     title: 'Anak Kos Minta Fasilitas Bersama',
     narrative:
-      'Penghuni mengusulkan dispenser, jemuran, dan WiFi bersama. Keputusanmu menentukan kenyamanan jangka panjang mereka.',
-    objective: 'Pasang 2 fasilitas bersama & layani 35 pelanggan',
+      'Penghuni mengusulkan dispenser dan jemuran bersama. Pilih dua fasilitas yang paling mereka butuhkan agar kegiatan sehari-hari lebih nyaman.',
+    objective: 'Pasang 2 fasilitas bersama',
   },
   27: {
     title: 'Lomba Kebersihan & Momen Akrab RT 04',
@@ -100,7 +75,7 @@ export const EARLY_MASTER_BEATS: Record<number, { title: string; narrative: stri
   28: {
     title: 'Siapkan Dana Cadangan Usaha',
     narrative:
-      'Usaha kos makin besar dan biaya operasional ikut naik. Sisihkan dana kas cadangan menjelang pembukaan Laundry Kiloan di Level 30.',
+      'Usaha kos makin besar dan biaya operasional ikut naik. Sisihkan dana cadangan untuk biaya kos dan persiapan usaha laundry.',
     objective: 'Siapkan dana Rp 6 juta & tahan Rating 4.7',
   },
   29: {
@@ -124,7 +99,7 @@ export const EARLY_MASTER_BEATS: Record<number, { title: string; narrative: stri
   32: {
     title: 'Tawaran Kerja Sama Katering & Ikan Segar',
     narrative:
-      'Katering kampus dan Bu Dewi melirik kerja sama bareng kosanmu. Layani pelanggan Laundry sambil memancing ikan segar di Danau Lahan Kiri.',
+      'Katering kampus dan Bu Dewi melirik kerja sama bareng kosanmu. Layani pelanggan Laundry sambil memancing ikan segar di Danau.',
     objective: 'Layani 45 pelanggan Laundry & pancing 6 ikan',
   },
   33: {
@@ -142,19 +117,19 @@ export const EARLY_MASTER_BEATS: Record<number, { title: string; narrative: stri
   35: {
     title: 'Halaman Asri & Kiriman Borongan',
     narrative:
-      'Penghuni minta taman halaman makin nyaman buat santai sore. Pasang dekor halaman, kirim hasil Lahan Kiri lewat Kotak Kirim, dan jaga 9 kamar terisi.',
+      'Penghuni minta taman halaman makin nyaman buat santai sore. Pasang dekor halaman, kirim hasil kebun dan tangkapan ikan lewat Kotak Kirim, dan jaga 9 kamar terisi.',
     objective: 'Bangun dekor halaman, setor 8 ke Kotak Kirim, & isi 9 kamar',
   },
   36: {
     title: 'Banjir Musim Hujan & Panen Subur',
     narrative:
-      'Hujan deras kembali datang. Rawat saluran air sebelum ada yang bocor, sambil memetik panen kebun yang tumbuh subur di Lahan Kiri.',
+      'Hujan deras kembali datang. Rawat saluran air sebelum ada yang bocor, sambil memetik panen kebun yang tumbuh subur di belakang kos.',
     objective: 'Selesaikan 8 perbaikan & panen 12 sayur kebun',
   },
   37: {
-    title: 'Kos Seberang Buka Cabang Baru',
+    title: 'Cabang Baru Kos Melati',
     narrative:
-      'Kos Melati membuka cabang di sisi lain jalan. Persaingan makin ketat — pertahankan kualitas pelayanan dan penuh 9 kamar Blok A & B.',
+      'Kos Melati membuka cabang di sisi lain jalan. Jaga kualitas layanan agar sembilan kamar di Blok A dan B tetap terisi.',
     objective: 'Pertahankan Rating 4.7 & 9 penghuni',
   },
   38: {
@@ -177,16 +152,12 @@ export const EARLY_MASTER_BEATS: Record<number, { title: string; narrative: stri
   },
 };
 
-/**
- * Beat cerita untuk Level 41-100, satu tiap 5 level.
- * Level di antaranya memakai MASTER_TIER_NARRATIVES sesuai jenjangnya,
- * jadi tidak ada lagi puluhan level dengan teks yang sama persis.
- */
+/** Bab khusus di antara rotasi misi level 41–100. */
 export const LATE_MASTER_BEATS: Record<number, { title: string; narrative: string; objective: string }> = {
   45: {
-    title: 'Tawaran Mengelola Kos Gang Seberang',
+    title: 'Dikenal sampai Gang Seberang',
     narrative:
-      'Nama kosmu mulai dikenal di kecamatan. Ada tawaran mengelola rumah kos kosong di gang seberang, tapi butuh modal dan tenaga ekstra.',
+      'Kabar tentang kosmu sudah sampai ke gang seberang. Sebelum memikirkan tempat lain, isi sebelas kamar di sini dan periksa omzet yang sudah terkumpul.',
     objective: 'Capai omset Rp 44 juta & isi 11 kamar',
   },
   50: {
@@ -196,9 +167,9 @@ export const LATE_MASTER_BEATS: Record<number, { title: string; narrative: strin
     objective: 'Selesaikan 6 kegiatan warga & Rating 4.7',
   },
   55: {
-    title: 'Kang Ujang & Mbak Rini Minta Kenaikan Upah',
+    title: 'Berbagi Tugas Saat Kos Penuh',
     narrative:
-      'Kedua staf sudah setahun bekerja hampir tanpa libur panjang. Jaga kepuasan penghuni & hasil panen Kebun Juragan biar ekonomi kos tetap kokoh.',
+      'Saat dua belas kamar terisi, Kang Ujang dan Mbak Rini sibuk melayani penghuni. Bantu jaga kenyamanan mereka dan sempatkan memanen sayur di kebun.',
     objective: 'Pertahankan 12 penghuni, kepuasan rata-rata 75%, & panen 18 sayur kebun',
   },
   60: {
@@ -208,9 +179,9 @@ export const LATE_MASTER_BEATS: Record<number, { title: string; narrative: strin
     objective: 'Isi ulang 4 kamar kosong dalam 20 hari',
   },
   65: {
-    title: 'Kos Melati Menawar Bagi Hasil',
+    title: 'Rehat di Tepi Danau',
     narrative:
-      'Rival lama mengajak kerja sama: dia urus gedung, kamu urus pelayanan. Jaga Rating, omset, & nikmati sore tenang memancing di Danau Lahan Kiri.',
+      'Di antara angka omzet dan ulasan penghuni, kapan terakhir kali kamu duduk tenang di dermaga? Jaga layanan kos dan sisihkan sore untuk memancing.',
     objective: 'Capai Rating 4.8, omset Rp 67 juta, & pancing 12 ikan',
   },
   70: {
@@ -222,7 +193,7 @@ export const LATE_MASTER_BEATS: Record<number, { title: string; narrative: strin
   75: {
     title: 'Kos Jadi Lokasi Foto & Kiriman Borongan',
     narrative:
-      'Taman dan fasadmu sering dipakai foto prewedding warga, sementara hasil Lahan Kiri laris manis di Kotak Kirim.',
+      'Taman dan fasadmu sering dipakai foto prewedding warga, sementara hasil kebun dan tangkapan ikan laris manis di Kotak Kirim.',
     objective: 'Pasang 3 dekor halaman, setor 15 ke Kotak Kirim, & jaga Rating 4.8',
   },
   80: {
@@ -232,7 +203,7 @@ export const LATE_MASTER_BEATS: Record<number, { title: string; narrative: strin
     objective: 'Kumpulkan omset Rp 85 juta & 12 penghuni',
   },
   85: {
-    title: 'Komplek Ramai & Semarak Festival Tahunan',
+    title: 'Perawatan Kos dan Festival Musiman',
     narrative:
       'Kendaraan makin padat, jadi perawatan kamar perlu sigap. Rangkul warga lewat Festival Musiman biar suasana RT 04 tetap hangat.',
     objective: 'Selesaikan 10 perbaikan, kepuasan 80%, & ikuti 3 Festival Musiman',
@@ -244,9 +215,9 @@ export const LATE_MASTER_BEATS: Record<number, { title: string; narrative: strin
     objective: 'Capai Rating 4.9 & omset Rp 92 juta',
   },
   95: {
-    title: 'Kos Warisan untuk Generasi Kedua',
+    title: 'Yang Dibawa Pulang oleh Alumni',
     narrative:
-      'Keluarga mulai membicarakan siapa yang meneruskan kos ini. Buktikan kehangatan kosanmu lewat penghuni aktif, alumni, dan kedekatan mendalam bersama warga.',
+      'Ada yang masih tinggal, ada yang sudah pindah. Saat mengingat para alumni, kamu mulai paham mengapa Ayah dan Ibu selalu menyambut setiap penghuni seperti keluarga.',
     objective: 'Pertahankan 12 penghuni aktif, 3 alumni, & buka 4 Heart Event',
   },
   100: {

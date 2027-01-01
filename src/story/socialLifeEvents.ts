@@ -7,6 +7,8 @@ import { formatRp, generateProspectiveTenant } from '../data/data.ts';
 import { DAYS_PER_SEASON, getSeasonForDay, type SeasonMeta } from '../game/core/seasons.ts';
 import { getHighestAvailableRoomClass } from '../game/economy/roomRent.ts';
 import { getHeartLevel, getNpcAffinity, getTenantAffinityKey, type AffinityKey, type VillageNpcId } from './friendship.ts';
+import { escapeHtml } from '../ui/html.ts';
+import { rivalrySettled } from './rivalContinuity.ts';
 import { ensureStoryProgress, getRivalStats } from './story.ts';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -117,10 +119,15 @@ export function getCalendarDateNumber(day: number): number {
 }
 
 /** Daftar semua ulang tahun (warga RT 04 + penghuni aktif) pada tanggal 1..30 tertentu. */
-export function getBirthdaysForDate(state: Partial<Pick<GameState, 'rooms'>>, dateInMonth: number): BirthdayEntry[] {
+type BirthdayState = Partial<Pick<GameState, 'rooms' | 'staffHired' | 'laundryStaffHired' | 'sideBusiness'>>;
+
+export function getBirthdaysForDate(state: BirthdayState, dateInMonth: number): BirthdayEntry[] {
   const result: BirthdayEntry[] = [];
   for (const npc of VILLAGE_NPC_BIRTHDAYS) {
-    if (npc.dateInMonth === dateInMonth) result.push(npc);
+    if (npc.dateInMonth !== dateInMonth) continue;
+    if (npc.key === 'kang_ujang' && !state.staffHired) continue;
+    if (npc.key === 'mbak_rini' && !(state.laundryStaffHired && state.sideBusiness === 'laundry')) continue;
+    result.push(npc);
   }
   for (const room of state.rooms ?? []) {
     if (!room.tenant) continue;
@@ -138,7 +145,7 @@ export function getBirthdaysForDate(state: Partial<Pick<GameState, 'rooms'>>, da
 }
 
 /** Cek apakah hari ini (`state.day`) adalah hari ulang tahun NPC/penghuni dengan `key` tertentu. */
-export function isNpcBirthdayToday(state: Pick<GameState, 'day' | 'rooms'>, key: AffinityKey): boolean {
+export function isNpcBirthdayToday(state: BirthdayState & Pick<GameState, 'day'>, key: AffinityKey): boolean {
   const todayDate = getCalendarDateNumber(state.day);
   const normKey = key.trim().toLowerCase();
   return getBirthdaysForDate(state, todayDate).some(
@@ -284,20 +291,46 @@ export interface SeasonalNewspaperIssue {
   readonly longestTenantDays: number;
   readonly occupiedRooms: number;
   readonly totalRooms: number;
-  readonly somadHeadline: string;
+  readonly headline: string;
+  readonly hasLaundry: boolean;
 }
 
-const SOMAD_FUNNY_HEADLINES: readonly string[] = [
-  'Juragan Somad Kaget: Spanduk "Diskon 99%" Kos Melati Ternyata Syaratnya Harus Bawa Genteng Sendiri!',
-  'Warga RT 04 Geli: Juragan Somad Coba Ikut Mancing di Danau Lahan Kiri, Dapatnya Sepatu Bot Kiri-Kanan!',
-  'Kos Melati Sepi Mendadak: Penghuni Pindah Haluan Setelah Cicipi Suasana Hangat Kos Juragan!',
-  'Juragan Somad Protes ke Pak RT Hendra Gara-Gara Aroma Laundry Juragan Tercium Sampai Seberang Jalan!',
-];
+// Utamakan perubahan nyata sejak edisi sebelumnya. Jangan mengarang perpindahan penghuni.
+function newspaperHeadline(st: GameState, occupied: number, shipping: number, laundry: number): string {
+  const previous = st.story?.lastNewspaperStats;
+  const activeLaundry = st.sideBusiness === 'laundry';
+  const candidates: string[] = [];
+  if (previous && previous.occupied !== occupied) {
+    candidates.push(`Kamar terisi berubah dari ${previous.occupied} menjadi ${occupied} sejak edisi lalu.`);
+  }
+  if (activeLaundry && laundry > (previous?.laundry ?? 0)) {
+    candidates.push(`Rekor omzet harian laundry mencapai ${formatRp(laundry)}.`);
+  }
+  if (shipping > (previous?.shipping ?? 0)) {
+    candidates.push(`Setoran terbaik lewat Kotak Kirim mencapai ${formatRp(shipping)}.`);
+  }
+  if (previous && st.tenantsServed > previous.served) {
+    candidates.push(`Sejak edisi lalu, kos melayani ${st.tenantsServed - previous.served} penghuni lagi.`);
+  }
+  if (!candidates.length) {
+    const rival = getRivalStats(st);
+    if (rival.kosMelatiActive && !rivalrySettled(st) &&
+        (rival.playerScore !== previous?.playerScore || rival.rivalScore !== previous?.rivalScore)) {
+      return `Skor kosmu ${rival.playerScore} · Kos Melati ${rival.rivalScore}.`;
+    }
+    candidates.push(`Hari ke-${st.day} · ${occupied} dari ${st.rooms.length} kamar terisi.`,
+      `Hari ke-${st.day} · Rating kos ${st.rating.toFixed(1)}★.`,
+      `Sampai hari ke-${st.day}, kos sudah melayani ${st.tenantsServed} penghuni.`);
+  }
+  const start = Math.floor(st.day / DAYS_PER_SEASON) % candidates.length;
+  for (let i = 0; i < candidates.length; i++) {
+    const line = candidates[(start + i) % candidates.length];
+    if (line !== previous?.headline) return line;
+  }
+  return `Hari ke-${st.day} · Rating kos ${st.rating.toFixed(1)}★.`;
+}
 
-/**
- * Cek apakah pergantian hari ini bertepatan dengan hari pertama musim baru (hari ke-8, 15, 22, dst.)
- * dan belum pernah diterbitkan Koran RT 04-nya.
- */
+/** Terbit satu kali pada awal musim baru. */
 export function buildSeasonalNewspaperIfDue(state: GameState): SeasonalNewspaperIssue | null {
   if (state.day <= DAYS_PER_SEASON) return null;
   if ((state.day - 1) % DAYS_PER_SEASON !== 0) return null;
@@ -323,12 +356,6 @@ export function buildSeasonalNewspaperIfDue(state: GameState): SeasonalNewspaper
     }
   }
 
-  const rival = getRivalStats(state);
-  const somadHeadline =
-    rival.isWinning
-      ? SOMAD_FUNNY_HEADLINES[seasonIndex % SOMAD_FUNNY_HEADLINES.length]
-      : `Juragan Somad pamer papan skor Kos Melati (${rival.rivalOccupied} kamar), tapi warga RT 04 tetap jagokan kos Juragan!`;
-
   return {
     seasonIndex,
     endedSeason,
@@ -340,14 +367,23 @@ export function buildSeasonalNewspaperIfDue(state: GameState): SeasonalNewspaper
     longestTenantDays,
     occupiedRooms,
     totalRooms: state.rooms.length,
-    somadHeadline,
+    hasLaundry: state.sideBusiness === 'laundry',
+    headline: newspaperHeadline(state, occupiedRooms, bestShippingPayout, bestLaundryDayRevenue),
   };
 }
 
 /** Tandai edisi Koran RT 04 sudah diterbitkan agar tidak muncul berulang di hari yang sama. */
-export function markSeasonalNewspaperSeen(state: GameState, seasonIndex: number): void {
+export function markSeasonalNewspaperSeen(state: GameState, seasonIndex: number, issue = buildSeasonalNewspaperIfDue(state)): void {
   const sp = ensureStoryProgress(state);
-  sp.lastNewspaperSeasonIndex = Math.max(sp.lastNewspaperSeasonIndex ?? 0, seasonIndex);
+  if (seasonIndex <= (sp.lastNewspaperSeasonIndex ?? 0)) return;
+  if (!issue || issue.seasonIndex !== seasonIndex) return;
+  const { playerScore, rivalScore } = getRivalStats(state);
+  sp.lastNewspaperStats = {
+    playerScore, rivalScore,
+    occupied: issue.occupiedRooms, served: state.tenantsServed,
+    shipping: issue.bestShippingPayout, laundry: issue.bestLaundryDayRevenue, headline: issue.headline,
+  };
+  sp.lastNewspaperSeasonIndex = seasonIndex;
 }
 
 /** Render potongan HTML ringkas 1 halaman Koran RT 04 Akhir Musim (muat di modal 844×390). */
@@ -364,12 +400,13 @@ export function renderSeasonalNewspaperHtml(issue: SeasonalNewspaperIssue): stri
           <strong>${formatRp(issue.bestShippingPayout)}</strong>
         </div>
         <div style="background:#fff;border:1px solid #fde68a;border-radius:8px;padding:5px 7px;">
-          <div style="color:#78716c;font-size:10px;">🧺 Puncak Omzet Laundry/Hari</div>
-          <strong>${formatRp(issue.bestLaundryDayRevenue)}</strong>
+          ${issue.hasLaundry
+            ? `<div style="color:#78716c;font-size:10px;">🧺 Puncak Omzet Laundry/Hari</div><strong>${formatRp(issue.bestLaundryDayRevenue)}</strong>`
+            : `<div style="color:#78716c;font-size:10px;">🚪 Kamar tersedia</div><strong>${issue.totalRooms - issue.occupiedRooms} kamar</strong>`}
         </div>
         <div style="background:#fff;border:1px solid #fde68a;border-radius:8px;padding:5px 7px;">
           <div style="color:#78716c;font-size:10px;">🏠 Penghuni Paling Betah</div>
-          <strong>${issue.longestTenantName} (${issue.longestTenantDays} hari)</strong>
+          <strong>${escapeHtml(issue.longestTenantName)} (${issue.longestTenantDays} hari)</strong>
         </div>
         <div style="background:#fff;border:1px solid #fde68a;border-radius:8px;padding:5px 7px;">
           <div style="color:#78716c;font-size:10px;">🌤️ Musim Baru Dimulai</div>
@@ -377,7 +414,7 @@ export function renderSeasonalNewspaperHtml(issue: SeasonalNewspaperIssue): stri
         </div>
       </div>
       <div style="margin-top:6px;padding:5px 8px;background:#fef3c7;border-radius:8px;font-size:11px;color:#78350f;">
-        <strong>🗞️ Pojok Gosip Rival:</strong> ${issue.somadHeadline}
+        <strong>🗞️ Kabar RT 04</strong> · ${escapeHtml(issue.headline)}
       </div>
     </div>
   `;

@@ -1,4 +1,5 @@
 import type { GameState } from '../../types';
+import { rivalrySettled } from '../../story/rivalContinuity';
 import { ensureStoryProgress } from '../../story/story';
 import { getEndingSummary, recordEndingAtMilestone } from '../../story/endings';
 import {
@@ -42,8 +43,7 @@ export interface StoryEpisodesHost {
 export function openRivalSomadVisitDialogue(host: StoryEpisodesHost): void {
   const state = host.getState();
   const sp = ensureStoryProgress(state);
-  const alreadyDefeated =
-    Boolean(sp.kosMelatiDefeated) || Boolean(sp.seenMilestones?.includes('rival_act3_defeat'));
+  const alreadyDefeated = rivalrySettled(state);
   const stage = alreadyDefeated ? 3 : (sp.rivalSomadStage ?? 0);
   const kosName = state.kosName || 'Kos Berkah';
   const portrait: QuaterniusCharOptions = {
@@ -135,7 +135,7 @@ export function openRivalSomadVisitDialogue(host: StoryEpisodesHost): void {
     speakerName: 'Juragan Somad',
     speakerRole: 'Pemilik Kos Melati (Mantan Rival)',
     portrait,
-    text: `"Jujur... saya datang bukan buat ngejek lagi. Rating ${kosName} sekarang nyalip Kos Melati, anak-anak kos di sini juga kelihatan betah banget. Maaf ya dulu sempat ngeremehin. Boleh kapan-kapan saya belajar cara ngelola kos dari kamu?"`,
+    text: `"Jujur... saya datang bukan buat ngejek lagi. Saya lihat sendiri anak-anak kos di ${kosName} betah banget. Maaf ya dulu sempat ngeremehin. Boleh kapan-kapan saya belajar cara ngelola kos dari kamu?"`,
     choices: [
       {
         label: 'Tentu Pak Somad! Mari sama-sama majuin lingkungan sini!',
@@ -372,20 +372,20 @@ export function openEpilogueEndingModal(host: StoryEpisodesHost): void {
       ? '<li><b>Kang Ujang (Staf Kos)</b> — tetap jadi penjaga paling setia yang membuat gerbang & halaman selalu aman.</li>'
       : '',
     (sp.mbakRiniEpisode ?? 0) >= 3
-      ? '<li><b>Mbak Rini (Staf Laundry)</b> — sukses membangun layanan laundry andalan RT 04 dengan aroma lavender khasnya.</li>'
+      ? '<li><b>Mbak Rini (Staf Laundry)</b> — tabungan pendidikan anaknya sudah aman. Ia masih ingin menjadikan laundry ini yang paling rapi di RT 04.</li>'
       : '',
     (sp.pakRtEpisode ?? 0) >= 3
       ? '<li><b>Pak RT Hendra (Ketua RT 04)</b> — bangga melihat amanah kos warisan orang tuamu tumbuh jadi kebanggaan kampung.</li>'
       : '',
-    (sp.rivalSomadStage ?? 0) >= 3 || sp.kosMelatiDefeated
-      ? '<li><b>Juragan Somad (Kos Melati)</b> — rivalitas berakhir damai; kini ia justru sering bertukar ilmu pengelolaan kos denganmu.</li>'
+    rivalrySettled(state)
+      ? '<li><b>Juragan Somad (Kos Melati)</b> — persaingan kalian sudah berakhir.</li>'
       : '',
   ]
     .filter(Boolean)
     .join('');
 
   host.openModal(
-    '✨ Harapan Baru · Kos keluarga kembali hidup',
+    'Harapan Baru · Akhir bab 15',
     `
       <div style="text-align:center;background:linear-gradient(135deg,#fef3c7,#fde68a);border:2px solid #f59e0b;border-radius:14px;padding:12px;margin-bottom:10px;">
         <div style="font-size:11px;font-weight:800;color:#92400e;letter-spacing:0.6px;text-transform:uppercase;">KISAH AWAL TUNTAS · HARI KE-${state.day}</div>

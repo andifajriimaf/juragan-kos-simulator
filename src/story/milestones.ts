@@ -1,3 +1,4 @@
+import { rivalrySettled } from './rivalContinuity.ts';
 // Milestone cerita (momen besar yang memicu dialog & bonus rating/uang).
 // Dipindah dari `story.ts` supaya teks & syarat milestone bisa diedit tanpa membuka
 // logika bab cerita. Isinya tidak diubah sama sekali, hanya pindah file.
@@ -26,8 +27,7 @@ export const STORY_MILESTONES: StoryMilestoneDef[] = [
     body: (kosName) =>
       `"Hahaha, jadi ini ${kosName} yang katanya mau bersaing sama Kos Melati saya? Kamar masih sedikit begini mana betah anak kuliahan! Coba lihat aja, sebulan lagi juga pada pindah ke tempat saya!"`,
     isTriggered: (st) =>
-      !st.story?.kosMelatiBought &&
-      !st.story?.kosMelatiDefeated &&
+      !rivalrySettled(st) &&
       (st.story?.rivalSomadStage ?? 0) === 0 &&
       st.day >= 2 &&
       st.rooms.some((r) => r.tenant !== null),
@@ -65,7 +65,7 @@ export const STORY_MILESTONES: StoryMilestoneDef[] = [
     title: 'Babak 2 Rival: Juragan Somad Mulai Panik!',
     body: (kosName) =>
       `"Lho?! Kok ${kosName} sudah bertingkat dan malah beli lahan Blok B segala?! Anak kos di tempat saya kemarin pada ngomongin kosanmu yang bersih & ramah... Awas ya, saya nggak akan kalah semudah itu!"`,
-    isTriggered: (st) => !st.story?.kosMelatiBought && Boolean(st.upgrades.lantai_2 && st.upgrades.lahan_baru),
+    isTriggered: (st) => !rivalrySettled(st) && Boolean(st.upgrades.lantai_2 && st.upgrades.lahan_baru),
   },
   {
     id: 'milestone_kolam_mewah',
@@ -90,9 +90,7 @@ export const STORY_MILESTONES: StoryMilestoneDef[] = [
     rewardMoney: 250_000,
     rewardRating: 0.2,
     isTriggered: (st) =>
-      !st.story?.kosMelatiBought &&
-      !st.story?.kosMelatiDefeated &&
-      (st.story?.rivalSomadStage ?? 0) < 3 &&
+      !rivalrySettled(st) &&
       st.rating >= 4.4 &&
       st.rooms.filter((r) => r.tenant !== null).length >= 5,
   },
@@ -110,11 +108,11 @@ export const STORY_MILESTONES: StoryMilestoneDef[] = [
   {
     id: 'milestone_lahan_kiri_panen',
     speaker: 'Bu Dewi',
-    speakerRole: 'Pemilik Warung Pecel · Lahan Kiri',
+    speakerRole: 'Pemilik Warung Pecel',
     avatarEmoji: '🥬',
-    title: 'Panen Perdana Kebun Lahan Kiri!',
+    title: 'Panen Perdana di Kebun Juragan!',
     body: (kosName) =>
-      `"Ya ampun Juragan, sayur petikan pertama dari kebun Lahan Kiri segar banget! Kangkung dan cabainya langsung Ibu olah buat tumisan makan malam bareng anak kos ${kosName}. Rasanya kayak hidup di desa yang adem & guyub!"`,
+      `"Ya ampun Juragan, panen pertama dari kebun belakang kos! Pasti enak kalau ditumis buat makan malam bareng anak kos ${kosName}. Rasanya kayak hidup di desa yang adem & guyub!"`,
     rewardMoney: 75_000,
     rewardRating: 0.1,
     isTriggered: (st) => (st.leftLotGarden?.totalHarvested ?? 0) >= 1,
@@ -122,11 +120,11 @@ export const STORY_MILESTONES: StoryMilestoneDef[] = [
   {
     id: 'milestone_lahan_kiri_mancing',
     speaker: 'Pak RT Hendra',
-    speakerRole: 'Ketua RT 04 · Dermaga Lahan Kiri',
+    speakerRole: 'Ketua RT 04 · Dermaga Danau',
     avatarEmoji: '🎣',
-    title: 'Tangkapan Ikan Pertama di Lahan Kiri!',
+    title: 'Ikan Pertama dari Danau!',
     body: (kosName) =>
-      `"Wah mantap betul, Juragan! Baru kali ini saya lihat kolam Lahan Kiri ramai lagi — Kang Ujang sampai ikut bersorak lihat ikan pertamamu naik! Lain kali sore-sore kita mancing santai bareng sambil ngobrolin kabar ${kosName} ya!"`,
+      `"Wah mantap betul, Juragan! Senang rasanya melihat ikan pertamamu terangkat dari danau! Lain kali sore-sore kita mancing santai bareng sambil ngobrolin kabar ${kosName} ya!"`,
     rewardMoney: 65_000,
     rewardRating: 0.08,
     isTriggered: (st) => (st.leftLotFishing?.totalCaught ?? 0) >= 1,
@@ -136,9 +134,9 @@ export const STORY_MILESTONES: StoryMilestoneDef[] = [
     speaker: 'Pak RT Hendra',
     speakerRole: 'Ketua RT 04 · Kebun Komunitas',
     avatarEmoji: '🌾',
-    title: 'Lahan Kiri Jadi Kebun & Kolam Komunitas RT 04!',
+    title: 'Kebun Komunitas RT 04!',
     body: (kosName) =>
-      `"Luar biasa, Nak! Dari hasil kebun dan ikan kolam Lahan Kiri yang rutin kamu bagikan ke anak kos ${kosName} dan Warung Bu Dewi, warga RT 04 sepakat menobatkan Lahan Kiri sebagai Kebun Komunitas kebanggaan kampung!"`,
+      `"Luar biasa, Nak! Kamu rajin memanen sayur dan memancing di danau. Warga RT 04 sepakat menyebut kebun di belakang ${kosName} sebagai Kebun Komunitas kebanggaan kampung!"`,
     rewardMoney: 150_000,
     rewardRating: 0.15,
     isTriggered: (st) =>
