@@ -3973,6 +3973,8 @@ export class KosWorld {
     );
     this.updateAmbientWindAndSteam(dt, raining);
     if (this.ownerRoomActive) {
+      const room=this.ownerRoomScene;
+      room.rest.step(room.group,room.layout,!!state.hasPetCat,!!state.hasPetDog,dt);
       this.ownerRoomScene.setLampForHour(state.timeOfDay);
       this.ownerRoomScene.updateWallCutaway(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, dt);
       this.scene.showOwnerRoom(this.ownerRoomScene.group, this.playerRoot);

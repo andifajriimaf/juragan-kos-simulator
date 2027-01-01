@@ -38,13 +38,13 @@ export function readLayout(raw: unknown): Layout {
   for (const [id, pose] of Object.entries(raw)) {
     if (!isPieceId(id) || !pose || typeof pose !== 'object') continue;
     const { x, z, turn, anchor } = pose;
-    if (Number.isFinite(x) && Number.isFinite(z) && Number.isInteger(turn) &&
-      turn >= 0 && turn <= 3 && Math.abs(x) <= 11 && z >= ownerRoomSize(4).back && z <= OWNER_ROOM_HALF_DEPTH) {
+    if (Number.isFinite(x) && Number.isFinite(z) && (Number.isInteger(turn) || (isOwnedId(id) && Number.isInteger(turn*2))) &&
+      turn >= 0 && turn < 4 && Math.abs(x) <= 11 && z >= ownerRoomSize(4).back && z <= OWNER_ROOM_HALF_DEPTH) {
       if (isPartitionId(id) && ++partitions > PARTITION_LIMIT) continue;
       const owned = isOwnedId(id);
       const valid = typeof anchor === 'string' && (
         ((owned || Object.hasOwn(builtInArt,id)) && manualAnchor(anchor)) ||
-        (owned && /^(window|(?:left|right|back|annex)-[1-3]|owned-[1-9]\d{0,8})$/.test(anchor))
+        (owned && /^(ceiling:-?\d+:-?\d+|window|(?:left|right|back|annex)-[1-3]|owned-[1-9]\d{0,8})$/.test(anchor))
       );
       const span = panelSpan(partitionKind(id),pose.span);
       const offset = owned && valid && anchor.startsWith('owned-') && Number.isInteger(pose.offset) &&
@@ -55,8 +55,8 @@ export function readLayout(raw: unknown): Layout {
   return result;
 }
 
-export function halfWidth(p: Item) { return (p.turn % 2 ? p.depth : p.width) / 2; }
-export function halfDepth(p: Item) { return (p.turn % 2 ? p.width : p.depth) / 2; }
+export function halfWidth(p: Item) { return Number.isInteger(p.turn) ? (p.turn % 2 ? p.depth : p.width) / 2 : (p.width+p.depth)*Math.SQRT1_2/2; }
+export function halfDepth(p: Item) { return Number.isInteger(p.turn) ? (p.turn % 2 ? p.width : p.depth) / 2 : halfWidth(p); }
 export function atOffset(p: Placement, dx: number, dz: number) {
   const angle = p.turn * Math.PI / 2;
   return {
@@ -111,6 +111,8 @@ export function placementError(p: Item, items: readonly Item[], house: number): 
       return '';
     }
     if (items.some(q => q.id !== p.id && q.anchor === p.anchor)) return 'Titik sudah terisi';
+    if(p.mount==='ceiling' && items.some(q=>q.id!==p.id && (isPartitionId(q.id) || (q.height??0)>point.y) &&
+      overlaps({...p,...point},q.x,q.z,halfWidth(q),halfDepth(q)))) return 'Plafon terhalang';
     if (p.mount === 'wall' || p.mount === 'window') {
       // Wall items must not intersect tall floor furniture.
       const inward = atOffset(point, 0, p.depth / 2);
@@ -218,7 +220,7 @@ export function accessError(items: readonly Item[], house: number, mode: 'edit' 
     if(mode==='edit' && p.sku && (p.sku==='bed' || p.sku==='queenBed')){
       const wake=atOffset(p,0,1.49);
       if(!free(wake.x,wake.z) || !near(wake.x,wake.z,.23)) return 'Sisakan ruang di kaki kasur tambahan';
-    } else if(mode==='edit' && p.sku && roomSku(p.sku) && p.solid) {
+    } else if(mode==='edit' && p.sku && (roomSku(p.sku) || ['sofa','armchair','bench','stove','sink'].includes(p.sku)) && p.solid && p.sku!=='palm') {
       const front=atOffset(p,0,p.depth/2+.38);
       if(!free(front.x,front.z) || !near(front.x,front.z,.22)) return 'Buka akses depan '+furnitureLabel(p);
     }

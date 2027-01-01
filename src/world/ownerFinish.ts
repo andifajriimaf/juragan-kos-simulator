@@ -8,8 +8,16 @@ import type { OwnerLayout } from './ownerLayout';
 
 const original = new WeakMap<THREE.Material, THREE.Color>();
 // Model toko sudah memiliki material privat. Perabot bawaan berbagi kayu dan kain.
-export function tintFurniture(root: THREE.Group, tone: number) {
-  if (!tone && !root.userData.homeTone) return;
+const vertexBase = new WeakMap<THREE.BufferGeometry, Float32Array>();
+function partIndex(c:THREE.Color) {
+  if(Math.max(c.r,c.g,c.b)<.23) return 2;
+  if(c.r>c.g*1.32 && c.g>c.b*1.45 && c.b<.42) return 0;
+  return 1;
+}
+export function tintFurniture(root: THREE.Group, tone: number, parts:number[] = []) {
+  if (!tone && !root.userData.homeTone && !parts.some(Boolean) && !root.userData.parts?.length) return;
+  root.userData.parts=parts;
+  const palette=parts.map(t=>t?new THREE.Color(swatches[t]):null);
   root.userData.homeTone = tone;
   const copies = new Map<THREE.Material, THREE.Material>();
   const apply = (source: THREE.Material) => {
@@ -35,11 +43,33 @@ export function tintFurniture(root: THREE.Group, tone: number) {
       if (!mat.vertexColors) target.multiplyScalar(Math.max(0.16, Math.min(1, (base.r + base.g + base.b) * 0.69)));
       mat.color.lerp(target, strength);
     }
+    if(!mat.vertexColors){
+      const color=palette[partIndex(base)];
+      if(color)mat.color.copy(base).lerp(color,.77);
+    }
     return mat;
   };
   root.traverse((obj) => {
-    if (obj instanceof THREE.Mesh)
-      obj.material = Array.isArray(obj.material) ? obj.material.map(apply) : apply(obj.material);
+    if (!(obj instanceof THREE.Mesh)) return;
+    const geometry:THREE.BufferGeometry=obj.geometry;
+    const attr=geometry.getAttribute('color');
+    if(attr && (parts.length || vertexBase.has(geometry))){
+      let base=vertexBase.get(geometry);
+      if(!base) {
+        base=new Float32Array(attr.count*3);
+        for(let i=0;i<attr.count;i++)base.set([attr.getX(i),attr.getY(i),attr.getZ(i)],i*3);
+        vertexBase.set(geometry,base);
+      }
+      const rgb=new THREE.Color();
+      for(let i=0;i<attr.count;i++){
+        rgb.fromArray(base,i*3);
+        const target=palette[partIndex(rgb)];
+        if(target)rgb.lerp(target,.78);
+        attr.setXYZ(i,rgb.r,rgb.g,rgb.b);
+      }
+      attr.needsUpdate=true;
+    }
+    obj.material = Array.isArray(obj.material) ? obj.material.map(apply) : apply(obj.material);
   });
 }
 
@@ -49,7 +79,7 @@ function pattern(floor: boolean, id: number, w: number, h: number) {
   const c = canvas.getContext('2d');
   if (!c) return null;
   const base = floor
-    ? ['', '#d8a46c', '#936142', '#e9e2d1', '#f5e1bd', '#b7ab99']
+    ? ['', '#d8a46c', '#936142', '#e9e2d1', '#f5e1bd', '#b7ab99','#eee9df','#f5dbb8','#dfce94']
     : ['', '#ffefd7', '#afc5ac', '#d99778', '#a9c9d6', '#f6e7c9', '#e5c998'];
   c.fillStyle = base[id];
   c.fillRect(0, 0, 256, 256);
@@ -65,6 +95,17 @@ function pattern(floor: boolean, id: number, w: number, h: number) {
         c.fillRect(i * 32 + 4 + k * 4, (k * 29 + i * 53) % 200, 1, 65);
       }
     }
+  } else if(floor && id===6){
+    for(let i=-3;i<5;i++){
+      c.beginPath();c.moveTo(0,i*64);
+      c.bezierCurveTo(67,i*64+27,132,i*64+140,256,i*64+128);
+      c.lineWidth=i%2?1:3;c.strokeStyle='#98949355';c.stroke();
+    }
+  } else if(floor && id===8){
+    for(let i=0;i<256;i+=4){
+      c.fillStyle=i%8?'#b3995660':'#ffebaf';c.fillRect(0,i,256,1);
+    }
+    c.fillStyle='#677158';c.fillRect(0,0,6,256);c.fillRect(128,0,6,256);
   } else if (floor && id === 5) {
     for(let row=0;row<4;row++) for(let col=-1;col<2;col++) {
       const x=128*col+64*(row%2);
@@ -82,6 +123,10 @@ function pattern(floor: boolean, id: number, w: number, h: number) {
           c.strokeRect(x - 64, y - 64, 128, 128);
         }
         if (id === 3) continue;
+        if(floor && id===7){
+          c.fillStyle='#ac6147';c.save();c.translate(x,y);c.rotate(Math.PI/4);
+          c.fillRect(-37,-37,74,74);c.fillStyle='#406660';c.fillRect(-22,-22,44,44);c.restore();continue;
+        }
         c.save();
         c.translate(x, y);
         for (let p = 0; p < 8; p++) {
@@ -193,7 +238,9 @@ export class RoomFinish {
         paintPanel(p.root,look.sides?.[p.id+'+'] ?? 0,look.sides?.[p.id+'-'] ?? 0,this.paint);
       }
       const value = look.colors[p.id] ?? 0;
-      if (value !== (p.root.userData.homeTone ?? 0)) tintFurniture(p.root, value);
+      const tones=look.parts?.[p.id]??[];
+      if(value!==(p.root.userData.homeTone??0) || (p.root.userData.parts??[]).join()!==tones.join())
+        tintFurniture(p.root,value,tones);
     }
   }
 }

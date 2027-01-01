@@ -58,3 +58,8 @@
 .decor-ui .home-studio .hs-paint-confirm {background:#416435;color:white;border-color:#35532b}
 .decor-ui .home-studio .hs-paint-confirm:disabled {background:#817869}
 .hs-content>strong {align-self:center;margin-inline:6px;font-size:13px}
+.hs-content>div.hs-contest{flex-basis:215px;background:linear-gradient(135deg,#fff9de,#e4f1d3);border-color:#b5be80}
+.hs-content>div.hs-compare{position:relative;display:grid;place-items:center;flex:none;margin:auto;padding:0;overflow:hidden}
+.hs-content .hs-compare img{grid-area:1/1;height:min(32cqh,232px);border-radius:0}
+.hs-compare input{grid-row:2;width:100%;height:44px;touch-action:none;accent-color:#427048;margin:0}
+.home-studio[data-tab=Bandingkan] .hs-content{touch-action:none}

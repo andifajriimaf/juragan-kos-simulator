@@ -7610,10 +7610,12 @@ class JuraganKosGame {
       this.decorEditor = openDecorEditor(this.world.ownerInterior, this.world.playerRoot,
         this.world.scene, this.renderer, {
           startInShop, wallet: this.state,
+          prize:()=>this.toast('Juara lomba dekor! Puf Teratai Emas masuk gudang.', 'ok'),
           reward: amount => {
             this.logBankTx('Hadiah dekor', amount, 'lainnya');
             this.toast('Tantangan dekor selesai! +' + formatRupiah(amount), 'ok');
           },
+          hasTenant:this.state.rooms.some(r=>!!r.tenant),
           paintBought: (name,amount) => {
             this.logBankTx('Beli motif cat · '+name,-amount,'belanja');
             this.save();
@@ -7634,14 +7636,17 @@ class JuraganKosGame {
             this.controls.resetStandingAt(p.x, p.y, p.z, p.facingYaw);
             this.world.setPlayerSitting(false);
             const life = this.state.ownerLife;
-            if (next === 'visit' && life) {
+            if ((next === 'visit'||next==='tenant') && life) {
               const room = this.world.ownerInterior;
-              room.guest.show(room.group);
+              const tenants=this.state.rooms.flatMap(r=>r.tenant?[r.tenant]:[]);
+              const visitor=next==='tenant'&&tenants.length?tenants[life.visits%tenants.length]:undefined;
+              const portrait=visitor?this.portraitForTenant(visitor):rtPortrait;
+              room.guest.show(room.group,portrait);
               this.openRpgDialogue({
-                speakerName: 'Pak RT Hendra', speakerRole: 'Bertamu di Rumah Juragan', portrait: rtPortrait,
+                speakerName: visitor?.name??'Pak RT Hendra', speakerRole: 'Bertamu di Rumah Juragan', portrait,
                 text: guestComment(roomStats(layout, life.look, this.state.ownerFurniture), life.visits++),
                 onClose: () => room.guest.hide(),
-                choices: [{ label: 'Terima kasih, Pak!', onSelect: () => this.closeModal() }],
+                choices: [{ label: visitor?'Makasih sudah mampir!':'Terima kasih, Pak!', onSelect: () => this.closeModal() }],
               });
             } else this.toast('Dekor kamar diterapkan.', 'ok');
             this.save();
