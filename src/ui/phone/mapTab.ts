@@ -1,3 +1,4 @@
+import { villageCard } from './villageProjects.ts';
 import { agendaIcon } from './agendaUi.ts';
 import { escapeHtml } from '../html.ts';
 import { activePin, pinTarget } from '../../game/core/questAgenda.ts';
@@ -172,6 +173,7 @@ export function renderMapTab(st: GameState, view?: MapTabView): string {
         ${renderComplexSignHtml(kompleksSelected, map.occupiedCount, map.totalCount)}
         ${fastPinsHtml}
       </div>
+      ${villageCard(st)}
       ${floorsHtml}
         <div class="map-legend" aria-label="Legenda status kamar">
           <span class="map-legend-item"><span class="map-legend-dot occupied" aria-hidden="true"></span>Terisi</span>

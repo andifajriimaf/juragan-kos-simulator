@@ -4,6 +4,7 @@
 
 import { inviteAlumni } from '../../game/tenant/kosLife.ts';
 import type { FurnitureType, GameState, KosThemeId, RoomState, StaffId, WallPaintId, YardDecorId, DailyTaskFocusId, EndgameGoalId } from '../../types.ts';
+import { fundProject } from '../../game/core/villageProjects.ts';
 import { answerLaundryWa } from '../../game/economy/laundryWa.ts';
 import type { PhoneCallbacks } from './JuraganPhoneUI.ts';
 import type { FastTravelTargetId } from '../../game/core/kosMap.ts';
@@ -336,6 +337,16 @@ function phoneRoomsCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
     syncAndSave: () => host.syncAndSave(),
   };
   return {
+    onVillageFund: (target) => {
+      const project = fundProject(host.state, target);
+      if (!project) {
+        host.toast('Cek kembali saldo dan tahap pembangunan RT 04.', 'warn');
+        return;
+      }
+      host.logBankTx('Patungan RT 04 · ' + project.title, -project.price, 'belanja');
+      host.syncAndSave();
+      host.toast('Pak RT Hendra · Terima kasih, Juragan! ' + project.title + ' selesai.');
+    },
     onRoomsMarkup: (nextPct) => setRoomsMarkupAction(actionHost, nextPct),
     onRoomsRentDelta: (roomIdx, step) => applyRoomRentDeltaAction(actionHost, roomIdx, step),
     onRoomsInstall: (roomIdx, ft) => installFurnitureStockAction(actionHost, roomIdx, ft),

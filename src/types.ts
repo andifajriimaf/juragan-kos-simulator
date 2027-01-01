@@ -809,6 +809,7 @@ export interface GameState {
   monthlyCare?: import("./game/core/monthlyGoals.ts").MonthlyCareProgress;
   prestigeScenario?: 'renovasi' | 'komunitas' | 'usaha';
   prestigeHistory?: { branch: number; day: number; rating: number; revenue: number; tenants: number; endings: string[]; trophies: string[] }[];
+  villageFundedLevel?: number;
   bannerInstalled?: boolean; // Spanduk "TERIMA KOS" di pagar depan (mempercepat calon penghuni di awal game)
   plantStock?: { bonsai: number; maple: number };
   /** Pesanan Toko Online HP (+15% ongkir) yang dikirim kurir dan tiba besok pagi (opsional demi kompatibilitas save lama). */

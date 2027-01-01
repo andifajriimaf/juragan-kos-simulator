@@ -492,6 +492,8 @@ import { computeTerraceNotice } from './game/core/terraceNotice';
 import type { RoomFacilitiesHost } from './ui/interactions/roomFacilities';
 import { dispatchWorldInteraction } from './ui/interactions/performInteraction';
 import { Homecoming } from './ui/intro/introCutscene';
+import { villageProgress } from './game/core/villageProjects';
+import { syncVillageTrim } from './world/villageProjects';
 import { VillageCinematic } from './ui/intro/villageCinematic';
 import { openHelpModal } from './ui/modals/helpModal';
 import { openAdoptPetModal } from './ui/modals/petAdoptModal';
@@ -5007,6 +5009,7 @@ class JuraganKosGame {
     this.ensureRoomsAligned();
     this.world.syncState(this.state);
     if (this.leftLotZone) {
+      syncVillageTrim(this.leftLotZone.scene, 'left_lot', villageProgress(this.state).stage);
       this.leftLotZone.syncGarden(enableGardenField(this.state));
       this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
       this.leftLotZone.syncHotItem(this.state.day, this.state);
@@ -5321,12 +5324,14 @@ class JuraganKosGame {
     // Inactive maps resync on entry. Do not rebuild their visuals on every transaction.
     if (this.leftLotZone && this.activeZone === 'left_lot') {
       if (this.gardenRainSync.shouldSync(this.state, true)) syncRainAutoWater(this.state);
+      syncVillageTrim(this.leftLotZone.scene, 'left_lot', villageProgress(this.state).stage);
       this.leftLotZone.syncGarden(enableGardenField(this.state));
       this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
       this.leftLotZone.syncHotItem(this.state.day, this.state);
       this.leftLotZone.syncExpansion(this.state.leftLotExpansion);
     }
     if (this.marketZone && this.activeZone === 'market') {
+      syncVillageTrim(this.marketZone.scene, 'market', villageProgress(this.state).stage);
       this.marketZone.syncDailyPromo(this.state.day);
     }
     this.updateHUD();
@@ -8167,6 +8172,7 @@ class JuraganKosGame {
         this.activeZone = 'left_lot';
         this.leftLotZone.scene.add(this.world.playerRoot);
         syncRainAutoWater(this.state);
+        syncVillageTrim(this.leftLotZone.scene, 'left_lot', villageProgress(this.state).stage);
         this.leftLotZone.syncGarden(enableGardenField(this.state));
         this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
         this.leftLotZone.syncHotItem(this.state.day, this.state);
@@ -8198,6 +8204,7 @@ class JuraganKosGame {
         this.sideZoneDisposer.touch('market', Date.now());
         this.activeZone = 'market';
         this.marketZone.scene.add(this.world.playerRoot);
+        syncVillageTrim(this.marketZone.scene, 'market', villageProgress(this.state).stage);
         this.marketZone.syncDailyPromo(this.state.day);
         this.marketZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny', this.state.day);
         this.world.applySharedEnvironmentTo(

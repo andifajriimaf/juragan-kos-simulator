@@ -126,6 +126,8 @@ import {
   type VehicleFactoryHost,
 } from './vehicleFactory';
 import { WorldAtmosphereFx } from './atmosphereFx';
+import { villageProgress } from '../game/core/villageProjects.ts';
+import { syncVillageTrim } from './villageProjects.ts';
 import { buildEnvironmentWorld } from './environmentBuilder';
 import {
   buildRoomDecor as buildRoomDecorGroup,
@@ -2497,7 +2499,16 @@ export class KosWorld {
     addPropContactShadow(grp, 0, 0, kind === 'maple' ? 0.75 : 0.55);
   }
 
+  private villageStage = -1;
+
   public syncState(state: GameState) {
+    const stage = villageProgress(state).stage;
+    if (stage !== this.villageStage) {
+      this.villageStage = stage;
+      syncVillageTrim(this.scene, 'kos', stage);
+      for (const lamp of this.streetLamps) lamp.color.setHex(stage >= 2 ? 0xffba59 : 0xffcf77);
+      for (const glow of this.streetLampGlowMats) glow.color.setHex(stage >= 2 ? 0xffbd70 : 0xffd9a0);
+    }
     const roomReloaded = this.syncOwnerRoomProgress(state.ownerHouse, state.ownerDecor, state.ownerFurniture, state.ownerLife?.look);
     const layout = this.ownerRoomScene.layout;
     // If a renovation made a purchased item's pose invalid, the item stays owned
