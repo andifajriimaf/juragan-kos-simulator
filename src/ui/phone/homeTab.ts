@@ -1,5 +1,7 @@
 // Layar Beranda HP Juragan: widget saldo/kamar, grid aplikasi dan panduan.
 
+import { getCurrentWeeklyChallenge } from '../../game/core/weeklyChallengeRules.ts';
+import { shortcuts } from './appShortcuts.ts';
 import { newApp } from './hubData.ts';
 import type { GameState } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
@@ -190,7 +192,9 @@ export function renderHomeParts(st: GameState, view: HomeTabView) {
   const orderProg = getCommunityOrderProgress(st);
   const albumSummary = getCollectionBookSummary(st);
   const claimableAlbumCount = albumSummary.milestones.filter((m) => m.unlocked && !m.claimed).length;
-  const tugasBadgeCount = (orderProg.canFulfill ? 1 : 0) + claimableAlbumCount;
+  const weekly = getCurrentWeeklyChallenge(st);
+  const tugasBadgeCount = (orderProg.canFulfill ? 1 : 0) + claimableAlbumCount +
+    (weekly && weekly.progress >= weekly.target && !weekly.claimed ? 1 : 0);
   const cal = getCalendarDate(st.day);
   const occCount = st.rooms.filter((r) => !!r.tenant).length;
   const totalRooms = st.rooms.length;
@@ -234,7 +238,10 @@ export function renderHomeParts(st: GameState, view: HomeTabView) {
 
   const wrapper = `<div class="phone-home theme-${theme}${tourActive ? ' tour-active' : ''}">`;
   const content = `
-        <div class="hp-tools"><button data-app="notices">🔔 Notifikasi</button><button id="hp-settings" aria-label="Setelan (Pengaturan)">⚙ Setelan</button></div>
+        <div class="hp-tools"><button data-app="notices" aria-label="Notifikasi">🔔</button>
+          ${tourActive ? '' : '<button data-find-app aria-expanded="false" aria-label="Cari aplikasi dan atur favorit">Cari ☆</button>'}
+          <button id="hp-settings" aria-label="Setelan (Pengaturan)">⚙</button></div>
+        ${tourActive ? '' : shortcuts(PHONE_GUIDE_STEPS)}
         ${apps.primary}
         ${renderQuickActionsCard(st)}
         ${renderActionRecommendationsCard(st)}

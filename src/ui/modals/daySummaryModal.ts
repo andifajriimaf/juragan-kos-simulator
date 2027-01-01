@@ -9,6 +9,7 @@ import { formatRp as formatRupiah } from '../../data/data.ts';
 import { getRatingTierInfo } from '../../data/economyConfig.ts';
 import { getDailyVillageGossip } from '../../story/gossip.ts';
 import { getNightCliffhanger, getTomorrowTargets } from '../../story/hints.ts';
+import { warungSpecial } from '../../game/sideZone/warungSpecial.ts';
 import { getDailyHotItem } from '../../game/sideZone/shippingBinRules.ts';
 import { getSeasonForDay } from '../../game/core/seasons.ts';
 import { SEASONAL_FESTIVAL_DAY } from '../../story/events.ts';
@@ -22,14 +23,14 @@ import { sfx } from '../../audio/index.ts';
 
 const FESTIVAL_LABELS: Readonly<Record<'spring' | 'summer' | 'autumn' | 'winter', string>> = {
   spring: 'Festival Tanam & Gotong Royong',
-  summer: 'Pesta Lampion & Bakar Ikan',
-  autumn: 'Pasar Malam & Kenduri Panen',
-  winter: 'Malam Hangat & Festival Hujan',
+  summer: 'Lomba 17-an & Pasar Malam',
+  autumn: 'Syukuran Panen',
+  winter: 'Malam Wedang Hangat',
 };
 
 /** Highlight pagi: Hot Item Bang Ucok hari ini & hitung mundur H-X Festival musiman. */
-export function buildMorningHighlightHtml(day: number): string {
-  const hot = getDailyHotItem(day);
+export function buildMorningHighlightHtml(day: number, state?: GameState): string {
+  const hot = getDailyHotItem(day, state);
   const bonusPct = Math.round(hot.bonusRate * 100);
   const season = getSeasonForDay(day);
   const daysLeft = SEASONAL_FESTIVAL_DAY - season.dayInSeason;
@@ -113,7 +114,8 @@ export function openDaySummaryModal(
     .join('');
   const cliffhanger = getNightCliffhanger(st);
   const listHtml = events.map((e) => `<li>${e}</li>`).join('');
-  const morningHighlightHtml = buildMorningHighlightHtml(st.day);
+  const morningHighlightHtml = buildMorningHighlightHtml(st.day, st);
+  const special = warungSpecial(st);
   const moneyReport = buildDayChangeMoneyReport(st, prevDay);
   const moneyChangeHtml = buildMoneyChangeReportHtml(moneyReport);
 
@@ -145,6 +147,7 @@ export function openDaySummaryModal(
           <b style="color:${tierFinal.badgeColor};">${tierFinal.label}</b> — ${tierFinal.effectsSummary}
         </div>
         ${morningHighlightHtml}
+        <div class="ds-bill-note">🍽️ Bu Dewi · 17.00 · ${special.ingredients} biasa → ${formatRupiah(special.price)}</div>
         ${monthlyBillSummaryHtml}
         ${satRows ? `<div style="margin:6px 0;"><div style="font-size:11.5px;font-weight:700;color:#475569;margin-bottom:3px;">Kepuasan Penghuni:</div>${satRows}</div>` : ''}
         <div class="ds-bill-note" style="background:#fef3c7;border-color:#fde68a;color:#92400e;">📰 ${getDailyVillageGossip(st)}</div>
@@ -157,7 +160,7 @@ export function openDaySummaryModal(
           <ul style="margin:5px 0 0 18px; line-height:1.45; font-size:12.5px;">${targetsHtml}</ul>
         </div>
         <div style="font-style:italic;font-size:12.5px;color:#6d28d9;background:#f5f3ff;border:1px dashed #c4b5fd;border-radius:10px;padding:7px 10px;margin-bottom:8px;">
-          ✨ ${cliffhanger}
+          ✨ ${escapeHtml(cliffhanger)}
         </div>
         <button class="btn-primary" id="btn-start-day">Mulai Aktivitas Hari ${st.day}</button>
       `

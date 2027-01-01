@@ -1,3 +1,4 @@
+import { renderKosLife } from './kosLifeCard.ts';
 import { agendaIcon } from './agendaUi.ts';
 // Layar Rival & Prestasi di HP Juragan (tab "rival"): perbandingan dengan Kos
 // Melati, tier reputasi, gosip kampung, review CariKos, cerita pribadi, koleksi
@@ -6,6 +7,7 @@ import { agendaIcon } from './agendaUi.ts';
 // punya modul sendiri (SRP). Isi & perilakunya tidak diubah, hanya pindah file.
 
 import type { GameState } from '../../types.ts';
+import { somadCard } from './somadCard.ts';
 import { formatRp } from '../../data/data.ts';
 import { ECONOMY_CONFIG, getRatingTierInfo } from '../../data/economyConfig.ts';
 import { ACHIEVEMENTS } from '../../story/achievements.ts';
@@ -95,6 +97,7 @@ function renderRivalTabContent(ctx: RivalTabContentCtx): string {
             <small>${escapeHtml(rival.rivalName)} · ${rival.rivalOccupied} penghuni · ${formatRp(rival.rivalRent)}/10 hari</small>
             ${buyMelatiBtn}
           </div>
+          ${somadCard(st)}
           <details class="mini-fold">
             <summary>Reputasi ${st.reputation ?? 60}/100</summary>
             <p><b>${tier.label}</b><br>${tier.effectsSummary}</p>
@@ -127,6 +130,7 @@ function renderRivalTabContent(ctx: RivalTabContentCtx): string {
         `
       : view.rivalTab === 'cerita'
       ? `
+          ${renderKosLife(st)}
           ${renderIntroJournal(st)}
           <details class="mini-fold"><summary>Statistik Cabang</summary>
             <div>Hari ${st.day} · ${st.tenantsServed} penghuni dilayani</div>

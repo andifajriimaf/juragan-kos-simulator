@@ -50,6 +50,14 @@ class SoundEngine {
     this.effects.playLaundryWash();
   }
 
+  updateMusic(dt: number, day: number, chapters: number, moving: boolean) {
+    this.bgm.arrangement.update(dt, day, chapters, moving);
+  }
+
+  playReward(kind: 'rent' | 'fish' | 'trophy') {
+    this.effects.playReward(kind);
+  }
+
   playCash() {
     this.effects.playCash();
   }

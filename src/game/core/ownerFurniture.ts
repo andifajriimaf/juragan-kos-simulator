@@ -1,3 +1,4 @@
+import { roomProducts } from './ownerRoomProducts.ts';
 import type { GameState } from '../../types.ts';
 import type { Layout } from './ownerDecor.ts';
 
@@ -13,6 +14,7 @@ export function weeklyItem(day=1) {
 }
 export function isWeekly(sku: string):sku is WeeklySku { return WEEKLY_ITEMS.some(k=>k===sku); }
 export const OWNER_FURNITURE_CATALOG = {
+  ...roomProducts,
   lantern: {name:'Lentera senja', category:'Koleksi', price:115000, width:.46, depth:.46, height:.76, mount:'floor',solid:true,flat:false},
   orchid: {name:'Anggrek ungu', category:'Koleksi', price:85000, width:.58, depth:.54, height:.96, mount:'floor',solid:true,flat:false},
   rattanLamp: {name:'Lampu rotan', category:'Koleksi', price:195000, width:.56, depth:.56, height:1.63, mount:'floor',solid:true,flat:false},
@@ -39,7 +41,7 @@ export const OWNER_FURNITURE_CATALOG = {
   family_photo: { name: 'Foto keluarga', category: 'Dinding', price: 40000, width: 0.42, depth: 0.109, height: 0.34, mount: 'wall', solid: false, flat: false },
   mirror: { name: 'Cermin dinding', category: 'Dinding', price: 90000, width: 0.49, depth: 0.077, height: 0.86, mount: 'wall', solid: false, flat: false },
   curtains: { name: 'Gorden sage', category: 'Dinding', price: 145000, width: 2.25, depth: 0.199, height: 1.447, mount: 'window', solid: false, flat: false },
-  wall_shelf: { name: 'Rak dinding', category: 'Dinding', price: 95000, width: 0.74, depth: 0.26, height: 0.38, mount: 'wall', solid: false, flat: false },
+  wall_shelf: { name: 'Rak dinding', category: 'Dinding', price: 95000, width: 0.74, depth: 0.26, height: 0.38, top: 0.38, mount: 'wall', solid: false, flat: false },
   painting: { name: 'Lukisan sawah', category: 'Dinding', price: 85000, width: 0.68, depth: 0.101, height: 0.5, mount: 'wall', solid: false, flat: false },
 } as const satisfies Record<string, FurnitureSpec>;
 export type FurnitureSku = keyof typeof OWNER_FURNITURE_CATALOG;

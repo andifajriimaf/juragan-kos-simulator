@@ -10,6 +10,7 @@ import {
   nextLaundryCustomer, nextLaundryMachine, repairPrice, serviceMachine, startLaundryWash,
 } from '../src/game/economy/laundryOperations.ts';
 import { collectAllDoneLaundryMachines } from '../src/ui/modals/laundryPanelModal.ts';
+import { acceptLaundryOrder, laundryOrderRate } from '../src/game/economy/laundryService.ts';
 import { machineStatus } from '../src/ui/laundryStatus.ts';
 
 function customer(id: string, seconds?: number): LaundryCustomer {
@@ -37,7 +38,7 @@ function setup(st = createInitialState('normal')) {
   const run = (ticks: number) => {
     for (let i = 0; i < ticks; i++) tickLaundrySystem(host, 0.1);
   };
-  return { st, l, risk, run, alerts };
+  return { st, l, risk, run, alerts, host };
 }
 
 test('Dua mesin tidak bisa memakai stok yang sama dan Kilat terdekat diproses dulu', () => {
@@ -56,6 +57,49 @@ test('Dua mesin tidak bisa memakai stok yang sama dan Kilat terdekat diproses du
   assert.equal(alerts.filter(s => s.includes('tinggal')).length, 1);
   assert.equal(alerts.filter(s => s.includes('selesai')).length, 1);
   assert.equal(nextLaundryCustomer(l, 2), -1);
+});
+
+test('Rini menerima tiga pakaian sebelum upgrade dan menagih Rp15.000 setelah upgrade', () => {
+  const { st, l, run } = setup();
+  l.acceptingOrders = true;
+  const c = customer('A');
+  l.customers.push(c);
+  run(4);
+  assert.equal(c.acceptedPricePerItem, 5000);
+  st.upgrades.laundry_mewah = true;
+  run(200);
+  assert.equal(l.todayCustomersServed, 1);
+  assert.equal(l.todayRevenue, 15000);
+});
+
+test('Tarif mengikuti saat serah terima, tetap sama setelah reload dan ambil semua', () => {
+  const { st, l } = setup();
+  const old = customer('A'), queued = customer('B');
+  l.acceptingOrders = true;
+  l.customers.push(old, queued);
+  acceptLaundryOrder(st, old);
+  st.upgrades.laundry_mewah = true;
+  assert.equal(laundryOrderRate(st, queued), 7000);
+  acceptLaundryOrder(st, queued);
+  for (const [i, c] of l.customers.entries()) {
+    Object.assign(l.machines[i], { status: 'done', customerId: c.id, clothesCount: 3 });
+  }
+  const saved = migrateSave(JSON.stringify(st))!;
+  assert.deepEqual(saved.laundry!.customers.map(c => laundryOrderRate(saved, c)), [5000, 7000]);
+  assert.equal(collectAllDoneLaundryMachines(saved, saved.laundry!).totalEarned, 15000 + 21000);
+  assert.equal(collectAllDoneLaundryMachines(saved, saved.laundry!).totalEarned, 0);
+});
+
+test('Save lama mengunci tarif Kilat saat dimuat dan menghitung tip hanya saat selesai', () => {
+  const { st, l } = setup();
+  const c = customer('A', 24);
+  c.status = 'waiting_pickup';
+  l.customers.push(c);
+  Object.assign(l.machines[0], { status: 'done', customerId: c.id, clothesCount: 3 });
+  const saved = migrateSave(JSON.stringify(st))!;
+  saved.upgrades.laundry_mewah = true;
+  assert.equal(saved.laundry!.customers[0].acceptedPricePerItem, 7000);
+  assert.equal(collectAllDoneLaundryMachines(saved, saved.laundry!).totalEarned, 21000 + 5000);
 });
 
 test('Rini melanjutkan cucian setelah pergantian sif, restok dan muat ulang', () => {
@@ -210,4 +254,30 @@ test('Antrean Kilat yang masih bisa tepat waktu didahulukan juga saat penyerahan
   l.machines.forEach((m,i) => Object.assign(m, { status: 'done', customerId: l.customers[i].id }));
   assert.equal(nextLaundryMachine(l, 'done'), 2);
   assert.equal(nextLaundryCustomer(l, 0, true), 2);
+});
+
+test('Rini berjalan ke mesin dulu dan tidak menimpa tindakan pemain saat sampai', () => {
+  const { l, run, host } = setup();
+  const c = customer('Ani');
+  c.status = 'waiting_pickup';
+  l.customers.push(c);
+  const m = l.machines[1];
+  Object.assign(m, { status: 'washed', customerId: c.id, clothesCount: 3 });
+  host.world.isLaundryStaffAtTarget = () => false;
+  run(10);
+  assert.equal(host.laundryStaffJob.phase, 'to_dryer');
+  assert.equal(m.status, 'washed');
+  host.world.isLaundryStaffAtTarget = () => true;
+  run(1);
+  assert.equal(m.status, 'drying');
+  m.status = 'washed';
+  host.world.isLaundryStaffAtTarget = () => false;
+  run(11);
+  assert.equal(host.laundryStaffJob.phase, 'to_dryer');
+  m.status = 'idle';
+  m.customerId = null;
+  host.world.isLaundryStaffAtTarget = () => true;
+  run(1);
+  assert.equal(m.status, 'idle');
+  assert.equal(l.todayRevenue, 0);
 });

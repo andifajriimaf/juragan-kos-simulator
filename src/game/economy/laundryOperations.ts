@@ -1,9 +1,8 @@
 import type { GameState, LaundryState, LaundryCustomer, LaundryMachineState, DebtAndRiskState } from '../../types.ts';
 import { ECONOMY_CONFIG, hasSuppliesInStock } from '../../data/economyConfig.ts';
-import { LAUNDRY_WASH_SECONDS } from '../../data/data.ts';
 import { getRiniLaundrySpeedMultiplier } from '../core/automationUpgrades.ts';
 import { isRiniOnDuty } from '../core/laundryShop.ts';
-import { consumeLaundrySupplies } from './laundryService.ts';
+import { consumeLaundrySupplies, laundryBasePhaseSeconds } from './laundryService.ts';
 
 export const LOW_DETERGENT = 8;
 export const URGENT_SECONDS = 20;
@@ -34,8 +33,7 @@ export function serviceMachine(st: GameState, index: number, quote: number): boo
 }
 
 export function laundryPhaseSeconds(st: GameState, drying: boolean, onDuty = isRiniOnDuty(st)): number {
-  const base = LAUNDRY_WASH_SECONDS * (st.upgrades.laundry_mewah ? 0.75 : 1);
-  return base * (drying ? 0.56 : 0.62) / (onDuty ? getRiniLaundrySpeedMultiplier(st) : 1);
+  return laundryBasePhaseSeconds(Boolean(st.upgrades.laundry_mewah), drying) / (onDuty ? getRiniLaundrySpeedMultiplier(st) : 1);
 }
 
 function chargeSupplies(risk: DebtAndRiskState, customer: LaundryCustomer, testMode = false): void {
@@ -107,13 +105,22 @@ export function freeLaundryMachine(l: LaundryState): number {
 
 // Status perjalanan hanya untuk tampilan, jangan simpan pekerjaan sementara ke save.
 interface StaffActivity {
-  phase: 'idle' | 'to_cust_pickup' | 'to_cust_deliver' | 'to_machine_load' | 'to_machine_unload';
+  phase: 'idle' | 'to_cust_pickup' | 'to_cust_deliver' | 'to_machine_load' | 'to_machine_unload' | 'to_dryer';
   customerName: string;
   machineIdx: number;
 }
 const activeJobs = new WeakMap<LaundryState, StaffActivity>();
 export function trackLaundryJob(l: LaundryState, job: StaffActivity): void {
   if (activeJobs.get(l) !== job) activeJobs.set(l, job);
+}
+
+export function riniCarryingClean(l: LaundryState): boolean {
+  return activeJobs.get(l)?.phase === 'to_cust_deliver';
+}
+
+export function assignedLaundryMachine(l: LaundryState): number {
+  const job = activeJobs.get(l);
+  return job && job.phase !== 'idle' && job.phase !== 'to_cust_pickup' ? job.machineIdx : -1;
 }
 
 export function riniStatus(st: GameState): string {
@@ -124,6 +131,7 @@ export function riniStatus(st: GameState): string {
   switch (job?.phase) {
     case 'to_cust_pickup': return `Menerima cucian ${job.customerName}`;
     case 'to_machine_load': return `Mengisi mesin ${job.machineIdx + 1}`;
+    case 'to_dryer': return `Memindahkan ke pengering ${job.machineIdx + 1}`;
     case 'to_machine_unload': return `Mengambil cucian mesin ${job.machineIdx + 1}`;
     case 'to_cust_deliver': return `Mengantar ke ${job.customerName}`;
   }

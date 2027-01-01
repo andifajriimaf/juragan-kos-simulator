@@ -10,8 +10,10 @@ import type { DebtAndRiskState, GameState } from '../../types.ts';
 import { formatRp as formatRupiah } from '../../data/data.ts';
 import {
   LAUNDRY_KILAT_ONTIME_TIP,
+  laundryOrderRate,
   applyTenantLaundryReward,
   laundryPricePerItem,
+  showLaundryKilatReport,
 } from '../../game/economy/laundryService.ts';
 import { computeLaundryNetProfit, getLaundryQueueCapacity } from '../../game/economy/laundryAudit.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
@@ -51,7 +53,7 @@ export function collectAllDoneLaundryMachines(
     if (custIdx >= 0) {
       const cust = laundry.customers[custIdx];
       const serviceTier = cust.serviceTier ?? 'reguler';
-      const pricePerItem = laundryPricePerItem(Boolean(st.upgrades.laundry_mewah), serviceTier);
+      const pricePerItem = laundryOrderRate(st, cust);
       const kilatTip =
         serviceTier === 'kilat' && (cust.deadlineSeconds ?? 0) > 0 ? LAUNDRY_KILAT_ONTIME_TIP : 0;
       const bonusTip = (m.hasSoftener ? 2_000 : 0) + (m.stainBonus ? 2_000 : 0) + kilatTip;
@@ -128,7 +130,8 @@ function renderCustomers(st: GameState, laundry: Shop, isOpen: boolean): string 
       : laundry.customers
           .map(c => {
             const serviceTier = c.serviceTier ?? 'reguler';
-            const pricePerItem = laundryPricePerItem(Boolean(st.upgrades.laundry_mewah), serviceTier);
+            const pricePerItem = laundryOrderRate(st, c);
+            const originalRate = pricePerItem !== laundryPricePerItem(Boolean(st.upgrades.laundry_mewah), serviceTier);
             const pay = c.clothesCount * pricePerItem;
             const canHandBack = Boolean(held && held.clean && held.customerId === c.id);
             const methodTag = c.paymentMethod === 'qris' ? '📱 QRIS' : '💵 Tunai';
@@ -152,7 +155,7 @@ function renderCustomers(st: GameState, laundry: Shop, isOpen: boolean): string 
                 <div class="card-row">
                   <div class="card-info">
                     <h3>${escapeHtml(c.name)} ${tenantBadge} ${tierBadge} <span class="pill-tag">${c.clothesCount} Pakaian</span> <span class="pill-tag ${c.paymentMethod === 'qris' ? 'ok' : ''}">${methodTag}</span></h3>
-                    <div class="card-meta">Tarif: ${formatRupiah(pay)} (${c.clothesCount} × ${formatRupiah(pricePerItem)})${serviceTier === 'kilat' ? (c.deadlineSeconds ? ' · Tip tepat waktu +Rp 5.000' : ' · Waktu habis') : ''}${typeof c.tenantRoomId === 'number' ? ' · +Kepuasan penghuni' : ''}</div>
+                    <div class="card-meta">${originalRate ? 'Tarif awal' : 'Tarif'}: ${formatRupiah(pay)} (${c.clothesCount} × ${formatRupiah(pricePerItem)})${serviceTier === 'kilat' ? (c.deadlineSeconds ? ' · Tip tepat waktu +Rp 5.000' : ' · Waktu habis') : ''}${typeof c.tenantRoomId === 'number' ? ' · +Kepuasan penghuni' : ''}</div>
                   </div>
                   <div class="card-actions">${btnHtml}</div>
                 </div>
@@ -191,7 +194,7 @@ function renderManagement(st: GameState, l: Shop): string {
     <p>${st.laundryStaffHired ? 'Rini minta izin lewat WA sebelum buka dan tutup.' : 'Buka dan tutup sendiri lewat papan di pintu.'}</p></div>
     ${st.laundryStaffHired ? '<button data-rini-wa>WA Mbak Rini</button>' : ''}</div>
     <p>Saldo ${formatRupiah(st.money)} · Servis mengembalikan kondisi ke 100%.</p>${machines.join('')}
-    <div class="laundry-report"><b>Hari ini · ${l.todayCustomersServed} pelanggan · ${l.todayClothesWashed} pakaian · ${l.todayLate ?? 0} Kilat terlambat</b>
+    <div class="laundry-report"><b>Hari ini · ${l.todayCustomersServed} pelanggan · ${l.todayClothesWashed} pakaian${showLaundryKilatReport(st) ? ` · ${l.todayLate ?? 0} Kilat terlambat` : ''}</b>
       <p>Omzet ${formatRupiah(l.todayRevenue)} · Biaya ${formatRupiah(profit.totalCost)} · Bersih ${formatRupiah(profit.netProfit)}</p>
       <p>Total omzet ${formatRupiah(l.totalRevenue)} · Rincian di HP → Usaha Saya</p></div>
     <button id="btn-switch-biz">Kelola jenis usaha</button>`;
@@ -210,7 +213,7 @@ export function openLaundryPanelModal(host: LaundryPanelModalHost, initial?: Lau
   const body = host.elModalBody;
   let tab: LaundryTab = initial ?? (l.held && !l.held.clean && l.held.stainCleaned !== false ? 'machines' : 'customers');
   host.setLaundryPanelOpen(true);
-  host.openModal('Laundry', `<section class="laundry-desk">
+  host.openModal(st.upgrades.laundry_mewah ? 'Laundry Mewah · Reguler & Kilat' : 'Laundry Biasa · Reguler', `<section class="laundry-desk">
     <nav aria-label="Laundry"><button data-tab="customers">Pelanggan</button>
       <button data-tab="machines">Mesin</button><button data-tab="manage">Kelola</button></nav>
     <div class="laundry-info"></div><div class="laundry-list"></div></section>`);

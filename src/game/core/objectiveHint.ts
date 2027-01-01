@@ -73,7 +73,12 @@ export function computeObjectiveHint(input: ObjectiveHintInput): string {
   if (input.dueTenant?.tenant) {
     return `Tagih uang sewa ke ${input.dueTenant.tenant.name} di Kamar ${input.dueTenant.id}!`;
   }
-  if (input.activeTrash > 0) {
+  if (activeChap?.id === 1) {
+    const yard = state.trashSpots.filter(t => t.active && t.roomIndex === null).length;
+    if (yard && input.activeTrash) return input.day1Prefix + 'Bersihkan halaman dan teras · tersisa ' + yard + ' tumpukan sampah.';
+    if (input.brokenLamp && state.rooms.some(r => r.id === 103 && r.lampBroken)) return input.day1Prefix + 'Perbaiki lampu rusak di Kamar 103 · ketuk lampu.';
+  }
+  if (input.activeTrash > 0 && activeChap?.id !== 1) {
     const yardCount = state.trashSpots.filter((t) => t.active && t.roomIndex === null).length;
     const roomNums = state.trashSpots
       .filter((t) => t.active && t.roomIndex !== null)
@@ -84,7 +89,7 @@ export function computeObjectiveHint(input: ObjectiveHintInput): string {
     if (roomNums.length > 0) locParts.push(`${roomNums.length} di Kamar ${roomNums.join(', ')}`);
     return `${input.day1Prefix}Bersihkan ${input.activeTrash} tumpukan sampah: ${locParts.join(' & ')}.`;
   }
-  if (input.brokenLamp) {
+  if (input.brokenLamp && activeChap?.id !== 1) {
     return `${input.day1Prefix}Perbaiki lampu rusak di Kamar ${input.brokenLamp.id} (ketuk saklarnya).`;
   }
   if (

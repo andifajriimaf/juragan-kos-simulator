@@ -1,3 +1,4 @@
+import { laundryLoad } from './laundryTierProps.ts';
 import * as THREE from 'three';
 import type { GameState } from '../types';
 import { isRivalSomadAtGate } from '../game/economy/roomRent';
@@ -20,7 +21,24 @@ export interface StaffActorSyncHost {
   laundryStaffBasketClean: THREE.Group | null;
   readonly onRivalArrived?: ((stage: number) => void) | null;
   removeInteractable(obj: THREE.Object3D): void;
-  createLaundryBasketMesh(clean: boolean, clothesCount?: number): THREE.Group;
+}
+
+function setLaundryEquipment(host: StaffActorSyncHost, group: THREE.Group, premium: boolean) {
+  if (host.laundryStaffBasketDirty) removeAndDispose(group, host.laundryStaffBasketDirty);
+  if (host.laundryStaffBasketClean) removeAndDispose(group, host.laundryStaffBasketClean);
+  const lot = premium ? LAUNDRY_LOT : LAUNDRY_BASIC_LOT;
+  group.position.set(lot.staffHomeX, 0.14, lot.staffHomeZ);
+  group.rotation.y = premium ? 0 : -Math.PI / 2;
+  group.userData.luxury = premium;
+  const dirty = laundryLoad(premium, false, 4);
+  const clean = laundryLoad(premium, true, 4);
+  for (const prop of [dirty, clean]) {
+    prop.position.set(0, 0.92, 0.36);
+    prop.visible = false;
+    group.add(prop);
+  }
+  host.laundryStaffBasketDirty = dirty;
+  host.laundryStaffBasketClean = clean;
 }
 
 export function syncStaffActorsVisual(host: StaffActorSyncHost, state: GameState): void {
@@ -119,6 +137,10 @@ export function syncStaffActorsVisual(host: StaffActorSyncHost, state: GameState
   }
 
   const showLaundryStaff = Boolean(state.laundryStaffHired && state.sideBusiness === 'laundry');
+  const premium = Boolean(state.upgrades.laundry_mewah);
+  if (showLaundryStaff && host.laundryStaffRig && host.laundryStaffRig.group.userData.luxury !== premium) {
+    setLaundryEquipment(host, host.laundryStaffRig.group, premium);
+  }
   if (showLaundryStaff && !host.laundryStaffRig && !host.laundryStaffSpawning) {
     host.laundryStaffSpawning = true;
     quaterniusChars
@@ -138,20 +160,8 @@ export function syncStaffActorsVisual(host: StaffActorSyncHost, state: GameState
       .then((rig) => {
         host.laundryStaffSpawning = false;
         if (!state.laundryStaffHired || state.sideBusiness !== 'laundry') return;
-        const activeLot = state.upgrades.laundry_mewah ? LAUNDRY_LOT : LAUNDRY_BASIC_LOT;
-        rig.group.position.set(activeLot.staffHomeX, 0.14, activeLot.staffHomeZ);
-        rig.group.rotation.y = state.upgrades.laundry_mewah ? 0 : -Math.PI / 2;
         rig.setWalking(false);
-        const bDirty = host.createLaundryBasketMesh(false, 4);
-        bDirty.position.set(0, 0.92, 0.36);
-        bDirty.visible = false;
-        rig.group.add(bDirty);
-        host.laundryStaffBasketDirty = bDirty;
-        const bClean = host.createLaundryBasketMesh(true, 4);
-        bClean.position.set(0, 0.92, 0.36);
-        bClean.visible = false;
-        rig.group.add(bClean);
-        host.laundryStaffBasketClean = bClean;
+        setLaundryEquipment(host, rig.group, Boolean(state.upgrades.laundry_mewah));
         const badge = makeBadgeSprite('STAF LAUNDRY', '#0284c7');
         badge.position.set(0, 2.34, 0);
         rig.group.add(badge);

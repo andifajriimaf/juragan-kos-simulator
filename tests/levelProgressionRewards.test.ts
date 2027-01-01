@@ -78,7 +78,7 @@ test('P4-17: bab bisa diklaim walau kondisi misi sudah berubah setelah tercapai'
   // `l1_upgrade` minta minimal 2 furnitur: kasur bawaan + kipas.
   st.rooms[0].furniture = { ...st.rooms[0].furniture, kasur: true, kipas: true };
   const summary = summarizeChapterMissions(st, chapter(1));
-  assert.equal(summary.total, 5);
+  assert.equal(summary.total, 4);
   assert.equal(summary.ready, true, `misi belum lengkap: ${JSON.stringify(summary)}`);
 
   // Rating/sampah berubah lagi setelah dikunci: klaim tetap boleh.

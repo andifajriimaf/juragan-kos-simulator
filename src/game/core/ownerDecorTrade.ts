@@ -13,7 +13,7 @@ export function buyPlacedFurniture(wallet: Wallet, preview: OwnedFurniture, pose
   const placement = pose[preview.id];
   if (preview.id !== 'owned-' + inventory.nextId || !item || !placement ||
     placement.x !== item.x || placement.z !== item.z || placement.turn !== item.turn ||
-    placement.anchor !== item.anchor) {
+    placement.anchor !== item.anchor || (placement.offset??0)!==(item.offset??0)) {
     return { ok: false, reason: 'Pilihan berubah. Coba lagi dari toko.' } as const;
   }
   const reason = layoutError(items, house);
@@ -61,11 +61,31 @@ function joinPanels(item: Item, x: number, z: number, panels: readonly Item[]) {
   return { x: targetX, z: targetZ };
 }
 
-export function snapToRoom(item: Item, house: number, x: number, z: number, panels: readonly Item[] = []) {
+const kitchen = new Set(['sink','counter','stove','refrigerator']);
+
+// Align neighbouring modules only while dragging. Their colliders remain independent.
+function joinModules(item:Item,x:number,z:number,items:readonly Item[]) {
+  const sofa=item.sku==='loungeSeat';
+  if(!sofa && !kitchen.has(item.sku??'')) return;
+  let best=.22**2, target;
+  for(const q of items) {
+    if(q.id===item.id || item.turn!==q.turn || (sofa?q.sku!=='loungeSeat':!kitchen.has(q.sku??''))) continue;
+    const delta=(q.width+item.width)/2;
+    const px=item.turn%2?q.x:q.x+(x<q.x?-delta:delta);
+    const pz=item.turn%2?q.z+(z<q.z?-delta:delta):q.z;
+    const distance=(px-x)**2+(pz-z)**2;
+    if(distance<best){best=distance;target={x:px,z:pz,turn:item.turn}}
+  }
+  return target;
+}
+
+export function snapToRoom(item: Item, house: number, x: number, z: number, panels: readonly Item[] = [], items:readonly Item[] = []) {
   const edge = OWNER_ROOM_HALF_WIDTH - 0.1 - halfWidth(item);
   const { extraDepth, extraWidth } = ownerRoomSize(house);
   const partition = isPartitionId(item.id);
   const depth = (partition ? 2.5 : 2.54) - halfDepth(item);
+  const joined=joinModules(item,x,z,items);
+  if(joined && !placementError({...item,...joined},items,house)) return joined;
   if (partition) ({ x, z } = joinPanels(item, x, z, panels));
   return {
     x: snap(x, -edge, edge + extraWidth),

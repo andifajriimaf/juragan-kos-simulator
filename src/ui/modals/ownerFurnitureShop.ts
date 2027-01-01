@@ -1,4 +1,4 @@
-const tvImage = new URL('../decorAssets/tv.webp', import.meta.url).href;
+import { roomTabs,roomIcons } from '../../game/core/ownerRoomProducts.ts';
 import type { GameState } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
 import {
@@ -18,9 +18,9 @@ export interface FurnitureShopHost {
 }
 type Tab = 'catalog' | 'warehouse';
 const TITLE = 'Toko Furnitur Juragan';
-const categories = ['Furnitur', 'Elektronik', 'Dekorasi', 'Dinding'] as const;
-const icons: Record<FurnitureSku, string> = { lantern:'🏮', orchid:'🪻', rattanLamp:'💡', stool:'🪑', bed:'🛏️', desk:'🪵', chair:'🪑', wardrobe:'🚪', nightstand:'🗄️', bookshelf:'📚', fan:'🌬️', tv:`<img src="${tvImage}" width="42" height="42" alt="">`, desk_lamp:'💡', ac:'❄️', radio:'📻', laptop:'💻', plant:'🪴', rug:'🧶', hamper:'🧺', bin:'🗑️', beanbag:'🛋️', shoe_rack:'👟', wall_clock:'🕰️', family_photo:'🖼️', mirror:'🪞', curtains:'🪟', wall_shelf:'📚', painting:'🎨' };
-const mountLabel = { floor:'Lantai', surface:'Atas meja/nakas belanja', wall:'Dinding', window:'Jendela utama' };
+const categories = ['Furnitur', 'Elektronik', 'Dekorasi', 'Dinding',...roomTabs] as const;
+const icons: Record<FurnitureSku, string> = { ...roomIcons, lantern:'🏮', orchid:'🪻', rattanLamp:'💡', stool:'🪑', bed:'🛏️', desk:'🪵', chair:'🪑', wardrobe:'🚪', nightstand:'🗄️', bookshelf:'📚', fan:'🌬️', tv:'📺', desk_lamp:'💡', ac:'❄️', radio:'📻', laptop:'💻', plant:'🪴', rug:'🧶', hamper:'🧺', bin:'🗑️', beanbag:'🛋️', shoe_rack:'👟', wall_clock:'🕰️', family_photo:'🖼️', mirror:'🪞', curtains:'🪟', wall_shelf:'📚', painting:'🎨' };
+const mountLabel = { floor:'Lantai', surface:'Meja, nakas atau rak', wall:'Dinding', window:'Jendela utama' };
 
 export function renderFurnitureShop(state: GameState, tab: Tab = 'catalog'): string {
   const inventory = readOwnerFurniture(state.ownerFurniture);

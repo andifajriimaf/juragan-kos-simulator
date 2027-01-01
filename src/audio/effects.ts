@@ -1,3 +1,4 @@
+import { rewardNotes } from './kampungMusic.ts';
 import type { AudioCore, FootstepSurface } from './core.ts';
 import { triggerHaptic } from '../ui/settings/touchControlsPref.ts';
 
@@ -244,17 +245,31 @@ export class SoundEffects {
     this.core.noiseBurst(0.07, 0.032, 'highpass', 5200, 1.4, 0.38);
   }
 
-  /** Fanfare naik level / pencapaian besar: progresi hangat + shimmer celesta. */
-  playLevelUp() {
-    triggerHaptic('success');
-    this.core.tone(261.63, 0.55, 'sine', 0.1, 0, undefined, false, 600, 'sfx', 0, 0.015, true);
-    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
+  private nextRewardAt = 0;
+
+  playReward(kind: keyof typeof rewardNotes) {
+    if (this.core.settings.muted || this.core.playbackBlocked) return;
+    const now = performance.now();
+    const big = kind === 'level' || kind === 'trophy';
+    if (!big && now < this.nextRewardAt) return;
+    this.nextRewardAt = now + (big ? 900 : 320);
+    triggerHaptic(kind === 'harvest' ? 'light' : 'success');
+    const notes = rewardNotes[kind];
+    if (kind === 'harvest') this.core.noiseBurst(0.065, 0.065, 'highpass', 2400, 1.1, 0);
+    if (kind === 'rent') this.core.noiseBurst(0.032, 0.06, 'highpass', 3600, 1.5, 0);
+    if (big) this.core.tone(notes[0] / 2, 0.75, 'sine', 0.08, 0, undefined, false, 700, 'sfx', 0, 0.008, false, true);
     for (let i = 0; i < notes.length; i++) {
-      const d = i * 0.085;
-      const pan = -0.18 + i * 0.09;
-      this.core.tone(notes[i], i === notes.length - 1 ? 0.52 : 0.18, 'sine', 0.115, d, undefined, false, 3800, 'sfx', pan, 0.006, true);
-      this.core.tone(notes[i] * 2, i === notes.length - 1 ? 0.34 : 0.1, 'sine', 0.04, d + 0.005, undefined, false, 4600, 'sfx', -pan * 0.6, 0.005, true);
+      const delay = big ? i * 0.11 + (i >= 4 ? 0.11 : 0) : i * 0.075;
+      const last = i === notes.length - 1;
+      this.core.tone(notes[i], last ? (big ? 0.62 : 0.32) : 0.16,
+        kind === 'harvest' || kind === 'rent' ? 'triangle' : 'sine', 0.095,
+        delay, undefined, false, 3000, 'sfx', i % 2 ? 0.12 : -0.12, 0.006, true, true);
+      if (big) this.core.tone(notes[i] * 2, 0.13, 'sine', 0.028, delay, undefined, false, 4200, 'sfx', 0, 0.005, false, true);
     }
+  }
+
+  playLevelUp() {
+    this.playReward('level');
   }
 
   /** Gemericik gembor siram tanaman yang lembut dan segar. */
@@ -289,10 +304,7 @@ export class SoundEffects {
 
   /** Bunyi petik panen segar (gesekan daun halus + pop ceria masuk Tas). */
   playHarvestPop() {
-    triggerHaptic('light');
-    this.core.noiseBurst(0.065, 0.085, 'highpass', 2400, 1.1, 0);
-    this.core.tone(420, 0.075, 'sine', 0.11, 0.01, 760, false, 2400, 'sfx', -0.08, 0.004, true);
-    this.core.tone(660, 0.11, 'triangle', 0.105, 0.065, 990, false, 2800, 'sfx', 0.08, 0.004, true);
+    this.playReward('harvest');
   }
 
   /** Bel selesai mesin cuci Laundry yang lembut dan mudah dikenali dari jauh. */

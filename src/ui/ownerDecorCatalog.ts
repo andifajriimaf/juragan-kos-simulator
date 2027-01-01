@@ -1,4 +1,4 @@
-import tvImage from './decorAssets/tv.webp';
+import { roomSku,roomIcons } from '../game/core/ownerRoomProducts.ts';
 import { PARTITIONS, PARTITION_KINDS, partitionKind, type PartitionKind } from '../game/core/ownerPartitions.ts';
 import type { PieceId } from '../game/core/ownerDecor.ts';
 import { isWeekly, type OwnedId } from '../game/core/ownerFurniture.ts';
@@ -142,6 +142,11 @@ export function decorThumbnail(key: string) {
   if (key === 'room/homeClock') key = 'sku/wall_clock';
   if (key === 'room/homePhoto' || key === 'room/smallPhoto') key = 'sku/family_photo';
   const sku = key.slice(4);
+  if(key.startsWith('sku/') && roomSku(sku)){
+    visual.textContent=roomIcons[sku];
+    visual.classList.add('decor-rare');
+    return visual;
+  }
   if(key.startsWith('sku/') && isWeekly(sku)){
     visual.textContent={lantern:'🏮',orchid:'🪻',rattanLamp:'💡',stool:'🪑'}[sku];
     visual.classList.add('decor-rare');
@@ -150,10 +155,6 @@ export function decorThumbnail(key: string) {
   const kind = partitionKind(key.slice(5));
   if (kind) {
     visual.dataset.partition = kind;
-    return visual;
-  }
-  if (key === 'sku/tv') {
-    visual.style.background = `center / contain no-repeat url("${tvImage}")`;
     return visual;
   }
   const index = thumbnailFrames.get(key) ?? thumbnailFrames.get('room/plant');

@@ -214,13 +214,6 @@ function renderBankLoanCard(st: GameState, view: BankTabView, loanBal: number, l
                   const defaultCicil = Math.min(loanBal, Math.max(minCicil, Math.min(Math.max(0, st.money), quarter)));
                   const autoDebitOn = Boolean(risk?.loanAutoDebit);
                   return `
-                    <div class="bank-auto-debit" style="padding:7px 9px;border-radius:9px;background:${autoDebitOn ? '#f0fdf4' : '#f8fafc'};border:1px solid ${autoDebitOn ? '#86efac' : '#cbd5e1'};margin-bottom:4px;">
-                      <div style="font-size:11px;line-height:1.35;color:#1e293b;">
-                        <b>Auto-Debit Bulanan:</b> <span style="color:${autoDebitOn ? '#15803d' : '#64748b'};font-weight:800;">${autoDebitOn ? 'AKTIF' : 'NONAKTIF'}</span><br/>
-                        <span style="color:#64748b;font-size:10px;">Potong otomatis min. ${formatRp(minCicil)} tiap 30 hari jika saldo cukup</span>
-                      </div>
-                      <button type="button" id="phone-toggle-loan-autodebit" class="phone-shop-btn ${autoDebitOn ? 'buy' : ''}" style="padding:5px 10px;font-size:11px;${autoDebitOn ? 'background:#16a34a;' : 'background:#e2e8f0;color:#334155;'}">${autoDebitOn ? 'ON' : 'OFF'}</button>
-                    </div>
                     <button id="phone-repay-full" class="phone-shop-btn buy" style="background:linear-gradient(135deg,#16a34a,#15803d);">Lunasin (${formatRp(loanBal)})</button>
                     <button id="phone-toggle-installment" class="phone-shop-btn" style="background:${view.showInstallmentForm ? '#0f172a' : '#ea580c'};color:#fff;">${view.showInstallmentForm ? 'Tutup Cicilan' : 'Nyicil Utang'}</button>
                     ${
@@ -244,6 +237,13 @@ function renderBankLoanCard(st: GameState, view: BankTabView, loanBal: number, l
                         `
                         : ''
                     }
+                    <div class="bank-auto-debit" style="padding:7px 9px;border-radius:9px;background:${autoDebitOn ? '#f0fdf4' : '#f8fafc'};border:1px solid ${autoDebitOn ? '#86efac' : '#cbd5e1'};margin-bottom:4px;">
+                      <div style="font-size:11px;line-height:1.35;color:#1e293b;">
+                        <b>Auto-Debit Bulanan:</b> <span style="color:${autoDebitOn ? '#15803d' : '#64748b'};font-weight:800;">${autoDebitOn ? 'AKTIF' : 'NONAKTIF'}</span><br/>
+                        <span style="color:#64748b;font-size:10px;">Potong otomatis min. ${formatRp(minCicil)} tiap 30 hari jika saldo cukup</span>
+                      </div>
+                      <button type="button" id="phone-toggle-loan-autodebit" class="phone-shop-btn ${autoDebitOn ? 'buy' : ''}" style="padding:5px 10px;font-size:11px;${autoDebitOn ? 'background:#16a34a;' : 'background:#e2e8f0;color:#334155;'}">${autoDebitOn ? 'ON' : 'OFF'}</button>
+                    </div>
                   `;
                 })()
               : tier.loanAllowed

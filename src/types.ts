@@ -363,6 +363,8 @@ export interface LaundryCustomer {
   name: string;
   clothesCount: number; // 1..4 pakaian (Rp 5.000 per pakaian)
   status: 'waiting_dropoff' | 'waiting_pickup';
+  /** Tarif per pakaian saat serah terima, tanpa tip atau bonus. */
+  acceptedPricePerItem?: number;
   machineIndex?: number;
   paymentMethod?: 'cash' | 'qris'; // Tunai (butuh kembalian) atau QRIS
   cashGiven?: number; // Uang tunai yang diserahkan pelanggan (misal Rp 20.000 / 50.000 / 100.000)
@@ -469,6 +471,7 @@ export interface RandomEventTrackerState {
 
 export interface AlumniEntry {
   name: string; roomId: number; day: number; archetype: string;
+  visit?: { kind: 'reuni' | 'berbagi'; day: number; completed: boolean };
   relationship?: number; reason?: 'pindah_baik' | 'tidak_diketahui';
 }
 export interface DepartureEntry {
@@ -515,6 +518,7 @@ export interface StoryProgress {
   tenantReactionDayByKey?: Record<string, number>;
   /** 6.5.7: kalimat sapaan terakhir per penghuni agar tidak berulang. */
   recentTenantLines?: Record<string, string[]>;
+  somad?: import('./story/somad').SomadRecord;
   rivalSomadStage?: number;
   buDewiEpisode?: number;
   kangUjangEpisode?: number;
@@ -534,6 +538,7 @@ export interface StoryProgress {
   cheapRepairDueDay?: number;
   lastWeeklyEventDay?: number;
   seenWeeklyEvents?: string[];
+  festivalStamps?: Partial<Record<import('./game/core/seasons').SeasonId, string>>;
   seenSeasonalFestivals?: string[];
   lastIncidentDay?: number;
   kosMelatiBought?: boolean;
@@ -578,6 +583,10 @@ export interface StoryProgress {
   /** #38 Kenangan ulang tahun yang sudah dirayakan di Album RT 04 (`key:date`). */
   birthdayMemories?: string[];
   /** #41 Hari terakhir alumni mengirim kabar & oleh-oleh via WA. */
+  kosFriends?: { a: string; b: string; since: number; stage: number }[];
+  kosMoments?: { day: number; sender: string; text: string }[];
+  lastKosMomentDay?: number;
+  lastVisitDay?: number;
   lastAlumniGiftDay?: number;
   /** #43 Rekor omzet Laundry harian tertinggi (untuk Koran RT 04 Akhir Musim). */
   bestLaundryDayRevenue?: number;
@@ -848,6 +857,8 @@ export interface GameState {
   prospectiveArrivedDay?: number;
   nightGuest: NightGuestState;
   ojolOrder: OjolOrderState;
+  warungSpecialDay?: number;
+  warungSpecialCount?: number;
   buDewiOrder?: {
     roomIndex: number;
     tenantName: string;

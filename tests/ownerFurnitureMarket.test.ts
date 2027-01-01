@@ -10,8 +10,8 @@ import { renderFurnitureShop } from '../src/ui/modals/ownerFurnitureShop.ts';
 const shops = ['furniture', 'electronics', 'decor_material'] as const;
 const fresh = () => ({ ...createInitialState(), money: 20_000_000, day: 1, timeOfDay: 10 });
 
-test('24 SKU rumah tersedia tepat sekali di tiga ruko, tanpa katalog ganda', () => {
-  assert.deepEqual(shops.map(s => ownerMarketSkus(s).length), [6, 6, 12]);
+test('39 SKU rumah tersedia tepat sekali di tiga ruko, tanpa katalog ganda', () => {
+  assert.deepEqual(shops.map(s => ownerMarketSkus(s).length), [19, 6, 14]);
   const all = shops.flatMap(ownerMarketSkus);
   assert.deepEqual([...new Set(all)].sort(), Object.keys(OWNER_FURNITURE_CATALOG).filter(sku => !isWeekly(sku)).sort());
 });
@@ -20,23 +20,27 @@ test('seluruh barang masuk gudang Rumah Juragan yang sama dengan toko HP, bukan 
   const st = fresh();
   const before = structuredClone(st.inventory);
   const start = st.money;
-  let spent = 0;
+  let spent = 0, count = 0;
   for (const shop of shops) {
+    st.ownerFurniture={nextId:1,items:[]};
     for (const sku of ownerMarketSkus(shop)) {
       const res = buyOwnerFurnitureInMarket(st, shop, sku);
       assert.ok(res.ok);
       spent += res.amount;
+      count++;
+      assert.equal(st.ownerFurniture.items.at(-1)?.sku,sku);
     }
   }
-  assert.equal(st.ownerFurniture?.items.length, 24);
+  assert.equal(st.ownerFurniture?.items.length, 14);
+  assert.equal(count,39);
   assert.equal(st.money, start-spent);
   assert.deepEqual(st.inventory, before);
-  assert.match(renderFurnitureShop(st, 'warehouse'), /24 di gudang/);
+  assert.match(renderFurnitureShop(st, 'warehouse'), /14 di gudang/);
   assert.ok(buyFurnitureInMarket(st, 'kasur').ok);
   assert.equal(st.inventory.kasur, (before.kasur ?? 0) + 1);
-  assert.equal(st.ownerFurniture?.items.length, 24);
+  assert.equal(st.ownerFurniture?.items.length, 14);
   assert.ok(buyOwnerFurniture(st, 'plant').ok);
-  assert.equal(st.ownerFurniture?.items.length, 25);
+  assert.equal(st.ownerFurniture?.items.length, 15);
 });
 
 test('promo -15% menggunakan harga ruko dan saldo yang ditampilkan, tanpa ongkir', () => {

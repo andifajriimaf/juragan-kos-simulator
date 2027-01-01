@@ -1,5 +1,7 @@
 import type { PlayerControls } from '../../controls/PlayerControls';
-import { worldPoint } from '../../game/core/ownerDecor.ts';
+import { recovery } from '../../game/core/ownerActivities.ts';
+import { segmentIntersectsBox2D } from '../../world/kosUtils';
+import { accessError, worldPoint, type Placement } from '../../game/core/ownerDecor.ts';
 import {
   activityFor,
   activityLabels,
@@ -14,6 +16,11 @@ const programs: Record<HomeAction, string[]> = {
   read: ['Baca buku berkebun', 'Baca majalah interior'],
   tv: ['Nonton kabar RT 04', 'Nonton acara kuliner'],
   sofa: ['Duduk santai'],
+  bath:['Mandi air hangat','Mandi air sejuk'], toilet:['Gunakan dan siram toilet'],
+  wash:['Cuci tangan pakai sabun'],dry:['Keringkan tangan'],tidy:['Lap meja sampai bersih'],
+  dishes:['Cuci dan tiriskan piring'],drink:['Minum air dingin'],mirror:['Rapikan rambut'],
+  clothes:['Lipat baju'],work:['Catat pemasukan kos','Susun jadwal perawatan'],
+  sit:['Duduk di kursi'],notes:['Tulis rencana besok'],sleep:[],
 };
 const lines: Record<HomeAction, string[]> = {
   cook: [
@@ -29,6 +36,13 @@ const lines: Record<HomeAction, string[]> = {
     '“Dari tepi danau, warga menikmati sore sambil memancing di dermaga.”',
     '“Rahasia nasi goreng yang harum? Tumis dulu bawang putih sampai keemasan.”',
   ],
+  bath:['Uap hangat membuat bahu terasa ringan.','Segar sekali setelah seharian mengurus kos.'],
+  toilet:['Toilet sudah disiram. Jangan lupa cuci tangan.'],wash:['Busa sabun sudah terbilas bersih.'],
+  dry:['Tangan kering, handuk kembali ke tempatnya.'],tidy:['Permukaan meja kembali bersih.'],
+  dishes:['Piring bersih sudah ditiriskan.'],drink:['Seteguk air dingin terasa menyegarkan.'],
+  mirror:['Rambut rapi, siap menyapa penghuni.'],clothes:['Baju sudah terlipat rapi di lemari.'],
+  work:['Catatan pemasukan hari ini sudah rapi.','Jadwal perawatan kos sudah tersusun.'],
+  sit:['Duduk sebentar sambil menyusun rencana.'],notes:['Rencana besok sudah tercatat.'],sleep:[],
   sofa: ['Sebentar saja, biarkan urusan kos menunggu. Empuk juga sofa ini.'],
 };
 interface Host {
@@ -36,6 +50,8 @@ interface Host {
   state: HomeState;
   layout: OwnerLayout;
   sit(active: boolean): void;
+  sleep(bed:Placement):void;
+  warn(message:string):void;
   save(): void;
   open(title: string, html: string): void;
   close(): void;
@@ -50,10 +66,26 @@ export function useHomeItem(host: Host, id: string) {
   const spot = worldPoint(piece, 0, 0.08);
   const { x, y, z } = controls.playerPos;
   if (Math.hypot(spot.x - x, spot.z - z) > 3) return;
+  for(const panel of layout.partitions) {
+    for(const box of [panel.collider,panel.jamb]) {
+      if(box && segmentIntersectsBox2D(x,z,spot.x,spot.z,box.minX,box.maxX,box.minZ,box.maxZ)) {
+        host.warn('Dekati perabot dari sisi ruangan yang sama.');
+        return;
+      }
+    }
+  }
+  if(action==='sleep') {
+    // Older saves accepted extra beds without a safe wake position.
+    const problem=accessError(layout.items,layout.house);
+    if(problem) host.warn(problem);
+    else host.sleep(piece);
+    return;
+  }
+  const seated=action==='sofa' || action==='sit';
   const yaw = controls.charFacingYaw;
   const title = activityLabels[action];
   const perform = (i: number) => {
-    if (action === 'sofa') {
+    if (seated) {
       controls.sitDownAt(spot.x, 0, spot.z, spot.facingYaw);
       host.sit(true);
     }
@@ -68,15 +100,14 @@ export function useHomeItem(host: Host, id: string) {
       programs[action][i],
       '<p>' +
         lines[action][i] +
-        '</p><p><strong>' +
-        result +
-        '</strong></p><button class="btn btn-primary" id="home-done">' +
-        (action === 'sofa' ? 'Berdiri' : 'Selesai') +
+        '</p>' + (recovery[action] ? '<p><strong>'+result+'</strong></p>' : '') +
+        '<button class="btn btn-primary" id="home-done">' +
+        (seated ? 'Berdiri' : 'Selesai') +
         '</button>',
     );
     document.getElementById('home-done')!.onclick = host.close;
   };
-  if (action === 'sofa') {
+  if (seated) {
     perform(0);
     return () => {
       controls.standUpAt(x, y, z, yaw);
@@ -85,7 +116,7 @@ export function useHomeItem(host: Host, id: string) {
   }
   host.open(
     title,
-    '<p>Pilih kegiatan di rumah. Bonus energi tersedia sekali sehari untuk tiap jenis kegiatan.</p>' +
+    (recovery[action] ? '<p>Bonus energi sekali sehari untuk kegiatan ini.</p>' : '') +
       programs[action]
         .map((label, i) => '<button class="btn btn-primary" id="home-program-' + i + '">' + label + '</button>')
         .join(' '),

@@ -49,42 +49,26 @@ export const CORE_LEVELS: StoryChapter[] = [
     title: 'Level 1: Warisan Kos Kumuh',
     narrative:
       'Kosan baru saja diwariskan dalam kondisi kumuh. Rapikan lingkungan dan terima anak kos pertamamu!',
-    objectiveLabel: 'Selesaikan 5 misi awal merapikan kos',
+    objectiveLabel: 'Siapkan kos untuk penghuni pertama · 4 misi',
     rewardMoney: 75_000,
     rewardRating: 0.15,
     missions: [
       {
         id: 'l1_trash',
-        label: 'Bersihkan semua sampah di halaman & teras (dekati & klik tumpukan sampah)',
+        label: 'Bersihkan halaman dan teras. Cabut rumput jika ingin bonus kerapian.',
         progressText: (st) => {
-          const total = st.trashSpots.length || 1;
-          const cleaned = st.trashSpots.filter((t) => !t.active).length;
+          const yard = st.trashSpots.filter(t => t.roomIndex === null);
+          const total = yard.length;
+          const cleaned = yard.filter((t) => !t.active).length;
           return `${cleaned}/${total}`;
         },
-        isDone: (st) => st.trashSpots.every((t) => !t.active),
-      },
-      {
-        id: 'l1_weeds',
-        label: 'Cabut minimal 5 rumput liar di halaman & pagar (dekati & klik rumput liar)',
-        progressText: (st) => {
-          const autoCleared =
-            (st.exteriorPaint && st.exteriorPaint !== 'default') ||
-            (st.kosTheme && st.kosTheme !== 'klasik') ||
-            !!st.upgrades.fasad_mewah;
-          const pulled = autoCleared ? 5 : Math.min(5, st.pulledWeedIds?.length ?? 0);
-          return `${pulled}/5`;
-        },
-        isDone: (st) =>
-          (st.exteriorPaint && st.exteriorPaint !== 'default') ||
-          (st.kosTheme && st.kosTheme !== 'klasik') ||
-          !!st.upgrades.fasad_mewah ||
-          (st.pulledWeedIds?.length ?? 0) >= 5,
+        isDone: (st) => st.trashSpots.every((t) => t.roomIndex !== null || !t.active),
       },
       {
         id: 'l1_lamp',
         label: 'Perbaiki lampu rusak di Kamar 103 (masuk kamar lalu klik saklar/lampu)',
-        progressText: (st) => (st.rooms.every((r) => !r.lampBroken) ? '1/1' : '0/1'),
-        isDone: (st) => st.rooms.every((r) => !r.lampBroken),
+        progressText: (st) => (st.rooms.every((r) => r.id !== 103 || !r.lampBroken) ? '1/1' : '0/1'),
+        isDone: (st) => st.rooms.every((r) => r.id !== 103 || !r.lampBroken),
       },
       {
         id: 'l1_tenant',
@@ -421,7 +405,7 @@ export const CORE_LEVELS: StoryChapter[] = [
     id: 15,
     title: 'Level 15: Taipan Properti Nusantara',
     narrative:
-      'Dari kos 3 kamar kumuh warisan orang tua yang dulu diremehkan Juragan Somad, kini rumah ini jadi kebanggaan seluruh RT 04. Tuntaskan bab inti bersama warga di Festival Musiman & raih epilog perjalananmu!',
+      'Dari kos 3 kamar kumuh warisan orang tua yang dulu diremehkan Juragan Somad, kini rumah ini jadi kebanggaan seluruh RT 04. Rayakan bersama warga di Festival Musiman sebelum bersiap membuka Blok B!',
     objectiveLabel: 'Rating 4.4, 6 cerita pribadi, & ikuti 1 Festival Musiman',
     rewardMoney: 2_000_000,
     rewardRating: 0.25,

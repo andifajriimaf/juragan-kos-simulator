@@ -6,6 +6,7 @@
 // angka, & semua teksnya tetap identik.
 
 import type { GameState, RoomState, TrashSpotState } from '../types.ts';
+import { closeSomadDay, somadView } from '../story/somad.ts';
 import { recordDailyReportSnapshot } from '../game/core/weeklyReport.ts';
 import { growBackWeeds } from '../game/core/weedRegrow.ts';
 import { ensureStoryProgress } from '../story/story.ts';
@@ -71,6 +72,7 @@ export const ADVANCE_DAY_PHASE_COUNT = 5;
 export function runAdvanceDayPhase(phase: number, ctx: AdvanceDayCtx): void {
   switch (phase) {
     case 0:
+      ctx.somadResult = closeSomadDay(ctx.st);
       settleSideBusinessAndOvernight(ctx);
       break;
     case 1:
@@ -108,6 +110,17 @@ export function finishAdvanceDay(ctx: AdvanceDayCtx): void {
     ctx.monthlyBillSummaryHtml = `${renderSeasonalNewspaperHtml(newspaper)}${ctx.monthlyBillSummaryHtml}`;
   }
 
+  const result = ctx.somadResult;
+  if (result) {
+    if (result.rating) host.clampRating(result.rating, 'satisfaction');
+    if (result.happiness) {
+      for (const room of st.rooms) if (room.tenant) host.adjustTenantSatisfaction(room.tenant, result.happiness);
+    }
+    host.pushWaSimple(-1, result.message, { name: 'Juragan Somad', role: 'Kos Melati' });
+    events.push('Somad · ' + result.message);
+  } else if ((st.day - 4) % 5 === 0 && somadView(st)?.canStart) {
+    events.push('Somad mengajak tanding atau kerja bakti. Buka HP → Prestasi → Rival.');
+  }
   const serviceEvent = tickEndgameService(st);
   if (serviceEvent) events.push(serviceEvent);
   host.syncAndSave();

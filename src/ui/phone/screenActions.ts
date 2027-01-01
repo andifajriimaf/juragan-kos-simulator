@@ -1,3 +1,4 @@
+import { setFinder, toggleFavorite } from './appShortcuts.ts';
 import { closeSlimMenu } from './slimControls.ts';
 import { approvePurchase, dismissPurchasePreview, furniturePurchasePreview, plantPurchasePreview, upgradePurchasePreview, maintenancePurchasePreview } from './purchasePreview.ts';
 import { getRoomBlock } from '../../game/economy/roomRent.ts';
@@ -59,6 +60,7 @@ export interface PhoneScreenHost {
   mapSelectedPin: MapPinId | null;
   billingBlock: BillingBlockFilter;
   shopCategory: ShopCategoryTab;
+  taskView: string;
   shopRoomIdx: number;
   renovasiFilter: RenovasiFilter;
   bankTab: BankSubTab;
@@ -126,7 +128,7 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
     const ds = clickedBtn.dataset;
     const isNavOnly = Boolean(
       (ds.delivery && !ds.confirmPurchase) ||
-      ds.weatherBack !== undefined || ds.mid || ds.roomFilter || clickedBtn.id === 'wa-back' || ds.openApp || ds.app || ds.waFilter || ds.shopCat || ds.shopRoom || ds.billingBlock || ds.bankTab || ds.rivalTab || ds.renovFilter || ds.calDate || ds.waOpen || ds.mapRoom || ds.mapPin || ds.mapPinClose || clickedBtn.id === 'phone-go-home' || clickedBtn.id === 'btn-next-phone-guide' || clickedBtn.id === 'btn-prev-phone-guide' || clickedBtn.id === 'btn-dismiss-phone-guide' || clickedBtn.id === 'btn-open-phone-guide'
+      ds.launch || ds.findApp !== undefined || ds.favoriteApp || ds.taskView || ds.weatherBack !== undefined || ds.mid || ds.roomFilter || clickedBtn.id === 'wa-back' || ds.openApp || ds.app || ds.waFilter || ds.shopCat || ds.shopRoom || ds.billingBlock || ds.bankTab || ds.rivalTab || ds.renovFilter || ds.calDate || ds.waOpen || ds.mapRoom || ds.mapPin || ds.mapPinClose || clickedBtn.id === 'phone-go-home' || clickedBtn.id === 'btn-next-phone-guide' || clickedBtn.id === 'btn-prev-phone-guide' || clickedBtn.id === 'btn-dismiss-phone-guide' || clickedBtn.id === 'btn-open-phone-guide'
     );
     if (!isNavOnly) {
       const tapKey = `${clickedBtn.id || ''}|${JSON.stringify(ds)}|${clickedBtn.textContent?.trim().slice(0, 24) || ''}`;
@@ -256,7 +258,16 @@ function handlePhoneHomeSection(ctx: PhoneClickCtx): boolean {
     host.cb.onSettings?.();
     return true;
   }
+  const taskView = pick('[data-task-view]')?.dataset.taskView;
+  if (taskView || pick('[data-agenda-more]')) {
+    click();
+    host.taskView = taskView ?? 'story';
+    host.render();
+    return true;
+  }
   if (pick('[data-show-order]')) {
+    host.taskView = 'story';
+    host.render();
     click();
     const order = host.screenEl.querySelector<HTMLDetailsElement>('[data-phone-section="order"]');
     if (order) {
@@ -288,7 +299,17 @@ function handlePhoneHomeSection(ctx: PhoneClickCtx): boolean {
     host.render();
     return true;
   }
-  const appBtn = pick('[data-app]');
+  const finder = pick('[data-find-app]');
+  if (finder) {
+    setFinder(host.screenEl, finder.getAttribute('aria-expanded') !== 'true');
+    return true;
+  }
+  const favorite = pick('[data-favorite-app]');
+  if (favorite) {
+    toggleFavorite(host.screenEl, favorite.dataset.favoriteApp!);
+    return true;
+  }
+  const appBtn = pick('[data-app], [data-launch]');
   if (appBtn) {
     click();
     if (appBtn.dataset.app === 'rooms') {
@@ -298,7 +319,7 @@ function handlePhoneHomeSection(ctx: PhoneClickCtx): boolean {
       host.render();
       return true;
     }
-    const app = appBtn.dataset.app as PhoneAppTab;
+    const app = (appBtn.dataset.app ?? appBtn.dataset.launch) as PhoneAppTab;
     if (app === 'peta') host.mapSelectedPin = null;
     const laundry = app === 'renovasi' && appBtn.hasAttribute('data-laundry-renov');
     if (app === 'renovasi') host.renovasiFilter = laundry ? 'ekspansi' : 'kategori';
@@ -309,6 +330,11 @@ function handlePhoneHomeSection(ctx: PhoneClickCtx): boolean {
     if (app === 'wa') host.cb.onMarkWaRead();
     host.render();
     if (laundry) {
+      const filter = host.screenEl.querySelector<HTMLSelectElement>('[data-hp-filter="renov"]');
+      if (filter) {
+        filter.value = '';
+        filter.dispatchEvent(new Event('change', { bubbles: true }));
+      }
       const card = host.screenEl.querySelector('#phone-shop-side-biz')?.closest('details');
       if (card) {
         card.open = true;
@@ -372,12 +398,6 @@ function handlePhoneTasksSection(ctx: PhoneClickCtx): boolean {
   const { host, pick, click } = ctx;
   // ── Tugas Harian ──
   // P4-03: pilih fokus target aktivitas harian sesuai strategi pemain.
-  if (pick('[data-agenda-more]')) {
-    const sheet = host.screenEl.querySelector<HTMLDetailsElement>('.agenda-sheet[open]');
-    if (sheet) sheet.open = false;
-    host.screenEl.querySelector('.agenda-more')?.scrollIntoView({ block: 'start' });
-    return true;
-  }
   const focusBtn = pick('[data-task-focus]');
   if (focusBtn) {
     const focusId = focusBtn.dataset.taskFocus;
@@ -691,10 +711,17 @@ function handlePhoneWaSection(ctx: PhoneClickCtx): boolean {
           host.activeTab = 'shop';
         }
         host.render();
+        const filter = host.screenEl.querySelector<HTMLSelectElement>('[data-hp-filter="renov"]');
+        if (filter && filter.value) {
+          filter.value = '';
+          filter.dispatchEvent(new Event('change', { bubbles: true }));
+        }
         if (kind === 'paint') {
           // Setelah render memulihkan scroll lama, prioritaskan permintaan WA sebelum layar tampil.
           const list = host.screenEl.querySelector<HTMLElement>('.phone-shop-body');
           const paint = list?.querySelector('[data-shop-paint].shop-requested');
+          const detail = paint?.closest('details');
+          if (detail) detail.open = true;
           if (paint) paint.scrollIntoView({ behavior: 'instant', block: 'center' });
           else if (list) list.scrollTop = 0;
           break;
@@ -744,6 +771,11 @@ function handlePhoneWaSection(ctx: PhoneClickCtx): boolean {
 function handlePhoneCalendarSection(ctx: PhoneClickCtx): boolean {
   const { host, st, pick, click, goHome } = ctx;
   // ── Kalender ──
+  if (pick('[data-festival-today]')) {
+    click();
+    host.cb.onFestivalToday?.();
+    return true;
+  }
   const calDateBtn = pick('[data-cal-date]');
   if (calDateBtn) {
     click();
@@ -797,6 +829,13 @@ function handlePhoneBillingSection(ctx: PhoneClickCtx): boolean {
 function handlePhoneRivalSection(ctx: PhoneClickCtx): boolean {
   const { host, st, pick, click, goHome } = ctx;
   // ── Rival & Prestasi ──
+  const somad = pick('[data-somad]')?.dataset.somad;
+  if (somad === 'duel' || somad === 'team') {
+    click();
+    host.cb.onSomadChoice?.(somad);
+    host.render();
+    return true;
+  }
   const rivalTabBtn = pick('[data-rival-tab]');
   if (rivalTabBtn) {
     click();
@@ -815,6 +854,16 @@ function handlePhoneRivalSection(ctx: PhoneClickCtx): boolean {
   if (claimAchBtn) {
     click();
     host.cb.onClaimAchievement(claimAchBtn.dataset.claimAch!);
+    return true;
+  }
+  const invite = pick('[data-invite-alumni]');
+  if (invite) {
+    const kind = invite.dataset.inviteAlumni;
+    if (kind === 'reuni' || kind === 'berbagi') {
+      click();
+      host.cb.onInviteAlumni?.(Number(invite.dataset.alumniIndex), kind);
+      host.render();
+    }
     return true;
   }
   if (pick('#phone-buy-melati')) {

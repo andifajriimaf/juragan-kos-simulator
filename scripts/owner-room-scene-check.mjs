@@ -38,6 +38,53 @@ try {
     getOwnerRoomWalkBounds, ownerRoomSize, OWNER_ROOM_ORIGIN_X, OWNER_ROOM_ORIGIN_Z,
     OWNER_ROOM_ENTRY, OWNER_ROOM_WAKE_SPOT,
   } = await vite.ssrLoadModule('/src/game/core/ownerRoom.ts');
+  const { roomProducts } = await vite.ssrLoadModule('/src/game/core/ownerRoomProducts.ts');
+  const { createCatalogModel } = await vite.ssrLoadModule('/src/world/ownerCatalogModels.ts');
+  for (const [sku, spec] of Object.entries(roomProducts)) {
+    const model = createCatalogModel(sku);
+    const dimensions = new Box3().setFromObject(model).getSize(new Vector3());
+    assert.ok(dimensions.distanceTo(new Vector3(spec.width,spec.height,spec.depth)) < 1e-5, sku);
+    assert.equal(model.children.length,1);
+    assert.ok(model.children[0].geometry.attributes.position.count/3 <= 2200,sku);
+    disposeObject3D(model);
+  }
+  for (const support of ['wall_shelf','teaTable']) {
+    const room = new OwnerRoomScene({house:4,bed:1,desk:1,storage:1,lounge:1});
+    const layout = room.layout;
+    const inventory = {nextId:4,items:['miniPot','journals',support].map((sku,i)=>({id:'owned-'+(i+1),sku}))};
+    layout.load({},inventory);
+    room.setEditing(true);
+    const parent = layout.install('owned-3');
+    const plant = layout.install('owned-1');
+    const books = layout.install('owned-2');
+    assert.ok(parent && plant && books,support);
+    assert.equal(books.anchor,parent.id);
+    assert.ok(books.offset);
+    assert.equal(layoutError(layout.items,4),'');
+    const checkModels = () => {
+      for(const id of ['owned-1','owned-2','owned-3']) {
+        const item=layout.get(id);
+        const world=item.root.getWorldPosition(new Vector3());
+        assert.ok(Math.abs(world.x-OWNER_ROOM_ORIGIN_X-item.x)<1e-5,id);
+        assert.ok(Math.abs(world.z-OWNER_ROOM_ORIGIN_Z-item.z)<1e-5,id);
+      }
+    };
+    checkModels();
+    const saved = layout.snapshot();
+    if (support==='teaTable') {
+      layout.move(parent,{x:2,z:0,turn:1});
+      assert.ok(Math.abs(books.z+books.offset/100)<1e-5);
+      assert.equal(plant.x,2);
+      checkModels();
+    }
+    layout.store(parent.id);
+    assert.ok(!layout.items.some(p=>p.sku));
+    layout.load(saved,inventory);
+    checkModels();
+    assert.deepEqual(layout.snapshot(),saved);
+    assert.equal(layoutError(layout.items,4),'');
+    disposeObject3D(room.group);
+  }
   let previousWidth = 0;
   let baseMeshes = 0;
   const scene = new Scene();
@@ -183,6 +230,27 @@ try {
       assert.ok(tints.size>=4,'two face colors and wooden trim');
       assert.ok(collides(x+1.7,z));
       const footprint={...long.collider};
+      const wallMesh=long.root.children[0];
+      const meshCount=long.root.children.length;
+      for(let wall=7;wall<=12;wall++){
+        room.applyLook({...look,wall,sides:undefined});
+        const map=wallMesh.material.map;
+        assert.ok(map?.isCanvasTexture);
+        let shared=0;
+        room.group.traverse(o=>{if(o.isMesh && o.material.map===map)shared++});
+        assert.equal(shared,4,'three outer walls and one partition share a tile');
+        assert.equal(long.root.children.length,meshCount);
+        assert.deepEqual(long.collider,footprint);
+        room.applyLook({...look,wall,sides:undefined});
+        assert.equal(wallMesh.material.map,map);
+        for(const sign of [-1,1]){
+          const values=new Set();
+          for(let i=0;i<normal.count;i++) if(normal.getZ(i)*sign>.99)values.add(color.getX(i));
+          assert.ok(values.has(1) && values.size>=3,'paint both faces and keep wooden trim');
+        }
+      }
+      room.applyLook(look);
+      assert.equal(wallMesh.material.map,null);
       room.updateWallCutaway(x+1.88,z-2,x+1.88,z+1);
       assert.ok(long.root.scale.y<1);
       assert.deepEqual(long.collider,footprint);

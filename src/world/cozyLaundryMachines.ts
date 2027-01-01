@@ -1,3 +1,4 @@
+import { bindDoors, bindLaundryHint } from './laundryMotion.ts';
 import * as THREE from 'three';
 import { ColoredParts } from './coloredParts.ts';
 import { makeBadgeSprite, tagInteractable } from './kosUtils.ts';
@@ -6,7 +7,7 @@ import type { SideBusinessHost } from './sideBusinessBuilder.ts';
 
 // One cabinet geometry per shop, including both bezels, brass pulls and reflections.
 // Only clothes, wash effects, LEDs and the badge change at runtime.
-function cabinet(premium: boolean) {
+function cabinet(premium: boolean, closed = true) {
   const p = new ColoredParts();
   const width = premium ? 0.96 : 0.78;
   const edge = premium ? 0x194840 : 0x407789;
@@ -18,6 +19,10 @@ function cabinet(premium: boolean) {
     p.add(new THREE.PlaneGeometry(width, 0.145), edge, 0, y + 0.375, 0.342);
     p.add(new THREE.PlaneGeometry(0.185, 0.05), trim, -width * 0.29, y + 0.375, 0.345);
     p.add(new THREE.CircleGeometry(0.045, 8), 0xffde99, 0, y + 0.375, 0.345);
+    if (!closed) {
+      p.add(new THREE.CircleGeometry(radius, 16), 0x162932, 0, y, 0.351);
+      continue;
+    }
     p.add(new THREE.RingGeometry(radius - 0.043, radius, 16), trim, 0, y, 0.354);
     p.add(new THREE.CircleGeometry(radius - 0.043, 16), 0x192a35, 0, y, 0.354);
     p.add(new THREE.CircleGeometry(radius - 0.063, 16), y > 1 ? 0x436465 : 0x36505a, 0, y, 0.356);
@@ -38,6 +43,13 @@ function foldedLoad() {
 
 export function buildLaundryTowers(host: SideBusinessHost, parent: THREE.Group, premium: boolean) {
   const body = cabinet(premium);
+  const shell = cabinet(premium, false);
+  const radius = premium ? 0.305 : 0.28;
+  const rim = new ColoredParts();
+  rim.add(new THREE.RingGeometry(radius - 0.043, radius, 16), premium ? 0xdfa752 : 0x89bfd3, radius, 0, 0);
+  rim.add(new THREE.CircleGeometry(radius - 0.043, 16), 0x36505a, radius, 0, 0);
+  rim.box(0x244550, 0.045, 0.132, 0.038, radius * 2 - 0.013, 0, 0.014);
+  const hatch = rim.finish();
   const loads = foldedLoad();
   const finish = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 });
   const display = new THREE.PlaneGeometry(0.129, 0.053);
@@ -60,7 +72,10 @@ export function buildLaundryTowers(host: SideBusinessHost, parent: THREE.Group, 
   positions.forEach((x, index) => {
     const group = new THREE.Group();
     group.position.set(x, 0.14, z);
-    group.add(new THREE.Mesh(body, finish));
+    const closed = new THREE.Mesh(body, finish);
+    group.add(closed);
+    bindDoors(group, closed, shell, hatch, radius);
+    if (index === 0) bindLaundryHint(group);
     const drum = (y: number, effect: THREE.Material) => {
       const spin = new THREE.Group();
       spin.position.set(0, y, 0.364);

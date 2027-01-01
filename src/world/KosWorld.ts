@@ -1,3 +1,4 @@
+import { laundryLoad } from './laundryTierProps.ts';
 import { deferHiddenVisual, markRoomInterior } from './kosTransforms.ts';
 import { seatedViews } from './roomSight.ts';
 import { registerKosSurface } from './kosSurface.ts';
@@ -109,7 +110,9 @@ import {
 import { buildGardenPondsGroup } from './gardenPondsBuilder';
 import { buildBlockBExpansionGroup } from './blockBBuilder';
 import { buildDedicatedLaundryBuilding } from './laundryBuildingBuilder';
-import { isPointInsideLaundryInterior, LAUNDRY_LOT } from './laundryBounds';
+import { needsService } from '../game/economy/laundryOperations.ts';
+import { carryMotion } from './laundryHandover.ts';
+import { isPointInsideLaundryInterior, LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from './laundryBounds';
 import {
   buildSideBusinessProps as buildSideBusinessPropsGroup,
   buildSideBusinessShell as buildSideBusinessShellGroup,
@@ -1299,7 +1302,11 @@ export class KosWorld {
     }
   }
 
-  public isLaundryStaffAtTarget(): boolean {
+  public isLaundryStaffAtTarget(customerId?: string | null): boolean {
+    if (customerId) {
+      const v = this.laundryCustomerVisuals.get(customerId);
+      if (v && Math.hypot(v.root.position.x - v.targetX, v.root.position.z - v.targetZ) > 0.15) return false;
+    }
     if (!this.laundryStaffRig) return true;
     const pos = this.laundryStaffRig.group.position;
     return Math.hypot(this.laundryStaffTargetX - pos.x, this.laundryStaffTargetZ - pos.z) <= 0.14;
@@ -2697,7 +2704,6 @@ export class KosWorld {
         set laundryStaffBasketClean(v) { if (v) deferHiddenVisual(v); self.laundryStaffBasketClean = v; },
         get onRivalArrived() { return self.onRivalArrived; },
         removeInteractable: (obj) => this.removeInteractable(obj),
-        createLaundryBasketMesh: (clean, cnt) => this.createLaundryBasketMesh(clean, cnt),
       },
       state
     );
@@ -3347,7 +3353,6 @@ export class KosWorld {
         get doorDroppedPkgGroup() { return self.doorDroppedPkgGroup; },
         set doorDroppedPkgGroup(v) { if (v) deferHiddenVisual(v); self.doorDroppedPkgGroup = v; },
         mat: (color, roughness, map, mutable?: boolean) => self.mat(color, roughness, map, mutable),
-        createLaundryBasketMesh: (clean, count) => self.createLaundryBasketMesh(clean, count),
       },
       state
     );
@@ -3360,6 +3365,7 @@ export class KosWorld {
   }
 
   private syncLaundryMachinesVisual(laundry: NonNullable<GameState['laundry']>, held: NonNullable<GameState['laundry']>['held']) {
+    const loadable = held && !held.clean && held.stainCleaned !== false;
     // 2. Sync 3 stacked washer (bottom) + dryer (top) machines
     for (let i = 0; i < laundry.machines.length; i++) {
       const m = laundry.machines[i];
@@ -3377,8 +3383,8 @@ export class KosWorld {
         vm.ledMat.emissive.setHex(0x64748b);
         vm.dryerLedMat.color.setHex(0x94a3b8);
         vm.dryerLedMat.emissive.setHex(0x64748b);
-        badgeText = held && !held.clean ? 'ISI' : `M${i + 1}`;
-        badgeBg = held && !held.clean ? '#0284c7' : '#64748b';
+        badgeText = loadable && !needsService(m) ? 'ISI' : `M${i + 1}`;
+        badgeBg = loadable && !needsService(m) ? '#0284c7' : '#64748b';
       } else if (m.status === 'prep_wash') {
         vm.ledMat.color.setHex(0xfbbf24);
         vm.ledMat.emissive.setHex(0xd97706);
@@ -3392,7 +3398,7 @@ export class KosWorld {
         vm.dryerLedMat.color.setHex(0x94a3b8);
         vm.dryerLedMat.emissive.setHex(0x64748b);
         const pct = Math.min(99, Math.round(m.progress * 100));
-        badgeText = `C ${pct}%`;
+        badgeText = `C${i + 1} ${pct}%`;
         badgeBg = '#0284c7';
       } else if (m.status === 'washed') {
         vm.ledMat.color.setHex(0x4ade80);
@@ -3407,7 +3413,7 @@ export class KosWorld {
         vm.dryerLedMat.color.setHex(0xfb923c);
         vm.dryerLedMat.emissive.setHex(0xea580c);
         const pct = Math.min(99, Math.round(m.progress * 100));
-        badgeText = `K ${pct}%`;
+        badgeText = `K${i + 1} ${pct}%`;
         badgeBg = '#ea580c';
       } else {
         vm.ledMat.color.setHex(0x94a3b8);
@@ -3421,6 +3427,9 @@ export class KosWorld {
       if (vm.lastBadgeKey !== key) {
         vm.lastBadgeKey = key;
         const cacheBadge = m.status !== 'washing' && m.status !== 'drying';
+        const size = this.currentSideBusiness.startsWith('laundry_lux_') ? 0.84 : 0.62;
+        vm.badge.scale.set(!cacheBadge || badgeText.length > 3 ? size * 2 : size * 0.76,
+          !cacheBadge ? size : size * 0.76, 1);
         if (!cacheBadge && repaintProgress(vm.badge, badgeText, badgeBg)) continue;
         this.setSpriteBadge(vm.badge, badgeText, badgeBg, cacheBadge);
         const map = vm.badge.material.map;
@@ -3439,7 +3448,9 @@ export class KosWorld {
         interactables: this.interactables,
         get isRaining() { return self.isRaining; },
         removeInteractable: (obj) => this.removeInteractable(obj),
-        createLaundryBasketMesh: (clean, cnt) => this.createLaundryBasketMesh(clean, cnt),
+        createLaundryBasketMesh: (clean, cnt) => clean
+          ? laundryLoad(Boolean(state.upgrades.laundry_mewah), true, cnt)
+          : this.createLaundryBasketMesh(false, cnt),
         setSpriteBadge: (sp, text, bg) => this.setSpriteBadge(sp, text, bg),
       },
       state,
@@ -5243,7 +5254,16 @@ export class KosWorld {
   }
 
   private updateLaundryMachines(dt: number, elapsed: number, state: GameState) {
-    stepLaundryAnimation(this.getSideBusinessAnimHost(), dt, elapsed, state);
+    if (state.sideBusiness !== 'laundry') return;
+    const p = this.playerRoot.position;
+    const lux = Boolean(state.upgrades.laundry_mewah);
+    const lot = lux ? LAUNDRY_LOT : LAUNDRY_BASIC_LOT;
+    const inside = isPointInsideLaundryInterior(p.x, p.z, lux);
+    const nearby = Math.abs(p.x - lot.centerX) < 14 && Math.abs(p.z - lot.centerZ) < 14;
+    if (this.playerLaundryBasket?.visible) {
+      carryMotion(this.playerLaundryBasket, Boolean(this.playerRig?.isWalking), elapsed, 0.92, 0.34);
+    }
+    stepLaundryAnimation(this.getSideBusinessAnimHost(), dt, elapsed, state, inside, nearby);
   }
 
   private updateWarungCustomers(dt: number, elapsed: number, state: GameState) {

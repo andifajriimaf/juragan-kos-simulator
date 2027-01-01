@@ -1,3 +1,5 @@
+import { laundryRateLabel } from '../game/economy/laundryService.ts';
+import { simpleTill } from './laundryTierProps.ts';
 import { batchLaundryProps, laundryDetails, laundryPlants, laundryRoof } from './cozyLaundry.ts';
 import { buildLaundryTowers } from './cozyLaundryMachines.ts';
 import * as THREE from 'three';
@@ -241,14 +243,12 @@ function buildLaundryShopProps(host: SideBusinessHost, g: THREE.Group, isLuxLaun
       scaleHead.position.set(-1.15, 1.33, laundryCounterZ - 0.14);
       g.add(scaleHead);
 
-      // 2. Neatly plastic-wrapped finished laundry bundles on counter center-left
-      const wrapMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.45, roughness: 0.15 });
+      // 2. Neatly folded laundry bundles on counter center-left
       const bundleCols = [0x60a5fa, 0xfb7185, 0x34d399];
       bundleCols.forEach((bcol, bi) => {
         const by = 1.07 + bi * 0.095;
         host.addBox(0.38, 0.08, 0.28, -0.45, by, laundryCounterZ - 0.02, host.mat(bcol, 0.78), g, false, false);
       });
-      host.addBox(0.41, 0.3, 0.31, -0.45, 1.17, laundryCounterZ - 0.02, wrapMat, g, false, false);
 
       // 3. Papan Cek Noda (4 Botol Warna + Kemeja + Sikat) di tengah meja konter (terbuka, jauh dari pintu, & jelas terlihat!)
       const basicStainGrp = new THREE.Group();
@@ -333,31 +333,15 @@ function buildLaundryShopProps(host: SideBusinessHost, g: THREE.Group, isLuxLaun
         ctx.fillText('DAFTAR HARGA', w / 2, 40);
         ctx.textAlign = 'left';
         ctx.fillStyle = isLuxLaundry ? '#f8fafc' : '#1e293b';
-        ctx.font = 'bold 16px sans-serif';
-        const rows = isLuxLaundry
-          ? [
-              ['Cuci + Setrika', '7rb/pcs'],
-              ['Express 3 Jam', '10rb/pcs'],
-              ['Dry Clean Jas', '25rb/pcs'],
-              ['Bedcover', '30rb/pcs'],
-              ['Parfum Mewah', 'GRATIS'],
-            ]
-          : [
-              ['Cuci Kering', '4rb/pcs'],
-              ['Cuci + Setrika', '5rb/pcs'],
-              ['Setrika Saja', '3rb/pcs'],
-              ['Bedcover', '20rb/pcs'],
-              ['Antar Jemput', 'GRATIS'],
-            ];
-        rows.forEach(([name, price], ri) => {
-          const ry = 88 + ri * 36;
-          ctx.fillStyle = isLuxLaundry ? '#e2e8f0' : '#334155';
-          ctx.fillText(name, 16, ry);
-          ctx.fillStyle = isLuxLaundry ? '#fde047' : '#37768a';
-          ctx.textAlign = 'right';
-          ctx.fillText(price, w - 16, ry);
-          ctx.textAlign = 'left';
-        });
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 28px sans-serif';
+        ctx.fillText('Reguler', w / 2, 106);
+        ctx.fillStyle = isLuxLaundry ? '#fde047' : '#37768a';
+        ctx.font = 'bold 32px sans-serif';
+        ctx.fillText(laundryRateLabel(isLuxLaundry), w / 2, 154);
+        ctx.font = 'bold 18px sans-serif';
+        ctx.fillText('per pakaian', w / 2, 184);
+        ctx.fillText('Tunai / QRIS', w / 2, 232);
       });
       const menuPoster = new THREE.Mesh(
         new THREE.PlaneGeometry(0.66, 0.84),
@@ -380,7 +364,7 @@ function buildLaundryShopProps(host: SideBusinessHost, g: THREE.Group, isLuxLaun
         ctx.fillStyle = '#fde047';
         ctx.font = 'bold 24px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(isLuxLaundry ? 'PREMIUM' : 'EXPRESS', w / 2, 54);
+        ctx.fillText(isLuxLaundry ? 'PREMIUM' : 'REGULER', w / 2, 54);
         ctx.fillStyle = '#ffffff';
         ctx.font = 'bold 28px sans-serif';
         ctx.fillText('LAUNDRY', w / 2, 92);
@@ -390,7 +374,7 @@ function buildLaundryShopProps(host: SideBusinessHost, g: THREE.Group, isLuxLaun
         ctx.fillText('RAPI · CEPAT', w / 2, 166);
         ctx.fillStyle = '#fde047';
         ctx.font = 'bold 22px sans-serif';
-        ctx.fillText(isLuxLaundry ? 'Rp 7.000/pcs' : 'Rp 5.000/pcs', w / 2, 210);
+        ctx.fillText(laundryRateLabel(isLuxLaundry) + '/pcs', w / 2, 210);
       });
       const aFaceMat = new THREE.MeshBasicMaterial({ map: aFrameTex });
       const aEdgeMat = host.mat(isLuxLaundry ? 0xd4af37 : 0x0f172a, 0.45);
@@ -521,61 +505,12 @@ function buildSideBusinessCounter(host: SideBusinessHost, g: THREE.Group, isLaun
         host.addBox(0.12, 0.12, 0.035, 0.95, 1.14, counterZ + 0.062, host.mat(0x0f172a, 0.4), g, false, false);
       }
 
-      // Realistic POS Cash Register (Mesin Kasir Laundry) on counter right side!
-      const posGroup = new THREE.Group();
+      const posGroup = simpleTill();
       posGroup.position.set(1.75, 1.02, counterZ);
-      // Cash drawer base + metallic key lock
-      host.addBox(0.52, 0.12, 0.4, 0, 0.06, 0, host.mat(0x1e293b, 0.35), posGroup);
-      host.addBox(0.46, 0.08, 0.02, 0, 0.06, -0.205, host.mat(0x334155, 0.4), posGroup);
-      host.addBox(0.05, 0.04, 0.03, 0, 0.06, -0.215, host.mat(0xcbd5e1, 0.2), posGroup); // key slot
-      // Angled touchscreen stand + bezel facing Juragan (-Z)
-      host.addBox(0.08, 0.22, 0.08, -0.05, 0.2, 0.04, host.mat(0x0f172a, 0.4), posGroup);
-      const screenHousing = new THREE.Group();
-      screenHousing.position.set(-0.05, 0.34, 0.02);
-      screenHousing.rotation.x = 0.28;
-      host.addBox(0.42, 0.28, 0.04, 0, 0, 0, host.mat(0x0f172a, 0.3), screenHousing);
-      const posTex = makeCanvasTexture(220, 140, (ctx, w, h) => {
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = isLuxLaundry ? '#d4af37' : '#37768a';
-        ctx.fillRect(0, 0, w, 30);
-        ctx.fillStyle = isLuxLaundry ? '#0f172a' : '#ffffff';
-        ctx.font = 'bold 16px sans-serif';
-        ctx.fillText(isLuxLaundry ? 'LAUNDRY PREMIUM' : 'KASIR LAUNDRY', 12, 21);
-        ctx.fillStyle = isLuxLaundry ? '#fde047' : '#38bdf8';
-        ctx.font = 'bold 22px monospace';
-        ctx.fillText(isLuxLaundry ? 'Rp 7.000/pcs' : 'Rp 5.000/pcs', 12, 68);
-        ctx.fillStyle = '#22c55e';
-        ctx.fillRect(12, 92, 90, 32);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 15px sans-serif';
-        ctx.fillText('BAYAR', 32, 113);
-      });
-      const screenFace = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.38, 0.24),
-        new THREE.MeshBasicMaterial({ map: posTex })
-      );
-      screenFace.rotation.y = Math.PI;
-      screenFace.position.z = -0.022;
-      screenHousing.add(screenFace);
-      // Customer-facing mini price display on back of monitor
-      const custDisplay = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.28, 0.1),
-        new THREE.MeshBasicMaterial({ color: 0x0ea5e9 })
-      );
-      custDisplay.position.set(0, 0.04, 0.022);
-      screenHousing.add(custDisplay);
-      posGroup.add(screenHousing);
-      // Receipt thermal printer + paper slip sticking out
-      host.addBox(0.14, 0.11, 0.16, 0.19, 0.175, -0.02, host.mat(0x334155, 0.4), posGroup);
-      host.addBox(0.08, 0.09, 0.01, 0.19, 0.25, -0.04, host.mat(0xf8fafc, 0.9), posGroup);
-      // Keypad buttons on front
-      host.addBox(0.14, 0.03, 0.12, -0.15, 0.135, -0.08, host.mat(0x475569, 0.5), posGroup);
-      batchLaundryProps(posGroup);
       tagInteractable(posGroup, {
         id: 'side_business',
         kind: 'side_business',
-        label: 'Mesin Kasir Laundry (Cek Omset & Antrian · Rp 5.000/pakaian)',
+        label: `Kasir Reguler · ${laundryRateLabel(false)}/pakaian`,
       });
       host.sideBusinessGroup.add(posGroup);
       host.interactables.push(posGroup);
@@ -595,7 +530,7 @@ function buildSideBusinessCounter(host: SideBusinessHost, g: THREE.Group, isLaun
         ctx.fillText(isLuxLaundry ? 'LAUNDRY PREMIUM' : 'CUCI + SETRIKA', w / 2, 42);
         ctx.fillStyle = '#ffffff';
         ctx.font = 'bold 26px sans-serif';
-        ctx.fillText(isLuxLaundry ? 'Rp 7.000 / pcs' : 'Rp 5.000 / pcs', w / 2, 84);
+        ctx.fillText(laundryRateLabel(isLuxLaundry) + ' / pcs', w / 2, 84);
       });
       const priceStand = new THREE.Mesh(
         new THREE.BoxGeometry(0.46, 0.24, 0.05),

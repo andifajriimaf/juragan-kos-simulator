@@ -82,8 +82,13 @@ export function checkLaundryWa(phone, body, check) {
   check(!l.acceptingOrders, 'Papan tanpa staf tidak bisa menutup Laundry');
   st.laundryStaffHired = true;
   st.player.gender = 'female';
-  requestLaundryWa(st);
+  const request = requestLaundryWa(st);
+  request.read = true;
+  st.whatsappMessages.push({ id: 'news', roomId: 0, roomIndex: -1, senderName: 'Pak RT',
+    senderRole: 'Pengumuman', text: 'Selamat pagi', timeLabel: '08.05', day: st.day, read: false, avatarUrl: '' });
   phone.open(st, 'wa');
+  check(body.querySelector('[data-mid]')?.dataset.mid === RINI_THREAD,
+    'Izin yang sudah dibaca harus di atas kabar biasa yang belum dibaca');
   const tap = selector => {
     const btn = body.querySelector(selector);
     check(btn?.offsetHeight >= 44 && btn.scrollWidth <= btn.clientWidth + 1 && btn.scrollHeight <= btn.clientHeight + 1,

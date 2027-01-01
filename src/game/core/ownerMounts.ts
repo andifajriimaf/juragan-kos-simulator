@@ -22,11 +22,42 @@ export function wallSlots(house: number): WallSlot[] {
 export function mountChoices(p: Item, items: readonly Item[], house: number): MountPose[] {
   if (p.mount === 'window') return [{anchor:'window',x:0,z:ownerRoomSize(house).back + .22,y:1.04,turn:0,roomWall:'back',label:'Jendela utama'}];
   if (p.mount === 'wall') return wallSlots(house).filter(s=>p.width <= s.width && (p.height ?? 0) <= s.height);
-  if (p.mount === 'surface') return items.filter(q => q.id!==p.id && q.top!==undefined &&
-    p.width <= q.width-.02 && p.depth <= q.depth-.02).map(q=>({anchor:q.id,x:q.x,z:q.z,y:q.top!,turn:q.turn,label:'Atas '+(q.label ?? q.id)}));
+  if (p.mount === 'surface') {
+    const poses: MountPose[]=[];
+    for(const support of items) {
+      if(support.top===undefined || support.id===p.id) continue;
+      const max=Math.floor((support.width-p.width-.02)*50);
+      for(const offset of new Set([0,-max,max,-Math.floor(max/2),Math.floor(max/2)])) {
+        const pose=surfacePose(p,support,items,house,offset);
+        if(pose) poses.push(pose);
+      }
+    }
+    return poses;
+  }
   return [];
 }
+// Offsets are centimetres in the support's local X axis. Old saves use the centre.
+function surfacePose(p:Item,q:Item,items:readonly Item[],house:number,offset:number):MountPose|undefined {
+  if(q.id===p.id || q.top===undefined || q.mount==='surface' ||
+     p.width+Math.abs(offset)/50>q.width-.0199 || p.depth>q.depth-.0199) return;
+  const shelf=q.mount==='wall' ? resolveMount(q,items,house) : undefined;
+  if(q.mount==='wall' && !shelf) return;
+  const base=shelf ?? q;
+  const y=(shelf?.y??0)+q.top;
+  if(y+(p.height??0)>2.89) return;
+  const along=offset/100, inward=shelf?q.depth/2:0;
+  const a=base.turn*Math.PI/2;
+  return {anchor:q.id,offset,turn:base.turn,y,roomWall:shelf?.roomWall,
+    x:base.x+along*Math.cos(a)+inward*Math.sin(a),
+    z:base.z+inward*Math.cos(a)-along*Math.sin(a),
+    label:(q.label??q.id)+' · '+(offset===0?'Tengah':Math.abs(offset)+' cm '+(offset<0?'kiri':'kanan'))};
+}
+
 export function resolveMount(p: Item, items: readonly Item[], house: number): MountPose | undefined {
+  if (p.mount==='surface') {
+    const parent=items.find(q=>q.id===p.anchor);
+    return parent && surfacePose(p,parent,items,house,p.offset??0);
+  }
   if (p.mount === 'wall' && p.anchor?.includes('@')) return manualPose(p,items,house);
   return mountChoices(p,items,house).find(s=>s.anchor===p.anchor);
 }

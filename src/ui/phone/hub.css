@@ -206,3 +206,42 @@
 .agenda-panel .ui-state-empty .ui-state-icon svg { width: 26px; height: 26px; color: #407657; }
 .phone-home .phone-rec-card summary { min-height: 44px; align-content: center; padding-block: 5px; }
 .phone-home.tour-active .phone-rec-card { display: none; }
+
+#phone-screen-body {
+  & .phone-home > .hp-tools:has([data-find-app]) {
+    display: grid; grid-template-columns: 44px 1fr 44px; gap: 4px;
+  }
+  & .phone-home > .hp-tools button { min-height: 44px; }
+  & .hp-pins { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; }
+  & .hp-pins:empty, & :is(.phone-home,.task-body,.remodel,.phone-shop-body) [hidden], & .phone-home:has(.app-finder:not([hidden])) > :not(.app-finder,.hp-tools) { display: none !important; }
+  & .app-finder, & .hp-pins { font-size: calc(11px * var(--ui-text-scale)); }
+  & [data-app-row] { display: grid; grid-template-columns: minmax(0,1fr) 44px; gap: 4px; margin-block: 4px; }
+  & :is(.hp-pins,.app-finder) button, & .app-finder input, & .catalog-options > *, & .renov-options {
+    border: 1px solid #e3d4b7; background: #fffaf0; color: #305b49;
+    border-radius: 11px; padding: 4px; font: inherit; min-height: 44px; min-width: 0;
+    width: 100%; box-sizing: border-box; overflow-wrap: anywhere;
+  }
+  & .app-finder [data-favorite-app] { font-size: 20px; color: #965221; }
+  & .app-finder [aria-pressed=true], & .hp-pins button { background: #e3efd8; }
+  & .app-finder button:disabled { opacity: .45; }
+  & .catalog-options { display: grid; gap: 4px; margin-bottom: 5px; }
+  & .task-switch { display: flex; gap: 2px; flex: none; background: var(--paper); }
+  & .task-switch button {
+    flex: 1; min-height: 44px; min-width: 0; border: 0; padding: 1px;
+    border-radius: 10px; color: var(--pine); background: transparent; font: bold var(--note) system-ui;
+  }
+  & .task-switch button[aria-pressed=true] { background: #deebd7; }
+  & .task-pane { display: contents; }
+  & .task-pane > details.hp-card { padding-block: 0; }
+  & :is(.task-pane,.remodel,.phone-shop-body) :is([data-claim-album-milestone],#phone-claim-weekly,.task-challenge-claim,.phone-shop-btn) { min-height: 44px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduce-motion) #phone-screen-body :is(.hp-pins,.app-finder,.task-switch,.renov-tiles) button {
+    transition: background-color 100ms, transform 100ms;
+    &:active { transform: scale(.97); }
+  }
+}
+#phone-screen-body :is(.renov-item[open],.shop-grid-card[open],.task-pane details[open],.loan-installment-box,.achievement[open])
+:is(.shop-grid-cta,.phone-shop-btn.buy,.phone-paint-chip,#phone-claim-weekly,[data-claim-ach],#phone-repay-custom,#phone-fulfill-community-order):enabled {
+  position: sticky; bottom: 0; min-height: 44px; box-shadow: 0 -3px 5px #67431818;
+}

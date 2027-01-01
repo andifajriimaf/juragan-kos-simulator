@@ -1,3 +1,5 @@
+import { playFestival } from '../modals/festivalPlay.ts';
+import { activities } from '../../story/festivalPlay.ts';
 import { sfx } from '../../audio';
 import { formatRp as formatRupiah } from '../../data/data';
 import { type applyRatingDelta, ECONOMY_CONFIG } from '../../data/economyConfig';
@@ -41,6 +43,7 @@ export interface DailyEventsHost {
   ): void;
   portraitForStreetNpc(name: string): QuaterniusCharOptions;
   openRpgDialogue(cfg: Parameters<NpcDialogueUI['open']>[0]): void;
+  openModal(title: string, html: string): void;
   closeModal(): void;
   syncAndSave(): void;
   toast(msg: string, tone?: 'ok' | 'warn' | 'danger'): void;
@@ -66,18 +69,27 @@ export function maybeTriggerDilemmaOrWeeklyOrIncidentDialog(host: DailyEventsHos
   maybeTriggerDailyDramaDialog(host);
 }
 
+export function openFestivalToday(host: DailyEventsHost) {
+  const seasonal = getSeasonalFestivalForDay(host.state.day);
+  if (!seasonal) return;
+  const sp = ensureStoryProgress(host.state);
+  if (sp.seenSeasonalFestivals?.includes(seasonal.seasonCycleKey)) playFestival(host);
+  else tryWeeklyEventDialog(host, sp);
+}
+
 function tryWeeklyEventDialog(host: DailyEventsHost, sp: ReturnType<typeof ensureStoryProgress>): boolean {
   // 0) Festival 4 Musim RT 04 (ala Harvest Moon: hari ke-7 tiap musim)
   const seasonal = getSeasonalFestivalForDay(host.state.day);
   if (seasonal) {
     sp.seenSeasonalFestivals ??= [];
     if (!sp.seenSeasonalFestivals.includes(seasonal.seasonCycleKey)) {
+      if (sp.lastWeeklyEventDay !== host.state.day) recordRandomEvent(sp, host.state.day, 'positive');
       sp.lastWeeklyEventDay = host.state.day;
-      recordRandomEvent(sp, host.state.day, 'positive');
       const fest = seasonal.festival;
       let festivalResolved = false;
-      const applyFest = (opt: typeof fest.optionA, isA: boolean) => {
-        if (festivalResolved) return;
+      const applyFest = (opt: typeof fest.optionA, isA: boolean, play = false) => {
+        if (festivalResolved || sp.seenSeasonalFestivals?.includes(seasonal.seasonCycleKey) ||
+            getSeasonalFestivalForDay(host.state.day)?.seasonCycleKey !== seasonal.seasonCycleKey) return;
         const cost = host.state.testMode ? 0 : scaleRandomEventMoney(opt.cost, host.state);
         if (cost > 0 && host.state.money < cost) {
           sfx.playAlert();
@@ -110,7 +122,8 @@ function tryWeeklyEventDialog(host: DailyEventsHost, sp: ReturnType<typeof ensur
         sfx.playCash();
         host.toast(opt.outcome, 'ok');
         host.syncAndSave();
-        host.closeModal();
+        if (play) playFestival(host);
+        else host.closeModal();
       };
       host.openRpgDialogue({
         speakerName: fest.speaker,
@@ -119,6 +132,9 @@ function tryWeeklyEventDialog(host: DailyEventsHost, sp: ReturnType<typeof ensur
         metaHtml: withDifficultyNote(`<b>${fest.title}</b>`, host.state),
         portrait: host.portraitForStreetNpc(fest.speaker),
         choices: [
+          { label: 'Main gratis · ' + activities[fest.season].title,
+            sublabel: 'Ikut opsi gratis dan main untuk mendapat cap Kalender', tone: 'success',
+            onSelect: () => applyFest(fest.optionB, false, true) },
           { label: fest.optionA.label, sublabel: fest.optionA.sublabel, tone: 'success', onSelect: () => applyFest(fest.optionA, true) },
           { label: fest.optionB.label, sublabel: fest.optionB.sublabel, tone: 'primary', onSelect: () => applyFest(fest.optionB, false) },
         ],

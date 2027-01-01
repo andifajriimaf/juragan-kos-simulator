@@ -151,6 +151,7 @@ export function compareGlobalUpgrade(st: GameState, uid: GlobalUpgradeType): Upg
   }
 
   if (uid === 'laundry_mewah') {
+    rows.push({ label: 'Layanan', before: 'Reguler', after: 'Reguler + Kilat', better: true });
     rows.push({
       label: 'Tarif laundry/pcs',
       before: formatRp(laundryPricePerItem(false)),

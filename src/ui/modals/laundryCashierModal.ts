@@ -9,7 +9,7 @@ import { formatRp as formatRupiah } from '../../data/data.ts';
 import {
   LAUNDRY_KILAT_ONTIME_TIP,
   applyTenantLaundryReward,
-  laundryPricePerItem,
+  laundryOrderRate,
 } from '../../game/economy/laundryService.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
 import {
@@ -89,7 +89,7 @@ class LaundryCashierSession {
   ) {
 
   const serviceTier = this.cust.serviceTier ?? 'reguler';
-  this.pricePerItem = laundryPricePerItem(Boolean(this.st.upgrades.laundry_mewah), serviceTier);
+  this.pricePerItem = laundryOrderRate(this.st, this.cust);
   this.basePay = this.cust.clothesCount * this.pricePerItem;
   this.kilatOnTimeTip =
     serviceTier === 'kilat' && (this.cust.deadlineSeconds ?? 0) > 0
