@@ -506,6 +506,8 @@ function syncTenantPhonePropFor(host: RoomTenantSyncHost, rv: RoomVisuals, chill
   if (chillingOnBed && !phoneProp) {
     const pg = new THREE.Group();
     pg.name = 'tenant_phone_prop';
+    const screen = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.9 });
+    screen.userData.tenantScreen = true;
     host.addBox(0.085, 0.145, 0.014, 0, 0, 0, host.mat(0x0f172a, 0.35), pg);
     host.addBox(
       0.072,
@@ -514,7 +516,7 @@ function syncTenantPhonePropFor(host: RoomTenantSyncHost, rv: RoomVisuals, chill
       0,
       0,
       -0.008,
-      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.9 }),
+      screen,
       pg
     );
     pg.position.set(0.04, 0.96, 0.34);

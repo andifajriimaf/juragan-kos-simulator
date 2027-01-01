@@ -322,6 +322,7 @@ export class MarketZone {
       beginMarketTrim(this.scene);
       for (const curb of this.curbs) curb.prepare(camera);
       this.villagers.prepareRain(camera);
+      if (this.puddleGroup.visible && this.ripples.mesh.visible) this.ripples.prepare(camera);
       this.instances.prepare(this.marketTrees, this.plantScatter.renderGroup);
       const shadow = renderer.shadowMap;
       if (!this.sunLight.castShadow) {

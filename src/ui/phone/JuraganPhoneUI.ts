@@ -54,6 +54,7 @@ export interface PhoneCallbacks {
   onClaimWishReward: (roomIndex: number) => void;
   onOpenShop: () => void;
   onSendRentReminder: (roomIndex: number) => void;
+  onLaundryPermission?: (id: string, allow: boolean) => void;
   onQuickReplyWa?: (msgId: string, replyText: string) => void;
   onResolveRentNegotiation?: (roomIndex: number, decision: 'accept_offer' | 'counter_middle' | 'insist_full') => void;
   onBuDewiWaAction?: (roomIndex: number, action: 'accept' | 'decline' | 'cancel') => void;
@@ -154,7 +155,7 @@ export class JuraganPhoneUI {
   shopCategory: ShopCategoryTab = 'furnitur';
   bankTab: BankSubTab = 'ringkasan';
   rivalTab: 'rival' | 'cerita' | 'prestasi' = 'rival';
-  renovasiFilter: RenovasiFilter = 'all';
+  renovasiFilter: RenovasiFilter = 'kategori';
   shopRoomIdx = 0;
   showPhoneGuide = false;
   phoneGuideStep = 0;
@@ -188,6 +189,10 @@ export class JuraganPhoneUI {
       }
       if (this.activeTab === 'peta' && this.mapSelectedPin) {
         this.mapSelectedPin = null;
+      } else if (this.activeTab === 'renovasi' && this.renovasiFilter !== 'kategori' &&
+        !['wa', 'usaha'].includes(this.origins.at(-1)?.activeTab ?? '')) {
+        this.renovasiFilter = 'kategori';
+        this.returning = true;
       } else if (this.activeTab === 'bank' && this.bankTab !== 'ringkasan') {
         this.bankTab = 'ringkasan';
       } else {
@@ -302,6 +307,7 @@ export class JuraganPhoneUI {
     }
     this.state = state;
     this.activeTab = tab;
+    if (tab === 'renovasi') this.renovasiFilter = 'kategori';
     if (tab === 'bank') this.bankTab = 'ringkasan';
     this.activeWaMsgId = null;
     this.mapSelectedPin = null;
@@ -317,6 +323,14 @@ export class JuraganPhoneUI {
     if (tab === 'wa') {
       this.cb.onMarkWaRead();
     }
+    this.render();
+  }
+
+  public openWaThread(key: string): void {
+    this.activeTab = 'wa';
+    this.waFilter = 'all';
+    this.activeWaMsgId = key;
+    this.cb.onMarkWaRead(key);
     this.render();
   }
 
@@ -544,8 +558,8 @@ export class JuraganPhoneUI {
     if (!slim && this.activeTab !== 'home') {
       const tipHtml = renderPhoneContextTip(this.activeTab);
       if (tipHtml) {
-        const content = this.screenEl.querySelector('.phone-scroll-body, .wa-list, .wa-thread') ?? this.screenEl;
-        content.insertAdjacentHTML('afterbegin', tipHtml);
+        const content = this.screenEl.querySelector('.renov-info, .phone-scroll-body, .wa-list, .wa-thread') ?? this.screenEl;
+        content.insertAdjacentHTML('beforeend', tipHtml);
       }
     }
 

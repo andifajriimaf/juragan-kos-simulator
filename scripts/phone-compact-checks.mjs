@@ -12,6 +12,23 @@ export function checkCompactApps(phone, body, check, checkSlim, back) {
     if (view) check(view.scrollWidth <= view.clientWidth + 1, 'Isi terpotong setelah mengetuk ' + selector);
   };
 
+  phone.open(st, 'renovasi');
+  const initial = body.querySelector('.remodel');
+  check(initial.scrollHeight <= initial.clientHeight + 1, 'Kategori Renovasi masih perlu digulir');
+  for (const key of ['fasad', 'tema', 'taman', 'ekspansi', 'fasilitas', 'all']) {
+    tap('.renov-tiles [data-renov-filter="' + key + '"]');
+    check(body.querySelector('.renov-item') && phone.renovasiFilter === key, 'Kategori kosong ' + key);
+    back();
+    check(body.querySelector('.renov-tiles'), 'Back harus membuka kategori Renovasi');
+  }
+  phone.open(st, 'shop');
+  tap('.slim-menu summary');
+  tap('[data-shop-cat="dekorasi"]');
+  check(body.querySelector('.shop-grid-card') && !body.querySelector('.paint-option'), 'Dekorasi tercampur cat');
+  tap('.slim-menu summary');
+  tap('[data-shop-cat="dekor_cat"]');
+  tap('.paint-option summary');
+  check(body.querySelector('.paint-option[open] [data-shop-paint]')?.offsetHeight >= 44, 'Rincian cat hilang');
   phone.open(st, 'usaha');
   const kiosk = body.querySelector('.kiosk');
   check(kiosk.innerText.includes(st.tokenQuota + ' transaksi') && !kiosk.innerText.includes('Rp'),
@@ -28,9 +45,22 @@ export function checkCompactApps(phone, body, check, checkSlim, back) {
   tap('.renov-item summary');
   st.upgrades.lahan_baru = true;
   st.sideBusiness = 'laundry';
+  st.laundryStaffHired = true;
+  st.timeOfDay = 10;
+  st.laundry.customers.push({ id: '1', name: 'Sari', status: 'waiting_pickup', serviceTier: 'kilat', deadlineSeconds: 16, clothesCount: 2 });
+  Object.assign(st.laundry.machines[0], { status: 'drying', progress: 0.5, customerName: 'Sari', customerId: '1' });
   phone.open(st, 'usaha');
   check(body.querySelector('#phone-buy-supplies')?.offsetHeight >= 44, 'Beli stok tidak tersedia');
   tap('.agenda-body summary');
+  const sheet = () => body.querySelector('.agenda-sheet[open] .agenda-panel');
+  check(sheet().innerText.includes('50%') && sheet().innerText.includes('dtk') &&
+    sheet().querySelector('#phone-shop-side-biz')?.offsetHeight >= 44, 'Detail Laundry terpotong');
+  back();
+  tap('.agenda-body .agenda-sheet:nth-of-type(2) summary');
+  check(sheet().innerText.includes('Sari') && sheet().innerText.includes('16 dtk'), 'Antrean Kilat hilang');
+  back();
+  tap('.agenda-body .agenda-sheet:nth-of-type(3) summary');
+  check(sheet().innerText.includes('Total biaya') && sheet().innerText.includes('terlambat'), 'Rincian Laundry hilang');
   back();
   check(phone.activeTab === 'usaha', 'Back rincian mesin keluar dari Usaha');
 

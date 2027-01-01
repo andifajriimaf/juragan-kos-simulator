@@ -1,3 +1,5 @@
+import { FloorZones } from './ownerFloorZones';
+import { paintPanel } from './ownerPartitionModel';
 import * as THREE from 'three';
 import { ownerRoomSize } from '../game/core/ownerRoom.ts';
 import { readLook, swatches, type HomeLook } from '../game/core/ownerLife.ts';
@@ -46,7 +48,7 @@ function pattern(floor: boolean, id: number, w: number, h: number) {
   const c = canvas.getContext('2d');
   if (!c) return null;
   const base = floor
-    ? ['', '#d8a46c', '#936142', '#e9e2d1', '#f5e1bd']
+    ? ['', '#d8a46c', '#936142', '#e9e2d1', '#f5e1bd', '#b7ab99']
     : ['', '#ffefd7', '#afc5ac', '#d99778', '#a9c9d6', '#f6e7c9', '#e5c998'];
   c.fillStyle = base[id];
   c.fillRect(0, 0, 256, 256);
@@ -61,6 +63,14 @@ function pattern(floor: boolean, id: number, w: number, h: number) {
         c.fillStyle = '#3b170917';
         c.fillRect(i * 32 + 4 + k * 4, (k * 29 + i * 53) % 200, 1, 65);
       }
+    }
+  } else if (floor && id === 5) {
+    for(let row=0;row<4;row++) for(let col=-1;col<2;col++) {
+      const x=128*col+64*(row%2);
+      c.fillStyle=['#ded3c0','#ccc3b6','#ddd6cb','#cbbba7'][(row+col+4)%4];
+      c.fillRect(x+1,row*64+1,126,62);
+      c.fillStyle='#ffffff47';
+      c.fillRect(x+2,row*64+2,124,2);
     }
   } else if (floor || id === 5) {
     for (const x of [64, 192])
@@ -135,6 +145,7 @@ class FinishLayer {
 }
 
 export class RoomFinish {
+  private zones: FloorZones;
   private layers: FinishLayer[];
   private floor: FinishLayer;
   current = readLook();
@@ -146,6 +157,7 @@ export class RoomFinish {
     back: THREE.Group,
   ) {
     const { width, depth, centerX, centerZ } = ownerRoomSize(layout.house);
+    this.zones = new FloorZones(group,layout,pattern);
     this.floor = new FinishLayer(group, true, width, depth, centerX, 0.003, centerZ);
     this.layers = [
       new FinishLayer(back, false, width - 0.24, 2.82, centerX, 1.51, -2.548),
@@ -155,9 +167,13 @@ export class RoomFinish {
   }
   apply(look: HomeLook) {
     this.current = look;
-    for (const layer of this.layers) layer.set(look.wall);
+    this.layers.forEach((layer,i)=>layer.set(look.sides?.[['back','left','right'][i]] ?? look.wall));
+    this.zones.apply(look.rooms);
     this.floor.set(look.floor);
     for (const p of this.layout.items) {
+      if (p.jamb || p.id.startsWith('partition-')) {
+        paintPanel(p.root,look.sides?.[p.id+'+'] ?? 0,look.sides?.[p.id+'-'] ?? 0);
+      }
       const value = look.colors[p.id] ?? 0;
       if (value !== (p.root.userData.homeTone ?? 0)) tintFurniture(p.root, value);
     }

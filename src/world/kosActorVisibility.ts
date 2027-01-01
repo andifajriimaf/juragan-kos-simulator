@@ -12,6 +12,7 @@ export class KosActorVisibility {
   readonly shop: KosPanel[] = [];
   private readonly active: KosPanel[] = [];
   private readonly hidden: THREE.Object3D[] = [];
+  private readonly partBox = new THREE.Box3();
   private readonly phoneBox = new THREE.Box3();
   private readonly packed: readonly THREE.Mesh[];
   private readonly suppressed: THREE.SkinnedMesh[] = [];
@@ -99,13 +100,19 @@ export class KosActorVisibility {
 
   // The small phone has its own position, outside the skinned body. Test
   // both its casing and screen, without assuming they follow skin bounds.
-  private checkPhone(front: RoomSight, phone: THREE.Object3D) {
+  checkPhone(front: RoomSight, phone: THREE.Object3D) {
     if (!this.view || !this.scene || !phone.children.length) return;
     const box = this.phoneBox.makeEmpty();
     for (let i = 0; i < phone.children.length; i++) {
       const part = phone.children[i];
       if (!(part instanceof THREE.Mesh) || part.children.length || (this.refresh && part.castShadow)) return;
-      box.expandByObject(part);
+      if (!part.visible || part instanceof THREE.SkinnedMesh || part instanceof THREE.InstancedMesh ||
+          part.morphTargetInfluences || !(part.geometry instanceof THREE.BoxGeometry)) return;
+      const geometry = part.geometry;
+      if (!geometry.boundingBox) geometry.computeBoundingBox();
+      if (!geometry.boundingBox) return;
+      // The scene already propagated the hand prop's world matrix.
+      box.union(this.partBox.copy(geometry.boundingBox).applyMatrix4(part.matrixWorld));
     }
     box.expandByScalar(0.01);
     let visible = this.view.intersectsBox(box) &&

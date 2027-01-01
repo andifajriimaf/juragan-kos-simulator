@@ -74,8 +74,23 @@ export function addRipples(group: THREE.Group) {
   mesh.renderOrder = 1;
   group.add(mesh);
   const offsets = Array.from({length: count}, (_, i) => 0.105*Math.cos(i*2.7));
-  function update(time: number) {
+  // Include the widest ring, lateral offset and a margin at the view edge.
+  const size = new THREE.Vector3(1.12, 0.12, 0.76);
+  const boxes = centers.map(c => new THREE.Box3().setFromCenterAndSize(c, size));
+  const view = new THREE.Frustum(), projection = new THREE.Matrix4();
+  const positions = { start: 0, count: 0 }, tint = { start: 0, count: 0 };
+  let time = 0;
+  function prepare(camera?: THREE.Camera) {
+    if (camera) {
+      projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      view.setFromProjectionMatrix(projection.multiply(mesh.matrixWorld));
+    }
+    let used = 0;
     for (let i = 0; i < count; i++) {
+      if (camera && i % 3 === 0 && !view.intersectsBox(boxes[i / 3])) {
+        i += 2;
+        continue;
+      }
       const center = centers[Math.floor(i/3)];
       const phase = (time*1.32+i*0.37)%1;
       const x = center.x + (i%3-1)*0.32;
@@ -83,16 +98,27 @@ export function addRipples(group: THREE.Group) {
       const radius = 0.025+phase*0.16;
       const alpha = 0.68*(1-phase);
       for (let j = 0; j < segments; j++) {
-        const v = (i*segments+j)*2;
+        const v = (used*segments+j)*2;
         for (let k = 0; k < 2; k++) {
           const r = radius+k*0.011;
           pos.setXYZ(v+k, x+r*unit[j][0], center.y+0.005, z+r*unit[j][1]);
           colors.setW(v+k, alpha);
         }
       }
+      used++;
     }
+    geometry.setDrawRange(0, used * segments * 6);
+    if (!used) return;
+    positions.count = used * segments * 6;
+    tint.count = used * segments * 8;
+    pos.clearUpdateRanges();
+    colors.clearUpdateRanges();
+    pos.updateRanges.push(positions);
+    colors.updateRanges.push(tint);
     pos.needsUpdate = colors.needsUpdate = true;
   }
-  update(0);
-  return { mesh, update };
+  prepare();
+  geometry.boundingSphere = boxes.reduce((box, b) => box.union(b), new THREE.Box3())
+    .getBoundingSphere(new THREE.Sphere());
+  return { mesh, prepare, update(t: number) { time = t; } };
 }

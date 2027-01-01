@@ -4,8 +4,9 @@
 //   bahan baku), & perbandingan otomatis (Mbak Rini) vs kerja manual pemain.
 // Murni tanpa DOM/Three.js; semua angka dibaca dari state & konstanta game.
 
+import { laundryPhaseSeconds, needsService } from './laundryOperations.ts';
 import type { GameState } from '../../types.ts';
-import { LAUNDRY_CLOSE_HOUR, LAUNDRY_OPEN_HOUR, LAUNDRY_WASH_SECONDS, formatRp } from '../../data/data.ts';
+import { LAUNDRY_CLOSE_HOUR, LAUNDRY_OPEN_HOUR, formatRp } from '../../data/data.ts';
 import { BILLING_CYCLE_DAYS, ECONOMY_CONFIG } from '../../data/economyConfig.ts';
 import { SECONDS_PER_IN_GAME_HOUR } from '../core/gameClockTick.ts';
 import { getRiniLaundrySpeedMultiplier } from '../core/automationUpgrades.ts';
@@ -167,15 +168,13 @@ function getLaundrySpeedMultiplier(state: GameState): number {
 
 /** Satu siklus cuci + kering + bongkar-muat (detik nyata) sesuai kecepatan mesin sekarang. */
 function getLaundryCycleSeconds(state: GameState): number {
-  const luxScale = state.upgrades?.laundry_mewah ? 0.75 : 1;
-  const wash = LAUNDRY_WASH_SECONDS * luxScale * 0.62;
-  const dry = LAUNDRY_WASH_SECONDS * luxScale * 0.56;
-  return wash + dry + LAUNDRY_HANDLING_SECONDS;
+  return laundryPhaseSeconds(state, false, false) + laundryPhaseSeconds(state, true, false) + LAUNDRY_HANDLING_SECONDS;
 }
 
 /** Kapasitas mesin Laundry per hari in-game (pelanggan yang sanggup dilayani). */
 export function getLaundryDailyCapacity(state: GameState): number {
-  const machines = countLaundryMachines(state);
+  if (state.sideBusiness !== 'laundry') return 0;
+  const machines = state.laundry?.machines.filter(m => !needsService(m)).length ?? 0;
   if (machines <= 0) return 0;
   const cycle = getLaundryCycleSeconds(state);
   if (cycle <= 0) return 0;
@@ -236,6 +235,7 @@ export function evaluateLaundryArrivalFrequency(state: GameState): LaundryArriva
 
 export interface LaundryProfitReport {
   readonly revenue: number;
+  readonly repairCost: number;
   readonly supplyCost: number;
   readonly electricityCost: number;
   readonly waterCost: number;
@@ -276,16 +276,18 @@ function buildLaundryProfitReport(
   customersServed: number,
   customersLost: number,
   state: GameState,
-  keyPrefix: string
+  keyPrefix: string,
+  repairCost = 0
 ): LaundryProfitReport {
   const supplyCost = Math.round(clothesWashed * ECONOMY_CONFIG.sideBusiness.laundryCostPerItem);
   const electricityCost = getLaundryElectricityCost(state);
   const waterCost = getLaundryWaterCost(state);
   const wageCost = getLaundryDailyWageCost(state);
-  const totalCost = supplyCost + electricityCost + waterCost + wageCost;
+  const totalCost = supplyCost + electricityCost + waterCost + wageCost + repairCost;
   const netProfit = revenue - totalCost;
   return {
     revenue,
+    repairCost,
     supplyCost,
     electricityCost,
     waterCost,
@@ -309,7 +311,8 @@ export function computeLaundryNetProfit(state: GameState): LaundryProfitReport {
     laundry?.todayCustomersServed ?? 0,
     0,
     state,
-    'laundry-now'
+    'laundry-now',
+    laundry?.todayRepairs
   );
 }
 

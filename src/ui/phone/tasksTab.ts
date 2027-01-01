@@ -231,8 +231,7 @@ export function renderTasksTab(st: GameState): string {
           ${wc ? `<p>${escapeHtml(formatWeeklyChallengeTitle(wc))} · ${wc.progress}/${wc.target}</p>Hadiah · ${escapeHtml(wc.rewardLabel)}
             ${wc.claimed ? ' · Sudah diklaim' : wc.progress>=wc.target ? '<button id="phone-claim-weekly" class="hp-card">Klaim hadiah</button>' : ' · Selesaikan target dulu'}<br><small>${escapeHtml(wcEval.summary)}</small>` : 'Belum ada tantangan aktif.'}</details>
         ${renderCommunityOrderCard(st)}
-        ${renderTaskHistory(st)}
-        <details class="hp-card" data-phone-section="history"><summary>Rincian riwayat harian</summary>${history || "Selesaikan satu hari untuk melihat riwayat."}</details>
+        <details class="hp-card" data-phone-section="history"><summary>Riwayat harian</summary>${renderTaskHistory(st)}${history || "Selesaikan satu hari untuk melihat riwayat."}</details>
         <details class="hp-card task-section" data-phone-section="album"><summary>📖 Album & koleksi</summary>${renderCollectionAlbumCard(st)}</details>
         ${renderEndgameCard(st)}
         <details class="hp-card task-section" data-phone-section="guidance"><summary>Panduan progres & evaluasi</summary>
@@ -266,11 +265,8 @@ export function renderCommunityOrderCard(st: GameState): string {
       </button>`;
 
   return `
-    <div data-community-order tabindex="-1" class="task-history" style="margin-top:8px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px 10px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
-        <div class="task-history-title" style="margin:0;color:#92400e;">📣 Pesanan Komunitas RT 04</div>
-        <span style="font-size:10.5px;font-weight:800;color:#b45309;">${order.completed ? 'Selesai' : `Sisa ${prog.daysLeft} hari`}</span>
-      </div>
+    <details class="hp-card" data-phone-section="order">
+      <summary data-community-order tabindex="0">Pesanan Komunitas RT 04 · ${order.completed ? 'Selesai' : prog.canFulfill ? 'Siap diserahkan' : `Sisa ${prog.daysLeft} hari`}</summary>
       <div style="font-size:11.5px;font-weight:800;color:#78350f;">${escapeHtml(order.title)}</div>
       <div style="font-size:10.5px;color:#57534e;margin:2px 0 5px;">${escapeHtml(order.description)}</div>
       ${reqRows}
@@ -278,7 +274,7 @@ export function renderCommunityOrderCard(st: GameState): string {
         🎁 Hadiah: <b>${formatRp(order.rewardMoney)}</b> · Reputasi <b>+${order.rewardReputation}</b> · <b>${order.rewardSeedQty}× Bibit ${escapeHtml(seedName)}</b>
       </div>
       ${actionHtml}
-    </div>`;
+    </details>`;
 }
 
 /** Kartu ringkas Buku Koleksi / Album RT 04 (Ikan, Panen Kebun, & Kenangan Heart Events). */

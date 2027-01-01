@@ -1,3 +1,4 @@
+import { deferAbsentVisual } from './marketTransforms.ts';
 import { warmActorLod } from '../characters/actorLod.ts';
 // Warga & pedagang di Pasar Kampung RT 04: satu penjual berdiri di depan tiap kios/ruko
 // (pembelian lewat obrolan dengan penjualnya), sisanya warga yang berjalan satu arah
@@ -379,6 +380,7 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
     rig.group.traverse(node => {
       if (node instanceof THREE.SkinnedMesh && !node.skeleton.boneTexture) node.skeleton.computeBoneTexture();
     });
+    deferAbsentVisual(rig.group);
     const pending = warmActorLod(rig.group);
     if (pending) indices.push(pending);
     // Penjual hanya datang saat jam buka tokonya; di luar jam buka dia sudah pulang.

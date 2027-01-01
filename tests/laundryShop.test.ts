@@ -31,15 +31,16 @@ test('Jam masuk dan pulang Rini tidak mengubah papan atau menimbun antrean', () 
     assert.equal(advanceLaundryArrivals(laundry, 999, 3), false);
   }
   assert.equal(computeOfflineHourlyBreakdown(state).laundryRate, 0);
-  assert.equal(resolveInteractionLabel(sign, state), 'Buka Laundry');
+  assert.equal(resolveInteractionLabel(sign, state), 'WA Mbak Rini');
   openLaundryShop(laundry);
-  assert.equal(resolveInteractionLabel(sign, state), 'Tutup Laundry');
+  assert.equal(resolveInteractionLabel(sign, state), 'WA Mbak Rini');
   assert.ok(computeOfflineHourlyBreakdown(state).laundryRate > 0);
   for (const hour of [7, 8, 17.99, 18, 22]) {
     state.timeOfDay = hour;
     assert.ok(isLaundryOpen(state));
   }
   state.laundryStaffHired = false;
+  assert.equal(resolveInteractionLabel(sign, state), 'Tutup Laundry');
   state.timeOfDay = 10;
   assert.ok(!isRiniOnDuty(state) && isLaundryOpen(state));
 });

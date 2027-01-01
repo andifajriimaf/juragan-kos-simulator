@@ -1,6 +1,7 @@
 // Pesan WA otomatis saat staf kos pulang kerja (Mbak Rini jam 18.00, Kang Ujang jam 23.00).
 // Pure (tanpa DOM/Three.js) supaya aturan jam pulang & teksnya bisa diuji tanpa main.
 
+import { riniGreeting } from './laundryWa.ts';
 import type { GameState } from '../../types.ts';
 import { LAUNDRY_CLOSE_HOUR, LAUNDRY_OPEN_HOUR } from '../../data/data.ts';
 import { KOS_GUARD_HOME_HOUR, KOS_GUARD_START_HOUR } from './businessHours.ts';
@@ -31,12 +32,13 @@ export function staffGoingHomeWaMessages(state: GameState, prevHour: number, cur
     crossedHour(prevHour, curHour, LAUNDRY_CLOSE_HOUR) &&
     state.sideBusiness === 'laundry' &&
     state.laundryStaffHired &&
+    !state.laundry?.acceptingOrders &&
     !isStaffOnStrike(state, 'rini', state.day)
   ) {
     messages.push({
       name: 'Mbak Rini',
       role: 'Staf Penjaga Laundry',
-      text: `Juragan, sudah jam ${pad2(LAUNDRY_CLOSE_HOUR)}.00. Mbak Rini pamit pulang ya. ${state.laundry?.acceptingOrders ? 'Laundry masih buka, tolong lanjut jaga atau balik papannya.' : 'Laundry sudah tutup.'} Besok masuk lagi jam ${pad2(LAUNDRY_OPEN_HOUR)}.00. 🙏`,
+      text: `${riniGreeting(state)}, sudah jam ${pad2(LAUNDRY_CLOSE_HOUR)}.00. Laundry sudah tutup, saya pamit pulang ya. Besok masuk lagi jam ${pad2(LAUNDRY_OPEN_HOUR)}.00. 🙏`,
     });
   }
   if (

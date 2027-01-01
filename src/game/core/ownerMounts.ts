@@ -1,3 +1,4 @@
+import { manualPose } from './ownerWallFaces.ts';
 import type { Item, Placement } from './ownerDecor.ts';
 import { OWNER_ROOM_ANNEX_WIDTH, ownerRoomSize } from './ownerRoom.ts';
 
@@ -26,5 +27,6 @@ export function mountChoices(p: Item, items: readonly Item[], house: number): Mo
   return [];
 }
 export function resolveMount(p: Item, items: readonly Item[], house: number): MountPose | undefined {
+  if (p.mount === 'wall' && p.anchor?.includes('@')) return manualPose(p,items,house);
   return mountChoices(p,items,house).find(s=>s.anchor===p.anchor);
 }

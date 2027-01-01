@@ -29,7 +29,7 @@ const guides: Record<HelpTab, GuideCard[]> = {
   ],
   ekspansi: [
     ['🏘️', 'Lantai 2 &amp; Blok B', 'Buka <b>HP → Renovasi</b> untuk cek syarat perluasan. Sisihkan uang sewa untuk menambah kamar.'],
-    ['🧺', 'Staf &amp; usaha', 'Rekrut bantuan lewat <b>Staf Kos</b>. Cek <b>Usaha Saya</b> untuk memantau usaha sampingan. Ketuk papan di samping pintu untuk membuka atau menutup laundry.'],
+    ['🧺', 'Staf &amp; usaha', 'Pantau Laundry di <b>Usaha Saya</b>. Buka dan tutup lewat papan. Setelah merekrut Rini di <b>Staf Kos</b>, beri izin lewat <b>WA</b>.'],
     ['🎣', 'Kebun &amp; danau', 'Beli bibit di <b>Pasar</b>, lalu tanam dan siram di kebun. Bawa pancing ke dermaga untuk mencari ikan.'],
     ['🪴', 'Rumah Juragan', 'Mampir ke pasar untuk memilih furnitur rumah. Perluas rumah saat tabungan sudah cukup.'],
   ],

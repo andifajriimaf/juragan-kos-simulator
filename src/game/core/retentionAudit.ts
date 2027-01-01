@@ -129,7 +129,7 @@ export function evaluateOfflineLaundryRate(state: GameState): OfflineLaundryRate
       ratio: 0,
       verdict: 'tidak_aktif',
       summary: `Laundry belum aktif — tarif offline Laundry ${formatRp(rate)}/jam belum berlaku.`,
-      advice: 'Buka laundry lewat papan di Blok B untuk mendapat tambahan offline Rp 18.000/jam.',
+      advice: state.laundryStaffHired ? 'Izinkan Mbak Rini membuka Laundry lewat WA.' : 'Buka laundry lewat papan di Blok B untuk mendapat tambahan offline Rp 18.000/jam.',
     };
   }
   const est = estimateLaundryDailyProfit(state);

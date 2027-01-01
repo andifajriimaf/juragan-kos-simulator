@@ -152,11 +152,13 @@ export function renderFinanceBody(st: GameState): string {
           </div>
           <small>Saldo saat ini: <b>${formatRp(st.money)}</b> · Arus kas dihitung dari mutasi tercatat bulan ini, bukan laba usaha atau saldo.</small>
         </div>
-        ${renderFinanceTrend(trend, currentIdx)}
-        <div class="bill-card fin-card">
-          <div class="fin-card-title">Rincian ${month.monthName} ${month.year}</div>
+        <details class="hp-card" data-phone-section="trend"><summary>Grafik arus kas</summary>
+          ${renderFinanceTrend(trend, currentIdx)}
+        </details>
+        <details class="hp-card fin-card" data-phone-section="breakdown">
+          <summary>Rincian ${month.monthName} ${month.year}</summary>
           ${breakdown}
-        </div>
+        </details>
         ${renderCashFlowForecastCard(st)}
         ${renderInvestmentPaybackCard(st)}
         ${renderEconomyBalanceAuditCard(st)}`;

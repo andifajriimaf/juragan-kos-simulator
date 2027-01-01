@@ -59,6 +59,22 @@
   /* Renovasi dan tema fasad */
   & [data-renov-filter] { margin: 4px 0; color: var(--ink); }
   & [data-renov-filter][aria-pressed=true] { background: var(--rust); color: white; }
+  & .renov-tiles {
+    flex: 1 0 auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: minmax(52px, 1fr);
+    gap: var(--gap);
+  }
+  & .renov-tiles button {
+    display: grid; place-items: center; align-content: center; gap: 3px;
+    margin: 0; padding: 3px 1px; background: #fff4de; color: #784425;
+    border: 1px solid #ecd4ae; border-radius: 13px; font-size: var(--note); font-weight: 750;
+  }
+  & .renov-tiles button:nth-child(3n+2) { background: #e7efda; color: #315f49; border-color: #cfdfbd; }
+  & .renov-tiles button:nth-child(3n) { background: #fde5d8; color: #89472f; border-color: #f3cbb6; }
+  & .renov-tiles button:active { background: #f1d7af; }
+  & .renov-tiles svg { width: clamp(20px, 10cqw, 32px); height: auto; aspect-ratio: 1; }
   & .renov-item { border-radius: 12px; background: var(--paper); }
   & .renov-item summary { list-style: none; cursor: pointer; }
   & .renov-item summary small { color: var(--rust); font-weight: 650; }
