@@ -58,7 +58,7 @@ export function warungFurniture() {
   return batch(p, 'Warung · bangku dan penggorengan');
 }
 
-export function warungMeal() {
+export function warungMeal(withTea = true) {
   const p = new ColoredParts();
   disk(p, 0xfff1ce, 0.171, 0.033, 0, 0.016, 0, 0.135);
   disk(p, 0x3f8b53, 0.155, 0.006, 0, 0.035, 0);
@@ -66,6 +66,7 @@ export function warungMeal() {
   disk(p, red, 0.045, 0.018, 0.038, 0.053, -0.081);
   p.add(new THREE.SphereGeometry(0.068, 8, 5).scale(0.97, 0.67, 1.17), 0xc36b2d, 0.062, 0.076, 0.033);
   disk(p, 0xa5d873, 0.039, 0.014, 0.013, 0.059, 0.108);
+  if (!withTea) return batch(p, 'Warung · pecel Juragan');
   disk(p, 0xb66721, 0.057, 0.154, -0.028, 0.077, -0.239, 0.047);
   disk(p, 0xffcf7c, 0.06, 0.012, -0.028, 0.155, -0.239);
   p.box(0xffe6c4, 0.012, 0.117, 0.012, -0.039, 0.206, -0.239);
@@ -94,4 +95,12 @@ export function panCover() {
   disk(p, 0x799b96, 0.142, 0.089, 0, 0.053, 0, 0.238);
   disk(p, 0x523829, 0.048, 0.048, 0, 0.118, 0);
   return batch(p, 'Warung · penutup wajan');
+}
+
+export function warungCup() {
+  const p = new ColoredParts();
+  disk(p, 0xffebc7, 0.068, 0.135, 0, 0, 0, 0.056);
+  disk(p, 0x613820, 0.061, 0.006, 0, 0.068, 0);
+  p.add(new THREE.TorusGeometry(0.046, 0.011, 5, 10), 0xffebc7, -0.067, 0, 0);
+  return batch(p, 'Warung · gelas Juragan');
 }

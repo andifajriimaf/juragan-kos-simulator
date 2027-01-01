@@ -95,6 +95,16 @@ export class WarungVisits {
   private cursor = 0;
   private cooking = 0;
   private customer?: Guest;
+  playerHere = false;
+  get counterBusy() {
+    if (this.customer?.step === 'order' || this.customer?.step === 'receive') return true;
+    for (const g of this.guests)
+      if (g.actor && (g.step === 'round' || (g.takeaway && g.step === 'leave'))) return true;
+    return false;
+  }
+  get freeSeat() {
+    return !this.guests[1].actor ? SEATS[1] : !this.guests[0].actor ? SEATS[0] : null;
+  }
   get occupied() {
     return Boolean(this.guests[0].actor || this.guests[1].actor);
   }
@@ -131,7 +141,7 @@ export class WarungVisits {
     this.group.visible = true;
     this.cooldown -= dt;
     this.cooking -= dt;
-    if (admit && !this.customer && this.cooldown <= 0 && walkers.length) {
+    if (!this.playerHere && admit && !this.customer && this.cooldown <= 0 && walkers.length) {
       this.cooldown = 0.6;
       let active = 0;
       for (const w of walkers) if (w.rig.group.visible) active++;
@@ -164,7 +174,8 @@ export class WarungVisits {
       r.setUmbrella(rain && (g.step === 'approach' || g.step === 'away'), w.umbrellaColor);
       switch (g.step) {
         case 'approach':
-          if (walk(r, 2.98, COUNTER_Z, dt, speed)) g.next('order');
+          if (walk(r, 2.98, this.playerHere ? COUNTER_Z + 0.68 : COUNTER_Z, dt, speed) && !this.playerHere)
+            g.next('order');
           break;
         case 'order':
           if (walk(r, 4.57, COUNTER_Z, dt, speed)) {
@@ -245,7 +256,7 @@ export class WarungVisits {
         g.bag.rotation.y = root.rotation.y;
       }
     }
-    if (!cooking && !this.customer) {
+    if ((!cooking && !this.customer) || (this.playerHere && !this.counterBusy)) {
       this.spatula.visible = false;
       return;
     }

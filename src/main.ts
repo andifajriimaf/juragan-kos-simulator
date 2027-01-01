@@ -1,3 +1,4 @@
+import './ui/modals/warungFocus.css';
 import { LAKE_MARKET_SPAWN, LAKE_KOS_SPAWN, LAKE_ROAD_NORTH_Z } from './game/sideZone/lakeMapLayout.ts';
 import { DeferredFrameWork } from './game/core/deferredFrameWork';
 import { FirstKosLoad } from './ui/firstKosLoad';
@@ -3258,6 +3259,10 @@ class JuraganKosGame {
   }
 
   closeModal() {
+    if (this.world?.warungPlayer.active && !this.elModalBackdrop.classList.contains('hidden')) {
+      this.world.warungPlayer.leave();
+      return;
+    }
     if (this.decorEditor) {
       this.decorEditor.back();
       return;
@@ -4153,6 +4158,9 @@ class JuraganKosGame {
 
   private openBuDewiWarungModal() {
     openBuDewiWarungModal(this.buDewiWarungHost());
+    if (this.isBuDewiOpen() && this.activeZone === 'kos' && !this.ownerRoomActive) {
+      this.world.focusWarung(this.camera, this.elModalBackdrop);
+    }
   }
 
   /** Bagian kelas yang dipakai modal Warung Pecel Bu Dewi. */
@@ -4172,7 +4180,7 @@ class JuraganKosGame {
       openRpgDialogue: (cfg) => this.openRpgDialogue(cfg),
       openBuDewiStoryEpisode: (ep) => this.openBuDewiStoryEpisode(ep),
       openBuDewiGiftDialogue: () => this.openNpcGiftDialogue('bu_dewi'),
-      playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
+      playWarungAction: action => this.world.playWarungAction(action),
       spawnPlayerFeedback: (kind) => this.world.spawnPlayerFeedback(kind),
     };
   }
@@ -6695,11 +6703,14 @@ class JuraganKosGame {
       this.timer.update(now);
       return;
     }
+    const visit = this.world.warungPlayer;
+    if (visit.active && (!this.started || this.activeZone !== 'kos' || this.ownerRoomActive || this.phone.visible)) visit.reset();
+    if (visit.active && !this.modalOpen) visit.leave();
     if (this.isMobileDevice) {
       // Pause 3D world completely while full-screen Phone or non-dialogue Modal is open -> 0% 3D GPU heat!
       const isOpaqueUiOpen =
         this.started &&
-        (this.phone.visible || (this.modalOpen && !this.dialogue.visible && !this.laundryPanelOpen));
+        (this.phone.visible || (this.modalOpen && !this.dialogue.visible && !this.laundryPanelOpen && (!visit.active || visit.stationary)));
       if (isOpaqueUiOpen) {
         this.timer.update(now);
         return;
@@ -6713,7 +6724,7 @@ class JuraganKosGame {
       const activeFrameMs = minFrameMsForFps(fpsTarget);
       const minFrameMs = !this.started
         ? Math.max(TITLE_SCREEN_FRAME_MS, activeFrameMs)
-        : this.dialogue.visible
+        : this.dialogue.visible || visit.active
           ? Math.max(DIALOGUE_FRAME_MS, activeFrameMs)
           : activeFrameMs;
       if (!isFrameDue(now, this.lastRenderTime, minFrameMs, this.displayPeriod.periodMs)) return;
@@ -6789,6 +6800,8 @@ class JuraganKosGame {
         this.checkRoadCrossing,
         this.handleRoadCrossingHonk
       );
+    } else if (visit.active) {
+      if (visit.update(dt) && this.modalOpen) this.closeModal();
     } else {
       isSprintingNow = this.updatePlayerAudioAndEnergy(dt, prevPx, prevPz);
     }
@@ -6802,7 +6815,7 @@ class JuraganKosGame {
       this.state.timeOfDay = 17.6;
       this.state.weather = 'sunny';
     }
-    this.world.setPlayerSitting(this.controls.isSitting);
+    if (!visit.active) this.world.setPlayerSitting(this.controls.isSitting);
     this.world.setPlayerSprinting(isSprintingNow);
     this.world.setPlayerHoldingPhone(this.phone.visible);
     if (this.activeZone === 'left_lot' && this.leftLotZone) {

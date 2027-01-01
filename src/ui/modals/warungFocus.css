@@ -1,0 +1,51 @@
+body #modal-backdrop[data-warung] {
+  background: linear-gradient(90deg, transparent 38%, #291a0e38);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  justify-content: flex-end;
+  padding: 8px max(10px, env(safe-area-inset-right)) 8px 8px;
+}
+body #modal-backdrop[data-warung] #modal-box {
+  width: min(44%, 430px) !important;
+  max-height: 94% !important;
+  margin: 0;
+}
+body #modal-backdrop[data-warung] #modal-title {
+  font-size: clamp(14px, 2vw, 19px);
+}
+body #modal-backdrop[data-warung] #modal-body {
+  padding: 10px 14px 14px;
+}
+body #modal-backdrop[data-warung='play'] {
+  align-items: flex-end;
+  background: none;
+}
+body #modal-backdrop[data-warung='play'] #modal-box {
+  background: none !important;
+  width: auto !important;
+  min-width: 0;
+  box-shadow: none;
+  border: none;
+  padding: 0;
+}
+body #modal-backdrop[data-warung='play'] .modal-header,
+body #modal-backdrop[data-warung='exit'] #modal-box {
+  display: none;
+}
+body #modal-backdrop[data-warung='exit'] {
+  background: none;
+}
+#warung-skip {
+  min-height: 44px;
+  min-width: 96px;
+}
+@media (orientation: portrait) {
+  body #modal-backdrop[data-warung='menu'] {
+    align-items: flex-end;
+    justify-content: center;
+  }
+  body #modal-backdrop[data-warung='menu'] #modal-box {
+    width: 100% !important;
+    max-height: 48% !important;
+  }
+}
