@@ -626,7 +626,7 @@ function phoneStaffCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
       host.state.totalEarned += ach.rewardMoney;
       host.clampRating(ach.rewardRating);
       if (ach.rewardMoney > 0) host.logBankTx(`Prestasi: ${ach.title}`, ach.rewardMoney, 'lainnya');
-      sfx.playCash();
+      sfx.playReward('trophy');
       host.playPlayerGesture('celebrate', 1.25);
       host.spawnPlayerFeedback('cash');
       host.toast(ach.trophy ? `🏆 ${ach.trophy} masuk koleksi Prestasi!` : `Prestasi "${ach.title}" diklaim! +${formatRupiah(ach.rewardMoney)} & +${ach.rewardRating.toFixed(2)}★`);

@@ -113,7 +113,7 @@ export function sendRentReminderWaAction(host: RentReminderWaHost, roomIndex: nu
       isReminder: true,
     });
 
-    sfx.playCash();
+    sfx.playReward('rent');
     host.world.spawnRoomFeedback(roomIndex, 'cash');
     host.toast(`Transfer masuk +${formatRupiah(totalPaid)} dari ${t.name} (K.${room.id})! Cek di m-Banking.`);
     host.syncAndSave();
