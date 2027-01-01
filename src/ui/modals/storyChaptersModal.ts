@@ -1,3 +1,4 @@
+import { journeyChapter } from '../../story/kampungJourney.ts';
 // Modal "Level & Misi Kos": daftar 100 level cerita, sub-misi tiap level, tab
 // Aktif/Selesai/Semua, dan klaim bonus level. Dipindah dari `main.ts` supaya modal
 // punya modul sendiri; alur klaim & hadiahnya tidak diubah.
@@ -114,6 +115,7 @@ export function openStoryChaptersModal(host: StoryChaptersModalHost, filter?: St
                   )}%)`
                 : '';
 
+            const arc = journeyChapter(ch.id);
             const stateClass = done ? 'ready' : claimed ? 'claimed' : isCurrent ? 'active' : '';
             return `
                 <div class="level-card ${stateClass} ${isOpen ? 'open' : ''}" data-level-card="${ch.id}">
@@ -124,6 +126,7 @@ export function openStoryChaptersModal(host: StoryChaptersModalHost, filter?: St
                         ${claimed ? '<span class="pill-tag ok">Selesai</span>' : done ? '<span class="pill-tag ok">Siap Klaim!</span>' : isCurrent ? '<span class="pill-tag" style="background:#dbeafe;color:#1d4ed8;">Aktif</span>' : '<span class="pill-tag">Terkunci</span>'}
                         <span class="pill-tag" title="${effort.notes.join(' · ')}">${effort.icon} ${effort.label}</span>
                       </div>
+                      ${isCurrent ? `<div class="level-desc"><b>${arc.title} · ${ch.id}/${arc.end}</b><br>${arc.goal}</div>` : ''}
                       <div class="level-desc">${ch.narrative}</div>
                       <div class="level-reward-line">Hadiah: +${formatRupiah(ch.rewardMoney)} &amp; +${ch.rewardRating.toFixed(2)} Rating${costLine}</div>
                     </div>
@@ -238,6 +241,8 @@ export function openStoryChaptersModal(host: StoryChaptersModalHost, filter?: St
           `Level 1 Tuntas! Kosan mulai hidup — berikutnya beli Cat Eksterior agar lumut & terpal atap hilang!`,
           'ok'
         );
+      } else if (id === MAX_STORY_LEVEL) {
+        host.toast('Seluruh 100 level tuntas! +' + formatRupiah(ch.rewardMoney));
       } else {
         host.toast(
           `Naik ke Level ${Math.min(MAX_STORY_LEVEL, id + 1)}! Bonus +${formatRupiah(ch.rewardMoney)} & +${ch.rewardRating.toFixed(2)} Rating!`

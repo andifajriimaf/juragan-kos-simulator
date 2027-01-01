@@ -1,3 +1,4 @@
+import { roomStyle } from '../../game/economy/roomStyle.ts';
 import { briefWish, prospectiveQuestion } from './prospectiveCopy.ts';
 import type { FurnitureType, GameState, RoomState, WallPaintId } from '../../types.ts';
 import {
@@ -408,6 +409,7 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
     }
     const requiredWishes = listRequiredRoomWishes(pt);
     for (const { room, rIdx, baseRent, match, missing } of candidates) {
+      const style = roomStyle(room, pt.archetype);
       const finalRent = Math.round((baseRent + match.bonusRent) * rentMultiplier);
       const hasAC = Boolean(room.furniture.ac);
       const acWarning = pt.needsAC && !hasAC;
@@ -453,7 +455,7 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
       }
       choices.push({
         label: `Tempatkan di Kamar ${room.id} (${formatRupiah(finalRent)}/10 hari)`,
-        sublabel: `${reason}${pt.referredByName ? ` · 🤝 Referensi ${pt.referredByName} (+10% puas)` : ''}${match.labels.length > 0 ? ' · ' + match.labels.join(', ') : ''}${lampNote}`,
+        sublabel: `${style.bonus ? style.title + ' · +5 kepuasan saat masuk · ' : ''}${reason}${pt.referredByName ? ` · 🤝 Referensi ${pt.referredByName} (+10% puas)` : ''}${match.labels.length > 0 ? ' · ' + match.labels.join(', ') : ''}${lampNote}`,
         tone: canAccept ? 'success' : 'default',
         disabled: !canAccept,
         onSelect: () => {
@@ -468,7 +470,7 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
               contractType: contract.type,
               birthdayDate: getTenantBirthdayDate(pt),
               depositPaid: depositAmt,
-              satisfaction: pt.satisfaction ?? 76,
+              satisfaction: Math.min(100, (pt.satisfaction ?? 76) + style.bonus),
               lastSatisfactionDelta: 0,
               matchScore: match.matchedCount,
               activity: 'in_room',
@@ -499,7 +501,9 @@ function openProspectiveRooms(host: ProspectiveModalHost, st: GameState, pt: Non
             host.playPlayerGesture('celebrate', 1.1);
             host.spawnPlayerFeedback('cash');
             host.toast(
-              `${pt.name} masuk Kamar ${room.id} (${contract.shortLabel})! Kas +${formatRupiah(contract.upfrontPayment)}.`
+              st.tenantsServed === 1
+                ? `${pt.name} · “Makasih, Juragan! Kamar ${room.id} jadi rumah baruku.” +${formatRupiah(contract.upfrontPayment)}`
+                : `${pt.name} masuk Kamar ${room.id} (${contract.shortLabel})! Kas +${formatRupiah(contract.upfrontPayment)}.`
             );
             host.syncAndSave();
             host.closeModal();

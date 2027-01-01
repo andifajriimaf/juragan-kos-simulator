@@ -1,3 +1,4 @@
+import { supplySpecial, warungSpecial } from '../../game/sideZone/warungSpecial.ts';
 import { openWarungChat } from '../dialogue/warungChat.ts';
 import type { DialogueOpenConfig } from '../dialogue/NpcDialogueUI.ts';
 // Modal "Warung Pecel Bu Dewi": panel warung seberang kos — jajan untuk isi
@@ -65,6 +66,15 @@ export function openBuDewiWarungModal(host: BuDewiWarungModalHost): void {
     document.getElementById('btn-budewi-closed-ok')?.addEventListener('click', () => host.closeModal());
     return;
   }
+
+  const specialDay = st.day;
+  const special = warungSpecial(st);
+  const supplyHtml = special.done
+    ? `<p>🍽️ ${special.name} sudah tersaji. Terima kasih, Juragan!</p>`
+    : `<div class="dialog-bubble"><b>🍽️ Pesanan hari ini · ${special.name}</b><br>
+      ${special.ingredients} (kualitas biasa) · +${formatRupiah(special.price)} dan +2 kepuasan penghuni
+      <button id="btn-supply-special" class="btn-success" style="width:100%" ${special.ready ? '' : 'disabled'}>
+      ${special.ready ? 'Serahkan dari Tas' : 'Belum lengkap · ' + (special.fishCount < 1 ? 'Mancing di danau' : 'Panen di kebun')}</button></div>`;
 
   const rawOrder = st.buDewiOrder;
   const order = rawOrder && rawOrder.status !== 'pending_wa' ? rawOrder : null;
@@ -149,11 +159,25 @@ export function openBuDewiWarungModal(host: BuDewiWarungModalHost): void {
         ${dewiStoryHtml}
         ${dewiGiftHtml}
         ${errandHtml}
+        ${supplyHtml}
         <div style="font-size:12px;font-weight:800;color:#9a3412;margin-bottom:6px;">🍽️ Jajan Sendiri (Isi Energi Juragan):</div>
         <div class="shop-list">${itemsHtml}</div>
       `
   );
 
+  document.getElementById('btn-supply-special')?.addEventListener('click', () => {
+    const live = host.currentState();
+    if (!host.isBuDewiOpen() || live !== st || live.day !== specialDay) return;
+    const result = supplySpecial(live);
+    if (!result) return host.openBuDewiWarungModal();
+    for (const room of live.rooms) if (room.tenant) host.adjustTenantSatisfaction(room.tenant, 2);
+    host.logBankTx(result.name + ' · Bu Dewi', result.price, 'usaha');
+    host.syncAndSave();
+    sfx.playCash();
+    host.openBuDewiWarungModal();
+    const resident = live.rooms.find(r => r.tenant)?.tenant;
+    host.toast('+' + formatRupiah(result.price) + (resident ? ' · ' + resident.name + ' “Enak, besok masak lagi ya!”' : ' · Terima kasih, Juragan!'));
+  });
   document.getElementById('btn-budewi-chat')?.addEventListener('click', () => {
     openWarungChat(host, st.day);
   });

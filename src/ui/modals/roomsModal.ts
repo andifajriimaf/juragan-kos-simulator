@@ -1,3 +1,4 @@
+import { roomStyle, styleGuide } from '../../game/economy/roomStyle.ts';
 // Modal "Status Kamar Kos": atur tarif sewa kos (−20%…+25%), tarif khusus per
 // kamar, dan pasang stok furnitur ke kamar. Dipindah dari `main.ts` supaya modal
 // punya modul sendiri; perilaku & urutan tombolnya tidak diubah.
@@ -379,6 +380,10 @@ export function renderRoomCardHtml(
             <h3>Kamar ${r.id} <span class="pill-tag">${floorTag}</span> ${classBadge} ${contractTag} ${statusBadge}</h3>
             <strong style="color:#15803d;">${rentLabel}</strong>
           </div>
+          <details style="font-size:12px;color:#166534"><summary style="padding:8px 0">✦ ${roomStyle(r).label}</summary>
+            Konsep yang cocok memberi +5 kepuasan saat pindah masuk.
+            ${styleGuide.map(s => `<p><b>${s.title}</b> · ${s.guests}<br>${s.items}</p>`).join('')}
+          </details>
           ${chemHtml}
           <p style="font-size:12.5px; color:#57534e; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
             <span class="paint-dot" style="background:${paint.cssHex}; width:12px; height:12px; display:inline-block;"></span>
@@ -474,6 +479,7 @@ export function installFurnitureStockAction(host: RoomsActionHost, rIdx: number,
   const st = host.currentState();
   const room = st.rooms[rIdx];
   if (room && (st.inventory[ft] ?? 0) > 0 && !room.furniture[ft]) {
+    const before = roomStyle(room);
     st.inventory[ft] -= 1;
     room.furniture[ft] = true;
     const item = FURNITURE_CATALOG.find((c) => c.id === ft)!;
@@ -481,7 +487,10 @@ export function installFurnitureStockAction(host: RoomsActionHost, rIdx: number,
     sfx.playPlace();
     host.playRoomInstallFx?.(rIdx);
     const rentRes = applyRoomUpgradeRentAdjustment(st, rIdx, item.name, { furnitureId: ft });
-    host.toast(rentRes.toastText ?? `${item.name} terpasang di Kamar ${room.id}!`);
+    const after = roomStyle(room);
+    const reaction = room.tenant?.preferredFurniture?.includes(ft) ? room.tenant.name + ' “Pas banget!” ' : '';
+    const change = after.complete && (!before.complete || after.title !== before.title) ? after.title + ' ✓ · ' : '';
+    host.toast(reaction + change + (rentRes.toastText ?? `${item.name} terpasang di Kamar ${room.id}!`));
     host.syncAndSave();
   }
 }

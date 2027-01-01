@@ -451,6 +451,7 @@ import {
   updatePlayerAudioAndEnergyState,
   type PlayerAudioEnergyHost,
 } from './ui/playerAudioEnergy';
+import { tomorrowNews } from './story/kampungJourney';
 import { SleepCutscene } from './ui/sleepCutscene';
 import type { LaundryCamView } from './controls/camera';
 import { openFurnitureLayoutModal, openRoomsModal } from './ui/modals/roomsModal';
@@ -4479,6 +4480,7 @@ class JuraganKosGame {
       });
       return;
     }
+    this.toast(tomorrowNews(this.state));
     const runWake = (fadeLabel = '🌙 Beristirahat...') => {
       const fadeEl = this.elSleepFade;
       const labelEl = this.elSleepFadeLabel;
@@ -6297,7 +6299,14 @@ class JuraganKosGame {
   /** Setelah klaim level: ending epilog, dialog selebrasi bab, atau buka ulang modal. */
   afterChapterClaim(chapterId: number) {
     const sp = ensureStoryProgress(this.state);
-    if (chapterId === 15 && !sp.epilogueSeen) {
+    if (chapterId === MAX_STORY_LEVEL) {
+      this.openModal('Legenda Juragan Kampung', `
+        <div class="dialog-bubble"><b>Pak RT Hendra</b><p>“Dulu kamu pulang untuk menjaga tiga kamar. Sekarang lihat berapa orang yang pernah menyebut tempat ini rumah.”</p>
+        <p>Hari ke-${this.state.day} · ${this.state.tenantsServed} penghuni terlayani · ${sp.alumni?.length ?? 0} alumni · ${sp.completedCharacterArcs?.length ?? 0} kisah tuntas</p>
+        <p>Ayah, Ibu, gerbang ini akan selalu terbuka.</p></div>
+        <button class="btn-success" id="continue-village">Kembali ke kampung</button>`);
+      document.getElementById('continue-village')?.addEventListener('click', () => this.closeModal());
+    } else if (chapterId === 15 && !sp.epilogueSeen) {
       this.openEpilogueEndingModal();
     } else if ([3, 10, 13, 20].includes(chapterId) && !(sp.celebratedChapters || []).includes(chapterId)) {
       this.openChapterCelebrationDialogue(chapterId);

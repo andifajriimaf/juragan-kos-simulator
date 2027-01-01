@@ -848,6 +848,8 @@ export interface GameState {
   prospectiveArrivedDay?: number;
   nightGuest: NightGuestState;
   ojolOrder: OjolOrderState;
+  warungSpecialDay?: number;
+  warungSpecialCount?: number;
   buDewiOrder?: {
     roomIndex: number;
     tenantName: string;

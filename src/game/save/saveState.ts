@@ -298,6 +298,8 @@ export function migrateSave(raw: string): GameState | null {
     const parsed = unknownParsed;
     if (!Array.isArray(parsed.rooms) || parsed.rooms.length < 3) return null;
     const fromVersion = detectSaveVersion(parsed);
+    if (!Number.isSafeInteger(parsed.warungSpecialDay) || (parsed.warungSpecialDay ?? 0) > parsed.day) delete parsed.warungSpecialDay;
+    if (!Number.isSafeInteger(parsed.warungSpecialCount) || (parsed.warungSpecialCount ?? 0) < 0) delete parsed.warungSpecialCount;
 
     // Migrate rooms cleanly
     parsed.rooms = parsed.rooms.map((r, i) => {
