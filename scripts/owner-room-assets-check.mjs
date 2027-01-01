@@ -201,16 +201,17 @@ try {
   // Previously accepted layouts must remain editable without losing furniture.
   const legacy = new OwnerRoomScene({ ...room.progress, house: 2 }, assets);
   const blocked = legacy.layout.snapshot();
-  const items = [-1.7, -0.1, 1.5].map((z, i) => {
+  // The extended rear wall leaves a detour behind the first three wardrobes.
+  const items = [-1.7, -0.1, 1.5, -3.25, -4.8].map((z, i) => {
     const id = 'owned-' + (i + 1);
     blocked[id] = { x: 3.2, z, turn: 0 };
     return { id, sku: 'wardrobe' };
   });
-  legacy.layout.load(blocked, { nextId: 4, items });
+  legacy.layout.load(blocked, { nextId: 6, items });
   assert.deepEqual(legacy.layout.snapshot(), blocked);
   assert.match(accessError(legacy.layout.items, 2), /ruang tambahan/);
   const legacyUpgrade = new OwnerRoomScene({ ...legacy.progress, storage: 2 }, assets);
-  legacyUpgrade.layout.load(blocked, { nextId: 4, items });
+  legacyUpgrade.layout.load(blocked, { nextId: 6, items });
   assert.equal(legacyUpgrade.layout.warehouse.length, 0);
   for (const { id } of items) assert.deepEqual(legacyUpgrade.layout.snapshot()[id], blocked[id]);
   disposeObject3D(legacyUpgrade.group);
@@ -219,13 +220,15 @@ try {
   assert.equal(accessError(legacy.layout.items, 2), '');
   disposeObject3D(legacy.group);
   // Every catalogue model is parsed and normalized to its collision surface.
-  const { OWNER_FURNITURE_CATALOG } = await vite.ssrLoadModule('/src/game/core/ownerFurniture.ts');
+  const { OWNER_FURNITURE_CATALOG, isWeekly, isRoomSku } = await vite.ssrLoadModule('/src/game/core/ownerFurniture.ts');
   const { createCatalogModel } = await vite.ssrLoadModule('/src/world/ownerCatalogModels.ts');
-  assert.equal(Object.keys(OWNER_FURNITURE_CATALOG).length,24);
+  const { roomSku } = await vite.ssrLoadModule('/src/game/core/ownerRoomProducts.ts');
+  assert.equal(Object.keys(OWNER_FURNITURE_CATALOG).length,63);
   for (const [sku,spec] of Object.entries(OWNER_FURNITURE_CATALOG)) {
+    if(isWeekly(sku)) continue;
     const model = createCatalogModel(sku,assets);
     assert.ok(roomBudget(model).triangles <= 4000, sku + ' shop budget');
-    assert.ok(model.getObjectByName('cozy_'+sku),sku+' actual GLB');
+    if(!roomSku(sku) && !isRoomSku(sku)) assert.ok(model.getObjectByName('cozy_'+sku),sku+' actual GLB');
     const b = new Box3().setFromObject(model), size=b.getSize(new Vector3());
     assert.ok(Math.abs(size.x-spec.width)<.001 && Math.abs(size.y-spec.height)<.001 && Math.abs(size.z-spec.depth)<.001,sku+' footprint');
     assert.ok(Math.abs(b.min.y)<.001,sku+' pivot');
@@ -346,7 +349,7 @@ try {
   partial.dispose();
   assets.dispose();
   assert.ok(!assets.ready && !assets.has('bed'));
-  console.log('PASS: all 36 GLBs / 24 shop SKUs, 6 movable pieces, 4 interaction roots, collision, rotation, lamp, instancing, all tiers, partial load fallback, purchased items, warehouse, restore, persistence and disposal');
+  console.log('PASS: all 36 GLBs / 59 shop SKUs, 6 movable pieces, 4 interaction roots, collision, rotation, lamp, instancing, all tiers, partial load fallback, purchased items, warehouse, restore, persistence and disposal');
 } finally {
   await vite.close();
   delete globalThis.document;

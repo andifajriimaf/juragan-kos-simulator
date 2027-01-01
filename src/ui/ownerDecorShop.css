@@ -65,3 +65,7 @@
 }
 .decor-rare { display:grid; place-items:center; font-size:34px; background:radial-gradient(ellipse,#fff6cf,#f5cf9233); border-radius:45%; }
 .ds-week { flex:0 0 40%;padding:10px;font-weight:700;color:#785325;font-size:13px }
+.ds-header {overflow-x:auto;flex-shrink:0;white-space:nowrap;touch-action:pan-x}
+.ds-header > * {flex-shrink:0}
+.decor-shop .ds-message {top:55px;max-width:90%;pointer-events:none;z-index:3}
+@container (max-width:740px){.decor-shop .ds-header > * {font-size:11px;padding:5px 7px}}

@@ -1,3 +1,5 @@
+import { watchProgram } from '../../world/ownerTelevision';
+import { isReducedMotionActive } from '../settings/motionPref.ts';
 import type { PlayerControls } from '../../controls/PlayerControls';
 import { recovery } from '../../game/core/ownerActivities.ts';
 import { segmentIntersectsBox2D } from '../../world/kosUtils';
@@ -84,11 +86,13 @@ export function useHomeItem(host: Host, id: string) {
   const seated=action==='sofa' || action==='sit';
   const yaw = controls.charFacingYaw;
   const title = activityLabels[action];
+  let stopTV:(()=>void)|undefined;
   const perform = (i: number) => {
     if (seated) {
       controls.sitDownAt(spot.x, 0, spot.z, spot.facingYaw);
       host.sit(true);
     }
+    if(action==="tv"){stopTV?.();stopTV=watchProgram(piece,i,isReducedMotionActive())}
     const gain = restAtHome(state, action, layout.snapshot());
     if (gain) host.save();
     const result = gain
@@ -124,4 +128,5 @@ export function useHomeItem(host: Host, id: string) {
   programs[action].forEach((_, i) => {
     document.getElementById('home-program-' + i)!.onclick = () => perform(i);
   });
+  return ()=>stopTV?.();
 }

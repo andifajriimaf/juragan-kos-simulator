@@ -10,9 +10,10 @@ export const activityLabels = {
 };
 export type HomeAction=keyof typeof activityLabels;
 const catalogActions:Partial<Record<FurnitureSku,HomeAction>>={
+  sofa:'sofa',armchair:'sofa',bench:'sit',writingDesk:'notes',vanity:'mirror',coffeeTable:'tidy',
   shower:'bath',toilet:'toilet',washbasin:'wash',towels:'dry',mirror:'mirror',
   counter:'tidy',sink:'dishes',stove:'cook',refrigerator:'drink',loungeSeat:'sofa',
-  teaTable:'tidy',consoleTV:'tv',tv:'tv',queenBed:'sleep',bed:'sleep',dresser:'mirror',
+  teaTable:'tidy',consoleTV:'tv',tv:'tv',queenBed:'sleep',bed:'sleep',dresser:'mirror',drawers:'clothes',
   wardrobe:'clothes',desk:'notes',chair:'sit',bookshelf:'read',laptop:'work',journals:'read',
 };
 export function activityFor(id:PieceId,sku?:FurnitureSku):HomeAction|undefined {

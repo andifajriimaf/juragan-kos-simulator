@@ -215,6 +215,7 @@ export function createHomeStudio(host: Host) {
       body.append(row);
     });
   }
+  let part=-1;
   function render() {
     const scroll = nav.scrollLeft;
     nav.replaceChildren();
@@ -254,14 +255,26 @@ export function createHomeStudio(host: Host) {
           wallPicker();
           break;
         }
+        ['Semua','Kayu','Kain','Rangka'].forEach((label,i)=>nav.append(button(label,()=>{part=i-1;render()},part===i-1)));
+        const available=dyes.map((name,i)=>i===7&&!life.awards.includes('kitchenSet')||i===8&&!life.awards.includes('spa')?'🔒 '+name:name);
         choices(
-          dyes,
-          look.colors[id] ?? 0,
+          available,
+          part<0 ? look.colors[id] ?? 0 : look.parts?.[id]?.[part] ?? 0,
           (i) => {
+            if(available[i]!==dyes[i]) {hint.textContent='Selesaikan tantangan '+(i===7?'Dapur impian':'Spa di rumah');return}
+            const parts={...look.parts};
+            if(part>=0){
+              const tones=[...(parts[id]??[0,0,0])];
+              tones[part]=i;
+              parts[id]=tones;
+              apply({parts});
+              return;
+            }
+            delete parts[id];
             const colors = { ...look.colors };
             if (i) colors[id] = i;
             else delete colors[id];
-            apply({ colors });
+            apply({ colors,parts });
           },
           swatches,
         );
@@ -295,10 +308,13 @@ export function createHomeStudio(host: Host) {
           '#936142',
           '#e9e2d1',
           '#f5e1bd',
-          '#b7ab99',
+          '#b7ab99','#eee9df','#a37658','#d9c58d',
         ]);
         break;
       case 'Lampu':
+        body.append(button(look.openCurtains?'Tutup gorden':'Buka gorden',()=>apply({openCurtains:!look.openCurtains})));
+        choices(['Jendela asli','Kisi jati','Kisi putih'],look.windowFrame??0,windowFrame=>apply({windowFrame}));
+        body.append(button(room.lampEnabled?'Matikan lampu':'Nyalakan lampu',()=>{room.toggleLamp();host.update(false);render()}));
         choices(lights, look.lamp, (lamp) => apply({ lamp }), ['#ffe2b0', '#ffb66b', '#fff6e5', '#efac83']);
         if (!room.lampEnabled)
           hint.textContent = 'Saklar sedang mati. Nyalakan lampu rumah untuk melihat cahayanya.';

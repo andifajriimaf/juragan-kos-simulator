@@ -57,6 +57,7 @@ function batchStaticParts(root: THREE.Group, mode: 'room' | 'annex' | 'building'
   const inverse = root.matrixWorld.clone().invert();
   const transform = new THREE.Matrix4();
   const batches = new Map<string, THREE.Mesh[]>();
+  const palette=new Set<THREE.Mesh>();
   root.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh) || Array.isArray(obj.material) || obj.material.transparent) return;
     if (obj instanceof THREE.InstancedMesh || obj instanceof THREE.SkinnedMesh) return;
@@ -66,8 +67,12 @@ function batchStaticParts(root: THREE.Group, mode: 'room' | 'annex' | 'building'
     }
     if (mode === 'room' && !isStaticRoomPart(obj, root)) return;
     if (obj.geometry.morphAttributes.position?.length || obj.geometry.morphAttributes.normal?.length) return;
+    const mat=obj.material;
+    const bake=editable && mat instanceof THREE.MeshStandardMaterial && !mat.vertexColors &&
+      !mat.emissive.getHex() && !mat.normalMap && !mat.alphaMap && !mat.metalness;
+    if(bake)palette.add(obj);
     const key = [
-      obj.material.uuid, obj.castShadow, obj.receiveShadow, Boolean(obj.geometry.index),
+      bake ? [mat.map?.uuid,mat.roughness>=.7?"matte":mat.roughness,mat.side].join(':') : mat.uuid, obj.castShadow, obj.receiveShadow, bake || Boolean(obj.geometry.index),
       Object.keys(obj.geometry.attributes).sort().join('/'),
     ].join('|');
     const list = batches.get(key);
@@ -79,14 +84,28 @@ function batchStaticParts(root: THREE.Group, mode: 'room' | 'annex' | 'building'
     const first = meshes[0];
     const pieces = mode === 'room' ? meshes.map(mesh => mesh.geometry) : meshes.map((mesh) => {
       transform.multiplyMatrices(inverse, mesh.matrixWorld);
-      return mesh.geometry.clone().applyMatrix4(transform);
+      const g=(palette.has(mesh) && mesh.geometry.index?mesh.geometry.toNonIndexed():mesh.geometry.clone()).applyMatrix4(transform);
+      if(palette.has(mesh)){
+        const attr=new THREE.BufferAttribute(new Float32Array(g.attributes.position.count*3),3);
+        const rgb=(mesh.material as THREE.MeshStandardMaterial).color;
+        for(let i=0;i<attr.count;i++)attr.setXYZ(i,rgb.r,rgb.g,rgb.b);
+        g.setAttribute('color',attr);
+      }
+      return g;
     });
     const merged = mergeGeometries(pieces);
     if (mode !== 'room') {
       for (const piece of pieces) piece.dispose();
     }
     if (!merged) continue;
-    const batch = new THREE.Mesh(merged, first.material);
+    let material=first.material;
+    if(palette.has(first)){
+      const copy=(first.material as THREE.MeshStandardMaterial).clone();
+      copy.color.setHex(0xffffff);copy.vertexColors=true;
+      material=copy;
+      merged.addEventListener('dispose',()=>copy.dispose());
+    }
+    const batch = new THREE.Mesh(merged, material);
     batch.castShadow = first.castShadow;
     batch.receiveShadow = first.receiveShadow;
     for (const mesh of meshes) {
@@ -98,5 +117,40 @@ function batchStaticParts(root: THREE.Group, mode: 'room' | 'annex' | 'building'
     }
     editable?.merged.push(batch);
     root.add(batch);
+  }
+}
+
+// Bake diffuse colour only for compatible opaque parts of one furniture item.
+// Objects remain individually pickable, including after toggling editor mode.
+export function batchFurniturePalette(root:THREE.Group) {
+  const groups=new Map<string,THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>[]>();
+  for(const m of root.children){
+    if(!(m instanceof THREE.Mesh) || m.children.length || m instanceof THREE.InstancedMesh ||
+      !(m.material instanceof THREE.MeshStandardMaterial)) continue;
+    const a=m.material;
+    if(a.transparent||a.vertexColors||a.emissive.getHex()||a.normalMap||a.alphaMap||a.metalness>.1)continue;
+    const key=[a.map?.uuid??'',a.side,a.metalness,a.roughness>=.7?"matte":a.roughness,m.castShadow,m.receiveShadow].join('/');
+    const list=groups.get(key)??[];
+    list.push(m);groups.set(key,list);
+  }
+  for(const list of groups.values()){
+    if(list.length<2)continue;
+    const parts=list.map(m=>{
+      m.updateMatrix();
+      const g=(m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone()).applyMatrix4(m.matrix);
+      const rgb=m.material.color,attr=new THREE.BufferAttribute(new Float32Array(g.attributes.position.count*3),3);
+      for(let i=0;i<attr.count;i++)attr.setXYZ(i,rgb.r,rgb.g,rgb.b);
+      g.setAttribute('color',attr);
+      return g;
+    });
+    const geometry=mergeGeometries(parts);
+    parts.forEach(g=>g.dispose());
+    if(!geometry)continue;
+    const first=list[0], mat=first.material.clone();
+    mat.vertexColors=true;mat.color.setHex(0xffffff);
+    const merged=new THREE.Mesh(geometry,mat);
+    merged.castShadow=first.castShadow;merged.receiveShadow=first.receiveShadow;
+    for(const m of list){m.removeFromParent();m.geometry.dispose()}
+    root.add(merged);
   }
 }
