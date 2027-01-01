@@ -1,5 +1,6 @@
 import tvImage from './decorAssets/tv.webp';
-import { roomSku,roomIcons } from '../game/core/ownerRoomProducts.ts';
+import { roomSku } from '../game/core/ownerRoomProducts.ts';
+import { modelThumbnail } from './modelThumbnail';
 import { PARTITIONS, PARTITION_KINDS, partitionKind, type PartitionKind } from '../game/core/ownerPartitions.ts';
 import type { PieceId } from '../game/core/ownerDecor.ts';
 import { ROOM_ICONS, isRoomSku, isWeekly, type OwnedId } from '../game/core/ownerFurniture.ts';
@@ -153,14 +154,8 @@ export function decorThumbnail(key: string) {
     visual.style.backgroundPosition = `${index % 4 / 3 * 100}% ${Math.floor(index / 4) * 50}%`;
     return visual;
   }
-  if(key.startsWith('sku/') && roomSku(sku)){
-    visual.textContent=roomIcons[sku];
-    visual.classList.add('decor-rare');
-    return visual;
-  }
-  if(key.startsWith('sku/') && isWeekly(sku)){
-    visual.textContent={lantern:'🏮',orchid:'🪻',rattanLamp:'💡',stool:'🪑'}[sku];
-    visual.classList.add('decor-rare');
+  if(key.startsWith('sku/') && (roomSku(sku)||isWeekly(sku))){
+    modelThumbnail(visual,sku);
     return visual;
   }
   const kind = partitionKind(key.slice(5));

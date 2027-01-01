@@ -34,7 +34,7 @@ const bundles:Partial<Record<string,FurnitureSku[]>>={
   'Modern Luxury':['queenBed','tv','vanity','wallLight'],
   Vintage:['dresser','nightstand','radio','rug'],
 };
-const categories = ['Semua', 'Favorit', 'Keranjang', 'Showroom', 'Misteri', 'Musiman', ...Object.keys(ROOM_MENUS),...Object.keys(bundles), 'Minggu ini', 'Furnitur', 'Dekorasi', 'Elektronik', 'Dinding', 'Gudang'];
+const categories = ['Semua', 'Furnitur', 'Dekorasi', 'Elektronik', 'Dinding'];
 const price = (n: number) => formatRp(n).replace('Rp ', 'Rp');
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, style: string, text = '') {
@@ -218,12 +218,13 @@ export function createDecorShop(ui: HTMLElement, layout: OwnerLayout, host: Deco
     const pack=kits[category];
     kit.hidden=!pack||active;
     if(pack)kit.textContent='Coba paket · '+price(pack.reduce((n,key)=>n+products[key].price,0));
-    const all: readonly (FurnitureSku|OwnedFurniture)[] = category==='Musiman'?[seasonalItem(wallet.day)]:list ?? (stored ? layout.warehouse : weekly ? [weeklyItem(wallet.day)] : ROOM_MENUS[category] ?? skus.filter(id => category === 'Semua' || products[id].category === category));
+    const all: readonly (FurnitureSku|OwnedFurniture)[] = category==='Musiman'?[seasonalItem(wallet.day)]:list ?? (stored ? layout.warehouse : weekly ? [weeklyItem(wallet.day)] : ROOM_MENUS[category] ?? skus.filter(id => category === 'Semua' || products[id].category === category || (category==='Elektronik' && (id==='refrigerator'||id==='consoleTV')) || (category==='Furnitur' && ['Dapur','Ruang keluarga','Kamar tidur','Kamar mandi'].includes(products[id].category) && id!=='refrigerator' && id!=='consoleTV')));
     const options=all.filter(entry=>matchesProduct(typeof entry==='string'?entry:entry.sku,search.value,ceiling));
     balance.textContent = price(wallet.money);
     balance.title = 'Furnitur ' + layout.inventory.items.length + '/' + OWNER_FURNITURE_LIMIT;
     message.textContent = '';
-    for (const tab of tabs.children) tab.setAttribute('aria-pressed', String(tab.textContent === category));
+    more.value=categories.includes(category)?'':category;
+    for (const tab of tabs.querySelectorAll('button')) tab.setAttribute('aria-pressed', String(tab.textContent === category));
     strip.replaceChildren();
     toggle.hidden=false;
     if(category==='Showroom'||category==='Misteri'){
@@ -284,6 +285,22 @@ export function createDecorShop(ui: HTMLElement, layout: OwnerLayout, host: Deco
     category = label;
     render(true);
   }));
+  const more = element('select','ds-more');
+  more.setAttribute('aria-label','Kategori lainnya');
+  more.append(new Option('Lainnya',''));
+  for (const [title, labels] of [
+    ['Barang saya',['Favorit','Keranjang','Gudang']],
+    ['Ruangan',Object.keys(ROOM_MENUS)],
+    ['Gaya',Object.keys(bundles)],
+    ['Koleksi',['Showroom','Misteri','Musiman','Minggu ini']],
+  ] as const) {
+    const group = document.createElement('optgroup');
+    group.label = title;
+    for (const label of labels) group.append(new Option(label,label));
+    more.append(group);
+  }
+  more.onchange=()=>{category=more.value || 'Semua'; render(true)};
+  tabs.append(more);
   return {
     open() {
       ui.classList.add('decor-shopping');
