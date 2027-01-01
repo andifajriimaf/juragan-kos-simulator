@@ -1,5 +1,5 @@
 import { closeSlimMenu } from './slimControls.ts';
-import { approvePurchase, dismissPurchasePreview, furniturePurchasePreview, upgradePurchasePreview, maintenancePurchasePreview } from './purchasePreview.ts';
+import { approvePurchase, dismissPurchasePreview, furniturePurchasePreview, plantPurchasePreview, upgradePurchasePreview, maintenancePurchasePreview } from './purchasePreview.ts';
 import { getRoomBlock } from '../../game/economy/roomRent.ts';
 import { getWhatsAppThreadKey } from './whatsAppTab.ts';
 import { toggleFavoriteTask } from './favoriteTasks.ts';
@@ -125,6 +125,7 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
   if (clickedBtn) {
     const ds = clickedBtn.dataset;
     const isNavOnly = Boolean(
+      (ds.delivery && !ds.confirmPurchase) ||
       ds.weatherBack !== undefined || ds.mid || ds.roomFilter || clickedBtn.id === 'wa-back' || ds.openApp || ds.app || ds.waFilter || ds.shopCat || ds.shopRoom || ds.billingBlock || ds.bankTab || ds.rivalTab || ds.renovFilter || ds.calDate || ds.waOpen || ds.mapRoom || ds.mapPin || ds.mapPinClose || clickedBtn.id === 'phone-go-home' || clickedBtn.id === 'btn-next-phone-guide' || clickedBtn.id === 'btn-prev-phone-guide' || clickedBtn.id === 'btn-dismiss-phone-guide' || clickedBtn.id === 'btn-open-phone-guide'
     );
     if (!isNavOnly) {
@@ -1007,8 +1008,10 @@ function handlePhoneShopSection(ctx: PhoneClickCtx): boolean {
   }
   const buyBtn = pick('[data-shop-buy]');
   if (buyBtn) {
-    if (buyBtn.hasAttribute('disabled') || !approvePurchase(host.screenEl, buyBtn, furniturePurchasePreview(st, host.shopRoomIdx, buyBtn.dataset.shopBuy ?? ''))) return true;
-    host.cb.onBuyFurniture(host.shopRoomIdx, buyBtn.dataset.shopBuy as FurnitureType);
+    const mode = buyBtn.dataset.delivery === 'instant' ? 'instant' : 'regular';
+    const quote = furniturePurchasePreview(st, host.shopRoomIdx, buyBtn.dataset.shopBuy ?? '', mode);
+    if (!quote || buyBtn.hasAttribute('disabled') || !approvePurchase(host.screenEl, buyBtn, quote)) return true;
+    host.cb.onBuyFurniture(host.shopRoomIdx, buyBtn.dataset.shopBuy as FurnitureType, mode);
     return true;
   }
   const extPaintBtn = pick('[data-ext-paint]');
@@ -1085,7 +1088,11 @@ function handlePhoneShopSection(ctx: PhoneClickCtx): boolean {
   }
   const buyPlantBtn = pick('[data-buy-plant]');
   if (buyPlantBtn) {
-    host.cb.onBuyPlant(buyPlantBtn.dataset.buyPlant as 'bonsai' | 'maple');
+    const kind = buyPlantBtn.dataset.buyPlant;
+    if ((kind !== 'maple' && kind !== 'bonsai') || buyPlantBtn.hasAttribute('disabled')) return true;
+    const mode = buyPlantBtn.dataset.delivery === 'instant' ? 'instant' : 'regular';
+    if (!approvePurchase(host.screenEl, buyPlantBtn, plantPurchasePreview(st, kind, mode))) return true;
+    host.cb.onBuyPlant(kind, mode);
     return true;
   }
   const placePlantBtn = pick('[data-place-plant]');

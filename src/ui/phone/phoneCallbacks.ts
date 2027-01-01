@@ -410,7 +410,7 @@ function phoneShopCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
       host.syncAndSave();
       host.renderPhone();
     },
-    onBuyFurniture: (roomIdx, id) => {
+    onBuyFurniture: (roomIdx, id, mode) => {
       const item = FURNITURE_CATALOG.find((c) => c.id === id);
       const room = host.state.rooms[roomIdx];
       if (!item || !room || room.furniture[id]) return;
@@ -418,11 +418,11 @@ function phoneShopCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
         host.toast(`📦 ${item.name} untuk K.${room.id} sudah dipesan online — kurir antar besok pagi!`, 'warn');
         return;
       }
-      const quote = computeOnlinePrice(item.price);
+      const quote = computeOnlinePrice(item.price, mode);
       if (!host.state.testMode && host.state.money < quote.totalPrice) {
         sfx.playAlert();
         host.toast(
-          `Saldo kurang! Pesan online ${item.name} butuh ${formatRupiah(quote.totalPrice)} (termasuk +15% ongkir).`,
+          `Saldo kurang! Pesan online ${item.name} butuh ${formatRupiah(quote.totalPrice)} (termasuk ongkir).`,
           'warn'
         );
         return;
@@ -452,7 +452,7 @@ function phoneShopCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
         host.toast('Simpan modal untuk beli Kasur dulu ya Juragan, supaya kamar pertama bisa langsung disewa!', 'warn');
         return;
       }
-      const orderRes = orderFurnitureOnline(host.state, id, 1, roomIdx);
+      const orderRes = orderFurnitureOnline(host.state, id, 1, roomIdx, mode);
       if (!orderRes.ok) {
         sfx.playAlert();
         host.toast(orderRes.reason ?? 'Gagal memesan barang.', 'warn');
@@ -460,14 +460,14 @@ function phoneShopCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
       }
       if ((orderRes.totalPrice ?? 0) > 0) {
         host.logBankTx(
-          `Pesan Online ${item.name} (+15% ongkir)`,
+          `Pesan Online ${item.name} (${mode === 'instant' ? 'Instan' : 'Reguler'})`,
           -(orderRes.totalPrice ?? 0),
           'belanja'
         );
       }
       sfx.playCash();
       host.toast(
-        `📦 ${item.name} dipesan online (${formatRupiah(orderRes.totalPrice ?? 0)}, +15% ongkir) — kurir antar besok pagi!`
+        `📦 ${item.name} · ${formatRupiah(orderRes.totalPrice ?? 0)} · ${mode === 'instant' ? 'Sudah masuk gudang!' : 'Tiba besok pagi.'}`
       );
       host.syncAndSave();
       host.refreshPhone();
@@ -704,8 +704,8 @@ function phoneStaffCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
 
 function phonePlantCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
   return {
-    onBuyPlant: (kind) => {
-      const res = orderPlantOnline(host.state, kind);
+    onBuyPlant: (kind, mode) => {
+      const res = orderPlantOnline(host.state, kind, mode);
       if (!res.ok) {
         sfx.playAlert();
         host.toast(res.reason ?? 'Uang kurang untuk pesan tanaman hias!', 'danger');
@@ -713,7 +713,7 @@ function phonePlantCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
       }
       if ((res.totalPrice ?? 0) > 0) {
         host.logBankTx(
-          `Pesan Online ${res.label ?? kind} (+15% ongkir)`,
+          `Pesan Online ${res.label ?? kind} (${mode === 'instant' ? 'Instan' : 'Reguler'})`,
           -(res.totalPrice ?? 0),
           'belanja'
         );
@@ -722,7 +722,7 @@ function phonePlantCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
       host.syncAndSave();
       host.refreshPhone();
       host.toast(
-        `📦 ${res.label} dipesan online (${formatRupiah(res.totalPrice ?? 0)}, +15% ongkir) — kurir antar besok pagi!`
+        `📦 ${res.label} · ${formatRupiah(res.totalPrice ?? 0)} · ${mode === 'instant' ? 'Sudah masuk gudang!' : 'Tiba besok pagi.'}`
       );
     },
     onPlacePlant: (kind) => {

@@ -102,3 +102,45 @@ describe('marketRules — Pasar RT 04 v2 (Belanja Hybrid & Ongkir +15%)', () => 
     assert.equal(pasar.unlocked, true);
   });
 });
+
+describe('Pilihan pengiriman Toko Online', () => {
+  it('instan membayar harga katalog +30% dan tidak mempercepat paket reguler', () => {
+    const st = createInitialState();
+    st.money = 3_000_000;
+    const before = st.inventory.meja_bagus ?? 0;
+    const plantBefore = st.plantStock?.bonsai ?? 0;
+    const regular = orderPlantOnline(st, 'bonsai');
+    assert.equal(regular.totalPrice, 86_500);
+    const instant = orderFurnitureOnline(st, 'meja_bagus', 2, 0, 'instant');
+    assert.equal(instant.totalPrice, 1_430_000);
+    assert.equal(instant.shippingFee, 330_000);
+    assert.equal(st.inventory.meja_bagus, before + 2);
+    assert.equal(instant.pendingCount, 1);
+    assert.equal(st.plantStock?.bonsai ?? 0, plantBefore);
+    assert.equal(st.money, 1_483_500);
+    assert.equal(deliverPendingOnlineOrdersMorning(st).totalItems, 1);
+    assert.equal(st.inventory.meja_bagus, before + 2);
+    assert.equal(st.plantStock?.bonsai, plantBefore + 1);
+    assert.equal(deliverPendingOnlineOrdersMorning(st).delivered, false);
+  });
+
+  it('tanaman instan masuk stok sekali dan saldo pas boleh digunakan', () => {
+    const st = createInitialState();
+    const before = st.plantStock?.maple ?? 0;
+    st.money = 234_000;
+    assert.equal(orderPlantOnline(st, 'maple', 'instant').ok, true);
+    assert.equal(st.money, 0);
+    assert.equal(deliverPendingOnlineOrdersMorning(st).totalItems, 0);
+    assert.equal(st.plantStock?.maple, before + 1);
+  });
+
+  it('saldo cukup untuk besok saja tidak boleh terpotong untuk instan', () => {
+    const st = createInitialState();
+    st.money = 90_000;
+    const before = structuredClone(st);
+    assert.equal(orderPlantOnline(st, 'bonsai', 'instant').ok, false);
+    assert.deepEqual(st, before);
+    assert.equal(orderPlantOnline(st, 'bonsai').ok, true);
+    assert.equal(getPendingOnlineOrderCount(st), 1);
+  });
+});
