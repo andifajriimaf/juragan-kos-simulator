@@ -137,6 +137,7 @@ export function buildRoomStatusIndicator(
     roughness: 0.3,
     metalness: 0.25,
   });
+  lampMat.userData.kosStatusLamp = true;
   const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.072, 6, 4), lampMat);
   lamp.position.set(x, y, ROOM_STATUS_LAMP_Z + 0.055);
   lamp.castShadow = false;

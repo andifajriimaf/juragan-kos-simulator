@@ -8,7 +8,10 @@ export class KosSceneryRow {
   private readonly draw: THREE.InstancedMesh;
   private readonly bounds: THREE.Sphere[] = [];
   private readonly indices: Int32Array;
-  private readonly world = new THREE.Sphere();
+  private readonly world = new THREE.Matrix4();
+  private sourceCount = -1;
+  private matricesRef?: THREE.InstancedBufferAttribute;
+  private colorsRef?: THREE.InstancedBufferAttribute | null;
   private readonly matrices = new ActiveBuffer();
   private readonly colors = new ActiveBuffer();
   private matrixVersion = -1;
@@ -42,30 +45,38 @@ export class KosSceneryRow {
   sync(view: THREE.Frustum, refresh: boolean): void {
     const { source, draw } = this;
     if (source.castShadow && refresh || !source.visible || source.count > this.bounds.length ||
+        source.geometry !== draw.geometry || !!source.instanceColor !== !!draw.instanceColor ||
         source.material !== draw.material || source.layers.mask !== 1 || !source.intersectsFrustum(view)) return;
     for (let parent = source.parent; parent; parent = parent.parent) if (!parent.visible) return;
     if (!source.parent) return;
-    const dirty = this.matrixVersion !== source.instanceMatrix.version;
-    const tinted = this.colorVersion !== source.instanceColor?.version;
+    // Reuse world-space bounds while only the camera moves. Dynamic rows
+    // (clouds, seasonal colors) still follow the current source buffers.
+    const dirty = this.matricesRef !== source.instanceMatrix || this.sourceCount !== source.count ||
+      this.matrixVersion !== source.instanceMatrix.version || !this.world.equals(source.matrixWorld);
+    const tinted = this.colorsRef !== source.instanceColor || this.colorVersion !== source.instanceColor?.version;
     if (dirty) {
       if (!source.geometry.boundingSphere) source.geometry.computeBoundingSphere();
       const sphere = source.geometry.boundingSphere;
       if (!sphere) return;
+      this.world.copy(source.matrixWorld);
+      this.matricesRef = source.instanceMatrix;
+      this.sourceCount = source.count;
       for (let i = 0; i < source.count; i++) {
         source.getMatrixAt(i, this.transform);
-        this.bounds[i].copy(sphere).applyMatrix4(this.transform);
+        this.bounds[i].copy(sphere).applyMatrix4(this.transform).applyMatrix4(this.world);
       }
       this.matrixVersion = source.instanceMatrix.version;
     }
     let n = 0, changed = false;
     for (let i = 0; i < source.count; ++i) {
-      if (!view.intersectsSphere(this.world.copy(this.bounds[i]).applyMatrix4(source.matrixWorld))) continue;
+      if (!view.intersectsSphere(this.bounds[i])) continue;
       const moved = this.indices[n] !== i;
       if (dirty || moved) draw.instanceMatrix.copyAt(n, source.instanceMatrix, i);
       if ((tinted || moved) && draw.instanceColor && source.instanceColor) draw.instanceColor.copyAt(n, source.instanceColor, i);
       this.indices[n++] = i;
       changed ||= moved;
     }
+    this.colorsRef = source.instanceColor;
     this.colorVersion = source.instanceColor?.version ?? -1;
     if (dirty || changed || n > draw.count) this.matrices.upload(draw.instanceMatrix, n);
     if (draw.instanceColor && (tinted || changed || n > draw.count)) this.colors.upload(draw.instanceColor, n);
