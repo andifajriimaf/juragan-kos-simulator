@@ -357,6 +357,8 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
     await frame();
     check(!phone.visible && closed === 1, 'HP tidak tertutup tepat sekali');
     checkLaundryDesk(check);
+    const { checkKitchen } = await import("./home-kitchen-checks.mjs");
+    checkKitchen(check);
     return { count: ids.size };
   } finally {
     await lifecycle.dispose();

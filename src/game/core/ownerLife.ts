@@ -256,13 +256,13 @@ export function designError(d: HomeDesign, tier: number, current: Layout, invent
     return 'Perabot bawaan berubah setelah renovasi. Buat desain baru.';
   return '';
 }
-export function restAtHome(state: HomeState, action: HomeAction, layout: Layout) {
+export function restAtHome(state: HomeState, action: HomeAction, layout: Layout, mealBonus = 0) {
   const life = (state.ownerLife ??= readOwnerLife());
   if (life.lastUse[action] === state.day) return 0;
   const energy = state.energy ?? 100;
   const base = recovery[action];
   if(!base) return 0;
-  const gain = Math.min(100 - energy, base + roomStats(layout, life.look, state.ownerFurniture).bonus);
+  const gain = Math.min(100 - energy, base + (action === 'cook' ? mealBonus : 0) + roomStats(layout, life.look, state.ownerFurniture).bonus);
   if (gain <= 0) return 0;
   state.energy = energy + gain;
   life.lastUse[action] = state.day;

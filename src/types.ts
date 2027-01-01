@@ -810,6 +810,7 @@ export interface GameState {
   ownerHouse?: import("./game/core/ownerHouseProgress.ts").OwnerHouseProgress;
   ownerFurniture?: import("./game/core/ownerFurniture.ts").OwnerFurnitureInventory;
   ownerDecor?: import("./game/core/ownerDecor.ts").Layout;
+  cookedRecipes?: string[];
   ownerLife?: import("./game/core/ownerLife.ts").OwnerLife;
   player: PlayerAppearance;
   money: number;
