@@ -258,6 +258,13 @@ function handlePhoneHomeSection(ctx: PhoneClickCtx): boolean {
     host.cb.onSettings?.();
     return true;
   }
+  const legacy = pick('[data-legacy]')?.dataset.legacy;
+  if (legacy) {
+    host.cb.onLegacyPath?.(legacy);
+    host.render();
+    host.screenEl.querySelector('[data-legacy][aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' });
+    return true;
+  }
   const taskView = pick('[data-task-view]')?.dataset.taskView;
   if (taskView || pick('[data-agenda-more]')) {
     click();

@@ -126,6 +126,7 @@ export interface PhoneCallbacks {
   /** P4-05: klaim hadiah tantangan aktivitas harian late game. */
   onClaimDailyTaskChallenge?: () => void;
   /** P4-21/22: klaim hadiah target akhir (setelah fasilitas lengkap / pasca level maksimal). */
+  onLegacyPath?: (id: string) => void;
   onClaimEndgameGoal?: (id: EndgameGoalId) => void;
   onClose: () => void;
 }

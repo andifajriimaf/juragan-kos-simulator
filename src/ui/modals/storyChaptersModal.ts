@@ -1,3 +1,4 @@
+import { captureFinale } from '../../story/legacy.ts';
 import { journeyChapter } from '../../story/kampungJourney.ts';
 // Modal "Level & Misi Kos": daftar 100 level cerita, sub-misi tiap level, tab
 // Aktif/Selesai/Semua, dan klaim bonus level. Dipindah dari `main.ts` supaya modal
@@ -231,6 +232,7 @@ export function openStoryChaptersModal(host: StoryChaptersModalHost, filter?: St
       if (!ch || liveSp.claimedChapters.includes(id) || !isChapterReadyToClaim(live, ch)) return;
       const oldStage = villageProgress(live).stage;
       liveSp.claimedChapters.push(id);
+      if (id === MAX_STORY_LEVEL) captureFinale(live);
       live.money += ch.rewardMoney;
       live.totalEarned += ch.rewardMoney;
       host.clampRating(ch.rewardRating);

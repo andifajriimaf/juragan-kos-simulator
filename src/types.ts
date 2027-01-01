@@ -526,6 +526,8 @@ export interface StoryProgress {
   pakRtEpisode?: number;
   celebratedChapters?: number[];
   epilogueSeen?: boolean;
+  legacyPath?: string;
+  finale?: { day: number; name: string; served: number; alumni: number; stories: number };
   lastEventDay?: number;
   seenMilestones?: string[];
   completedCharacterArcs?: NamedArcId[];

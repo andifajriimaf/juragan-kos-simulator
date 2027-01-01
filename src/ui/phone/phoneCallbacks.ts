@@ -1,3 +1,4 @@
+import { selectPath } from '../../story/legacy.ts';
 // Callback aplikasi HP Juragan (WA, Toko, Staf, Tanaman, Pinjaman, Tema, Tugas).
 // Dipindah dari `main.ts` supaya orkestrator tidak lagi memegang aturan bisnis HP.
 // Teks, harga, urutan cek, dan angka TIDAK diubah — hanya sumber `this` diganti host.
@@ -322,6 +323,9 @@ function phoneTaskCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
     onTapDailyTask: (taskId) => handleDailyTaskTap(host, taskId),
     onSelectDailyTaskFocus: (focusId) => handleSelectDailyTaskFocus(host, focusId),
     onClaimDailyTaskChallenge: () => host.claimDailyTaskChallenge?.(),
+    onLegacyPath: (id) => {
+      if (selectPath(host.state, id)) host.syncAndSave();
+    },
     onClaimEndgameGoal: (id) => host.claimEndgameGoal?.(id),
   };
 }
