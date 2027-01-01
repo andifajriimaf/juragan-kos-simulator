@@ -32,6 +32,8 @@ export function renderCashFlowForecastCard(st: GameState): string {
         row.net === 0 ? 'Rp 0' : `${row.net > 0 ? '+' : '−'}${formatRp(Math.abs(row.net))}`;
       const notes = row.notes.map((n) => escapeHtml(n)).join(' · ') || 'Tidak ada transaksi.';
       return `
+        <details class="fin-entry">
+          <summary>Hari ${row.day} <b style="color:${negative ? '#b91c1c' : netTone}">${netText}</b></summary>
         <div class="fin-detail-row" style="${ROW_STYLE}background:${negative ? '#fef2f2' : '#ffffff'};border:1px solid ${negative ? '#fca5a5' : '#e2e8f0'};">
           <div style="min-width:0;color:#1e293b;">
             <b>Hari ${row.day}</b> <span style="color:#64748b;font-size:10px;">(+${row.offset} hr)</span><br/>
@@ -41,20 +43,19 @@ export function renderCashFlowForecastCard(st: GameState): string {
             <b style="color:${netTone};">${netText}</b><br/>
             <span style="font-size:10px;font-weight:700;color:${negative ? '#b91c1c' : '#0f172a'};">Saldo ${formatRp(row.balance)}</span>
           </div>
-        </div>`;
+        </div></details>`;
     })
     .join('');
 
   return `
-    <div class="bill-card fin-card">
-      <div class="fin-card-head">
-        <span class="fin-card-title">📉 Prediksi Arus Kas ${forecast.days} Hari</span>
+    <details class="hp-card fin-card" data-phone-section="forecast">
+      <summary>Prediksi Arus Kas ${forecast.days} Hari
         <span style="font-size:10px;font-weight:800;color:${forecast.safe ? '#15803d' : '#b91c1c'};">${forecast.safe ? 'AMAN' : 'RAWAN'}</span>
-      </div>
+      </summary>
       <div class="cal-detail-desc bank-section-desc">${escapeHtml(forecast.summary)}</div>
       ${rows}
       <div class="cal-detail-desc" style="margin-top:6px;font-size:10.5px;color:${forecast.safe ? '#475569' : '#b91c1c'};font-weight:700;">${escapeHtml(forecast.advice)}</div>
-    </div>`;
+    </details>`;
 }
 
 /** A-7: kartu estimasi balik modal seluruh investasi yang belum dimiliki. */
@@ -75,6 +76,8 @@ export function renderInvestmentPaybackCard(st: GameState): string {
           ? 'belum langsung balik'
           : `±${row.days} hari (${row.cycles} siklus)`;
       return `
+        <details class="fin-entry">
+          <summary>${escapeHtml(row.label)}${isBest ? ' ⭐' : ''} <b>${row.days === null ? 'Rincian' : `±${row.days} hari`}</b></summary>
         <div class="fin-detail-row" style="${ROW_STYLE}background:${isBest ? '#f0fdf4' : '#ffffff'};border:1px solid ${isBest ? '#86efac' : '#e2e8f0'};">
           <div style="min-width:0;color:#1e293b;">
             <b>${escapeHtml(row.icon)} ${escapeHtml(row.label)}</b>${isBest ? ' ⭐' : ''}<br/>
@@ -85,16 +88,13 @@ export function renderInvestmentPaybackCard(st: GameState): string {
             <span style="font-size:10px;color:#475569;">${escapeHtml(gain)}</span><br/>
             <span style="font-size:10px;font-weight:700;color:${row.days === null ? '#94a3b8' : '#0f172a'};">${escapeHtml(payback)}</span>
           </div>
-        </div>`;
+        </div></details>`;
     })
     .join('');
 
   return `
-    <div class="bill-card fin-card">
-      <div class="fin-card-head">
-        <span class="fin-card-title">↩ Estimasi Balik Modal Investasi</span>
-        <span style="font-size:10px;font-weight:700;color:#475569;">${audit.rows.length} investasi</span>
-      </div>
+    <details class="hp-card fin-card" data-phone-section="payback">
+      <summary>Estimasi Balik Modal Investasi (${audit.rows.length})</summary>
       <div class="cal-detail-desc bank-section-desc">${escapeHtml(audit.summary)}</div>
       ${
         rows ||
@@ -106,7 +106,7 @@ export function renderInvestmentPaybackCard(st: GameState): string {
           : ''
       }
       <div class="cal-detail-desc" style="margin-top:6px;font-size:10.5px;color:#475569;">${escapeHtml(audit.advice)}</div>
-    </div>`;
+    </details>`;
 }
 
 function rowsText(items: readonly string[]): string {

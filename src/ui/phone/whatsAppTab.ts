@@ -1,3 +1,4 @@
+import { canAnswerLaundryWa } from '../../game/economy/laundryWa.ts';
 import { phoneIcon, slimMenu, slimSearch } from './slimControls.ts';
 // Layar WhatsApp di HP Juragan (tab "wa"): 1 ruang chat per penghuni, tindakan
 // keluhan/tagihan, info paket COD di depan pintu, dan panduan WA.
@@ -188,6 +189,7 @@ export interface WaThread {
 }
 
 function threadNeedsAction(st: GameState, thread: WaThread): number {
+  if (canAnswerLaundryWa(st, thread.latest)) return 1;
   for (const m of thread.items) {
     const room = m.roomIndex >= 0 ? st.rooms[m.roomIndex] : undefined;
     const t = room?.tenant;
@@ -528,7 +530,7 @@ function renderWhatsAppThreadView(st: GameState, threads: WaThread[], view: What
   if (activeThread) {
     const latest = activeThread.latest;
     const room = st.rooms[latest.roomIndex];
-    const latestActionHtml = buildWaThreadActionCards(
+    const latestActionHtml = latest.laundryPermission ? '' : buildWaThreadActionCards(
       st,
       latest.roomIndex,
       latest.senderName,
@@ -580,7 +582,14 @@ function renderWhatsAppThreadView(st: GameState, threads: WaThread[], view: What
 
     const hasInlineAction = latestActionHtml.trim().length > 0;
     let quickReplyHtml = '';
-    if (latest.text && !latest.replyText && !hasPendingRentNego && !hasInlineAction) {
+    if (canAnswerLaundryWa(st, latest)) {
+      const id = escapeHtml(latest.id);
+      const label = latest.laundryPermission === 'open' ? 'Boleh buka' : 'Boleh tutup';
+      quickReplyHtml = `<div class="slim-replies rini-permission">
+        <button type="button" data-wa-action="laundry-allow" data-wa-msg-id="${id}">${label}</button>
+        ${latest.laundryDeferred ? '' : `<button type="button" data-wa-action="laundry-later" data-wa-msg-id="${id}">Nanti</button>`}
+      </div>`;
+    } else if (!latest.laundryPermission && latest.text && !latest.replyText && !hasPendingRentNego && !hasInlineAction) {
       const replies = getWaQuickReplies(latest);
       const replyButton = (text: string) =>
         `<button type="button" class="wa-quick-reply-chip" data-wa-action="quick-reply" data-wa-room="${latest.roomIndex}" data-wa-msg-id="${escapeHtml(latest.id)}" data-wa-reply="${escapeHtml(text)}">${escapeHtml(text)}</button>`;
@@ -606,6 +615,7 @@ function renderWhatsAppThreadView(st: GameState, threads: WaThread[], view: What
         </div>
         <div class="wa-thread" id="wa-thread-scroll">
           ${bubblesHtml}
+          ${latest.laundryDeferred && canAnswerLaundryWa(st, latest) ? '<div class="wa-bubble outgoing"><div class="wa-bubble-text">Nanti dulu, ya.</div></div>' : ''}
           ${actionHtml}
         </div>
         ${quickReplyHtml}

@@ -1,20 +1,23 @@
-import { sfx } from '../audio';
-import { LAUNDRY_WASH_SECONDS } from '../data/data';
-import { LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from '../world/laundryBounds';
-import { type applyRatingDelta, hasSuppliesInStock } from '../data/economyConfig';
-import { ensureStoryProgress } from '../story/story';
+import { requestLaundryWa } from './economy/laundryWa.ts';
+import { sfx } from '../audio/index.ts';
+import {
+  trackLaundryJob, freeLaundryMachine, laundryPhaseSeconds, LOW_DETERGENT, needsService, nextLaundryCustomer,
+  nextLaundryMachine, recordLaundryDelivery, startLaundryWash, URGENT_SECONDS,
+} from './economy/laundryOperations.ts';
+import { LAUNDRY_BASIC_LOT, LAUNDRY_LOT } from '../world/laundryBounds.ts';
+import type { applyRatingDelta } from '../data/economyConfig.ts';
+import { ensureStoryProgress } from '../story/story.ts';
 import {
   LAUNDRY_KILAT_ONTIME_TIP,
   applyTenantLaundryReward,
-  consumeLaundrySupplies,
   getLaundrySpawnDelayMultiplier,
   laundryPricePerItem,
-} from './economy/laundryService';
-import { advanceLaundryArrivals, isRiniOnDuty } from './core/laundryShop';
-import { getRiniLaundrySpeedMultiplier } from './core/automationUpgrades';
-import { getLaundryQueueCapacity } from './economy/laundryAudit';
-import type { GameState, LaundryState } from '../types';
-import type { KosWorld } from '../world/KosWorld';
+} from './economy/laundryService.ts';
+import { advanceLaundryArrivals, isRiniOnDuty } from './core/laundryShop.ts';
+import { getRiniLaundrySpeedMultiplier } from './core/automationUpgrades.ts';
+import { getLaundryQueueCapacity } from './economy/laundryAudit.ts';
+import type { GameState, LaundryState } from '../types.ts';
+import type { KosWorld } from '../world/KosWorld.ts';
 
 export interface LaundryStaffJobState {
   phase: 'idle' | 'to_cust_deliver' | 'to_cust_pickup' | 'to_machine_load' | 'to_machine_unload';
@@ -27,7 +30,7 @@ export interface LaundryStaffJobState {
 
 export interface LaundryTickHost {
   readonly state: GameState;
-  readonly world: KosWorld;
+  readonly world: Pick<KosWorld, 'isLaundryStaffAtTarget' | 'setLaundryStaffTask' | 'syncMachineProgress' | 'syncState'>;
   laundrySyncTimer: number;
   machineFlags?: LaundryTickFlags;
   laundryStaffJob: LaundryStaffJobState;
@@ -54,13 +57,32 @@ export function tickLaundrySystem(host: LaundryTickHost, dt: number): void {
   flags.anyWashing = flags.needsSync = false;
   flags.onDuty = isRiniOnDuty(host.state);
 
+  // Periksa hanya saat jam, status staf, atau sesi Laundry berubah.
+  const hour = host.state.day * 24 + Math.floor(host.state.timeOfDay);
+  if (flags.shop !== laundry || flags.hour !== hour || flags.staffed !== host.state.laundryStaffHired || flags.duty !== flags.onDuty) {
+    flags.shop = laundry;
+    flags.hour = hour;
+    flags.staffed = host.state.laundryStaffHired;
+    flags.duty = flags.onDuty;
+    const request = requestLaundryWa(host.state);
+    if (request) {
+      host.toast(`WA Mbak Rini · Izin ${request.laundryPermission === 'open' ? 'buka' : 'tutup'} Laundry`, 'warn');
+      host.save();
+    }
+  }
   advanceLaundryMachines(host, laundry, dt, flags);
   syncLaundryCustomerSpawning(host, laundry, dt);
   tickLaundryStaff(host, laundry, dt, flags);
+  trackLaundryJob(laundry, host.laundryStaffJob);
+  checkLaundryAlerts(host, laundry);
   refreshLaundryBadges(host, dt, flags);
 }
 
 interface LaundryTickFlags {
+  shop?: LaundryState;
+  hour?: number;
+  staffed?: boolean;
+  duty?: boolean;
   onDuty: boolean;
   anyWashing: boolean;
   needsSync: boolean;
@@ -68,18 +90,12 @@ interface LaundryTickFlags {
 
 function advanceLaundryMachines(host: LaundryTickHost, laundry: ReturnType<LaundryTickHost['ensureLaundry']>, dt: number, flags: LaundryTickFlags): void {
   // 1. Advance stacked washer (bottom) & dryer (top) progress timers
-  const riniMult =
-    flags.onDuty
-      ? getRiniLaundrySpeedMultiplier(host.state)
-      : 1;
   const machines = laundry.machines;
-  const isLux = Boolean(host.state.upgrades.laundry_mewah);
-  const washDurationBase = (isLux ? LAUNDRY_WASH_SECONDS * 0.75 : LAUNDRY_WASH_SECONDS) * 0.62;
   for (let i = 0; i < machines.length; i++) {
     const m = machines[i];
     if (m.status === 'washing') {
       flags.anyWashing = true;
-      m.progress += (dt * riniMult) / washDurationBase;
+      m.progress += dt / laundryPhaseSeconds(host.state, false, flags.onDuty);
       if (m.progress >= 1) {
         m.progress = 0;
         m.status = 'washed';
@@ -87,12 +103,12 @@ function advanceLaundryMachines(host: LaundryTickHost, laundry: ReturnType<Laund
       }
     } else if (m.status === 'drying') {
       flags.anyWashing = true;
-      const dryDuration = (isLux ? LAUNDRY_WASH_SECONDS * 0.75 : LAUNDRY_WASH_SECONDS) * 0.56;
-      m.progress += (dt * riniMult) / dryDuration;
+      m.progress += dt / laundryPhaseSeconds(host.state, true, flags.onDuty);
       if (m.progress >= 1) {
         m.progress = 1;
         m.status = 'done';
         sfx.playLaundryDone();
+        host.toast(`Laundry · Mesin ${i + 1} selesai. ${flags.onDuty ? 'Mbak Rini akan mengantar.' : 'Ambil cucian di mesin.'}`);
         flags.needsSync = true;
       }
     }
@@ -110,8 +126,34 @@ function syncLaundryCustomerSpawning(host: LaundryTickHost, laundry: LaundryStat
     const cust = laundry.customers[i];
     if (cust.serviceTier === 'kilat' && typeof cust.deadlineSeconds === 'number' && cust.deadlineSeconds > 0) {
       cust.deadlineSeconds = Math.max(0, cust.deadlineSeconds - dt);
+      if (!cust.urgentNotified && cust.deadlineSeconds > 0 && cust.deadlineSeconds <= URGENT_SECONDS) {
+        cust.urgentNotified = true;
+        host.toast(`Laundry Kilat · ${cust.name} tinggal ${Math.ceil(cust.deadlineSeconds)} detik.`, 'warn');
+      }
     }
   }
+}
+
+function checkLaundryAlerts(host: LaundryTickHost, l: LaundryState): void {
+  const low = !host.state.testMode && (host.state.risk?.laundrySupplies ?? 0) < LOW_DETERGENT;
+  if (low && !l.lowStockNotified) host.toast('Deterjen menipis · Isi ulang di HP → Usaha Saya.', 'warn');
+  l.lowStockNotified = low;
+  let broken = 0;
+  for (const m of l.machines) if (needsService(m)) broken++;
+  if (broken && !l.serviceNotified) host.toast(`${broken} mesin Laundry perlu servis · Buka panel Laundry → Kelola.`, 'warn');
+  l.serviceNotified = broken > 0;
+}
+
+function targetMachine(host: LaundryTickHost, idx: number, luxury: boolean, carrying: boolean): void {
+  const x = luxury ? LAUNDRY_LOT.machineWorldXs[idx % 3] : LAUNDRY_BASIC_LOT.machineStandX;
+  const z = luxury ? LAUNDRY_LOT.machineStandZ : LAUNDRY_BASIC_LOT.machineWorldZs[idx % 3];
+  host.world.setLaundryStaffTask(x, z, luxury ? Math.PI : Math.PI / 2, carrying ? 'dirty' : 'none', carrying ? 'nod' : undefined);
+}
+
+function targetCustomer(host: LaundryTickHost, idx: number, luxury: boolean, carrying: boolean): void {
+  const x = luxury ? LAUNDRY_LOT.centerX - 0.65 + (idx % 3) * 0.8 : LAUNDRY_BASIC_LOT.counterStandX;
+  const z = luxury ? LAUNDRY_LOT.centerZ - 0.08 : LAUNDRY_BASIC_LOT.customerWorldZs[idx % 3];
+  host.world.setLaundryStaffTask(x, z, luxury ? 0 : -Math.PI / 2, carrying ? 'clean' : 'none', carrying ? 'nod' : undefined);
 }
 
 function tickLaundryStaff(host: LaundryTickHost, laundry: ReturnType<LaundryTickHost['ensureLaundry']>, dt: number, flags: LaundryTickFlags): void {
@@ -126,24 +168,12 @@ function tickLaundryStaff(host: LaundryTickHost, laundry: ReturnType<LaundryTick
       host.world.setLaundryStaffTask(homeX, homeZ, custFaceYaw, 'none');
       return;
     }
-    const machFaceYaw = isLux ? Math.PI : Math.PI / 2;
-    const getMachPos = (idx: number): [number, number] =>
-      isLux
-        ? [LAUNDRY_LOT.machineWorldXs[idx % 3], LAUNDRY_LOT.machineStandZ]
-        : [LAUNDRY_BASIC_LOT.machineStandX, LAUNDRY_BASIC_LOT.machineWorldZs[idx % 3]];
-    const getCustPos = (idx: number): [number, number] =>
-      isLux
-        ? [
-            [LAUNDRY_LOT.centerX - 0.65, LAUNDRY_LOT.centerX + 0.15, LAUNDRY_LOT.centerX + 0.95][idx % 3],
-            LAUNDRY_LOT.centerZ - 0.08,
-          ]
-        : [LAUNDRY_BASIC_LOT.counterStandX, LAUNDRY_BASIC_LOT.customerWorldZs[idx % 3]];
     const staffMult = getRiniLaundrySpeedMultiplier(host.state);
     if (job.pauseTimer > 0) {
       job.pauseTimer -= dt * staffMult;
     } else if (job.phase === 'idle') {
       // Priority 0: Automatically move finished bottom-wash clothes into top dryer when Mbak Rini is hired
-      const washedIdx = laundry.machines.findIndex((m) => m.status === 'washed' && m.customerId);
+      const washedIdx = nextLaundryMachine(laundry, 'washed');
       if (washedIdx >= 0) {
         laundry.machines[washedIdx].status = 'drying';
         laundry.machines[washedIdx].progress = 0;
@@ -151,7 +181,9 @@ function tickLaundryStaff(host: LaundryTickHost, laundry: ReturnType<LaundryTick
         flags.needsSync = true;
       }
       // Priority 1: Walk to a finished dryer to pick up clean dry clothes
-      const doneIdx = laundry.machines.findIndex((m) => m.status === 'done' && m.customerId);
+      const doneIdx = nextLaundryMachine(laundry, 'done');
+      const stock = host.state.testMode ? Infinity : host.state.risk?.laundrySupplies ?? 0;
+      const prepIdx = nextLaundryMachine(laundry, 'prep_wash', stock);
       if (doneIdx >= 0) {
         const dm = laundry.machines[doneIdx];
         job.phase = 'to_machine_unload';
@@ -159,15 +191,19 @@ function tickLaundryStaff(host: LaundryTickHost, laundry: ReturnType<LaundryTick
         job.customerId = dm.customerId;
         job.customerName = dm.customerName || 'Pelanggan';
         job.clothesCount = dm.clothesCount || 1;
-        const [mx, mz] = getMachPos(doneIdx);
-        host.world.setLaundryStaffTask(mx, mz, machFaceYaw, 'none');
+        targetMachine(host, doneIdx, isLux, false);
+      } else if (prepIdx >= 0) {
+        // Pulihkan reservasi yang tersimpan saat ganti sif, muat ulang atau stok diisi lagi.
+        const m = laundry.machines[prepIdx];
+        job.phase = 'to_machine_load';
+        job.customerId = m.customerId;
+        job.customerName = m.customerName;
+        job.clothesCount = m.clothesCount;
+        job.machineIdx = prepIdx;
+        targetMachine(host, prepIdx, isLux, true);
       } else if (host.isLaundryOpen()) {
-        // Priority 2: Walk to a waiting customer at the counter to collect dirty laundry
-        const risk = host.ensureRisk();
-        const waitIdx = laundry.customers.findIndex(
-          (c) => c.status === 'waiting_dropoff' && (host.state.testMode || (risk.laundrySupplies ?? 0) >= c.clothesCount)
-        );
-        const idleIdx = laundry.machines.findIndex((m) => m.status === 'idle');
+        const waitIdx = nextLaundryCustomer(laundry, stock, host.state.testMode);
+        const idleIdx = freeLaundryMachine(laundry);
         if (waitIdx >= 0 && idleIdx >= 0) {
           const wc = laundry.customers[waitIdx];
           job.phase = 'to_cust_pickup';
@@ -175,8 +211,7 @@ function tickLaundryStaff(host: LaundryTickHost, laundry: ReturnType<LaundryTick
           job.customerName = wc.name;
           job.clothesCount = wc.clothesCount;
           job.machineIdx = idleIdx;
-          const [cx, cz] = getCustPos(waitIdx);
-          host.world.setLaundryStaffTask(cx, cz, custFaceYaw, 'none');
+          targetCustomer(host, waitIdx, isLux, false);
         } else {
           // Stand ready behind counter facing customers
           host.world.setLaundryStaffTask(homeX, homeZ, custFaceYaw, 'none');
@@ -187,7 +222,7 @@ function tickLaundryStaff(host: LaundryTickHost, laundry: ReturnType<LaundryTick
     } else if (host.world.isLaundryStaffAtTarget()) {
       if (job.phase === 'to_cust_pickup') {
         const cust = laundry.customers.find((c) => c.id === job.customerId && c.status === 'waiting_dropoff');
-        const idleIdx = laundry.machines.findIndex((m) => m.status === 'idle');
+        const idleIdx = freeLaundryMachine(laundry);
         if (cust && idleIdx >= 0) {
           // Take dirty clothes from customer & carry dirty basket to the washing machine!
           cust.status = 'waiting_pickup';
@@ -200,8 +235,7 @@ function tickLaundryStaff(host: LaundryTickHost, laundry: ReturnType<LaundryTick
           job.machineIdx = idleIdx;
           job.phase = 'to_machine_load';
           job.pauseTimer = 0.45;
-          const [mx, mz] = getMachPos(idleIdx);
-          host.world.setLaundryStaffTask(mx, mz, machFaceYaw, 'dirty', 'nod');
+          targetMachine(host, idleIdx, isLux, true);
           sfx.playClick();
           flags.needsSync = true;
         } else {
@@ -211,24 +245,13 @@ function tickLaundryStaff(host: LaundryTickHost, laundry: ReturnType<LaundryTick
       } else if (job.phase === 'to_machine_load') {
         const m = laundry.machines[job.machineIdx];
         if (m?.status === 'prep_wash' && m.customerId === job.customerId) {
-          // Staf juga butuh deterjen — kalau habis, dia menunggu stok diisi dulu.
-          const needSoap = job.clothesCount || 1;
-          const soapRisk = host.ensureRisk();
-          if (!hasSuppliesInStock(soapRisk.laundrySupplies, needSoap, host.state.testMode)) {
+          if (!startLaundryWash(laundry, m, host.ensureRisk(), host.state.testMode)) {
             job.phase = 'idle';
             job.customerId = null;
             host.world.setLaundryStaffTask(homeX, homeZ, custFaceYaw, 'none');
-            host.toast(`Deterjen habis (butuh ${needSoap} pcs)! Staf Laundry menunggu stok diisi lewat HP.`, 'warn');
-            flags.needsSync = true;
             return;
           }
-          m.status = 'washing';
-          m.progress = 0;
-          m.hasDetergent = true;
           m.hasSoftener = true;
-          m.customerId = job.customerId;
-          m.customerName = job.customerName;
-          m.clothesCount = job.clothesCount;
           sfx.playLaundryWash();
           flags.needsSync = true;
         }
@@ -243,11 +266,11 @@ function tickLaundryStaff(host: LaundryTickHost, laundry: ReturnType<LaundryTick
           job.clothesCount = m.clothesCount || job.clothesCount;
           // Tetap terhubung ke mesin hingga benar-benar diserahkan.
           const cIdx = laundry.customers.findIndex((c) => c.id === job.customerId);
-          const [tx, tz] = cIdx >= 0 ? getCustPos(cIdx) : [homeX, homeZ];
           job.phase = 'to_cust_deliver';
           job.pauseTimer = 0.45;
           // Carry clean folded laundry basket back to the customer!
-          host.world.setLaundryStaffTask(tx, tz, custFaceYaw, 'clean', 'nod');
+          if (cIdx >= 0) targetCustomer(host, cIdx, isLux, true);
+          else host.world.setLaundryStaffTask(homeX, homeZ, custFaceYaw, 'none');
           sfx.playPlace();
           flags.needsSync = true;
         } else {
@@ -271,9 +294,7 @@ function tickLaundryStaff(host: LaundryTickHost, laundry: ReturnType<LaundryTick
         const deliveredCust = laundry.customers[cIdx];
         const risk = host.ensureRisk();
         const count = job.clothesCount || 1;
-        if (!host.state.testMode) {
-          risk.laundrySupplies = consumeLaundrySupplies(risk.laundrySupplies ?? 0, count);
-        }
+        recordLaundryDelivery(laundry, deliveredCust, risk, host.state.testMode);
         const serviceTier = deliveredCust?.serviceTier ?? 'reguler';
         const pricePerItem = laundryPricePerItem(Boolean(host.state.upgrades.laundry_mewah), serviceTier);
         const kilatTip =
@@ -288,8 +309,6 @@ function tickLaundryStaff(host: LaundryTickHost, laundry: ReturnType<LaundryTick
         if (typeof tenantRoomId === 'number') {
           applyTenantLaundryReward(host.state, tenantRoomId);
         }
-        laundry.todayCustomersServed += 1;
-        laundry.todayClothesWashed += count;
         laundry.todayRevenue += revenue;
         laundry.totalRevenue += revenue;
         host.state.money += revenue;

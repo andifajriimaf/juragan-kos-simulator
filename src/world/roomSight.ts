@@ -64,8 +64,10 @@ export class RoomSight {
     for (let i = 0; i < 16; i++) if (Math.abs(e[i] - d[i]) > 1e-5) return false;
     const n = near.normal;
     if (near.distanceToPoint(origin) < 2 * Math.abs(n.x) + 3.3 * Math.abs(n.y) + 0.2) return false;
-    return wall.count > 0 && frame.count > 0 && opaque(wall, scene) && opaque(frame, scene) &&
-      // The camera pass temporarily hides a source when its instance is drawn.
+    // The camera pass temporarily hides a source when its instance is drawn.
+    // A packed frame still blocks the view. An actual cutaway never does.
+    return wall.count > 0 && frame.count > 0 && opaque(wall, scene) &&
+      opaque(frame, scene, !frame.visible && packed?.includes(frame)) &&
       opaque(door, scene, !door.visible && packed?.includes(door));
   }
 }

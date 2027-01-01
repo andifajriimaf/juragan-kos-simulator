@@ -1,3 +1,4 @@
+import { needsService } from '../../game/economy/laundryOperations.ts';
 import { sfx } from '../../audio';
 import { hasSuppliesInStock } from '../../data/economyConfig';
 import type { GameState, LaundryState } from '../../types';
@@ -7,7 +8,7 @@ export interface LaundryMachineInteractHost {
   ensureLaundry(): LaundryState;
   ensureRisk(): NonNullable<GameState['risk']>;
   openLaundryMachinePrepModal(machineIdx: number, fromModal: boolean): void;
-  openLaundryPanelModal(): void;
+  openLaundryPanelModal(tab?: 'manage' | 'machines'): void;
   focusLaundryCamera(target: 'counter' | 'machines'): void;
   syncAndSave(): void;
   toast(msg: string, tone?: 'ok' | 'warn' | 'danger'): void;
@@ -24,6 +25,10 @@ export function handleLaundryMachineInteractAction(
   if (!m) return;
   const held = laundry.held;
 
+  if ((m.status === 'idle' || m.status === 'prep_wash') && needsService(m)) {
+    host.openLaundryPanelModal('manage');
+    return;
+  }
   if (m.status === 'idle') {
     if (held && !held.clean) {
       if (held.stainCleaned === false) {
@@ -38,7 +43,7 @@ export function handleLaundryMachineInteractAction(
       const soapRisk = host.ensureRisk();
       if (!hasSuppliesInStock(soapRisk.laundrySupplies, needSoap, host.state.testMode)) {
         sfx.playAlert();
-        host.toast(`Deterjen habis (butuh ${needSoap} pcs)! Beli stok di HP → m-Banking.`, 'warn');
+        host.toast(`Deterjen habis (butuh ${needSoap} pcs)! Beli stok di HP → Usaha Saya.`, 'warn');
         return;
       }
       m.status = 'prep_wash';
@@ -81,7 +86,7 @@ export function handleLaundryMachineInteractAction(
       `Pakaian ${m.customerName} dipindah ke Mesin Pengering Atas #${machineIdx + 1} — proses pengeringan dimulai!`
     );
     host.syncAndSave();
-    if (fromModal) host.openLaundryPanelModal();
+    if (fromModal) host.openLaundryPanelModal('machines');
     return;
   }
 

@@ -94,12 +94,13 @@ export function decorCamera(room: OwnerRoomScene, width: number, depth: number, 
     fingers.delete(e.pointerId);
     if (!fingers.size) pan = false;
   }, options);
-  function setView(overhead: boolean, wall?: string) {
+  function setView(overhead: boolean, wall?: string, faceTurn = 0) {
     stopDrag();
     plan = overhead;
     camera.zoom = 1;
     target.copy(center);
-    if (wall) yaw = wall.startsWith('right') ? -Math.PI / 5 :
+    if (wall?.startsWith('partition-')) yaw = faceTurn * Math.PI / 2 + Math.PI / 12;
+    else if (wall) yaw = wall.startsWith('right') ? -Math.PI / 5 :
       wall.startsWith('left') ? Math.PI / 5 : Math.PI / 12;
     resize();
   }

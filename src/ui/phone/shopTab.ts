@@ -68,11 +68,11 @@ import {
   occupiedCount,
 } from '../../game/progressionRules.ts';
 
-export type ShopCategoryTab = 'furnitur' | 'kamar_mandi' | 'dekor_cat' | 'renovasi' | 'peliharaan' | 'staf';
+export type ShopCategoryTab = 'furnitur' | 'kamar_mandi' | 'dekorasi' | 'dekor_cat' | 'renovasi' | 'peliharaan' | 'staf';
 
 export { renderStaffApp } from './staffTab.ts';
 
-export type RenovasiFilter = 'all' | 'fasad' | 'tema' | 'taman' | 'ekspansi' | 'fasilitas';
+export type RenovasiFilter = 'kategori' | 'all' | 'fasad' | 'tema' | 'taman' | 'ekspansi' | 'fasilitas';
 
 export interface ShopTabView {
   shopCategory: ShopCategoryTab;
@@ -152,7 +152,8 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
   const tabs: { id: ShopCategoryTab; label: string; ico: string }[] = [
     { id: 'furnitur', label: 'Furnitur', ico: '🛋️' },
     { id: 'kamar_mandi', label: 'K. Mandi', ico: '🚿' },
-    { id: 'dekor_cat', label: 'Dekor & Cat', ico: '🎨' },
+    { id: 'dekor_cat', label: 'Cat Dinding', ico: '🎨' },
+    { id: 'dekorasi', label: 'Dekorasi', ico: '🪴' },
     { id: 'peliharaan', label: 'Peliharaan', ico: '🐱' },
   ];
   const activeShopCat: ShopCategoryTab =
@@ -315,8 +316,12 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
         `
         : '';
 
-    return `${buyableHtml}${installedHtml}${shippingBannerHtml}
-      <div class="shop-payback-note">Estimasi balik modal dari kenaikan sewa aktual — ${FULL_OCCUPANCY_NOTE}</div>`;
+    return `${buyableHtml}${installedHtml}
+      <details class="hp-card shop-facts" data-phone-section="delivery">
+        <summary>Ongkir +15% · Tiba besok${pendingOrdersCount ? ` · ${pendingOrdersCount} dikirim` : ''}</summary>
+        ${shippingBannerHtml}
+        <div class="shop-payback-note">Estimasi balik modal dari kenaikan sewa aktual — ${FULL_OCCUPANCY_NOTE}</div>
+      </details>`;
   };
 
   const renderFleaMarketSection = (): string => {
@@ -364,7 +369,9 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
   } else if (activeShopCat === 'kamar_mandi') {
     bodyHtml = renderCatalogCards(bathIds);
   } else if (activeShopCat === 'dekor_cat') {
-    bodyHtml = `${renderShopDecorCatSection(ctx)}${renderFleaMarketSection()}`;
+    bodyHtml = renderPaintSection(ctx);
+  } else if (activeShopCat === 'dekorasi') {
+    bodyHtml = `${renderCatalogCards(decorIds)}${renderFleaMarketSection()}`;
   } else if (activeShopCat === 'peliharaan') {
     bodyHtml = renderShopPetSection(ctx);
   }
@@ -410,11 +417,23 @@ export function renderShopTab(st: GameState, view: ShopTabView): string {
 
 /** Aplikasi Renovasi Kos terpisah di Beranda HP. */
 export function renderRenovasiApp(st: GameState, view: ShopTabView): string {
+  const filter = view.renovasiFilter;
+  if (filter === 'kategori') {
+    const tiles = RENOVATION_TILES.map(([key, icon, label]) =>
+      `<button type="button" data-renov-filter="${key}">${agendaIcon(icon)}<span>${label}</span></button>`
+    ).join('');
+    return `<div class="phone-app-header" data-agenda="renov">
+        ${agendaIcon('paint')}
+        <div class="agenda-copy">Renovasi<small>${formatRp(st.money)}</small></div>
+        ${agendaMenu('Anggaran', 'info', `<div class="renov-info">${renovationBudget(st)}</div>`)}
+      </div>
+      <div class="phone-scroll-body agenda-body compact remodel">
+        <div class="renov-tiles">${tiles}</div>
+      </div>`;
+  }
   const activeRoom = st.rooms[view.shopRoomIdx] ?? st.rooms[0];
   const requestedWifiRoom = !st.upgrades.wifi_pro
-    ? st.rooms.find(
-        (r) => r.tenant?.complaint && !r.tenant.complaint.resolved && r.tenant.complaint.kind === 'wifi_pro'
-      )
+    ? st.rooms.find(r => r.tenant?.complaint && !r.tenant.complaint.resolved && r.tenant.complaint.kind === 'wifi_pro')
     : undefined;
   const ctx: ShopSectionCtx = {
     st,
@@ -426,7 +445,6 @@ export function renderRenovasiApp(st: GameState, view: ShopTabView): string {
     renderCatalogCards: () => '',
     decorIds: [],
   };
-  const filter = view.renovasiFilter;
   const categories = Object.entries(RENOVATION_LABELS).map(([key, title]) =>
     `<button class="agenda-card" data-renov-filter="${key}" aria-pressed="${key === filter}">${title}</button>`
   ).join('');
@@ -439,12 +457,23 @@ export function renderRenovasiApp(st: GameState, view: ShopTabView): string {
     <div class="phone-scroll-body agenda-body compact remodel">
       <strong class="mini-heading">${RENOVATION_LABELS[filter]}</strong>
       ${renderShopRenovasiSection(ctx)}
-      ${renderShoppingBudget(st)}
-      <p class="mini-heading">Estimasi balik modal dari kenaikan sewa aktual · ${FULL_OCCUPANCY_NOTE}</p>
+      <details class="mini-fold"><summary>Anggaran &amp; estimasi</summary>${renovationBudget(st)}</details>
     </div>`;
 }
 
+function renovationBudget(st: GameState): string {
+  return `${renderShoppingBudget(st)}
+    <p>Estimasi balik modal dari kenaikan sewa aktual · ${FULL_OCCUPANCY_NOTE}</p>`;
+}
+
+const RENOVATION_TILES: readonly [RenovasiFilter, Parameters<typeof agendaIcon>[0], string][] = [
+  ['fasad', 'paint', 'Cat &amp; Fasad'], ['tema', 'home', 'Tema Kos'],
+  ['taman', 'water', 'Taman'], ['ekspansi', 'map', 'Ekspansi'],
+  ['fasilitas', 'bolt', 'Fasilitas'], ['all', 'book', 'Semua'],
+];
+
 const RENOVATION_LABELS: Record<RenovasiFilter, string> = {
+  kategori: 'Pilih kategori',
   all: 'Semua', fasad: 'Cat &amp; Fasad', tema: 'Tema Kos',
   taman: 'Taman &amp; Hiasan', ekspansi: 'Ekspansi', fasilitas: 'Fasilitas',
 };
@@ -531,8 +560,7 @@ interface ShopSectionCtx {
   decorIds: FurnitureType[];
 }
 
-function renderShopDecorCatSection(ctx: ShopSectionCtx): string {
-  const { st, view, activeRoom, requestedPaint, requestedAc, requestedWifiRoom, renderCatalogCards, decorIds } = ctx;
+function renderPaintSection({ st, activeRoom, requestedPaint }: ShopSectionCtx): string {
     const prospectPaint = !activeRoom.tenant && st.prospectiveTenant?.preferredPaint === requestedPaint;
     const paintHtml = WALL_PAINT_CATALOG.map((p) => {
       const isCurrent = activeRoom.wallPaint === p.id;
@@ -541,26 +569,27 @@ function renderShopDecorCatSection(ctx: ShopSectionCtx): string {
       const paybackShort = formatPaybackShort(estimatePaintPayback(st, activeRoom, p.id));
       const paintCompareLine = comparePaintUpgrade(st, activeRoom, p.id).line;
       return `
-          <button class="phone-paint-chip ${isCurrent ? 'active' : ''}${isReqPaint ? ' shop-requested' : ''}" data-shop-paint="${p.id}" ${isCurrent || !canBuy ? 'disabled' : ''}>
-            <span class="phone-paint-dot" style="background:${p.cssHex};"></span>
-            <span class="phone-paint-info">
-              <b>${p.name}</b>
-              <small>${isCurrent ? 'Aktif' : p.price === 0 ? 'Gratis' : formatRp(p.price)}</small>
+          <details class="shop-grid-card paint-option${isReqPaint ? ' shop-requested' : ''}"${isReqPaint ? ' open' : ''}>
+            <summary>
+              <span class="paint-swatch" style="background:${p.cssHex};"></span>
+              <b>${escapeHtml(p.name)}</b>
+              <span class="slim-price">${isCurrent ? 'Aktif' : p.price === 0 ? 'Gratis' : formatRp(p.price)}</span>
               ${isReqPaint ? `<span class="shop-req-badge">${prospectPaint ? `Diminta Calon K.${activeRoom.id}` : `Diminta K.${activeRoom.id}`}</span>` : ''}
-              <small class="phone-paint-payback" style="display:block;font-size:var(--label);line-height:1.2;color:#0f766e;">${paybackShort}</small>
-              ${paintCompareLine ? `<small class="phone-paint-compare" style="display:block;font-size:var(--label);line-height:1.2;color:#1d4ed8;">${escapeHtml(paintCompareLine)}</small>` : ''}
-            </span>
-          </button>
+            </summary>
+            <div class="slim-product">
+              <small class="phone-paint-payback">${paybackShort}</small>
+              ${paintCompareLine ? `<small class="phone-paint-compare">${escapeHtml(paintCompareLine)}</small>` : ''}
+              <button class="phone-paint-chip${isCurrent ? ' active' : ''}${isReqPaint ? ' shop-requested' : ''}" data-shop-paint="${p.id}" ${isCurrent || !canBuy ? 'disabled' : ''}>
+                ${isCurrent ? 'Sudah dipakai' : !canBuy ? 'Saldo kurang' : `Pakai · ${formatRp(p.price)}`}
+              </button>
+            </div>
+          </details>
         `;
     }).join('');
     return `
         <div class="phone-sub-heading" style="margin-top:2px;">Cat Dinding K.${activeRoom.id}</div>
-        <div class="phone-payback-note" style="font-size:10px;line-height:1.35;padding:5px 8px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;color:#475569;margin-bottom:6px;">
-          ↩ Estimasi balik modal dari kenaikan sewa aktual — ${FULL_OCCUPANCY_NOTE}
-        </div>
-        <div class="phone-paint-grid">${paintHtml}</div>
-        <div class="phone-sub-heading" style="margin-top:10px;">Dekorasi K.${activeRoom.id}</div>
-        ${renderCatalogCards(decorIds)}
+        <div class="phone-paint-grid shop-grid-2">${paintHtml}</div>
+        <details class="hp-card shop-facts"><summary>Estimasi balik modal</summary>${FULL_OCCUPANCY_NOTE}</details>
       `;
 }
 

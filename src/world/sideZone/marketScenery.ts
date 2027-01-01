@@ -2,10 +2,12 @@ import * as THREE from 'three';
 
 // Market only. Never mutate the original range used for picking or walls.
 // Keep a contiguous scratch region for visible runs in the same GPU buffer.
+const reuseBudget = new WeakMap<THREE.Scene, number>();
 const trimBudget = new WeakMap<THREE.Scene, number>();
 const MAX_INDEX_BYTES = 128 * 1024;
 export function beginMarketTrim(scene: THREE.Scene) {
   trimBudget.set(scene, MAX_INDEX_BYTES);
+  reuseBudget.set(scene, 512);
 }
 
 // Rigid LOD decides whether the packed run can win before we touch its buffer.
@@ -84,6 +86,26 @@ function marketSections(mesh: THREE.Mesh, sections: Section[], count: number) {
               length = limit.count;
               geo.setDrawRange(start, length);
               return;
+            }
+            // A camera pan can drop the head of an already packed run.
+            // Reuse only exact, contiguous slots. Never move a pending upload
+            // or shift a later write away from its normal destination.
+            const remaining = reuseBudget.get(scene) ?? 0;
+            if (sections.length <= remaining && !index.updateRanges.length &&
+                (mesh.parent?.name === 'marketV4Shops' || mesh.name === 'village-hills')) {
+              reuseBudget.set(scene, remaining - sections.length);
+              let begin = 0, next = 0;
+              for (let i = 0; i < sections.length; i++) {
+                if (!visible[i]) continue;
+                if (!begin) begin = next = slots[i];
+                if (next < count || slots[i] !== next) break;
+                next += sections[i].end - sections[i].first;
+              }
+              if (begin > count && next - begin === needed) {
+                start = begin;
+                geo.setDrawRange(start, needed);
+                return;
+              }
             }
             let offset = count;
             let low = count * 2, high = 0;

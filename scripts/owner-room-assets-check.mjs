@@ -86,7 +86,8 @@ try {
     assert.ok(model, id + ' placed');
     assert.ok(new Box3().setFromObject(model).getSize(new Vector3()).length() > 0, id + ' has geometry');
   }
-  assert.equal(room.layout.items.length, 6);
+  assert.equal(room.layout.items.filter(p => p.mount !== 'wall').length, 6);
+  assert.equal(room.layout.items.filter(p => p.mount === 'wall').length, 5);
   assert.equal(room.getInteractables().length, 4);
   assert.deepEqual(room.getInteractables().map(o => o.userData.interactable.id), [
     'owner_room_exit_door', 'owner_room_light_switch', 'owner_room_bed', 'owner_room_desk'

@@ -130,12 +130,11 @@ export function dismissContextualPhoneTip(appId: string): void {
 export function renderPhoneContextTip(appId: string): string {
   const tip = getContextualPhoneTip(appId);
   if (!tip) return '';
-  return `<div class="phone-ctx-tip" role="status">
-    <div class="phone-ctx-tip-copy">
-      <strong>${escapeHtml(tip.title)}:</strong> ${escapeHtml(tip.desc)}
-    </div>
+  return `<details class="hp-card phone-tip-section"><summary>${escapeHtml(tip.title)}</summary>
+    <div class="phone-ctx-tip" role="status">
+    <div class="phone-ctx-tip-copy">${escapeHtml(tip.desc)}</div>
     <button type="button" class="phone-ctx-tip-btn" id="btn-dismiss-phone-tip" data-tip-app="${escapeHtml(tip.appId)}">Paham</button>
-  </div>`;
+  </div></details>`;
 }
 
 /** Tandai Panduan HP selesai/dilewati; fallback memori sesi hanya dipakai jika localStorage gagal. */

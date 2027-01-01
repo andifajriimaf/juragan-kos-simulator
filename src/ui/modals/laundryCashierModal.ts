@@ -1,3 +1,4 @@
+import { recordLaundryDelivery } from '../../game/economy/laundryOperations.ts';
 // Modal "Kasir Laundry": struk cucian yang sudah selesai, pembayaran QRIS atau
 // tunai (siapkan kembalian dari pecahan uang), lalu serahkan cucian & tagih
 // bonus wangi. Dipindah dari `main.ts` supaya modal punya modul sendiri;
@@ -8,7 +9,6 @@ import { formatRp as formatRupiah } from '../../data/data.ts';
 import {
   LAUNDRY_KILAT_ONTIME_TIP,
   applyTenantLaundryReward,
-  consumeLaundrySupplies,
   laundryPricePerItem,
 } from '../../game/economy/laundryService.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
@@ -117,14 +117,9 @@ class LaundryCashierSession {
       return;
     }
     this.completed = true;
-    const risk = this.host.ensureRisk();
-    if (!this.st.testMode) {
-      risk.laundrySupplies = consumeLaundrySupplies(risk.laundrySupplies ?? 0, this.cust.clothesCount);
-    }
+    recordLaundryDelivery(this.laundry, this.cust, this.host.ensureRisk(), this.st.testMode);
     this.st.money += this.totalDue;
     this.st.totalEarned += this.totalDue;
-    this.laundry.todayCustomersServed += 1;
-    this.laundry.todayClothesWashed += this.cust.clothesCount;
     this.laundry.todayRevenue += this.totalDue;
     this.laundry.totalRevenue += this.totalDue;
     this.laundry.held = null;

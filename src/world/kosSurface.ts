@@ -64,6 +64,15 @@ function identical(a: THREE.BufferGeometry, b: THREE.BufferGeometry): boolean {
 }
 
 export function shopGeometryKey(g: THREE.BufferGeometry, shapes: Map<string, THREE.BufferGeometry>): string {
+  // Different koi can share a moving part only when all vertex colors,
+  // positions and normals match. Keep every pivot and swim path independent.
+  if (g.userData.koiBody || g.userData.koiTail) {
+    const key = (g.userData.koiTail ? 'tail' : 'body') + g.attributes.position.count;
+    const first = shapes.get(key);
+    if (!first) shapes.set(key, g);
+    else if (identical(g, first)) return first.uuid;
+    return g.uuid;
+  }
   if (!(g instanceof THREE.BoxGeometry || g instanceof THREE.CylinderGeometry || g instanceof THREE.TorusGeometry ||
         g instanceof THREE.PlaneGeometry || g instanceof THREE.CircleGeometry || g instanceof THREE.SphereGeometry)) return g.uuid;
   const key = g.type + JSON.stringify(g.parameters);

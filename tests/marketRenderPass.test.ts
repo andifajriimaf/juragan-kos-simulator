@@ -71,6 +71,7 @@ test('rain hardware shares draws while canopies and closed shops keep visibility
   const batch = scene.getObjectByName('marketUmbrellaHardware');
   assert.ok(batch instanceof T.InstancedMesh);
   assert.equal(batch.count, 2);
+  assert.deepEqual(batch.instanceMatrix.updateRanges, [{start: 0, count: 32}]);
   assert.equal(scene.children[0].children[0].children[0].visible, false);
   assert.ok(scene.children[0].children[0].children[1].visible);
   rain.restore();

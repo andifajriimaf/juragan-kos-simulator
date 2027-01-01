@@ -66,7 +66,7 @@ function recruitment(st: GameState, id: StaffId): string {
   const requirements = guard && !unlocked ? getKosGuardRequirements(st)
     .map(r => `<p>${r.met ? '✓' : '✗'} ${escapeHtml(r.label)}</p>`).join('') : '';
   const label = unlocked ? 'Rekrut' : guard ? 'Syarat belum lengkap' : 'Buka Laundry dulu';
-  return `<p>${guard ? 'Menyapu halaman dan menjaga kos.' : 'Menerima dan mencuci laundry.'}</p>
+  return `<p>${guard ? 'Menyapu halaman dan menjaga kos.' : 'Mengurus cucian dan minta izin buka atau tutup lewat WA.'}</p>
     <p>Biaya rekrut ${formatRp(price)}<br>Saldo ${formatRp(st.money)}</p>${requirements}
     <button class="ops-action" id="${guard ? 'phone-hire-staff' : 'phone-hire-laundry-staff'}"
       ${unlocked && st.money >= price ? '' : 'disabled'}>${label}</button>`;

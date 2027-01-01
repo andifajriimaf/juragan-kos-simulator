@@ -58,6 +58,7 @@ export async function checkPhase8bPhone(phone, st, body, check) {
 
     st.money = 12_345_678;
     phone.open(st, 'renovasi');
+    body.querySelector('[data-renov-filter="all"]').click();
     const plant = body.querySelector('[data-buy-plant="bonsai"]');
     check(plant, 'Bonsai tidak ditemukan');
     plant.closest('details').open = true;
