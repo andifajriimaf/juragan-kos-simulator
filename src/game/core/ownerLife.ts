@@ -1,3 +1,4 @@
+import { readGroups,readStyle,type StudioStyle } from './studioDesign.ts';
 import { finishes,bulbs,type Gift } from './ownerCollections.ts';
 import { cozyCorners } from './decorFestival.ts';
 import { motifs } from './ownerPaintCatalog.ts';
@@ -24,7 +25,7 @@ export const themes = [
   { name: 'Modern', wall: 4, floor: 2, lamp: 2 },
   { name: 'Vintage', wall: 5, floor: 1, lamp: 3 },
 ];
-export interface HomeLook {
+export interface HomeLook extends StudioStyle {
   materials?: Partial<Record<PieceId,number>>;
   lamps?: Partial<Record<PieceId,[number,number]>>;
   automatic?:boolean;
@@ -52,6 +53,8 @@ export interface HomePhoto {
 }
 export {activityFor,activityLabels,type HomeAction} from './ownerActivities.ts';
 export interface OwnerLife {
+  groups?:Layout[];
+  trophy?:boolean;
   gifts?:Gift[];
   wonWeek?:number;
   wishlist?: FurnitureSku[];
@@ -106,6 +109,7 @@ export function readLook(raw?: unknown): HomeLook {
         index(tone,outer ? paints.length : dyes.length)) sides[key]=Number(tone);
   }
   return {
+    ...readStyle(value),
     ...(names.length?{names}:{}),
     ...(value.automatic===true?{automatic:true}:{}),
     ...(Object.keys(materials).length?{materials}:{}),
@@ -150,7 +154,8 @@ export function readOwnerLife(input?: unknown): OwnerLife {
   const wishlist=Array.isArray(raw.wishlist) ? [...new Set(raw.wishlist.slice(0,100).filter(
     (s):s is FurnitureSku=>typeof s==='string' && Object.hasOwn(OWNER_FURNITURE_CATALOG,s)))] : [];
   const gifts:Gift[]=(['jadePot','coralLamp'] as const).filter(id=>Array.isArray(raw.gifts)&&raw.gifts.includes(id));
-  return { ...(gifts.length?{gifts}:{}), ...(day(raw.wonWeek)?{wonWeek:day(raw.wonWeek)}:{}), ...(wishlist.length ? {wishlist} : {}), ...(ownedPaint.length ? {ownedPaint} : {}), look: readLook(raw.look), designs, album, lastUse, awards, visits: day(raw.visits) };
+  const groups=readGroups(raw.groups);
+  return { ...(raw.trophy===true?{trophy:true}:{}),...(groups.length?{groups}:{}), ...(gifts.length?{gifts}:{}), ...(day(raw.wonWeek)?{wonWeek:day(raw.wonWeek)}:{}), ...(wishlist.length ? {wishlist} : {}), ...(ownedPaint.length ? {ownedPaint} : {}), look: readLook(raw.look), designs, album, lastUse, awards, visits: day(raw.visits) };
 }
 export function roomStats(layout: Layout, look: HomeLook, inventory?: OwnerFurnitureInventory) {
   const ids = Object.keys(layout);

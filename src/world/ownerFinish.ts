@@ -1,3 +1,4 @@
+import { applyAccessories } from './studioTextiles';
 import { surface } from './ownerSurfaces';
 import { paintTile } from './ownerPaintTile';
 import { FloorZones } from './ownerFloorZones';
@@ -53,6 +54,7 @@ export function tintFurniture(root: THREE.Group, tone: number, parts:number[] = 
     return mat;
   };
   root.traverse((obj) => {
+    if(obj.name==='studio-extra')return;
     if (!(obj instanceof THREE.Mesh)) return;
     const geometry:THREE.BufferGeometry=obj.geometry;
     const attr=geometry.getAttribute('color');
@@ -245,6 +247,7 @@ export class RoomFinish {
       const finish=look.materials?.[p.id]??0;
       if(finish!==(p.root.userData.finish??0)||value!==(p.root.userData.homeTone??0) || (p.root.userData.parts??[]).join()!==tones.join())
         tintFurniture(p.root,value,tones,finish);
+      applyAccessories(p,look);
     }
   }
 }

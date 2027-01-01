@@ -43,6 +43,7 @@ interface Host {
   build(action:'wall'|number):void;
   wallet: HomeState;
   tenantName?:string;
+  portraits?:import('../game/core/studioDesign.ts').Portrait[];
   purchased(name:string,amount:number):void;
   preview(look:HomeLook):void;
 }
@@ -290,6 +291,16 @@ export function createHomeStudio(host: Host) {
         break;
       }
       case 'Material': {
+        const piece=host.selected();
+        if(piece.sku==='snapshot'){
+          hint.textContent='Pilih potret ilustrasi untuk bingkai.';
+          for(const portrait of host.portraits??[])body.append(button(portrait.name,()=>apply({photos:{...look.photos,[piece.id]:portrait}}),look.photos?.[piece.id]?.name===portrait.name));
+          break;
+        }
+        if(['bed','queenBed','sofa','loungeSeat'].includes(piece.sku??piece.id)){
+          choices(['Tanpa aksen','Bantal sage','Duo batik','Rajut madu'],look.fabric?.[piece.id]??0,
+            n=>apply({fabric:{...look.fabric,[piece.id]:n}}));
+        }
         const item=host.selected(),id=item.id;
         if(partitionKind(id)){hint.textContent='Pilih perabot untuk mengganti bahan.';break}
         hint.textContent='Bahan · '+furnitureLabel(item)+' · Salin mencakup warna dan bahan.';

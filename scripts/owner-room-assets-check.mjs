@@ -223,7 +223,7 @@ try {
   const { OWNER_FURNITURE_CATALOG, isWeekly, isRoomSku } = await vite.ssrLoadModule('/src/game/core/ownerFurniture.ts');
   const { createCatalogModel } = await vite.ssrLoadModule('/src/world/ownerCatalogModels.ts');
   const { roomSku } = await vite.ssrLoadModule('/src/game/core/ownerRoomProducts.ts');
-  assert.equal(Object.keys(OWNER_FURNITURE_CATALOG).length,81);
+  assert.equal(Object.keys(OWNER_FURNITURE_CATALOG).length,109);
   for (const [sku,spec] of Object.entries(OWNER_FURNITURE_CATALOG)) {
     if(isWeekly(sku)) continue;
     const model = createCatalogModel(sku,assets);
@@ -243,7 +243,7 @@ try {
     studio.setEditing(true);
     const layout=studio.layout;
     const initial=layout.snapshot();
-    for(const [name,kit] of Object.entries({...kits,...showcases,plafon:['ceilingFan','chandelier','ivy'],rak:['wall_shelf','cactus','fruit'],pajangan:['writingDesk','aquarium','coralLamp','jadePot'],festival:['crescentMat','fireworkMat','championSeat']})) {
+    for(const [name,kit] of Object.entries({...kits,...showcases,beranda:['porchSeat','gardenLight','palm'],kopi:['island','brewer','cups'],mandi:['tub','screenGlass'],plafon:['ceilingFan','chandelier','ivy'],rak:['wall_shelf','cactus','fruit'],pajangan:['writingDesk','aquarium','coralLamp','jadePot'],festival:['crescentMat','fireworkMat','championSeat']})) {
       const trial=[];
       for(const sku of kit) {
         const item=layout.preview(sku,trial.length,false);
@@ -382,7 +382,7 @@ try {
   partial.dispose();
   assets.dispose();
   assert.ok(!assets.ready && !assets.has('bed'));
-  console.log('PASS: all 36 GLBs / 77 regular, seasonal and prize models, 6 movable pieces, 4 interaction roots, collision, rotation, lamp, instancing, all tiers, partial load fallback, purchased items, warehouse, restore, persistence and disposal');
+  console.log('PASS: all 36 GLBs / 109 regular, seasonal and prize models, 6 movable pieces, 4 interaction roots, collision, rotation, lamp, instancing, all tiers, partial load fallback, purchased items, warehouse, restore, persistence and disposal');
 } finally {
   await vite.close();
   delete globalThis.document;
