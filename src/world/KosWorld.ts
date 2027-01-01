@@ -1,3 +1,4 @@
+import { WarungVisits } from './warungVisits.ts';
 import { laundryLoad } from './laundryTierProps.ts';
 import { deferHiddenVisual, markRoomInterior } from './kosTransforms.ts';
 import { seatedViews } from './roomSight.ts';
@@ -537,6 +538,7 @@ export class KosWorld {
   private departingLaundryCustomers: DepartingLaundryCustomerEntry[] = [];
   private warungCustomersGroup = new THREE.Group();
   private warungTendaGroup = new THREE.Group();
+  private warungVisits?: WarungVisits;
   private warungBuDewi: THREE.Object3D | null = null;
   private warungEmbers: THREE.Object3D | null = null;
   private warungClosedBadge: THREE.Object3D | null = null;
@@ -592,7 +594,7 @@ export class KosWorld {
     { x: 7.25, y: 0.13, z: DEWI_SPAWN_Z }, // ikut trotoar sampai depan sisi timur Warung Pecel
     { x: 7.25, y: 0.0, z: southZ(20.95) }, // muter sisi timur warung (bebas collider maxX=6.55 & pohon x=8.5)
     { x: 4.6, y: 0.0, z: southZ(20.95) }, // ke belakang tenda warung
-    { x: 4.6, y: 0.0, z: southZ(19.85) }, // posisi jaga di balik meja pecel
+    { x: 4.6, y: 0.0, z: southZ(19.27) }, // posisi jaga di balik meja pecel
   ] as const;
   private readonly treeBatches: KosTreeBatches;
   private instances?: KosInstancePass;
@@ -667,7 +669,7 @@ export class KosWorld {
     zOffset: number;
     spawnT: number;
     kresekMesh: THREE.Group;
-    pecelPhase: 'walk' | 'to_warung' | 'waiting' | 'from_warung';
+    pecelPhase: StreetWalkerEntity['pecelPhase'];
     pecelTimer: number;
     pecelCooldown: number;
     poolIdx: number;
@@ -4006,16 +4008,17 @@ export class KosWorld {
       const steamOn = Boolean(this.warungEmbers?.visible);
       this.warungCookingSteam.visible = steamOn;
       if (steamOn) {
+        const frying = this.buDewiRig?.activeGesture === 'fry';
         const puffs = this.warungCookingSteam.children;
         for (let i = 0; i < puffs.length; i++) {
           const puff = puffs[i] as THREE.Mesh;
           const ph = ((t * 0.72 + (typeof puff.userData.phase === 'number' ? puff.userData.phase : i)) % 1.0);
-          puff.position.y = ph * 0.95;
+          puff.position.y = ph * (frying ? .82 : .56);
           puff.position.x = (i - 2) * 0.04 + Math.sin(t * 1.8 + i * 1.3) * 0.08 * ph;
           const sc = 0.65 + ph * 0.9;
           puff.scale.setScalar(sc);
           const m = puff.material as THREE.MeshBasicMaterial;
-          m.opacity = (1 - ph) * 0.34;
+          m.opacity = Math.sin(ph * Math.PI) * (frying ? .23 : .115);
         }
       }
     }
@@ -4291,11 +4294,20 @@ export class KosWorld {
         get walkers() { return self.streetWalkers; },
         get talkingStreetNpcId() { return self.talkingStreetNpcId; },
         get animFrameParity() { return self.animFrameParity; },
-        get buDewiPresent() { return self.buDewiWalkState === 'present'; },
+        get buDewiPresent() { return self.buDewiWalkState === 'present' && !self.warungVisits?.group.visible; },
         rotateStreetWalker: (w: StreetWalkerEntity, spawnX: number) =>
           self.rotateStreetWalker(w as (typeof self.streetWalkers)[number], spawnX),
       };
     }
+    const radius = this.warungVisits?.group.visible ? 15 : 12;
+    const near = (playerPos.x - 4.7) ** 2 + (playerPos.z - southZ(19.5)) ** 2 < radius * radius;
+    const serving = this.buDewiWalkState === 'present';
+    if (!this.warungVisits && near && serving) {
+      this.warungVisits = new WarungVisits();
+      this.scene.add(this.warungVisits.group);
+    }
+    this.warungVisits?.update(dt, this.buDewiRig, serving, near, this.streetWalkers, this.isRaining,
+      GRAPHICS_PRESETS[this.graphicsPreset].maxStreetWalkers, this.talkingStreetNpcId);
     updateStreetWalkersSystem(
       this._streetWalkerCtx,
       dt,

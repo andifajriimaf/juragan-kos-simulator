@@ -872,6 +872,9 @@ export interface GameState {
     viaWa?: boolean;
     /** Jam batas antar (default 21.5 = 21:30) */
     deadlineHour?: number;
+    /** Jam kresek ditaruh, bukan waktu penghuni bangun. */
+    deliveredHour?: number;
+    payoutReceived?: boolean;
     pickedUp: boolean;
     placedAtDoor?: boolean;
     notifiedViaWa?: boolean;

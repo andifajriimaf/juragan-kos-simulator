@@ -1,3 +1,4 @@
+import { computeBuDewiDeliveryPayout } from '../../game/economy/buDewiErrand.ts';
 import { canAnswerLaundryWa } from '../../game/economy/laundryWa.ts';
 import { phoneIcon, slimMenu, slimSearch } from './slimControls.ts';
 // Layar WhatsApp di HP Juragan (tab "wa"): 1 ruang chat per penghuni, tindakan
@@ -670,7 +671,7 @@ function renderWhatsAppPackageBanner(st: GameState): string {
             roomIndex: st.buDewiOrder.roomIndex,
             tenantName: st.buDewiOrder.tenantName,
             itemLabel: st.buDewiOrder.itemLabel,
-            rewardText: `${formatRp(st.buDewiOrder.cost + st.buDewiOrder.tip)}`,
+            rewardText: `${formatRp(computeBuDewiDeliveryPayout(st.buDewiOrder, st.timeOfDay).totalBack)}`,
           }
         : null;
   const pkgRoom = pendingPkg ? st.rooms[pendingPkg.roomIndex] : null;
