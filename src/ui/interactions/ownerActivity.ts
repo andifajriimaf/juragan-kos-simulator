@@ -1,4 +1,6 @@
 import './homeFridge.css';
+import type { GameState } from '../../types.ts';
+import { openHomeKitchen } from './homeKitchen.ts';
 import { watchProgram } from '../../world/ownerTelevision';
 import { isReducedMotionActive } from '../settings/motionPref.ts';
 import type { PlayerControls } from '../../controls/PlayerControls';
@@ -10,12 +12,10 @@ import {
   activityLabels,
   restAtHome,
   type HomeAction,
-  type HomeState,
 } from '../../game/core/ownerLife.ts';
 import type { OwnerLayout } from '../../world/ownerLayout';
 
-const programs: Record<HomeAction, string[]> = {
-  cook: ['Masak nasi goreng kampung', 'Bikin sayur asem', 'Masak mi rebus telur'],
+const programs: Record<Exclude<HomeAction, 'cook'>, string[]> = {
   read: ['Baca buku berkebun', 'Baca majalah interior'],
   tv: ['Nonton kabar RT 04', 'Nonton acara kuliner'],
   sofa: ['Duduk santai'],
@@ -25,12 +25,7 @@ const programs: Record<HomeAction, string[]> = {
   clothes:['Lipat baju'],work:['Catat pemasukan kos','Susun jadwal perawatan'],
   sit:['Duduk di kursi'],notes:['Tulis rencana besok','Hitung anggaran dekor'],sleep:[],
 };
-const lines: Record<HomeAction, string[]> = {
-  cook: [
-    'Aroma bawang dan kecap memenuhi dapur. Nasi goreng hangatnya siap disantap!',
-    'Kuahnya segar, jagungnya manis. Pas buat makan di rumah.',
-    'Telurnya setengah matang. Mi hangat selalu bikin kangen rumah.',
-  ],
+const lines: Record<Exclude<HomeAction, 'cook'>, string[]> = {
   read: [
     '“Mulailah dari kebun kecil. Siram tanamanmu dan lihat apa yang tumbuh besok.”',
     '“Coba letakkan rak buku dekat lampu. Sisakan ruang di depannya untuk duduk.”',
@@ -50,7 +45,7 @@ const lines: Record<HomeAction, string[]> = {
 };
 interface Host {
   controls: PlayerControls;
-  state: HomeState;
+  state: GameState;
   layout: OwnerLayout;
   sit(active: boolean): void;
   sleep(bed:Placement):void;
@@ -84,6 +79,7 @@ export function useHomeItem(host: Host, id: string) {
     else host.sleep(piece);
     return;
   }
+  if (action === 'cook') return openHomeKitchen(host);
   const seated=action==='sofa' || action==='sit';
   const yaw = controls.charFacingYaw;
   const title = activityLabels[action];

@@ -1,5 +1,6 @@
 import { isIdentity } from '../core/kosIdentity.ts';
 import { readOwnerLife } from '../core/ownerLife.ts';
+import { readCookedRecipes } from '../core/homeRecipes.ts';
 import { normalizeWeather } from '../core/seasons.ts';
 import { laundryOrderRate } from '../economy/laundryService.ts';
 import { closeLaundryShop } from '../core/laundryShop.ts';
@@ -440,6 +441,7 @@ export function migrateSave(raw: string): GameState | null {
     normalizeTenantImmersionMemory(parsed);
     normalizeIntroNarrative(parsed);
     parsed.ownerHouse = normalizeOwnerHouse(parsed.ownerHouse);
+    if (parsed.cookedRecipes !== undefined) parsed.cookedRecipes = readCookedRecipes(parsed.cookedRecipes);
     if (parsed.ownerLife) parsed.ownerLife = readOwnerLife(parsed.ownerLife);
     parsed.ownerFurniture = readOwnerFurniture(parsed.ownerFurniture);
     parsed.ownerDecor = filterOwnedLayout(readLayout(parsed.ownerDecor), parsed.ownerFurniture);
