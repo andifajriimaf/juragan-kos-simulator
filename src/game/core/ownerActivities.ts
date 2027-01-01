@@ -4,13 +4,13 @@ import type { PieceId } from './ownerDecor.ts';
 export const activityLabels = {
   sofa:'Duduk di sofa', cook:'Masak di dapur', read:'Baca buku', tv:'Nonton TV',
   bath:'Mandi', toilet:'Gunakan toilet', wash:'Cuci tangan', dry:'Ambil handuk',
-  tidy:'Bereskan meja', dishes:'Cuci piring', drink:'Ambil air dingin',
+  tidy:'Bereskan meja', dishes:'Cuci piring', drink:'Buka kulkas',
   mirror:'Bercermin', clothes:'Rapikan pakaian', work:'Kerja di laptop',
   sit:'Duduk di kursi', notes:'Susun agenda', sleep:'Tidur di kasur',
 };
 export type HomeAction=keyof typeof activityLabels;
 const catalogActions:Partial<Record<FurnitureSku,HomeAction>>={
-  sofa:'sofa',armchair:'sofa',bench:'sit',writingDesk:'notes',vanity:'mirror',coffeeTable:'tidy',
+  championSeat:'sit',sofa:'sofa',armchair:'sofa',bench:'sit',writingDesk:'notes',vanity:'mirror',coffeeTable:'tidy',
   shower:'bath',toilet:'toilet',washbasin:'wash',towels:'dry',mirror:'mirror',
   counter:'tidy',sink:'dishes',stove:'cook',refrigerator:'drink',loungeSeat:'sofa',
   teaTable:'tidy',consoleTV:'tv',tv:'tv',queenBed:'sleep',bed:'sleep',dresser:'mirror',drawers:'clothes',

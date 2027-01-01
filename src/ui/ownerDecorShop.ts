@@ -1,5 +1,6 @@
 import { PARTITIONS, PARTITION_KINDS, type PartitionKind } from '../game/core/ownerPartitions.ts';
-import { ROOM_MENUS, weeklyItem, isWeekly } from '../game/core/ownerFurniture.ts';
+import { kits, matchesProduct } from '../game/core/decorFestival.ts';
+import { ROOM_MENUS, weeklyItem, seasonalItem, isSpecial } from '../game/core/ownerFurniture.ts';
 import type { HomeState } from '../game/core/ownerLife.ts';
 import { formatRp } from '../data/data.ts';
 import {
@@ -12,6 +13,7 @@ import './ownerDecorShop.css';
 
 export interface DecorShopHost {
   wallet: HomeState;
+  prize?():void;
   reward?(amount:number):void;
   paintBought?(name:string,amount:number):void;
   traded(label: string, amount: number, installing?: boolean): void;
@@ -20,7 +22,7 @@ export interface DecorShopHost {
 }
 
 const featured: FurnitureSku[] = ['nightstand', 'beanbag', 'plant', 'desk_lamp', 'bookshelf'];
-const skus = featured.concat((Object.keys(products) as FurnitureSku[]).filter(id => !featured.includes(id) && !isWeekly(id)));
+const skus = featured.concat((Object.keys(products) as FurnitureSku[]).filter(id => !featured.includes(id) && !isSpecial(id)));
 const mounts = { ceiling:'Plafon', floor: 'Lantai', surface: 'Meja, nakas atau rak', window: 'Jendela', wall: 'Dinding' };
 const bundles:Partial<Record<string,FurnitureSku[]>>={
   Japandi:['bench','coffeeTable','miniPot','linen'],
@@ -29,7 +31,7 @@ const bundles:Partial<Record<string,FurnitureSku[]>>={
   'Modern Luxury':['queenBed','tv','vanity','wallLight'],
   Vintage:['dresser','nightstand','radio','rug'],
 };
-const categories = ['Semua', 'Favorit', 'Keranjang', ...Object.keys(ROOM_MENUS),...Object.keys(bundles), 'Minggu ini', 'Furnitur', 'Dekorasi', 'Elektronik', 'Dinding', 'Gudang'];
+const categories = ['Semua', 'Favorit', 'Keranjang', 'Musiman', ...Object.keys(ROOM_MENUS),...Object.keys(bundles), 'Minggu ini', 'Furnitur', 'Dekorasi', 'Elektronik', 'Dinding', 'Gudang'];
 const price = (n: number) => formatRp(n).replace('Rp ', 'Rp');
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, style: string, text = '') {
@@ -78,16 +80,37 @@ export function createDecorShop(ui: HTMLElement, layout: OwnerLayout, host: Deco
   const total=()=>cart.reduce((sum,id)=>sum+products[id].price,0);
   const tryAll=button('ds-primary','Coba semua',()=>void tryProduct([...cart]));
   const header = element('div', 'ds-header');
-  header.append(back,favorite,add,tryAll,balance);
+  const search=element('input','');
+  search.type='search';
+  search.placeholder='Cari perabot';
+  search.setAttribute('aria-label','Cari perabot');
+  const limit=element('select','');
+  limit.setAttribute('aria-label','Batas harga');
+  for(const [label,value] of [['Semua harga',''],['≤ Rp100rb','100000'],['≤ Rp250rb','250000'],['≤ Rp500rb','500000'],['Sesuai saldo','wallet']])
+    limit.add(new Option(label,value));
+  search.oninput=limit.onchange=()=>render(true);
+  const filters=element('div','ds-header ds-filters');
+  const toggle=button('', 'Cari',()=>{
+    filters.hidden=!filters.hidden;
+    header.hidden=!filters.hidden;
+    if(!filters.hidden)search.focus();
+  });
+  filters.append(search,limit,button('','Reset',()=>{
+    search.value=limit.value='';render(true);
+  }),button('ds-primary','Selesai',()=>toggle.click()));
+  const kit=button('ds-primary','Coba paket',()=>void tryProduct([...(kits[category]??[])]));
+  header.append(back,toggle,kit,favorite,add,tryAll,balance);
   const tray = element('div', 'ds-tray');
   tray.append(tabs, strip);
-  panel.append(header, detail, message, tray);
+  panel.append(header, filters, detail, message, tray);
+  filters.hidden=true;
   panel.hidden = true;
   ui.append(panel);
   let category = 'Semua', sku: FurnitureSku = 'beanbag';
   let stock: OwnedFurniture | undefined;
   let version = 0;
   function close() {
+    filters.hidden=true;header.hidden=false;
     version++;
     panel.hidden = true;
     ui.classList.remove('decor-shopping');
@@ -112,7 +135,7 @@ export function createDecorShop(ui: HTMLElement, layout: OwnerLayout, host: Deco
   }
   async function tryProduct(list: FurnitureSku[]=[sku]) {
     const request = ++version;
-    message.textContent = 'Menyiapkan ' + products[sku].name + '…';
+    message.textContent = 'Menyiapkan ' + (list.length>1 ? list.length+' perabot' : products[sku].name) + '…';
     const error = await prepare(list, () => request === version && !signal.aborted);
     if (request !== version || signal.aborted) return;
     if (error) message.textContent = error;
@@ -123,8 +146,8 @@ export function createDecorShop(ui: HTMLElement, layout: OwnerLayout, host: Deco
     message.textContent = '';
     const p = products[sku], item = stock;
     favorite.textContent=favorites.includes(sku)?'♥ Favorit':'♡ Favorit';
-    favorite.hidden=!!item||isWeekly(sku);
-    add.hidden=!!item||isWeekly(sku);
+    favorite.hidden=!!item||isSpecial(sku);
+    add.hidden=!!item||isSpecial(sku);
     add.textContent=category==='Keranjang'?'− Hapus':'＋ Keranjang';
     tryAll.textContent='Coba semua ('+cart.length+')';
     const count = layout.inventory.items.filter(i => i.sku === sku).length;
@@ -151,13 +174,20 @@ export function createDecorShop(ui: HTMLElement, layout: OwnerLayout, host: Deco
     const weekly = category==='Minggu ini';
     const list=category==='Favorit'?favorites:category==='Keranjang'?[...new Set(cart)]:bundles[category];
     tryAll.hidden=!cart.length;
-    const options = list ?? (stored ? layout.warehouse : weekly ? [weeklyItem(wallet.day)] : ROOM_MENUS[category] ?? skus.filter(id => category === 'Semua' || products[id].category === category));
+    const active=!!(search.value.trim()||limit.value);
+    toggle.textContent=active?'Cari ✓':'Cari';
+    const ceiling=limit.value==='wallet'?wallet.money:Number(limit.value||Infinity);
+    const pack=kits[category];
+    kit.hidden=!pack||active;
+    if(pack)kit.textContent='Coba paket · '+price(pack.reduce((n,key)=>n+products[key].price,0));
+    const all: readonly (FurnitureSku|OwnedFurniture)[] = category==='Musiman'?[seasonalItem(wallet.day)]:list ?? (stored ? layout.warehouse : weekly ? [weeklyItem(wallet.day)] : ROOM_MENUS[category] ?? skus.filter(id => category === 'Semua' || products[id].category === category));
+    const options=all.filter(entry=>matchesProduct(typeof entry==='string'?entry:entry.sku,search.value,ceiling));
     balance.textContent = price(wallet.money);
     balance.title = 'Furnitur ' + layout.inventory.items.length + '/' + OWNER_FURNITURE_LIMIT;
     message.textContent = '';
     for (const tab of tabs.children) tab.setAttribute('aria-pressed', String(tab.textContent === category));
     strip.replaceChildren();
-    if (category === 'Dinding') {
+    if (category === 'Dinding' && !active) {
       for (const kind of PARTITION_KINDS) {
         const tile = button('ds-card','',() => {
           if (sliding()) return;
@@ -169,18 +199,19 @@ export function createDecorShop(ui: HTMLElement, layout: OwnerLayout, host: Deco
         strip.append(tile);
       }
     }
+    if(category==='Musiman') strip.append(element('span','ds-week','Berganti hari ke-'+(Math.floor(((wallet.day||1)-1)/14)*14+15)+' · Koleksi yang dibeli tetap milikmu.'));
     if(weekly) {
       const note=element('span','ds-week','Edisi terbatas · Berganti hari ke-'+(Math.floor(((wallet.day||1)-1)/7)*7+8));
       strip.append(note);
     }
     if (!options.length) {
       favorite.hidden=add.hidden=true;
-      detail.replaceChildren(element('strong', '', category+' masih kosong'));
+      detail.replaceChildren(element('strong', '', active?'Tidak ada hasil di '+category:category+' masih kosong'));
       return;
     }
     const first = options[0];
     if (typeof first !== 'string') {
-      stock = layout.warehouse.find(i => i.id === stock?.id) ?? first;
+      stock = layout.warehouse.find(i => i.id === stock?.id && options.includes(i)) ?? first;
       sku = stock.sku;
     } else {
       stock = undefined;
@@ -217,7 +248,7 @@ export function createDecorShop(ui: HTMLElement, layout: OwnerLayout, host: Deco
       render();
     },
     duplicate(id:FurnitureSku) {
-      category='Semua'; sku=id;
+      search.value=limit.value=''; category='Semua'; sku=id;
       ui.classList.add('decor-shopping');panel.hidden=false;render(true);void tryProduct();
     },
     close, panel,

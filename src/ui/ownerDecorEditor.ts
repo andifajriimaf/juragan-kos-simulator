@@ -1,6 +1,7 @@
 import { construction } from './decorConstruction';
 import { wallDrag } from './decorWallDrag';
 import { createHomeStudio,decorPhoto,placementEffect } from './homeStudio';
+import { awardContest } from '../game/core/decorFestival.ts';
 import { awardDecor,readLook,readOwnerLife,roomStats,type HomeLook } from '../game/core/ownerLife.ts';
 import { createDecorShop, type DecorShopHost } from './ownerDecorShop';
 import { buyCart, layoutError, snapFurniture } from '../game/core/ownerDecorTrade.ts';
@@ -12,7 +13,7 @@ import { furnitureLabel, placementError, type Layout, type PieceId } from '../ga
 import { isPartitionId, PARTITION_LIMIT, type PartitionKind } from '../game/core/ownerPartitions.ts';
 import { ownerRoomSize } from '../game/core/ownerRoom.ts';
 import { roomSku } from '../game/core/ownerRoomProducts.ts';
-import { isRoomSku, isWeekly, isOwnedId, OWNER_FURNITURE_CATALOG, type OwnedId, type OwnedFurniture, readOwnerFurniture, OWNER_FURNITURE_LIMIT } from '../game/core/ownerFurniture.ts';
+import { isRoomSku, isWeekly, isSpecial, isOwnedId, OWNER_FURNITURE_CATALOG, type OwnedId, type OwnedFurniture, readOwnerFurniture, OWNER_FURNITURE_LIMIT } from '../game/core/ownerFurniture.ts';
 import type { Furniture } from '../world/ownerLayout';
 import type { OwnerRoomScene } from '../world/ownerRoomScene';
 import { toStagePoint } from './interactions/touchPick';
@@ -120,7 +121,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     const mounted = !!selected.mount && selected.mount !== 'floor';
     contextual.hidden = !hasSelection || pointerId !== -1;
     diagonal.hidden=mounted || !isOwnedId(selected.id) || selected.sku==='bed' || selected.sku==='queenBed';
-    duplicate.hidden=!!trial || !selected.sku || isWeekly(selected.sku);
+    duplicate.hidden=!!trial || !selected.sku || isSpecial(selected.sku);
     together.hidden=!!trial || mounted || isPartitionId(selected.id);
     together.textContent=(group.has(selected.id)?'− Grup':'+ Grup')+(group.size?' ('+group.size+')':'');
     fine.hidden=selected.mount!=='surface';
@@ -232,6 +233,11 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
   }
   const studio=createHomeStudio({ui,room,life,day,selected:()=>selected,closePanels,
     build:beginBuild,
+    compare(){
+      guides.update(selected,false,false,false,false);
+      try {return [firstPhoto,photo()] as const}
+      finally {resize();refresh()}
+    },
     wallet:host.wallet,
     preview(look){room.applyLook(look);dirty=true},
     purchased(name,amount){
@@ -476,7 +482,13 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
         const after=photo();
         if(after){life.album.unshift({day,before:firstPhoto,after});life.album.length=Math.min(3,life.album.length)}
       }
-      const reward=awardDecor(life,roomStats(pose,life.look,layout.inventory));
+      const stats=roomStats(pose,life.look,layout.inventory);
+      const reward=awardDecor(life,stats);
+      if(studio.entered && awardContest(host.wallet,life,stats)){
+        layout.savedInventory=host.wallet.ownerFurniture;
+        layout.inventory=readOwnerFurniture(layout.savedInventory);
+        host.prize?.();
+      }
       if(reward>0){host.wallet.money+=reward;host.reward?.(reward)}
       host.wallet.ownerLife=life;
       room.savedLook=life.look;
@@ -562,7 +574,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     if (closed || trial || !shop.panel.hidden || !prompt.hidden) return;
     stopDrag();
     closePanels();
-    const changed = JSON.stringify(favorites)!==JSON.stringify(host.wallet.ownerLife?.wishlist??[]) || studio.slotChanged || JSON.stringify(life.look)!==JSON.stringify(initialLook) || layout.items.length !== Object.keys(before).length || layout.items.some(p => {
+    const changed = JSON.stringify(favorites)!==JSON.stringify(host.wallet.ownerLife?.wishlist??[]) || studio.entered || studio.slotChanged || JSON.stringify(life.look)!==JSON.stringify(initialLook) || layout.items.length !== Object.keys(before).length || layout.items.some(p => {
       const old = before[p.id];
       return !old || old.x !== p.x || old.z !== p.z || old.turn !== p.turn || old.anchor !== p.anchor || old.span !== p.span || (old.offset??0)!==(p.offset??0);
     });

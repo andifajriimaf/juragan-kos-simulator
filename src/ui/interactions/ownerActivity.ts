@@ -1,3 +1,4 @@
+import './homeFridge.css';
 import { watchProgram } from '../../world/ownerTelevision';
 import { isReducedMotionActive } from '../settings/motionPref.ts';
 import type { PlayerControls } from '../../controls/PlayerControls';
@@ -20,9 +21,9 @@ const programs: Record<HomeAction, string[]> = {
   sofa: ['Duduk santai'],
   bath:['Mandi air hangat','Mandi air sejuk'], toilet:['Gunakan dan siram toilet'],
   wash:['Cuci tangan pakai sabun'],dry:['Keringkan tangan'],tidy:['Lap meja sampai bersih'],
-  dishes:['Cuci dan tiriskan piring'],drink:['Minum air dingin'],mirror:['Rapikan rambut'],
+  dishes:['Cuci dan tiriskan piring'],drink:['Ambil air dingin','Ambil potongan semangka'],mirror:['Rapikan rambut','Coba senyum di cermin'],
   clothes:['Lipat baju'],work:['Catat pemasukan kos','Susun jadwal perawatan'],
-  sit:['Duduk di kursi'],notes:['Tulis rencana besok'],sleep:[],
+  sit:['Duduk di kursi'],notes:['Tulis rencana besok','Hitung anggaran dekor'],sleep:[],
 };
 const lines: Record<HomeAction, string[]> = {
   cook: [
@@ -41,10 +42,10 @@ const lines: Record<HomeAction, string[]> = {
   bath:['Uap hangat membuat bahu terasa ringan.','Segar sekali setelah seharian mengurus kos.'],
   toilet:['Toilet sudah disiram. Jangan lupa cuci tangan.'],wash:['Busa sabun sudah terbilas bersih.'],
   dry:['Tangan kering, handuk kembali ke tempatnya.'],tidy:['Permukaan meja kembali bersih.'],
-  dishes:['Piring bersih sudah ditiriskan.'],drink:['Seteguk air dingin terasa menyegarkan.'],
-  mirror:['Rambut rapi, siap menyapa penghuni.'],clothes:['Baju sudah terlipat rapi di lemari.'],
+  dishes:['Piring bersih sudah ditiriskan.'],drink:['Pintu kulkas ditutup kembali. Airnya segar!','Semangka dingin siap dinikmati. Pintu kulkas sudah tertutup.'],
+  mirror:['Rambut rapi, siap menyapa penghuni.','Senyummu menular. Yuk, sapa tetangga!'],clothes:['Baju sudah terlipat rapi di lemari.'],
   work:['Catatan pemasukan hari ini sudah rapi.','Jadwal perawatan kos sudah tersusun.'],
-  sit:['Duduk sebentar sambil menyusun rencana.'],notes:['Rencana besok sudah tercatat.'],sleep:[],
+  sit:['Duduk sebentar sambil menyusun rencana.'],notes:['Rencana besok sudah tercatat.',''],sleep:[],
   sofa: ['Sebentar saja, biarkan urusan kos menunggu. Empuk juga sofa ini.'],
 };
 interface Host {
@@ -103,7 +104,9 @@ export function useHomeItem(host: Host, id: string) {
     host.open(
       programs[action][i],
       '<p>' +
-        lines[action][i] +
+        (action==='notes' && i===1
+          ? 'Kalau menyisihkan 10% saldo untuk dekor hari ini, anggaranmu Rp'+Math.floor(state.money/10).toLocaleString('id-ID')+'. Saldo tetap utuh.'
+          : lines[action][i]) +
         '</p>' + (recovery[action] ? '<p><strong>'+result+'</strong></p>' : '') +
         '<button class="btn btn-primary" id="home-done">' +
         (seated ? 'Berdiri' : 'Selesai') +
@@ -118,12 +121,14 @@ export function useHomeItem(host: Host, id: string) {
       host.sit(false);
     };
   }
+  const choices=programs[action].map((label,i)=>
+    '<button class="btn btn-primary" id="home-program-'+i+'">'+label+'</button>').join(' ');
   host.open(
     title,
     (recovery[action] ? '<p>Bonus energi sekali sehari untuk kegiatan ini.</p>' : '') +
-      programs[action]
-        .map((label, i) => '<button class="btn btn-primary" id="home-program-' + i + '">' + label + '</button>')
-        .join(' '),
+      (action==='drink'
+        ? '<div class="home-fridge'+(isReducedMotionActive()?'':' opening')+'">'+choices+'</div>'
+        : choices),
   );
   programs[action].forEach((_, i) => {
     document.getElementById('home-program-' + i)!.onclick = () => perform(i);

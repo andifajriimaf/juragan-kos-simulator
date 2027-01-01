@@ -5,7 +5,13 @@ function item(name:string,category:string,price:number,width:number,depth:number
   return {name,category,price,width,depth,height,mount,top,solid:mount==='floor',flat:false};
 }
 
+const festivalMat = (name:string) => ({
+  ...item(name,'Koleksi',78000,1.3,.86,.024), solid:false, flat:true,
+});
 export const roomProducts={
+  crescentMat:festivalMat('Karpet Ramadan · Bulan sabit'),
+  fireworkMat:festivalMat('Karpet Tahun Baru · Kembang api'),
+  championSeat:item('Puf juara · Teratai emas','Koleksi',120000,.6,.6,.45),
   overhead:item('Kabinet gantung','Dapur',148000,.8,.32,.56,'wall'),
   bathMat:{...item('Keset kerikil','Kamar mandi',36000,.72,.46,.022),solid:false,flat:true},
   vase:item('Vas melati','Dekorasi',43000,.17,.17,.31,'surface'),
@@ -33,7 +39,7 @@ export const roomProducts={
 export type RoomSku=keyof typeof roomProducts;
 export function roomSku(s:string):s is RoomSku {return Object.hasOwn(roomProducts,s)}
 export const roomIcons:Record<RoomSku,string>={
-  overhead:'🗄️',bathMat:'🧶',vase:'🏺',candle:'🕯️',figurine:'🐈',palm:'🌴',bedLight:'🌙',wallLight:'💡',pendant:'🏮',linen:'🪟',
+  crescentMat:'🌙',fireworkMat:'🎆',championSeat:'🏆',overhead:'🗄️',bathMat:'🧶',vase:'🏺',candle:'🕯️',figurine:'🐈',palm:'🌴',bedLight:'🌙',wallLight:'💡',pendant:'🏮',linen:'🪟',
   shower:'🚿',toilet:'🚽',washbasin:'🫧',towels:'🧺',counter:'🗄️',
   refrigerator:'🧊',loungeSeat:'🛋️',consoleTV:'📺',teaTable:'☕',queenBed:'🛏️',
   dresser:'🪞',miniPot:'🪴',journals:'📚',

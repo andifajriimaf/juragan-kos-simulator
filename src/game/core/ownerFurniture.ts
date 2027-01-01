@@ -13,6 +13,12 @@ export function weeklyItem(day=1) {
   return WEEKLY_ITEMS[Math.floor((Math.max(1,day)-1)/7)%WEEKLY_ITEMS.length];
 }
 export function isWeekly(sku: string):sku is WeeklySku { return WEEKLY_ITEMS.some(k=>k===sku); }
+export function seasonalItem(day=1) {
+  return Math.floor((Math.max(1,day)-1)/14)%2 ? 'fireworkMat' : 'crescentMat';
+}
+export function isSpecial(sku:string) {
+  return isWeekly(sku) || sku==='championSeat' || sku==='crescentMat' || sku==='fireworkMat';
+}
 export const OWNER_FURNITURE_CATALOG = {
   ...roomProducts,
   lantern: {name:'Lentera senja', category:'Koleksi', price:115000, width:.46, depth:.46, height:.76, mount:'floor',solid:true,flat:false},
@@ -126,6 +132,9 @@ export const resalePrice = (sku: FurnitureSku) => Math.floor(OWNER_FURNITURE_CAT
 export function buyOwnerFurniture(state: Wallet, sku: FurnitureSku, marketPrice?: number): Trade {
   if (!isSku(sku)) return { ok: false, reason: 'Barang tidak tersedia.' };
   const inventory = readOwnerFurniture(state.ownerFurniture);
+  if(sku==='championSeat') return {ok:false,reason:'Hadiah eksklusif lomba dekor.'};
+  if((sku==='crescentMat'||sku==='fireworkMat') && sku!==seasonalItem(state.day))
+    return {ok:false,reason:'Tunggu musim berikutnya.'};
   if(isWeekly(sku) && weeklyItem(state.day)!==sku) return {ok:false,reason:'Koleksi minggu ini sudah berganti.'};
   const item = OWNER_FURNITURE_CATALOG[sku];
   const price = marketPrice ?? item.price;

@@ -7610,6 +7610,7 @@ class JuraganKosGame {
       this.decorEditor = openDecorEditor(this.world.ownerInterior, this.world.playerRoot,
         this.world.scene, this.renderer, {
           startInShop, wallet: this.state,
+          prize:()=>this.toast('Juara lomba dekor! Puf Teratai Emas masuk gudang.', 'ok'),
           reward: amount => {
             this.logBankTx('Hadiah dekor', amount, 'lainnya');
             this.toast('Tantangan dekor selesai! +' + formatRupiah(amount), 'ok');

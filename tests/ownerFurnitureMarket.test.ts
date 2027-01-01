@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialState } from '../src/game/save/saveState.ts';
-import { isWeekly, OWNER_FURNITURE_CATALOG, OWNER_FURNITURE_LIMIT, buyOwnerFurniture } from '../src/game/core/ownerFurniture.ts';
+import { isSpecial, OWNER_FURNITURE_CATALOG, OWNER_FURNITURE_LIMIT, buyOwnerFurniture } from '../src/game/core/ownerFurniture.ts';
 import { buyFurnitureInMarket } from '../src/game/sideZone/marketRules.ts';
 import { ownerMarketSkus, quoteOwnerMarketItem, buyOwnerFurnitureInMarket, type OwnerMarketShop } from '../src/game/sideZone/ownerFurnitureMarket.ts';
 import { renderMarketDestinationTabs, renderMarketOwnerFurnitureRows } from '../src/ui/modals/marketOwnerFurnitureModal.ts';
@@ -13,7 +13,7 @@ const fresh = () => ({ ...createInitialState(), money: 20_000_000, day: 1, timeO
 test('59 SKU rumah tersedia tepat sekali di tiga ruko, tanpa katalog ganda', () => {
   assert.deepEqual(shops.map(s => ownerMarketSkus(s).length), [31, 6, 22]);
   const all = shops.flatMap(ownerMarketSkus);
-  assert.deepEqual([...new Set(all)].sort(), Object.keys(OWNER_FURNITURE_CATALOG).filter(sku => !isWeekly(sku)).sort());
+  assert.deepEqual([...new Set(all)].sort(), Object.keys(OWNER_FURNITURE_CATALOG).filter(sku => !isSpecial(sku)).sort());
 });
 
 test('seluruh barang masuk gudang Rumah Juragan yang sama dengan toko HP, bukan stok penghuni', () => {

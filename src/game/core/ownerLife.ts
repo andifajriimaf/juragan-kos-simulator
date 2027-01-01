@@ -1,3 +1,4 @@
+import { cozyCorners } from './decorFestival.ts';
 import { motifs } from './ownerPaintCatalog.ts';
 import {recovery,type HomeAction} from './ownerActivities.ts';
 import type { FloorSeed } from './ownerFloorPlan.ts';
@@ -46,6 +47,7 @@ export interface HomePhoto {
 }
 export {activityFor,activityLabels,type HomeAction} from './ownerActivities.ts';
 export interface OwnerLife {
+  wonWeek?:number;
   wishlist?: FurnitureSku[];
   ownedPaint?: number[];
   look: HomeLook;
@@ -127,7 +129,7 @@ export function readOwnerLife(input?: unknown): OwnerLife {
   const ownedPaint=motifs.map(m=>m.id).filter(id=>Array.isArray(raw.ownedPaint) && raw.ownedPaint.includes(id));
   const wishlist=Array.isArray(raw.wishlist) ? [...new Set(raw.wishlist.slice(0,100).filter(
     (s):s is FurnitureSku=>typeof s==='string' && Object.hasOwn(OWNER_FURNITURE_CATALOG,s)))] : [];
-  return { ...(wishlist.length ? {wishlist} : {}), ...(ownedPaint.length ? {ownedPaint} : {}), look: readLook(raw.look), designs, album, lastUse, awards, visits: day(raw.visits) };
+  return { ...(day(raw.wonWeek)?{wonWeek:day(raw.wonWeek)}:{}), ...(wishlist.length ? {wishlist} : {}), ...(ownedPaint.length ? {ownedPaint} : {}), look: readLook(raw.look), designs, album, lastUse, awards, visits: day(raw.visits) };
 }
 export function roomStats(layout: Layout, look: HomeLook, inventory?: OwnerFurnitureInventory) {
   const ids = Object.keys(layout);
@@ -139,14 +141,15 @@ export function roomStats(layout: Layout, look: HomeLook, inventory?: OwnerFurni
   const styled = Number(wall) + Number(floor) + Number(!!look.lamp);
   const painted = ids.some((id) => isPieceId(id) && !partitionKind(id) && (look.colors[id] || look.parts?.[id]?.some(Boolean)));
   const dividers = ids.filter((id) => partitionKind(id));
-  const green = installed.has('miniPot') || installed.has('plant') || installed.has('orchid');
+  const green = installed.has('palm') || installed.has('miniPot') || installed.has('plant') || installed.has('orchid');
   const reading = !!layout.bookshelf || installed.has('bookshelf');
   const cozy =
     installed.has('desk_lamp') || installed.has('lantern') || installed.has('rattanLamp') || !!look.lamp;
+  const corners=cozyCorners(layout,inventory);
   const score = Math.min(
     100,
     10 +
-      styled * 8 +
+      corners.length * 4 + styled * 8 +
       Number(painted) * 6 +
       Math.min(4, installed.size) * 6 +
       Number(dividers.length > 0) * 10 +
@@ -156,7 +159,7 @@ export function roomStats(layout: Layout, look: HomeLook, inventory?: OwnerFurni
       Number(!!layout.sofa || installed.has('loungeSeat') || installed.has('sofa')) * 8,
   );
   return {
-    score,
+    score, corners,
     bonus: Math.floor(score / 20) * 2,
     painted,
     surfaces: wall && floor,

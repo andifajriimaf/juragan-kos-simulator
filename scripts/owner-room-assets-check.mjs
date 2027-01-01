@@ -223,7 +223,7 @@ try {
   const { OWNER_FURNITURE_CATALOG, isWeekly, isRoomSku } = await vite.ssrLoadModule('/src/game/core/ownerFurniture.ts');
   const { createCatalogModel } = await vite.ssrLoadModule('/src/world/ownerCatalogModels.ts');
   const { roomSku } = await vite.ssrLoadModule('/src/game/core/ownerRoomProducts.ts');
-  assert.equal(Object.keys(OWNER_FURNITURE_CATALOG).length,63);
+  assert.equal(Object.keys(OWNER_FURNITURE_CATALOG).length,66);
   for (const [sku,spec] of Object.entries(OWNER_FURNITURE_CATALOG)) {
     if(isWeekly(sku)) continue;
     const model = createCatalogModel(sku,assets);
@@ -235,6 +235,26 @@ try {
     disposeObject3D(model);
   }
   // Surface, wall, window: install, follow parent, restore, store, no orphan.
+  const { kits } = await vite.ssrLoadModule('/src/game/core/decorFestival.ts');
+  const { layoutError: kitError } = await vite.ssrLoadModule('/src/game/core/ownerDecorTrade.ts');
+  for (const house of [1,2,3,4]) {
+    const studio = new OwnerRoomScene({...room.progress,house},assets);
+    studio.setEditing(true);
+    const layout=studio.layout;
+    const initial=layout.snapshot();
+    for(const [name,kit] of Object.entries({...kits,festival:['crescentMat','fireworkMat','championSeat']})) {
+      const trial=[];
+      for(const sku of kit) {
+        const item=layout.preview(sku,trial.length,false);
+        assert.ok(item,'Lv'+house+' '+name+' '+sku);
+        trial.push(item);
+      }
+      assert.equal(kitError(layout.items,house),'','Lv'+house+' '+name);
+      for(const item of trial.reverse()) layout.store(item.id);
+      assert.deepEqual(layout.snapshot(),initial);
+    }
+    disposeObject3D(studio.group);
+  }
   const mountedRoom = new OwnerRoomScene(undefined,assets);
   const mountWallet = { money: 10_000_000, ownerDecor: mountedRoom.layout.snapshot() };
   for (const sku of ['desk','nightstand','laptop','radio','wall_clock','painting','curtains']) assert.ok(buyOwnerFurniture(mountWallet,sku).ok);
@@ -349,7 +369,7 @@ try {
   partial.dispose();
   assets.dispose();
   assert.ok(!assets.ready && !assets.has('bed'));
-  console.log('PASS: all 36 GLBs / 59 shop SKUs, 6 movable pieces, 4 interaction roots, collision, rotation, lamp, instancing, all tiers, partial load fallback, purchased items, warehouse, restore, persistence and disposal');
+  console.log('PASS: all 36 GLBs / 62 regular, seasonal and prize models, 6 movable pieces, 4 interaction roots, collision, rotation, lamp, instancing, all tiers, partial load fallback, purchased items, warehouse, restore, persistence and disposal');
 } finally {
   await vite.close();
   delete globalThis.document;

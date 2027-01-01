@@ -20,7 +20,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import net from 'node:net';
-import { OWNER_FURNITURE_CATALOG, ROOM_MENUS, isWeekly } from '../src/game/core/ownerFurniture.ts';
+import { OWNER_FURNITURE_CATALOG, ROOM_MENUS, isSpecial } from '../src/game/core/ownerFurniture.ts';
 import { checkPhone } from './phone-e2e.mjs';
 import { resolveSmokeViewport } from './e2e-viewports.ts';
 
@@ -1246,7 +1246,7 @@ async function runStage(chromeBin, stage) {
     await cdp.waitFor("document.querySelector('.decor-views button:nth-child(2)').getAttribute('aria-pressed') === 'true'", 'Denah aktif');
     await cdp.click('.decor-views button:first-child', 'Kembali ke 3D');
     await cdp.click('.decor-shop-toggle', 'Toko dari dekor');
-    const regular = Object.keys(OWNER_FURNITURE_CATALOG).filter(id => !isWeekly(id)).sort();
+    const regular = Object.keys(OWNER_FURNITURE_CATALOG).filter(id => !isSpecial(id)).sort();
     await cdp.waitFor(`(() => {
       const cards = [...document.querySelectorAll('.ds-card')].map(card => card.dataset.product).sort();
       const tabs = [...document.querySelectorAll('.ds-tabs button')].map(tab => tab.textContent);

@@ -50,7 +50,47 @@ export function roomProductModel(sku:RoomSku) {
     }
     box(ivory,0,y-.03,0,w,.06,d,.018);
   }
+  function ray(color:number,angle:number,radius:number,length:number,y:number) {
+    add(new THREE.BoxGeometry(length,.002,.022).rotateY(-angle),color,
+      Math.cos(angle)*radius,y,Math.sin(angle)*radius);
+  }
   switch(sku) {
+    case 'championSeat':
+      disk(teak,0,.04,0,.25,.08);
+      disk(deep,0,.21,0,.285,.31);
+      disk(brass,0,.31,0,.29,.024);
+      oval(sage,0,.355,0,.6,.18,.6);
+      for(let i=0;i<8;i++){
+        const angle=i*Math.PI/4;
+        add(new THREE.SphereGeometry(1,12,6).scale(.063,.012,.027).rotateY(-angle),
+          brass,.09*Math.cos(angle),.438,.09*Math.sin(angle));
+      }
+      disk(ivory,0,.445,0,.03,.01);
+      break;
+    case 'crescentMat':
+    case 'fireworkMat': {
+      const bg=sku==='crescentMat'?deep:0x38486e;
+      box(brass,0,.007,0,w,.014,d,.007);
+      box(bg,0,.015,0,w-.05,.004,d-.05);
+      for(const side of [-1,1]) for(let j=-3;j<=3;j++)
+        add(new THREE.BoxGeometry(.048,.003,.048).rotateY(Math.PI/4),j%2?ivory:brass,side*.53,.019,j*.1);
+      if(sku==='crescentMat'){
+        disk(brass,-.055,.019,0,.25,.003);
+        disk(bg,.018,.022,-.045,.226,.003);
+        for(let i=0;i<8;i++) {
+          const a=i*Math.PI/4;
+          add(new THREE.BoxGeometry(.074,.002,.024).rotateY(-a),ivory,.197+.04*Math.cos(a),.022,.04*Math.sin(a));
+        }
+      } else {
+        disk(brass,0,.019,0,.054,.003);
+        for(let i=0;i<16;i++){
+          const a=i*Math.PI/8;
+          ray(i%2?blush:ivory,a,.154,i%2?.12:.18,.019);
+          ray(brass,a,i%2?.26:.31,.036,.019);
+        }
+      }
+      break;
+    }
     case 'linen':
       box(teak,0,1.42,0,w,.045,.045,.018);
       for(const side of [-1,1]) for(let i=0;i<7;i++)
