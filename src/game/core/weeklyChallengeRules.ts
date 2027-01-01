@@ -119,7 +119,7 @@ function getPoolDef(kind: WeeklyChallengeState['kind']): WeeklyChallengeDef {
   for (let i = 0; i < WEEKLY_CHALLENGE_POOL.length; i++) {
     if (WEEKLY_CHALLENGE_POOL[i].kind === kind) return WEEKLY_CHALLENGE_POOL[i];
   }
-  return WEEKLY_CHALLENGE_POOL[0];
+  return OUTDOOR.find(d => d.kind === kind) ?? WEEKLY_CHALLENGE_POOL[0];
 }
 
 export interface WeeklyChallengeDynamicPick {
@@ -355,4 +355,31 @@ export function evaluateWeeklyChallengeDynamism(state: GameState): WeeklyChallen
     advice,
     key: `weeklydyn:${state.day}:${week}:${suggestion.def.kind}:${suggestion.dynamic ? 1 : 0}:${currentKind ?? '-'}`,
   };
+}
+
+// Hanya ditawarkan setelah aktivitas pertama, tidak masuk rotasi otomatis.
+const OUTDOOR: readonly WeeklyChallengeDef[] = [
+  { kind: 'lake_fish', title: 'Pemancing Danau · Tarik ikan 4×', target: 4, rewardMoney: 55_000, rewardRating: 0.1 },
+  { kind: 'garden_crop', title: 'Kebun Subur · Panen tanaman 3×', target: 3, rewardMoney: 55_000, rewardRating: 0.1 },
+];
+
+export function weeklyAlternatives(st: GameState): WeeklyChallengeState[] {
+  const active = getCurrentWeeklyChallenge(st);
+  if (active && (active.claimed || active.progress !== 0 || OUTDOOR.some(d => d.kind === active.kind))) return [];
+  return OUTDOOR.filter(d => d.kind === 'lake_fish'
+    ? (st.leftLotFishing?.totalCaught ?? 0) > 0
+    : (st.leftLotGarden?.totalHarvested ?? 0) > 0
+  ).map(def => buildWeeklyChallengeState(st, def));
+}
+
+export function chooseWeeklyAlternative(st: GameState, kind: string, week: number): boolean {
+  const choice = weeklyAlternatives(st).find(c => c.kind === kind && c.week === week);
+  if (!choice) return false;
+  st.weeklyChallenge = choice;
+  return true;
+}
+
+export function recordOutdoorActivity(st: GameState, kind: 'lake_fish' | 'garden_crop') {
+  const active = getCurrentWeeklyChallenge(st);
+  if (active?.kind === kind && !active.claimed && active.progress < active.target) active.progress++;
 }

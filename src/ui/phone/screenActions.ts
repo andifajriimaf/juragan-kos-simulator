@@ -128,6 +128,7 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
     const ds = clickedBtn.dataset;
     const isNavOnly = Boolean(
       (ds.delivery && !ds.confirmPurchase) ||
+      ds.findApp !== undefined || ds.favoriteApp || ds.launch || ds.taskView ||
       ds.weatherBack !== undefined || ds.mid || ds.roomFilter || clickedBtn.id === 'wa-back' || ds.openApp || ds.app || ds.waFilter || ds.shopCat || ds.shopRoom || ds.billingBlock || ds.bankTab || ds.rivalTab || ds.renovFilter || ds.calDate || ds.waOpen || ds.mapRoom || ds.mapPin || ds.mapPlace || ds.mapPinClose !== undefined || ds.mapExpand !== undefined || ds.mapDismiss !== undefined || clickedBtn.id === 'phone-go-home' || clickedBtn.id === 'btn-next-phone-guide' || clickedBtn.id === 'btn-prev-phone-guide' || clickedBtn.id === 'btn-dismiss-phone-guide' || clickedBtn.id === 'btn-open-phone-guide'
     );
     if (!isNavOnly) {
@@ -878,6 +879,18 @@ function handlePhoneRivalSection(ctx: PhoneClickCtx): boolean {
     click();
     host.cb.onBuyKosMelati();
     host.render();
+    return true;
+  }
+  const choice = pick('[data-weekly-choice]');
+  if (choice) {
+    click();
+    host.cb.onChooseWeekly?.(choice.dataset.weeklyChoice ?? '', Number(choice.dataset.week));
+    host.render();
+    const card = host.screenEl.querySelector<HTMLDetailsElement>('[data-phone-section="weekly"]');
+    if (card) {
+      card.open = true;
+      card.scrollIntoView({ block: 'nearest' });
+    }
     return true;
   }
   if (pick('#phone-claim-weekly')) {

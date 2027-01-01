@@ -31,7 +31,7 @@ import { getEndgamePlan } from '../../game/core/endgameGoals.ts';
 import { computeLevelXpProgress, XP_RULE_SHORT } from '../../game/core/levelProgress.ts';
 import { getActiveChapter, ensureStoryProgress } from '../../story/story.ts';
 import { escapeHtml } from '../html.ts';
-import { evaluateWeeklyChallengeLateGame, formatWeeklyChallengeTitle, getCurrentWeeklyChallenge } from '../../game/core/weeklyChallengeRules.ts';
+import { weeklyAlternatives, formatWeeklyChallengeTitle, getCurrentWeeklyChallenge } from '../../game/core/weeklyChallengeRules.ts';
 import { renderRetentionEvalCard } from './retentionAuditCard.ts';
 import {
   renderGameplayProgressionCard,
@@ -73,7 +73,12 @@ export function renderTasksTab(st: GameState, view = 'daily'): string {
   const pin = activePin(st);
   const chapter = getActiveChapter(st);
   const wc = getCurrentWeeklyChallenge(st);
-  const wcEval = evaluateWeeklyChallengeLateGame(st);
+  const choices = weeklyAlternatives(st);
+  const weeklyPicker = choices.length ? `<details class="mini-fold">
+    <summary>Ganti target minggu ini</summary>
+    <p>Pilih sekali sebelum ada progres. Target lama diganti sampai akhir hari ke-${choices[0].week * 7}.</p>
+    ${choices.map(c => `<button type="button" class="hp-card" style="min-height:44px;width:100%" data-weekly-choice="${c.kind}" data-week="${c.week}">Pilih ${escapeHtml(c.title)}<br>${escapeHtml(c.rewardLabel)}</button>`).join('')}
+  </details>` : '';
   const complaints = (st.rooms ?? []).map(r => {
     const t = r.tenant;
     const c = t?.complaint;
@@ -236,7 +241,7 @@ export function renderTasksTab(st: GameState, view = 'daily'): string {
           ${complaints || 'Tidak ada keluhan aktif.'}<button class="hp-card" data-app="wa">Buka WhatsApp</button></details>
         <details class="hp-card" data-phone-section="weekly"><summary>Tantangan mingguan${wc ? ` · ${wc.progress}/${wc.target}${wc.claimed ? ' · Diklaim' : wc.progress >= wc.target ? ' · Klaim hadiah' : ''}` : ''}</summary>
           ${wc ? `<p>${escapeHtml(formatWeeklyChallengeTitle(wc))} · ${wc.progress}/${wc.target}</p>Hadiah · ${escapeHtml(wc.rewardLabel)}
-            ${wc.claimed ? ' · Sudah diklaim' : wc.progress>=wc.target ? '<button id="phone-claim-weekly" class="hp-card">Klaim hadiah</button>' : ' · Selesaikan target dulu'}<br><small>${escapeHtml(wcEval.summary)}</small>` : 'Belum ada tantangan aktif.'}</details>
+            ${wc.claimed ? ' · Sudah diklaim' : wc.progress>=wc.target ? '<button id="phone-claim-weekly" class="hp-card">Klaim hadiah</button>' : ' · Selesaikan target dulu'}<br><small>Sampai akhir hari ke-${wc.week * 7}</small>` : 'Belum ada tantangan aktif.'}${weeklyPicker}</details>
         ${renderCommunityOrderCard(st)}
         </div>
         <div class="task-pane" ${view === 'album' ? '' : 'hidden'}>
