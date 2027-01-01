@@ -1,3 +1,6 @@
+import { WarungLights } from './warungLights.ts';
+import { BU_DEWI_HOURS } from '../game/economy/businessHours.ts';
+import { warungFurniture, PAN_X, PAN_Z } from './warungProps.ts';
 import { prepareStall } from './kosStall.ts';
 import type { KosShadowVolume } from './kosShadowVolume.ts';
 import { DEWI_SPAWN_Z, southZ } from '../game/core/streetLayout.ts';
@@ -23,6 +26,7 @@ export interface WarungTendaSyncHost {
   readonly colliders: WarungTendaCollider[];
   readonly interactables: THREE.Object3D[];
   readonly isAndroidGpu: boolean;
+  installLights(lights: WarungLights): void;
   warungTendaBuilt: 'none' | 'open' | 'sign';
   buDewiRig: AnimatedFbxCharacter | null;
   removeInteractable(obj: THREE.Object3D): void;
@@ -73,6 +77,13 @@ export function syncWarungTendaVisuals(host: WarungTendaSyncHost): void {
           for (const mat of mats) {
             const std = mat as THREE.MeshStandardMaterial;
             if (std && std.map) {
+              // The side banner shares the front texture but faces the opposite UV direction.
+              const { normal, uv } = obj.geometry.attributes;
+              if (normal && uv) {
+                for (let i = 0; i < uv.count; i++) {
+                  if (Math.abs(normal.getX(i)) > 0.9) uv.setX(i, 1 - uv.getX(i));
+                }
+              }
               std.map.wrapS = THREE.RepeatWrapping;
               std.map.repeat.x = -1;
               std.map.offset.x = 1;
@@ -90,25 +101,23 @@ export function syncWarungTendaVisuals(host: WarungTendaSyncHost): void {
     (err) => host.logAssetError('Gagal memuat warung-pecel-lele.glb:', err)
   );
 
-  const bulb = new THREE.Mesh(
-    new THREE.SphereGeometry(0.09, 10, 8),
-    new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 1.8 })
-  );
-  bulb.position.set(0, 1.76, 0.25);
-  g.add(bulb);
-
+  const fittings = warungFurniture();
+  fittings.rotation.y = Math.PI;
+  fittings.position.copy(g.position);
+  g.add(fittings);
+  host.installLights(new WarungLights(g));
   const embers = new THREE.Mesh(
-    new THREE.BoxGeometry(0.55, 0.06, 0.25),
+    new THREE.CylinderGeometry(.175,.18,.039,12),
     new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 1.5, roughness: 0.5 })
   );
-  embers.position.set(0.95, 0.92, 0.35);
+  embers.position.set(g.position.x-PAN_X, .941, g.position.z-PAN_Z);
   embers.name = 'warung_embers';
   g.add(embers);
 
   // Pool 5 puff uap masakan hangat di atas wajan Warung Bu Dewi (zero-alloc saat animasi di KosWorld)
   const steamGroup = new THREE.Group();
   steamGroup.name = 'warung_cooking_steam';
-  steamGroup.position.set(0.95, 1.06, 0.35);
+  steamGroup.position.set(embers.position.x, 1.09, embers.position.z);
   steamGroup.visible = false;
   const steamGeo = new THREE.SphereGeometry(0.1, 7, 6);
   for (let si = 0; si < 5; si++) {
@@ -153,7 +162,7 @@ export function syncWarungTendaVisuals(host: WarungTendaSyncHost): void {
       host.buDewiRig = rig;
       // Bu Dewi lives in world space (not parented to the stall) so she can walk in
       // from the sidewalk at opening and walk home at closing (KosWorld.updateBuDewiWalk).
-      // Her badge rides along; she starts at the east sidewalk spawn, hidden until 17:00.
+      // Her badge rides along; she starts at the east sidewalk spawn, hidden until preparation.
       rig.group.add(buBadge);
       buBadge.position.set(0, 2.05, 0);
       rig.group.position.set(14.5, 0.13, DEWI_SPAWN_Z);
@@ -162,17 +171,10 @@ export function syncWarungTendaVisuals(host: WarungTendaSyncHost): void {
     })
     .catch((err) => host.logAssetError('Gagal memuat bu-dewi.glb:', err));
 
-  const closedBadge = makeBadgeSprite('Buka 17.00 - 03.00', '#21533f');
-  closedBadge.name = 'warung_closed_badge';
-  closedBadge.scale.set(1.22, 0.39, 1);
-  closedBadge.position.set(0.48, 0.61, 1.31);
-  closedBadge.visible = false;
-  g.add(closedBadge);
-
   tagInteractable(g, {
     id: 'warung_tenda',
     kind: 'warung_tenda',
-    label: 'Warung Pecel Bu Dewi (Buka 17:00–03:00)',
+    label: 'Warung Pecel Bu Dewi (' + BU_DEWI_HOURS + ')',
   });
   host.interactables.push(g);
 }

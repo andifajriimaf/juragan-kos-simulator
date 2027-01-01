@@ -98,6 +98,7 @@ export interface PhoneCallbacks {
   onCancelInvestmentGoal?: () => void;
   onBuyKosTheme?: (themeId: KosThemeId) => void;
   onBuyYardDecor?: (decorId: YardDecorId) => void;
+  onVillageFund?: (level: number) => void;
   onRoomsMarkup?: (nextPct: number) => void;
   onRoomsRentDelta?: (roomIdx: number, step: number) => void;
   onRoomsInstall?: (roomIdx: number, itemId: FurnitureType) => void;
@@ -319,6 +320,7 @@ export class JuraganPhoneUI {
     }
     this.state = state;
     this.activeTab = tab;
+    if (tab === 'tugas') this.taskView = 'daily';
     if (tab === 'peta') this.lastRenderKey = null;
     if (tab === 'renovasi') this.renovasiFilter = 'kategori';
     if (tab === 'bank') this.bankTab = 'ringkasan';

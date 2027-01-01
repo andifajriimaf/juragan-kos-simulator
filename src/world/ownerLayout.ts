@@ -5,7 +5,7 @@ import { doorSides, accessError, halfDepth, halfWidth, placementError, readLayou
 import { ownerRoomSize, OWNER_ROOM_ANNEX_WIDTH, OWNER_ROOM_ORIGIN_X, OWNER_ROOM_ORIGIN_Z } from '../game/core/ownerRoom.ts';
 import { addDoorDetail, buildPartition } from './ownerPartitionModel';
 import { isDoor, panelSpan, isPartitionId, nextPartitionId, PARTITIONS, partitionKind, type PartitionId, type PartitionKind } from '../game/core/ownerPartitions.ts';
-import { batchDecor, batchOwnerHouseParts } from './ownerHouseBatch';
+import { batchFurniturePalette, batchDecor, batchOwnerHouseParts } from './ownerHouseBatch';
 import { mountChoices, resolveMount } from '../game/core/ownerMounts.ts';
 import { isOwnedId, OWNER_FURNITURE_CATALOG, readOwnerFurniture, type OwnedId, type OwnedFurniture, type OwnerFurnitureInventory, type FurnitureSku, type FurnitureSpec } from '../game/core/ownerFurniture.ts';
 import { activityFor, activityLabels } from '../game/core/ownerLife.ts';
@@ -87,6 +87,7 @@ export class OwnerLayout {
     const collider = solid ? { minX: 0, maxX: 0, minZ: 0, maxZ: 0 } : undefined;
     if (collider) this.colliders.push(collider);
     root.name = id;
+    if(!isOwnedId(id) && !isPartitionId(id))batchFurniturePalette(root);
     batchOwnerHouseParts(root);
     const interactive = id === 'bed' || id === 'desk' || isPartitionId(id) || !!activityFor(id);
     (interactive ? this.group : this.staticRoot).add(root);
@@ -194,7 +195,7 @@ export class OwnerLayout {
     const spec: FurnitureSpec = OWNER_FURNITURE_CATALOG[p.sku];
     const item = this.add(p.id, this.factory(p.sku), pose.x, pose.z, 0, [spec.width, spec.depth], spec.solid);
     item.sku = p.sku;
-    if (activityFor(p.id, p.sku)) this.group.add(item.root);
+    if (activityFor(p.id, p.sku) || ['wallLight','bedLight','pendant','candle'].includes(p.sku)) this.group.add(item.root);
     item.flat = spec.flat;
     item.label = spec.name;
     item.mount = spec.mount;
@@ -289,10 +290,10 @@ export class OwnerLayout {
     if (p) return this.findSpace(p);
   }
 
-  preview(sku: FurnitureSku) {
-    const id: OwnedId = `owned-${this.inventory.nextId}`;
+  preview(sku: FurnitureSku, index = 0, allowBlocked=true) {
+    const id: OwnedId = `owned-${this.inventory.nextId+index}`;
     if (!isOwnedId(id) || this.items.some(q => q.id === id)) return;
-    return this.findSpace({ id, sku }, true);
+    return this.findSpace({ id, sku }, allowBlocked);
   }
 
   private freeWallPose(item: Item) {

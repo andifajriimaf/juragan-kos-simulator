@@ -1,7 +1,7 @@
 import { NEAR_CURB_Z, ROAD_CENTER_Z, FAR_CURB_Z, WALK_LIMIT_Z, southZ } from '../game/core/streetLayout.ts';
 import * as THREE from 'three';
 import type { GameState } from '../types';
-import { isBuDewiOpenTime } from '../game/economy/businessHours.ts';
+import { canStartWarungVisit } from '../game/economy/businessHours.ts';
 import { disposeSprite } from './kosUtils.ts';
 import {
   isPlayerOnZebraCross,
@@ -21,7 +21,8 @@ export interface StreetWalkerEntity {
   laneZ: number;
   zOffset: number;
   spawnT: number;
-  pecelPhase: 'walk' | 'to_warung' | 'waiting' | 'from_warung';
+  pecelPhase: 'walk' | 'to_warung' | 'waiting' | 'from_warung' | 'dining';
+  swapping?: boolean;
   pecelTimer: number;
   pecelCooldown: number;
   kresekMesh: THREE.Object3D;
@@ -97,9 +98,11 @@ export function updateStreetWalkersSystem(
   const night = isPedestrianNight(state.timeOfDay);
   const activeWalkers = night ? 0 : activeActorCount(walkers.length, pedestrianDensity, maxWalkers);
   let available = activeWalkers;
+  let dining = 0;
   for (let i = 0; i < walkers.length; i++) {
     const w = walkers[i];
     if (!w.rig.group.visible) continue;
+    if (w.pecelPhase === 'dining') { dining++; continue; }
     if (night && w.id !== talkingStreetNpcId) {
       // Termasuk saat memuat save malam atau melompati jam dengan percepatan waktu.
       w.rig.group.visible = false;
@@ -110,10 +113,12 @@ export function updateStreetWalkersSystem(
       available--;
     }
   }
+  // Guests count against the device budget even though they follow a separate route.
+  available -= Math.max(0, activeWalkers + dining - maxWalkers);
   // Model jalur warung bisa selesai dimuat belakangan. Tunggu warga lama keluar dulu.
   for (let i = 0; available > 0 && i < activeWalkers; i++) {
     const w = walkers[i];
-    if (w.rig.group.visible) continue;
+    if (w.rig.group.visible || w.pecelPhase === 'dining') continue;
     available--;
     // Warga yang diparkir dini hari/hujan masuk lagi dari ujung trotoar begitu jalan ramai,
     // supaya tidak ada yang muncul mendadak di tengah jalan.
@@ -122,7 +127,7 @@ export function updateStreetWalkersSystem(
     w.spawnT = 0;
     w.kresekMesh.visible = false;
   }
-  const warungOpenNow = isBuDewiOpenTime(state.timeOfDay) && ctx.buDewiPresent;
+  const warungOpenNow = canStartWarungVisit(state.timeOfDay) && ctx.buDewiPresent;
   let warungOccupants = 0;
   if (warungOpenNow) {
     for (let k = 0; k < walkers.length; k++) {
@@ -134,7 +139,7 @@ export function updateStreetWalkersSystem(
   }
   for (let i = 0; i < walkers.length; i++) {
     const w = walkers[i];
-    if (!w.rig.group.visible) continue;
+    if (!w.rig.group.visible || w.pecelPhase === 'dining') continue;
     if (w.spawnT < 1) {
       w.spawnT = Math.min(1, w.spawnT + dt / 0.35);
       const ease = 1 - (1 - w.spawnT) * (1 - w.spawnT);
