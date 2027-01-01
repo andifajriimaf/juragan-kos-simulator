@@ -37,7 +37,7 @@ function setup(st = createInitialState('normal')) {
   const run = (ticks: number) => {
     for (let i = 0; i < ticks; i++) tickLaundrySystem(host, 0.1);
   };
-  return { st, l, risk, run, alerts };
+  return { st, l, risk, run, alerts, host };
 }
 
 test('Dua mesin tidak bisa memakai stok yang sama dan Kilat terdekat diproses dulu', () => {
@@ -210,4 +210,30 @@ test('Antrean Kilat yang masih bisa tepat waktu didahulukan juga saat penyerahan
   l.machines.forEach((m,i) => Object.assign(m, { status: 'done', customerId: l.customers[i].id }));
   assert.equal(nextLaundryMachine(l, 'done'), 2);
   assert.equal(nextLaundryCustomer(l, 0, true), 2);
+});
+
+test('Rini berjalan ke mesin dulu dan tidak menimpa tindakan pemain saat sampai', () => {
+  const { l, run, host } = setup();
+  const c = customer('Ani');
+  c.status = 'waiting_pickup';
+  l.customers.push(c);
+  const m = l.machines[1];
+  Object.assign(m, { status: 'washed', customerId: c.id, clothesCount: 3 });
+  host.world.isLaundryStaffAtTarget = () => false;
+  run(10);
+  assert.equal(host.laundryStaffJob.phase, 'to_dryer');
+  assert.equal(m.status, 'washed');
+  host.world.isLaundryStaffAtTarget = () => true;
+  run(1);
+  assert.equal(m.status, 'drying');
+  m.status = 'washed';
+  host.world.isLaundryStaffAtTarget = () => false;
+  run(11);
+  assert.equal(host.laundryStaffJob.phase, 'to_dryer');
+  m.status = 'idle';
+  m.customerId = null;
+  host.world.isLaundryStaffAtTarget = () => true;
+  run(1);
+  assert.equal(m.status, 'idle');
+  assert.equal(l.todayRevenue, 0);
 });

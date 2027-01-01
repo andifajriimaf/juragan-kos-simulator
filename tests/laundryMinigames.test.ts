@@ -83,3 +83,15 @@ test('getLaundryStepGuide menampilkan urutan langkah Noda -> Mesin -> Setrika ->
   );
   assert.match(step4, /meja konter/i);
 });
+
+test('Toko tutup masih memandu order aktif, melewati mesin rusak dan menunjukkan nomor mesin', () => {
+  const l = makeLaundryState({ acceptingOrders: false });
+  const base = { customerId: null, customerName: '', progress: 0, clothesCount: 0 };
+  l.machines.push({ ...base, status: 'idle', condition: 0 }, { ...base, status: 'idle' });
+  assert.equal(getLaundryStepGuide(l), 'Laundry tutup');
+  l.held = { customerId: '1', customerName: 'Tika', clothesCount: 2, clean: false, stainCleaned: true };
+  assert.match(getLaundryStepGuide(l), /Mesin Cuci 2/);
+  l.held = null;
+  l.machines[1].status = 'done';
+  assert.match(getLaundryStepGuide(l), /Ambil cucian · Mesin 2/);
+});
