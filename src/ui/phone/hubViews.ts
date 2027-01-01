@@ -29,12 +29,13 @@ function hubRow(icon: Parameters<typeof agendaIcon>[0], title: string, note = ''
 }
 
 export function renderGuide() {
-  const groups = visibleSections.map(({ title, apps }) => {
+  const groups = visibleSections.map(({ title, apps }, index) => {
     const links = apps.filter(app => app.appId !== 'panduan').map(step =>
       `<button type="button" class="agenda-card" data-app="${step.appId}"><span class="agenda-copy">${escapeHtml(step.title)}
         <small>${escapeHtml(step.desc)}</small></span>${agendaIcon('next')}</button>`
     ).join('');
-    return links ? `<strong class="mini-heading">${escapeHtml(title)}</strong>${links}` : '';
+    return links ? `<details class="mini-fold" data-phone-section="guide-${index}">
+      <summary>${escapeHtml(title)}</summary>${links}</details>` : '';
   });
   return page('book', 'Panduan Juragan', 'Pilih aplikasi', groups.join('') +
     `<button type="button" class="agenda-card" data-app="notices"><span class="agenda-copy">Notifikasi

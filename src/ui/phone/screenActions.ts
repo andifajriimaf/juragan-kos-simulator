@@ -125,7 +125,7 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
   if (clickedBtn) {
     const ds = clickedBtn.dataset;
     const isNavOnly = Boolean(
-      ds.weatherBack !== undefined || ds.mid || ds.roomFilter || clickedBtn.id === 'wa-back' || ds.openApp || ds.app || ds.waFilter || ds.shopCat || ds.shopRoom || ds.billingBlock || ds.bankTab || ds.rivalTab || ds.renovasiFilter || ds.calDate || ds.waOpen || ds.mapRoom || ds.mapPin || ds.mapPinClose || clickedBtn.id === 'phone-go-home' || clickedBtn.id === 'btn-next-phone-guide' || clickedBtn.id === 'btn-prev-phone-guide' || clickedBtn.id === 'btn-dismiss-phone-guide' || clickedBtn.id === 'btn-open-phone-guide'
+      ds.weatherBack !== undefined || ds.mid || ds.roomFilter || clickedBtn.id === 'wa-back' || ds.openApp || ds.app || ds.waFilter || ds.shopCat || ds.shopRoom || ds.billingBlock || ds.bankTab || ds.rivalTab || ds.renovFilter || ds.calDate || ds.waOpen || ds.mapRoom || ds.mapPin || ds.mapPinClose || clickedBtn.id === 'phone-go-home' || clickedBtn.id === 'btn-next-phone-guide' || clickedBtn.id === 'btn-prev-phone-guide' || clickedBtn.id === 'btn-dismiss-phone-guide' || clickedBtn.id === 'btn-open-phone-guide'
     );
     if (!isNavOnly) {
       const tapKey = `${clickedBtn.id || ''}|${JSON.stringify(ds)}|${clickedBtn.textContent?.trim().slice(0, 24) || ''}`;
@@ -257,7 +257,11 @@ function handlePhoneHomeSection(ctx: PhoneClickCtx): boolean {
   }
   if (pick('[data-show-order]')) {
     click();
-    host.screenEl.querySelector<HTMLElement>('[data-community-order]')?.focus();
+    const order = host.screenEl.querySelector<HTMLDetailsElement>('[data-phone-section="order"]');
+    if (order) {
+      order.open = true;
+      order.querySelector('summary')?.focus();
+    }
     return true;
   }
   const rec = pick('[data-rec-app][data-rec-room]');
@@ -296,7 +300,7 @@ function handlePhoneHomeSection(ctx: PhoneClickCtx): boolean {
     const app = appBtn.dataset.app as PhoneAppTab;
     if (app === 'peta') host.mapSelectedPin = null;
     const laundry = app === 'renovasi' && appBtn.hasAttribute('data-laundry-renov');
-    if (laundry) host.renovasiFilter = 'ekspansi';
+    if (app === 'renovasi') host.renovasiFilter = laundry ? 'ekspansi' : 'kategori';
     if (!PHONE_THEME_ENABLED && app === 'theme') return true;
     host.activeTab = app;
     host.activeWaMsgId = null;

@@ -122,10 +122,17 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
       }
       const tip = body.querySelector('.phone-ctx-tip');
       if (tip) {
+        const sheet = tip.closest('.agenda-sheet');
+        if (sheet) sheet.open = true;
+        const fold = tip.closest('.phone-tip-section');
+        check(fold.querySelector('summary').offsetHeight >= 44, 'Tips terlalu kecil di ' + id);
+        fold.open = true;
         check(tip.querySelector('.phone-ctx-tip-btn')?.offsetHeight >= 44, 'Tombol Paham terlalu kecil di ' + id);
-        const scroll = tip.closest('.phone-scroll-body, .wa-list, .wa-thread');
+        const scroll = tip.closest('.agenda-panel, .phone-scroll-body, .wa-list, .wa-thread');
         check(scroll && scroll.clientHeight >= 44 && scroll.scrollWidth <= scroll.clientWidth + 1,
           'Tips atau area gulir terpotong: ' + id);
+        fold.open = false;
+        if (sheet) sheet.open = false;
       }
       document.getElementById('phone-nav-back').click();
       check(phone.visible && phone.activeTab === 'home', 'Gagal kembali: ' + id);

@@ -12,6 +12,23 @@ export function checkCompactApps(phone, body, check, checkSlim, back) {
     if (view) check(view.scrollWidth <= view.clientWidth + 1, 'Isi terpotong setelah mengetuk ' + selector);
   };
 
+  phone.open(st, 'renovasi');
+  const initial = body.querySelector('.remodel');
+  check(initial.scrollHeight <= initial.clientHeight + 1, 'Kategori Renovasi masih perlu digulir');
+  for (const key of ['fasad', 'tema', 'taman', 'ekspansi', 'fasilitas', 'all']) {
+    tap('.renov-tiles [data-renov-filter="' + key + '"]');
+    check(body.querySelector('.renov-item') && phone.renovasiFilter === key, 'Kategori kosong ' + key);
+    back();
+    check(body.querySelector('.renov-tiles'), 'Back harus membuka kategori Renovasi');
+  }
+  phone.open(st, 'shop');
+  tap('.slim-menu summary');
+  tap('[data-shop-cat="dekorasi"]');
+  check(body.querySelector('.shop-grid-card') && !body.querySelector('.paint-option'), 'Dekorasi tercampur cat');
+  tap('.slim-menu summary');
+  tap('[data-shop-cat="dekor_cat"]');
+  tap('.paint-option summary');
+  check(body.querySelector('.paint-option[open] [data-shop-paint]')?.offsetHeight >= 44, 'Rincian cat hilang');
   phone.open(st, 'usaha');
   const kiosk = body.querySelector('.kiosk');
   check(kiosk.innerText.includes(st.tokenQuota + ' transaksi') && !kiosk.innerText.includes('Rp'),
