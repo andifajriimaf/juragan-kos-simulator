@@ -1,3 +1,4 @@
+import { surface } from './ownerSurfaces';
 import { paintTile } from './ownerPaintTile';
 import { FloorZones } from './ownerFloorZones';
 import { paintPanel } from './ownerPartitionModel';
@@ -14,8 +15,9 @@ function partIndex(c:THREE.Color) {
   if(c.r>c.g*1.32 && c.g>c.b*1.45 && c.b<.42) return 0;
   return 1;
 }
-export function tintFurniture(root: THREE.Group, tone: number, parts:number[] = []) {
-  if (!tone && !root.userData.homeTone && !parts.some(Boolean) && !root.userData.parts?.length) return;
+export function tintFurniture(root: THREE.Group, tone: number, parts:number[] = [],finish=0) {
+  if (!finish && !root.userData.finish && !tone && !root.userData.homeTone && !parts.some(Boolean) && !root.userData.parts?.length) return;
+  root.userData.finish=finish;
   root.userData.parts=parts;
   const palette=parts.map(t=>t?new THREE.Color(swatches[t]):null);
   root.userData.homeTone = tone;
@@ -47,6 +49,7 @@ export function tintFurniture(root: THREE.Group, tone: number, parts:number[] = 
       const color=palette[partIndex(base)];
       if(color)mat.color.copy(base).lerp(color,.77);
     }
+    surface(mat,finish);
     return mat;
   };
   root.traverse((obj) => {
@@ -239,8 +242,9 @@ export class RoomFinish {
       }
       const value = look.colors[p.id] ?? 0;
       const tones=look.parts?.[p.id]??[];
-      if(value!==(p.root.userData.homeTone??0) || (p.root.userData.parts??[]).join()!==tones.join())
-        tintFurniture(p.root,value,tones);
+      const finish=look.materials?.[p.id]??0;
+      if(finish!==(p.root.userData.finish??0)||value!==(p.root.userData.homeTone??0) || (p.root.userData.parts??[]).join()!==tones.join())
+        tintFurniture(p.root,value,tones,finish);
     }
   }
 }

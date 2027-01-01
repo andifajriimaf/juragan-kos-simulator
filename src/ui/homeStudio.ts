@@ -1,3 +1,6 @@
+import { floorPlan } from '../game/core/ownerFloorPlan.ts';
+import { OWNER_FURNITURE_CATALOG as products,OWNER_FURNITURE_LIMIT } from '../game/core/ownerFurniture.ts';
+import { album,bulbs,finishes,isLamp,stylePatch,type Gift } from '../game/core/ownerCollections.ts';
 import { contest,prizeStatus } from '../game/core/decorFestival.ts';
 import { motifs } from '../game/core/ownerPaintCatalog.ts';
 import { buyPaint, wholeRoom } from '../game/core/ownerPaint.ts';
@@ -39,10 +42,11 @@ interface Host {
   finishLook(): void;
   build(action:'wall'|number):void;
   wallet: HomeState;
+  tenantName?:string;
   purchased(name:string,amount:number):void;
   preview(look:HomeLook):void;
 }
-const tabs = ['Tema', 'Dinding', 'Lantai', 'Lampu', 'Tantangan', 'Desain', 'Album', 'Bandingkan'] as const;
+const tabs = ['Tema', 'Material', 'Dinding', 'Lantai', 'Lampu', 'Ruangan', 'Koleksi', 'Tantangan', 'Desain', 'Album', 'Bandingkan'] as const;
 type Tab = (typeof tabs)[number] | 'Warna';
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, text = '') {
   const node = document.createElement(tag);
@@ -74,6 +78,8 @@ export function createHomeStudio(host: Host) {
   header.append(nav, button('Tutup', hide));
   panel.append(header, body, hint);
   ui.append(panel);
+  let copy:Parameters<typeof stylePatch>[2]|undefined;
+  const pending=new Set<Gift>();
   let entered=false;
   let roomOnly=false;
   let previewId:number|undefined;
@@ -283,6 +289,71 @@ export function createHomeStudio(host: Host) {
         );
         break;
       }
+      case 'Material': {
+        const item=host.selected(),id=item.id;
+        if(partitionKind(id)){hint.textContent='Pilih perabot untuk mengganti bahan.';break}
+        hint.textContent='Bahan · '+furnitureLabel(item)+' · Salin mencakup warna dan bahan.';
+        body.append(button('Salin gaya',()=>{
+          copy={tone:look.colors[id]??0,parts:[...look.parts?.[id]??[]],finish:look.materials?.[id]??0};
+          render();hint.textContent='Gaya disalin. Pilih perabot lain lalu buka Material → Tempel gaya.';
+        }));
+        if(copy)body.append(button('Tempel gaya',()=>apply(stylePatch(look,id,copy!))));
+        choices(finishes,look.materials?.[id]??0,finish=>apply({materials:{...look.materials,[id]:finish}}),
+          ['#fff6e4','#a8683e','#deb376','#935773','#bcc4c6','#e3d9ba']);
+        break;
+      }
+      case 'Ruangan': {
+        const plan=floorPlan(layout.house,layout.partitions);
+        for(let i=1;i<=plan.count;i++){
+          const tile=plan.rects.find(r=>r.room===i);
+          if(!tile)continue;
+          const card=el('div'),input=el('input');
+          input.maxLength=28;
+          input.value=look.names?.find(n=>plan.at(n.x,n.z)===i)?.name??'';
+          input.placeholder='Ruang '+i;
+          input.setAttribute('aria-label','Nama ruang '+i);
+          const piece=layout.items.find(p=>plan.at(p.x,p.z)===i);
+          card.append(el('strong',input.placeholder+(piece?' · '+furnitureLabel(piece):'')),input,
+            button('Terapkan',()=>{
+              const names=(look.names??[]).filter(n=>plan.at(n.x,n.z)!==i);
+              if(input.value.trim())names.push({x:(tile.left+tile.right)/2,z:(tile.front+tile.back)/2,name:input.value.trim()});
+              apply({names:names.slice(-64)});
+            }));
+          body.append(card);
+        }
+        hint.textContent='Sekat tertutup membagi ruangan. Kosongkan nama untuk menghapusnya.';
+        break;
+      }
+      case 'Koleksi': {
+        const data=album(host.wallet,layout.snapshot(),host.day);
+        const gift=(id:Gift,card:HTMLElement)=>{
+          if(life.gifts?.includes(id)){card.append(el('b','✓ Hadiah diterima'));return}
+          if(!data[id]){card.append(el('b','Hadiah · '+products[id].name));return}
+          card.append(button(pending.has(id)?'✓ Ambil saat simpan':'Ambil '+products[id].name,()=>{
+            if(pending.has(id))pending.delete(id);
+            else if(layout.inventory.items.length+pending.size>=OWNER_FURNITURE_LIMIT){
+              hint.textContent='Kosongkan satu slot gudang dulu.';return;
+            }else pending.add(id);
+            render();
+          },pending.has(id)));
+        };
+        const task=el('div');
+        task.append(el('strong',host.tenantName?'Pesanan '+host.tenantName:'Pesanan penghuni'));
+        if(host.tenantName){
+          task.append(el('span','Pasang di rumah · '+data.request.name+' · minggu '+Math.ceil(host.day/7)),
+            el('span',data.request.items.map(id=>(data.installed.has(id)?'✓ ':'○ ')+products[id].name).join(' · ')));
+          gift('coralLamp',task);
+        }else task.append(el('span','Pesanan muncul setelah kamar kos terisi.'));
+        body.append(task);
+        for(const c of data.collections){
+          const card=el('div');
+          card.append(el('strong',c.name),el('span',c.items.map(id=>(data.owned.has(id)?'✓ ':'○ ')+products[id].name).join(' · ')));
+          if(c.complete||!data.jadePot)gift('jadePot',card);
+          body.append(card);
+        }
+        hint.textContent='Lengkapi satu tema dan pesanan penghuni. Tiap hadiah bisa diambil sekali. Coba di Toko → Showroom.';
+        break;
+      }
       case 'Tema':
         hint.textContent='Tema mengatur lantai dan lampu. Pilih motif cat di Dinding.';
         for (const { name, floor, lamp } of themes)
@@ -314,14 +385,24 @@ export function createHomeStudio(host: Host) {
           '#b7ab99','#eee9df','#a37658','#d9c58d',
         ]);
         break;
-      case 'Lampu':
+      case 'Lampu': {
+        const {id,sku}=host.selected();
+        body.append(button(look.automatic?'Otomatis malam ✓':'Otomatis malam',()=>apply({automatic:!look.automatic}),!!look.automatic));
+        if(isLamp(sku)){
+          const [tone,power]=look.lamps?.[id]??[0,2];
+          const set=(color:number,level:number)=>apply({lamps:{...look.lamps,[id]:[color,level]}});
+          choices(bulbs,tone,i=>set(i,power));
+          choices(['Mati','Redup','Normal','Terang'],power,i=>set(tone,i));
+          hint.textContent='Pendar · '+furnitureLabel(host.selected())+' · '+(look.automatic?'Aktif pukul 17.00–06.30':'Manual');
+        }else hint.textContent='Pilih lampu dekor untuk mengatur warna dan terang. Mode malam mengikuti jam game.';
         body.append(button(look.openCurtains?'Tutup gorden':'Buka gorden',()=>apply({openCurtains:!look.openCurtains})));
-        choices(['Jendela asli','Kisi jati','Kisi putih'],look.windowFrame??0,windowFrame=>apply({windowFrame}));
+        choices(['Jendela asli','Kisi jati','Kisi putih','Jalusi madu'],look.windowFrame??0,windowFrame=>apply({windowFrame}));
         body.append(button(room.lampEnabled?'Matikan lampu':'Nyalakan lampu',()=>{room.toggleLamp();host.update(false);render()}));
         choices(lights, look.lamp, (lamp) => apply({ lamp }), ['#ffe2b0', '#ffb66b', '#fff6e5', '#efac83']);
         if (!room.lampEnabled)
           hint.textContent = 'Saklar sedang mati. Nyalakan lampu rumah untuk melihat cahayanya.';
         break;
+      }
       case 'Desain':
         designs();
         break;
@@ -413,6 +494,7 @@ export function createHomeStudio(host: Host) {
     get visible() {
       return !panel.hidden;
     },
+    pending,
     get entered(){return entered},
     get slotChanged() {
       return slotChanged;

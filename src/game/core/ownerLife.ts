@@ -1,3 +1,4 @@
+import { finishes,bulbs,type Gift } from './ownerCollections.ts';
 import { cozyCorners } from './decorFestival.ts';
 import { motifs } from './ownerPaintCatalog.ts';
 import {recovery,type HomeAction} from './ownerActivities.ts';
@@ -24,6 +25,10 @@ export const themes = [
   { name: 'Vintage', wall: 5, floor: 1, lamp: 3 },
 ];
 export interface HomeLook {
+  materials?: Partial<Record<PieceId,number>>;
+  lamps?: Partial<Record<PieceId,[number,number]>>;
+  automatic?:boolean;
+  names?:{x:number;z:number;name:string}[];
   wall: number;
   floor: number;
   lamp: number;
@@ -47,6 +52,7 @@ export interface HomePhoto {
 }
 export {activityFor,activityLabels,type HomeAction} from './ownerActivities.ts';
 export interface OwnerLife {
+  gifts?:Gift[];
   wonWeek?:number;
   wishlist?: FurnitureSku[];
   ownedPaint?: number[];
@@ -77,6 +83,16 @@ export function readLook(raw?: unknown): HomeLook {
   if(record(value.parts)) for(const [id,tones] of Object.entries(value.parts).slice(0,100)) {
     if(isPieceId(id) && Array.isArray(tones)) parts[id]=[0,1,2].map(i=>index(tones[i],dyes.length));
   }
+  const materials:NonNullable<HomeLook['materials']>={},lamps:NonNullable<HomeLook['lamps']>={};
+  if(record(value.materials))for(const [id,n] of Object.entries(value.materials).slice(-100))
+    if(isPieceId(id)&&index(n,finishes.length))materials[id]=Number(n);
+  if(record(value.lamps))for(const [id,v] of Object.entries(value.lamps).slice(-100))
+    if(isPieceId(id)&&Array.isArray(v)&&Number.isInteger(v[1])&&v[1]>=0&&v[1]<=3)
+      lamps[id]=[index(v[0],bulbs.length),v[1]];
+  const names:NonNullable<HomeLook['names']>=[];
+  if(Array.isArray(value.names))for(const p of value.names.slice(-64))
+    if(record(p)&&typeof p.name==='string'&&p.name.trim()&&typeof p.x==='number'&&typeof p.z==='number'&&
+      Math.abs(p.x)<12&&Math.abs(p.z)<12)names.push({x:p.x,z:p.z,name:p.name.trim().slice(0,28)});
   const rooms: FloorSeed[] = [];
   if (Array.isArray(value.rooms)) for (const seed of value.rooms.slice(-64)) {
     if (record(seed) && typeof seed.x === 'number' && typeof seed.z === 'number' &&
@@ -90,9 +106,13 @@ export function readLook(raw?: unknown): HomeLook {
         index(tone,outer ? paints.length : dyes.length)) sides[key]=Number(tone);
   }
   return {
+    ...(names.length?{names}:{}),
+    ...(value.automatic===true?{automatic:true}:{}),
+    ...(Object.keys(materials).length?{materials}:{}),
+    ...(Object.keys(lamps).length?{lamps}:{}),
     ...(Object.keys(parts).length ? {parts} : {}),
     ...(value.openCurtains===true ? {openCurtains:true} : {}),
-    ...(index(value.windowFrame,3)?{windowFrame:Number(value.windowFrame)}:{}),
+    ...(index(value.windowFrame,4)?{windowFrame:Number(value.windowFrame)}:{}),
     ...(rooms.length ? {rooms} : {}),
     ...(Object.keys(sides).length ? {sides} : {}),
     wall: index(value.wall, paints.length),
@@ -129,7 +149,8 @@ export function readOwnerLife(input?: unknown): OwnerLife {
   const ownedPaint=motifs.map(m=>m.id).filter(id=>Array.isArray(raw.ownedPaint) && raw.ownedPaint.includes(id));
   const wishlist=Array.isArray(raw.wishlist) ? [...new Set(raw.wishlist.slice(0,100).filter(
     (s):s is FurnitureSku=>typeof s==='string' && Object.hasOwn(OWNER_FURNITURE_CATALOG,s)))] : [];
-  return { ...(day(raw.wonWeek)?{wonWeek:day(raw.wonWeek)}:{}), ...(wishlist.length ? {wishlist} : {}), ...(ownedPaint.length ? {ownedPaint} : {}), look: readLook(raw.look), designs, album, lastUse, awards, visits: day(raw.visits) };
+  const gifts:Gift[]=(['jadePot','coralLamp'] as const).filter(id=>Array.isArray(raw.gifts)&&raw.gifts.includes(id));
+  return { ...(gifts.length?{gifts}:{}), ...(day(raw.wonWeek)?{wonWeek:day(raw.wonWeek)}:{}), ...(wishlist.length ? {wishlist} : {}), ...(ownedPaint.length ? {ownedPaint} : {}), look: readLook(raw.look), designs, album, lastUse, awards, visits: day(raw.visits) };
 }
 export function roomStats(layout: Layout, look: HomeLook, inventory?: OwnerFurnitureInventory) {
   const ids = Object.keys(layout);
@@ -141,7 +162,7 @@ export function roomStats(layout: Layout, look: HomeLook, inventory?: OwnerFurni
   const styled = Number(wall) + Number(floor) + Number(!!look.lamp);
   const painted = ids.some((id) => isPieceId(id) && !partitionKind(id) && (look.colors[id] || look.parts?.[id]?.some(Boolean)));
   const dividers = ids.filter((id) => partitionKind(id));
-  const green = installed.has('palm') || installed.has('miniPot') || installed.has('plant') || installed.has('orchid');
+  const green = [...installed].some(k=>['bonsai','monstera','ivy','cactus','bouquet','jadePot'].includes(k)) || installed.has('palm') || installed.has('miniPot') || installed.has('plant') || installed.has('orchid');
   const reading = !!layout.bookshelf || installed.has('bookshelf');
   const cozy =
     installed.has('desk_lamp') || installed.has('lantern') || installed.has('rattanLamp') || !!look.lamp;

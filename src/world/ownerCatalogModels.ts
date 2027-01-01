@@ -1,3 +1,4 @@
+import { glow } from '../game/core/ownerCollections.ts';
 import { roomProductModel } from './ownerRoomProducts';
 import { roomSku } from '../game/core/ownerRoomProducts.ts';
 import { weeklyModel } from './ownerWeeklyModel';
@@ -40,7 +41,19 @@ export function createCatalogModel(sku: FurnitureSku, assets?: OwnerRoomAssets):
         if (root.userData.interactable) loaded.traverse(obj => {
           obj.userData.interactable = root.userData.interactable;
         });
-        if(root.userData.homeTone || root.userData.parts) tintFurniture(root,root.userData.homeTone??0,root.userData.parts);
+        if(root.userData.homeTone || root.userData.parts) tintFurniture(root,root.userData.homeTone??0,root.userData.parts,root.userData.finish);
+        if(root.userData.bulb){
+          const [tone,strength]=root.userData.bulb;
+          loaded.traverse(obj=>{
+            if(!(obj instanceof THREE.Mesh))return;
+            for(const mat of Array.isArray(obj.material)?obj.material:[obj.material]){
+              if(!(mat instanceof THREE.MeshStandardMaterial))continue;
+              mat.userData.originalGlow=mat.emissive.getHex();
+              mat.emissive.setHex(tone?glow[tone]:mat.userData.originalGlow||glow[0]);
+              mat.emissiveIntensity=.17*strength;
+            }
+          });
+        }
         assets.onInstalled?.();
       });
     }

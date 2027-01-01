@@ -9,6 +9,21 @@ const festivalMat = (name:string) => ({
   ...item(name,'Koleksi',78000,1.3,.86,.024), solid:false, flat:true,
 });
 export const roomProducts={
+  sheer:item('Tirai tipis embun','Dinding',145000,2.25,.17,1.45,'window'),
+  bamboo:item('Krai bambu','Dinding',138000,2.25,.17,1.45,'window'),
+  floral:item('Gorden motif melati','Dinding',165000,2.25,.17,1.45,'window'),
+  ceilingFan:item('Kipas plafon jati','Elektronik',238000,1.14,1.14,.38,'ceiling'),
+  chandelier:item('Lampu gantung mutiara','Elektronik',325000,.73,.73,.61,'ceiling'),
+  ivy:item('Sirih gading gantung','Dekorasi',112000,.42,.42,.72,'ceiling'),
+  monstera:item('Monstera tropis','Dekorasi',128000,.57,.57,1.04),
+  bonsai:item('Bonsai mini','Dekorasi',89000,.32,.22,.31,'surface'),
+  cactus:item('Kaktus susu','Dekorasi',34000,.13,.13,.2,'surface'),
+  bouquet:item('Bunga meja','Dekorasi',47000,.18,.18,.29,'surface'),
+  aquarium:item('Akuarium mini','Elektronik',210000,.47,.23,.33,'surface'),
+  fruit:item('Piring buah','Dekorasi',39000,.23,.21,.13,'surface'),
+  teakClock:item('Jam jati berdetak','Dinding',84000,.35,.065,.35,'wall'),
+  jadePot:item('Teratai giok','Koleksi',78000,.21,.2,.24,'surface'),
+  coralLamp:item('Lampu karang senja','Koleksi',88000,.19,.19,.28,'surface'),
   crescentMat:festivalMat('Karpet Ramadan · Bulan sabit'),
   fireworkMat:festivalMat('Karpet Tahun Baru · Kembang api'),
   championSeat:item('Puf juara · Teratai emas','Koleksi',120000,.6,.6,.45),
@@ -39,6 +54,8 @@ export const roomProducts={
 export type RoomSku=keyof typeof roomProducts;
 export function roomSku(s:string):s is RoomSku {return Object.hasOwn(roomProducts,s)}
 export const roomIcons:Record<RoomSku,string>={
+  sheer:'🪟',bamboo:'🎋',floral:'🌼',ceilingFan:'🌀',chandelier:'💡',ivy:'🌿',monstera:'🪴',bonsai:'🌳',
+  cactus:'🌵',bouquet:'💐',aquarium:'🐠',fruit:'🍎',teakClock:'🕰️',jadePot:'🪷',coralLamp:'🪸',
   crescentMat:'🌙',fireworkMat:'🎆',championSeat:'🏆',overhead:'🗄️',bathMat:'🧶',vase:'🏺',candle:'🕯️',figurine:'🐈',palm:'🌴',bedLight:'🌙',wallLight:'💡',pendant:'🏮',linen:'🪟',
   shower:'🚿',toilet:'🚽',washbasin:'🫧',towels:'🧺',counter:'🗄️',
   refrigerator:'🧊',loungeSeat:'🛋️',consoleTV:'📺',teaTable:'☕',queenBed:'🛏️',

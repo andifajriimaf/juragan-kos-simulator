@@ -11,6 +11,7 @@ import { createCatalogModel } from './ownerCatalogModels';
 import * as THREE from 'three';
 import { OwnerGuest } from './ownerGuest';
 import { RoomFinish } from './ownerFinish';
+import { isLamp,glow } from '../game/core/ownerCollections.ts';
 import { readLook, type HomeLook } from '../game/core/ownerLife.ts';
 import { OwnerLayout } from './ownerLayout';
 import { OwnerRoomAssets, ownerFloorTiles, ownerWallTiles } from './ownerRoomAssets';
@@ -494,8 +495,12 @@ export class OwnerRoomScene {
   }
 
   private curtainsOpen=false;
+  private personal:HomeLook['lamps'];
+  private timed=false;
   private grille?:THREE.InstancedMesh<THREE.BoxGeometry,THREE.MeshStandardMaterial>;
   applyLook(look:HomeLook){
+    this.personal=look.lamps;
+    this.timed=!!look.automatic;
     this.curtainsOpen=!!look.openCurtains;
     const curtains=this.layout.items.find(p=>p.mount==='window');
     this.originalCurtains.visible=!curtains && !this.curtainsOpen;
@@ -506,7 +511,16 @@ export class OwnerRoomScene {
         for(const [i,x] of [-.63,-.3,.3,.63].entries())this.grille.setMatrixAt(i,new THREE.Matrix4().makeTranslation(x,1.75,BACK_WALL_Z+.146));
         this.backWallGroup.add(this.grille);
       }
-      this.grille.material.color.setHex(look.windowFrame===1?0x945833:0xfff2dc);
+      const horizontal=look.windowFrame===3;
+      for(let i=0;i<4;i++){
+        const matrix=new THREE.Matrix4();
+        if(horizontal)matrix.makeRotationZ(Math.PI/2).scale(new THREE.Vector3(1,1.58,1));
+        matrix.setPosition(horizontal?0:[-.63,-.3,.3,.63][i],horizontal?1.34+i*.28:1.75,BACK_WALL_Z+.146);
+        this.grille.setMatrixAt(i,matrix);
+      }
+      this.grille.instanceMatrix.needsUpdate=true;
+      this.grille.boundingSphere=null;
+      this.grille.material.color.setHex(horizontal?0xdcb26a:look.windowFrame===1?0x945833:0xfff2dc);
     }
     if(this.grille)this.grille.visible=!!look.windowFrame;
     this.finish.apply(look);
@@ -570,10 +584,17 @@ export class OwnerRoomScene {
     if (this.lamp.intensity !== target) this.lamp.intensity = target;
     if (this.annexLamp && this.annexLamp.intensity !== target) this.annexLamp.intensity = target;
     for (const item of this.layout.items) {
-      if (!item.sku || !['lantern','rattanLamp','wallLight','bedLight','pendant','candle'].includes(item.sku)) continue;
+      if(!isLamp(item.sku))continue;
+      const [tone,level]=this.personal?.[item.id]??[0,2];
+      const enabled=this.lampOn&&(!this.timed||this.lampNight);
+      if(item.sku==='desk_lamp')item.root.userData.bulb=[tone,enabled?level*this.intensity:0];
       item.root.traverse(obj => {
-        if (obj instanceof THREE.Mesh && obj.material.name === 'owner-lamp') {
-          obj.material.emissiveIntensity = this.lampOn ? .82 * this.intensity : 0;
+        if(!(obj instanceof THREE.Mesh))return;
+        for(const mat of Array.isArray(obj.material)?obj.material:[obj.material]){
+          if(!(mat instanceof THREE.MeshStandardMaterial) || (mat.name!=='owner-lamp' && item.sku!=='desk_lamp'))continue;
+          mat.userData.originalGlow??=mat.emissive.getHex();
+          mat.emissive.setHex(tone?glow[tone]:mat.userData.originalGlow||glow[0]);
+          mat.emissiveIntensity=enabled?(item.sku==='desk_lamp'?.17:.41)*level*this.intensity:0;
         }
       });
     }

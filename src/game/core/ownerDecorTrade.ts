@@ -13,7 +13,7 @@ export function buyPlacedFurniture(wallet: Wallet, preview: OwnedFurniture, pose
   const placement = pose[preview.id];
   if (preview.id !== 'owned-' + inventory.nextId || !item || !placement ||
     placement.x !== item.x || placement.z !== item.z || placement.turn !== item.turn ||
-    placement.anchor !== item.anchor || (placement.offset??0)!==(item.offset??0)) {
+    placement.anchor !== item.anchor || (placement.inset??0)!==(item.inset??0) || (placement.offset??0)!==(item.offset??0)) {
     return { ok: false, reason: 'Pilihan berubah. Coba lagi dari toko.' } as const;
   }
   const reason = layoutError(items, house);
@@ -61,16 +61,27 @@ function joinPanels(item: Item, x: number, z: number, panels: readonly Item[]) {
   return { x: targetX, z: targetZ };
 }
 
+const tables=new Set(['writingDesk','desk','teaTable','coffeeTable','diningTable']);
 const kitchen = new Set(['sink','counter','stove','refrigerator']);
 
 // Align neighbouring modules only while dragging. Their colliders remain independent.
 function joinModules(item:Item,x:number,z:number,items:readonly Item[]) {
   if(!Number.isInteger(item.turn))return;
   const sofa=item.sku==='loungeSeat';
-  if(!sofa && !kitchen.has(item.sku??'')) return;
+  const family=tables.has(item.sku??'')?tables:kitchen;
+  if(!sofa && !family.has(item.sku??'')) return;
   let best=.22**2, target;
   for(const q of items) {
-    if(q.id===item.id || item.turn!==q.turn || (sofa?q.sku!=='loungeSeat':!kitchen.has(q.sku??''))) continue;
+    if(q.id===item.id || (sofa?q.sku!=='loungeSeat':!family.has(q.sku??''))) continue;
+    if(sofa && Number.isInteger(q.turn) && item.turn%2!==q.turn%2){
+      for(const side of [-1,1]){
+        const dx=item.turn%2?0:side*(halfWidth(item)+halfWidth(q));
+        const dz=item.turn%2?side*(halfDepth(item)+halfDepth(q)):0;
+        const distance=(q.x+dx-x)**2+(q.z+dz-z)**2;
+        if(distance<best){best=distance;target={x:q.x+dx,z:q.z+dz,turn:item.turn}}
+      }
+    }
+    if(item.turn!==q.turn || Math.abs((item.top??0)-(q.top??0))>.08 && family===tables)continue;
     const delta=(q.width+item.width)/2;
     const px=item.turn%2?q.x:q.x+(x<q.x?-delta:delta);
     const pz=item.turn%2?q.z+(z<q.z?-delta:delta):q.z;
@@ -103,7 +114,7 @@ export function buyCart(wallet: Wallet, cart: readonly OwnedFurniture[], pose:La
   for(const entry of cart){
     const p=items.find(q=>q.id===entry.id),saved=pose[entry.id];
     if(!p || p.sku!==entry.sku || !saved || saved.x!==p.x || saved.z!==p.z || saved.turn!==p.turn ||
-      saved.anchor!==p.anchor || (saved.offset??0)!==(p.offset??0) || entry.id!=='owned-'+staged.ownerFurniture.nextId)
+      saved.anchor!==p.anchor || (saved.inset??0)!==(p.inset??0) || (saved.offset??0)!==(p.offset??0) || entry.id!=='owned-'+staged.ownerFurniture.nextId)
       return {ok:false,reason:'Isi keranjang berubah. Coba lagi.'} as const;
     const trade=buyOwnerFurniture(staged,entry.sku);
     if(!trade.ok)return trade;
