@@ -14,6 +14,7 @@ import './ownerDecorShop.css';
 export interface DecorShopHost {
   wallet: HomeState;
   reward?(amount:number):void;
+  paintBought?(name:string,amount:number):void;
   traded(label: string, amount: number, installing?: boolean): void;
   startInShop: boolean;
 }

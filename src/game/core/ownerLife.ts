@@ -1,3 +1,4 @@
+import { motifs } from './ownerPaintCatalog.ts';
 import {recovery,type HomeAction} from './ownerActivities.ts';
 import type { FloorSeed } from './ownerFloorPlan.ts';
 import type { GameState } from '../../types.ts';
@@ -6,7 +7,7 @@ import { readLayout, isPieceId, type Layout, type PieceId } from './ownerDecor.t
 import { isOwnedId, type FurnitureSku, type OwnerFurnitureInventory } from './ownerFurniture.ts';
 import { isDoor, partitionKind } from './ownerPartitions.ts';
 
-export const paints = ['Asli', 'Kapur', 'Sage', 'Terracotta', 'Biru kabut', 'Kembang', 'Garis rotan'];
+export const paints = ['Asli', 'Kapur', 'Sage', 'Terracotta', 'Biru kabut', 'Kembang', 'Garis rotan', ...motifs.map(m=>m.name)];
 export const floors = ['Asli', 'Parket madu', 'Kayu jati', 'Keramik', 'Tegel batik', 'Batu alam'];
 export const lights = ['Asli', 'Senja', 'Baca', 'Temaram'];
 export const dyes = ['Asli', 'Gading', 'Hijau teh', 'Bata', 'Biru laut', 'Madu', 'Lavender'];
@@ -39,6 +40,7 @@ export interface HomePhoto {
 }
 export {activityFor,activityLabels,type HomeAction} from './ownerActivities.ts';
 export interface OwnerLife {
+  ownedPaint?: number[];
   look: HomeLook;
   designs: (HomeDesign | null)[];
   album: HomePhoto[];
@@ -108,7 +110,8 @@ export function readOwnerLife(input?: unknown): OwnerLife {
       if (day(raw.lastUse[action])) lastUse[action] = day(raw.lastUse[action]);
     }
   const awards = challenges.filter((c) => Array.isArray(raw.awards) && raw.awards.includes(c.id)).map((c) => c.id);
-  return { look: readLook(raw.look), designs, album, lastUse, awards, visits: day(raw.visits) };
+  const ownedPaint=motifs.map(m=>m.id).filter(id=>Array.isArray(raw.ownedPaint) && raw.ownedPaint.includes(id));
+  return { ...(ownedPaint.length ? {ownedPaint} : {}), look: readLook(raw.look), designs, album, lastUse, awards, visits: day(raw.visits) };
 }
 export function roomStats(layout: Layout, look: HomeLook, inventory?: OwnerFurnitureInventory) {
   const ids = Object.keys(layout);

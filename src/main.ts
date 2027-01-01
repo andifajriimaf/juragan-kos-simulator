@@ -7601,6 +7601,10 @@ class JuraganKosGame {
             this.logBankTx('Hadiah dekor', amount, 'lainnya');
             this.toast('Tantangan dekor selesai! +' + formatRupiah(amount), 'ok');
           },
+          paintBought: (name,amount) => {
+            this.logBankTx('Beli motif cat · '+name,-amount,'belanja');
+            this.save();
+          },
           traded: (label, amount, installing) => {
             this.logBankTx(`${amount < 0 ? 'Beli' : 'Jual'} Furnitur: ${label}`, amount, amount < 0 ? 'belanja' : 'lainnya');
             if (!installing) this.save();

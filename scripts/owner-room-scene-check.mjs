@@ -230,6 +230,27 @@ try {
       assert.ok(tints.size>=4,'two face colors and wooden trim');
       assert.ok(collides(x+1.7,z));
       const footprint={...long.collider};
+      const wallMesh=long.root.children[0];
+      const meshCount=long.root.children.length;
+      for(let wall=7;wall<=12;wall++){
+        room.applyLook({...look,wall,sides:undefined});
+        const map=wallMesh.material.map;
+        assert.ok(map?.isCanvasTexture);
+        let shared=0;
+        room.group.traverse(o=>{if(o.isMesh && o.material.map===map)shared++});
+        assert.equal(shared,4,'three outer walls and one partition share a tile');
+        assert.equal(long.root.children.length,meshCount);
+        assert.deepEqual(long.collider,footprint);
+        room.applyLook({...look,wall,sides:undefined});
+        assert.equal(wallMesh.material.map,map);
+        for(const sign of [-1,1]){
+          const values=new Set();
+          for(let i=0;i<normal.count;i++) if(normal.getZ(i)*sign>.99)values.add(color.getX(i));
+          assert.ok(values.has(1) && values.size>=3,'paint both faces and keep wooden trim');
+        }
+      }
+      room.applyLook(look);
+      assert.equal(wallMesh.material.map,null);
       room.updateWallCutaway(x+1.88,z-2,x+1.88,z+1);
       assert.ok(long.root.scale.y<1);
       assert.deepEqual(long.collider,footprint);

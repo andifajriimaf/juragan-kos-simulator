@@ -132,7 +132,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     guides.update(selected, hasSelection, mounted, overhead, !!error);
     save.disabled = !!error || !!trial || pointerId !== -1;
     const partition = isPartitionId(selected.id);
-    dye.textContent=selected.id.startsWith('partition-window-') ? 'Ukuran & cat' : partition ? 'Cat sisi' : 'Warna';
+    dye.textContent=selected.id.startsWith('partition-window-') ? 'Ukuran & cat' : partition ? 'Cat rumah' : 'Warna';
     dye.setAttribute('aria-label',partition ? dye.textContent : 'Warna perabot');
     store.hidden = !!trial || (!partition && !isOwnedId(selected.id));
     store.textContent = partition ? 'Bongkar' : 'Ke gudang';
@@ -214,10 +214,11 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
   }
   const studio=createHomeStudio({ui,room,life,day,selected:()=>selected,closePanels,
     build:beginBuild,
-    showSide(turn){
-      view(false);
-      setView(false,'partition-face',turn);
-      focusItem(selected.x,selected.z);
+    wallet:host.wallet,
+    preview(look){room.applyLook(look);dirty=true},
+    purchased(name,amount){
+      wallet.textContent=formatRp(host.wallet.money);
+      host.paintBought?.(name,amount);
     },
     finishLook(){stopDrag();effect.stop();placeNext=false;refresh()},
     valid:()=>layoutError(layout.items,layout.house),
