@@ -3,6 +3,7 @@ import { sfx } from '../../audio';
 import type { GameState } from '../../types';
 import type { LaundryCamView } from '../../controls/camera';
 import { isPointInsideLaundryInterior } from '../../world/laundryBounds';
+import { riniStatus, assignedLaundryMachine } from '../../game/economy/laundryOperations.ts';
 import { getLaundryStepGuide } from '../modals/laundryMinigames';
 
 export interface LaundryUiFlowsHost {
@@ -44,7 +45,9 @@ export function renderLaundryServeBar(host: LaundryUiFlowsHost): void {
     return;
   }
 
-  const guide = getLaundryStepGuide(host.ensureLaundry());
+  const laundry = host.ensureLaundry();
+  const guide = !laundry.held && laundry.acceptingOrders && assignedLaundryMachine(laundry) !== -1
+    ? 'Rini · ' + riniStatus(host.state) : getLaundryStepGuide(laundry);
   if (bar.classList.contains('hidden')) bar.classList.remove('hidden');
   if (guide !== host.lastLaundryServeBarHtml) {
     host.lastLaundryServeBarHtml = guide;

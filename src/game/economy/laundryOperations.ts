@@ -107,13 +107,22 @@ export function freeLaundryMachine(l: LaundryState): number {
 
 // Status perjalanan hanya untuk tampilan, jangan simpan pekerjaan sementara ke save.
 interface StaffActivity {
-  phase: 'idle' | 'to_cust_pickup' | 'to_cust_deliver' | 'to_machine_load' | 'to_machine_unload';
+  phase: 'idle' | 'to_cust_pickup' | 'to_cust_deliver' | 'to_machine_load' | 'to_machine_unload' | 'to_dryer';
   customerName: string;
   machineIdx: number;
 }
 const activeJobs = new WeakMap<LaundryState, StaffActivity>();
 export function trackLaundryJob(l: LaundryState, job: StaffActivity): void {
   if (activeJobs.get(l) !== job) activeJobs.set(l, job);
+}
+
+export function riniCarryingClean(l: LaundryState): boolean {
+  return activeJobs.get(l)?.phase === 'to_cust_deliver';
+}
+
+export function assignedLaundryMachine(l: LaundryState): number {
+  const job = activeJobs.get(l);
+  return job && job.phase !== 'idle' && job.phase !== 'to_cust_pickup' ? job.machineIdx : -1;
 }
 
 export function riniStatus(st: GameState): string {
@@ -124,6 +133,7 @@ export function riniStatus(st: GameState): string {
   switch (job?.phase) {
     case 'to_cust_pickup': return `Menerima cucian ${job.customerName}`;
     case 'to_machine_load': return `Mengisi mesin ${job.machineIdx + 1}`;
+    case 'to_dryer': return `Memindahkan ke pengering ${job.machineIdx + 1}`;
     case 'to_machine_unload': return `Mengambil cucian mesin ${job.machineIdx + 1}`;
     case 'to_cust_deliver': return `Mengantar ke ${job.customerName}`;
   }

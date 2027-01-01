@@ -62,65 +62,60 @@ export function createEmptyLaundryRealismRefs(): LaundryRealismRefs {
 export function computeLaundryMachineLedState(
   status: LaundryMachineState['status'],
   elapsed: number,
-  machineIndex: number
+  machineIndex: number,
+  out: LaundryLedAppearance = { washerHex: 0, washerEmissiveHex: 0, washerIntensity: 0, dryerHex: 0, dryerEmissiveHex: 0, dryerIntensity: 0 }
 ): LaundryLedAppearance {
   const pulse = 0.85 + 0.3 * Math.sin(elapsed * 5.2 + machineIndex * 1.1);
   const doneBlink = 0.65 + 0.65 * Math.abs(Math.sin(elapsed * 4.2 + machineIndex * 0.9));
   switch (status) {
     case 'prep_wash':
-      return {
-        washerHex: 0xfbbf24,
-        washerEmissiveHex: 0xd97706,
-        washerIntensity: 0.9,
-        dryerHex: 0x94a3b8,
-        dryerEmissiveHex: 0x475569,
-        dryerIntensity: 0.2,
-      };
+      out.washerHex = 0xfbbf24;
+      out.washerEmissiveHex = 0xd97706;
+      out.washerIntensity = 0.9;
+      out.dryerHex = 0x94a3b8;
+      out.dryerEmissiveHex = 0x475569;
+      out.dryerIntensity = 0.2;
+      return out;
     case 'washing':
-      return {
-        washerHex: 0x38bdf8,
-        washerEmissiveHex: 0x0284c7,
-        washerIntensity: pulse,
-        dryerHex: 0x94a3b8,
-        dryerEmissiveHex: 0x475569,
-        dryerIntensity: 0.2,
-      };
+      out.washerHex = 0x38bdf8;
+      out.washerEmissiveHex = 0x0284c7;
+      out.washerIntensity = pulse;
+      out.dryerHex = 0x94a3b8;
+      out.dryerEmissiveHex = 0x475569;
+      out.dryerIntensity = 0.2;
+      return out;
     case 'washed':
-      return {
-        washerHex: 0x4ade80,
-        washerEmissiveHex: 0x16a34a,
-        washerIntensity: 1.0,
-        dryerHex: 0xfbbf24,
-        dryerEmissiveHex: 0xd97706,
-        dryerIntensity: 0.85,
-      };
+      out.washerHex = 0x4ade80;
+      out.washerEmissiveHex = 0x16a34a;
+      out.washerIntensity = 1.0;
+      out.dryerHex = 0xfbbf24;
+      out.dryerEmissiveHex = 0xd97706;
+      out.dryerIntensity = 0.85;
+      return out;
     case 'drying':
-      return {
-        washerHex: 0x94a3b8,
-        washerEmissiveHex: 0x475569,
-        washerIntensity: 0.2,
-        dryerHex: 0xfb923c,
-        dryerEmissiveHex: 0xea580c,
-        dryerIntensity: pulse,
-      };
+      out.washerHex = 0x94a3b8;
+      out.washerEmissiveHex = 0x475569;
+      out.washerIntensity = 0.2;
+      out.dryerHex = 0xfb923c;
+      out.dryerEmissiveHex = 0xea580c;
+      out.dryerIntensity = pulse;
+      return out;
     case 'done':
-      return {
-        washerHex: 0x94a3b8,
-        washerEmissiveHex: 0x475569,
-        washerIntensity: 0.25,
-        dryerHex: 0x4ade80,
-        dryerEmissiveHex: 0x22c55e,
-        dryerIntensity: doneBlink,
-      };
+      out.washerHex = 0x94a3b8;
+      out.washerEmissiveHex = 0x475569;
+      out.washerIntensity = 0.25;
+      out.dryerHex = 0x4ade80;
+      out.dryerEmissiveHex = 0x22c55e;
+      out.dryerIntensity = doneBlink;
+      return out;
     default:
-      return {
-        washerHex: 0x94a3b8,
-        washerEmissiveHex: 0x475569,
-        washerIntensity: 0.25,
-        dryerHex: 0x94a3b8,
-        dryerEmissiveHex: 0x475569,
-        dryerIntensity: 0.2,
-      };
+      out.washerHex = 0x94a3b8;
+      out.washerEmissiveHex = 0x475569;
+      out.washerIntensity = 0.25;
+      out.dryerHex = 0x94a3b8;
+      out.dryerEmissiveHex = 0x475569;
+      out.dryerIntensity = 0.2;
+      return out;
   }
 }
 

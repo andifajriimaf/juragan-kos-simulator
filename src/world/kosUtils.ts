@@ -55,6 +55,31 @@ export function disposeBadgeTextures(): void {
 function paintBadge(ctx: CanvasRenderingContext2D, w: number, h: number, text: string, bg: string, fg: string) {
   const isLong = text.length > 3;
   ctx.clearRect(0, 0, w, h);
+  // Keep the existing private 256×128 canvas for both phases.
+  const cycle = /^([CK])([1-3]) (\d+)%$/.exec(text);
+  if (cycle) {
+    const start = -Math.PI / 2;
+    ctx.beginPath();
+    ctx.arc(128, 64, 61, 0, Math.PI * 2);
+    ctx.fillStyle = '#102f37';
+    ctx.fill();
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.arc(128, 64, 54, 0, 2 * Math.PI);
+    ctx.strokeStyle = '#48656a';
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(128, 64, 54, start, start + Number(cycle[3]) * Math.PI / 50);
+    ctx.strokeStyle = cycle[1] === 'C' ? '#77e8dd' : '#ffbc71';
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.fillText('M' + cycle[2], 128, 60);
+    ctx.font = 'bold 32px sans-serif';
+    ctx.fillText(cycle[3] + '%', 128, 94);
+    return;
+  }
   if (isLong) {
     ctx.beginPath();
     ctx.roundRect(10, 16, w - 20, h - 32, 44);

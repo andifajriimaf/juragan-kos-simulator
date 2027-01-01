@@ -175,37 +175,7 @@ export function ironZonesAtPoint(
 }
 
 /** Panduan 1 baris langkah aktif saat Juragan berada di dalam ruang Laundry. */
-export function getLaundryStepGuide(laundry: LaundryState): string {
-  const held = laundry.held;
-  if (held) {
-    if (!held.clean) {
-      if (held.stainCleaned === false) {
-        return `📋 Bersihkan noda pakaian ${held.customerName} di Papan Cek Noda`;
-      }
-      return `📋 Masukkan pakaian ${held.customerName} ke Mesin Cuci yang kosong`;
-    }
-    if (held.ironed === false) {
-      return `📋 Setrika kemeja ${held.customerName} di Meja Setrika Uap`;
-    }
-    return `📋 Serahkan pakaian rapi ke ${held.customerName} di meja konter`;
-  }
-  if (laundry.machines.some((m) => m.status === 'prep_wash')) {
-    return '📋 Tuang detergen & nyalakan mesin cuci';
-  }
-  if (laundry.machines.some((m) => m.status === 'washed')) {
-    return '📋 Pindahkan cucian ke mesin pengering atas';
-  }
-  if (laundry.machines.some((m) => m.status === 'done')) {
-    return '📋 Ambil cucian kering dari mesin';
-  }
-  if (laundry.customers.some((c) => c.status === 'waiting_dropoff')) {
-    return '📋 Terima pakaian kotor dari pelanggan di konter';
-  }
-  if (laundry.machines.some((m) => m.status === 'washing' || m.status === 'drying')) {
-    return '📋 Tunggu mesin cuci / pengering selesai...';
-  }
-  return '📋 Siap melayani pelanggan di ruang Laundry';
-}
+export { getLaundryStepGuide } from '../../game/core/laundryGuide.ts';
 
 function shirtSvgMarkup(): string {
   return `

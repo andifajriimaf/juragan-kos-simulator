@@ -1,3 +1,6 @@
+import { assignedLaundryMachine, riniCarryingClean } from '../game/economy/laundryOperations.ts';
+import { stepCustomer, type Exchange } from './laundryHandover.ts';
+import { stepDoors, stepHint } from './laundryMotion.ts';
 import * as THREE from 'three';
 import type { GameState } from '../types';
 import { disposeObject3D } from './disposeObject.ts';
@@ -13,6 +16,8 @@ export interface LaundryMachineVisualRef {
   readonly baseX: number;
   readonly drumSpinGroup: THREE.Object3D;
   readonly dryerSpinGroup: THREE.Object3D;
+  readonly dryerClothesPile?: THREE.Object3D;
+  readonly clothesPile?: THREE.Object3D;
   readonly waterDisc: THREE.Object3D;
   readonly dryerGlowDisc: THREE.Object3D;
   readonly ledMat?: THREE.MeshStandardMaterial;
@@ -21,11 +26,13 @@ export interface LaundryMachineVisualRef {
 }
 
 export interface WalkableRigRef {
+  setHoldingPhone?(holding: boolean): void;
   setWalking(walking: boolean): void;
   update(dt: number): void;
 }
 
 export interface LaundryCustomerVisualRef {
+  readonly exchange?: Exchange;
   readonly root: THREE.Object3D;
   readonly badge: THREE.Object3D;
   readonly rig?: WalkableRigRef | null;
@@ -36,6 +43,8 @@ export interface LaundryCustomerVisualRef {
 }
 
 export interface DepartingLaundryCustomerRef {
+  readonly parcel?: THREE.Group;
+  receiveTime?: number;
   readonly root: THREE.Object3D;
   readonly rig?: WalkableRigRef | null;
   readonly waypoints: ReadonlyArray<readonly [number, number]>;
@@ -101,6 +110,7 @@ export interface KoiPondAnimHost {
   readonly kolamMewahDrops: readonly KoiDropRef[];
 }
 
+const ledScratch = computeLaundryMachineLedState('idle', 0, 0);
 const LAUNDRY_DOOR_X = -1.65;
 const LAUNDRY_DOOR_Z = 3.65;
 const LAUNDRY_DOOR_SENSOR_RADIUS = 1.35;
@@ -119,34 +129,44 @@ export function stepLaundryAnimation(
   host: SideBusinessAnimHost,
   dt: number,
   elapsed: number,
-  state: GameState
+  state: GameState,
+  inside = false,
+  nearby = true,
 ): void {
   if (state.sideBusiness !== 'laundry' || !state.laundry) return;
 
   const machines = state.laundry.machines;
+  const assigned = assignedLaundryMachine(state.laundry);
+  stepHint(host.laundryMachines, state.laundry, Boolean(state.upgrades?.laundry_mewah), inside, elapsed);
   for (let i = 0; i < machines.length; i++) {
     const machine = machines[i];
     const visual = host.laundryMachines[i];
     if (!visual) continue;
 
+    // A reservation follows Rini until she reaches the actual machine.
+    const reserved = assigned === i && machine.status === 'prep_wash';
+    const collected = assigned === i && machine.status === 'done' && riniCarryingClean(state.laundry);
+    if (machine.status === 'done' && visual.dryerClothesPile) visual.dryerClothesPile.visible = !collected;
+    stepDoors(visual.group, reserved || collected ? 'idle' : machine.status, dt, nearby);
+    if (machine.status === 'prep_wash' && visual.clothesPile) visual.clothesPile.visible = !reserved;
     const isWashing = machine.status === 'washing';
     const isDrying = machine.status === 'drying';
     visual.waterDisc.visible = isWashing;
     visual.dryerGlowDisc.visible = isDrying;
 
-    if (isWashing) {
+    if (nearby && isWashing) {
       visual.drumSpinGroup.rotation.z += dt * 8.5;
       visual.waterDisc.rotation.z -= dt * 4.2;
       visual.group.position.x = visual.baseX + Math.sin(elapsed * 42 + i * 2) * 0.0045;
-    } else if (isDrying) {
+    } else if (nearby && isDrying) {
       visual.dryerSpinGroup.rotation.z -= dt * 6.2;
       visual.group.position.x = visual.baseX + Math.sin(elapsed * 32 + i * 2) * 0.003;
     } else {
       visual.group.position.x = visual.baseX;
     }
 
-    if (visual.ledMat && visual.dryerLedMat) {
-      const led = computeLaundryMachineLedState(machine.status, elapsed, i);
+    if (nearby && visual.ledMat && visual.dryerLedMat) {
+      const led = computeLaundryMachineLedState(machine.status, elapsed, i, ledScratch);
       visual.ledMat.color.setHex(led.washerHex);
       visual.ledMat.emissive.setHex(led.washerEmissiveHex);
       visual.ledMat.emissiveIntensity = led.washerIntensity;
@@ -156,7 +176,7 @@ export function stepLaundryAnimation(
     }
 
     visual.badge.position.y =
-      1.48 + (machine.status === 'done' ? Math.sin(elapsed * 5.5 + i) * 0.08 : 0);
+      2.16 + (machine.status === 'done' ? Math.sin(elapsed * 5.5 + i) * 0.08 : 0);
   }
 
   if (host.laundryRealismRefs) {
@@ -198,12 +218,20 @@ export function stepLaundryAnimation(
       nearDoor = true;
     }
 
-    vis.rig?.update(dt);
+    if (vis.exchange) stepCustomer(vis.exchange, vis.rig, dist > 0.08, nearby, dt, elapsed);
+    if (nearby) vis.rig?.update(dt);
     vis.badge.position.y = 2.15 + Math.sin(elapsed * 3.5) * 0.06;
   }
 
   for (let i = host.departingLaundryCustomers.length - 1; i >= 0; i--) {
     const dep = host.departingLaundryCustomers[i];
+    if (dep.parcel && dep.receiveTime && dep.receiveTime > 0) {
+      dep.receiveTime = Math.max(0, dep.receiveTime - dt);
+      const t = dep.receiveTime / 0.62;
+      dep.parcel.position.set(0, 0.86 + t * 0.2, 0.34 + t * 0.32);
+      dep.rig?.update(dt);
+      continue;
+    }
     const wp = dep.waypoints[dep.wpIdx];
     if (!wp) {
       removeAndDisposeNode(dep.root);

@@ -3670,7 +3670,7 @@ class JuraganKosGame {
   private hangoutDay = 0;
   private laundrySyncTimer = 0;
   private laundryStaffJob: {
-    phase: 'idle' | 'to_cust_pickup' | 'to_machine_load' | 'to_machine_unload' | 'to_cust_deliver';
+    phase: 'idle' | 'to_cust_pickup' | 'to_machine_load' | 'to_machine_unload' | 'to_dryer' | 'to_cust_deliver';
     pauseTimer: number;
     customerId: string | null;
     customerName: string;

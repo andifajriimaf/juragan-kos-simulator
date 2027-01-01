@@ -215,8 +215,17 @@ export function updateStaffSystem(
     host.laundryStaffRig.group.visible = onDuty;
     if (onDuty) {
       const pos = host.laundryStaffRig.group.position;
-      const dx = host.laundryStaffTargetX - pos.x;
-      const dz = host.laundryStaffTargetZ - pos.z;
+      let dx = host.laundryStaffTargetX - pos.x;
+      let dz = host.laundryStaffTargetZ - pos.z;
+      // Walk around the stain island before crossing between counter and washers.
+      if (state.upgrades.laundry_mewah) {
+        const north = host.laundryStaffTargetZ < -1.55;
+        if (north ? pos.z > -2.25 : pos.z < -0.85) {
+          const aisle = pos.x < 28.55 ? 26.78 : 30.32;
+          dx = aisle - pos.x;
+          dz = (Math.abs(dx) > 0.10 ? (north ? -0.82 : -2.28) : (north ? -2.35 : -0.65)) - pos.z;
+        }
+      }
       const dist = Math.hypot(dx, dz);
       const moving = dist > 0.08;
       if (moving) {
