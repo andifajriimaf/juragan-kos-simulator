@@ -108,6 +108,7 @@ export interface PhoneCallbacks {
   onRoomsBulkMaintain?: () => void;
   /** D-35: pasang semua stok furnitur ke kamar yang belum memilikinya sekaligus. */
   onRoomsBulkInstall?: () => void;
+  onChooseWeekly?: (kind: string, week: number) => void;
   onClaimWeeklyChallenge?: () => void;
   onInviteAlumni?: (index: number, kind: 'reuni' | 'berbagi') => void;
   onFulfillCommunityOrder?: () => void;

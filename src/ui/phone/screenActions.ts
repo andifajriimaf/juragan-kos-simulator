@@ -894,6 +894,18 @@ function handlePhoneRivalSection(ctx: PhoneClickCtx): boolean {
     host.render();
     return true;
   }
+  const choice = pick('[data-weekly-choice]');
+  if (choice) {
+    click();
+    host.cb.onChooseWeekly?.(choice.dataset.weeklyChoice ?? '', Number(choice.dataset.week));
+    host.render();
+    const card = host.screenEl.querySelector<HTMLDetailsElement>('[data-phone-section="weekly"]');
+    if (card) {
+      card.open = true;
+      card.scrollIntoView({ block: 'nearest' });
+    }
+    return true;
+  }
   if (pick('#phone-claim-weekly')) {
     click();
     host.cb.onClaimWeeklyChallenge?.();

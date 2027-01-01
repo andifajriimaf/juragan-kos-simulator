@@ -10,6 +10,7 @@ import { answerLaundryWa } from '../../game/economy/laundryWa.ts';
 import type { PhoneCallbacks } from './JuraganPhoneUI.ts';
 import type { FastTravelTargetId } from '../../game/core/kosMap.ts';
 import type { DailyTaskId } from '../../game/core/dailyTaskList.ts';
+import { chooseWeeklyAlternative } from '../../game/core/weeklyChallengeRules.ts';
 import { getDailyTaskFocusOption, setDailyTaskFocus } from '../../game/core/dailyTaskVariety.ts';
 import {
   buyStaffAutomation,
@@ -1025,6 +1026,11 @@ function phoneThemeCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
     },
     onBuyYardDecor: (decorId) => {
       host.buyYardDecor(decorId);
+    },
+    onChooseWeekly: (kind, week) => {
+      if (!chooseWeeklyAlternative(host.state, kind, week)) return;
+      host.syncAndSave();
+      host.toast('Target mingguan diganti. Progres dihitung mulai sekarang.');
     },
     onClaimWeeklyChallenge: () => {
       host.claimWeeklyChallenge();

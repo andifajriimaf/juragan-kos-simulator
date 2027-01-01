@@ -1,3 +1,4 @@
+import { recordOutdoorActivity } from '../core/weeklyChallengeRules.ts';
 // Logika murni Kebun KosKita (Lahan Kiri — 4 bedeng sayur bertahap).
 // Bebas DOM & Three.js agar mudah di-unit-test dan aman terhadap save lama.
 
@@ -754,6 +755,7 @@ export function harvestGardenPlot(
   plot.fertilizedCount = 0;
   plot.careCount = 0;
   garden.totalHarvested += 1;
+  recordOutdoorActivity(state, 'garden_crop');
   if (!sp.discoveredCrops.includes(spec.id)) {
     sp.discoveredCrops.push(spec.id);
   }

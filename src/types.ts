@@ -999,7 +999,7 @@ export interface CariKosReview {
 
 export interface WeeklyChallengeState {
   week: number;
-  kind: 'collect_rent' | 'resolve_drama' | 'jastip_warung' | 'repair_or_clean';
+  kind: 'collect_rent' | 'resolve_drama' | 'jastip_warung' | 'repair_or_clean' | 'lake_fish' | 'garden_crop';
   title: string;
   target: number;
   progress: number;

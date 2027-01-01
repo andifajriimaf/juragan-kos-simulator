@@ -232,7 +232,8 @@
   }
   & .task-switch button[aria-pressed=true] { background: #deebd7; }
   & .task-pane { display: contents; }
-  & .task-pane > details.hp-card { padding-block: 0; }
+  & .task-pane > details.hp-card { padding-block: 0; flex: none; }
+  & [data-phone-section="weekly"] .mini-fold > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
   & :is(.task-pane,.remodel,.phone-shop-body) :is([data-claim-album-milestone],#phone-claim-weekly,.task-challenge-claim,.phone-shop-btn) { min-height: 44px; }
 }
 @media (prefers-reduced-motion: no-preference) {
