@@ -1,9 +1,10 @@
+import {recovery,type HomeAction} from './ownerActivities.ts';
 import type { FloorSeed } from './ownerFloorPlan.ts';
 import type { GameState } from '../../types.ts';
 import { ownerHouseTier, type OwnerHouseTier } from './ownerHouseProgress.ts';
 import { readLayout, isPieceId, type Layout, type PieceId } from './ownerDecor.ts';
 import { isOwnedId, type FurnitureSku, type OwnerFurnitureInventory } from './ownerFurniture.ts';
-import { partitionKind } from './ownerPartitions.ts';
+import { isDoor, partitionKind } from './ownerPartitions.ts';
 
 export const paints = ['Asli', 'Kapur', 'Sage', 'Terracotta', 'Biru kabut', 'Kembang', 'Garis rotan'];
 export const floors = ['Asli', 'Parket madu', 'Kayu jati', 'Keramik', 'Tegel batik', 'Batu alam'];
@@ -36,7 +37,7 @@ export interface HomePhoto {
   after: string;
   day: number;
 }
-export type HomeAction = 'sofa' | 'tv' | 'cook' | 'read';
+export {activityFor,activityLabels,type HomeAction} from './ownerActivities.ts';
 export interface OwnerLife {
   look: HomeLook;
   designs: (HomeDesign | null)[];
@@ -103,7 +104,7 @@ export function readOwnerLife(input?: unknown): OwnerLife {
     }
   const lastUse: OwnerLife['lastUse'] = {};
   if (record(raw.lastUse))
-    for (const action of ['sofa', 'read', 'cook', 'tv'] as const) {
+    for (const action of ['sofa', 'read', 'cook', 'tv','bath','drink'] as const) {
       if (day(raw.lastUse[action])) lastUse[action] = day(raw.lastUse[action]);
     }
   const awards = challenges.filter((c) => Array.isArray(raw.awards) && raw.awards.includes(c.id)).map((c) => c.id);
@@ -113,10 +114,13 @@ export function roomStats(layout: Layout, look: HomeLook, inventory?: OwnerFurni
   const ids = Object.keys(layout);
   const installed = new Set<FurnitureSku>();
   for (const p of inventory?.items ?? []) if (layout[p.id]) installed.add(p.sku);
-  const styled = Number(!!look.wall) + Number(!!look.floor) + Number(!!look.lamp);
+  const wall = !!look.wall || Object.entries(look.sides ?? {}).some(([key,tone])=>
+    tone>0 && (['left','right','back'].includes(key) || ids.includes(key.slice(0,-1))));
+  const floor = !!look.floor || !!look.rooms?.length;
+  const styled = Number(wall) + Number(floor) + Number(!!look.lamp);
   const painted = ids.some((id) => isPieceId(id) && !partitionKind(id) && look.colors[id]);
   const dividers = ids.filter((id) => partitionKind(id));
-  const green = installed.has('plant') || installed.has('orchid');
+  const green = installed.has('miniPot') || installed.has('plant') || installed.has('orchid');
   const reading = !!layout.bookshelf || installed.has('bookshelf');
   const cozy =
     installed.has('desk_lamp') || installed.has('lantern') || installed.has('rattanLamp') || !!look.lamp;
@@ -130,21 +134,21 @@ export function roomStats(layout: Layout, look: HomeLook, inventory?: OwnerFurni
       Number(green) * 6 +
       Number(reading) * 6 +
       Number(cozy) * 6 +
-      Number(!!layout.sofa) * 8,
+      Number(!!layout.sofa || installed.has('loungeSeat')) * 8,
   );
   return {
     score,
     bonus: Math.floor(score / 20) * 2,
     painted,
-    surfaces: !!look.wall && !!look.floor,
+    surfaces: wall && floor,
     styled,
     green,
     reading,
     cozy,
     partition: dividers.length > 1,
-    hasDoor: dividers.some((id) => partitionKind(id) === 'door'),
+    hasDoor: dividers.some((id) => isDoor(partitionKind(id))),
     table: !!layout.dining,
-    tv: installed.has('tv'),
+    tv: installed.has('tv') || installed.has('consoleTV'),
   };
 }
 type Stats = ReturnType<typeof roomStats>;
@@ -201,23 +205,12 @@ export function designError(d: HomeDesign, tier: number, current: Layout, invent
     return 'Perabot bawaan berubah setelah renovasi. Buat desain baru.';
   return '';
 }
-export const activityLabels: Record<HomeAction, string> = {
-  sofa: 'Duduk di sofa',
-  cook: 'Masak di dapur',
-  read: 'Baca buku',
-  tv: 'Nonton TV',
-};
-export function activityFor(id: PieceId, sku?: FurnitureSku): HomeAction | undefined {
-  if (id === 'sofa') return 'sofa';
-  if (id === 'kitchen') return 'cook';
-  if (id === 'bookshelf' || sku === 'bookshelf') return 'read';
-  if (sku === 'tv') return 'tv';
-}
 export function restAtHome(state: HomeState, action: HomeAction, layout: Layout) {
   const life = (state.ownerLife ??= readOwnerLife());
   if (life.lastUse[action] === state.day) return 0;
   const energy = state.energy ?? 100;
-  const base = { sofa: 8, read: 5, cook: 14, tv: 6 }[action];
+  const base = recovery[action];
+  if(!base) return 0;
   const gain = Math.min(100 - energy, base + roomStats(layout, life.look, state.ownerFurniture).bonus);
   if (gain <= 0) return 0;
   state.energy = energy + gain;

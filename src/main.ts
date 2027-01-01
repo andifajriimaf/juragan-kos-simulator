@@ -397,7 +397,7 @@ import { useHomeItem } from './ui/interactions/ownerActivity';
 import { guestComment, roomStats } from './game/core/ownerLife.ts';
 import { rtPortrait } from './world/ownerGuest';
 import { openDecorEditor } from './ui/ownerDecorEditor';
-import { worldPoint } from './game/core/ownerDecor';
+import { worldPoint, type Placement as HomeBed } from './game/core/ownerDecor';
 import './ui/modals/ownerFurnitureShop.css';
 import { openOwnerHouseModal, type OwnerHouseModalHost } from './ui/modals/ownerHouseModal';
 import {
@@ -3618,6 +3618,8 @@ class JuraganKosGame {
         useOwnerFurniture: () => {
           if (!this.ownerRoomActive || this.modalOpen || this.ownerRoomTransitioning) return;
           this.finishHomeAction = useHomeItem({
+            sleep: bed=>this.startSleepSequence(false,bed),
+            warn: message=>this.toast(message,'warn'),
             controls: this.controls, state: this.state, layout: this.world.ownerInterior.layout,
             sit: active => this.world.setPlayerSitting(active), save: () => this.save(),
             open: (title, html) => this.openModal(title, html), close: () => this.closeModal(),
@@ -4433,7 +4435,7 @@ class JuraganKosGame {
     return this._sleepCutscene;
   }
 
-  private startSleepSequence(force = false) {
+  private startSleepSequence(force = false, chosenBed?: HomeBed) {
     if (this.modalOpen || this.isSleepingWalk || this.pakRtIntroLocked) return;
     const canSleep =
       force ||
@@ -4471,7 +4473,7 @@ class JuraganKosGame {
           closeLaundryShop(this.ensureLaundry());
           this.syncAndSave();
         }
-        this.startSleepSequence(true);
+        this.startSleepSequence(true,chosenBed);
       });
       document.getElementById('btn-cancel-early-sleep')?.addEventListener('click', () => {
         sfx.playClick();
@@ -4491,7 +4493,7 @@ class JuraganKosGame {
         this.isSleepingWalk = false;
         // Layar sudah gelap: lepas pose berbaring, lalu bangun tetap di dalam kamar.
         this._sleepCutscene?.stop();
-        this.wakeInOwnerRoomImmediate();
+        this.wakeInOwnerRoomImmediate(chosenBed);
         this.advanceToNextDay();
         if (labelEl) labelEl.textContent = `☀️ Selamat Pagi · Hari ${this.state.day}`;
         sfx.playBell();
@@ -4517,7 +4519,7 @@ class JuraganKosGame {
       this.world.setPlayerSitting(false);
       // Animasi naik ke kasur & tidur berbaring beberapa detik dulu sebelum ganti hari.
       // Pakai fade untuk perjalanan jauh, termasuk setelah kasur dipindahkan.
-      const bed = this.world.ownerInterior.layout.get('bed');
+      const bed = chosenBed ?? this.world.ownerInterior.layout.get('bed');
       const foot = worldPoint(bed, 0, 1.49);
       const pos = this.controls.playerPos;
       if (this.ownerRoomActive && Math.hypot(pos.x - foot.x, pos.z - foot.z) <= 4 && !isReducedMotionActive()) {
@@ -7727,7 +7729,7 @@ class JuraganKosGame {
   }
 
   /** Bangun tidur di Rumah Juragan: tetap di dalam kamar, berdiri di samping kasur. */
-  private wakeInOwnerRoomImmediate(): void {
+  private wakeInOwnerRoomImmediate(chosenBed?: HomeBed): void {
     this.zoneFade.fromBlack();
     this.ownerRoomActive = true;
     this.ownerRoomTransitioning = false;
@@ -7735,8 +7737,8 @@ class JuraganKosGame {
     this.controls.customWalkBounds = getOwnerRoomWalkBounds(this.state.ownerHouse?.house);
     this.controls.customGroundY = () => OWNER_ROOM_GROUND_Y;
     this.enableDecorButton();
-    const bed = this.world.ownerInterior.layout.get('bed');
-    const wake = this.state.ownerDecor?.bed ? worldPoint(bed, 0, 1.49) : OWNER_ROOM_WAKE_SPOT;
+    const bed = chosenBed ?? this.world.ownerInterior.layout.get('bed');
+    const wake = chosenBed || this.state.ownerDecor?.bed ? worldPoint(bed, 0, 1.49) : OWNER_ROOM_WAKE_SPOT;
     this.controls.resetStandingAt(wake.x, wake.y, wake.z, wake.facingYaw);
     this.world.setPlayerSitting(false);
     this.currentTarget = null;
