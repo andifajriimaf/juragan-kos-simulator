@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import type {RoomSku} from '../game/core/ownerRoomProducts.ts';
 import {isReducedMotionActive} from '../ui/settings/motionPref.ts';
 
@@ -94,6 +95,36 @@ export function details(sku:RoomSku,add:Add){
   }
 }
 
+// Three calls these hooks only for meshes submitted to the current view.
+export function visibleMotion(mesh:THREE.Mesh,apply:(time:number)=>void,rate=30){
+  let last=-1;
+  mesh.onBeforeRender=()=>{
+    const t=performance.now()/1000;
+    if(t-last<1/rate)return;
+    last=t;
+    if(reduced(t))return;
+    apply(t);
+    mesh.updateMatrixWorld(true);
+  };
+}
+
+function goldfish(){
+  const parts=[
+    new THREE.SphereGeometry(1,16,9).scale(.042,.024,.0025),
+    new THREE.SphereGeometry(1,10,6).scale(.013,.019,.002).translate(-.043,0,0),
+    new THREE.SphereGeometry(1,8,5).scale(.004,.004,.001).translate(.023,.006,.002),
+  ];
+  parts.forEach((part,i)=>{
+    const c=new THREE.Color([0xff9336,0xffc964,0x48261d][i]);
+    const a=new THREE.BufferAttribute(new Float32Array(part.attributes.position.count*3),3);
+    for(let j=0;j<a.count;j++)a.setXYZ(j,c.r,c.g,c.b);
+    part.setAttribute('color',a);
+  });
+  const merged=mergeGeometries(parts);
+  parts.forEach(part=>part.dispose());
+  return merged;
+}
+
 // Moving details stay within the model bounds. Invisible meshes never invoke this callback.
 export function animateDetail(sku:RoomSku,mesh:THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>){
   if(sku==='sheer'){mesh.material.transparent=true;mesh.material.opacity=.54;mesh.material.depthWrite=false}
@@ -103,21 +134,43 @@ export function animateDetail(sku:RoomSku,mesh:THREE.Mesh<THREE.BufferGeometry,T
   let target:THREE.Mesh=mesh;
   if(clock||fish){
     const geometry=clock?new THREE.BoxGeometry(.008,.123,.002).translate(0,.0615,0):
-      new THREE.SphereGeometry(1,16,9).scale(.052,.031,.003);
-    target=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:clock?0x964021:0xff9336}));
+      goldfish();
+    target=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:clock?0x964021:0xffffff,vertexColors:fish}));
     target.position.set(0,clock?.175:.18,clock?.064:.111);
     mesh.add(target);
   }
-  let last=-1;
-  target.onBeforeRender=()=>{
-    const t=performance.now()/1000;
-    if(t-last<(clock?1:1/30))return;
-    last=t;
-    if(reduced(t))return;
+  visibleMotion(target,t=>{
     if(clock)target.rotation.z=-Math.floor(t)*Math.PI/30;
-    else if(fish)target.position.x=Math.sin(t*1.1)*.107;
+    else if(fish){
+      target.position.x=Math.sin(t*.87)*.104;
+      target.position.y=.18+Math.sin(t*1.74)*.029;
+      target.scale.x=Math.tanh(9*Math.cos(t*.87));
+    }
     else if(curtain)target.scale.x=.993+.007*Math.sin(t*1.7);
     else target.rotation.y=t*1.8;
-    target.updateMatrixWorld(true);
-  };
+  },clock?1:30);
+}
+
+// The retro fan GLB packs the cream rotor and fixed frame into one vertex-colored mesh.
+// Find the blades once, before any player tint. Keep the frame and collision bounds fixed.
+export function retroFan(model:THREE.Group){
+  model.traverse(mesh=>{
+    if(!(mesh instanceof THREE.Mesh)||mesh.material.name!=='fan_matte')return;
+    const {position,normal,color}=mesh.geometry.attributes;
+    if(!position||!normal||!color)return;
+    const rotor:{i:number;x:number;y:number;nx:number;ny:number}[]=[];
+    for(let i=0;i<position.count;i++){
+      if(color.getX(i)<.8||position.getZ(i)<.098||position.getZ(i)>.132)continue;
+      rotor.push({i,x:position.getX(i),y:position.getY(i)-1.11,nx:normal.getX(i),ny:normal.getY(i)});
+    }
+    if(!rotor.length)return;
+    visibleMotion(mesh,t=>{
+      const c=Math.cos(t*4),s=Math.sin(t*4);
+      for(const {i,x,y,nx,ny} of rotor){
+        position.setXY(i,c*x-s*y,1.11+s*x+c*y);
+        normal.setXY(i,c*nx-s*ny,s*nx+c*ny);
+      }
+      position.needsUpdate=normal.needsUpdate=true;
+    },24);
+  });
 }

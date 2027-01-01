@@ -199,3 +199,4 @@ body.auto-landscape-rotated > .decor-ui { position: absolute; }
 .decor-selection > * {flex-shrink:0}
 .decor-ui:not(.photo-mode) .interior-photo, .decor-ui.photo-mode > :not(.interior-photo) {display:none!important}
 .interior-photo {position:absolute; bottom:var(--decor-bottom-inset);left:50%;transform:translateX(-50%);display:flex;gap:6px;white-space:nowrap}
+.interior-photo{max-width:96%;overflow-x:auto;pointer-events:auto}.interior-photo button{flex:none;min-width:44px;min-height:44px}

@@ -143,7 +143,9 @@ export function createHomeStudio(host: Host) {
     ui.classList.remove('studio-open');
     replace = -1;
   }
-  function switchTo(tab: Tab) {
+  let history:OwnerLife['album'][number]|undefined;
+  function switchTo(tab: Tab,photo?:OwnerLife['album'][number]) {
+    history=photo;
     clearPreview();
     current = tab;
     replace = -1;
@@ -399,6 +401,21 @@ export function createHomeStudio(host: Host) {
       case 'Lampu': {
         const {id,sku}=host.selected();
         body.append(button(look.automatic?'Otomatis malam ✓':'Otomatis malam',()=>apply({automatic:!look.automatic}),!!look.automatic));
+        const fixtures=layout.items.filter(item=>isLamp(item.sku));
+        if(fixtures.length){
+          const mood=(tone:number,power:number,lamp:number)=>{
+            const lamps={...look.lamps};
+            for(const light of fixtures)lamps[light.id]=[tone,power];
+            apply({lamp,lamps});
+          };
+          body.append(button('Senja hangat',()=>mood(1,1,3)),button('Malam tenang',()=>mood(4,1,3)));
+          for(const [i,light] of fixtures.entries()){
+            const [tone,level]=look.lamps?.[light.id]??[0,2];
+            body.append(button((i+1)+'. '+furnitureLabel(light)+(level?' · Nyala':' · Mati'),()=>{
+              apply({lamps:{...look.lamps,[light.id]:[tone,level?0:2]}});
+            },level>0));
+          }
+        }
         if(isLamp(sku)){
           const [tone,power]=look.lamps?.[id]??[0,2];
           const set=(color:number,level:number)=>apply({lamps:{...look.lamps,[id]:[color,level]}});
@@ -444,11 +461,11 @@ export function createHomeStudio(host: Host) {
           );
           body.append(card);
         }
-        hint.textContent += ' · Ikut lalu simpan untuk meraih puf eksklusif minggu ini.';
+        hint.textContent += ' · Ikut lalu simpan untuk meraih Bangku Teratai Emas minggu ini.';
         break;
       }
       case 'Bandingkan': {
-        const [before,after]=host.compare();
+        const [before,after]=history?[history.before,history.after]:host.compare();
         if(!before || !after){
           hint.textContent='Foto belum tersedia. Coba buka ulang editor.';
           break;
@@ -466,14 +483,14 @@ export function createHomeStudio(host: Host) {
         slide();
         pane.append(image,old,slider);
         body.append(pane);
-        hint.textContent='Sebelum di kiri · Geser untuk membandingkan dengan dekor sekarang';
+        hint.textContent=history?'Renovasi hari '+history.day+' · Geser untuk melihat perubahan':'Sebelum di kiri · Geser untuk membandingkan dengan dekor sekarang';
         break;
       }
       case 'Album':
         body.append(button('Bandingkan sekarang',()=>switchTo('Bandingkan')));
         for (const photo of life.album) {
           const pair = el('div');
-          pair.append(el('strong', 'Hari ' + photo.day));
+          pair.append(button('Bandingkan hari '+photo.day,()=>switchTo('Bandingkan',photo)));
           for (const [caption, src] of [
             ['Sebelum', photo.before],
             ['Sesudah', photo.after],

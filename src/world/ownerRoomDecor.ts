@@ -2,6 +2,8 @@
 // keranjang cucian, tempat sampah, tas, stopkontak, jam, kalender, gantungan baju,
 // gorden, & barang kecil di ambang jendela.
 
+import {visibleMotion} from './decorDetails';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
 import {
   addBox,
@@ -30,13 +32,19 @@ export function buildOwnerFan(m: OwnerRoomMaterials): THREE.Group {
   addCylinder(g, 0.028, 0.036, 1.04, 0, 0.58, 0, m.woodMid, 8);
   addCylinder(g, 0.095, 0.095, 0.2, 0, 1.1, 0, m.fabricGreen, 10).rotation.x = Math.PI / 2;
   addTorus(g, 0.17, 0.009, 0, 1.1, 0.16, m.fabricGreen, 3, 12);
-  addTorus(g, 0.32, 0.021, 0, 1.1, 0.14, m.fabricGreen, 4, 16);
+  addTorus(g, 0.32, 0.021, 0, 1.1, 0.14, m.fabricGreen, 4, 26);
   for (let i = 0; i < 3; i++) {
     const angle = i * Math.PI * 2 / 3;
-    addBox(g, 0.105, 0.24, 0.03, -Math.sin(angle) * 0.15, 1.1 + Math.cos(angle) * 0.15,
-      0.11, m.fabricCream, false).rotation.z = angle;
+
     addBox(g, 0.013, 0.63, 0.012, 0, 1.1, 0.15, m.fabricGreen, false).rotation.z = angle;
   }
+  const blades=[0,1,2].map(i=>new THREE.SphereGeometry(1,12,5)
+    .scale(.058,.13,.013).translate(0,.15,0).rotateZ(i*2*Math.PI/3));
+  const rotor=new THREE.Mesh(mergeGeometries(blades),m.fabricCream);
+  blades.forEach(part=>part.dispose());
+  rotor.position.set(0,1.1,.11);
+  visibleMotion(rotor,t=>{rotor.rotation.z=-t*3.8});
+  g.add(rotor);
   addCylinder(g, 0.06, 0.06, 0.06, 0, 1.1, 0.15, m.brass, 8, false).rotation.x = Math.PI / 2;
   return g;
 }

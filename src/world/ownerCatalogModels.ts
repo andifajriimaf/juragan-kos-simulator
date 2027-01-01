@@ -1,3 +1,4 @@
+import {visibleMotion,retroFan} from './decorDetails';
 import { glow } from '../game/core/ownerCollections.ts';
 import { roomProductModel } from './ownerRoomProducts';
 import { roomSku } from '../game/core/ownerRoomProducts.ts';
@@ -67,6 +68,7 @@ function attachModel(root: THREE.Group, sku: FurnitureSku, model: THREE.Group) {
   const spec = OWNER_FURNITURE_CATALOG[sku];
   const wall = spec.mount === 'wall' || spec.mount === 'window';
   const oriented = new THREE.Group().add(model);
+  if(sku==="fan")retroFan(model);
   // Legacy wardrobe footprint was narrow on X and long on Z.
   if (sku === 'wardrobe') model.rotation.y = -Math.PI/2;
   const bounds = new THREE.Box3().setFromObject(oriented);
@@ -77,6 +79,9 @@ function attachModel(root: THREE.Group, sku: FurnitureSku, model: THREE.Group) {
     wall ? -scaled.min.z : -(scaled.min.z+scaled.max.z)/2);
   if (sku === 'curtains') model.traverse(o=>{
     if (!(o instanceof THREE.Mesh)) return;
+    const scale=o.scale.x;
+    if(!Array.isArray(o.material)&&o.material.name!=='curtains_metal')
+      visibleMotion(o,t=>{o.scale.x=scale*(.993+.007*Math.sin(t*1.65))},24);
     for (const m of Array.isArray(o.material)?o.material:[o.material])
       if (m instanceof THREE.MeshStandardMaterial && /Ivory cotton/.test(m.name)) m.color.setHex(0x9aaf79);
   });

@@ -5,7 +5,7 @@ import { isRoomSku,isWeekly } from '../game/core/ownerFurniture.ts';
 import { PARTITIONS, PARTITION_KINDS, type PartitionKind } from '../game/core/ownerPartitions.ts';
 import { openBox,boxPrice,mystery,showcases } from '../game/core/ownerCollections.ts';
 import { kits, matchesProduct } from '../game/core/decorFestival.ts';
-import { ROOM_MENUS, weeklyItem, seasonalItem, isSpecial } from '../game/core/ownerFurniture.ts';
+import { ROOM_MENUS, weeklyItem, seasonalItems, isSpecial } from '../game/core/ownerFurniture.ts';
 import type { HomeState } from '../game/core/ownerLife.ts';
 import { formatRp } from '../data/data.ts';
 import {
@@ -131,7 +131,7 @@ export function createDecorShop(ui: HTMLElement, layout: OwnerLayout, host: Deco
   filters.append(search,limit,button('','Reset',()=>{
     search.value=limit.value='';render(true);
   }),button('ds-primary','Selesai',()=>toggle.click()));
-  const kit=button('ds-primary','Coba paket',()=>void tryProduct([...(kits[category]??[])]));
+  const kit=button('ds-primary','Coba paket',()=>void tryProduct([...(kits[category]??(category==='Beranda'?bundles.Beranda:undefined)??[])]));
   header.append(back,toggle,kit,favorite,add,tryAll,balance);
   const tray = element('div', 'ds-tray');
   tray.append(tabs, strip);
@@ -266,7 +266,7 @@ export function createDecorShop(ui: HTMLElement, layout: OwnerLayout, host: Deco
     const pack=kits[category]??(category==='Beranda'?bundles.Beranda:undefined);
     kit.hidden=!pack||active;
     if(pack)kit.textContent='Coba paket · '+price(pack.reduce((n,key)=>n+products[key].price,0));
-    const all: readonly (FurnitureSku|OwnedFurniture)[] = category==='Sandbox'?(Object.keys(products) as FurnitureSku[]):category==='Musiman'?[seasonalItem(wallet.day)]:list ?? (stored ? layout.warehouse : weekly ? [weeklyItem(wallet.day)] : ROOM_MENUS[category] ?? skus.filter(id => category === 'Semua' || products[id].category === category || (category==='Elektronik' && (id==='refrigerator'||id==='consoleTV')) || (category==='Furnitur' && ['Dapur','Ruang keluarga','Kamar tidur','Kamar mandi'].includes(products[id].category) && id!=='refrigerator' && id!=='consoleTV')));
+    const all: readonly (FurnitureSku|OwnedFurniture)[] = category==='Sandbox'?(Object.keys(products) as FurnitureSku[]):category==='Musiman'?seasonalItems(wallet.day):list ?? (stored ? layout.warehouse : weekly ? [weeklyItem(wallet.day)] : ROOM_MENUS[category] ?? skus.filter(id => category === 'Semua' || products[id].category === category || (category==='Elektronik' && (id==='refrigerator'||id==='consoleTV')) || (category==='Furnitur' && ['Dapur','Ruang keluarga','Kamar tidur','Kamar mandi'].includes(products[id].category) && id!=='refrigerator' && id!=='consoleTV')));
     const options=all.filter(entry=>matchesProduct(typeof entry==='string'?entry:entry.sku,search.value,ceiling));
     balance.textContent = price(wallet.money);
     balance.title = 'Furnitur ' + layout.inventory.items.length + '/' + OWNER_FURNITURE_LIMIT;

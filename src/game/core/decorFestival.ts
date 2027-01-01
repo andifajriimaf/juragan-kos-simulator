@@ -11,14 +11,20 @@ export const kits: Partial<Record<string,FurnitureSku[]>> = {
   'Ruang Makan':['diningTable','chair','vase'],
   'Ruang Kerja':['writingDesk','chair','laptop'],
 };
+// Keep familiar search terms available when a display label changes.
+const synonyms:Partial<Record<FurnitureSku,string>>={
+  counter:'lemari bawah dapur kabinet dapur',overhead:'kabinet gantung',island:'pulau dapur kitchen island',
+  tub:'bathtub bak mandi',ambient:'lampu ambient',skinCare:'rak skincare',pad:'mousepad alas tetikus',
+  fullMirror:'cermin badan',cookies:'toples kue',hanger:'gantungan baju',loungeSeat:'sofa sambung',
+  monitor:'komputer pc gaming',championSeat:'puf juara',fan:'kipas angin',sheer:'gorden tipis',
+  bamboo:'krai bambu',roundMat:'karpet bulat',cactus:'kaktus susu',shoeBench:'bangku sepatu',
+};
 export function matchesProduct(sku:FurnitureSku, query:string, ceiling:number) {
   const {name,price}=products[sku];
   if (price > ceiling) return false;
   const term = query.trim().toLowerCase();
   if (name.toLowerCase().includes(term)) return true;
-  // Nama lama tetap bisa dicari setelah katalog berganti label.
-  if (sku === 'counter') return 'kabinet dapur'.includes(term);
-  return sku === 'overhead' && 'kabinet gantung'.includes(term);
+  return synonyms[sku]?.includes(term)??false;
 }
 
 // Reward related pieces close together, once per corner, regardless of duplicates.

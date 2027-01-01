@@ -1,5 +1,6 @@
 import { designerPrize,groupPose,rank } from '../game/core/studioDesign.ts';
-import { seasonalItem,weeklyItem,type FurnitureSku } from '../game/core/ownerFurniture.ts';
+import { decorChange } from '../game/core/homeVisit.ts';
+import { seasonalItems,weeklyItem,type FurnitureSku } from '../game/core/ownerFurniture.ts';
 import { floorPlan } from '../game/core/ownerFloorPlan.ts';
 import { claimGift } from '../game/core/ownerCollections.ts';
 import { construction } from './decorConstruction';
@@ -134,7 +135,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     buy.hidden = abort.hidden = !trial;
     extra.hidden=!trial;
     pop.hidden=trials.length<2;
-    const locked=trials.some(({sku})=>isSpecial(sku)&&sku!==weeklyItem(day)&&sku!==seasonalItem(day));
+    const locked=trials.some(({sku})=>isSpecial(sku)&&sku!==weeklyItem(day)&&!seasonalItems(day).includes(sku));
     const art = selected.mount === 'wall';
     place.hidden = mounted && !art;
     place.setAttribute('aria-label',art ? 'Pindah ke dinding atau partisi' : 'Ketuk lantai untuk menaruh');
@@ -218,7 +219,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
   }
   const listeners = new AbortController();
   const { signal } = listeners;
-  const { camera, focus:focusItem, turn, resize, startPan, setView } = decorCamera(room, width, depth, center, renderer.domElement,
+  const { photoView,camera, focus:focusItem, turn, resize, startPan, setView } = decorCamera(room, width, depth, center, renderer.domElement,
     ui, signal, () => { dirty = true; }, stopDrag);
   function view(planMode: boolean, anchor?: string) {
     overhead = planMode;
@@ -320,10 +321,11 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
   });
   const shutter=document.createElement('div');shutter.className='interior-photo';ui.append(shutter);
   function togglePhoto(){
-    closePanels();photoMode=!photoMode;ui.classList.toggle('photo-mode',photoMode);
+    closePanels();photoMode=!photoMode;photoView(photoMode?'Masuk':'Keluar');ui.classList.toggle('photo-mode',photoMode);
     hasSelection=false;refresh();
   }
   tool(options,'Mode foto',togglePhoto);
+  for(const mode of ['Lebar','Rendah','Detail'] as const)tool(shutter,mode,()=>photoView(mode));
   tool(shutter,'↶',()=>turn(-1));tool(shutter,'↷',()=>turn(1));
   tool(shutter,'Simpan foto',()=>{
     renderer.render(scene,camera);
@@ -520,6 +522,8 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
         const after=photo();
         if(after){life.album.unshift({day,before:firstPhoto,after});life.album.length=Math.min(3,life.album.length)}
       }
+      const change=decorChange(before,pose,initialLook,life.look,layout.inventory.items);
+      if(change)life.lastChange=change;
       const stats=roomStats(pose,life.look,layout.inventory);
       const reward=awardDecor(life,stats);
       for(const id of studio.pending){
