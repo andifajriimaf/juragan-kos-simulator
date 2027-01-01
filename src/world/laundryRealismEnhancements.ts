@@ -1,3 +1,4 @@
+import { laundryRateLabel } from '../game/economy/laundryService.ts';
 import { batchLaundryProps } from './cozyLaundry.ts';
 // Peningkatan realisme Usaha Laundry (eksterior ruko, busa mesin cuci & LED status,
 // rak orderan siap ambil dinamis, jerigen 5L, uap setrika/pengering pooled, & lampu adaptif).
@@ -323,16 +324,16 @@ export function buildLaundryExteriorEnhancements(
     ctx.fillStyle = '#38bdf8';
     ctx.font = 'bold 28px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('PROMO', w / 2, 54);
+    ctx.fillText('REGULER', w / 2, 54);
     ctx.fillStyle = '#fef3c7';
     ctx.font = 'bold 24px sans-serif';
-    ctx.fillText('CUCI + SETRIKA', w / 2, 98);
+    ctx.fillText(laundryRateLabel(true), w / 2, 98);
     ctx.fillStyle = '#4ade80';
     ctx.font = 'bold 34px sans-serif';
-    ctx.fillText('Rp 5.000', w / 2, 152);
+    ctx.fillText('KILAT', w / 2, 152);
     ctx.fillStyle = '#e2e8f0';
     ctx.font = 'bold 18px sans-serif';
-    ctx.fillText('WANGI & KILAT!', w / 2, 206);
+    ctx.fillText(laundryRateLabel(true, 'kilat'), w / 2, 206);
   });
   const woodMat = host.mat(0x9a6b3e, 0.78);
   const promoMat = new THREE.MeshStandardMaterial({ map: promoTex, roughness: 0.72 });

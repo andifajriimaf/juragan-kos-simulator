@@ -1,3 +1,4 @@
+import { laundryLoad } from './laundryTierProps.ts';
 import { deferHiddenVisual, markRoomInterior } from './kosTransforms.ts';
 import { seatedViews } from './roomSight.ts';
 import { registerKosSurface } from './kosSurface.ts';
@@ -2703,7 +2704,6 @@ export class KosWorld {
         set laundryStaffBasketClean(v) { if (v) deferHiddenVisual(v); self.laundryStaffBasketClean = v; },
         get onRivalArrived() { return self.onRivalArrived; },
         removeInteractable: (obj) => this.removeInteractable(obj),
-        createLaundryBasketMesh: (clean, cnt) => this.createLaundryBasketMesh(clean, cnt),
       },
       state
     );
@@ -3353,7 +3353,6 @@ export class KosWorld {
         get doorDroppedPkgGroup() { return self.doorDroppedPkgGroup; },
         set doorDroppedPkgGroup(v) { if (v) deferHiddenVisual(v); self.doorDroppedPkgGroup = v; },
         mat: (color, roughness, map, mutable?: boolean) => self.mat(color, roughness, map, mutable),
-        createLaundryBasketMesh: (clean, count) => self.createLaundryBasketMesh(clean, count),
       },
       state
     );
@@ -3449,7 +3448,9 @@ export class KosWorld {
         interactables: this.interactables,
         get isRaining() { return self.isRaining; },
         removeInteractable: (obj) => this.removeInteractable(obj),
-        createLaundryBasketMesh: (clean, cnt) => this.createLaundryBasketMesh(clean, cnt),
+        createLaundryBasketMesh: (clean, cnt) => clean
+          ? laundryLoad(Boolean(state.upgrades.laundry_mewah), true, cnt)
+          : this.createLaundryBasketMesh(false, cnt),
         setSpriteBadge: (sp, text, bg) => this.setSpriteBadge(sp, text, bg),
       },
       state,

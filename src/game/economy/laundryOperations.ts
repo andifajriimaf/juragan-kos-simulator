@@ -1,9 +1,8 @@
 import type { GameState, LaundryState, LaundryCustomer, LaundryMachineState, DebtAndRiskState } from '../../types.ts';
 import { ECONOMY_CONFIG, hasSuppliesInStock } from '../../data/economyConfig.ts';
-import { LAUNDRY_WASH_SECONDS } from '../../data/data.ts';
 import { getRiniLaundrySpeedMultiplier } from '../core/automationUpgrades.ts';
 import { isRiniOnDuty } from '../core/laundryShop.ts';
-import { consumeLaundrySupplies } from './laundryService.ts';
+import { consumeLaundrySupplies, laundryBasePhaseSeconds } from './laundryService.ts';
 
 export const LOW_DETERGENT = 8;
 export const URGENT_SECONDS = 20;
@@ -34,8 +33,7 @@ export function serviceMachine(st: GameState, index: number, quote: number): boo
 }
 
 export function laundryPhaseSeconds(st: GameState, drying: boolean, onDuty = isRiniOnDuty(st)): number {
-  const base = LAUNDRY_WASH_SECONDS * (st.upgrades.laundry_mewah ? 0.75 : 1);
-  return base * (drying ? 0.56 : 0.62) / (onDuty ? getRiniLaundrySpeedMultiplier(st) : 1);
+  return laundryBasePhaseSeconds(Boolean(st.upgrades.laundry_mewah), drying) / (onDuty ? getRiniLaundrySpeedMultiplier(st) : 1);
 }
 
 function chargeSupplies(risk: DebtAndRiskState, customer: LaundryCustomer, testMode = false): void {

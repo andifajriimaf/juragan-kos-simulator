@@ -380,6 +380,10 @@ export function buildBlockBExpansionGroup(
   host.colliders.push({ minX: lcx - 4.7, maxX: lcx + 4.5, minZ: lcz - 3.65, maxZ: lcz - 2.7, floor: 1, requireLuxLaundry: true });
   host.colliders.push({ minX: lcx + 3.8, maxX: lcx + 4.8, minZ: lcz - 2.5, maxZ: lcz + 0.6, floor: 1, requireLuxLaundry: true });
 
+  // Waiting seats outside the kiosk and along the premium shop's right wall.
+  host.colliders.push({ minX: 16.09, maxX: 17.25, minZ: 0.36, maxZ: 0.96, floor: 1, requireBasicLaundry: true });
+  host.colliders.push({ minX: lcx + 3.84, maxX: lcx + 4.68, minZ: lcz + 1.76, maxZ: lcz + 3.50, floor: 1, requireLuxLaundry: true });
+
   // Matching Front Fence (with Gate opening) + Right Perimeter Fence for Blok B — unified with Blok A!
   if (!host.exteriorFenceMat) {
     host.exteriorFenceMat = host.mat(0xf0dfd0, 0.86, makeWallTexture(), true);

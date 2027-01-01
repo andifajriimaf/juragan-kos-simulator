@@ -14,6 +14,7 @@ import { getStaffSalary, isStaffOnStrike } from './staffSalary.ts';
 import {
   LAUNDRY_KILAT_ONTIME_TIP,
   getLaundrySpawnDelayMultiplier,
+  laundryKilatChance,
   laundryPricePerItem,
 } from './laundryService.ts';
 import {
@@ -333,7 +334,7 @@ function projectLaundryDay(state: GameState): LaundryDayProjection {
   const lost = Math.max(0, arrivals - served);
   const clothes = Math.round(served * LAUNDRY_AVG_CLOTHES_PER_CUSTOMER);
   const luxury = Boolean(state.upgrades?.laundry_mewah);
-  const kilatChance = state.weather === 'rain' ? 0.45 : 0.3;
+  const kilatChance = laundryKilatChance(luxury, state.weather);
   const weightedPrice = Math.round(
     (1 - kilatChance) * laundryPricePerItem(luxury, 'reguler') +
       kilatChance * laundryPricePerItem(luxury, 'kilat')

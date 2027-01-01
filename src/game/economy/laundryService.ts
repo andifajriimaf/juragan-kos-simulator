@@ -2,7 +2,7 @@
 // Dipakai `main.ts`, `laundryTick.ts`, & modal kasir agar tarif, layanan Kilat,
 // lonjakan hujan, & langganan penghuni kos konsisten di seluruh game.
 
-import { LAUNDRY_PRICE_PER_ITEM } from '../../data/data.ts';
+import { LAUNDRY_PRICE_PER_ITEM, LAUNDRY_WASH_SECONDS } from '../../data/data.ts';
 import type { GameState, LaundryServiceTier } from '../../types.ts';
 import type { WeatherId } from '../core/seasons.ts';
 
@@ -41,13 +41,31 @@ export function getLaundrySpawnDelayMultiplier(weather?: WeatherId): number {
   return weather === 'rain' ? LAUNDRY_RAIN_SPAWN_DELAY_MULT : 1;
 }
 
+export function laundryRateLabel(luxury: boolean, tier: LaundryServiceTier = 'reguler'): string {
+  return 'Rp ' + laundryPricePerItem(luxury, tier).toLocaleString('id-ID');
+}
+
+export function laundryBasePhaseSeconds(luxury: boolean, drying: boolean): number {
+  return LAUNDRY_WASH_SECONDS * (luxury ? 0.75 : 1) * (drying ? 0.56 : 0.62);
+}
+
+// Save lama dapat memuat pelanggan Kilat di kios sebelum upgrade.
+export function showLaundryKilatReport(state: Pick<GameState, 'upgrades' | 'laundry'>): boolean {
+  return Boolean(state.upgrades.laundry_mewah || state.laundry?.todayLate ||
+    state.laundry?.customers.some(customer => customer.serviceTier === 'kilat'));
+}
+
+export function laundryKilatChance(luxury: boolean, weather?: WeatherId): number {
+  return luxury ? (weather === 'rain' ? 0.45 : 0.30) : 0;
+}
+
 /** Pilih paket layanan pelanggan: saat hujan peluang order Kilat lebih tinggi. */
 export function pickLaundryServiceTier(
   weather?: WeatherId,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  luxury = true
 ): LaundryServiceTier {
-  const kilatChance = weather === 'rain' ? 0.45 : 0.30;
-  return rng() < kilatChance ? 'kilat' : 'reguler';
+  return luxury && rng() < laundryKilatChance(luxury, weather) ? 'kilat' : 'reguler';
 }
 
 export interface TenantLaundrySubscriber {
