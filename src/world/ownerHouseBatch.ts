@@ -68,6 +68,7 @@ function batchStaticParts(root: THREE.Group, mode: 'room' | 'annex' | 'building'
     if (mode === 'room' && !isStaticRoomPart(obj, root)) return;
     if (obj.geometry.morphAttributes.position?.length || obj.geometry.morphAttributes.normal?.length) return;
     const mat=obj.material;
+    if(obj.name==='studio-extra')return;
     const bake=editable && !mat.userData.decorFinish && mat instanceof THREE.MeshStandardMaterial && !mat.vertexColors &&
       !mat.emissive.getHex() && !mat.normalMap && !mat.alphaMap && !mat.metalness;
     if(bake)palette.add(obj);

@@ -26,6 +26,22 @@ export function paintTile(id:number,size=512) {
     c!.beginPath();c!.ellipse(x,y,w,h,a,0,Math.PI*2);
     if(outline)c!.stroke();else c!.fill();
   }
+  if(id>=13){
+    c.globalAlpha=.82;
+    if(id===13)for(let x=0;x<256;x+=32){
+      c.fillRect(x,0,4,256);
+      for(let y=0;y<=256;y+=4){c.globalAlpha=.19;c.fillRect(x+14+4*Math.sin(x+y*Math.PI/64),y,1,4)}
+      c.globalAlpha=.82;
+    }
+    if(id===14)for(const margin of [10,14,22])c.strokeRect(margin,margin,256-2*margin,256-2*margin);
+    if(id===15)for(let j=0;j<5;j++)for(let i=-1;i<3;i++){
+      c.globalAlpha=.16+((i+3+j)%3)*.13;
+      c.beginPath();c.roundRect(i*128+j%2*64+2,j*51.2+2,124,47,8);c.fill();
+    }
+    if(id===16)for(const x of [64,192])for(const y of [64,192])
+      for(let i=0;i<8;i++)leaf(x+22*Math.cos(i*.7854),y+22*Math.sin(i*.7854),24,9,i*.7854,true);
+    return tile;
+  }
   for(let row=-1;row<=3;row++) for(let col=-1;col<=2;col++) {
     c.save();
     c.translate(col*128+64+(row%2)*64,row*128+64);

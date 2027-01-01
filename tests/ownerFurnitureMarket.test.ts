@@ -10,14 +10,15 @@ import { renderFurnitureShop } from '../src/ui/modals/ownerFurnitureShop.ts';
 const shops = ['furniture', 'electronics', 'decor_material'] as const;
 const fresh = () => ({ ...createInitialState(), money: 20_000_000, day: 1, timeOfDay: 10 });
 
-test('72 SKU rumah tersedia tepat sekali di tiga ruko, tanpa katalog ganda', () => {
-  assert.deepEqual(shops.map(s => ownerMarketSkus(s).length), [31, 9, 32]);
+test('99 SKU rumah tersedia tepat sekali di tiga ruko, tanpa katalog ganda', () => {
+  assert.deepEqual(shops.map(s => ownerMarketSkus(s).length), [42, 14, 43]);
   const all = shops.flatMap(ownerMarketSkus);
   assert.deepEqual([...new Set(all)].sort(), Object.keys(OWNER_FURNITURE_CATALOG).filter(sku => !isSpecial(sku)).sort());
 });
 
 test('seluruh barang masuk gudang Rumah Juragan yang sama dengan toko HP, bukan stok penghuni', () => {
   const st = fresh();
+  st.money=25_000_000;
   const before = structuredClone(st.inventory);
   const start = st.money;
   let spent = 0;
@@ -31,15 +32,15 @@ test('seluruh barang masuk gudang Rumah Juragan yang sama dengan toko HP, bukan 
       assert.equal(st.ownerFurniture.items.at(-1)?.sku, sku);
     }
   }
-  assert.equal(st.ownerFurniture?.items.length, 2);
+  assert.equal(st.ownerFurniture?.items.length, 13);
   assert.equal(st.money, start-spent);
   assert.deepEqual(st.inventory, before);
-  assert.match(renderFurnitureShop(st, 'warehouse'), /2 di gudang/);
+  assert.match(renderFurnitureShop(st, 'warehouse'), /13 di gudang/);
   assert.ok(buyFurnitureInMarket(st, 'kasur').ok);
   assert.equal(st.inventory.kasur, (before.kasur ?? 0) + 1);
-  assert.equal(st.ownerFurniture?.items.length, 2);
+  assert.equal(st.ownerFurniture?.items.length, 13);
   assert.ok(buyOwnerFurniture(st, 'plant').ok);
-  assert.equal(st.ownerFurniture?.items.length, 3);
+  assert.equal(st.ownerFurniture?.items.length, 14);
 });
 
 test('promo -15% menggunakan harga ruko dan saldo yang ditampilkan, tanpa ongkir', () => {
@@ -88,7 +89,7 @@ test('tab terpisah, baris pembelian sesuai toko, filter dan jumlah terpasang ben
   assert.match(renderMarketDestinationTabs('owner'), /data-mkt-destination="owner" aria-pressed="true"/);
   const st = fresh();
   const rows = renderMarketOwnerFurnitureRows(st, 'electronics', false);
-  assert.equal((rows.match(/data-mkt-owner-buy=/g) ?? []).length, 9);
+  assert.equal((rows.match(/data-mkt-owner-buy=/g) ?? []).length, 14);
   assert.doesNotMatch(rows, /data-mkt-owner-buy="bed"/);
   assert.match(rows, /data-mkt-owner-buy="radio"/);
   assert.ok(buyOwnerFurnitureInMarket(st, 'electronics', 'radio').ok);

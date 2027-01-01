@@ -7,7 +7,7 @@ export const finishes=['Asli','Kayu jati','Rotan','Beludru','Marmer','Linen'];
 export const bulbs=['Asli','Madu','Putih','Mawar','Biru'];
 export const glow=[0x935222,0xe98c22,0xfff4de,0xec7985,0x73acfc];
 export function isLamp(id?:string){
-  return !!id && ['desk_lamp','lantern','rattanLamp','wallLight','bedLight','pendant','candle','coralLamp','chandelier'].includes(id);
+  return !!id && ['ambient','gardenLight','desk_lamp','lantern','rattanLamp','wallLight','bedLight','pendant','candle','coralLamp','chandelier'].includes(id);
 }
 export function stylePatch(look:HomeLook,id:PieceId,copy:{tone:number;parts:number[];finish:number}){
   const colors={...look.colors},parts={...look.parts},materials={...look.materials};

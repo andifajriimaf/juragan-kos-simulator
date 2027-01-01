@@ -17,7 +17,7 @@ export function seasonalItem(day=1) {
   return Math.floor((Math.max(1,day)-1)/14)%2 ? 'fireworkMat' : 'crescentMat';
 }
 export function isSpecial(sku:string) {
-  return sku==='jadePot' || sku==='coralLamp' || isWeekly(sku) || sku==='championSeat' || sku==='crescentMat' || sku==='fireworkMat';
+  return sku==='trophy'||sku==='jadePot' || sku==='coralLamp' || isWeekly(sku) || sku==='championSeat' || sku==='crescentMat' || sku==='fireworkMat';
 }
 export const OWNER_FURNITURE_CATALOG = {
   ...roomProducts,
@@ -81,12 +81,12 @@ export type RoomSku = keyof typeof ROOM_ICONS;
 export const isRoomSku = (key: string): key is RoomSku => Object.hasOwn(ROOM_ICONS, key);
 
 export const ROOM_MENUS: Record<string, readonly FurnitureSku[]> = {
-  'Kamar mandi': ['shower','toilet','washbasin','towels','bathMat','mirror'],
-  'Dapur': ['counter','overhead','refrigerator','sink', 'stove', 'pantry', 'bin', 'wall_shelf'],
-  'Kamar Tidur': ['sheer','bamboo','floral','ceilingFan','cactus','bed','queenBed','bedLight','linen', 'wardrobe', 'nightstand', 'vanity', 'dresser','drawers', 'mirror', 'hamper', 'desk_lamp', 'curtains', 'fan', 'ac'],
-  'Ruang Tamu': ['chandelier','ivy','monstera','aquarium','teakClock','sofa','loungeSeat','consoleTV','teaTable','palm','wallLight', 'armchair', 'coffeeTable', 'beanbag', 'rug', 'tv', 'plant', 'shoe_rack', 'painting', 'family_photo'],
-  'Ruang Makan': ['fruit','bouquet','diningTable','pendant','vase','candle', 'bench', 'chair', 'wall_clock'],
-  'Ruang Kerja': ['bonsai','writingDesk','journals','miniPot','figurine', 'files', 'desk', 'bookshelf', 'chair', 'laptop', 'desk_lamp', 'radio'],
+  'Kamar mandi': ['tub','screenGlass','skinCare','shower','toilet','washbasin','towels','bathMat','mirror'],
+  'Dapur': ['corner','bar','island','spices','counter','overhead','refrigerator','sink', 'stove', 'pantry', 'bin', 'wall_shelf'],
+  'Kamar Tidur': ['closet','hanger','shoeBench','fullMirror','ovalMat','sheer','bamboo','floral','ceilingFan','cactus','bed','queenBed','bedLight','linen', 'wardrobe', 'nightstand', 'vanity', 'dresser','drawers', 'mirror', 'hamper', 'desk_lamp', 'curtains', 'fan', 'ac'],
+  'Ruang Tamu': ['swing','porchSeat','gardenLight','snapshot','roundMat','squareMat','chandelier','ivy','monstera','aquarium','teakClock','sofa','loungeSeat','consoleTV','teaTable','palm','wallLight', 'armchair', 'coffeeTable', 'beanbag', 'rug', 'tv', 'plant', 'shoe_rack', 'painting', 'family_photo'],
+  'Ruang Makan': ['brewer','cups','cookies','coffeeRack','fruit','bouquet','diningTable','pendant','vase','candle', 'bench', 'chair', 'wall_clock'],
+  'Ruang Kerja': ['ergo','monitor','keys','ambient','pad','bonsai','writingDesk','journals','miniPot','figurine', 'files', 'desk', 'bookshelf', 'chair', 'laptop', 'desk_lamp', 'radio'],
 };
 
 export function shopSection(sku: FurnitureSku) {
@@ -132,7 +132,7 @@ export const resalePrice = (sku: FurnitureSku) => Math.floor(OWNER_FURNITURE_CAT
 export function buyOwnerFurniture(state: Wallet, sku: FurnitureSku, marketPrice?: number): Trade {
   if (!isSku(sku)) return { ok: false, reason: 'Barang tidak tersedia.' };
   const inventory = readOwnerFurniture(state.ownerFurniture);
-  if(sku==='jadePot'||sku==='coralLamp')return {ok:false,reason:'Hadiah dekor eksklusif.'};
+  if(sku==='trophy'||sku==='jadePot'||sku==='coralLamp')return {ok:false,reason:'Hadiah dekor eksklusif.'};
   if(sku==='championSeat') return {ok:false,reason:'Hadiah eksklusif lomba dekor.'};
   if((sku==='crescentMat'||sku==='fireworkMat') && sku!==seasonalItem(state.day))
     return {ok:false,reason:'Tunggu musim berikutnya.'};

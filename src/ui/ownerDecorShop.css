@@ -73,3 +73,14 @@
 .ds-filters input,.ds-filters select{border:1px solid #caab72;border-radius:16px;min-height:44px;padding:6px 12px;color:#344b33;background:#fff9e9;font:inherit}
 .ds-filters input{flex:1;min-width:120px;user-select:text;touch-action:auto}
 .decor-shop .ds-header[hidden]{display:none}
+.ds-view:not([hidden]){position:absolute;inset:0;background:#fff5de;display:flex;flex-wrap:wrap;align-content:center;align-items:center;justify-content:center;gap:8px;z-index:8;color:#654427}
+.ds-view>strong{text-align:center;width:100%}
+.ds-viewer{display:flex;align-items:center;justify-content:center;width:100%}
+.ds-viewer canvas{height:clamp(100px,calc(100cqh - 98px),448px);aspect-ratio:1;touch-action:none;background:radial-gradient(#fffdf6,#edd6af);border-radius:28px}
+.ds-detail button.ds-spin{grid-column:1;grid-row:1/4;display:grid;justify-items:center;padding:0;background:#ffedce;border-radius:18px}
+.ds-spin .decor-card-thumbnail{height:clamp(50px,22cqh,125px);width:clamp(50px,22cqh,125px)}
+.ds-detail button.ds-pair{font-size:11px;margin-left:5px;padding:2px 5px}
+.ds-strip .ds-rank{min-width:175px;color:#54472d;font-size:13px}
+.ds-strip>button{flex-shrink:0}
+.decor-ui .sandbox-add{white-space:nowrap}
+.decor-ui .sandbox-add{max-width:132px;font-size:12px}

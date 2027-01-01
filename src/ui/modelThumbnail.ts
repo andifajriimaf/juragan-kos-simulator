@@ -39,12 +39,15 @@ function photograph(sku:FurnitureSku) {
   const extent = box.applyMatrix4(camera.matrixWorldInverse).getSize(new THREE.Vector3());
   camera.zoom=1.9/Math.max(extent.x,extent.y);
   camera.updateProjectionMatrix();
+  const previous=renderer.domElement.width;
+  if(previous!==size)renderer.setSize(size,size,false);
   try {
     renderer.render(scene,camera);
     const url = renderer.domElement.toDataURL();
     cache.set(sku,url);
     return url;
   } finally {
+    if(previous!==size)renderer.setSize(previous,previous,false);
     model.traverse(child => {
       if (!(child instanceof THREE.Mesh)) return;
       child.geometry.dispose();
@@ -52,4 +55,60 @@ function photograph(sku:FurnitureSku) {
       for (const material of materials) material.dispose();
     });
   }
+}
+
+// Reuse the thumbnail context. Draw only on open and on an actual change of angle.
+export function inspectModel(parent:HTMLElement,sku:FurnitureSku,assets?:import('../world/ownerRoomAssets').OwnerRoomAssets){
+  if(!renderer){
+    renderer=new THREE.WebGLRenderer({alpha:true,antialias:true});
+    renderer.setSize(size,size,false);
+  }
+  const gl=renderer;
+  const scene=new THREE.Scene(),model=createCatalogModel(sku,assets);
+  const light=new THREE.DirectionalLight(0xfff3db,2);
+  light.position.set(-3,5,4);
+  scene.add(model,light,new THREE.HemisphereLight(0xffffff,0xffe8d8,1.85));
+  const camera=new THREE.OrthographicCamera(-1,1,1,-1,.01,40);
+  const bounds=new THREE.Box3().setFromObject(model);
+  const center=bounds.getCenter(new THREE.Vector3());
+  model.position.sub(center);
+  camera.zoom=1.88/bounds.getSize(new THREE.Vector3()).length();
+  camera.updateProjectionMatrix();
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=448;
+  const ctx=canvas.getContext('2d')!;
+  let angle=.38,frame=0,last=0;
+  function draw(){
+    frame=0;
+    camera.position.set(5*Math.sin(angle),bounds.max.y<.1?11:2,5*Math.cos(angle));
+    camera.lookAt(0,0,0);
+    gl.render(scene,camera);
+    ctx.clearRect(0,0,448,448);ctx.drawImage(gl.domElement,0,0);
+  }
+  function rotate(step:number){
+    angle+=step;
+    if(!frame)frame=requestAnimationFrame(draw);
+  }
+  canvas.onpointerdown=e=>{last=e.clientX;canvas.setPointerCapture(e.pointerId)};
+  canvas.onpointermove=e=>{
+    if(canvas.hasPointerCapture(e.pointerId)){rotate((last-e.clientX)*.017);last=e.clientX}
+  };
+  for(const sign of [-1,1]){
+    const b=document.createElement('button');
+    b.textContent=sign<0?'↶':'↷';b.ariaLabel=sign<0?'Putar kiri':'Putar kanan';
+    b.onclick=()=>rotate(sign*Math.PI/6);
+    if(sign===1)parent.append(canvas);
+    parent.append(b);
+  }
+  gl.setSize(448,448,false);
+  draw();
+  return ()=>{
+    gl.setSize(size,size,false);
+    cancelAnimationFrame(frame);
+    model.traverse(obj=>{
+      if(!(obj instanceof THREE.Mesh))return;
+      obj.geometry.dispose();
+      for(const m of Array.isArray(obj.material)?obj.material:[obj.material])m.dispose();
+    });
+  };
 }

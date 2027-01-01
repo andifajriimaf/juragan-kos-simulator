@@ -62,7 +62,7 @@ function joinPanels(item: Item, x: number, z: number, panels: readonly Item[]) {
 }
 
 const tables=new Set(['writingDesk','desk','teaTable','coffeeTable','diningTable']);
-const kitchen = new Set(['sink','counter','stove','refrigerator']);
+const kitchen = new Set(['corner','sink','counter','stove','refrigerator']);
 
 // Align neighbouring modules only while dragging. Their colliders remain independent.
 function joinModules(item:Item,x:number,z:number,items:readonly Item[]) {

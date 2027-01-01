@@ -7618,6 +7618,12 @@ class JuraganKosGame {
       this.decorEditor = openDecorEditor(this.world.ownerInterior, this.world.playerRoot,
         this.world.scene, this.renderer, {
           startInShop, wallet: this.state,
+          portraits:[
+            {name:this.state.player.name,kind:'human',skin:this.state.player.skinColor,hair:this.state.player.hairColor,shirt:this.state.player.shirtColor},
+            ...this.state.rooms.flatMap(({tenant:t})=>t?[{name:t.name,kind:'human' as const,skin:t.skinColor,hair:0x422f24,shirt:t.shirtColor}]:[]),
+            ...(this.state.hasPetCat?[{kind:'cat' as const,name:this.state.petCatName||'Kucing',skin:0xe79e52,hair:0x905735,shirt:0xfde7aa}]:[]),
+            ...(this.state.hasPetDog?[{kind:'dog' as const,name:this.state.petDogName||'Pug',skin:0xe0b781,hair:0x603930,shirt:0xa4ccac}]:[]),
+          ],
           tenantName:this.state.rooms.find(r=>r.tenant)?.tenant?.name,
           collectionPrize:name=>this.toast(name+' masuk gudang!', 'ok'),
           prize:()=>this.toast('Juara lomba dekor! Puf Teratai Emas masuk gudang.', 'ok'),

@@ -10,7 +10,7 @@ export const activityLabels = {
 };
 export type HomeAction=keyof typeof activityLabels;
 const catalogActions:Partial<Record<FurnitureSku,HomeAction>>={
-  championSeat:'sit',sofa:'sofa',armchair:'sofa',bench:'sit',writingDesk:'notes',vanity:'mirror',coffeeTable:'tidy',
+  tub:'bath',ergo:'sit',swing:'sit',porchSeat:'sit',shoeBench:'sit',fullMirror:'mirror',championSeat:'sit',sofa:'sofa',armchair:'sofa',bench:'sit',writingDesk:'notes',vanity:'mirror',coffeeTable:'tidy',
   shower:'bath',toilet:'toilet',washbasin:'wash',towels:'dry',mirror:'mirror',
   counter:'tidy',sink:'dishes',stove:'cook',refrigerator:'drink',loungeSeat:'sofa',
   teaTable:'tidy',consoleTV:'tv',tv:'tv',queenBed:'sleep',bed:'sleep',dresser:'mirror',drawers:'clothes',
