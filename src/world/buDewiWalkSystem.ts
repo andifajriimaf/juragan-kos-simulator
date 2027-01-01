@@ -1,9 +1,7 @@
-// Bu Dewi berjalan ke warung Pecel saat buka (17:00) dan pulang saat tutup (03:00)
-// alih-alih muncul/menghilang mendadak. Ia menyusuri trotoar sampai depan warung,
+// Bu Dewi menyusuri trotoar sampai depan warung,
 // lalu memutari sisi timur belakang stan agar tidak menembus meja warung.
 // Dipisah dari KosWorld; host menyediakan rig, rute, & state langkahnya.
 
-import type { GameState } from '../types';
 import type { AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
 
 export type BuDewiWalkState = 'away' | 'arriving' | 'present' | 'leaving';
@@ -17,29 +15,28 @@ export interface BuDewiWalkHost {
   buDewiRouteIdx: number;
 }
 
-export function updateBuDewiWalkState(host: BuDewiWalkHost, dt: number, state: GameState): void {
+export function updateBuDewiWalkState(host: BuDewiWalkHost, dt: number, onDuty: boolean, approachSpeed = 1.35): void {
   const rig = host.buDewiRig;
   if (!rig) return;
-  const h = ((state.timeOfDay % 24) + 24) % 24;
-  const isOpen = h >= 17 || h < 3;
   const pos = rig.group.position;
   const route = host.buDewiRoute;
   const lastIdx = route.length - 1;
-  if (isOpen && host.buDewiWalkState === 'away') {
+  if (onDuty && host.buDewiWalkState === 'away') {
     host.buDewiWalkState = 'arriving';
     host.buDewiRouteIdx = 1;
     pos.set(route[0].x, route[0].y, route[0].z);
+    rig.group.rotation.y = Math.atan2(route[1].x-route[0].x,route[1].z-route[0].z);
     rig.group.visible = true;
     rig.setWalking(true);
-  } else if (isOpen && host.buDewiWalkState === 'leaving') {
+  } else if (onDuty && host.buDewiWalkState === 'leaving') {
     host.buDewiWalkState = 'arriving';
     host.buDewiRouteIdx = Math.min(lastIdx, host.buDewiRouteIdx + 1);
     rig.setWalking(true);
-  } else if (!isOpen && host.buDewiWalkState === 'present') {
+  } else if (!onDuty && host.buDewiWalkState === 'present') {
     host.buDewiWalkState = 'leaving';
     host.buDewiRouteIdx = lastIdx - 1;
     rig.setWalking(true);
-  } else if (!isOpen && host.buDewiWalkState === 'arriving') {
+  } else if (!onDuty && host.buDewiWalkState === 'arriving') {
     host.buDewiWalkState = 'leaving';
     host.buDewiRouteIdx = Math.max(0, host.buDewiRouteIdx - 1);
     rig.setWalking(true);
@@ -69,11 +66,12 @@ export function updateBuDewiWalkState(host: BuDewiWalkHost, dt: number, state: G
         }
       }
     } else {
-      const step = Math.min(dist, dt * 1.35);
+      const step = Math.min(dist, dt * (onDuty ? approachSpeed : 1.35));
       pos.x += (dx / dist) * step;
       pos.z += (dz / dist) * step;
       pos.y += (target.y - pos.y) * Math.min(1, dt * 6);
-      rig.group.rotation.y = Math.atan2(dx, dz);
+      const delta = Math.atan2(dx, dz) - rig.group.rotation.y;
+      rig.group.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 12);
       rig.setWalking(true);
     }
   }

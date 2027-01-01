@@ -1,10 +1,11 @@
+import { BU_DEWI_HOURS, BU_DEWI_CLOSE_HOUR, isBuDewiPreparing } from '../../game/economy/businessHours.ts';
 import { BU_DEWI_DEFAULT_DEADLINE_HOUR } from '../../game/economy/buDewiErrand.ts';
 import { supplySpecial, warungSpecial } from '../../game/sideZone/warungSpecial.ts';
 import { openWarungChat } from '../dialogue/warungChat.ts';
 import type { DialogueOpenConfig } from '../dialogue/NpcDialogueUI.ts';
 // Modal "Warung Pecel Bu Dewi": panel warung seberang kos — jajan untuk isi
 // energi Juragan, beli & bungkus titipan anak kos, plus pintu cerita pribadi
-// Bu Dewi. Saat warung tutup (di luar 17:00–03:00) tampil kartu "Warung
+// Bu Dewi. Saat warung tutup (di luar 17.00–23.00) tampil kartu "Warung
 // Tutup". Dipindah dari `main.ts` supaya modal punya modul sendiri.
 
 import type { GameState } from '../../types.ts';
@@ -46,21 +47,23 @@ export interface BuDewiWarungModalHost {
 export function openBuDewiWarungModal(host: BuDewiWarungModalHost): void {
   const st = host.currentState();
   if (!host.isBuDewiOpen()) {
+    const preparing = isBuDewiPreparing(st.timeOfDay);
+    const tonight = st.timeOfDay >= BU_DEWI_CLOSE_HOUR;
     const h = Math.floor(((st.timeOfDay % 24) + 24) % 24);
     const m = Math.floor((((st.timeOfDay % 1) + 1) % 1) * 60);
     const clockStr = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
     host.openModal(
-      '🌙 Warung Pecel Bu Dewi — TUTUP',
+      preparing ? '🍳 Bu Dewi sedang bersiap' : '🌙 Warung Pecel Bu Dewi',
       `
           <div style="text-align:center;padding:12px 6px;">
             <div style="font-size:38px;margin-bottom:8px;">🏮</div>
-            <div style="font-size:15px;font-weight:800;color:#b91c1c;margin-bottom:6px;">Warung Tutup</div>
+            <div style="font-size:15px;font-weight:800;color:#b91c1c;margin-bottom:6px;">${preparing ? 'Sebentar lagi buka' : 'Warung tutup'}</div>
             <div style="font-size:13px;color:#475569;line-height:1.5;margin-bottom:14px;">
-              Sekarang masih jam <b>${clockStr}</b>.<br/>
-              Warung Pecel Bu Dewi buka setiap sore–malam jam <b>17:00 – 03:00 pagi</b>.<br/>
-              Mampir lagi nanti sore ya, Juragan!
+              Sekarang pukul <b>${clockStr}</b>.<br/>
+              Jam layanan <b>${BU_DEWI_HOURS}</b>.<br/>
+              ${preparing ? 'Bu Dewi sedang menyiapkan dagangan. Tunggu sebentar ya, Juragan!' : tonight ? 'Pesanan hari ini sudah selesai. Mampir besok sore ya!' : 'Mampir nanti sore ya, Juragan!'}
             </div>
-            <button id="btn-budewi-closed-ok" class="btn-primary" style="width:100%;">Oke, Nanti Malam ke Sini</button>
+            <button id="btn-budewi-closed-ok" class="btn-primary" style="width:100%;">Oke, Bu</button>
           </div>
         `
     );
@@ -156,6 +159,7 @@ export function openBuDewiWarungModal(host: BuDewiWarungModalHost): void {
     '🍢 Warung Pecel Bu Dewi',
     `
         <div class="dialog-bubble" style="margin-bottom:10px;">
+          <small style="display:block;margin-bottom:5px">Buka ${BU_DEWI_HOURS}${st.timeOfDay >= BU_DEWI_CLOSE_HOUR - 0.5 ? ' · Sebentar lagi tutup' : ''}</small>
           <b>Bu Dewi:</b> "Monggo Juragan! Baru goreng ayam & bakar sate usus hangat nih. Mau makan buat isi energi (sekarang <b>${curEnergy}%⚡</b>) atau beli titipan anak kos?"
         </div>
         <button id="btn-budewi-chat" class="btn-success" style="width:100%;margin-bottom:10px;">Ngobrol sebentar sama Bu Dewi</button>
