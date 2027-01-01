@@ -686,7 +686,14 @@ async function runStage(chromeBin, stage) {
         console.log('      ✓ Prolog: ' + snapshot.home);
       }
       if (snapshot.home === 'desk' || snapshot.home === 'door') {
-        await cdp.click(snapshot.home === 'desk' ? '#hc-target' : '#hc-action', snapshot.home);
+        // Langkah bisa berubah di antara snapshot dan klik pada runner lambat.
+        const button = snapshot.home === 'desk' ? '#hc-target' : '#hc-action';
+        await cdp.eval(`(() => {
+          const el = document.querySelector('.homecoming[data-step="${snapshot.home}"] ${button}');
+          if (!el || el.closest('.hidden') || !el.checkVisibility() || el.disabled) return;
+          const rect = el.getBoundingClientRect();
+          if (rect.width > 0 && rect.height > 0) el.click();
+        })()`);
       } else if (snapshot.home === 'letter') {
         await cdp.click('#hc-keep', 'Simpan surat di meja');
       } else if (snapshot.startWalk && !clickedStartWalk) {
