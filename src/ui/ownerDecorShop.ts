@@ -1,3 +1,4 @@
+import { PARTITIONS, PARTITION_KINDS, type PartitionKind } from '../game/core/ownerPartitions.ts';
 import { weeklyItem,isWeekly } from '../game/core/ownerFurniture.ts';
 import type { HomeState } from '../game/core/ownerLife.ts';
 import { formatRp } from '../data/data.ts';
@@ -38,7 +39,7 @@ function button(style: string, label: string, click: () => void) {
 // The tray and featured product both sample the existing offline atlas.
 export function createDecorShop(ui: HTMLElement, layout: OwnerLayout, host: DecorShopHost,
   signal: AbortSignal, prepare: (sku: FurnitureSku, current: () => boolean) => Promise<string>,
-  install: (item: OwnedFurniture) => void, changed: () => void) {
+  install: (item: OwnedFurniture) => void, changed: () => void, addPanel: (kind: PartitionKind) => void) {
   const { wallet } = host;
   const panel = element('section', 'decor-shop');
   panel.setAttribute('aria-label', 'Toko Furnitur');
@@ -125,6 +126,18 @@ export function createDecorShop(ui: HTMLElement, layout: OwnerLayout, host: Deco
     message.textContent = '';
     for (const tab of tabs.children) tab.setAttribute('aria-pressed', String(tab.textContent === category));
     strip.replaceChildren();
+    if (category === 'Dinding') {
+      for (const kind of PARTITION_KINDS) {
+        const tile = button('ds-card','',() => {
+          if (sliding()) return;
+          close();
+          addPanel(kind);
+        });
+        tile.append(decorThumbnail('room/partition-'+kind+'-1'),
+          element('span','',PARTITIONS[kind].label),element('b','','Pasang gratis'));
+        strip.append(tile);
+      }
+    }
     if(weekly) {
       const note=element('span','ds-week','Edisi terbatas · Berganti hari ke-'+(Math.floor(((wallet.day||1)-1)/7)*7+8));
       strip.append(note);

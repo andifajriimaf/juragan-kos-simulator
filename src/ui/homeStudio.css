@@ -41,3 +41,14 @@
  .decor-ui .decor-selection:not([hidden]) ~ .decor-camera{display:none}
  .decor-ui:not(.decor-trying) .decor-selection {left:auto;transform:none;right:var(--decor-right)}
 }
+.decor-ui.building-room > :not(.decor-construction){visibility:hidden;pointer-events:none}
+.decor-construction {
+ position:absolute;top:var(--decor-top-inset);left:50%;transform:translateX(-50%);
+ display:flex;align-items:center;gap:12px;padding:5px 6px 5px 15px;
+ background:#fff5de;border:1px solid #e5c089;border-radius:18px;color:#624329;
+ font-size:13px;white-space:nowrap;box-shadow:0 3px 10px #47240926;
+}
+.decor-construction[hidden]{display:none}
+.decor-card-thumbnail[data-partition=arch]::after {border-radius:44% 44% 0 0;background:#99714d;border:5px solid #f1d5aa}
+.decor-card-thumbnail[data-partition=wood]::after {background:linear-gradient(90deg,#ad7449 48%,#62412d 48% 52%,#ad7449 52%)}
+.decor-card-thumbnail[data-partition=glass]::after {background:linear-gradient(120deg,#afdad4 35%,#e8faf5 36% 46%,#add6cc 47%);border:3px solid #57776c}
