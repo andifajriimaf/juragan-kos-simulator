@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import type { GameState } from '../src/types.ts';
 import { createInitialState, createRoom } from '../src/game/save/saveState.ts';
 import { buildKosMap, locateMapPlayer, roomMapStatus } from '../src/game/core/kosMap.ts';
+import { playerMarker } from '../src/ui/phone/mapLayout.ts';
 import { renderMapTab } from '../src/ui/phone/mapTab.ts';
 import { renderHomeTab } from '../src/ui/phone/homeTab.ts';
 import {
@@ -251,4 +252,20 @@ test('peta mengikuti jam Warung Bu Dewi tanpa mengunci perjalanan', () => {
     assert.ok(html.includes(status + ' · 17.00–23.00'));
     assert.ok(html.includes('data-fast-travel="warung_pecel">'));
   }
+});
+
+test('penanda mengikuti kedua ujung dan tengah dermaga, terpisah dari jalan batu dan kebun', () => {
+  const at = (x: number, z: number) => playerMarker('left_lot', false, { x, y: 0.34, z });
+  const south = at(8.5, 2);
+  const middle = at(8.5, -11);
+  const north = at(8.5, -20);
+  assert.ok(south.left < middle.left && middle.left < north.left);
+  for (const point of [south, middle, north]) {
+    assert.ok(point.left > 30 && point.left < 66);
+    assert.equal(point.top, 25);
+  }
+  assert.ok(at(0, -5).top < middle.top);
+  assert.equal(at(11.4, 6.25).left, 30);
+  assert.equal(at(10.6, -29.2).left, 66);
+  assert.ok(at(11.4, 6.25).top > middle.top);
 });
