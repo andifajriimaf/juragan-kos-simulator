@@ -1,3 +1,6 @@
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { laundryRateLabel } from '../game/economy/laundryService.ts';
+import { waitingSofa } from './laundryTierProps.ts';
 import { laundrySideWalls } from './wallCutaway.ts';
 import { addFixedProps, batchLaundryProps, laundryDetails, laundryPlants, laundryRoof } from './cozyLaundry.ts';
 import { buildLaundryTowers } from './cozyLaundryMachines.ts';
@@ -154,7 +157,7 @@ export function buildDedicatedLaundryBuilding(
   host.addBox(0.04, 0.13, 3.1, -4.74, 0.205, -2.1, woodFrameMat, g, false, false);
 
   // One lightweight warm interior light for a cozy, natural shop atmosphere (adaptif siang vs malam)
-  const interiorLight = new THREE.PointLight(0xfff1dc, 1.35, 13.5, 1.4);
+  const interiorLight = new THREE.PointLight(0xffd5a1, 1.35, 13.5, 1.4);
   interiorLight.position.set(0.15, 2.85, 0.1);
   g.add(interiorLight);
   host.laundryRealismRefs.interiorLight = interiorLight;
@@ -335,28 +338,26 @@ export function buildDedicatedLaundryBuilding(
 
   // Digital "PRICE LIST" TV Screen on back wall (right of Layanan Laundry Kilat)
   const priceTex = makeCanvasTexture(320, 200, (ctx, w, h) => {
-    ctx.fillStyle = '#e0f2fe';
+    ctx.fillStyle = '#fff4dc';
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#0284c7';
+    ctx.fillStyle = '#15554d';
     ctx.fillRect(0, 0, w, 40);
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 22px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('PRICE LIST', w / 2, 28);
+    ctx.fillText('TARIF PER PAKAIAN', w / 2, 28);
     ctx.fillStyle = '#0f172a';
-    ctx.font = '600 17px sans-serif';
+    ctx.font = 'bold 27px sans-serif';
     ctx.textAlign = 'left';
     const rows = [
-      ['Cuci Lipat', isLuxLaundry ? 'Rp 7.000/pcs' : 'Rp 5.000/pcs'],
-      ['Cuci + Setrika Uap', isLuxLaundry ? 'Rp 9.000/pcs' : 'Rp 7.000/pcs'],
-      ['Laundry Kilat', 'Rp 10.000/pcs'],
-      ['Bed Cover / Jaket', 'Rp 18.000/pcs'],
+      ['Reguler', laundryRateLabel(true)],
+      ['Kilat', laundryRateLabel(true, 'kilat')],
     ];
     rows.forEach(([k, v], i) => {
-      const y = 72 + i * 31;
+      const y = 98 + i * 64;
       ctx.fillText(k, 16, y);
       ctx.textAlign = 'right';
-      ctx.fillStyle = '#0369a1';
+      ctx.fillStyle = '#15554d';
       ctx.fillText(v, w - 16, y);
       ctx.textAlign = 'left';
       ctx.fillStyle = '#0f172a';
@@ -491,26 +492,9 @@ export function buildDedicatedLaundryBuilding(
   for (let i = 0; i < 5; i++) {
     addHangingShirt(g, 3.2 + i * 0.2, 1.14, 1.15, shirtCols[i], Math.PI / 2);
   }
-  // Water dispenser + 3 cozy wooden-arm cushioned waiting chairs with tapered cylindrical legs
+  // Water dispenser and lounge
   addWaterDispenser(host, g, 4.35, 1.55, -Math.PI / 2);
-  const chairCushionMat = host.mat(0x87aa93, 0.86, getPropTexture('linen'));
-  for (const cz of [2.1, 2.68, 3.22]) {
-    const ch = new THREE.Group();
-    ch.position.set(4.28, 0.14, cz);
-    host.addBox(0.5, 0.11, 0.46, 0, 0.36, 0, chairCushionMat, ch, false, true);
-    const back = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.44, 0.46), chairCushionMat);
-    back.position.set(0.21, 0.61, 0);
-    back.rotation.z = -0.14;
-    ch.add(back);
-    host.addBox(0.5, 0.06, 0.055, 0, 0.5, -0.24, woodFrameMat, ch, false, false);
-    host.addBox(0.5, 0.06, 0.055, 0, 0.5, 0.24, woodFrameMat, ch, false, false);
-    for (const [lx, lz] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]] as const) {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.018, 0.36, 5), woodFrameMat);
-      leg.position.set(lx, 0.18, lz);
-      ch.add(leg);
-    }
-    addFixedProps(g, ch);
-  }
+  g.add(waitingSofa());
   laundryPlants(g, true);
 
   // Cozy woven beige rug under waiting lounge + wooden accent wall slats
@@ -603,17 +587,20 @@ export function buildDedicatedLaundryBuilding(
     ctx.fillRect(8, 64, 110, 22);
   });
   const posScreenMat = new THREE.MeshBasicMaterial({ map: posScreenTex });
+  const screens: THREE.BufferGeometry[] = [];
   for (const px of [-0.55, 0.72]) {
     host.addBox(0.38, 0.08, 0.3, px, 1.22, 0.45, slateDarkMat, posGroup, false, false);
     host.addBox(0.34, 0.25, 0.04, px, 1.44, 0.43, slateDarkMat, posGroup, false, false);
-    const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.21), posScreenMat);
-    scr.position.set(px, 1.44, 0.405);
-    scr.rotation.y = Math.PI;
-    posGroup.add(scr);
+    screens.push(
+      new THREE.PlaneGeometry(0.3, 0.21).rotateY(Math.PI).translate(px, 1.44, 0.405),
+      new THREE.PlaneGeometry(0.3, 0.21).translate(px, 1.44, 0.455)
+    );
     host.addBox(0.08, 0.14, 0.08, px, 1.3, 0.45, slateDarkMat, posGroup, false, false);
     host.addBox(0.14, 0.1, 0.16, px + 0.28, 1.23, 0.52, slateDarkMat, posGroup, false, false);
     host.addBox(0.08, 0.06, 0.01, px + 0.28, 1.3, 0.54, host.mat(0xffffff, 0.6), posGroup, false, false);
   }
+  posGroup.add(new THREE.Mesh(mergeGeometries(screens), posScreenMat));
+  for (const screen of screens) screen.dispose();
   const qrisTex = makeCanvasTexture(128, 160, (ctx, w, h) => {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, w, h);

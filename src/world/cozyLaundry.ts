@@ -1,3 +1,4 @@
+import { waitingBench } from './laundryTierProps.ts';
 import * as THREE from 'three';
 import { ColoredParts } from './coloredParts.ts';
 import { makeRoofTexture } from './stylized.ts';
@@ -69,7 +70,7 @@ export function laundryDetails(g: THREE.Group, premium: boolean) {
   const x = premium ? 4.72 : 2.44;
   const z = premium ? 3.79 : 2.16;
   const height = premium ? 3.4 : 2.61;
-  const lamp = new THREE.MeshStandardMaterial({ color: 0xffecba, emissive: 0xffb244, emissiveIntensity: 0.8 });
+  const lamp = new THREE.MeshStandardMaterial({ color: premium ? 0xffd69a : 0xf5faf9, emissive: premium ? 0xffa552 : 0xe4eff2, emissiveIntensity: 0.8 });
   const glass = new THREE.BoxGeometry(0.16, 0.24, 0.15);
   for (const dir of [-1, 1]) {
     p.box(ivory, 0.29, height, 0.25, dir * x, height / 2, z);
@@ -81,6 +82,7 @@ export function laundryDetails(g: THREE.Group, premium: boolean) {
     g.add(shade);
   }
   if (!premium) {
+    waitingBench(p);
     for (let i = -2; i <= 2; i++) {
       p.box(0x68a4b9, 0.87, 0.56, 0.022, i * 0.91, 0.47, 2.141);
       p.box(0x99cfda, 0.8, 0.48, 0.022, i * 0.91, 0.47, 2.155);

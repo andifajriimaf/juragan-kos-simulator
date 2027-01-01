@@ -1,3 +1,5 @@
+import { removeAndDispose } from './disposeObject.ts';
+import { laundryLoad } from './laundryTierProps.ts';
 import * as THREE from 'three';
 import type { GameState } from '../types';
 import type { AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
@@ -22,7 +24,6 @@ export interface PlayerCarryVisualsHost {
   doorDroppedKresekGroup: THREE.Group | null;
   doorDroppedPkgGroup: THREE.Group | null;
   mat(color: number, roughness?: number, map?: THREE.Texture): THREE.Material;
-  createLaundryBasketMesh(clean: boolean, clothesCount?: number): THREE.Group;
 }
 
 // Reusable scratch vector to keep per-frame hand tracking at zero GPU/heap allocations
@@ -49,11 +50,17 @@ export function updatePlayerCarryKresekHand(
 export function syncPlayerCarryPropsVisuals(host: PlayerCarryVisualsHost, state: GameState): void {
   const matFn = (c: number, r?: number, m?: THREE.Texture) => host.mat(c, r, m);
 
+  const premium = Boolean(state.upgrades.laundry_mewah);
+  if (host.playerLaundryBasket && host.playerLaundryBasket.userData.luxury !== premium) {
+    removeAndDispose(host.playerRoot, host.playerLaundryBasket);
+    host.playerLaundryBasket = null;
+  }
   if (!host.playerLaundryBasket) {
     const holder = new THREE.Group();
     holder.position.set(0, 0.92, 0.34);
-    const dirty = host.createLaundryBasketMesh(false);
-    const clean = host.createLaundryBasketMesh(true);
+    holder.userData.luxury = premium;
+    const dirty = laundryLoad(premium, false);
+    const clean = laundryLoad(premium, true);
     holder.add(dirty);
     holder.add(clean);
     holder.visible = false;

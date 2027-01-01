@@ -4105,7 +4105,7 @@ class JuraganKosGame {
       ? pool[Math.floor(Math.random() * pool.length)]
       : LAUNDRY_CUSTOMER_POOL[Math.floor(Math.random() * LAUNDRY_CUSTOMER_POOL.length)];
     const pick = tenantSub ?? fallbackPick;
-    const serviceTier = pickLaundryServiceTier(this.state.weather);
+    const serviceTier = pickLaundryServiceTier(this.state.weather, Math.random, Boolean(this.state.upgrades.laundry_mewah));
     const clothesCount = 1 + Math.floor(Math.random() * 4); // 1..4 pakaian
     const pricePerItem = laundryPricePerItem(Boolean(this.state.upgrades.laundry_mewah), serviceTier);
     const baseTotal = clothesCount * pricePerItem;

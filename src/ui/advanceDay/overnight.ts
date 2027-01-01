@@ -1,3 +1,4 @@
+import { showLaundryKilatReport } from '../../game/economy/laundryService.ts';
 import { computeLaundryNetProfit } from '../../game/economy/laundryAudit.ts';
 import { closeLaundryShop } from '../../game/core/laundryShop.ts';
 import { recordMonthlyCareDay } from '../../game/core/monthlyGoals.ts';
@@ -28,7 +29,7 @@ export function settleSideBusinessAndOvernight(ctx: AdvanceDayCtx): void {
     const report = computeLaundryNetProfit(st);
     events.push(
       `Omzet Laundry kemarin: ${l.todayCustomersServed} pelanggan (${l.todayClothesWashed} pakaian) = ${formatRupiah(l.todayRevenue)} · Sisa deterjen: ${risk.laundrySupplies ?? 0} pcs`,
-      `Biaya Laundry ${formatRupiah(report.totalCost)} · Bersih ${formatRupiah(report.netProfit)} · Kilat terlambat ${l.todayLate ?? 0}`
+      `Biaya Laundry ${formatRupiah(report.totalCost)} · Bersih ${formatRupiah(report.netProfit)}${showLaundryKilatReport(st) ? ` · Kilat terlambat ${l.todayLate ?? 0}` : ''}`
     );
     l.todayCustomersServed = 0;
     l.todayClothesWashed = 0;

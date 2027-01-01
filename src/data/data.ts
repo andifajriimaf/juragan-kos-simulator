@@ -328,7 +328,7 @@ export const GLOBAL_UPGRADES: GlobalUpgradeItem[] = [
     name: 'Upgrade Laundry Premium',
     price: 3_000_000,
     ratingBonus: 0.45,
-    description: 'Renovasi toko Laundry jadi Laundry Premium beraksen marmer & emas! Tarif naik jadi Rp 7.000/pcs (+40%) & cuci 25% lebih cepat. Butuh Usaha Laundry.',
+    description: 'Reguler Rp 7.000 dan Kilat Rp 10.000 per pakaian. Cuci 25% lebih cepat, lengkap dengan troli, sofa dan kasir digital. Butuh Usaha Laundry.',
   },
 ];
 
@@ -350,7 +350,7 @@ export const SIDE_BUSINESS_CATALOG: SideBusinessCatalogItem[] = [
     dailyIncome: 0,
     accentHex: 0x0284c7,
     signText: 'LAUNDRY KILOAN',
-    description: 'Modal Rp 3,5 juta lengkap 3 mesin cuci & pengering tingkat! Tuang detergen/pewangi, cuci & keringkan terpisah, plus kasir Tunai/QRIS.',
+    description: 'Reguler Rp 5.000 per pakaian dengan 3 mesin cuci & pengering tingkat. Tuang detergen/pewangi, cuci & keringkan terpisah, plus kasir Tunai/QRIS.',
   },
 ];
 
