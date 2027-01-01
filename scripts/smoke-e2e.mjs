@@ -1250,8 +1250,10 @@ async function runStage(chromeBin, stage) {
     await cdp.waitFor(`(() => {
       const cards = [...document.querySelectorAll('.ds-card')].map(card => card.dataset.product).sort();
       const tabs = [...document.querySelectorAll('.ds-tabs button')].map(tab => tab.textContent);
+      const rooms = [...document.querySelectorAll('.ds-tabs .ds-more optgroup[label="Ruangan"] option')].map(option => option.value);
       return JSON.stringify(cards) === ${JSON.stringify(JSON.stringify(regular))} &&
-        ${JSON.stringify(Object.keys(ROOM_MENUS))}.every(room => tabs.includes(room));
+        tabs.join('|') === 'Semua|Furnitur|Dekorasi|Elektronik|Dinding' &&
+        ${JSON.stringify(Object.keys(ROOM_MENUS))}.every(room => rooms.includes(room));
     })()`, 'Katalog lengkap dan menu ruangan');
     const balanceBefore = await cdp.eval("document.querySelector('.ds-balance').textContent");
     await cdp.click('.ds-detail .ds-primary', 'Coba bean bag');

@@ -41,7 +41,8 @@
 .ds-tabs, .ds-strip { overflow-x: auto; scrollbar-width: none; overscroll-behavior: contain; }
 .ds-tabs { margin-bottom: 5px; }
 .ds-tabs button { flex: 1 0 auto; border-radius: 18px; padding: 4px 9px; }
-.ds-tabs button:last-child:not([aria-pressed=true]) { background-color: #f5dbab; }
+.ds-tabs .ds-more { font: inherit; font-weight: 700; color: #314b28; background: #fff7e6; border: 1px solid #cda768; border-radius: 15px; padding: 5px; min-height: 36px; max-width: 24vw; }
+.ds-tabs .ds-more:has(option:checked:not([value=""])) { background: #426c2c; color: white; }
 .ds-strip .ds-card {
   flex: 1 0 max(110px, calc(20% - 5px)); min-width: 0; padding: 3px;
   display: grid; justify-items: center; background: #fffaf0; border-radius: 13px;
