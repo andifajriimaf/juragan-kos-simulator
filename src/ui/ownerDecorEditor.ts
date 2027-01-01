@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { furnitureLabel, placementError, type Layout, type PieceId } from '../game/core/ownerDecor.ts';
 import { isPartitionId, PARTITION_LIMIT, type PartitionKind } from '../game/core/ownerPartitions.ts';
 import { ownerRoomSize } from '../game/core/ownerRoom.ts';
-import { isWeekly, isOwnedId, OWNER_FURNITURE_CATALOG, type OwnedId, type OwnedFurniture, readOwnerFurniture, OWNER_FURNITURE_LIMIT } from '../game/core/ownerFurniture.ts';
+import { isRoomSku, isWeekly, isOwnedId, OWNER_FURNITURE_CATALOG, type OwnedId, type OwnedFurniture, readOwnerFurniture, OWNER_FURNITURE_LIMIT } from '../game/core/ownerFurniture.ts';
 import type { Furniture } from '../world/ownerLayout';
 import type { OwnerRoomScene } from '../world/ownerRoomScene';
 import { toStagePoint } from './interactions/touchPick';
@@ -426,7 +426,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
   const shop = createDecorShop(ui, layout, host, signal, async (sku, current) => {
     const invalid = layoutError(layout.items, layout.house);
     if (invalid) return invalid;
-    if (!isWeekly(sku)) {
+    if (!isWeekly(sku) && !isRoomSku(sku)) {
       if (!room.catalogAssets) return 'Model tidak tersedia.';
       await room.catalogAssets.ensure(sku);
       if (!room.catalogAssets.has(sku)) return 'Model belum bisa dimuat.';

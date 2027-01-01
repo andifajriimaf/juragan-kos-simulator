@@ -1,5 +1,5 @@
 import { PARTITIONS, PARTITION_KINDS, type PartitionKind } from '../game/core/ownerPartitions.ts';
-import { weeklyItem,isWeekly } from '../game/core/ownerFurniture.ts';
+import { ROOM_MENUS, weeklyItem, isWeekly } from '../game/core/ownerFurniture.ts';
 import type { HomeState } from '../game/core/ownerLife.ts';
 import { formatRp } from '../data/data.ts';
 import {
@@ -20,7 +20,7 @@ export interface DecorShopHost {
 const featured: FurnitureSku[] = ['nightstand', 'beanbag', 'plant', 'desk_lamp', 'bookshelf'];
 const skus = featured.concat((Object.keys(products) as FurnitureSku[]).filter(id => !featured.includes(id) && !isWeekly(id)));
 const mounts = { floor: 'Lantai', surface: 'Meja atau nakas belanja', window: 'Jendela', wall: 'Dinding' };
-const categories = ['Semua', 'Minggu ini', 'Furnitur', 'Dekorasi', 'Elektronik', 'Dinding', 'Gudang'];
+const categories = ['Semua', ...Object.keys(ROOM_MENUS), 'Minggu ini', 'Furnitur', 'Dekorasi', 'Elektronik', 'Dinding', 'Gudang'];
 const price = (n: number) => formatRp(n).replace('Rp ', 'Rp');
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, style: string, text = '') {
@@ -120,7 +120,7 @@ export function createDecorShop(ui: HTMLElement, layout: OwnerLayout, host: Deco
     const offset = reset ? 0 : strip.scrollLeft;
     const stored = category === 'Gudang';
     const weekly = category==='Minggu ini';
-    const options = stored ? layout.warehouse : weekly ? [weeklyItem(wallet.day)] : skus.filter(id => category === 'Semua' || products[id].category === category);
+    const options = stored ? layout.warehouse : weekly ? [weeklyItem(wallet.day)] : ROOM_MENUS[category] ?? skus.filter(id => category === 'Semua' || products[id].category === category);
     balance.textContent = price(wallet.money);
     balance.title = 'Furnitur ' + layout.inventory.items.length + '/' + OWNER_FURNITURE_LIMIT;
     message.textContent = '';

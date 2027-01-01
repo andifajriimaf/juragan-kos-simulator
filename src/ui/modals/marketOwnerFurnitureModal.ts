@@ -2,7 +2,7 @@ import type { GameState } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
 import { sfx } from '../../audio/index.ts';
 import { playActionJuice } from '../hud/actionJuice.ts';
-import { OWNER_FURNITURE_CATALOG, OWNER_FURNITURE_LIMIT, readOwnerFurniture } from '../../game/core/ownerFurniture.ts';
+import { shopSection, OWNER_FURNITURE_CATALOG, OWNER_FURNITURE_LIMIT, readOwnerFurniture } from '../../game/core/ownerFurniture.ts';
 import { ownerMarketSkus, quoteOwnerMarketItem, buyOwnerFurnitureInMarket, type OwnerMarketShop } from '../../game/sideZone/ownerFurnitureMarket.ts';
 import { MARKET_SHOP_INFO } from '../../game/sideZone/marketHours.ts';
 import type { MarketShopModalHost } from './marketShopModal.ts';
@@ -23,14 +23,14 @@ const mountLabel = { floor: 'Lantai', surface: 'Atas meja/nakas', wall: 'Dinding
 export function renderMarketOwnerFurnitureRows(state: GameState, shop: OwnerMarketShop, affordableOnly: boolean): string {
   const inventory = readOwnerFurniture(state.ownerFurniture);
   let category = '';
-  return ownerMarketSkus(shop).map(sku => {
+  return ownerMarketSkus(shop).sort((a,b) => shopSection(a).localeCompare(shopSection(b))).map(sku => {
     const item = OWNER_FURNITURE_CATALOG[sku];
     const quote = quoteOwnerMarketItem(state, shop, sku);
     if (!quote.ok || (affordableOnly && !quote.canBuy)) return '';
     const owned = inventory.items.filter(p => p.sku === sku);
     const stored = owned.filter(p => !state.ownerDecor?.[p.id]).length;
-    const heading = item.category !== category ? `<h4 style="margin:6px 0 0;">${item.category}</h4>` : '';
-    category = item.category;
+    const heading = shopSection(sku) !== category ? `<h4 style="margin:6px 0 0;">${shopSection(sku)}</h4>` : '';
+    category = shopSection(sku);
     return `${heading}<div class="card-row" style="justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;">
       <div style="flex:1;min-width:0;">
         <div style="font-weight:700;font-size:13.5px;color:#1c1917;">${item.name} <span class="pill-tag">Dimiliki: ${owned.length}</span></div>

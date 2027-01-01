@@ -1,6 +1,7 @@
 import { PARTITIONS, PARTITION_KINDS, partitionKind, type PartitionKind } from '../game/core/ownerPartitions.ts';
 import type { PieceId } from '../game/core/ownerDecor.ts';
-import { isWeekly, type OwnedId } from '../game/core/ownerFurniture.ts';
+import { ROOM_ICONS, isRoomSku, isWeekly, type OwnedId } from '../game/core/ownerFurniture.ts';
+import roomAtlas from './decorAssets/rooms.webp';
 import atlas from './decorAssets/furniture.webp';
 import thumbnails from './decorAssets/furniture.json';
 
@@ -11,6 +12,7 @@ export interface DecorCard<Id extends PieceId = PieceId> {
 }
 
 const { cols, rows, frames } = thumbnails;
+const roomFrames = Object.keys(ROOM_ICONS); // 4 × 3, in catalogue order
 const thumbnailFrames = new Map(Object.entries(frames));
 const SWIPE_THRESHOLD = 7;
 
@@ -141,6 +143,13 @@ export function decorThumbnail(key: string) {
   if (key === 'room/homeClock') key = 'sku/wall_clock';
   if (key === 'room/homePhoto' || key === 'room/smallPhoto') key = 'sku/family_photo';
   const sku = key.slice(4);
+  if (key.startsWith('sku/') && isRoomSku(sku)) {
+    const index = roomFrames.indexOf(sku);
+    visual.style.backgroundImage = `url("${roomAtlas}")`;
+    visual.style.backgroundSize = "400% 300%";
+    visual.style.backgroundPosition = `${index % 4 / 3 * 100}% ${Math.floor(index / 4) * 50}%`;
+    return visual;
+  }
   if(key.startsWith('sku/') && isWeekly(sku)){
     visual.textContent={lantern:'🏮',orchid:'🪻',rattanLamp:'💡',stool:'🪑'}[sku];
     visual.classList.add('decor-rare');

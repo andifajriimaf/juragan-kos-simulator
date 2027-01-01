@@ -52,12 +52,15 @@ test('karpet tambahan boleh berada di bawah perabot; furnitur solid tidak tumpan
   assert.match(placementError({ ...a, x: 0, z: 2 }, [], 1), /pintu/);
 });
 
-test('24 SKU reguler dapat dibeli tanpa mengubah harga delapan barang lama', () => {
-  assert.equal(Object.keys(OWNER_FURNITURE_CATALOG).length,28);
+test('36 SKU reguler dapat dibeli tanpa mengubah harga delapan barang lama', () => {
+  assert.equal(Object.keys(OWNER_FURNITURE_CATALOG).length,40);
   const w=wallet(20_000_000);
   for(const sku of Object.keys(OWNER_FURNITURE_CATALOG) as Array<keyof typeof OWNER_FURNITURE_CATALOG>)
-    if (!isWeekly(sku)) assert.ok(buyOwnerFurniture(w,sku).ok);
-  assert.equal(w.ownerFurniture?.items.length,24);
+    if (!isWeekly(sku)) {
+      assert.ok(buyOwnerFurniture(w,sku).ok);
+      assert.equal(w.ownerFurniture?.items[0].sku,sku);
+      w.ownerFurniture = readOwnerFurniture(undefined);
+    }
   assert.equal(OWNER_FURNITURE_CATALOG.plant.price,65000);
   assert.equal(OWNER_FURNITURE_CATALOG.bin.price,25000);
 });
