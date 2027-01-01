@@ -469,6 +469,7 @@ export interface RandomEventTrackerState {
 
 export interface AlumniEntry {
   name: string; roomId: number; day: number; archetype: string;
+  visit?: { kind: 'reuni' | 'berbagi'; day: number; completed: boolean };
   relationship?: number; reason?: 'pindah_baik' | 'tidak_diketahui';
 }
 export interface DepartureEntry {
@@ -578,6 +579,10 @@ export interface StoryProgress {
   /** #38 Kenangan ulang tahun yang sudah dirayakan di Album RT 04 (`key:date`). */
   birthdayMemories?: string[];
   /** #41 Hari terakhir alumni mengirim kabar & oleh-oleh via WA. */
+  kosFriends?: { a: string; b: string; since: number; stage: number }[];
+  kosMoments?: { day: number; sender: string; text: string }[];
+  lastKosMomentDay?: number;
+  lastVisitDay?: number;
   lastAlumniGiftDay?: number;
   /** #43 Rekor omzet Laundry harian tertinggi (untuk Koran RT 04 Akhir Musim). */
   bestLaundryDayRevenue?: number;

@@ -106,6 +106,7 @@ export interface PhoneCallbacks {
   /** D-35: pasang semua stok furnitur ke kamar yang belum memilikinya sekaligus. */
   onRoomsBulkInstall?: () => void;
   onClaimWeeklyChallenge?: () => void;
+  onInviteAlumni?: (index: number, kind: 'reuni' | 'berbagi') => void;
   onFulfillCommunityOrder?: () => void;
   onClaimAlbumMilestone?: (milestoneId: 'half' | 'full') => void;
   onPayLebaranThr?: () => void;

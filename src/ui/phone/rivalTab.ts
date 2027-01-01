@@ -1,3 +1,4 @@
+import { renderKosLife } from './kosLifeCard.ts';
 import { agendaIcon } from './agendaUi.ts';
 // Layar Rival & Prestasi di HP Juragan (tab "rival"): perbandingan dengan Kos
 // Melati, tier reputasi, gosip kampung, review CariKos, cerita pribadi, koleksi
@@ -127,6 +128,7 @@ function renderRivalTabContent(ctx: RivalTabContentCtx): string {
         `
       : view.rivalTab === 'cerita'
       ? `
+          ${renderKosLife(st)}
           ${renderIntroJournal(st)}
           <details class="mini-fold"><summary>Statistik Cabang</summary>
             <div>Hari ${st.day} · ${st.tenantsServed} penghuni dilayani</div>

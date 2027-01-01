@@ -2,6 +2,7 @@
 // Dipindah dari `main.ts` supaya orkestrator tidak lagi memegang aturan bisnis HP.
 // Teks, harga, urutan cek, dan angka TIDAK diubah — hanya sumber `this` diganti host.
 
+import { inviteAlumni } from '../../game/tenant/kosLife.ts';
 import type { FurnitureType, GameState, KosThemeId, RoomState, StaffId, WallPaintId, YardDecorId, DailyTaskFocusId, EndgameGoalId } from '../../types.ts';
 import { answerLaundryWa } from '../../game/economy/laundryWa.ts';
 import type { PhoneCallbacks } from './JuraganPhoneUI.ts';
@@ -1004,6 +1005,11 @@ function phoneThemeCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
     },
     onClaimWeeklyChallenge: () => {
       host.claimWeeklyChallenge();
+    },
+    onInviteAlumni: (index, kind) => {
+      if (!inviteAlumni(host.state, index, kind)) return;
+      host.syncAndSave();
+      host.toast('Undangan terkirim. Besok pagi cek WA, ya!');
     },
     onFulfillCommunityOrder: () => {
       host.fulfillCommunityOrder?.();

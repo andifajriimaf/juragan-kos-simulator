@@ -1,3 +1,5 @@
+import { availableVisit, canSayGoodbye, kosLifeMorning } from '../../game/tenant/kosLife.ts';
+import { escapeHtml } from '../html.ts';
 import { recordTenantDeparture } from '../../game/tenant/tenantDeparture.ts';
 import { generateProspectiveTenant } from '../../data/data.ts';
 import { ECONOMY_CONFIG, getRatingTierInfo } from '../../data/economyConfig.ts';
@@ -172,9 +174,23 @@ export function settleMorningSurprises(ctx: AdvanceDayCtx): void {
     events.push(`🎂 Hari ini ulang tahun ${names}! Beri bingkisan untuk 2× ♥, WA spesial, & kartu kenangan Album RT 04.`);
   }
 
+  const moment = kosLifeMorning(st);
+  if (moment) {
+    if (moment.satisfaction) for (const resident of moment.residents) host.adjustTenantSatisfaction(resident, moment.satisfaction);
+    if (moment.rating) host.clampRating(moment.rating, 'satisfaction');
+    host.pushWaSimple(moment.roomIndex, moment.text, moment.roomIndex < 0 ? { name: moment.sender, role: 'Alumni Kos' } : undefined);
+    const benefit = moment.rating ? '+' + moment.rating.toFixed(2) + '★' : '+' + moment.satisfaction + ' kepuasan';
+    events.push('💌 ' + escapeHtml(moment.sender) + ' · ' + benefit + ' · Baca WA atau Prestasi → Cerita');
+  } else if (availableVisit(st)?.person.day === st.day - 3) {
+    events.push('🎓 Ada kabar alumni. Buka HP → Prestasi → Cerita untuk mengundang mereka.');
+  }
+
+  const leaving = rooms.findIndex((_, index) => canSayGoodbye(st, index));
+  if (leaving >= 0) events.push('🏡 Kamar ' + rooms[leaving].id + ' bisa pamit baik-baik hari ini. Ajak ngobrol jika ingin melepasnya jadi alumni. Tanpa tindakan, sewa tetap berjalan.');
+
   // #41 Kabar & oleh-oleh dari alumni kos yang sudah lulus/pindah
-  const alumniGift = tryTriggerAlumniGiftEvent(st);
-  if (alumniGift.triggered && alumniGift.alumniName && alumniGift.waMessage) {
+  const alumniGift = moment?.roomIndex === -1 ? null : tryTriggerAlumniGiftEvent(st);
+  if (alumniGift?.triggered && alumniGift.alumniName && alumniGift.waMessage) {
     host.pushWaSimple(0, alumniGift.waMessage, { name: alumniGift.alumniName, role: 'Alumni Kos' });
     if (alumniGift.ratingDelta && alumniGift.ratingDelta > 0) {
       host.clampRating(alumniGift.ratingDelta, 'satisfaction');
