@@ -314,6 +314,12 @@ function buildCentralPondBenches(host: GardenPondsHost, cxK: number, czK: number
     pb.position.set(pbx, 0, czK);
     pb.rotation.y = side === -1 ? Math.PI / 2 : -Math.PI / 2;
     const bench = new PondParts();
+    // Rumput di bawah bangku tetap dalam tapak duduk, menyatu dengan mesh bangku.
+    bench.box(0x60472d, 0, .032, 0, 1.64, .046, .52);
+    bench.box(0x73943f, 0, .068, 0, 1.59, .036, .48);
+    for (const x of [-.58, -.28, 0, .3, .59]) {
+      bench.box(x < 0 ? 0x94b34d : 0x829f40, x, .099, -.17, .21, .05, .13);
+    }
     // Continuous seat support also catches taps in the gaps between slats.
     bench.box(0x814628, 0, .409, 0, 1.56, .028, .44);
     for (const sz of [-.18, -.06, .06, .18]) bench.box(0xd98a47, 0, .45, sz, 1.62, .06, .108);

@@ -1,3 +1,4 @@
+import { porchPlanters } from './cozyVeranda.ts';
 import { batchBuildingBoxes } from './buildingBoxBatch.ts';
 // Fasad Kos Mewah modern: fasia slate gelap, pilar marmer + LED sconce,
 // pilar lantai 2 mewah, pagar gerbang marmer, & papan nama kos. Dipisah dari
@@ -95,12 +96,13 @@ export function buildLuxuryFacadeGroup(
   }
   batchBuildingParts(host.fasadMewahGroup);
   batchBuildingBoxes(host.fasadMewahGroup);
+  host.fasadMewahGroup.add(porchPlanters(false));
   // Luxury gold-trimmed residence board (dynamically updated with kosName!)
   const resSign = new THREE.Mesh(
-    new THREE.PlaneGeometry(4.6, 0.98),
+    new THREE.PlaneGeometry(3.2, 0.84),
     new THREE.MeshBasicMaterial({ map: host.makeResidenceSignTexture(host.currentKosName), transparent: true })
   );
-  resSign.position.set(0, 3.38, -1.0);
+  resSign.position.set(0, 3.52, -0.82);
   host.resSignMesh = resSign;
   host.fasadMewahGroup.add(resSign);
   host.scene.add(host.fasadMewahGroup);
