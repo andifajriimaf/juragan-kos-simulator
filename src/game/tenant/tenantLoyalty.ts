@@ -226,6 +226,7 @@ export function computeTenantLoyalty(state: GameState, roomId: number, tenant: T
 
   score -= Math.min(15, Math.max(0, tenant.missedPayments ?? 0) * 3);
   score += decisionLoyaltyBonus(state, tenant.name, roomId);
+  if (state.kosIdentity === 'keluarga') score += 5;
 
   return clampLoyalty(score);
 }

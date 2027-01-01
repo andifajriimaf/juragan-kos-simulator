@@ -1,3 +1,5 @@
+import { identities, isIdentity } from '../../game/core/kosIdentity.ts';
+import { identityCard } from './kosIdentityCard.ts';
 // Aplikasi Kamar Kos di layar HP Juragan: tampil seperti aplikasi HP lainnya
 // (header + daftar kamar yang bisa di-scroll), bukan modal terpisah.
 // Isi & aksi memakai modul yang sama dengan modal Kamar Kos.
@@ -40,6 +42,7 @@ function roomSummary(room: RoomState, rent: number, partial: boolean): string {
 export function renderRoomsTab(st: GameState, focusRoomId?: number | null): string {
   const risk: NonNullable<GameState['risk']> = st.risk ?? { loanBalance: 0 };
   const { occupied, total } = occupiedSummary(st);
+  const badge = isIdentity(st.kosIdentity) ? identities[st.kosIdentity].icon : '';
   const filterLabel: Record<RoomStatusFilter, string> = {
     all: 'Semua',
     occupied: 'Terisi',
@@ -50,6 +53,7 @@ export function renderRoomsTab(st: GameState, focusRoomId?: number | null): stri
   const activeFilter = getActiveRoomFilter();
   const promoOn = Boolean(st.promoDiscountActive);
   const manage = `
+    ${identityCard(st)}
     <div class="bank-promo-card ${promoOn ? 'active' : ''}">
       <div style="min-width:0;">
         <div class="bank-promo-title">Promo diskon 15%</div>
@@ -72,7 +76,7 @@ export function renderRoomsTab(st: GameState, focusRoomId?: number | null): stri
       <div class="phone-app-header rooms-header">
         ${phoneIcon('rooms')}
         <div class="phone-header-copy">
-          <div class="wa-chat-name">Kamar Kos</div>
+          <div class="wa-chat-name">Kamar Kos${badge ? ' ' + badge : ''}</div>
           <div class="wa-chat-sub">${activeFilter === 'all' ? `${occupied} dari ${total} terisi` : filterLabel[activeFilter]}</div>
         </div>
         ${slimMenu('Kelola kamar', phoneIcon('gear'), manage)}

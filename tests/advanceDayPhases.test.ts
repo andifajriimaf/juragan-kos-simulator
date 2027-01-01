@@ -372,3 +372,25 @@ for (const [scenario, pickedUp, payoutReceived, delta] of [
     assert.equal(st.buDewiOrder, null);
   });
 }
+
+test('Kos Karyawan mengurangi peluang telat sejak pagi tanpa mengubah tarif kontrak', () => {
+  // Peluang dasar setelah loyalitas sekitar 12%, turun ke sekitar 10% dengan spesialisasi.
+  for (const ready of [false, true]) {
+    const st = createInitialState();
+    st.day = 6;
+    const room = st.rooms[0];
+    room.tenant = makeTenant({ nextBillDay: st.day });
+    Object.assign(room.furniture, { lemari: true, ac: ready });
+    const { ctx } = createHarness(st);
+    const original = Math.random;
+    try {
+      Math.random = () => 0.11;
+      settleTenantsAndRating(ctx);
+    } finally {
+      Math.random = original;
+    }
+    assert.equal(st.kosIdentity, ready ? 'karyawan' : undefined);
+    assert.equal(room.tenant.rentStatus, ready ? 'due' : 'late');
+    assert.equal(room.tenant.agreedRent, 500000);
+  }
+});

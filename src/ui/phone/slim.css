@@ -193,3 +193,26 @@
   #phone-screen-body.phone-slim .room-door { grid-row: span 2; }
   #phone-screen-body.phone-slim .slim-status { max-width: 100%; justify-self: start; padding: 2px 5px; }
 }
+
+#phone-screen-body.phone-slim .kos-identity {
+  margin-bottom: 6px;
+  border-radius: 12px;
+  background: var(--sand);
+  color: var(--pine);
+  font-size: var(--copy);
+  overflow-wrap: anywhere;
+  & summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 0 8px;
+    min-height: 44px;
+  }
+  &[open] > summary span { transform: rotate(90deg); }
+  & > div, & .kos-path > div { padding: 0 7px 7px; }
+  & p { margin: 5px 0; color: var(--ink); }
+  & .kos-path { background: var(--paper); margin-top: 4px; border-radius: 9px; }
+  & .kos-path[open] summary { color: #82461e; }
+  & button { width: 100%; white-space: normal; min-height: 44px; font: inherit; }
+}

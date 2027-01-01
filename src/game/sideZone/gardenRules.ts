@@ -729,7 +729,7 @@ export function harvestGardenPlot(
       return { ok: false, reason: space.reason };
     }
   }
-  const goldChance = computeGoldHarvestChance(plot);
+  const goldChance = computeGoldHarvestChance(plot) + (state.kosIdentity === 'asri' ? 0.05 : 0);
   const isGold = rng() < goldChance;
   const effectivePrice = isGold ? getGoldHarvestPrice(spec) : spec.sellPrice;
 

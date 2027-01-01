@@ -559,6 +559,17 @@ function handlePhoneMapSection(ctx: PhoneClickCtx): boolean {
 
 function handlePhoneRoomsSection(ctx: PhoneClickCtx): boolean {
   const { host, st, pick, click } = ctx;
+  const focus = pick('[data-kos-focus]')?.dataset.kosFocus;
+  if (focus) {
+    click();
+    host.cb.onKosFocus?.(focus);
+    host.render();
+    for (const selector of ['.rooms-header .slim-menu', '.kos-identity']) {
+      const card = host.screenEl.querySelector<HTMLDetailsElement>(selector);
+      if (card) card.open = true;
+    }
+    return true;
+  }
   // ── Kamar Kos (di dalam layar HP) ──
   // D-35: aksi massal untuk semua kamar (pasang stok, tagih semua, servis semua).
   if (pick('[data-batch-install]')) {

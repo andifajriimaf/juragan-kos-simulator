@@ -43,9 +43,10 @@ export function getProspectiveArrivalRateMultiplierValues(
   promoDiscountActive: boolean | undefined,
   bannerInstalled: boolean | undefined,
   badReviewPenaltyUntilDay: number | undefined,
-  day: number
+  day: number,
+  identity?: GameState['kosIdentity']
 ): number {
-  let rate = 1.0;
+  let rate = identity === 'mahasiswa' ? 1.15 : 1.0;
   if (promoDiscountActive) rate *= 2.0;
   if (bannerInstalled) rate *= 1.45;
   if (badReviewPenaltyUntilDay && day <= badReviewPenaltyUntilDay) {
@@ -59,13 +60,15 @@ export function getProspectiveArrivalRateMultiplier(params: {
   promoDiscountActive?: boolean;
   bannerInstalled?: boolean;
   badReviewPenaltyUntilDay?: number;
+  identity?: GameState['kosIdentity'];
   day: number;
 }): number {
   return getProspectiveArrivalRateMultiplierValues(
     params.promoDiscountActive,
     params.bannerInstalled,
     params.badReviewPenaltyUntilDay,
-    params.day
+    params.day,
+    params.identity
   );
 }
 

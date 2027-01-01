@@ -1,3 +1,4 @@
+import { isIdentity } from '../core/kosIdentity.ts';
 import { readOwnerLife } from '../core/ownerLife.ts';
 import { normalizeWeather } from '../core/seasons.ts';
 import { laundryOrderRate } from '../economy/laundryService.ts';
@@ -360,6 +361,9 @@ export function migrateSave(raw: string): GameState | null {
     // Save lawas bisa tidak punya angka dasar ini. Tanpa default, `tenantsServed += 1`
     // di main.ts berubah jadi NaN lalu tersimpan sebagai null (progres rusak).
     parsed.day = Number.isFinite(parsed.day) ? parsed.day : 1;
+    if (!isIdentity(parsed.kosFocus)) delete parsed.kosFocus;
+    if (!isIdentity(parsed.kosIdentity) || parsed.kosIdentityDay !== parsed.day) delete parsed.kosIdentity;
+    if (parsed.kosIdentityDay !== parsed.day) delete parsed.kosIdentityDay;
     parsed.weather = normalizeWeather(parsed.weather);
     parsed.rainOccurredToday = parsed.rainOccurredToday === true || parsed.weather === 'rain';
     parsed.timeOfDay = Number.isFinite(parsed.timeOfDay) ? parsed.timeOfDay : 7.5;
