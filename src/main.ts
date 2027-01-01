@@ -1,3 +1,5 @@
+import { selectPath } from './story/legacy';
+import { letter, pathPicker, nextStep } from './ui/legacy';
 import { LAKE_MARKET_SPAWN, LAKE_KOS_SPAWN, LAKE_ROAD_NORTH_Z } from './game/sideZone/lakeMapLayout.ts';
 import { DeferredFrameWork } from './game/core/deferredFrameWork';
 import { FirstKosLoad } from './ui/firstKosLoad';
@@ -6307,10 +6309,17 @@ class JuraganKosGame {
     const sp = ensureStoryProgress(this.state);
     if (chapterId === MAX_STORY_LEVEL) {
       this.openModal('Legenda Juragan Kampung', `
-        <div class="dialog-bubble"><b>Pak RT Hendra</b><p>“Dulu kamu pulang untuk menjaga tiga kamar. Sekarang lihat berapa orang yang pernah menyebut tempat ini rumah.”</p>
-        <p>Hari ke-${this.state.day} · ${this.state.tenantsServed} penghuni terlayani · ${sp.alumni?.length ?? 0} alumni · ${sp.completedCharacterArcs?.length ?? 0} kisah tuntas</p>
-        <p>Ayah, Ibu, gerbang ini akan selalu terbuka.</p></div>
-        <button class="btn-success" id="continue-village">Kembali ke kampung</button>`);
+        ${letter(this.state)}
+        ${pathPicker(this.state)}
+        <button class="btn-success" style="width:100%;min-height:44px" id="continue-village">Kembali ke kampung</button>`);
+      this.elModalBody.querySelectorAll<HTMLButtonElement>('[data-legacy]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (!selectPath(this.state, btn.dataset.legacy ?? '')) return;
+          this.save();
+          this.closeModal();
+          this.toast(nextStep(this.state));
+        });
+      });
       document.getElementById('continue-village')?.addEventListener('click', () => this.closeModal());
     } else if (chapterId === 15 && !sp.epilogueSeen) {
       this.openEpilogueEndingModal();
