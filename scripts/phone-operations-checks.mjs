@@ -42,6 +42,7 @@ export function checkPhoneOperations(phone, body, check, checkSlim, back, recipi
   const reduced = document.body.classList.contains('reduce-motion');
   document.body.classList.add('reduce-motion');
   try {
+    body.querySelector('[data-app="cuaca"]').closest('details').querySelector('summary').click();
     tap('[data-app="cuaca"]');
     check(!body.getAnimations().some(a => a.playState === 'running'), 'Transisi tetap aktif saat gerakan dikurangi');
     tap('[data-weather-back]');
@@ -120,7 +121,21 @@ export function checkPhoneOperations(phone, body, check, checkSlim, back, recipi
       button.scrollWidth <= button.clientWidth + 1;
   }), 'Nominal setoran terpecah atau terpotong');
   tap('[data-bank-tab="keuangan"]');
-  checkRows('.fin-detail-row');
+  const finance = body.querySelector('.phone-scroll-body');
+  check(finance.scrollHeight <= 4 * finance.clientHeight, 'Keuangan terlalu panjang sebelum rincian dibuka');
+  for (const id of ['forecast', 'payback']) {
+    const section = '[data-phone-section="' + id + '"]';
+    tap(section + ' > summary');
+    const entries = body.querySelectorAll(section + ' .fin-entry');
+    for (const entry of entries) {
+      const summary = entry.querySelector('summary');
+      check(summary.offsetHeight >= 44, 'Ringkasan arus kas atau investasi terlalu kecil');
+      summary.click();
+      checkRows(section + ' .fin-entry[open] .fin-detail-row');
+      summary.click();
+    }
+    tap(section + ' > summary');
+  }
   st.risk = { ...st.risk, loanBalance: 3_000_000, loanSource: 'bank', unpaidStaffSalary: 250_000 };
   phone.open(st, 'bank');
   tap('[data-bank-tab="pinjaman"]');

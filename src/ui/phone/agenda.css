@@ -31,7 +31,10 @@
     overscroll-behavior: contain; scrollbar-width: none; padding: var(--gap); gap: var(--gap);
     background: var(--cream); font-size: var(--copy);
   }
-  & .phone-ctx-tip { order: 1; }
+  & .phone-tip-section { order: 1; flex: none; }
+  & .phone-tip-section > summary { min-height: 44px; align-content: center; cursor: pointer; }
+  & .phone-ctx-tip { margin: 0; padding: 5px; flex-wrap: wrap; }
+  & .phone-ctx-tip-copy { flex-basis: 120px; }
   & .task-header { flex-wrap: wrap; row-gap: 0 !important; }
   & .agenda-body, & [data-agenda] { line-height: 1.2; }
   & :is(.agenda-sheet,.agenda-tx) > summary { list-style: none; cursor: pointer; }
@@ -106,6 +109,14 @@
   & :is(.gp-goal-row, .fin-detail-row) > :first-child { flex: 1 1 132px; }
   & :is(.gp-goal-row, .fin-detail-row) > :last-child { margin-left: auto; max-width: 100%; }
   & :is(.fin-card-head, .gp-posttut-card > div:first-child) { flex-wrap: wrap; }
+  & .fin-entry { border-top: 1px solid var(--line); }
+  & .fin-entry > summary {
+    min-height: 44px; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+    gap: 2px 6px; color: var(--ink); font-size: var(--note);
+  }
+  & .fin-entry > summary b { margin-left: auto; color: var(--pine); }
+  & .fin-entry[open] > summary { color: var(--rust); }
   & .agenda-more { margin: 8px 0 2px; color: var(--pine); }
 
   /* Kalender */
@@ -143,7 +154,7 @@
   & .selected .cal-mark-event { background: #b5f4bf; }
   & .selected .cal-mark-due { background: #ffd17c; }
   & .cal-legend { justify-content: center; gap: 12px; padding: 3px 0 0; color: #75644c; font-size: var(--note); }
-  & .agenda-month ~ .phone-ctx-tip { margin-top: 36px; }
+  & .agenda-month ~ .phone-tip-section { margin-top: 36px; }
   & .agenda-panel :is(.cal-pill, .cal-remind-btn) { font-size: var(--note); line-height: 1.3; }
   & .cal-remind-btn { min-height: 44px; }
 

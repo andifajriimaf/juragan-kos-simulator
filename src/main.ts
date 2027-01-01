@@ -3697,7 +3697,7 @@ class JuraganKosGame {
     }
     const isDecor = id === 'karpet' || id === 'tanaman' || id === 'poster';
     const isBath = id === 'kloset' || id === 'shower' || id === 'wastafel';
-    this.phone.shopCategory = kind === 'paint' || isDecor ? 'dekor_cat' : isBath ? 'kamar_mandi' : 'furnitur';
+    this.phone.shopCategory = kind === 'paint' ? 'dekor_cat' : isDecor ? 'dekorasi' : isBath ? 'kamar_mandi' : 'furnitur';
     this.phone.refresh(this.state);
     requestAnimationFrame(() => {
       const hl = this.phone.screenEl.querySelector('.shop-requested');

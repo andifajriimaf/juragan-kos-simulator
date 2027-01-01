@@ -157,7 +157,16 @@
     font-size: var(--label); white-space: normal; line-height: 1.25;
   }
   & .shop-payback-note { font-size: var(--label); padding: 6px; }
-  & :is(.phone-paint-grid,.phone-shop-grid) { grid-template-columns: 1fr; }
+  & .phone-shop-grid { grid-template-columns: 1fr; }
+  & .paint-swatch { width: 90%; height: 14px; border-radius: 6px; box-shadow: inset 0 0 0 1px #6c462533; }
+  & .paint-option[open] .paint-swatch { grid-row: span 2; height: 32px; }
+  & .paint-option .phone-paint-chip { justify-content: center; background: var(--pine); color: white; }
+  & .paint-option .phone-paint-chip:disabled { background: var(--sand); color: var(--ink); opacity: 1; }
+  & .paint-option small { font-size: var(--label); }
+  & .shop-facts { padding-block: 0; }
+  & .shop-facts summary { min-height: 44px; align-content: center; font-size: var(--label); }
+  & .shop-facts summary::before { content: '＋ '; }
+  & .shop-facts[open] summary::before { content: '− '; }
   & .phone-rooms-body { display: flex; flex-direction: column; }
   & .room-rent-adj-btns { display: grid; grid-template-columns: repeat(3, minmax(44px, 1fr)); width: 100%; gap: 3px; }
   & .slim-room .room-adj-btn { white-space: nowrap; padding-inline: 1px; }

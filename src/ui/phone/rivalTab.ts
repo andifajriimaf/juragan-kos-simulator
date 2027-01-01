@@ -207,7 +207,37 @@ function renderRivalTabContent(ctx: RivalTabContentCtx): string {
         `;
 }
 
-function renderAchRows(filtered: { ach: (typeof ACHIEVEMENTS)[number]; claimed: boolean; unlocked: boolean }[], st: GameState): string {
+interface AchievementRow {
+  ach: (typeof ACHIEVEMENTS)[number];
+  claimed: boolean;
+  unlocked: boolean;
+}
+
+function renderAchRows(filtered: AchievementRow[], st: GameState): string {
+  if (filtered.length <= 5) return renderAchievementList(filtered, st);
+  const ready: AchievementRow[] = [];
+  const groups = new Map<string, AchievementRow[]>();
+  for (const row of filtered) {
+    if (row.unlocked && !row.claimed) {
+      ready.push(row);
+      continue;
+    }
+    const id = row.ach.id;
+    const group = row.ach.secret && !row.claimed ? 'Rahasia'
+      : /^(level_|legend_|sultan_|prestige_)/.test(id) ? 'Level &amp; reputasi'
+      : /^(ending_|story_|side_story|beat_rival)/.test(id) ? 'Cerita &amp; rival'
+      : /^(warung_|laundry_|hired_staff|entrepreneur)/.test(id) ? 'Usaha &amp; staf'
+      : 'Kos &amp; penghuni';
+    const items = groups.get(group) ?? [];
+    items.push(row);
+    groups.set(group, items);
+  }
+  return (ready.length ? renderAchievementList(ready, st) : '') +
+    Array.from(groups, ([title, items]) => `<details class="mini-fold" data-phone-section="award-${title}">
+      <summary>${title} (${items.length})</summary>${renderAchievementList(items, st)}</details>`).join('');
+}
+
+function renderAchievementList(filtered: AchievementRow[], st: GameState): string {
   return filtered.length > 0
       ? filtered
           .map(({ ach, claimed, unlocked }) => {
@@ -217,7 +247,7 @@ function renderAchRows(filtered: { ach: (typeof ACHIEVEMENTS)[number]; claimed: 
             const ready = unlocked && !claimed;
             const status = claimed ? 'Diklaim' : ready ? 'Siap diklaim' : 'Terkunci';
             return `
-              <details class="mini-fold achievement"${ready ? ' open' : ''}>
+              <details class="mini-fold achievement" data-phone-section="ach-${ach.id}">
                 <summary>${hidden ? 'Prestasi Rahasia' : escapeHtml(ach.title)}
                   <small>${status}${progress ? ` · ${Math.min(progress.current, progress.target)}/${progress.target}` : ''}</small>
                 </summary>

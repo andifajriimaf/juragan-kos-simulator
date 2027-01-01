@@ -52,6 +52,7 @@ export async function checkPhase8bPhone(phone, st, body, check) {
 
     st.money = 12_345_678;
     phone.open(st, 'renovasi');
+    body.querySelector('[data-renov-filter="all"]').click();
     const upgrade = [...body.querySelectorAll('[data-shop-upg]')]
       .filter(btn => !btn.disabled && upgradePurchasePreview(st, btn.dataset.shopUpg)).at(-1);
     check(upgrade, 'Renovasi untuk pratinjau tidak tersedia');
