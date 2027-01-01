@@ -14,11 +14,8 @@ import {
 import { renderMapIllustration } from './mapIllustration.ts';
 import {
   isMapPinId,
-  MAP_FLOOR_RECTS,
-  MAP_PIN_POINTS,
-  MAP_YARD_RECT,
+  playerMarker,
   type MapPinId,
-  type MapPoint,
   type MapZoneId,
 } from './mapLayout.ts';
 
@@ -47,12 +44,6 @@ const SPOT_DESCRIPTIONS: Readonly<Record<FastTravelTargetId, string>> = {
   laundry: 'Usaha laundry kiloan Blok B',
   warung_pecel: 'Warung pecel Bu Dewi',
 };
-
-function playerPin(point: MapPoint, zone: boolean): string {
-  const left = Math.max(12, Math.min(88, point.left));
-  return `<span class="map-player-pin${zone ? ' map-player-pin--zone' : ''}" data-map-player
-    style="left:${left}%;top:${point.top}%" aria-label="Posisi kamu sekarang">Kamu</span>`;
-}
 
 /** Nomor kamar dipisahkan dari ilustrasi agar setiap target ketuk berukuran minimal 44 px. */
 function renderFloorHtml(floor: KosMapFloor, hasPlayer: boolean, pinnedRoomId?: number): string {
@@ -154,35 +145,12 @@ export function renderMapTab(st: GameState, view?: MapTabView): string {
   const selectedPin: MapPinId | null = isMapPinId(rawSelectedPin) ? rawSelectedPin : null;
   const fastTravelSpots = buildFastTravelSpots(st);
 
-  const zonePinId: MapPinId | null = ownerRoom
-    ? 'rumah_juragan'
-    : zone === 'market'
-      ? 'pasar'
-      : zone === 'left_lot'
-        ? 'lahan_kiri'
-        : null;
-  const useZoneMarker = zonePinId !== null;
-
-
+  const useZoneMarker = ownerRoom || zone !== 'kos';
   const blockHasPlayer = !useZoneMarker && map.player.area === 'block';
-  const yardHasPlayer = !useZoneMarker && map.player.area === 'yard';
   const playerFloor = map.floors.find(f => blockHasPlayer && map.player.block === f.block && map.player.floor === f.floor);
-  const position = playerFloor ? MAP_FLOOR_RECTS[`${playerFloor.block}-${playerFloor.floor}`] : MAP_YARD_RECT;
-  const marker = zonePinId ? MAP_PIN_POINTS[zonePinId] : {
-    left: position.left + position.width * map.player.xRatio,
-    top: position.top + 5,
-  };
+  const marker = playerMarker(zone, ownerRoom, view?.playerPos);
   const floorsHtml = map.floors.map(f => renderFloorHtml(f, f === playerFloor, pin?.room)).join('');
-  const windows = map.floors.map(f => {
-    const rect = MAP_FLOOR_RECTS[`${f.block}-${f.floor}`];
-    return `<span class="atlas-windows" aria-hidden="true" style="left:${rect.left}%;top:${rect.top}%;width:${rect.width}%">
-      ${f.rooms.map(r => `<i class="${r.status}"></i>`).join('')}</span>`;
-  }).join('');
-  const illustrationHtml = renderMapIllustration({
-    floor2A: map.floors.some((f) => f.block === 'A' && f.floor === 2),
-    blockB: map.floors.some((f) => f.block === 'B'),
-    floor2B: map.floors.some((f) => f.block === 'B' && f.floor === 2),
-  });
+  const illustrationHtml = renderMapIllustration(st, marker, useZoneMarker);
   const kompleksSelected = selectedPin === 'kompleks';
   const fastPinsHtml = fastTravelSpots
     .map((spot) => renderFastPinHtml(spot, selectedPin, Boolean(pin?.gate)))
@@ -195,12 +163,8 @@ export function renderMapTab(st: GameState, view?: MapTabView): string {
       <div class="agenda-copy">Peta Kos<small>${map.occupiedCount}/${map.totalCount} kamar terisi</small></div>
     </div>
     <div class="phone-scroll-body agenda-body compact atlas">
-      <div class="map-board" data-map-key="${map.key}" aria-label="Denah kos">
-        ${illustrationHtml}${windows}
-        <div class="map-yard${yardHasPlayer ? ' has-player' : ''}">
-          <span class="map-yard-track">${playerPin(marker, useZoneMarker)}</span>
-        </div>
-      </div>
+      <button type="button" class="village-open" data-map-expand data-map-key="${map.key}">Buka Peta Kampung</button>
+      ${illustrationHtml}
       ${pin ? `<button class="agenda-card" data-app="tugas">📌 ${escapeHtml(pin.hint)}${targetRoom ? ` · Lantai ${targetRoom.floor}` : target ? ` · ${escapeHtml(target.label)}` : ''}</button>` : ''}
       ${tooltipHtml}
       <div class="atlas-places">

@@ -126,7 +126,7 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
     const ds = clickedBtn.dataset;
     const isNavOnly = Boolean(
       (ds.delivery && !ds.confirmPurchase) ||
-      ds.weatherBack !== undefined || ds.mid || ds.roomFilter || clickedBtn.id === 'wa-back' || ds.openApp || ds.app || ds.waFilter || ds.shopCat || ds.shopRoom || ds.billingBlock || ds.bankTab || ds.rivalTab || ds.renovFilter || ds.calDate || ds.waOpen || ds.mapRoom || ds.mapPin || ds.mapPinClose || clickedBtn.id === 'phone-go-home' || clickedBtn.id === 'btn-next-phone-guide' || clickedBtn.id === 'btn-prev-phone-guide' || clickedBtn.id === 'btn-dismiss-phone-guide' || clickedBtn.id === 'btn-open-phone-guide'
+      ds.weatherBack !== undefined || ds.mid || ds.roomFilter || clickedBtn.id === 'wa-back' || ds.openApp || ds.app || ds.waFilter || ds.shopCat || ds.shopRoom || ds.billingBlock || ds.bankTab || ds.rivalTab || ds.renovFilter || ds.calDate || ds.waOpen || ds.mapRoom || ds.mapPin || ds.mapPlace || ds.mapPinClose !== undefined || ds.mapExpand !== undefined || ds.mapDismiss !== undefined || clickedBtn.id === 'phone-go-home' || clickedBtn.id === 'btn-next-phone-guide' || clickedBtn.id === 'btn-prev-phone-guide' || clickedBtn.id === 'btn-dismiss-phone-guide' || clickedBtn.id === 'btn-open-phone-guide'
     );
     if (!isNavOnly) {
       const tapKey = `${clickedBtn.id || ''}|${JSON.stringify(ds)}|${clickedBtn.textContent?.trim().slice(0, 24) || ''}`;
@@ -468,10 +468,18 @@ function handlePhoneMapSection(ctx: PhoneClickCtx): boolean {
     host.render();
     return true;
   }
-  const pinBtn = pick('[data-map-pin]');
+  if (pick('[data-map-expand]')) {
+    host.screenEl.querySelector<HTMLDialogElement>('dialog.village')?.showModal();
+    return true;
+  }
+  if (pick('[data-map-dismiss]')) {
+    host.screenEl.querySelector<HTMLDialogElement>('dialog.village')?.close();
+    return true;
+  }
+  const pinBtn = pick('[data-map-pin], [data-map-place]');
   if (pinBtn) {
     if (pinBtn.hasAttribute('disabled')) return true;
-    const pinId = pinBtn.dataset.mapPin;
+    const pinId = pinBtn.dataset.mapPin ?? pinBtn.dataset.mapPlace;
     if (!isMapPinId(pinId)) return true;
     click();
     host.mapSelectedPin = host.mapSelectedPin === pinId ? null : pinId;

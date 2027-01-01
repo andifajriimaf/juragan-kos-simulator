@@ -82,6 +82,19 @@ export function checkCompactApps(phone, body, check, checkSlim, back) {
   check(phone.activeTab === 'home', 'Cuaca tidak kembali ke beranda');
 
   phone.open(st, 'peta');
+  for (const id of ['pasar', 'gerbang', 'lahan_kiri', 'rumah_juragan']) {
+    const selector = 'dialog.village[open] [data-map-place="' + id + '"]';
+    const rect = body.querySelector(selector).getBoundingClientRect();
+    check(rect.width >= 44 && rect.left >= 0 && rect.right <= innerWidth &&
+      rect.top >= 0 && rect.bottom <= innerHeight, 'Tujuan terpotong: ' + id);
+    tap(selector);
+    const action = id === 'rumah_juragan' ? '[data-map-owner-room]' : '[data-fast-travel="' + id + '"]';
+    check(body.querySelector('dialog[open] .map-tooltip-go' + action)?.offsetHeight >= 44, 'Tujuan salah: ' + id);
+    tap('[data-map-pin-close]');
+    check(!body.querySelector('.map-tooltip'), 'Info belum tertutup: ' + id);
+  }
+  tap('[data-map-dismiss]');
+  check(!body.querySelector('dialog[open]'), 'Peta masih menutupi daftar lokasi');
   const targets = body.querySelectorAll('[data-map-pin], [data-map-room]');
   check(targets.length === 7 + st.rooms.length && [...targets].every(el => el.offsetWidth >= 44 && el.offsetHeight >= 44),
     'Pin atau nomor kamar hilang atau terlalu kecil');

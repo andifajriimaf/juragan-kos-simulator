@@ -145,17 +145,53 @@
 
 /* Ilustrasi peta tetap utuh. Tujuan dan lantai punya baris sentuh tersendiri. */
 #phone-screen-body:has(> [data-agenda="map"]) {
-  & .atlas-windows {
-    position: absolute; display: flex; justify-content: space-around; height: 8%; pointer-events: none;
+  & .village-open {
+    border: 1px solid #795132; border-radius: 12px; color: white; font-weight: 800;
+    background: linear-gradient(#21392299,#213922bb), url('/peta-kampung.webp') center / cover;
   }
-  & .atlas-windows i { width: 24%; border-radius: 2px; background: #ffe9ac; border: 1px solid #ae8146; }
-  & .atlas-windows .occupied { background: #98c984; border-color: #598c62; }
-  & .atlas-windows .due { background: #f29888; border-color: #b95343; }
-  & .map-board { border: 1px solid #c8b689; box-shadow: none; }
-  & .map-yard, & .map-yard-track {
-    position: absolute; inset: 0; width: 100%; height: 100%; background: none; border: none; box-shadow: none;
+  & dialog.village {
+    position: fixed; inset: 0; margin: auto; border: none; padding: 0; overflow: hidden;
+    width: min(100dvw, 177.7778dvh); max-width: none; max-height: none;
+    aspect-ratio: 16 / 9; background: #718847; color: #472611; container-type: inline-size;
   }
-  & .map-player-pin { font-size: var(--note); transform: translate(-50%,-50%); padding: 1px 3px; }
+  & .village::backdrop { background: #18251bee; }
+  & .village-scene { position: absolute; inset: 0; isolation: isolate; }
+  & .village-scene button {
+    position: absolute; min-width: 44px; padding: 0; border: none;
+    background: transparent; color: inherit; transform: translate(-50%, -50%);
+  }
+  & .village-scene :is(button span, .village-title, [data-map-dismiss]) {
+    display: inline-block; background: linear-gradient(#fff7d9,#fbdba6);
+    border: max(1px,.22cqw) solid #74411c; border-radius: 4cqw; padding: .24em .9em;
+    box-shadow: inset 0 0 0 1px #fff7cf, 0 2px 3px #351a0870;
+    font: 900 clamp(12px, 2.1cqw, 26px)/1.12 system-ui; white-space: nowrap;
+  }
+  & .village-scene button:active span { background: #ffe18a; }
+  & .village-scene [data-map-place="rumah_juragan"] span {
+    font-size: clamp(11px,1.85cqw,24px); padding-inline: .55em;
+  }
+  & [data-map-place="rumah_juragan"] span::before { content: ""; display: inline-block; background: #387431; width: 1em; height: 1em; margin-right: .3em; vertical-align: -.08em; clip-path: polygon(50% 0,100% 45%,88% 45%,88% 100%,60% 100%,60% 65%,40% 65%,40% 100%,12% 100%,12% 45%,0 45%); }
+  & .village-scene .village-title {
+    position: absolute; right: max(8%, 48px); top: 2%; padding: .36em .7em;
+    border-radius: .6em; background: linear-gradient(#f7cb87,#d49759);
+  }
+  & .village-scene [data-map-dismiss] {
+    top: 0; right: 0; transform: none; padding: 0; border: none; box-shadow: none;
+    font-size: max(24px,3cqw); background: radial-gradient(circle, #fff1ce 52%, #74411c 53% 59%, transparent 60%);
+    width: max(44px,6cqw); aspect-ratio: 1;
+  }
+  & .village-lock { position: absolute; transform: translate(-50%,-50%); width: 3.5cqw; line-height: 0; }
+  & .village .map-player-pin {
+    width: max(32px,6.4cqw); aspect-ratio: 1; transform: translate(-50%,-108%);
+    border: 2px solid #ffda8c; background: #fff4db; padding: 0; box-shadow: 0 1px 5px #452410aa;
+  }
+  & .map-player-pin img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+  & .map-player-pin::after {
+    content: ""; position: absolute; left: 34%; top: 100%; width: 32%; height: 20%;
+    background: #ffda8c; clip-path: polygon(0 0,100% 0,50% 100%);
+  }
+  & .village .atlas-layer { justify-content: center; padding: 3cqw; }
+  & .village .map-tooltip { max-width: 370px; font-size: 15px; }
   & .map-hint { font-size: var(--note); white-space: normal; color: #765536; padding: 2px; }
   & .atlas-places, & .map-room-grid { display: grid; gap: 4px; grid-template-columns: repeat(2,minmax(0,1fr)); }
   & .atlas-places button {

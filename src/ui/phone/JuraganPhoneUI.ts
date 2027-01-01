@@ -308,6 +308,7 @@ export class JuraganPhoneUI {
     }
     this.state = state;
     this.activeTab = tab;
+    if (tab === 'peta') this.lastRenderKey = null;
     if (tab === 'renovasi') this.renovasiFilter = 'kategori';
     if (tab === 'bank') this.bankTab = 'ringkasan';
     this.activeWaMsgId = null;
@@ -356,6 +357,7 @@ export class JuraganPhoneUI {
     if (!force && this.isTourLocked()) return;
     // Sudah tertutup atau sedang beranimasi tutup: jangan panggil onClose dua kali.
     if (this.closeTimer || !this.visible) return;
+    this.screenEl.querySelector<HTMLDialogElement>('dialog.village[open]')?.close();
     const dev = this.deviceEl;
     const reduced = typeof document !== 'undefined' && document.body.classList.contains('reduce-motion');
     // Status game (kontrol, modal, pengingat) pulih lebih dulu supaya pemanggil yang langsung
@@ -489,12 +491,25 @@ export class JuraganPhoneUI {
     } else if (this.activeTab === 'cuaca') {
       this.screenEl.innerHTML = renderWeatherApp(st);
     } else if (this.activeTab === 'peta') {
+      const expanded = !sameView || !!this.screenEl.querySelector('dialog.village[open]');
       this.screenEl.innerHTML = renderMapTab(st, {
         playerPos: this.playerPos,
         zone: this.mapZone,
         ownerRoom: this.mapOwnerRoom,
         selectedPin: this.mapSelectedPin,
       });
+      const village = this.screenEl.querySelector<HTMLDialogElement>('dialog.village');
+      if (expanded && village?.showModal && village.isConnected) {
+        const card = this.screenEl.querySelector('.atlas-layer');
+        if (card) village.append(card);
+        village.oncancel = event => {
+          if (this.mapSelectedPin) {
+            event.preventDefault();
+            this.navigateBack();
+          }
+        };
+        village.showModal();
+      }
     } else if (this.activeTab === 'rooms') {
       this.screenEl.innerHTML = renderRoomsTab(st, this.roomsFocusRoomId);
       const focusId = this.roomsFocusRoomId;
