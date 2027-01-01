@@ -406,7 +406,8 @@ export class AudioCore {
     busOverride?: AudioBus,
     pan?: number,
     attackSec?: number,
-    sendReverb?: boolean
+    sendReverb?: boolean,
+    fixedPitch = false
   ) {
     const bus: AudioBus = busOverride ?? (isBgm ? 'bgm' : 'sfx');
     const vol =
@@ -424,7 +425,7 @@ export class AudioCore {
     // Humanize repeated SFX (clicks, cash, knocks) with tiny pitch/volume jitter so they
     // don't sound robotic; BGM notes stay exact because melody pitch matters there.
     const humanized = bus === 'sfx';
-    const freqJitter = humanized ? 1 + (Math.random() - 0.5) * 0.045 : 1;
+    const freqJitter = humanized && !fixedPitch ? 1 + (Math.random() - 0.5) * 0.045 : 1;
     const volJitter = humanized ? 0.93 + Math.random() * 0.14 : 1;
     const safeDur = Math.max(0.02, duration);
     const atk = Math.min(safeDur * 0.45, attackSec ?? (bus === 'bgm' ? 0.032 : 0.008));

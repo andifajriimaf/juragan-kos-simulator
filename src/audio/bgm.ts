@@ -1,3 +1,4 @@
+import { signatureNote, VillageArrangement } from './kampungMusic.ts';
 import type { AudioBackgroundSource, AudioCore } from './core.ts';
 import type { AmbienceZone } from './ambience.ts';
 import { getBgmBar, getBgmMelodyNote, getBgmPhaseConfig, type BgmPhase } from './bgmScore.ts';
@@ -31,6 +32,11 @@ const LOOKAHEAD_SEC = 0.16;
 
 /** Original procedural KosKita Nusantara BGM with lookahead scheduler. */
 export class BgmPlayer {
+  readonly arrangement = new VillageArrangement();
+  private zone: AmbienceZone = 'kos';
+  private festival = false;
+  private energy = 0;
+  private fadeIn = false;
   private bgmTimer: number | null = null;
   private nextBgmTime = 0;
   private loadingKos = false;
@@ -143,6 +149,15 @@ export class BgmPlayer {
     this.core.tone(bassFreq * 2, Math.min(0.45, dur * 0.35), 'triangle', vol * 0.2, delay, undefined, true, 460, 'bgm', -0.08, 0.015, false);
   }
 
+  private playSeasonLead(season: VillageArrangement['season'], note: number, volume: number, dur: number, delay: number) {
+    switch (season) {
+      case 'spring': this.playAngklungShimmer(note, volume, delay, 0.16); break;
+      case 'summer': this.playKecapiPluck(note, volume, dur, delay, -0.18); break;
+      case 'autumn': this.playSulingNote(note, volume, dur, delay, 0.14); break;
+      case 'winter': this.playGenderNote(note, volume, dur, delay, -0.12); break;
+    }
+  }
+
   start() {
     this.bgmRequested = true;
     this.startScheduler();
@@ -174,7 +189,13 @@ export class BgmPlayer {
           this.mood.zone ?? 'kos'
         );
         // Finish the current bar before changing key/tempo; begin the new theme on its downbeat.
-        if (this.lastPhase === null || (requestedPhase !== this.lastPhase && this.bgmStep % 4 === 0)) {
+        const music = this.arrangement;
+        const zone = this.mood.zone ?? 'kos';
+        const change = requestedPhase !== this.lastPhase || zone !== this.zone || music.festival !== this.festival;
+        if (this.lastPhase === null || (change && this.bgmStep % 4 === 0)) {
+          this.fadeIn = this.lastPhase !== null;
+          this.zone = zone;
+          this.festival = music.festival;
           this.lastPhase = requestedPhase;
           this.bgmStep = 0;
           this.core.setBgmWarmth(getBgmPhaseConfig(requestedPhase).warmthHz);
@@ -183,13 +204,26 @@ export class BgmPlayer {
         const prog = getBgmPhaseConfig(phase);
         const bar = getBgmBar(this.bgmStep);
         const phraseBar = Math.floor(this.bgmStep / 4) % 8;
-        const bridge = this.bgmStep % 96 >= 64;
+        const bridge = this.bgmStep >= 64 && this.bgmStep < 96;
         const beat = this.bgmStep % 4;
-        const chord = prog.chords[bar];
-        const note = getBgmMelodyNote(prog, this.bgmStep);
+        if (beat === 0) this.energy += ((music.active ? 1 : 0) - this.energy) * 0.6;
+        const step = this.bgmStep;
+        this.bgmStep = (step + 1) % 136;
+        this.nextBgmTime += prog.beatSec * (1 - this.energy * 0.045);
+        // Two bars of environmental sound after both songs, including natural note tails.
+        if (step >= 128) continue;
+        const song = music.songAt(step, this.zone, this.festival);
+        const festival = this.festival && step < 32;
+        const chord = song ? song.chords[Math.floor(step / 4) % 8] : prog.chords[bar];
+        const note = song ? song.notes[step % 32]
+          : step < 8 ? signatureNote(phase, step) : getBgmMelodyNote(prog, step);
+        const fade = change && step > 0 ? 1 - beat * 0.19 : step >= 124 ? (128 - step) / 5
+          : this.fadeIn && step < 4 ? 0.55 + beat * 0.15 : 1;
+        if (step === 127) this.fadeIn = true;
         const soft = phase === 'night' || phase === 'rain' || phase === 'snow';
         const accent = beat === 0 ? 1 : beat === 2 ? 0.87 : 0.72;
-        const volume = prog.melVol * accent * (bridge ? 0.87 : 1);
+        const expression = fade * (0.84 + this.energy * 0.16);
+        const volume = prog.melVol * accent * (bridge ? 0.87 : 1) * expression;
         // Move selected notes onto swung eighths without adding more voices.
         const lively = phase === 'day' || phase === 'market' || phase === 'morning';
         const pickup = lively && ((beat === 1 && phraseBar % 2 === 0) ||
@@ -197,12 +231,28 @@ export class BgmPlayer {
         const leadDelay = delay + (pickup ? prog.beatSec * 0.55 : beat % 2 === 1 ? 0.045 : 0.012);
 
         if (beat === 0) {
-          this.playEpianoChord(chord, prog.padVol, prog.beatSec * 3.4, prog.padFilter, delay, soft ? 0.07 : 0.045);
-          this.playGentleBass(chord[0], prog.beatSec * (lively ? 1.9 : 2.8), soft ? 0.029 : 0.036, delay, phase === 'night' && bar === 0);
+          this.playEpianoChord(chord, prog.padVol * fade, prog.beatSec * 3.4, prog.padFilter, delay, soft ? 0.07 : 0.045);
+          this.playGentleBass(chord[0], prog.beatSec * (lively ? 1.9 : 2.8), (soft ? 0.029 : 0.036) * fade, delay, phase === 'night' && bar === 0);
         }
 
-        // Original melodic phrases breathe naturally instead of repeating a note every beat.
-        if (phase === 'morning') {
+        // Completed chapters unlock a quiet answering voice, then a second bass accent.
+        if (music.chapters >= 3 && beat === 2 && phraseBar % 2 === 1 && fade === 1) {
+          this.playMarimbaNote(chord[2], 0.012, 0.36, delay + prog.beatSec * 0.55, 0.28);
+        }
+        if (music.chapters >= 7 && beat === 3 && phraseBar % 4 === 2 && !soft && fade === 1) {
+          this.playGentleBass(chord[1], 0.32, 0.018, delay);
+        }
+
+        if (festival) {
+          if (beat === 0 || beat === 2) this.playKendang(beat === 0, delay);
+          if (note) this.playAngklungShimmer(note, volume, leadDelay, 0.14);
+        } else if (step < 8 || song) {
+          if (step < 4 && note && !soft) this.playAngklungShimmer(note, volume, leadDelay, 0.12);
+          else if (note) this.playSeasonLead(music.season, note, volume, prog.melDur, leadDelay);
+          if (!soft && this.energy > 0.5 && beat === 2 && fade === 1) this.playKendang(false, delay);
+        } else if (step >= 24 && step < 32) {
+          if (note) this.playSeasonLead(music.season, note, volume, prog.melDur, leadDelay);
+        } else if (phase === 'morning') {
           if (note > 0) {
             if (beat === 3 || (bridge && beat === 0)) this.playAngklungShimmer(note, volume, leadDelay, 0.20);
             else this.playKecapiPluck(note, volume, prog.melDur, leadDelay, -0.18);
@@ -214,7 +264,7 @@ export class BgmPlayer {
         } else if (phase === 'day' || phase === 'market') {
           // Interlocking cuk/cak and low kendang-like accents, restrained for long sessions.
           const turnaround = phraseBar % 4 === 3;
-          if ((beat === 1 || beat === 3) && !(bridge && beat === 1)) {
+          if ((beat === 1 || beat === 3) && !(bridge && beat === 1) && (this.energy > 0.4 || beat === 3)) {
             this.playCukChord(chord, delay + (pickup ? 0 : prog.beatSec * 0.55));
           }
           if (beat === 2) this.playGentleBass(chord[1], 0.42, 0.024, delay);
@@ -241,9 +291,6 @@ export class BgmPlayer {
           if (beat === 0) this.playSulingNote(note, volume, prog.melDur, leadDelay, 0.16);
           else this.playMarimbaNote(note, volume * 0.85, 0.65, leadDelay, -0.22);
         }
-
-        this.bgmStep++;
-        this.nextBgmTime += prog.beatSec;
       }
     }, 25);
   }
@@ -290,6 +337,8 @@ export class BgmPlayer {
     this.nextBgmTime = 0;
     this.loadingKos = false;
     this.stopScheduler();
+    this.energy = 0;
+    this.fadeIn = false;
     this.lastPhase = null;
     this.bgmStep = 0;
   }

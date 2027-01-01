@@ -43,7 +43,7 @@ export function addRentChoices(ctx: TenantChoiceCtx): void {
           'sewa'
         );
         const cycleRes = finalizeBillingCycleForTenant(st, roomIndex);
-        sfx.playCash();
+        sfx.playReward('rent');
         playActionJuice({
           text: `+${formatRupiah(totalRentWithHarmony)}`,
           tone: 'money',
@@ -86,7 +86,7 @@ export function addRentChoices(ctx: TenantChoiceCtx): void {
             st.totalEarned += qOpt.upfrontPayment;
             ensureStoryProgress(st).rentsCollectedCount += 1;
             host.logBankTx(`Perpanjangan 3 Bulan DP Kamar ${room.id} (${t.name})`, qOpt.upfrontPayment, 'sewa');
-            sfx.playCash();
+            sfx.playReward('rent');
             host.toast(`${t.name} perpanjang 3 Bulan DP (+${formatRupiah(qOpt.upfrontPayment)})!`);
             host.syncAndSave();
             host.closeModal();
@@ -118,7 +118,7 @@ export function addRentChoices(ctx: TenantChoiceCtx): void {
             st.money += half;
             st.totalEarned += half;
             host.logBankTx(`Cicilan 50% Kamar ${room.id} (${t.name})`, half, 'sewa');
-            sfx.playCash();
+            sfx.playReward('rent');
             host.toast(`${t.name} bayar cicilan ${formatRupiah(half)} dulu, sisanya besok.`);
           } else {
             sfx.playClick();
