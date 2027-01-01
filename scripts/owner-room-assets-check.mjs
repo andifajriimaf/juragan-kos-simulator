@@ -69,6 +69,23 @@ try {
   await Promise.all(OWNER_ASSET_IDS.map(id => assets.ensure(id)));
   assert.ok(assets.ready);
   assert.equal(OWNER_ASSET_IDS.length, 36);
+  const lounge = new OwnerRoomScene(undefined, assets);
+  const tvInventory = { nextId: 3, items: [{ id: 'owned-1', sku: 'desk' }, { id: 'owned-2', sku: 'tv' }] };
+  const layout = lounge.layout;
+  layout.load({}, tvInventory);
+  assert.ok(layout.install('owned-1'));
+  const before = layout.snapshot();
+  layout.load({ ...before, 'owned-2': { ...before['owned-1'], anchor: 'owned-1' } }, tvInventory);
+  const tv = layout.get('owned-2');
+  assert.ok(tv?.collider && tv.mount === 'floor' && !tv.anchor);
+  assert.deepEqual(layout.snapshot()['owned-1'], before['owned-1']);
+  assert.ok(!placementError(tv, layout.items, layout.house) && !accessError(layout.items, layout.house));
+  const budget = roomBudget(tv.root);
+  assert.ok(budget.draws === 1 && budget.triangles > 0 && budget.triangles <= 1200);
+  const savedTV = layout.snapshot();
+  layout.load(savedTV, tvInventory);
+  assert.deepEqual(layout.snapshot(), savedTV);
+  disposeObject3D(lounge.group);
   for (const id of ['radio', 'fan', 'wall_clock', 'curtains', 'plant', 'succulent']) {
     const model = assets.create(id);
     const { triangles } = roomBudget(model);
