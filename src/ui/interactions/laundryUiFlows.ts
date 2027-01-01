@@ -1,3 +1,4 @@
+import { acceptLaundryOrder } from '../../game/economy/laundryService.ts';
 import { needsService, startLaundryWash } from '../../game/economy/laundryOperations.ts';
 import { sfx } from '../../audio';
 import type { GameState } from '../../types';
@@ -95,7 +96,7 @@ export function handleLaundryCustomerInteraction(
       clean: false,
       stainCleaned: false,
     };
-    cust.status = 'waiting_pickup';
+    acceptLaundryOrder(host.state, cust);
     sfx.playClick();
     host.toast(
       `Menerima ${cust.clothesCount} pakaian kotor dari ${cust.name}! Cek noda dulu di Papan Cek Noda.`

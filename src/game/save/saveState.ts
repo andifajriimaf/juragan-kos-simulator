@@ -1,5 +1,6 @@
 import { readOwnerLife } from '../core/ownerLife.ts';
 import { normalizeWeather } from '../core/seasons.ts';
+import { laundryOrderRate } from '../economy/laundryService.ts';
 import { closeLaundryShop } from '../core/laundryShop.ts';
 import type { GameState, GlobalUpgradeType, LaundryState, PlayerAppearance, RoomState, TrashSpotState } from '../../types.ts';
 import { computeRoomRent, WALL_PAINT_CATALOG } from '../../data/data.ts';
@@ -385,6 +386,10 @@ export function migrateSave(raw: string): GameState | null {
     }
     // Save sebelum ada papan manual tidak membawa antrean otomatis.
     if (!Array.isArray(parsed.laundry.customers)) parsed.laundry.customers = [];
+    // Save lama tidak menyimpan tarif awal. Gunakan tarif toko saat save dimuat pertama kali.
+    for (const customer of parsed.laundry.customers) {
+      if (customer.status === 'waiting_pickup') customer.acceptedPricePerItem = laundryOrderRate(parsed, customer);
+    }
     if (parsed.laundry.acceptingOrders !== true) closeLaundryShop(parsed.laundry);
     else if (!Number.isFinite(parsed.laundry.nextArrivalSeconds)) parsed.laundry.nextArrivalSeconds = 5;
     parsed.ojolOrder = parsed.ojolOrder ?? {
