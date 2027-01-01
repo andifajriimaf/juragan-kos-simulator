@@ -1,3 +1,5 @@
+import { roomProductModel } from './ownerRoomProducts';
+import { roomSku } from '../game/core/ownerRoomProducts.ts';
 import { weeklyModel } from './ownerWeeklyModel';
 import { isWeekly } from '../game/core/ownerFurniture.ts';
 import { tintFurniture } from './ownerFinish';
@@ -7,6 +9,7 @@ import type { OwnerRoomAssets } from './ownerRoomAssets';
 
 /** Normalize catalogue models to the authoritative collision footprint and attachment origin. */
 export function createCatalogModel(sku: FurnitureSku, assets?: OwnerRoomAssets): THREE.Group {
+  if(roomSku(sku)) return roomProductModel(sku);
   if(isWeekly(sku)) return weeklyModel(sku);
   const spec = OWNER_FURNITURE_CATALOG[sku];
   const wall = spec.mount === 'wall' || spec.mount === 'window';
@@ -62,5 +65,11 @@ function attachModel(root: THREE.Group, sku: FurnitureSku, model: THREE.Group) {
     for (const m of Array.isArray(o.material)?o.material:[o.material])
       if (m instanceof THREE.MeshStandardMaterial && /Ivory cotton/.test(m.name)) m.color.setHex(0x9aaf79);
   });
+  if (sku==='wall_shelf') {
+    const cap=new THREE.Mesh(new THREE.BoxGeometry(spec.width,.026,spec.depth),
+      new THREE.MeshStandardMaterial({color:0xb97844,roughness:.82}));
+    cap.position.set(0,spec.height-.013,spec.depth/2);
+    root.add(cap);
+  }
   root.add(oriented);
 }

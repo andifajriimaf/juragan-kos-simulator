@@ -320,3 +320,19 @@ test('audio: loading kos menjadwalkan musik lebih awal tanpa mengulang setelah r
   assert.equal(timers.size, 1);
   assert.equal(scheduled.length, buffered);
 });
+
+test('BGM memberi dua birama untuk ambience dan kembali tepat di ketukan pertama', (t) => {
+  const { core, ctx, bgm, timers } = fixture(t);
+  const { beatSec } = getBgmPhaseConfig('morning');
+  let voices = 0;
+  core.tone = () => { voices++; };
+  core.noiseBurst = () => { voices++; };
+  bgm.start();
+  for (let i = 0; i <= 136; i++) {
+    voices = 0;
+    ctx.currentTime = i * beatSec;
+    for (const tick of timers.values()) tick();
+    if (i >= 128 && i < 136) assert.equal(voices, 0);
+    if (i === 96 || i === 136) assert.ok(voices > 0);
+  }
+});

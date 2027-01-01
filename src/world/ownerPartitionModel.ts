@@ -94,16 +94,21 @@ export function addDoorDetail(leaf:THREE.Mesh,dir:number,glass:boolean) {
 }
 
 const paintBase = new WeakMap<THREE.BufferGeometry,Float32Array>();
-export function paintPanel(root:THREE.Group,front:number,back:number) {
-  const key=front*10+back;
+export function paintPanel(root:THREE.Group,front:number,back:number,paint?:THREE.Texture) {
+  const key=paint ? paint.uuid+'@'+root.scale.x : front*10+back;
   if ((root.userData.sidePaint ?? 0)===key) return;
   root.userData.sidePaint=key;
   const tones=[front,back].map(n=>n ? new THREE.Color(swatches[n]) : null);
   for (const mesh of root.children) {
     if (!(mesh instanceof THREE.Mesh)) continue;
     const geometry:THREE.BufferGeometry=mesh.geometry;
-    const {color,normal}=geometry.attributes;
+    const {color,normal,uv,position}=geometry.attributes;
     if(!color || !normal) continue;
+    if(mesh.material instanceof THREE.MeshStandardMaterial) {
+      const changed=!!mesh.material.map!==!!paint;
+      mesh.material.map=paint??null;
+      if(changed) mesh.material.needsUpdate=true;
+    }
     let base=paintBase.get(geometry);
     if(!base) {
       base=new Float32Array(color.array);
@@ -111,14 +116,21 @@ export function paintPanel(root:THREE.Group,front:number,back:number) {
     }
     for(let i=0;i<color.count;i++) {
       const z=normal.getZ(i);
+      if(paint) uv.setXY(i,.5,.5);
       if(Math.abs(z)<.99) continue;
       const j=i*3;
       // Keep the honey trim, mullions and baseboard in their original wood.
       if(base[j]<.94 && base[j+1]<.4) continue;
+      if(paint) {
+        color.setXYZ(i,1,1,1);
+        uv.setXY(i,(position.getX(i)+mesh.position.x)*root.scale.x,position.getY(i)+mesh.position.y);
+        continue;
+      }
       const tone=tones[z>0 ? 0 : 1];
       if(tone) color.setXYZ(i,tone.r,tone.g,tone.b);
       else color.setXYZ(i,base[j],base[j+1],base[j+2]);
     }
+    if(paint) uv.needsUpdate=true;
     color.needsUpdate=true;
   }
 }

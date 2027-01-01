@@ -1,3 +1,4 @@
+import { roomProducts } from './ownerRoomProducts.ts';
 import type { GameState } from '../../types.ts';
 import type { Layout } from './ownerDecor.ts';
 
@@ -13,6 +14,7 @@ export function weeklyItem(day=1) {
 }
 export function isWeekly(sku: string):sku is WeeklySku { return WEEKLY_ITEMS.some(k=>k===sku); }
 export const OWNER_FURNITURE_CATALOG = {
+  ...roomProducts,
   lantern: {name:'Lentera senja', category:'Koleksi', price:115000, width:.46, depth:.46, height:.76, mount:'floor',solid:true,flat:false},
   orchid: {name:'Anggrek ungu', category:'Koleksi', price:85000, width:.58, depth:.54, height:.96, mount:'floor',solid:true,flat:false},
   rattanLamp: {name:'Lampu rotan', category:'Koleksi', price:195000, width:.56, depth:.56, height:1.63, mount:'floor',solid:true,flat:false},
@@ -24,7 +26,7 @@ export const OWNER_FURNITURE_CATALOG = {
   nightstand: { name: 'Nakas kayu', category: 'Furnitur', price: 160000, width: 0.46, depth: 0.4, height: 0.553, mount: 'floor', solid: true, flat: false, top: 0.553 },
   bookshelf: { name: 'Rak buku', category: 'Furnitur', price: 260000, width: 0.73, depth: 0.34, height: 1.462, mount: 'floor', solid: true, flat: false },
   fan: { name: 'Kipas retro', category: 'Elektronik', price: 175000, width: 0.5, depth: 0.5, height: 1.432, mount: 'floor', solid: true, flat: false },
-  tv: { name: 'Televisi tabung', category: 'Elektronik', price: 480000, width: 0.67, depth: 0.437, height: 0.854, mount: 'surface', solid: false, flat: false },
+  tv: { name: 'TV LED + meja kayu', category: 'Elektronik', price: 480000, width: 1.36, depth: 0.46, height: 1.185, mount: 'floor', solid: true, flat: false },
   desk_lamp: { name: 'Lampu meja', category: 'Elektronik', price: 75000, width: 0.256, depth: 0.256, height: 0.321, mount: 'surface', solid: false, flat: false },
   ac: { name: 'AC dinding', category: 'Elektronik', price: 1500000, width: 0.9, depth: 0.223, height: 0.3, mount: 'wall', solid: false, flat: false },
   radio: { name: 'Radio retro', category: 'Elektronik', price: 120000, width: 0.407, depth: 0.217, height: 0.422, mount: 'surface', solid: false, flat: false },
@@ -39,7 +41,7 @@ export const OWNER_FURNITURE_CATALOG = {
   family_photo: { name: 'Foto keluarga', category: 'Dinding', price: 40000, width: 0.42, depth: 0.109, height: 0.34, mount: 'wall', solid: false, flat: false },
   mirror: { name: 'Cermin dinding', category: 'Dinding', price: 90000, width: 0.49, depth: 0.077, height: 0.86, mount: 'wall', solid: false, flat: false },
   curtains: { name: 'Gorden sage', category: 'Dinding', price: 145000, width: 2.25, depth: 0.199, height: 1.447, mount: 'window', solid: false, flat: false },
-  wall_shelf: { name: 'Rak dinding', category: 'Dinding', price: 95000, width: 0.74, depth: 0.26, height: 0.38, mount: 'wall', solid: false, flat: false },
+  wall_shelf: { name: 'Rak dinding', category: 'Dinding', price: 95000, width: 0.74, depth: 0.26, height: 0.38, top: 0.38, mount: 'wall', solid: false, flat: false },
   painting: { name: 'Lukisan sawah', category: 'Dinding', price: 85000, width: 0.68, depth: 0.101, height: 0.5, mount: 'wall', solid: false, flat: false },
 } as const satisfies Record<string, FurnitureSpec>;
 export type FurnitureSku = keyof typeof OWNER_FURNITURE_CATALOG;

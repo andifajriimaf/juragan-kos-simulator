@@ -10,6 +10,8 @@ import {
 import { getRoomBlock } from '../../game/economy/roomRent.ts';
 import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
 import { DAYS_PER_SEASON, getSeasonForDay, type SeasonId } from '../../game/core/seasons.ts';
+import { activities } from '../../story/festivalPlay.ts';
+import { getSeasonalFestivalForDay } from '../../story/events.ts';
 import { SEASONAL_FESTIVAL_DAY, SEASONAL_FESTIVALS } from '../../story/events.ts';
 import { getBirthdaysForDate } from '../../story/socialLifeEvents.ts';
 import { ensureStoryProgress } from '../../story/story.ts';
@@ -324,6 +326,9 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
       <span class="agenda-copy">${escapeHtml(headline)}<small>${subtitle}</small></span>
       ${agendaIcon('next')}
     </span>`, selBodyHtml + todayButton);
+  const festival = getSeasonalFestivalForDay(st.day);
+  const play = festival && activities[festival.festival.season];
+  const stamped = festival && st.story?.festivalStamps?.[festival.festival.season] === festival.seasonCycleKey;
   const html = `
       <div class="phone-app-header cal-header" data-agenda>
         ${agendaIcon('cal')}
@@ -331,6 +336,7 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
         ${help}
       </div>
       <div class="phone-scroll-body agenda-body">
+        ${play ? `<button type="button" class="btn-success" style="width:100%;min-height:44px" data-festival-today>${play.stamp} ${stamped ? 'Main ulang' : 'Ikut festival'} · ${play.title}</button>` : ''}
         <div class="agenda-month">
           <div class="cal-weekdays">${weekdaysHtml}</div>
           <div class="cal-grid">${cells}</div>
@@ -360,7 +366,7 @@ export function renderRt04FestivalCalendarCard(st: GameState): string {
     seasonMeta.dayInSeason <= SEASONAL_FESTIVAL_DAY
       ? SEASONAL_FESTIVAL_DAY - seasonMeta.dayInSeason
       : DAYS_PER_SEASON - seasonMeta.dayInSeason + SEASONAL_FESTIVAL_DAY;
-  const currentFest = SEASONAL_FESTIVALS[seasonMeta.id];
+  const currentFest = SEASONAL_FESTIVALS[SEASON_ORDER[(SEASON_ORDER.indexOf(seasonMeta.id) + (seasonMeta.dayInSeason > SEASONAL_FESTIVAL_DAY ? 1 : 0)) % 4]];
   const sp = ensureStoryProgress(st);
   const seen = sp.seenSeasonalFestivals ?? [];
   const countdownText =
@@ -378,7 +384,7 @@ export function renderRt04FestivalCalendarCard(st: GameState): string {
           <strong style="font-size:11.5px;">${SEASON_LABEL[sid]} · Hari ke-${SEASONAL_FESTIVAL_DAY}</strong>
           <span class="cal-pill ${participated ? 'event' : ''}" style="font-size:10px;">${participated ? 'Sudah Ikut ✓' : isNow ? 'Musim Ini' : 'Akan Datang'}</span>
         </div>
-        <div class="cal-detail-desc" style="font-size:11px;">${fest.title}</div>
+        <div class="cal-detail-desc" style="font-size:11px;">${fest.title}<br>${activities[sid].title} · ${sp.festivalStamps?.[sid] ? activities[sid].stamp + ' Cap terkumpul' : 'Belum ada cap'}</div>
       </div>`;
   }).join('');
 

@@ -2,6 +2,7 @@
 // Dipindah dari `main.ts` supaya orkestrator tidak lagi memegang aturan bisnis HP.
 // Teks, harga, urutan cek, dan angka TIDAK diubah — hanya sumber `this` diganti host.
 
+import { inviteAlumni } from '../../game/tenant/kosLife.ts';
 import type { FurnitureType, GameState, KosThemeId, RoomState, StaffId, WallPaintId, YardDecorId, DailyTaskFocusId, EndgameGoalId } from '../../types.ts';
 import { answerLaundryWa } from '../../game/economy/laundryWa.ts';
 import type { PhoneCallbacks } from './JuraganPhoneUI.ts';
@@ -57,6 +58,7 @@ import { getContractPeriodText } from '../../game/economy/rentContracts.ts';
 import { shouldGuardBuyBedFirst } from '../../game/core/qaResilience.ts';
 import { syncPhoneBadgeSeen } from '../../game/core/phoneBadge.ts';
 import { createRoom } from '../../game/save/saveState.ts';
+import { startSomad } from '../../story/somad.ts';
 import { ensureStoryProgress, getCurrentPlayerLevel } from '../../story/story.ts';
 import { ACHIEVEMENTS } from '../../story/achievements.ts';
 import {
@@ -163,6 +165,7 @@ export interface PhoneCallbacksHost {
   claimDailyTaskChallenge?(): void;
   /** P4-21/22: klaim hadiah target akhir (setelah fasilitas lengkap / pasca level maksimal). */
   claimEndgameGoal?(id: EndgameGoalId): void;
+  openFestivalToday?(): void;
   fulfillCommunityOrder?(): void;
   claimAlbumMilestone?(milestoneId: 'half' | 'full'): void;
   payLebaranThr(): void;
@@ -626,7 +629,7 @@ function phoneStaffCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
       host.state.totalEarned += ach.rewardMoney;
       host.clampRating(ach.rewardRating);
       if (ach.rewardMoney > 0) host.logBankTx(`Prestasi: ${ach.title}`, ach.rewardMoney, 'lainnya');
-      sfx.playCash();
+      sfx.playReward('trophy');
       host.playPlayerGesture('celebrate', 1.25);
       host.spawnPlayerFeedback('cash');
       host.toast(ach.trophy ? `🏆 ${ach.trophy} masuk koleksi Prestasi!` : `Prestasi "${ach.title}" diklaim! +${formatRupiah(ach.rewardMoney)} & +${ach.rewardRating.toFixed(2)}★`);
@@ -762,6 +765,11 @@ function phonePlantCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
 
 function phoneLoanTakeCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
   return {
+    onSomadChoice: (choice) => {
+      if (!startSomad(host.state, choice)) return;
+      host.syncAndSave();
+      host.toast('Somad setuju! Cek progres di Prestasi → Rival.');
+    },
     onBuyKosMelati: () => {
       const st = host.state;
       const sp = ensureStoryProgress(st);
@@ -779,6 +787,7 @@ function phoneLoanTakeCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallback
       }
       st.money -= price;
       if (price > 0) host.logBankTx('Akuisisi Lahan Kos Melati (Seberang)', -price, 'belanja');
+      if (sp.somad?.active) delete sp.somad.active;
       sp.kosMelatiBought = true;
       sp.kosMelatiDefeated = true;
       sp.rivalSomadStage = Math.max(sp.rivalSomadStage ?? 0, 3);
@@ -1005,6 +1014,11 @@ function phoneThemeCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
     onClaimWeeklyChallenge: () => {
       host.claimWeeklyChallenge();
     },
+    onInviteAlumni: (index, kind) => {
+      if (!inviteAlumni(host.state, index, kind)) return;
+      host.syncAndSave();
+      host.toast('Undangan terkirim. Besok pagi cek WA, ya!');
+    },
     onFulfillCommunityOrder: () => {
       host.fulfillCommunityOrder?.();
     },
@@ -1013,6 +1027,10 @@ function phoneThemeCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
     },
     onPayLebaranThr: () => {
       host.payLebaranThr();
+    },
+    onFestivalToday: () => {
+      host.closePhone();
+      host.openFestivalToday?.();
     },
     onOpenRooms: (roomId) => {
       host.closePhone();

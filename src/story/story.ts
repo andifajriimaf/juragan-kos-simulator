@@ -1,3 +1,4 @@
+import { matchesStyle } from '../game/economy/roomStyle.ts';
 import type { GameState, NamedArcId, StoryProgress, TenantData } from '../types';
 import { ECONOMY_CONFIG } from '../data/economyConfig.ts';
 import {
@@ -573,7 +574,21 @@ function buildMasterLevel(level: number): StoryChapter {
   })();
 
   const beatMissions = beat ? buildBeatMissions(level, beat.objective) : [];
-  const missions = beatMissions.length > 0 ? beatMissions : variedMissions;
+  // Alternate routes only for rotating objectives. Retain the original IDs for saved progress.
+  const missions = beatMissions.length > 0 ? beatMissions : variedMissions.map((mission) => {
+    if (mission !== mDays && mission !== mServed && mission !== mGreet && mission !== mShip) return mission;
+    const cooking = mission === mDays || mission === mShip;
+    const target = cooking ? 2 + Math.floor(lateStep / 5) : 2 + Math.floor(lateStep / 10);
+    const count = (st: GameState) => cooking ? st.warungSpecialCount ?? 0 :
+      st.rooms.filter(matchesStyle).length;
+    return {
+      ...mission,
+      label: mission.label + (cooking ? ' atau suplai ' + target + ' menu harian Bu Dewi' :
+        ' atau sesuaikan konsep ' + target + ' kamar dengan penghuni'),
+      progressText: (st: GameState) => mission.progressText(st) + ' atau ' + Math.min(target, count(st)) + '/' + target,
+      isDone: (st: GameState) => mission.isDone(st) || count(st) >= target,
+    };
+  });
 
   const rewardMoney = 300_000 + Math.min(2_500_000, step * 50_000);
   return makeChapter({

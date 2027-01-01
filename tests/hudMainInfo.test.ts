@@ -125,10 +125,10 @@ test('updateHUD menulis pill kamar terisi & bar XP hanya saat angkanya berubah',
   updateHUD(host);
   assert.equal(roomsVal.textContent, '0/3');
   assert.match(roomsPill.getAttribute('aria-label') ?? '', /Kamar terisi 0 dari 3/);
-  assert.equal(xpVal.textContent, 'XP 0/5');
+  assert.equal(xpVal.textContent, 'XP 0/4');
   assert.equal(xpFill.style.width, '0%');
-  assert.equal(xpBar.getAttribute('aria-valuemax'), '5');
-  assert.match(xpBar.getAttribute('aria-valuetext') ?? '', /Level 1: 0 dari 5 misi/);
+  assert.equal(xpBar.getAttribute('aria-valuemax'), '4');
+  assert.match(xpBar.getAttribute('aria-valuetext') ?? '', /Level 1: 0 dari 4 misi/);
 
   const base = { rooms: roomsVal.writes, xp: xpVal.writes };
   updateHUD(host);
@@ -139,8 +139,8 @@ test('updateHUD menulis pill kamar terisi & bar XP hanya saat angkanya berubah',
   st.rooms[0].tenant = generateProspectiveTenant(false);
   updateHUD(host);
   assert.equal(roomsVal.textContent, '1/3');
-  assert.equal(xpVal.textContent, 'XP 1/5');
-  assert.equal(xpFill.style.width, '20%');
+  assert.equal(xpVal.textContent, 'XP 1/4');
+  assert.equal(xpFill.style.width, '25%');
 });
 
 test('computeHudAlerts menandai tagihan mendekati jatuh tempo (H-1/H-2) tanpa dobel due', () => {
@@ -169,17 +169,17 @@ test('computeLevelXpProgress menghitung XP dari misi bab aktif & MAX di level ak
   const fresh = computeLevelXpProgress(st);
   assert.equal(fresh.level, 1);
   assert.equal(fresh.xp, 0);
-  assert.equal(fresh.xpMax, 5);
+  assert.equal(fresh.xpMax, 4);
   assert.equal(fresh.percent, 0);
-  assert.equal(fresh.label, 'XP 0/5');
+  assert.equal(fresh.label, 'XP 0/4');
   assert.equal(fresh.maxLevel, false);
 
   st.trashSpots = st.trashSpots.map((t) => ({ ...t, active: false }));
   st.rooms = st.rooms.map((r) => ({ ...r, lampBroken: false }));
   const two = computeLevelXpProgress(st);
   assert.equal(two.xp, 2);
-  assert.equal(two.percent, 40);
-  assert.equal(two.label, 'XP 2/5');
+  assert.equal(two.percent, 50);
+  assert.equal(two.label, 'XP 2/4');
 
   ensureStoryProgress(st).claimedChapters = STORY_CHAPTERS.map((c) => c.id);
   const done = computeLevelXpProgress(st);

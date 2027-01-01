@@ -38,6 +38,7 @@ import {
 
 import * as THREE from 'three';
 import './style.css';
+import './ui/modals/festivalPlay.css';
 import './ui/modals/laundryDesk.css';
 import { bindAccessibility } from './ui/settings/accessibility';
 import { setMaxProceduralTextureSize, setTextureMaxAnisotropy, setTextureQualityScale } from './world/stylized';
@@ -262,6 +263,7 @@ import {
 } from './ui/dialogue/storyEpisodes';
 import type { VillageNpcId } from './story/friendship';
 import {
+  openFestivalToday,
   maybeTriggerDailyDramaDialog,
   maybeTriggerDilemmaOrWeeklyOrIncidentDialog,
   type DailyEventsHost,
@@ -397,7 +399,7 @@ import { useHomeItem } from './ui/interactions/ownerActivity';
 import { guestComment, roomStats } from './game/core/ownerLife.ts';
 import { rtPortrait } from './world/ownerGuest';
 import { openDecorEditor } from './ui/ownerDecorEditor';
-import { worldPoint } from './game/core/ownerDecor';
+import { worldPoint, type Placement as HomeBed } from './game/core/ownerDecor';
 import './ui/modals/ownerFurnitureShop.css';
 import { openOwnerHouseModal, type OwnerHouseModalHost } from './ui/modals/ownerHouseModal';
 import {
@@ -451,6 +453,7 @@ import {
   updatePlayerAudioAndEnergyState,
   type PlayerAudioEnergyHost,
 } from './ui/playerAudioEnergy';
+import { tomorrowNews } from './story/kampungJourney';
 import { SleepCutscene } from './ui/sleepCutscene';
 import type { LaundryCamView } from './controls/camera';
 import { openFurnitureLayoutModal, openRoomsModal } from './ui/modals/roomsModal';
@@ -1503,6 +1506,7 @@ class JuraganKosGame {
       claimWeeklyChallenge: () => this.claimWeeklyChallenge(),
       claimDailyTaskChallenge: () => this.claimDailyTaskChallenge(),
       claimEndgameGoal: (id) => this.handleClaimEndgameGoal(id),
+      openFestivalToday: () => openFestivalToday(this.getDailyEventsHost()),
       fulfillCommunityOrder: () => this.handleFulfillCommunityOrder(),
       claimAlbumMilestone: (milestoneId) => this.handleClaimAlbumMilestone(milestoneId),
       payLebaranThr: () => this.payLebaranThr(),
@@ -3618,6 +3622,8 @@ class JuraganKosGame {
         useOwnerFurniture: () => {
           if (!this.ownerRoomActive || this.modalOpen || this.ownerRoomTransitioning) return;
           this.finishHomeAction = useHomeItem({
+            sleep: bed=>this.startSleepSequence(false,bed),
+            warn: message=>this.toast(message,'warn'),
             controls: this.controls, state: this.state, layout: this.world.ownerInterior.layout,
             sit: active => this.world.setPlayerSitting(active), save: () => this.save(),
             open: (title, html) => this.openModal(title, html), close: () => this.closeModal(),
@@ -3668,7 +3674,7 @@ class JuraganKosGame {
   private hangoutDay = 0;
   private laundrySyncTimer = 0;
   private laundryStaffJob: {
-    phase: 'idle' | 'to_cust_pickup' | 'to_machine_load' | 'to_machine_unload' | 'to_cust_deliver';
+    phase: 'idle' | 'to_cust_pickup' | 'to_machine_load' | 'to_machine_unload' | 'to_dryer' | 'to_cust_deliver';
     pauseTimer: number;
     customerId: string | null;
     customerName: string;
@@ -4105,7 +4111,7 @@ class JuraganKosGame {
       ? pool[Math.floor(Math.random() * pool.length)]
       : LAUNDRY_CUSTOMER_POOL[Math.floor(Math.random() * LAUNDRY_CUSTOMER_POOL.length)];
     const pick = tenantSub ?? fallbackPick;
-    const serviceTier = pickLaundryServiceTier(this.state.weather);
+    const serviceTier = pickLaundryServiceTier(this.state.weather, Math.random, Boolean(this.state.upgrades.laundry_mewah));
     const clothesCount = 1 + Math.floor(Math.random() * 4); // 1..4 pakaian
     const pricePerItem = laundryPricePerItem(Boolean(this.state.upgrades.laundry_mewah), serviceTier);
     const baseTotal = clothesCount * pricePerItem;
@@ -4433,7 +4439,7 @@ class JuraganKosGame {
     return this._sleepCutscene;
   }
 
-  private startSleepSequence(force = false) {
+  private startSleepSequence(force = false, chosenBed?: HomeBed) {
     if (this.modalOpen || this.isSleepingWalk || this.pakRtIntroLocked) return;
     const canSleep =
       force ||
@@ -4471,7 +4477,7 @@ class JuraganKosGame {
           closeLaundryShop(this.ensureLaundry());
           this.syncAndSave();
         }
-        this.startSleepSequence(true);
+        this.startSleepSequence(true,chosenBed);
       });
       document.getElementById('btn-cancel-early-sleep')?.addEventListener('click', () => {
         sfx.playClick();
@@ -4479,6 +4485,7 @@ class JuraganKosGame {
       });
       return;
     }
+    this.toast(tomorrowNews(this.state));
     const runWake = (fadeLabel = '🌙 Beristirahat...') => {
       const fadeEl = this.elSleepFade;
       const labelEl = this.elSleepFadeLabel;
@@ -4491,7 +4498,7 @@ class JuraganKosGame {
         this.isSleepingWalk = false;
         // Layar sudah gelap: lepas pose berbaring, lalu bangun tetap di dalam kamar.
         this._sleepCutscene?.stop();
-        this.wakeInOwnerRoomImmediate();
+        this.wakeInOwnerRoomImmediate(chosenBed);
         this.advanceToNextDay();
         if (labelEl) labelEl.textContent = `☀️ Selamat Pagi · Hari ${this.state.day}`;
         sfx.playBell();
@@ -4517,7 +4524,7 @@ class JuraganKosGame {
       this.world.setPlayerSitting(false);
       // Animasi naik ke kasur & tidur berbaring beberapa detik dulu sebelum ganti hari.
       // Pakai fade untuk perjalanan jauh, termasuk setelah kasur dipindahkan.
-      const bed = this.world.ownerInterior.layout.get('bed');
+      const bed = chosenBed ?? this.world.ownerInterior.layout.get('bed');
       const foot = worldPoint(bed, 0, 1.49);
       const pos = this.controls.playerPos;
       if (this.ownerRoomActive && Math.hypot(pos.x - foot.x, pos.z - foot.z) <= 4 && !isReducedMotionActive()) {
@@ -5253,6 +5260,7 @@ class JuraganKosGame {
 
   private getDailyEventsHost(): DailyEventsHost {
     return {
+      openModal: (title, html) => this.openModal(title, html),
       state: this.state,
       world: this.world,
       ensureRisk: () => this.ensureRisk(),
@@ -6297,7 +6305,14 @@ class JuraganKosGame {
   /** Setelah klaim level: ending epilog, dialog selebrasi bab, atau buka ulang modal. */
   afterChapterClaim(chapterId: number) {
     const sp = ensureStoryProgress(this.state);
-    if (chapterId === 15 && !sp.epilogueSeen) {
+    if (chapterId === MAX_STORY_LEVEL) {
+      this.openModal('Legenda Juragan Kampung', `
+        <div class="dialog-bubble"><b>Pak RT Hendra</b><p>“Dulu kamu pulang untuk menjaga tiga kamar. Sekarang lihat berapa orang yang pernah menyebut tempat ini rumah.”</p>
+        <p>Hari ke-${this.state.day} · ${this.state.tenantsServed} penghuni terlayani · ${sp.alumni?.length ?? 0} alumni · ${sp.completedCharacterArcs?.length ?? 0} kisah tuntas</p>
+        <p>Ayah, Ibu, gerbang ini akan selalu terbuka.</p></div>
+        <button class="btn-success" id="continue-village">Kembali ke kampung</button>`);
+      document.getElementById('continue-village')?.addEventListener('click', () => this.closeModal());
+    } else if (chapterId === 15 && !sp.epilogueSeen) {
       this.openEpilogueEndingModal();
     } else if ([3, 10, 13, 20].includes(chapterId) && !(sp.celebratedChapters || []).includes(chapterId)) {
       this.openChapterCelebrationDialogue(chapterId);
@@ -7599,6 +7614,10 @@ class JuraganKosGame {
             this.logBankTx('Hadiah dekor', amount, 'lainnya');
             this.toast('Tantangan dekor selesai! +' + formatRupiah(amount), 'ok');
           },
+          paintBought: (name,amount) => {
+            this.logBankTx('Beli motif cat · '+name,-amount,'belanja');
+            this.save();
+          },
           traded: (label, amount, installing) => {
             this.logBankTx(`${amount < 0 ? 'Beli' : 'Jual'} Furnitur: ${label}`, amount, amount < 0 ? 'belanja' : 'lainnya');
             if (!installing) this.save();
@@ -7727,7 +7746,7 @@ class JuraganKosGame {
   }
 
   /** Bangun tidur di Rumah Juragan: tetap di dalam kamar, berdiri di samping kasur. */
-  private wakeInOwnerRoomImmediate(): void {
+  private wakeInOwnerRoomImmediate(chosenBed?: HomeBed): void {
     this.zoneFade.fromBlack();
     this.ownerRoomActive = true;
     this.ownerRoomTransitioning = false;
@@ -7735,8 +7754,8 @@ class JuraganKosGame {
     this.controls.customWalkBounds = getOwnerRoomWalkBounds(this.state.ownerHouse?.house);
     this.controls.customGroundY = () => OWNER_ROOM_GROUND_Y;
     this.enableDecorButton();
-    const bed = this.world.ownerInterior.layout.get('bed');
-    const wake = this.state.ownerDecor?.bed ? worldPoint(bed, 0, 1.49) : OWNER_ROOM_WAKE_SPOT;
+    const bed = chosenBed ?? this.world.ownerInterior.layout.get('bed');
+    const wake = chosenBed || this.state.ownerDecor?.bed ? worldPoint(bed, 0, 1.49) : OWNER_ROOM_WAKE_SPOT;
     this.controls.resetStandingAt(wake.x, wake.y, wake.z, wake.facingYaw);
     this.world.setPlayerSitting(false);
     this.currentTarget = null;

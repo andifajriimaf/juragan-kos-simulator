@@ -81,7 +81,7 @@ test('Rumah Juragan: titik bangun tidur ada di samping kanan kasur, tetap di dal
 
 test('Rumah Juragan: selesai tidur tetap di dalam kamar (bukan dilempar ke halaman kos)', () => {
   const mainSrc = readFileSync(resolve('src/main.ts'), 'utf8');
-  const wakeIdx = mainSrc.indexOf('private wakeInOwnerRoomImmediate(): void');
+  const wakeIdx = mainSrc.indexOf('private wakeInOwnerRoomImmediate(chosenBed?: HomeBed): void');
   assert.ok(wakeIdx > 0, 'helper bangun di kamar harus ada');
   const wakeBody = mainSrc.slice(wakeIdx, mainSrc.indexOf('private exitOwnerRoomImmediate', wakeIdx));
   assert.ok(wakeBody.includes('this.world.enterOwnerRoom()'));
@@ -92,7 +92,7 @@ test('Rumah Juragan: selesai tidur tetap di dalam kamar (bukan dilempar ke halam
   const finishWakeIdx = mainSrc.indexOf('const finishWake = () => {');
   assert.ok(finishWakeIdx > 0);
   const finishWakeBody = mainSrc.slice(finishWakeIdx, mainSrc.indexOf('if (fadeEl) {', finishWakeIdx));
-  assert.ok(finishWakeBody.includes('this.wakeInOwnerRoomImmediate()'));
+  assert.ok(finishWakeBody.includes('this.wakeInOwnerRoomImmediate(chosenBed)'));
   assert.equal(finishWakeBody.includes('resetToYard'), false, 'tidak dipindah ke halaman kos');
   assert.equal(finishWakeBody.includes('exitOwnerRoomImmediate'), false, 'tidak keluar dari Rumah Juragan');
 });

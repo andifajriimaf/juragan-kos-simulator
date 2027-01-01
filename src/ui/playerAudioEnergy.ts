@@ -85,6 +85,7 @@ export function updatePlayerAudioAndEnergyState(
   const isIndoorsNow = pzNow < -3.55 || (pxNow > 16.0 && pxNow < 21.3 && pzNow > 0.7 && pzNow < 4.4);
   const surfaceNow: AmbienceSurface = isIndoorsNow || pzNow < -1.1 ? 'tile' : pzNow >= 5.9 ? 'road' : 'grass';
   const moveSpeedRatio = dt > 0.001 ? (moveStep / dt) / 3.8 : 1;
+  sfx.updateMusic(dt, host.state.day, host.state.story?.claimedChapters?.length ?? 0, isWalkingNow);
   sfx.updateAmbience(
     dt,
     host.state.timeOfDay,

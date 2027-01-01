@@ -1,3 +1,4 @@
+import { showLaundryKilatReport } from '../../game/economy/laundryService.ts';
 import { LOW_DETERGENT, riniStatus } from '../../game/economy/laundryOperations.ts';
 import { machineStatus } from '../laundryStatus.ts';
 import { agendaIcon, agendaSheet } from './agendaUi.ts';
@@ -98,7 +99,7 @@ export function renderBusiness(st: GameState) {
   const open = st.sideBusiness === 'laundry';
   const laundry = open ? `
     <div class="hub-hero"><small>Laba bersih hari ini</small><strong>${formatRp(profit.netProfit)}</strong>
-      Laundry · ${queue.length}/${queueCap} pelanggan<br>
+      Laundry ${st.upgrades.laundry_mewah ? 'Mewah' : 'Biasa'} · ${queue.length}/${queueCap} pelanggan<br>
       <small>${st.laundry?.acceptingOrders ? 'BUKA' : 'TUTUP'} · ${st.laundryStaffHired ? 'Izin via WA Rini' : 'Papan di pintu'}</small></div>
     <div class="supply-card">
       <b>Deterjen untuk ${stock} pakaian</b>${stock < LOW_DETERGENT ? '<small>Stok menipis</small>' : ''}
@@ -114,7 +115,7 @@ export function renderBusiness(st: GameState) {
       ${c.status === 'waiting_dropoff' ? 'Menunggu' : 'Diterima'} · ${c.serviceTier === 'kilat'
         ? `Kilat ${Math.ceil(c.deadlineSeconds ?? 0)} dtk` : 'Reguler'}</p>`).join('') || '<p>Belum ada pelanggan.</p>')}
     ${agendaSheet('Laba hari ini', hubRow('chart', 'Rincian laba'), `
-      <p>${profit.customersServed} dilayani · ${st.laundry?.todayLate ?? 0} Kilat terlambat</p>
+      <p>${profit.customersServed} dilayani${showLaundryKilatReport(st) ? ` · ${st.laundry?.todayLate ?? 0} Kilat terlambat` : ''}</p>
       <p>Omzet ${formatRp(profit.revenue)}</p>
       <p>Bahan ${formatRp(profit.supplyCost)}<br>Listrik ${formatRp(profit.electricityCost)}
       <br>Air ${formatRp(profit.waterCost)}<br>Gaji ${formatRp(profit.wageCost)}

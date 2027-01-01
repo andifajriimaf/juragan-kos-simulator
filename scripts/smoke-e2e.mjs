@@ -1245,7 +1245,7 @@ async function runStage(chromeBin, stage) {
     await cdp.waitFor("document.querySelector('.decor-views button:nth-child(2)').getAttribute('aria-pressed') === 'true'", 'Denah aktif');
     await cdp.click('.decor-views button:first-child', 'Kembali ke 3D');
     await cdp.click('.decor-shop-toggle', 'Toko dari dekor');
-    await cdp.waitFor("document.querySelectorAll('.ds-card').length === 24", 'Katalog lengkap');
+    await cdp.waitFor("document.querySelectorAll('.ds-card').length === 39", 'Katalog lengkap');
     const balanceBefore = await cdp.eval("document.querySelector('.ds-balance').textContent");
     await cdp.click('.ds-detail .ds-primary', 'Coba bean bag');
     await cdp.waitFor("document.querySelector('.decor-trying .decor-item-name')?.textContent.includes('Bean bag')", 'Pratinjau aktif', 15000);

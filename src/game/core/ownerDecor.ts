@@ -1,3 +1,4 @@
+import { roomSku } from './ownerRoomProducts.ts';
 import { builtInArt, manualAnchor, supportedBy } from './ownerWallFaces.ts';
 import { resolveMount } from './ownerMounts.ts';
 import { isOwnedId, type OwnedId, type FurnitureMount } from './ownerFurniture.ts';
@@ -15,7 +16,7 @@ export const furnitureNames = {
 };
 export type PieceId = keyof typeof furnitureNames | OwnedId | PartitionId;
 export function isPieceId(id:string): id is PieceId { return Object.hasOwn(furnitureNames,id) || isOwnedId(id) || isPartitionId(id); }
-export interface Placement { x: number; z: number; turn: number; anchor?: string; span?: number }
+export interface Placement { x: number; z: number; turn: number; anchor?: string; span?: number; offset?: number }
 export type Layout = Partial<Record<PieceId, Placement>>;
 export interface Item extends Placement {
   id: PieceId;
@@ -25,6 +26,7 @@ export interface Item extends Placement {
   flat?: boolean;
   label?: string;
   mount?: FurnitureMount;
+  sku?: import('./ownerFurniture.ts').FurnitureSku;
   top?: number;
   height?: number;
 }
@@ -45,7 +47,9 @@ export function readLayout(raw: unknown): Layout {
         (owned && /^(window|(?:left|right|back|annex)-[1-3]|owned-[1-9]\d{0,8})$/.test(anchor))
       );
       const span = panelSpan(partitionKind(id),pose.span);
-      result[id] = { x, z, turn, ...(span ? {span} : {}), ...(valid ? { anchor } : {}) };
+      const offset = owned && valid && anchor.startsWith('owned-') && Number.isInteger(pose.offset) &&
+        Math.abs(pose.offset)<=100 ? pose.offset : 0;
+      result[id] = { x, z, turn, ...(offset ? {offset} : {}), ...(span ? {span} : {}), ...(valid ? { anchor } : {}) };
     }
   }
   return result;
@@ -87,6 +91,25 @@ export function placementError(p: Item, items: readonly Item[], house: number): 
   if (p.mount && p.mount !== 'floor') {
     const point = resolveMount(p, items, house);
     if (!point) return 'Pilih titik pemasangan yang sesuai';
+    if (p.mount==='surface') {
+      if (items.some(q=>q.id!==p.id && q.anchor===p.anchor &&
+        Math.abs((p.offset??0)-(q.offset??0)) < (p.width+q.width)*50+1)) return 'Tempat sudah terisi';
+      const parent=items.find(q=>q.id===p.anchor);
+      if(parent?.mount==='wall') {
+        const box={...p,...point};
+        for(const q of items) {
+          if(q.id===p.id || q===parent || supportedBy(parent.anchor,q.id)) continue;
+          if(q.mount==='wall') {
+            const other=resolveMount(q,items,house);
+            if(!other || point.y >= other.y+(q.height??0) || point.y+(p.height??0)<=other.y) continue;
+            const pos=atOffset(other,0,q.depth/2);
+            if(overlaps(box,pos.x,pos.z,halfWidth(q),halfDepth(q))) return 'Isi rak bertabrakan dengan hiasan';
+          } else if((!q.mount || q.mount==='floor') && (q.height??1.1)>point.y &&
+            overlaps(box,q.x,q.z,halfWidth(q),halfDepth(q))) return 'Isi rak terhalang perabot';
+        }
+      }
+      return '';
+    }
     if (items.some(q => q.id !== p.id && q.anchor === p.anchor)) return 'Titik sudah terisi';
     if (p.mount === 'wall' || p.mount === 'window') {
       // Wall items must not intersect tall floor furniture.
@@ -191,6 +214,13 @@ export function accessError(items: readonly Item[], house: number, mode: 'edit' 
         if (!free(stepOut.x,stepOut.z) || !near(stepOut.x,stepOut.z,.2))
           return 'Sisakan jalan di kedua sisi pintu';
       }
+    }
+    if(mode==='edit' && p.sku && (p.sku==='bed' || p.sku==='queenBed')){
+      const wake=atOffset(p,0,1.49);
+      if(!free(wake.x,wake.z) || !near(wake.x,wake.z,.23)) return 'Sisakan ruang di kaki kasur tambahan';
+    } else if(mode==='edit' && p.sku && roomSku(p.sku) && p.solid) {
+      const front=atOffset(p,0,p.depth/2+.38);
+      if(!free(front.x,front.z) || !near(front.x,front.z,.22)) return 'Buka akses depan '+furnitureLabel(p);
     }
     if (p.id === 'desk' && !near(p.x, p.z, 1.35)) return 'Buka jalur ke meja';
     if (p.id !== 'bed' && p.id !== 'chair') continue;

@@ -1,3 +1,4 @@
+import { deliveryBag, type Exchange } from './laundryHandover.ts';
 import * as THREE from 'three';
 import type { GameState } from '../types';
 import { quaterniusChars, type AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
@@ -9,6 +10,7 @@ export interface LaundryCustomerVisualEntry {
   root: THREE.Group;
   rig: AnimatedFbxCharacter | null;
   basket: THREE.Group;
+  exchange: Exchange;
   badge: THREE.Sprite;
   lastBadgeKey: string;
   targetX: number;
@@ -21,6 +23,8 @@ export interface LaundryCustomerVisualEntry {
 export interface DepartingLaundryCustomerEntry {
   root: THREE.Group;
   rig: AnimatedFbxCharacter | null;
+  parcel?: THREE.Group;
+  receiveTime?: number;
   waypoints: [number, number][];
   wpIdx: number;
 }
@@ -50,7 +54,9 @@ export function syncLaundryCustomersVisuals(
       host.removeInteractable(vis.root);
       vis.badge.visible = true;
       vis.badge.position.set(0, 2.15, 0);
-      const laundryClosed = !laundry.acceptingOrders && vis.basket.visible;
+      const laundryClosed = !laundry.acceptingOrders && !vis.exchange.waiting;
+      vis.rig?.setHoldingPhone?.(false, true);
+      let parcel: THREE.Group | undefined;
       if (laundryClosed) {
         const closedTex = makeCanvasTexture(380, 74, (ctx, w, h) => {
           ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
@@ -66,7 +72,7 @@ export function syncLaundryCustomersVisuals(
           ctx.textBaseline = 'middle';
           ctx.fillText('Yah tutup, besok lagi deh', w / 2, (h - 8) / 2);
         });
-        vis.badge.material.map?.dispose();
+        if (!vis.badge.material.map?.userData.shared) vis.badge.material.map?.dispose();
         vis.badge.material.map = closedTex;
         vis.badge.material.needsUpdate = true;
         vis.badge.scale.set(2.35, 0.48, 1);
@@ -75,17 +81,19 @@ export function syncLaundryCustomersVisuals(
       } else {
         removeAndDispose(vis.root, vis.basket);
         const cleanPkg = host.createLaundryBasketMesh(true, vis.clothesCount);
-        cleanPkg.position.set(0, 0.86, 0.34);
+        parcel = cleanPkg;
+        cleanPkg.position.set(0, 1.06, 0.66);
+        vis.rig?.playGesture?.('nod', 0.48);
         vis.root.add(cleanPkg);
         host.setSpriteBadge(vis.badge, '✓', '#16a34a');
         vis.rig?.setCarrying(true);
       }
-      vis.rig?.setWalking(true);
+      vis.rig?.setWalking(!parcel);
       const isLux = Boolean(state.upgrades.laundry_mewah);
       const exitSideX = host.departingLaundryCustomers.length % 2 === 0 ? -9.5 : 9.5;
       host.departingLaundryCustomers.push({
         root: vis.root,
-        rig: vis.rig,
+        rig: vis.rig, parcel, receiveTime: parcel ? 0.62 : 0,
         waypoints: isLux
           ? [
               [-1.65, 2.55],
@@ -106,8 +114,9 @@ export function syncLaundryCustomersVisuals(
 
   const isLux = Boolean(state.upgrades.laundry_mewah);
   const nextDropoff = laundry.customers.findIndex(customer => customer.status === 'waiting_dropoff');
-  const queueZ = isLux ? 1.65 : 2.65;
+
   laundry.customers.forEach((cust, idx) => {
+    const queueZ = (isLux ? 1.65 : 2.65) + Math.floor(idx / 3) * 0.89;
     const sx = isLux ? SLOT_XS[idx % SLOT_XS.length] : [-0.9, 0, 0.9][idx % 3];
     let vis = host.laundryCustomerVisuals.get(cust.id);
     if (!vis) {
@@ -120,7 +129,8 @@ export function syncLaundryCustomersVisuals(
         root.position.set(3.9, 0.14, 7.6);
         root.rotation.y = Math.PI;
       }
-      const basket = host.createLaundryBasketMesh(false, cust.clothesCount);
+      const basket = deliveryBag(idx);
+      basket.visible = cust.status === 'waiting_dropoff';
       basket.position.set(0, 0.86, 0.34);
       root.add(basket);
       const badge = makeBadgeSprite(`${cust.clothesCount}PCS`, '#f97316');
@@ -136,6 +146,7 @@ export function syncLaundryCustomersVisuals(
         root,
         rig: null,
         basket,
+        exchange: { bag: basket, phase: idx * 3.1, giving: 0, phone: false, waiting: !basket.visible },
         badge,
         lastBadgeKey: `${cust.clothesCount}PCS|#f97316`,
         targetX: sx,
@@ -171,18 +182,15 @@ export function syncLaundryCustomersVisuals(
           customGlbHeight: custGlb.height,
         })
         .then((rig) => {
-          if (!host.laundryCustomerVisuals.has(cust.id)) return;
+          if (!vis || host.laundryCustomerVisuals.get(cust.id) !== vis) {
+            rig.dispose?.();
+            return;
+          }
           rig.setWalking(true);
-          rig.setCarrying(cust.status === 'waiting_dropoff');
+          rig.setCarrying(!vis.exchange.waiting);
           rig.setUmbrella(host.isRaining, 0x0ea5e9);
           root.add(rig.group);
-          vis!.rig = rig;
-          tagInteractable(root, {
-            id: `laundry_customer_${cust.id}`,
-            kind: 'laundry_customer',
-            laundryIndex: idx,
-            label: `Pelanggan Laundry: ${cust.name} (${cust.clothesCount} pakaian)`,
-          });
+          vis.rig = rig;
         });
     }
     vis.targetX = sx;
@@ -193,9 +201,17 @@ export function syncLaundryCustomersVisuals(
       last[1] = queueZ;
     }
     vis.clothesCount = cust.clothesCount;
-    vis.basket.visible = cust.status === 'waiting_dropoff';
+    if (!vis.exchange.waiting && cust.status === 'waiting_pickup') {
+      vis.exchange.giving = 0.38;
+      vis.rig?.playGesture?.('nod', 0.48);
+    }
+    vis.exchange.waiting = cust.status === 'waiting_pickup';
+    if (!vis.exchange.waiting) {
+      vis.basket.visible = true;
+      vis.basket.scale.setScalar(1);
+    }
     vis.rig?.setCarrying(cust.status === 'waiting_dropoff');
-    const readyToHandBack = Boolean(held && held.clean && held.customerId === cust.id);
+    const readyToHandBack = Boolean(held && held.clean && held.ironed !== false && held.customerId === cust.id);
     const bText = readyToHandBack
       ? 'BAYAR'
       : cust.status === 'waiting_dropoff'
@@ -212,7 +228,7 @@ export function syncLaundryCustomersVisuals(
       host.setSpriteBadge(vis.badge, bText, bColor);
     }
     // Give priority to the payment target, otherwise show the first waiting customer.
-    vis.badge.visible = held?.clean ? readyToHandBack : idx === Math.max(0, nextDropoff);
+    vis.badge.visible = held ? readyToHandBack : idx === nextDropoff;
     vis.badge.position.set(0, isLux ? 1.9 : 1.76, -0.26);
     vis.badge.scale.set(0.68, 0.34, 1);
     tagInteractable(vis.root, {

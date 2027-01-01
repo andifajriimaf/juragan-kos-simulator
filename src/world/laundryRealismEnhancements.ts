@@ -1,3 +1,4 @@
+import { laundryRateLabel } from '../game/economy/laundryService.ts';
 import { batchLaundryProps } from './cozyLaundry.ts';
 // Peningkatan realisme Usaha Laundry (eksterior ruko, busa mesin cuci & LED status,
 // rak orderan siap ambil dinamis, jerigen 5L, uap setrika/pengering pooled, & lampu adaptif).
@@ -62,65 +63,60 @@ export function createEmptyLaundryRealismRefs(): LaundryRealismRefs {
 export function computeLaundryMachineLedState(
   status: LaundryMachineState['status'],
   elapsed: number,
-  machineIndex: number
+  machineIndex: number,
+  out: LaundryLedAppearance = { washerHex: 0, washerEmissiveHex: 0, washerIntensity: 0, dryerHex: 0, dryerEmissiveHex: 0, dryerIntensity: 0 }
 ): LaundryLedAppearance {
   const pulse = 0.85 + 0.3 * Math.sin(elapsed * 5.2 + machineIndex * 1.1);
   const doneBlink = 0.65 + 0.65 * Math.abs(Math.sin(elapsed * 4.2 + machineIndex * 0.9));
   switch (status) {
     case 'prep_wash':
-      return {
-        washerHex: 0xfbbf24,
-        washerEmissiveHex: 0xd97706,
-        washerIntensity: 0.9,
-        dryerHex: 0x94a3b8,
-        dryerEmissiveHex: 0x475569,
-        dryerIntensity: 0.2,
-      };
+      out.washerHex = 0xfbbf24;
+      out.washerEmissiveHex = 0xd97706;
+      out.washerIntensity = 0.9;
+      out.dryerHex = 0x94a3b8;
+      out.dryerEmissiveHex = 0x475569;
+      out.dryerIntensity = 0.2;
+      return out;
     case 'washing':
-      return {
-        washerHex: 0x38bdf8,
-        washerEmissiveHex: 0x0284c7,
-        washerIntensity: pulse,
-        dryerHex: 0x94a3b8,
-        dryerEmissiveHex: 0x475569,
-        dryerIntensity: 0.2,
-      };
+      out.washerHex = 0x38bdf8;
+      out.washerEmissiveHex = 0x0284c7;
+      out.washerIntensity = pulse;
+      out.dryerHex = 0x94a3b8;
+      out.dryerEmissiveHex = 0x475569;
+      out.dryerIntensity = 0.2;
+      return out;
     case 'washed':
-      return {
-        washerHex: 0x4ade80,
-        washerEmissiveHex: 0x16a34a,
-        washerIntensity: 1.0,
-        dryerHex: 0xfbbf24,
-        dryerEmissiveHex: 0xd97706,
-        dryerIntensity: 0.85,
-      };
+      out.washerHex = 0x4ade80;
+      out.washerEmissiveHex = 0x16a34a;
+      out.washerIntensity = 1.0;
+      out.dryerHex = 0xfbbf24;
+      out.dryerEmissiveHex = 0xd97706;
+      out.dryerIntensity = 0.85;
+      return out;
     case 'drying':
-      return {
-        washerHex: 0x94a3b8,
-        washerEmissiveHex: 0x475569,
-        washerIntensity: 0.2,
-        dryerHex: 0xfb923c,
-        dryerEmissiveHex: 0xea580c,
-        dryerIntensity: pulse,
-      };
+      out.washerHex = 0x94a3b8;
+      out.washerEmissiveHex = 0x475569;
+      out.washerIntensity = 0.2;
+      out.dryerHex = 0xfb923c;
+      out.dryerEmissiveHex = 0xea580c;
+      out.dryerIntensity = pulse;
+      return out;
     case 'done':
-      return {
-        washerHex: 0x94a3b8,
-        washerEmissiveHex: 0x475569,
-        washerIntensity: 0.25,
-        dryerHex: 0x4ade80,
-        dryerEmissiveHex: 0x22c55e,
-        dryerIntensity: doneBlink,
-      };
+      out.washerHex = 0x94a3b8;
+      out.washerEmissiveHex = 0x475569;
+      out.washerIntensity = 0.25;
+      out.dryerHex = 0x4ade80;
+      out.dryerEmissiveHex = 0x22c55e;
+      out.dryerIntensity = doneBlink;
+      return out;
     default:
-      return {
-        washerHex: 0x94a3b8,
-        washerEmissiveHex: 0x475569,
-        washerIntensity: 0.25,
-        dryerHex: 0x94a3b8,
-        dryerEmissiveHex: 0x475569,
-        dryerIntensity: 0.2,
-      };
+      out.washerHex = 0x94a3b8;
+      out.washerEmissiveHex = 0x475569;
+      out.washerIntensity = 0.25;
+      out.dryerHex = 0x94a3b8;
+      out.dryerEmissiveHex = 0x475569;
+      out.dryerIntensity = 0.2;
+      return out;
   }
 }
 
@@ -328,16 +324,16 @@ export function buildLaundryExteriorEnhancements(
     ctx.fillStyle = '#38bdf8';
     ctx.font = 'bold 28px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('PROMO', w / 2, 54);
+    ctx.fillText('REGULER', w / 2, 54);
     ctx.fillStyle = '#fef3c7';
     ctx.font = 'bold 24px sans-serif';
-    ctx.fillText('CUCI + SETRIKA', w / 2, 98);
+    ctx.fillText(laundryRateLabel(true), w / 2, 98);
     ctx.fillStyle = '#4ade80';
     ctx.font = 'bold 34px sans-serif';
-    ctx.fillText('Rp 5.000', w / 2, 152);
+    ctx.fillText('KILAT', w / 2, 152);
     ctx.fillStyle = '#e2e8f0';
     ctx.font = 'bold 18px sans-serif';
-    ctx.fillText('WANGI & KILAT!', w / 2, 206);
+    ctx.fillText(laundryRateLabel(true, 'kilat'), w / 2, 206);
   });
   const woodMat = host.mat(0x9a6b3e, 0.78);
   const promoMat = new THREE.MeshStandardMaterial({ map: promoTex, roughness: 0.72 });

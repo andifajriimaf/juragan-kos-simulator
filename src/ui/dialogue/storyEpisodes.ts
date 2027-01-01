@@ -385,11 +385,11 @@ export function openEpilogueEndingModal(host: StoryEpisodesHost): void {
     .join('');
 
   host.openModal(
-    '✨ EPILOG: Perjalanan Juragan Kos',
+    '✨ Harapan Baru · Kos keluarga kembali hidup',
     `
       <div style="text-align:center;background:linear-gradient(135deg,#fef3c7,#fde68a);border:2px solid #f59e0b;border-radius:14px;padding:12px;margin-bottom:10px;">
-        <div style="font-size:11px;font-weight:800;color:#92400e;letter-spacing:0.6px;text-transform:uppercase;">ENDING UTAMA TERCAPAI · HARI KE-${state.day}</div>
-        <div style="font-size:17px;font-weight:900;color:#78350f;margin:4px 0;">${endingTitle}</div>
+        <div style="font-size:11px;font-weight:800;color:#92400e;letter-spacing:0.6px;text-transform:uppercase;">KISAH AWAL TUNTAS · HARI KE-${state.day}</div>
+        <div style="font-size:17px;font-weight:900;color:#78350f;margin:4px 0;">${endingTitle.replace(/^Ending\s*[:–-]?\s*/i, "")}</div>
         <div style="font-size:12.5px;color:#451a03;line-height:1.45;">${endingDesc}</div>
         <div style="font-size:12px;margin-top:6px;">${state.tenantsServed} penghuni terlayani · ${sp.alumni?.length ?? 0} alumni · ${sp.completedCharacterArcs?.length ?? 0} arc tuntas</div>
       </div>
@@ -399,7 +399,7 @@ export function openEpilogueEndingModal(host: StoryEpisodesHost): void {
         ${npcLines}
       </ul>
       <button id="btn-epilogue-continue" class="btn-success" style="width:100%;font-weight:800;">
-        🚀 Lanjut Main Santai (Master Level 16–100)
+        Lanjut ke Level 16 · Tetangga dan Persaingan
       </button>
     `
   );

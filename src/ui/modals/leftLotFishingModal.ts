@@ -596,7 +596,7 @@ export function openLeftLotFishingModal(host: LeftLotFishingModalHost): void {
           sfx.playPlace();
           playActionJuice({ text: `${activeCatch.emoji} +1 ${activeCatch.name}`, tone: 'item', hapticMs: 15 });
         } else {
-          sfx.playCheer();
+          sfx.playReward(activeIsTrophy ? 'trophy' : 'fish');
           playActionJuice({ text: `${activeCatch.emoji} +1 ${activeCatch.name}!`, tone: 'fish', hapticMs: 20 });
         }
         phase = 'result';

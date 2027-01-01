@@ -64,7 +64,9 @@ export class OwnerLayout {
       this.unbatch = undefined;
     } else if (!this.unbatch) {
       for (const panel of this.partitions) {
-        panel.art = this.items.filter(q => supportedBy(q.anchor,panel.id)).map(q=>q.root);
+        const attached = this.items.filter(q => supportedBy(q.anchor,panel.id));
+        panel.art = this.items.filter(q=>attached.includes(q) ||
+          (q.mount==='surface' && attached.some(a=>a.id===q.anchor))).map(q=>q.root);
       }
       this.indoorTargets.length = 0;
       this.indoorTargets.push(...this.baseTargets);
@@ -110,6 +112,7 @@ export class OwnerLayout {
   move(item: Furniture, p: Placement) {
     if (item.mount && item.mount !== 'floor') {
       item.anchor = p.anchor;
+      item.offset = p.offset;
       let pose = resolveMount(item, this.items, this.house);
       if (!pose && item.initial.anchor) {
         item.anchor = item.initial.anchor;
@@ -118,12 +121,16 @@ export class OwnerLayout {
       if (pose) {
         item.x = pose.x; item.z = pose.z; item.turn = pose.turn;
         const parent = pose.roomWall ? this.wallParent?.(pose.roomWall) :
-          item.mount === 'wall' ? this.group : undefined;
+          item.mount === 'wall' || item.mount === 'surface' ? this.group : undefined;
         item.root.visible = true;
         if (parent && item.root.parent !== parent) parent.add(item.root);
-        item.root.position.set(pose.x - (parent ? parent.position.x : 0), pose.y, pose.z - (parent ? parent.position.z : 0));
+        // Mount poses are room-local. Only a nested wall adds another transform.
+        const offset = parent && parent !== this.group ? parent.position : undefined;
+        item.root.position.set(pose.x - (offset?.x ?? 0), pose.y - (offset?.y ?? 0), pose.z - (offset?.z ?? 0));
         item.root.rotation.y = pose.turn * Math.PI / 2;
       }
+      if(item.mount==='wall' && item.top!==undefined)
+        for(const child of this.items) if(child.mount==='surface' && child.anchor===item.id) this.move(child,child);
       this.onWindowChanged?.(this.items.some(q => q.mount === 'window'));
       return;
     }
@@ -178,7 +185,7 @@ export class OwnerLayout {
 
   snapshot(): Layout {
     const layout: Layout = {};
-    for (const { id, x, z, turn, anchor, span } of this.items) layout[id] = { x, z, turn, ...(span ? {span} : {}), ...(anchor ? { anchor } : {}) };
+    for (const { id, x, z, turn, anchor, span, offset } of this.items) layout[id] = { x, z, turn, ...(offset ? {offset} : {}), ...(span ? {span} : {}), ...(anchor ? { anchor } : {}) };
     return layout;
   }
 
@@ -306,7 +313,7 @@ export class OwnerLayout {
     const { id } = p;
     const spec: FurnitureSpec = OWNER_FURNITURE_CATALOG[p.sku];
     if (spec.mount !== 'floor') {
-      const item = { id, ...spec, label: spec.name, x: 0, z: 0, turn: 0 };
+      const item = { id, sku:p.sku, ...spec, label: spec.name, x: 0, z: 0, turn: 0 };
       for (const pose of mountChoices(item, this.items, this.house)) {
         if (!placementError({ ...item, ...pose }, this.items, this.house)) return this.putOwned(p, pose);
       }
@@ -320,7 +327,7 @@ export class OwnerLayout {
     // so avoid a flood fill at every candidate in a crowded room.
     if (trial) {
       for (const x of [1.55, -1.55, 0]) {
-        const candidate = { id, ...spec, x, z: x ? 0.9 : 0, turn: 0 };
+        const candidate = { id, sku:p.sku, ...spec, x, z: x ? 0.9 : 0, turn: 0 };
         if (!placementError(candidate, this.items, this.house) &&
           !accessError([...this.items, candidate], this.house)) return this.putOwned(p, candidate);
       }
@@ -328,7 +335,7 @@ export class OwnerLayout {
     for (let turn = 0; turn < 2; turn++) {
       for (let z = -2.25 - ownerRoomSize(this.house).extraDepth; z <= 2.25; z += .15) {
         for (let x = -3.25; x <= 3.25 + (this.house - 1) * OWNER_ROOM_ANNEX_WIDTH; x += .15) {
-          const candidate = { id, ...spec, label: spec.name, x: Math.round(x * 20) / 20, z: Math.round(z * 20) / 20, turn };
+          const candidate = { id, sku:p.sku, ...spec, label: spec.name, x: Math.round(x * 20) / 20, z: Math.round(z * 20) / 20, turn };
           if (!placementError(candidate, this.items, this.house) &&
             !this.items.some(q => q.mount && q.mount !== 'floor' && placementError(q,[...this.items,candidate],this.house)) &&
             (trial || !accessError([...this.items, candidate], this.house))) return this.putOwned(p, candidate);
@@ -340,7 +347,7 @@ export class OwnerLayout {
   /** Move an attached item to the next compatible free slot. */
   cycleMount(item: Furniture): boolean {
     const choices = mountChoices(item, this.items, this.house);
-    const i = choices.findIndex(c => c.anchor === item.anchor);
+    const i = choices.findIndex(c => c.anchor === item.anchor && (c.offset??0)===(item.offset??0));
     for (let n = 1; n < choices.length; n++) {
       const pose = choices[(i+n+choices.length)%choices.length];
       if (!placementError({ ...item, ...pose }, this.items, this.house)) {
@@ -373,7 +380,8 @@ export class OwnerLayout {
       this.move(item,isPartitionId(item.id) ? {...pose,span:pose.span} : pose);
     }
     for (const item of this.items) if (item.mount === 'wall') this.move(item, layout[item.id] ?? item.initial);
-    const warehouse = [...this.warehouse];
+    const warehouse = [...this.warehouse].sort((a,b)=>
+      Number(OWNER_FURNITURE_CATALOG[a.sku].mount==='surface')-Number(OWNER_FURNITURE_CATALOG[b.sku].mount==='surface'));
     for (const p of warehouse) {
       const pose = layout[p.id];
       if (pose && OWNER_FURNITURE_CATALOG[p.sku].mount === 'floor') this.putOwned(p, pose);
@@ -390,7 +398,13 @@ export class OwnerLayout {
     this.setEditing(true);
     this.savedInventory = inventory;
     this.inventory = readOwnerFurniture(inventory);
-    this.applySaved(layout);
+    this.saved = layout;
+    const poses = readLayout(layout);
+    // Legacy TVs shared a desk position. Restore the room before finding floor space.
+    const legacyTVs = this.inventory.items.filter(p => p.sku === 'tv' && poses[p.id]?.anchor);
+    for (const p of legacyTVs) delete poses[p.id];
+    this.applySaved(poses);
+    for (const p of legacyTVs) this.install(p.id);
     this.setEditing(false);
   }
 
@@ -425,9 +439,7 @@ export class OwnerLayout {
     }
   }
 
-  private applySaved(layout?: Layout) {
-    this.saved = layout;
-    const poses = readLayout(layout);
+  private applySaved(poses: Layout) {
     this.restore(poses);
     if (!Object.keys(poses).length) return;
     // Old saves could place a wardrobe over a fixed clock or hooks.
@@ -453,7 +465,7 @@ export class OwnerLayout {
         const pose = poses[p.id];
         if (!pose) continue;
         const spec: FurnitureSpec = OWNER_FURNITURE_CATALOG[p.sku];
-        const candidate = { id: p.id, ...spec, ...pose };
+        const candidate = { id: p.id, sku:p.sku, ...spec, ...pose };
         if (!placementError(candidate, this.items, this.house) && !accessError([...this.items, candidate], this.house))
           this.putOwned(p, pose);
       }

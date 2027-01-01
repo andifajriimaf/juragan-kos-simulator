@@ -1,10 +1,13 @@
+import { motifs } from '../game/core/ownerPaintCatalog.ts';
+import { buyPaint, wholeRoom } from '../game/core/ownerPaint.ts';
+import { paintTile } from '../world/ownerPaintTile';
 import * as THREE from 'three';
 import {
   challenges,
   designError,
   readLook,
   roomStats,
-  paints,
+  type HomeState,
   lights,
   floors,
   swatches,
@@ -33,7 +36,9 @@ interface Host {
   closePanels(): void;
   finishLook(): void;
   build(action:'wall'|number):void;
-  showSide(turn:number):void;
+  wallet: HomeState;
+  purchased(name:string,amount:number):void;
+  preview(look:HomeLook):void;
 }
 const tabs = ['Tema', 'Dinding', 'Lantai', 'Lampu', 'Tantangan', 'Desain', 'Album'] as const;
 type Tab = (typeof tabs)[number] | 'Warna';
@@ -67,14 +72,54 @@ export function createHomeStudio(host: Host) {
   header.append(nav, button('Tutup', hide));
   panel.append(header, body, hint);
   ui.append(panel);
-  let roomOnly=false, side='+', outside=0;
-  const outer=['','back','left','right'];
-  const wallNames=['Semua','Belakang','Kiri','Kanan'];
-  function setSide(key:string,tone:number) {
-    const sides={...life.look.sides};
-    if(tone) sides[key]=tone;
-    else delete sides[key];
-    apply({sides});
+  let roomOnly=false;
+  let previewId:number|undefined;
+  function clearPreview() {
+    if(previewId!==undefined) host.preview(life.look);
+    previewId=undefined;
+  }
+  function wallPicker() {
+    const look=life.look;
+    const owned=(id:number)=>!id || !!life.ownedPaint?.includes(id);
+    const show=(id:number)=>{
+      previewId=id;
+      host.preview(wholeRoom(look,id));
+      render();
+    };
+    if(previewId!==undefined) {
+      const id=previewId, motif=motifs.find(m=>m.id===id);
+      const price=owned(id)?0:motif?.price??0;
+      const confirm=button(price?'Beli & pakai · '+formatRp(price):'Pakai di seluruh rumah',()=>{
+        if(price && motif) {
+          const result=buyPaint(host.wallet,id);
+          if(!result.ok){hint.textContent=result.reason;return}
+          life.ownedPaint=host.wallet.ownerLife?.ownedPaint;
+          if(result.amount) host.purchased(motif.name,result.amount);
+        }
+        previewId=undefined;
+        apply({...wholeRoom(look,id),sides:undefined});
+        hint.textContent='Semua dinding dan partisi diperbarui. Simpan dekor untuk menetapkan tampilan.';
+      });
+      confirm.disabled=host.wallet.money<price;
+      confirm.className='hs-paint-confirm';
+      body.append(el('strong',motif?.name??'Asli'),button('Batal',()=>{clearPreview();render()}),confirm);
+      hint.textContent=confirm.disabled?'Saldo belum cukup · '+formatRp(host.wallet.money):
+        price?'Saldo '+formatRp(host.wallet.money)+' · Beli sekali, pakai ulang gratis meski dekor dibatalkan.':
+        'Pratinjau semua dinding dan kedua sisi partisi.';
+      return;
+    }
+    hint.textContent='Ketuk motif untuk pratinjau seluruh rumah, termasuk kedua sisi partisi.';
+    for(const m of motifs) {
+      const active=look.wall===m.id;
+      const b=button('',()=>show(m.id),active);
+      b.className='hs-paint';
+      b.dataset.paint=String(m.id);
+      const sample=paintTile(m.id,128);
+      sample.setAttribute('aria-hidden','true');
+      b.append(sample,el('strong',m.name),el('span',active?'Terpasang':owned(m.id)?'Dimiliki':formatRp(m.price)));
+      body.append(b);
+    }
+    body.append(button('Asli',()=>show(0),!look.wall&&!look.sides));
   }
   let current: Tab = 'Tema',
     slotChanged = false,
@@ -83,11 +128,13 @@ export function createHomeStudio(host: Host) {
     return roomStats(layout.snapshot(), life.look, layout.inventory);
   }
   function hide() {
+    clearPreview();
     panel.hidden = true;
     ui.classList.remove('studio-open');
     replace = -1;
   }
   function switchTo(tab: Tab) {
+    clearPreview();
     current = tab;
     replace = -1;
     body.scrollTop = 0;
@@ -174,7 +221,7 @@ export function createHomeStudio(host: Host) {
     if (current === 'Warna') {
       const item=host.selected(), kind=partitionKind(item.id);
       if(kind) {
-        if(kind==='window') {
+        if(kind==='window' && previewId===undefined) {
           const resize=(delta:number)=>{
             const span=Math.round((item.width+delta)*10)/10;
             if(span<1 || span>3.6) return;
@@ -190,11 +237,7 @@ export function createHomeStudio(host: Host) {
           larger.setAttribute('aria-label','Perlebar jendela');
           nav.append(smaller,el('strong',item.width.toFixed(1)+' m'),larger);
         }
-        for(const key of ['+','-']) nav.append(button(key==='+'?'Sisi A':'Sisi B',()=>{
-          side=key;
-          host.showSide((item.turn+(key==='+'?0:2))%4);
-          render();
-        },side===key));
+        nav.append(el('strong','Cat seluruh rumah'));
       } else nav.append(el('strong', 'Warna · ' + furnitureLabel(item)));
     }
     else for (const t of tabs) nav.append(button(t, () => switchTo(t), t === current));
@@ -208,9 +251,7 @@ export function createHomeStudio(host: Host) {
       case 'Warna': {
         const id = host.selected().id;
         if(partitionKind(id)) {
-          const key=id+side;
-          choices(dyes,look.sides?.[key]??0,i=>setSide(key,i),swatches);
-          hint.textContent=host.valid() || 'Pilih sisi tembok untuk mengecat secara terpisah';
+          wallPicker();
           break;
         }
         choices(
@@ -227,35 +268,20 @@ export function createHomeStudio(host: Host) {
         break;
       }
       case 'Tema':
-        for (const { name, wall, floor, lamp } of themes)
+        hint.textContent='Tema mengatur lantai dan lampu. Pilih motif cat di Dinding.';
+        for (const { name, floor, lamp } of themes)
           body.append(
             button(
               name,
-              () => apply({ wall, floor, lamp }),
-              look.wall === wall && look.floor === floor && look.lamp === lamp,
+              () => apply({ floor, lamp }),
+              look.floor === floor && look.lamp === lamp,
             ),
           );
-        body.append(button('Asli', () => apply({ wall: 0, floor: 0, lamp: 0, sides:undefined,rooms:undefined })));
+        body.append(button('Asli', () => apply({ floor: 0, lamp: 0, rooms:undefined })));
         break;
       case 'Dinding':
-        const key=outer[outside];
-        body.append(button('Cat · '+wallNames[outside]+' ▸',()=>{
-          outside=(outside+1)%outer.length;
-          render();
-        }),button('Tarik tembok',()=>{hide();host.build('wall')}));
-        hint.textContent='Ketuk Cat untuk memilih dinding. Pilih partisi di denah untuk mengecat tiap sisinya.';
-        choices(paints, key ? look.sides?.[key]??0 : look.wall, (wall) => {
-          if(key) setSide(key,wall);
-          else apply({wall});
-        }, [
-          '#ddc9ab',
-          '#ffefd7',
-          '#afc5ac',
-          '#d99778',
-          '#a9c9d6',
-          '#f6e7c9',
-          '#e5c998',
-        ]);
+        if(previewId===undefined) body.append(button('Tarik tembok',()=>{hide();host.build('wall')}));
+        wallPicker();
         break;
       case 'Lantai':
         body.append(button(roomOnly?'Per ruang ▸':'Seluruh rumah ▸',()=>{roomOnly=!roomOnly;render()}));
@@ -318,8 +344,6 @@ export function createHomeStudio(host: Host) {
   function open(tab: Tab) {
     host.closePanels();
     host.finishLook();
-    side='+';
-    if(tab==='Warna' && partitionKind(host.selected().id)) host.showSide(host.selected().turn);
     panel.hidden = false;
     ui.classList.add('studio-open');
     switchTo(tab);
