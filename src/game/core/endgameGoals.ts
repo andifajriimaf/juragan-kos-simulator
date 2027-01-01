@@ -9,7 +9,8 @@
 // Pure logic, tanpa DOM/Three.js.
 
 import type { EndgameGoalId, EndgameGoalPhase, GameState } from '../../types.ts';
-import { ensureStoryProgress, MAX_STORY_LEVEL } from '../../story/story.ts';
+import { paths, areAllChaptersClaimed } from '../../story/legacy.ts';
+import { ensureStoryProgress } from '../../story/story.ts';
 import { GLOBAL_UPGRADES } from '../../data/data.ts';
 import { roomEssentialsCount, HIDDEN_UPGRADE_IDS } from '../progressionRules.ts';
 import { getCollectionBookSummary } from '../../story/collectionBook.ts';
@@ -277,10 +278,7 @@ export function areAllFacilitiesOpen(state: GameState): boolean {
 }
 
 /** Semua bab cerita (1–100) sudah diklaim. */
-export function areAllChaptersClaimed(state: GameState): boolean {
-  const ids = new Set(ensureStoryProgress(state).claimedChapters);
-  return ids.size >= MAX_STORY_LEVEL && Array.from({ length: MAX_STORY_LEVEL }, (_, i) => i + 1).every(id => ids.has(id));
-}
+export { areAllChaptersClaimed };
 
 export function getEndgamePhase(state: GameState): EndgamePhase {
   if (areAllChaptersClaimed(state)) return 'post_max';
@@ -331,6 +329,11 @@ export function getEndgamePlan(state: GameState): EndgamePlan {
   }
   const claimed = ensureStoryProgress(state).claimedEndgameGoals ?? [];
   const goals = ENDGAME_GOALS.filter((g) => g.phase === phase).map((g) => buildStatus(state, g, claimed));
+  const focus = phase === 'post_max' && paths.find(p => p.id === state.story?.legacyPath);
+  if (focus) {
+    const rank = (g: EndgameGoalStatus) => Number(!focus.goals.some(id => id === g.def.id));
+    goals.sort((a, b) => rank(a) - rank(b));
+  }
   const next = goals.find((g) => !g.claimed) ?? null;
   return {
     phase,

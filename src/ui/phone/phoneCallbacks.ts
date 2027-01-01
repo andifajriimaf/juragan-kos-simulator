@@ -1,10 +1,12 @@
 import { answerInvitation } from '../../game/tenant/courtyard.ts';
+import { selectPath } from '../../story/legacy.ts';
 // Callback aplikasi HP Juragan (WA, Toko, Staf, Tanaman, Pinjaman, Tema, Tugas).
 // Dipindah dari `main.ts` supaya orkestrator tidak lagi memegang aturan bisnis HP.
 // Teks, harga, urutan cek, dan angka TIDAK diubah — hanya sumber `this` diganti host.
 
 import { inviteAlumni } from '../../game/tenant/kosLife.ts';
 import type { FurnitureType, GameState, KosThemeId, RoomState, StaffId, WallPaintId, YardDecorId, DailyTaskFocusId, EndgameGoalId } from '../../types.ts';
+import { fundProject } from '../../game/core/villageProjects.ts';
 import { answerLaundryWa } from '../../game/economy/laundryWa.ts';
 import type { PhoneCallbacks } from './JuraganPhoneUI.ts';
 import type { FastTravelTargetId } from '../../game/core/kosMap.ts';
@@ -322,6 +324,9 @@ function phoneTaskCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
     onTapDailyTask: (taskId) => handleDailyTaskTap(host, taskId),
     onSelectDailyTaskFocus: (focusId) => handleSelectDailyTaskFocus(host, focusId),
     onClaimDailyTaskChallenge: () => host.claimDailyTaskChallenge?.(),
+    onLegacyPath: (id) => {
+      if (selectPath(host.state, id)) host.syncAndSave();
+    },
     onClaimEndgameGoal: (id) => host.claimEndgameGoal?.(id),
   };
 }
@@ -337,6 +342,16 @@ function phoneRoomsCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
     syncAndSave: () => host.syncAndSave(),
   };
   return {
+    onVillageFund: (target) => {
+      const project = fundProject(host.state, target);
+      if (!project) {
+        host.toast('Cek kembali saldo dan tahap pembangunan RT 04.', 'warn');
+        return;
+      }
+      host.logBankTx('Patungan RT 04 · ' + project.title, -project.price, 'belanja');
+      host.syncAndSave();
+      host.toast('Pak RT Hendra · Terima kasih, Juragan! ' + project.title + ' selesai.');
+    },
     onRoomsMarkup: (nextPct) => setRoomsMarkupAction(actionHost, nextPct),
     onRoomsRentDelta: (roomIdx, step) => applyRoomRentDeltaAction(actionHost, roomIdx, step),
     onRoomsInstall: (roomIdx, ft) => installFurnitureStockAction(actionHost, roomIdx, ft),
