@@ -68,7 +68,7 @@ function renderTaskHistory(st: GameState): string {
 }
 
 /** HTML layar Tugas Harian di HP Juragan. */
-export function renderTasksTab(st: GameState): string {
+export function renderTasksTab(st: GameState, view = 'daily'): string {
   const summary = computeDailyTaskSummary(st);
   const pin = activePin(st);
   const chapter = getActiveChapter(st);
@@ -191,7 +191,7 @@ export function renderTasksTab(st: GameState): string {
         </div>
         ${renderTodaySuggestion(st)}
         ${idleCard}
-        <button type="button" class="hp-card" data-agenda-more>Agenda lainnya ↓</button>`);
+        <button type="button" class="hp-card" data-agenda-more>Cerita &amp; pesanan</button>`);
   return `
       <div class="phone-app-header task-header" data-agenda>
         ${agendaIcon('task')}
@@ -204,12 +204,19 @@ export function renderTasksTab(st: GameState): string {
           </div>
         </div>
       </div>
+      <div class="task-switch">
+        ${[['daily','Harian'], ['story','Cerita'], ['album','Koleksi']].map(([id, title]) =>
+          `<button data-task-view="${id}" aria-pressed="${view === id}">${title}</button>`).join('')}
+      </div>
       <div class="phone-scroll-body agenda-body task-body">
+        <div class="task-pane" ${view === 'daily' ? '' : 'hidden'}>
         <div class="agenda-list">${rows}</div>
-        <strong class="agenda-more">Agenda lainnya</strong>
+
         ${extrasBlock}
         ${challengeCard}
         ${pin ? '<button data-app="peta" class="hp-card">📌 Buka Peta Kos</button>' : ''}
+        </div>
+        <div class="task-pane" ${view === 'story' ? '' : 'hidden'}>
         <details class="hp-card" data-phone-section="story"><summary>Cerita utama · ${chapter ? `Bab ${chapter.id} · ${chapter.missions.filter(m => isMissionDone(st,m)).length}/${chapter.missions.length}` : 'Tuntas'}</summary>
         ${chapter ? `<h4>Bab ${chapter.id} · ${escapeHtml(chapter.title)}</h4>
           <p>${escapeHtml(chapter.objectiveLabel)}</p>
@@ -231,6 +238,8 @@ export function renderTasksTab(st: GameState): string {
           ${wc ? `<p>${escapeHtml(formatWeeklyChallengeTitle(wc))} · ${wc.progress}/${wc.target}</p>Hadiah · ${escapeHtml(wc.rewardLabel)}
             ${wc.claimed ? ' · Sudah diklaim' : wc.progress>=wc.target ? '<button id="phone-claim-weekly" class="hp-card">Klaim hadiah</button>' : ' · Selesaikan target dulu'}<br><small>${escapeHtml(wcEval.summary)}</small>` : 'Belum ada tantangan aktif.'}</details>
         ${renderCommunityOrderCard(st)}
+        </div>
+        <div class="task-pane" ${view === 'album' ? '' : 'hidden'}>
         <details class="hp-card" data-phone-section="history"><summary>Riwayat harian</summary>${renderTaskHistory(st)}${history || "Selesaikan satu hari untuk melihat riwayat."}</details>
         <details class="hp-card task-section" data-phone-section="album"><summary>📖 Album & koleksi</summary>${renderCollectionAlbumCard(st)}</details>
         ${renderEndgameCard(st)}
@@ -238,7 +247,7 @@ export function renderTasksTab(st: GameState): string {
         ${renderPostTutorialCard(st)}
         <div class="bill-card"><b>Target Bulanan: Kos Nyaman</b><div>${getMonthlyCareProgress(st).qualifyingDays}/${MONTHLY_CARE_TARGET} hari · ${getMonthlyCareProgress(st).badges} lencana terkumpul</div><small>Rating 3★ atau lebih, minimal satu penghuni, semua puas ≥70. Siklus tagihan 10 hari; tidak harus berturut-turut dan tanpa penalti jika terlewat.</small></div>
         ${renderRetentionEvalCard(st)}
-        ${renderGameplayProgressionCard(st)}</details>
+        ${renderGameplayProgressionCard(st)}</details></div>
       </div>
     `;
 }

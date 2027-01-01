@@ -1,3 +1,4 @@
+import { checkPhoneAccess } from './phone-access-checks.mjs';
 import { checkLaundryDesk, checkLaundryWa } from './laundry-desk-checks.mjs';
 import { checkCompactApps } from './phone-compact-checks.mjs';
 import { checkPhoneOperations } from './phone-operations-checks.mjs';
@@ -159,6 +160,7 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
     check(body.querySelector('[data-hp-filter="room"]').value === search.value, 'Filter hilang saat kembali ke kamar');
     document.getElementById('phone-home-bar').click();
     body.querySelector('.phone-app-icon[data-app="tugas"]').click();
+    body.querySelector('[data-task-view="story"]').click();
     const story = body.querySelector('[data-phone-section="story"]');
     story.open = true;
     phone.refresh(st);
@@ -183,6 +185,7 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
       'Lebar aplikasi berubah: ' + phone.activeTab);
     body.querySelector('.phone-app-icon[data-app="tugas"]').click();
     checkSlim();
+    body.querySelector('[data-task-view="daily"]').click();
     const tasks = body.querySelectorAll('.agenda-list > details > summary');
     check(tasks.length === 3 && !body.querySelector('[data-task="coffee"]'), 'Daftar tugas inti tidak sesuai');
     check([...tasks].every(el => el.offsetHeight >= 44), 'Kartu tugas terlalu kecil');
@@ -274,6 +277,7 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
     checkPhoneOperations(phone, body, check, checkSlim, back, recipients);
     checkCompactApps(phone, body, check, checkSlim, back);
     checkLaundryWa(phone, body, check);
+    checkPhoneAccess(phone, body, check, back);
     const paintState = createInitialState('normal');
     paintState.rooms[1].tenant = {
       name: 'Sari', archetypeLabel: 'Mahasiswa',

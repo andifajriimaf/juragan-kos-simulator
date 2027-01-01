@@ -98,6 +98,7 @@ export function checkPhoneOperations(phone, body, check, checkSlim, back, recipi
   check(phone.activeTab === 'staf' && !body.querySelector('.agenda-sheet[open]'), 'Back detail staf gagal');
 
   phone.open(st, 'tugas');
+  tap('[data-task-view="album"]');
   tap('[data-phone-section="guidance"] > summary');
   const checkRows = selector => {
     const rows = [...body.querySelectorAll(selector)];

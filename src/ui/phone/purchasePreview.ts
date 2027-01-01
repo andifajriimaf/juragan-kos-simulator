@@ -60,7 +60,7 @@ export function renderPurchasePreview(quote: PurchasePreview): string {
     const { mode, regular, instant } = quote.delivery;
     const rest = quote.balance - quote.cost;
     return `<div class="purchase-copy"><strong>${escapeHtml(quote.title)}</strong>
-      <div>${quote.consequence}</div></div>
+      <div>Saldo awal ${formatRp(quote.balance)}</div><div>${quote.consequence}</div></div>
       <div class="delivery-choices" role="group" aria-label="Pilih pengiriman">
         <button type="button" data-delivery="regular" aria-pressed="${mode === 'regular'}">Besok pagi<br>+${formatRp(regular)}</button>
         <button type="button" data-delivery="instant" aria-pressed="${mode === 'instant'}">Instan<br>+${formatRp(instant)}</button>
@@ -68,7 +68,7 @@ export function renderPurchasePreview(quote: PurchasePreview): string {
       <div class="purchase-totals" aria-live="polite">Total <b>${formatRp(quote.cost)}</b> · ${rest < 0 ? 'Kurang' : 'Saldo setelah'} <b>${formatRp(Math.abs(rest))}</b></div>`;
   }
   return `<div class="purchase-copy"><strong>${escapeHtml(quote.title)}</strong>
-    <p>${escapeHtml(quote.consequence)}</p></div>
+    <p>Saldo awal ${formatRp(quote.balance)}</p><p>${escapeHtml(quote.consequence)}</p></div>
     <div class="purchase-totals">Biaya <b>${formatRp(quote.cost)}</b><br>Saldo setelah <b>${formatRp(quote.balance - quote.cost)}</b></div>`;
 }
 

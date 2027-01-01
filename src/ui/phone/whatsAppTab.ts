@@ -224,8 +224,7 @@ function groupWhatsAppThreads(st: GameState, allMsgs: NonNullable<GameState['wha
   threads.sort((a, b) => {
     const unreadA = a.items.some((m) => !m.read) ? 1 : 0;
     const unreadB = b.items.some((m) => !m.read) ? 1 : 0;
-    if (unreadB !== unreadA) return unreadB - unreadA;
-    return threadNeedsAction(st, b) - threadNeedsAction(st, a);
+    return threadNeedsAction(st, b) - threadNeedsAction(st, a) || unreadB - unreadA;
   });
   return threads;
 }

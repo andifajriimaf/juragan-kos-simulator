@@ -2,6 +2,7 @@ import type { DeliveryMode } from '../../game/sideZone/marketRules.ts';
 import { dismissPurchasePreview } from './purchasePreview.ts';
 import { closeSlimMenu } from './slimControls.ts';
 import { PhoneViewMemory } from './viewMemory.ts';
+import { filterApps, setFinder } from './appShortcuts.ts';
 import { filterPhoneRows } from './hubFilters.ts';
 import { renderPhoneErrorState } from '../uiStates.ts';
 import { visitApp } from './hubData.ts';
@@ -157,6 +158,7 @@ export class JuraganPhoneUI {
   bankTab: BankSubTab = 'ringkasan';
   rivalTab: 'rival' | 'cerita' | 'prestasi' = 'rival';
   renovasiFilter: RenovasiFilter = 'kategori';
+  taskView = 'daily';
   shopRoomIdx = 0;
   showPhoneGuide = false;
   phoneGuideStep = 0;
@@ -178,6 +180,10 @@ export class JuraganPhoneUI {
   public navigateBack(): void {
     if (this.isTourLocked()) return;
     sfx.playClick();
+    if (this.screenEl.querySelector('.app-finder:not([hidden])')) {
+      setFinder(this.screenEl, false);
+      return;
+    }
     if (closeSlimMenu(this.screenEl) || dismissPurchasePreview(this.screenEl)) return;
     if (this.activeTab === 'wa' && this.activeWaMsgId) {
       this.activeWaMsgId = null;
@@ -255,6 +261,7 @@ export class JuraganPhoneUI {
     // Render cukup mengganti innerHTML, jadi tidak ada listener baru tiap render.
     this.screenEl.addEventListener('click', (e) => this.handleScreenClick(e), { signal: this.abort.signal });
     this.screenEl.addEventListener('input', e => {
+      if (e.target instanceof HTMLInputElement && e.target.matches('[data-app-query]')) filterApps(e.target);
       if (this.state && e.target instanceof HTMLElement && e.target.matches('[data-hp-filter]')) {
         filterPhoneRows(this.screenEl, this.state);
       }
@@ -308,6 +315,7 @@ export class JuraganPhoneUI {
     }
     this.state = state;
     this.activeTab = tab;
+    if (tab === 'tugas') this.taskView = 'daily';
     if (tab === 'renovasi') this.renovasiFilter = 'kategori';
     if (tab === 'bank') this.bankTab = 'ringkasan';
     this.activeWaMsgId = null;
@@ -378,6 +386,7 @@ export class JuraganPhoneUI {
 
   private getRenderKey(): string {
     switch (this.activeTab) {
+      case 'tugas': return 'tugas:' + this.taskView;
       case 'shop':
         return `shop:${this.shopCategory}:${this.shopRoomIdx}`;
       case 'renovasi':
@@ -480,7 +489,7 @@ export class JuraganPhoneUI {
       this.selectedCalDate = out.selectedCalDate;
       this.screenEl.innerHTML = out.html;
     } else if (this.activeTab === 'tugas') {
-      this.screenEl.innerHTML = renderTasksTab(st);
+      this.screenEl.innerHTML = renderTasksTab(st, this.taskView);
     } else if (this.activeTab === 'laporan') {
       this.screenEl.innerHTML = renderReportTab(st, {
         weekOffset: this.reportWeekOffset,
