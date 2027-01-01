@@ -1,3 +1,4 @@
+import tvImage from './decorAssets/tv.webp';
 import { PARTITIONS, PARTITION_KINDS, partitionKind, type PartitionKind } from '../game/core/ownerPartitions.ts';
 import type { PieceId } from '../game/core/ownerDecor.ts';
 import { isWeekly, type OwnedId } from '../game/core/ownerFurniture.ts';
@@ -149,6 +150,10 @@ export function decorThumbnail(key: string) {
   const kind = partitionKind(key.slice(5));
   if (kind) {
     visual.dataset.partition = kind;
+    return visual;
+  }
+  if (key === 'sku/tv') {
+    visual.style.background = `center / contain no-repeat url("${tvImage}")`;
     return visual;
   }
   const index = thumbnailFrames.get(key) ?? thumbnailFrames.get('room/plant');

@@ -390,7 +390,13 @@ export class OwnerLayout {
     this.setEditing(true);
     this.savedInventory = inventory;
     this.inventory = readOwnerFurniture(inventory);
-    this.applySaved(layout);
+    this.saved = layout;
+    const poses = readLayout(layout);
+    // Legacy TVs shared a desk position. Restore the room before finding floor space.
+    const legacyTVs = this.inventory.items.filter(p => p.sku === 'tv' && poses[p.id]?.anchor);
+    for (const p of legacyTVs) delete poses[p.id];
+    this.applySaved(poses);
+    for (const p of legacyTVs) this.install(p.id);
     this.setEditing(false);
   }
 
@@ -425,9 +431,7 @@ export class OwnerLayout {
     }
   }
 
-  private applySaved(layout?: Layout) {
-    this.saved = layout;
-    const poses = readLayout(layout);
+  private applySaved(poses: Layout) {
     this.restore(poses);
     if (!Object.keys(poses).length) return;
     // Old saves could place a wardrobe over a fixed clock or hooks.

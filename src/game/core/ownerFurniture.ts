@@ -24,7 +24,7 @@ export const OWNER_FURNITURE_CATALOG = {
   nightstand: { name: 'Nakas kayu', category: 'Furnitur', price: 160000, width: 0.46, depth: 0.4, height: 0.553, mount: 'floor', solid: true, flat: false, top: 0.553 },
   bookshelf: { name: 'Rak buku', category: 'Furnitur', price: 260000, width: 0.73, depth: 0.34, height: 1.462, mount: 'floor', solid: true, flat: false },
   fan: { name: 'Kipas retro', category: 'Elektronik', price: 175000, width: 0.5, depth: 0.5, height: 1.432, mount: 'floor', solid: true, flat: false },
-  tv: { name: 'Televisi tabung', category: 'Elektronik', price: 480000, width: 0.67, depth: 0.437, height: 0.854, mount: 'surface', solid: false, flat: false },
+  tv: { name: 'TV LED + meja kayu', category: 'Elektronik', price: 480000, width: 1.36, depth: 0.46, height: 1.185, mount: 'floor', solid: true, flat: false },
   desk_lamp: { name: 'Lampu meja', category: 'Elektronik', price: 75000, width: 0.256, depth: 0.256, height: 0.321, mount: 'surface', solid: false, flat: false },
   ac: { name: 'AC dinding', category: 'Elektronik', price: 1500000, width: 0.9, depth: 0.223, height: 0.3, mount: 'wall', solid: false, flat: false },
   radio: { name: 'Radio retro', category: 'Elektronik', price: 120000, width: 0.407, depth: 0.217, height: 0.422, mount: 'surface', solid: false, flat: false },
