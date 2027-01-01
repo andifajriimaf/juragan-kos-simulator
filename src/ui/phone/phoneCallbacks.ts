@@ -165,6 +165,7 @@ export interface PhoneCallbacksHost {
   claimDailyTaskChallenge?(): void;
   /** P4-21/22: klaim hadiah target akhir (setelah fasilitas lengkap / pasca level maksimal). */
   claimEndgameGoal?(id: EndgameGoalId): void;
+  openFestivalToday?(): void;
   fulfillCommunityOrder?(): void;
   claimAlbumMilestone?(milestoneId: 'half' | 'full'): void;
   payLebaranThr(): void;
@@ -1026,6 +1027,10 @@ function phoneThemeCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
     },
     onPayLebaranThr: () => {
       host.payLebaranThr();
+    },
+    onFestivalToday: () => {
+      host.closePhone();
+      host.openFestivalToday?.();
     },
     onOpenRooms: (roomId) => {
       host.closePhone();

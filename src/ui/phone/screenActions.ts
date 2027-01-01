@@ -771,6 +771,11 @@ function handlePhoneWaSection(ctx: PhoneClickCtx): boolean {
 function handlePhoneCalendarSection(ctx: PhoneClickCtx): boolean {
   const { host, st, pick, click, goHome } = ctx;
   // ── Kalender ──
+  if (pick('[data-festival-today]')) {
+    click();
+    host.cb.onFestivalToday?.();
+    return true;
+  }
   const calDateBtn = pick('[data-cal-date]');
   if (calDateBtn) {
     click();
