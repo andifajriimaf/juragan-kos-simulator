@@ -82,6 +82,7 @@ export interface PhoneCallbacks {
   onBuyPlant: (kind: 'bonsai' | 'maple', mode: DeliveryMode) => void;
   onPlacePlant: (kind: 'bonsai' | 'maple') => void;
   onRemoveNearestPlant: () => void;
+  onSomadChoice?: (choice: 'duel' | 'team') => void;
   onBuyKosMelati: () => void;
   onTakeLoan: (kind: 'bank' | 'rentenir' | 'kur') => void;
   onRepayLoan: (amount?: number) => void;

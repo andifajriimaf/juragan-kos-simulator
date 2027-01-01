@@ -797,6 +797,13 @@ function handlePhoneBillingSection(ctx: PhoneClickCtx): boolean {
 function handlePhoneRivalSection(ctx: PhoneClickCtx): boolean {
   const { host, st, pick, click, goHome } = ctx;
   // ── Rival & Prestasi ──
+  const somad = pick('[data-somad]')?.dataset.somad;
+  if (somad === 'duel' || somad === 'team') {
+    click();
+    host.cb.onSomadChoice?.(somad);
+    host.render();
+    return true;
+  }
   const rivalTabBtn = pick('[data-rival-tab]');
   if (rivalTabBtn) {
     click();

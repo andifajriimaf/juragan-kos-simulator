@@ -50,5 +50,6 @@ export interface AdvanceDayCtx {
   sp: ReturnType<typeof ensureStoryProgress>;
   monthlyBillSummaryHtml: string;
   bankruptcyTriggered: string | null;
+  somadResult?: ReturnType<typeof import('../../story/somad.ts').closeSomadDay>;
   occupiedCount: number;
 }
