@@ -258,6 +258,13 @@ function handlePhoneHomeSection(ctx: PhoneClickCtx): boolean {
     host.cb.onSettings?.();
     return true;
   }
+  const legacy = pick('[data-legacy]')?.dataset.legacy;
+  if (legacy) {
+    host.cb.onLegacyPath?.(legacy);
+    host.render();
+    host.screenEl.querySelector('[data-legacy][aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' });
+    return true;
+  }
   const taskView = pick('[data-task-view]')?.dataset.taskView;
   if (taskView || pick('[data-agenda-more]')) {
     click();
@@ -481,6 +488,13 @@ function handlePhoneWeatherSection(ctx: PhoneClickCtx): boolean {
 function handlePhoneMapSection(ctx: PhoneClickCtx): boolean {
   const { host, pick, click } = ctx;
   // ── Peta Kos ──
+  const project = pick('[data-village-project]');
+  if (project) {
+    click();
+    host.cb.onVillageFund?.(Number(project.dataset.villageProject));
+    host.render();
+    return true;
+  }
   const closePin = pick('[data-map-pin-close]');
   if (closePin) {
     click();
@@ -878,6 +892,18 @@ function handlePhoneRivalSection(ctx: PhoneClickCtx): boolean {
     click();
     host.cb.onBuyKosMelati();
     host.render();
+    return true;
+  }
+  const choice = pick('[data-weekly-choice]');
+  if (choice) {
+    click();
+    host.cb.onChooseWeekly?.(choice.dataset.weeklyChoice ?? '', Number(choice.dataset.week));
+    host.render();
+    const card = host.screenEl.querySelector<HTMLDetailsElement>('[data-phone-section="weekly"]');
+    if (card) {
+      card.open = true;
+      card.scrollIntoView({ block: 'nearest' });
+    }
     return true;
   }
   if (pick('#phone-claim-weekly')) {

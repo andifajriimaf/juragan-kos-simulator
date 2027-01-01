@@ -4,9 +4,19 @@
 
 import { LAUNDRY_CLOSE_HOUR, LAUNDRY_OPEN_HOUR } from '../../data/data.ts';
 
-/** Jam Warung Bu Dewi di seberang: buka 17.00 sampai 03.00 (lewat tengah malam). */
+// Sisakan waktu untuk membereskan warung sebelum jam kos berhenti pada 23.30.
+export const BU_DEWI_ARRIVAL_HOUR = 16.25;
 export const BU_DEWI_OPEN_HOUR = 17;
-export const BU_DEWI_CLOSE_HOUR = 3;
+export const BU_DEWI_CLOSE_HOUR = 23;
+export const BU_DEWI_HOURS = BU_DEWI_OPEN_HOUR + '.00–' + BU_DEWI_CLOSE_HOUR + '.00';
+
+export function canStartWarungVisit(hour: number): boolean {
+  return isWithinOpenHours(hour, BU_DEWI_OPEN_HOUR, BU_DEWI_CLOSE_HOUR - 0.5);
+}
+
+export function isBuDewiPreparing(hour: number): boolean {
+  return isWithinOpenHours(hour, BU_DEWI_ARRIVAL_HOUR, BU_DEWI_OPEN_HOUR);
+}
 
 /** Jam kerja Kang Ujang (penjaga kos): masuk 06.00, jaga gerbang mulai 17.30, pulang 23.00. */
 export const KOS_GUARD_START_HOUR = 6;
@@ -33,7 +43,7 @@ export function isKosGuardOnDutyTime(hour: number): boolean {
   return isWithinOpenHours(hour, KOS_GUARD_START_HOUR, KOS_GUARD_HOME_HOUR);
 }
 
-/** Warung Bu Dewi buka 17.00–03.00. */
+/** Warung Bu Dewi buka 17.00–23.00. */
 export function isBuDewiOpenTime(hour: number): boolean {
   return isWithinOpenHours(hour, BU_DEWI_OPEN_HOUR, BU_DEWI_CLOSE_HOUR);
 }

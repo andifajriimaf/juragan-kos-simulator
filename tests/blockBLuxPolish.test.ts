@@ -52,6 +52,9 @@ test('Blok B dapat aksen mewah: pot marmer bertanaman tropis, undakan berlis ema
   });
   assert.equal(globes.length, 3);
   for (const globe of globes) {
+    for (const door of [-4, 0, 4]) {
+      assert.ok(Math.abs(globe.position.x - BLOCK_B_CENTER_X - door) > 0.75, 'lampu menjauh dari nomor kamar');
+    }
     assert.ok(globe.position.y > 2.2 && globe.position.y < 2.7, 'lampu gantung di bawah kanopi, di atas kepala pemain');
   }
 

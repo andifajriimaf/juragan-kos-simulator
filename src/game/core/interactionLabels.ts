@@ -8,7 +8,7 @@
 
 import type { GameState, InteractableInfo, RoomState } from '../../types.ts';
 import { needsService } from '../economy/laundryOperations.ts';
-import { isBuDewiOpenTime } from '../economy/businessHours.ts';
+import { isBuDewiOpenTime, isBuDewiPreparing } from '../economy/businessHours.ts';
 import { getMarketShopNoticeLabel } from '../sideZone/marketHours.ts';
 import { roomAcNeedsRepair } from './roomAcState.ts';
 
@@ -75,14 +75,14 @@ export function resolveInteractionLabel(info: InteractableInfo, state: GameState
   }
 
   if (info.kind === 'warung_tenda') {
+    if (isBuDewiPreparing(state.timeOfDay)) return 'Bu Dewi bersiap · buka 17.00';
+    if (!isBuDewiOpenTime(state.timeOfDay)) return 'Warung Bu Dewi (buka 17.00)';
     // Warung Pecel seberang milik Bu Dewi: Juragan cuma bisa beli & antar titipan.
     const order = state.buDewiOrder;
     if (order && !order.pickedUp && order.status !== 'pending_wa') {
       return `Ambil Titipan ${order.itemLabel} Bu Dewi`;
     }
-    return isBuDewiOpenTime(state.timeOfDay)
-      ? 'Beli di Warung Bu Dewi'
-      : 'Warung Bu Dewi (buka 17.00)';
+    return 'Beli di Warung Bu Dewi';
   }
 
   if (info.kind === 'market_shop_notice' && info.marketShop) {

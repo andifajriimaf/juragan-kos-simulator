@@ -88,8 +88,8 @@ export const EARLY_MASTER_BEATS: Record<number, { title: string; narrative: stri
   26: {
     title: 'Anak Kos Minta Fasilitas Bersama',
     narrative:
-      'Penghuni mengusulkan dispenser dan jemuran bersama. Untuk mulai melayani pelanggan laundry, isi kamar 301–303, rekrut Kang Ujang, lalu buka Laundry Kiloan di HP → Renovasi → Ekspansi.',
-    objective: 'Pasang 2 fasilitas bersama & layani 35 pelanggan Laundry',
+      'Penghuni mengusulkan dispenser dan jemuran bersama. Pilih dua fasilitas yang paling mereka butuhkan agar kegiatan sehari-hari lebih nyaman.',
+    objective: 'Pasang 2 fasilitas bersama',
   },
   27: {
     title: 'Lomba Kebersihan & Momen Akrab RT 04',
@@ -100,7 +100,7 @@ export const EARLY_MASTER_BEATS: Record<number, { title: string; narrative: stri
   28: {
     title: 'Siapkan Dana Cadangan Usaha',
     narrative:
-      'Usaha kos makin besar dan biaya operasional ikut naik. Sisihkan dana cadangan untuk biaya kos dan laundry.',
+      'Usaha kos makin besar dan biaya operasional ikut naik. Sisihkan dana cadangan untuk biaya kos dan persiapan usaha laundry.',
     objective: 'Siapkan dana Rp 6 juta & tahan Rating 4.7',
   },
   29: {

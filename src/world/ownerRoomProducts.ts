@@ -50,7 +50,106 @@ export function roomProductModel(sku:RoomSku) {
     }
     box(ivory,0,y-.03,0,w,.06,d,.018);
   }
+  function ray(color:number,angle:number,radius:number,length:number,y:number) {
+    add(new THREE.BoxGeometry(length,.002,.022).rotateY(-angle),color,
+      Math.cos(angle)*radius,y,Math.sin(angle)*radius);
+  }
   switch(sku) {
+    case 'championSeat':
+      disk(teak,0,.04,0,.25,.08);
+      disk(deep,0,.21,0,.285,.31);
+      disk(brass,0,.31,0,.29,.024);
+      oval(sage,0,.355,0,.6,.18,.6);
+      for(let i=0;i<8;i++){
+        const angle=i*Math.PI/4;
+        add(new THREE.SphereGeometry(1,12,6).scale(.063,.012,.027).rotateY(-angle),
+          brass,.09*Math.cos(angle),.438,.09*Math.sin(angle));
+      }
+      disk(ivory,0,.445,0,.03,.01);
+      break;
+    case 'crescentMat':
+    case 'fireworkMat': {
+      const bg=sku==='crescentMat'?deep:0x38486e;
+      box(brass,0,.007,0,w,.014,d,.007);
+      box(bg,0,.015,0,w-.05,.004,d-.05);
+      for(const side of [-1,1]) for(let j=-3;j<=3;j++)
+        add(new THREE.BoxGeometry(.048,.003,.048).rotateY(Math.PI/4),j%2?ivory:brass,side*.53,.019,j*.1);
+      if(sku==='crescentMat'){
+        disk(brass,-.055,.019,0,.25,.003);
+        disk(bg,.018,.022,-.045,.226,.003);
+        for(let i=0;i<8;i++) {
+          const a=i*Math.PI/4;
+          add(new THREE.BoxGeometry(.074,.002,.024).rotateY(-a),ivory,.197+.04*Math.cos(a),.022,.04*Math.sin(a));
+        }
+      } else {
+        disk(brass,0,.019,0,.054,.003);
+        for(let i=0;i<16;i++){
+          const a=i*Math.PI/8;
+          ray(i%2?blush:ivory,a,.154,i%2?.12:.18,.019);
+          ray(brass,a,i%2?.26:.31,.036,.019);
+        }
+      }
+      break;
+    }
+    case 'linen':
+      box(teak,0,1.42,0,w,.045,.045,.018);
+      for(const side of [-1,1]) for(let i=0;i<7;i++)
+        box(i%2?straw:ivory,side*(.49+i*.094),.7,.04,.115,1.4,.09,.036);
+      break;
+    case 'overhead':
+      box(oak,0,.28,0,w,h,d-.04,.025);
+      for(const side of [-1,1]) {
+        box(sage,side*.196,.28,.145,.38,.53,.04,.017);
+        box(brass,side*.043,.12,.18,.028,.08,.025,.009);
+      }
+      break;
+    case 'bathMat':
+      box(sage,0,.008,0,w,.016,d,.008);
+      for(let i=-2;i<=2;i++) box(ivory,i*.13,.018,0,.032,.005,.38);
+      break;
+    case 'vase':
+      oval(clay,0,.085,0,.16,.17,.16);
+      disk(straw,0,.16,0,.044,.065);
+      for(let i=-1;i<=1;i++){
+        disk(deep,i*.024,.225,0,.004,.11);
+        oval(ivory,i*.049,.28-.02*Math.abs(i),0,.07,.066,.07);
+      }
+      break;
+    case 'figurine':
+      oval(straw,0,.07,0,.14,.14,.12);
+      oval(ivory,0,.14,0,.15,.115,.115);
+      for(const s of [-1,1]){
+        add(new THREE.ConeGeometry(.033,.068,8),straw,s*.05,.19,0);
+        disk(ink,s*.029,.15,.054,.008,.016);
+      }
+      box(blush,0,.136,.059,.016,.01,.008);
+      break;
+    case 'palm':
+      disk(oak,0,.195,0,.19,.39);
+      for(let i=0;i<4;i++)disk(straw,0,.08+i*.094,0,.198,.024);
+      for(let i=-2;i<=2;i++){
+        const x=i*.115, z=Math.sin(i*2)*.166,y=1.1-.12*Math.abs(i);
+        disk(deep,x*.54,y/2,z*.54,.012,y);
+        add(new THREE.SphereGeometry(1,10,7).scale(.11,.34,.09).rotateZ(-i*.32),i%2?sage:deep,x,y,z);
+      }
+      break;
+    case 'candle':
+      disk(ivory,0,.064,0,.056,.128);
+      oval(brass,0,.15,0,.022,.05,.022);
+      break;
+    case 'pendant':
+      disk(teak,0,.54,0,.012,.4);
+      add(new THREE.CylinderGeometry(.108,.233,.26,20),straw,0,.2,0);
+      for(let i=0;i<3;i++)disk(oak,0,.116+i*.075,0,.218-i*.036,.016);
+      oval(ivory,0,.065,0,.134,.13,.134);
+      break;
+    case 'wallLight':
+    case 'bedLight':
+      if(sku==='wallLight')box(teak,0,.16,-.09,.14,.32,.04,.02);
+      disk(brass,0,.024,0,.09,.048);
+      disk(teak,0,.095,0,.018,.15);
+      oval(ivory,0,.182,0,.19,.17,.17);
+      break;
     case 'shower':
       box(ivory,0,.045,0,w,.09,d,.04);
       box(sage,0,1.08,-.414,w,2.04,.072,.032);
@@ -89,21 +188,6 @@ export function roomProductModel(sku:RoomSku) {
       }
       break;
     case 'counter': cabinet(.87); break;
-    case 'sink':
-      cabinet(.87);
-      box(ink,0,.873,.035,.59,.01,.37,.005);
-      box(water,0,.88,.035,.54,.01,.32,.005);
-      tap(.87,-.237);
-      break;
-    case 'stove':
-      cabinet(.87);
-      box(ink,0,.886,0,.71,.03,.48,.015);
-      for(const s of [-1,1]) {
-        disk(0x71807c,s*.18,.91,-.025,.132,.018);
-        disk(ink,s*.18,.924,-.025,.086,.012);
-        disk(brass,s*.18,.913,.17,.032,.024);
-      }
-      break;
     case 'refrigerator':
       box(ink,0,.07,0,.72,.14,.55);
       box(deep,0,.9,-.05,.8,1.72,.54,.065);
@@ -182,6 +266,11 @@ export function roomProductModel(sku:RoomSku) {
   const root=new THREE.Group();
   root.userData.ownMaterials=true;
   const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.78}));
+  if(['pendant','wallLight','bedLight','candle'].includes(sku)){
+    mesh.material.name='owner-lamp';
+    mesh.material.emissive.setHex(0x935222);
+    mesh.material.emissiveIntensity=.82;
+  }
   mesh.receiveShadow=true;
   root.add(mesh);
   return root;

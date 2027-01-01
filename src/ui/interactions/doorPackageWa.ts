@@ -1,6 +1,6 @@
 import { sfx } from '../../audio';
 import { formatRp as formatRupiah } from '../../data/data';
-import { computeBuDewiDeliveryPayout } from '../../game/economy/buDewiErrand';
+import { computeBuDewiDeliveryPayout, settleBuDewiDelivery, hasBuDewiPayout } from '../../game/economy/buDewiErrand';
 import type { applyRatingDelta } from '../../data/economyConfig';
 import type { GameState } from '../../types';
 import type { JuraganPhoneUI } from '../phone/JuraganPhoneUI';
@@ -42,6 +42,7 @@ export function notifyDoorPackageWaAction(host: DoorPackageWaHost): void {
   // Support BOTH Ojol packages AND Bu Dewi kresek food orders dropped at the room door!
   const bdOrder = host.state.buDewiOrder;
   if (bdOrder && bdOrder.pickedUp && bdOrder.placedAtDoor && !bdOrder.notifiedViaWa) {
+    if (hasBuDewiPayout(host.state, bdOrder)) return;
     const room = host.state.rooms[bdOrder.roomIndex];
     const t = room?.tenant;
     bdOrder.notifiedViaWa = true;
@@ -78,8 +79,7 @@ export function notifyDoorPackageWaAction(host: DoorPackageWaHost): void {
       return;
     }
 
-    host.state.money += totalBack;
-    host.state.totalEarned += payout.effectiveTip;
+    if (!settleBuDewiDelivery(host.state, bdOrder)) return;
     host.logBankTx(`Titip Beli Bu Dewi Depan Pintu (${bdOrder.tenantName})`, totalBack, 'usaha');
     host.recordWeeklyProgress('jastip_warung', 1);
     if (t) host.adjustTenantSatisfaction(t, payout.satisfactionDelta);

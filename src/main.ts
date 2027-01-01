@@ -1,3 +1,5 @@
+import { selectPath } from './story/legacy';
+import { letter, pathPicker, nextStep } from './ui/legacy';
 import { LAKE_MARKET_SPAWN, LAKE_KOS_SPAWN, LAKE_ROAD_NORTH_Z } from './game/sideZone/lakeMapLayout.ts';
 import { DeferredFrameWork } from './game/core/deferredFrameWork';
 import { FirstKosLoad } from './ui/firstKosLoad';
@@ -492,6 +494,8 @@ import { computeTerraceNotice } from './game/core/terraceNotice';
 import type { RoomFacilitiesHost } from './ui/interactions/roomFacilities';
 import { dispatchWorldInteraction } from './ui/interactions/performInteraction';
 import { Homecoming } from './ui/intro/introCutscene';
+import { villageProgress } from './game/core/villageProjects';
+import { syncVillageTrim } from './world/villageProjects';
 import { VillageCinematic } from './ui/intro/villageCinematic';
 import { openHelpModal } from './ui/modals/helpModal';
 import { openAdoptPetModal } from './ui/modals/petAdoptModal';
@@ -5007,6 +5011,7 @@ class JuraganKosGame {
     this.ensureRoomsAligned();
     this.world.syncState(this.state);
     if (this.leftLotZone) {
+      syncVillageTrim(this.leftLotZone.scene, 'left_lot', villageProgress(this.state).stage);
       this.leftLotZone.syncGarden(enableGardenField(this.state));
       this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
       this.leftLotZone.syncHotItem(this.state.day, this.state);
@@ -5321,12 +5326,14 @@ class JuraganKosGame {
     // Inactive maps resync on entry. Do not rebuild their visuals on every transaction.
     if (this.leftLotZone && this.activeZone === 'left_lot') {
       if (this.gardenRainSync.shouldSync(this.state, true)) syncRainAutoWater(this.state);
+      syncVillageTrim(this.leftLotZone.scene, 'left_lot', villageProgress(this.state).stage);
       this.leftLotZone.syncGarden(enableGardenField(this.state));
       this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
       this.leftLotZone.syncHotItem(this.state.day, this.state);
       this.leftLotZone.syncExpansion(this.state.leftLotExpansion);
     }
     if (this.marketZone && this.activeZone === 'market') {
+      syncVillageTrim(this.marketZone.scene, 'market', villageProgress(this.state).stage);
       this.marketZone.syncDailyPromo(this.state.day);
     }
     this.updateHUD();
@@ -6307,10 +6314,17 @@ class JuraganKosGame {
     const sp = ensureStoryProgress(this.state);
     if (chapterId === MAX_STORY_LEVEL) {
       this.openModal('Legenda Juragan Kampung', `
-        <div class="dialog-bubble"><b>Pak RT Hendra</b><p>“Dulu kamu pulang untuk menjaga tiga kamar. Sekarang lihat berapa orang yang pernah menyebut tempat ini rumah.”</p>
-        <p>Hari ke-${this.state.day} · ${this.state.tenantsServed} penghuni terlayani · ${sp.alumni?.length ?? 0} alumni · ${sp.completedCharacterArcs?.length ?? 0} kisah tuntas</p>
-        <p>Ayah, Ibu, gerbang ini akan selalu terbuka.</p></div>
-        <button class="btn-success" id="continue-village">Kembali ke kampung</button>`);
+        ${letter(this.state)}
+        ${pathPicker(this.state)}
+        <button class="btn-success" style="width:100%;min-height:44px" id="continue-village">Kembali ke kampung</button>`);
+      this.elModalBody.querySelectorAll<HTMLButtonElement>('[data-legacy]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (!selectPath(this.state, btn.dataset.legacy ?? '')) return;
+          this.save();
+          this.closeModal();
+          this.toast(nextStep(this.state));
+        });
+      });
       document.getElementById('continue-village')?.addEventListener('click', () => this.closeModal());
     } else if (chapterId === 15 && !sp.epilogueSeen) {
       this.openEpilogueEndingModal();
@@ -7610,10 +7624,12 @@ class JuraganKosGame {
       this.decorEditor = openDecorEditor(this.world.ownerInterior, this.world.playerRoot,
         this.world.scene, this.renderer, {
           startInShop, wallet: this.state,
+          prize:()=>this.toast('Juara lomba dekor! Puf Teratai Emas masuk gudang.', 'ok'),
           reward: amount => {
             this.logBankTx('Hadiah dekor', amount, 'lainnya');
             this.toast('Tantangan dekor selesai! +' + formatRupiah(amount), 'ok');
           },
+          hasTenant:this.state.rooms.some(r=>!!r.tenant),
           paintBought: (name,amount) => {
             this.logBankTx('Beli motif cat · '+name,-amount,'belanja');
             this.save();
@@ -7634,14 +7650,17 @@ class JuraganKosGame {
             this.controls.resetStandingAt(p.x, p.y, p.z, p.facingYaw);
             this.world.setPlayerSitting(false);
             const life = this.state.ownerLife;
-            if (next === 'visit' && life) {
+            if ((next === 'visit'||next==='tenant') && life) {
               const room = this.world.ownerInterior;
-              room.guest.show(room.group);
+              const tenants=this.state.rooms.flatMap(r=>r.tenant?[r.tenant]:[]);
+              const visitor=next==='tenant'&&tenants.length?tenants[life.visits%tenants.length]:undefined;
+              const portrait=visitor?this.portraitForTenant(visitor):rtPortrait;
+              room.guest.show(room.group,portrait);
               this.openRpgDialogue({
-                speakerName: 'Pak RT Hendra', speakerRole: 'Bertamu di Rumah Juragan', portrait: rtPortrait,
+                speakerName: visitor?.name??'Pak RT Hendra', speakerRole: 'Bertamu di Rumah Juragan', portrait,
                 text: guestComment(roomStats(layout, life.look, this.state.ownerFurniture), life.visits++),
                 onClose: () => room.guest.hide(),
-                choices: [{ label: 'Terima kasih, Pak!', onSelect: () => this.closeModal() }],
+                choices: [{ label: visitor?'Makasih sudah mampir!':'Terima kasih, Pak!', onSelect: () => this.closeModal() }],
               });
             } else this.toast('Dekor kamar diterapkan.', 'ok');
             this.save();
@@ -8167,6 +8186,7 @@ class JuraganKosGame {
         this.activeZone = 'left_lot';
         this.leftLotZone.scene.add(this.world.playerRoot);
         syncRainAutoWater(this.state);
+        syncVillageTrim(this.leftLotZone.scene, 'left_lot', villageProgress(this.state).stage);
         this.leftLotZone.syncGarden(enableGardenField(this.state));
         this.leftLotZone.syncShippingBin(ensureLeftLotShippingBin(this.state));
         this.leftLotZone.syncHotItem(this.state.day, this.state);
@@ -8198,6 +8218,7 @@ class JuraganKosGame {
         this.sideZoneDisposer.touch('market', Date.now());
         this.activeZone = 'market';
         this.marketZone.scene.add(this.world.playerRoot);
+        syncVillageTrim(this.marketZone.scene, 'market', villageProgress(this.state).stage);
         this.marketZone.syncDailyPromo(this.state.day);
         this.marketZone.syncLighting(this.state.timeOfDay, this.state.weather ?? 'sunny', this.state.day);
         this.world.applySharedEnvironmentTo(

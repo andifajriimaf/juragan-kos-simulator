@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialState } from '../src/game/save/saveState.ts';
-import { isWeekly, OWNER_FURNITURE_CATALOG, OWNER_FURNITURE_LIMIT, buyOwnerFurniture } from '../src/game/core/ownerFurniture.ts';
+import { isSpecial, OWNER_FURNITURE_CATALOG, OWNER_FURNITURE_LIMIT, buyOwnerFurniture } from '../src/game/core/ownerFurniture.ts';
 import { buyFurnitureInMarket } from '../src/game/sideZone/marketRules.ts';
 import { ownerMarketSkus, quoteOwnerMarketItem, buyOwnerFurnitureInMarket, type OwnerMarketShop } from '../src/game/sideZone/ownerFurnitureMarket.ts';
 import { renderMarketDestinationTabs, renderMarketOwnerFurnitureRows } from '../src/ui/modals/marketOwnerFurnitureModal.ts';
@@ -10,37 +10,36 @@ import { renderFurnitureShop } from '../src/ui/modals/ownerFurnitureShop.ts';
 const shops = ['furniture', 'electronics', 'decor_material'] as const;
 const fresh = () => ({ ...createInitialState(), money: 20_000_000, day: 1, timeOfDay: 10 });
 
-test('39 SKU rumah tersedia tepat sekali di tiga ruko, tanpa katalog ganda', () => {
-  assert.deepEqual(shops.map(s => ownerMarketSkus(s).length), [19, 6, 14]);
+test('59 SKU rumah tersedia tepat sekali di tiga ruko, tanpa katalog ganda', () => {
+  assert.deepEqual(shops.map(s => ownerMarketSkus(s).length), [31, 6, 22]);
   const all = shops.flatMap(ownerMarketSkus);
-  assert.deepEqual([...new Set(all)].sort(), Object.keys(OWNER_FURNITURE_CATALOG).filter(sku => !isWeekly(sku)).sort());
+  assert.deepEqual([...new Set(all)].sort(), Object.keys(OWNER_FURNITURE_CATALOG).filter(sku => !isSpecial(sku)).sort());
 });
 
 test('seluruh barang masuk gudang Rumah Juragan yang sama dengan toko HP, bukan stok penghuni', () => {
   const st = fresh();
   const before = structuredClone(st.inventory);
   const start = st.money;
-  let spent = 0, count = 0;
+  let spent = 0;
   for (const shop of shops) {
-    st.ownerFurniture={nextId:1,items:[]};
+    st.ownerFurniture = { nextId: 1, items: [] };
     for (const sku of ownerMarketSkus(shop)) {
+      if(st.ownerFurniture.items.length===OWNER_FURNITURE_LIMIT)st.ownerFurniture={nextId:1,items:[]};
       const res = buyOwnerFurnitureInMarket(st, shop, sku);
       assert.ok(res.ok);
       spent += res.amount;
-      count++;
-      assert.equal(st.ownerFurniture.items.at(-1)?.sku,sku);
+      assert.equal(st.ownerFurniture.items.at(-1)?.sku, sku);
     }
   }
-  assert.equal(st.ownerFurniture?.items.length, 14);
-  assert.equal(count,39);
+  assert.equal(st.ownerFurniture?.items.length, 22);
   assert.equal(st.money, start-spent);
   assert.deepEqual(st.inventory, before);
-  assert.match(renderFurnitureShop(st, 'warehouse'), /14 di gudang/);
+  assert.match(renderFurnitureShop(st, 'warehouse'), /22 di gudang/);
   assert.ok(buyFurnitureInMarket(st, 'kasur').ok);
   assert.equal(st.inventory.kasur, (before.kasur ?? 0) + 1);
-  assert.equal(st.ownerFurniture?.items.length, 14);
+  assert.equal(st.ownerFurniture?.items.length, 22);
   assert.ok(buyOwnerFurniture(st, 'plant').ok);
-  assert.equal(st.ownerFurniture?.items.length, 15);
+  assert.equal(st.ownerFurniture?.items.length, 23);
 });
 
 test('promo -15% menggunakan harga ruko dan saldo yang ditampilkan, tanpa ongkir', () => {

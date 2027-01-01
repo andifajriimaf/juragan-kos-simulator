@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { accessError, readLayout, placementError } from '../src/game/core/ownerDecor.ts';
 import { readLook, roomStats, restAtHome, readOwnerLife } from '../src/game/core/ownerLife.ts';
-import { roomProducts } from '../src/game/core/ownerRoomProducts.ts';
+import { OWNER_FURNITURE_CATALOG as roomProducts } from '../src/game/core/ownerFurniture.ts';
 import { createInitialState } from '../src/game/save/saveState.ts';
 const pose={x:0,z:0,turn:0};
 

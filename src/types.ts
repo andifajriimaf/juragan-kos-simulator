@@ -526,6 +526,8 @@ export interface StoryProgress {
   pakRtEpisode?: number;
   celebratedChapters?: number[];
   epilogueSeen?: boolean;
+  legacyPath?: string;
+  finale?: { day: number; name: string; served: number; alumni: number; stories: number };
   lastEventDay?: number;
   seenMilestones?: string[];
   completedCharacterArcs?: NamedArcId[];
@@ -592,6 +594,7 @@ export interface StoryProgress {
   bestLaundryDayRevenue?: number;
   /** #43 Indeks musim terakhir yang sudah diterbitkan Koran RT 04-nya. */
   lastNewspaperSeasonIndex?: number;
+  lastNewspaperStats?: { playerScore: number; rivalScore: number; occupied: number; served: number; shipping: number; laundry: number; headline: string };
   /** P4-39..P4-45: catatan random event & dunia (opsional agar save lama tetap kompatibel). */
   randomEvents?: RandomEventTrackerState;
   /** B-14: hari terakhir kejadian acak kontekstual muncul (maks. 1×/hari, opsional). */
@@ -809,6 +812,7 @@ export interface GameState {
   monthlyCare?: import("./game/core/monthlyGoals.ts").MonthlyCareProgress;
   prestigeScenario?: 'renovasi' | 'komunitas' | 'usaha';
   prestigeHistory?: { branch: number; day: number; rating: number; revenue: number; tenants: number; endings: string[]; trophies: string[] }[];
+  villageFundedLevel?: number;
   bannerInstalled?: boolean; // Spanduk "TERIMA KOS" di pagar depan (mempercepat calon penghuni di awal game)
   plantStock?: { bonsai: number; maple: number };
   /** Pesanan Toko Online HP (+15% ongkir) yang dikirim kurir dan tiba besok pagi (opsional demi kompatibilitas save lama). */
@@ -872,6 +876,9 @@ export interface GameState {
     viaWa?: boolean;
     /** Jam batas antar (default 21.5 = 21:30) */
     deadlineHour?: number;
+    /** Jam kresek ditaruh, bukan waktu penghuni bangun. */
+    deliveredHour?: number;
+    payoutReceived?: boolean;
     pickedUp: boolean;
     placedAtDoor?: boolean;
     notifiedViaWa?: boolean;
@@ -993,7 +1000,7 @@ export interface CariKosReview {
 
 export interface WeeklyChallengeState {
   week: number;
-  kind: 'collect_rent' | 'resolve_drama' | 'jastip_warung' | 'repair_or_clean';
+  kind: 'collect_rent' | 'resolve_drama' | 'jastip_warung' | 'repair_or_clean' | 'lake_fish' | 'garden_crop';
   title: string;
   target: number;
   progress: number;

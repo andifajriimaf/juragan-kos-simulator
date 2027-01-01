@@ -1,19 +1,23 @@
+import { cozyCorners } from './decorFestival.ts';
 import { motifs } from './ownerPaintCatalog.ts';
 import {recovery,type HomeAction} from './ownerActivities.ts';
 import type { FloorSeed } from './ownerFloorPlan.ts';
 import type { GameState } from '../../types.ts';
 import { ownerHouseTier, type OwnerHouseTier } from './ownerHouseProgress.ts';
 import { readLayout, isPieceId, type Layout, type PieceId } from './ownerDecor.ts';
-import { isOwnedId, type FurnitureSku, type OwnerFurnitureInventory } from './ownerFurniture.ts';
+import { OWNER_FURNITURE_CATALOG, isOwnedId, type FurnitureSku, type OwnerFurnitureInventory } from './ownerFurniture.ts';
 import { isDoor, partitionKind } from './ownerPartitions.ts';
 
 export const paints = ['Asli', 'Kapur', 'Sage', 'Terracotta', 'Biru kabut', 'Kembang', 'Garis rotan', ...motifs.map(m=>m.name)];
-export const floors = ['Asli', 'Parket madu', 'Kayu jati', 'Keramik', 'Tegel batik', 'Batu alam'];
+export const floors = ['Asli', 'Parket madu', 'Kayu jati', 'Keramik', 'Tegel batik', 'Batu alam', 'Marmer susu', 'Keramik vintage', 'Tatami'];
 export const lights = ['Asli', 'Senja', 'Baca', 'Temaram'];
-export const dyes = ['Asli', 'Gading', 'Hijau teh', 'Bata', 'Biru laut', 'Madu', 'Lavender'];
-export const swatches = ['#e9d7bd', '#fbefd7', '#91b897', '#da8466', '#85aeca', '#e8b364', '#c3addc'];
+export const dyes = ['Asli', 'Gading', 'Hijau teh', 'Bata', 'Biru laut', 'Madu', 'Lavender','Saffron','Laguna'];
+export const swatches = ['#e9d7bd', '#fbefd7', '#91b897', '#da8466', '#85aeca', '#e8b364', '#c3addc','#e79a26','#479f9e'];
 export const themes = [
   { name: 'Japandi', wall: 1, floor: 1, lamp: 1 },
+  { name: 'Scandinavian', wall: 1, floor: 6, lamp: 2 },
+  { name: 'Tropical', wall: 2, floor: 8, lamp: 1 },
+  { name: 'Modern Luxury', wall: 1, floor: 6, lamp: 1 },
   { name: 'Minimalis', wall: 2, floor: 3, lamp: 2 },
   { name: 'Jawa', wall: 6, floor: 4, lamp: 1 },
   { name: 'Modern', wall: 4, floor: 2, lamp: 2 },
@@ -25,6 +29,9 @@ export interface HomeLook {
   lamp: number;
   rooms?: FloorSeed[];
   sides?: Record<string,number>;
+  parts?: Partial<Record<PieceId, number[]>>;
+  openCurtains?: boolean;
+  windowFrame?: number;
   colors: Partial<Record<PieceId, number>>;
 }
 export interface HomeDesign {
@@ -40,6 +47,8 @@ export interface HomePhoto {
 }
 export {activityFor,activityLabels,type HomeAction} from './ownerActivities.ts';
 export interface OwnerLife {
+  wonWeek?:number;
+  wishlist?: FurnitureSku[];
   ownedPaint?: number[];
   look: HomeLook;
   designs: (HomeDesign | null)[];
@@ -64,6 +73,10 @@ export function readLook(raw?: unknown): HomeLook {
       if (isPieceId(id) && index(tone, dyes.length)) colors[id] = Number(tone);
     }
   }
+  const parts: NonNullable<HomeLook['parts']>={};
+  if(record(value.parts)) for(const [id,tones] of Object.entries(value.parts).slice(0,100)) {
+    if(isPieceId(id) && Array.isArray(tones)) parts[id]=[0,1,2].map(i=>index(tones[i],dyes.length));
+  }
   const rooms: FloorSeed[] = [];
   if (Array.isArray(value.rooms)) for (const seed of value.rooms.slice(-64)) {
     if (record(seed) && typeof seed.x === 'number' && typeof seed.z === 'number' &&
@@ -77,6 +90,9 @@ export function readLook(raw?: unknown): HomeLook {
         index(tone,outer ? paints.length : dyes.length)) sides[key]=Number(tone);
   }
   return {
+    ...(Object.keys(parts).length ? {parts} : {}),
+    ...(value.openCurtains===true ? {openCurtains:true} : {}),
+    ...(index(value.windowFrame,3)?{windowFrame:Number(value.windowFrame)}:{}),
     ...(rooms.length ? {rooms} : {}),
     ...(Object.keys(sides).length ? {sides} : {}),
     wall: index(value.wall, paints.length),
@@ -111,7 +127,9 @@ export function readOwnerLife(input?: unknown): OwnerLife {
     }
   const awards = challenges.filter((c) => Array.isArray(raw.awards) && raw.awards.includes(c.id)).map((c) => c.id);
   const ownedPaint=motifs.map(m=>m.id).filter(id=>Array.isArray(raw.ownedPaint) && raw.ownedPaint.includes(id));
-  return { ...(ownedPaint.length ? {ownedPaint} : {}), look: readLook(raw.look), designs, album, lastUse, awards, visits: day(raw.visits) };
+  const wishlist=Array.isArray(raw.wishlist) ? [...new Set(raw.wishlist.slice(0,100).filter(
+    (s):s is FurnitureSku=>typeof s==='string' && Object.hasOwn(OWNER_FURNITURE_CATALOG,s)))] : [];
+  return { ...(day(raw.wonWeek)?{wonWeek:day(raw.wonWeek)}:{}), ...(wishlist.length ? {wishlist} : {}), ...(ownedPaint.length ? {ownedPaint} : {}), look: readLook(raw.look), designs, album, lastUse, awards, visits: day(raw.visits) };
 }
 export function roomStats(layout: Layout, look: HomeLook, inventory?: OwnerFurnitureInventory) {
   const ids = Object.keys(layout);
@@ -121,26 +139,27 @@ export function roomStats(layout: Layout, look: HomeLook, inventory?: OwnerFurni
     tone>0 && (['left','right','back'].includes(key) || ids.includes(key.slice(0,-1))));
   const floor = !!look.floor || !!look.rooms?.length;
   const styled = Number(wall) + Number(floor) + Number(!!look.lamp);
-  const painted = ids.some((id) => isPieceId(id) && !partitionKind(id) && look.colors[id]);
+  const painted = ids.some((id) => isPieceId(id) && !partitionKind(id) && (look.colors[id] || look.parts?.[id]?.some(Boolean)));
   const dividers = ids.filter((id) => partitionKind(id));
-  const green = installed.has('miniPot') || installed.has('plant') || installed.has('orchid');
+  const green = installed.has('palm') || installed.has('miniPot') || installed.has('plant') || installed.has('orchid');
   const reading = !!layout.bookshelf || installed.has('bookshelf');
   const cozy =
     installed.has('desk_lamp') || installed.has('lantern') || installed.has('rattanLamp') || !!look.lamp;
+  const corners=cozyCorners(layout,inventory);
   const score = Math.min(
     100,
     10 +
-      styled * 8 +
+      corners.length * 4 + styled * 8 +
       Number(painted) * 6 +
       Math.min(4, installed.size) * 6 +
       Number(dividers.length > 0) * 10 +
       Number(green) * 6 +
       Number(reading) * 6 +
       Number(cozy) * 6 +
-      Number(!!layout.sofa || installed.has('loungeSeat')) * 8,
+      Number(!!layout.sofa || installed.has('loungeSeat') || installed.has('sofa')) * 8,
   );
   return {
-    score,
+    score, corners,
     bonus: Math.floor(score / 20) * 2,
     painted,
     surfaces: wall && floor,
@@ -150,7 +169,9 @@ export function roomStats(layout: Layout, look: HomeLook, inventory?: OwnerFurni
     cozy,
     partition: dividers.length > 1,
     hasDoor: dividers.some((id) => isDoor(partitionKind(id))),
-    table: !!layout.dining,
+    kitchenSet: installed.has('counter') && installed.has('stove') && installed.has('sink'),
+    spa: installed.has('shower') && installed.has('bathMat') && installed.has('towels'),
+    table: !!layout.dining || installed.has('diningTable'),
     tv: installed.has('tv') || installed.has('consoleTV'),
   };
 }
@@ -162,6 +183,12 @@ export const challenges: {
   amount: number;
   done: (s: Stats) => boolean;
 }[] = [
+  {
+    id:'kitchenSet', label:'Dapur impian', goal:'Pasang kabinet dapur, kompor dan bak cuci. Bonus warna Saffron.', amount:45000,done:s=>s.kitchenSet,
+  },
+  {
+    id:'spa', label:'Spa di rumah', goal:'Pasang shower, keset dan gantungan handuk. Bonus warna Laguna.', amount:40000,done:s=>s.spa,
+  },
   {
     id: 'paint',
     label: 'Warna baru',

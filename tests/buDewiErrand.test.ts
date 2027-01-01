@@ -8,6 +8,7 @@ import {
   computeBuDewiDeliveryPayout,
   declineWaBuDewiRequest,
   evaluateBuDewiDeadline,
+  settleBuDewiDelivery,
   trySpawnWaBuDewiRequest,
 } from '../src/game/economy/buDewiErrand.ts';
 import { computeHudAlerts } from '../src/game/economy/roomRent.ts';
@@ -178,4 +179,32 @@ test('Vacating a room cleans up active Bu Dewi order and refunds unbought upfron
   assert.equal(cleaned.refunded, req.cost);
   assert.equal(st.money, moneyAfter - req.cost);
   assert.equal(st.buDewiOrder, null);
+});
+
+test('door delivery locks tip at drop time and can only pay once', () => {
+  const st = makeStateWithTenant();
+  trySpawnWaBuDewiRequest(st, b => b, () => 0);
+  acceptWaBuDewiRequest(st, 0);
+  const order = st.buDewiOrder!;
+  Object.assign(order, { pickedUp: true, placedAtDoor: true, deliveredHour: 21.5, notifiedViaWa: true });
+  st.timeOfDay = 23;
+  const before = st.money;
+  assert.equal(settleBuDewiDelivery(st, order)?.effectiveTip, order.tip);
+  assert.equal(settleBuDewiDelivery(st, order), null);
+  assert.equal(st.money, before + order.tip);
+});
+
+test('expired WA cannot transfer cash and a spent advance is still refunded in full', () => {
+  const st = makeStateWithTenant();
+  trySpawnWaBuDewiRequest(st, b => b, () => 0);
+  st.timeOfDay = 22;
+  assert.equal(acceptWaBuDewiRequest(st, 0), null);
+  st.timeOfDay = 19;
+  acceptWaBuDewiRequest(st, 0);
+  const cost = st.buDewiOrder!.cost;
+  st.money = 500;
+  st.timeOfDay = 22;
+  evaluateBuDewiDeadline(st);
+  evaluateBuDewiDeadline(st);
+  assert.equal(st.money, 500 - cost);
 });

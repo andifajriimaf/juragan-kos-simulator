@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createInitialState } from '../src/game/save/saveState.ts';
+import { getBirthdaysForDate, isNpcBirthdayToday, buildSeasonalNewspaperIfDue, markSeasonalNewspaperSeen, renderSeasonalNewspaperHtml } from '../src/story/socialLifeEvents.ts';
+import { createInitialState, migrateSave } from '../src/game/save/saveState.ts';
 import { getAvailableSideStoriesForTenant } from '../src/game/tenant/tenantStoryAudit.ts';
 import { ensureStoryProgress, STORY_CHAPTERS } from '../src/story/story.ts';
 import { getEndingSummary } from '../src/story/endings.ts';
@@ -39,7 +40,9 @@ test('Somad tidak memulai persaingan lagi setelah berdamai atau akuisisi', () =>
 test('Narasi bab sejalan dengan urutan usaha dan petunjuk lokasi', () => {
   const chapter = (id: number) => STORY_CHAPTERS.find(c => c.id === id)!;
   assert.doesNotMatch(chapter(14).narrative, /Laundry|Mbak Rini/);
-  assert.match(chapter(26).narrative, /301–303/);
+  assert.deepEqual(chapter(26).missions.map(m => m.id), ['l26_shared_facilities']);
+  assert.doesNotMatch(chapter(26).objectiveLabel, /Laundry/);
+  assert.match(chapter(30).narrative, /301–303/);
   assert.match(chapter(30).narrative, /Kalau belum/);
   for (const c of STORY_CHAPTERS) assert.doesNotMatch([c.narrative, c.title, c.objectiveLabel, ...c.missions.map(m => m.label)].join(' '), /Lahan Kiri/);
 });
@@ -59,4 +62,65 @@ test('Ringkasan saat permainan berlanjut tidak mengarang akuisisi, kemenangan at
   st.risk.loanBalance = 100;
   assert.equal(getEndingSummary(st).id, 'bangkrut');
   assert.match(getEndingSummary(st).title, /Terancam/);
+});
+
+test('Target 35 pelanggan mengikuti pembukaan laundry dan menghormati progres lama', () => {
+  const st = createInitialState();
+  const sp = ensureStoryProgress(st);
+  const missions = STORY_CHAPTERS[29].missions;
+  assert.deepEqual(missions.map(m => m.id), ['l30_laundry', 'l30_served']);
+  st.sideBusiness = 'laundry';
+  sp.laundryServedCount = 34;
+  assert.equal(missions[1].isDone(st), false);
+  assert.equal(missions[1].progressText(st), '34/35');
+  sp.laundryServedCount++;
+  assert.ok(missions.every(m => m.isDone(st)));
+  sp.laundryServedCount = 0;
+  sp.missionDoneLatch = ['l26_served'];
+  const saved = migrateSave(JSON.stringify(st));
+  assert.ok(saved && missions[1].isDone(saved));
+});
+
+test('Kalender dan hadiah ulang tahun hanya untuk staf yang hadir', () => {
+  const st = createInitialState();
+  st.day = 12;
+  assert.equal(isNpcBirthdayToday(st, 'kang_ujang'), false);
+  st.staffHired = true;
+  assert.ok(isNpcBirthdayToday(st, 'kang_ujang'));
+  st.day = 19;
+  assert.equal(getBirthdaysForDate(st, 19).length, 0);
+  st.laundryStaffHired = true;
+  assert.equal(isNpcBirthdayToday(st, 'mbak_rini'), false);
+  st.sideBusiness = 'laundry';
+  assert.ok(isNpcBirthdayToday(st, 'mbak_rini'));
+  st.laundryStaffHired = false;
+  assert.equal(isNpcBirthdayToday(st, 'mbak_rini'), false);
+});
+
+test('Koran mengikuti perubahan kos dan menghindari berita rival serta laundry yang tidak relevan', () => {
+  for (const flag of [{ kosMelatiBought: true }, { kosMelatiDefeated: true }]) {
+    const st = createInitialState();
+    Object.assign(ensureStoryProgress(st), flag);
+    const headlines = new Set<string>();
+    for (st.day = 11; st.day <= 91; st.day += 10) {
+      const issue = buildSeasonalNewspaperIfDue(st);
+      assert.ok(issue);
+      assert.doesNotMatch(renderSeasonalNewspaperHtml(issue), /Melati|Somad|laundry|rival/i);
+      assert.ok(!headlines.has(issue.headline));
+      headlines.add(issue.headline);
+      markSeasonalNewspaperSeen(st, issue.seasonIndex, issue);
+      assert.equal(buildSeasonalNewspaperIfDue(st), null);
+    }
+    const saved = migrateSave(JSON.stringify(st));
+    assert.ok(saved);
+    saved.day = 101;
+    saved.sideBusiness = 'laundry';
+    ensureStoryProgress(saved).bestLaundryDayRevenue = 55000;
+    const issue = buildSeasonalNewspaperIfDue(saved);
+    assert.ok(issue);
+    assert.match(issue.headline, /laundry/i);
+    markSeasonalNewspaperSeen(saved, issue.seasonIndex);
+    saved.day = 111;
+    assert.doesNotMatch(buildSeasonalNewspaperIfDue(saved)?.headline ?? '', /rekor/i);
+  }
 });

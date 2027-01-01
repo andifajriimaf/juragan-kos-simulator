@@ -40,6 +40,26 @@ export function porchPosts(vip: boolean) {
   return posts;
 }
 
+// Pot ramping menempel pada sisi depan pilar, di luar lintasan teras.
+export function porchPlanters(vip: boolean, material?: THREE.MeshStandardMaterial) {
+  const parts = new ColoredParts();
+  for (const x of [-2, 2]) {
+    const h = vip ? .51 : .35;
+    const z = -.86;
+    parts.add(new THREE.CylinderGeometry(.19, .135, h, 8), vip ? IVORY : 0xb85c37, x, h / 2, z);
+    parts.add(new THREE.CylinderGeometry(.205, .205, .055, 8), vip ? BRASS : 0xe38556, x, h, z);
+    for (let i = -2; i <= 2; i++) {
+      const length = (vip ? .38 : .22) - Math.abs(i) * .045;
+      const leaf = new THREE.SphereGeometry(1, 4, 2).scale(.082, length, .072).rotateZ(-i * .35);
+      parts.add(leaf, i % 2 ? 0x649038 : 0x427344, x + i * .095, h + length * .73, z + (i % 2) * .06);
+      if (!vip && i % 2) parts.add(new THREE.SphereGeometry(.07, 5, 3), x < 0 ? 0xffbb47 : 0xff755c,
+        x + i * .12, h + .31, z + .06);
+    }
+  }
+  if (material) return new THREE.Mesh(parts.finish(), material);
+  return finish(parts, 'terracotta-porch');
+}
+
 // Same eleven tread centers as the walkable staircase. Only the lights change at dusk.
 export function cozyStairs(lampMaterial: THREE.Material) {
   const p = new ColoredParts();
@@ -91,6 +111,8 @@ export function balconyGarden(vip: boolean) {
           BRASS, x + side * 1.2 + dx * 0.063, 0.61 + dy * 0.125, -1.187);
       }
     }
+    // Sisakan tengah pagar untuk plang, termasuk saat dilihat dari bawah.
+    if (x === 0) continue;
     p.box(vip ? IVORY : 0xb46137, 0.96, 0.21, 0.27, x, 0.62, -1.07);
     p.box(vip ? BRASS : 0xdd8551, 1.01, 0.048, 0.3, x, 0.735, -1.07);
     for (let i = -2; i <= 2; i++) {
@@ -102,7 +124,7 @@ export function balconyGarden(vip: boolean) {
             j % 2 ? 0x759735 : 0x93b849, x + i * 0.22, 0.73 - j * 0.135, -0.9);
         }
       } else if (!vip) {
-        p.add(new THREE.SphereGeometry(0.075, 5, 3), x === 0 ? 0xffc441 : 0xf67b59,
+        p.add(new THREE.SphereGeometry(0.075, 5, 3), x < 0 ? 0xffac63 : 0xf67b59,
           x + i * 0.17, 0.905 - Math.abs(i) * 0.02, -0.99);
       }
     }

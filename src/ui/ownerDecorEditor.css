@@ -194,3 +194,8 @@ body.auto-landscape-rotated > .decor-ui { position: absolute; }
   background: linear-gradient(#ffedce 16%,transparent 16% 51%,#966139 51% 57%,transparent 57% 79%,#ffedce 79%),
     linear-gradient(90deg,#ffedce 13%,#b6d8d5 13% 48%,#966139 48% 52%,#b6d8d5 52% 87%,#ffedce 87%);
 }
+.decor-ui .decor-options { max-height: calc(100% - 86px); overflow-y:auto; touch-action:pan-y; }
+.decor-ui .decor-selection { overflow-x:auto; justify-content:flex-start; touch-action:pan-x; scrollbar-width:thin; }
+.decor-selection > * {flex-shrink:0}
+.decor-ui:not(.photo-mode) .interior-photo, .decor-ui.photo-mode > :not(.interior-photo) {display:none!important}
+.interior-photo {position:absolute; bottom:var(--decor-bottom-inset);left:50%;transform:translateX(-50%);display:flex;gap:6px;white-space:nowrap}

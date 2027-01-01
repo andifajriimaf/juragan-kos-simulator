@@ -4,8 +4,14 @@
 import type { GameState } from '../types';
 import type { StoryChapter } from './story.ts';
 import { ensureStoryProgress, makeChapter } from './story.ts';
-import { roomEssentialsCount } from '../game/progressionRules.ts';
+import { roomEssentialsCount, totalLaundryServed } from '../game/progressionRules.ts';
 import { hasAnyRenovationPurchase, hasFurniturePurchaseOrPaint } from '../game/core/shopPurchaseProgress.ts';
+
+// Sebelum koreksi urutan bab, target yang sama diwajibkan di level 26.
+function laundryCustomers(st: GameState): number {
+  if (st.story?.missionDoneLatch?.includes('l26_served')) return 35;
+  return Math.min(35, totalLaundryServed(st));
+}
 
 /** Kamar Blok A pada satu lantai. */
 function blockARooms(st: GameState, floor: 1 | 2): GameState['rooms'] {
@@ -458,8 +464,8 @@ export const EXPANSION_LEVELS: Record<number, StoryChapter> = {
     id: 30,
     title: 'Level 30: Ekspansi Besar — Laundry Kiloan',
     narrative:
-      'Blok B sudah ramai. Pastikan Laundry Kiloan tersedia untuk penghuni. Kalau belum buka, isi kamar 301–303 dan rekrut Kang Ujang dulu.',
-    objectiveLabel: 'Pastikan Laundry Kiloan sudah buka',
+      'Blok B sudah ramai. Pastikan Laundry Kiloan tersedia untuk penghuni. Kalau belum buka, isi kamar 301–303 dan rekrut Kang Ujang dulu. Pelanggan yang sudah dilayani tetap dihitung.',
+    objectiveLabel: 'Buka Laundry Kiloan dan layani total 35 pelanggan',
     rewardMoney: 1_500_000,
     rewardRating: 0.3,
     missions: [
@@ -468,6 +474,12 @@ export const EXPANSION_LEVELS: Record<number, StoryChapter> = {
         label: 'Pastikan Laundry Kiloan di Blok B sudah buka (HP → Renovasi → Ekspansi)',
         progressText: (st) => (st.sideBusiness === 'laundry' ? '1/1' : '0/1'),
         isDone: (st) => st.sideBusiness === 'laundry',
+      },
+      {
+        id: 'l30_served',
+        label: 'Layani total 35 pelanggan Laundry',
+        progressText: (st) => `${laundryCustomers(st)}/35`,
+        isDone: (st) => laundryCustomers(st) >= 35,
       },
     ],
   }),

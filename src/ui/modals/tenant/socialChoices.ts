@@ -4,6 +4,7 @@ import {
   BU_DEWI_ERRAND_COMBOS,
   cancelAcceptedBuDewiOrder,
   computeBuDewiDeliveryPayout,
+  settleBuDewiDelivery,
   isBuDewiOrderAccepted,
 } from '../../../game/economy/buDewiErrand.ts';
 import { ensureStoryProgress } from '../../../story/story.ts';
@@ -93,9 +94,9 @@ export function addSocialChoices(ctx: TenantChoiceCtx): void {
       sublabel: `${rewardLabel} · +${payout.satisfactionDelta}% kepuasan`,
       tone: 'success',
       onSelect: () => {
+        const payout = settleBuDewiDelivery(st, bdOrder);
+        if (!payout) return;
         st.buDewiOrder = null;
-        st.money += payout.totalBack;
-        st.totalEarned += payout.effectiveTip;
         host.logBankTx(`Titip Beli Bu Dewi (${t.name})`, payout.totalBack, 'usaha');
         host.recordWeeklyProgress('jastip_warung', 1);
         host.adjustTenantSatisfaction(t, payout.satisfactionDelta);
@@ -144,6 +145,8 @@ export function addSocialChoices(ctx: TenantChoiceCtx): void {
       sublabel: `Batas antar 21:30 · uang makan langsung dititip di muka, antar dapat tip & +12% kepuasan`,
       tone: 'primary',
       onSelect: () => {
+        if (st.buDewiOrder || t.lastBuDewiDay === st.day || st.rooms[roomIndex]?.tenant !== t ||
+            !host.isBuDewiOpen() || st.timeOfDay > 21) return;
         const pick = BU_DEWI_ERRAND_COMBOS[Math.floor(Math.random() * BU_DEWI_ERRAND_COMBOS.length)];
         const tip = host.scaleRewardByLevel(4_500);
         t.lastBuDewiDay = st.day;
@@ -157,6 +160,7 @@ export function addSocialChoices(ctx: TenantChoiceCtx): void {
           cost: pick.cost,
           tip,
           paidUpfront: true,
+          payoutReceived: false,
           status: 'accepted',
           viaWa: false,
           deadlineHour: BU_DEWI_DEFAULT_DEADLINE_HOUR,

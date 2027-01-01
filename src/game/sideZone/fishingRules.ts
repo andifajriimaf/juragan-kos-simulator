@@ -1,3 +1,4 @@
+import { recordOutdoorActivity } from '../core/weeklyChallengeRules.ts';
 // Logika murni fitur Mancing & Tas Ikan di Lahan Kiri.
 // Bebas DOM & Three.js agar mudah di-unit-test dan aman untuk save lama.
 
@@ -849,6 +850,7 @@ export function recordLandedFishingCatch(
       f.castsToday += 1;
     }
     f.totalCaught += 1;
+    recordOutdoorActivity(state, 'lake_fish');
     const prevBest = f.bestCatchId && isValidFishingCatchId(f.bestCatchId) ? FISHING_CATCHES[f.bestCatchId] : null;
     if (!prevBest || catchSpec.sellPrice > prevBest.sellPrice) {
       f.bestCatchId = catchSpec.id;

@@ -1,3 +1,4 @@
+import { PetRest } from './ownerPetRest';
 import { buildOwnerPlant } from './ownerPlant';
 import { createCatalogModel } from './ownerCatalogModels';
 // Interior Rumah Juragan (kamar pribadi pemilik kos): ruang 7,2 × 5,4 m bergaya
@@ -24,7 +25,7 @@ import {
   ownerRoomSize,
 } from '../game/core/ownerRoom.ts';
 import { normalizeOwnerHouse, type OwnerHouseProgress } from '../game/core/ownerHouseProgress';
-import { batchOwnerHouseParts } from './ownerHouseBatch';
+import { batchFurniturePalette, batchOwnerHouseParts } from './ownerHouseBatch';
 import { buildOwnerHouseAnnex } from './ownerHouseFurnishings';
 import { addBox, addPlane, addSphere, createOwnerRoomMaterials, type OwnerRoomMaterials } from './ownerRoomKit';
 import {
@@ -75,6 +76,7 @@ const BULB_ON_EMISSIVE = 1.4;
 const BULB_OFF_EMISSIVE = 0.06;
 
 export class OwnerRoomScene {
+  readonly rest=new PetRest();
   readonly guest = new OwnerGuest();
   public readonly group = new THREE.Group();
   /** Collider perabot (koordinat dunia) supaya Juragan tidak menembus kasur/meja. */
@@ -126,11 +128,12 @@ export class OwnerRoomScene {
     this.buildShell(photoMat, clockFaceMat, calendarMat, doorMatTopMat);
     this.buildFurniture(photoMat, ledgerMat, rugTopMat);
     this.layout.factory = sku => createCatalogModel(sku, this.catalogAssets);
-    this.layout.onWindowChanged = replaced => { this.originalCurtains.visible = !replaced; };
+    this.layout.onWindowChanged = replaced => { this.originalCurtains.visible = !replaced && !this.curtainsOpen; };
     if (progress.house > 1) {
       const annex = new THREE.Group();
       annex.name = 'ownerHouseAnnex';
       buildOwnerHouseAnnex(annex, this.materials, this.layout, progress.house, progress.lounge);
+      batchFurniturePalette(annex);
       batchOwnerHouseParts(annex);
       this.backWallGroup.add(annex);
     }
@@ -310,6 +313,7 @@ export class OwnerRoomScene {
       }
       addSphere(doorGroup, 0.05, 0.34, 1.02, -0.09, m.brass, 8, 5, false, false);
     }
+    batchFurniturePalette(doorGroup);
     batchOwnerHouseParts(doorGroup);
     tagInteractable(doorGroup, {
       id: 'owner_room_exit_door',
@@ -327,6 +331,7 @@ export class OwnerRoomScene {
     if (wallSwitch) {
       wallSwitch.rotation.y = Math.PI / 2;
       wallSwitch.position.y = -0.09;
+      wallSwitch.traverse(g=>{if(g.children.length>1)batchFurniturePalette(g as THREE.Group)});
       switchGroup.add(wallSwitch);
     } else {
       addBox(switchGroup, 0.03, 0.2, 0.13, 0, 0, 0, m.white, false);
@@ -357,6 +362,7 @@ export class OwnerRoomScene {
           }
         }
       });
+      pendant.traverse(g=>{if(g instanceof THREE.Group || g.type==='Object3D')batchFurniturePalette(g as THREE.Group)});
       this.overhead.add(pendant);
       g.add(this.overhead);
     } else {
@@ -487,7 +493,22 @@ export class OwnerRoomScene {
     return new THREE.Group().add(chair);
   }
 
+  private curtainsOpen=false;
+  private grille?:THREE.InstancedMesh<THREE.BoxGeometry,THREE.MeshStandardMaterial>;
   applyLook(look:HomeLook){
+    this.curtainsOpen=!!look.openCurtains;
+    const curtains=this.layout.items.find(p=>p.mount==='window');
+    this.originalCurtains.visible=!curtains && !this.curtainsOpen;
+    if(curtains) curtains.root.visible=!this.curtainsOpen;
+    if(look.windowFrame){
+      if(!this.grille) {
+        this.grille=new THREE.InstancedMesh(new THREE.BoxGeometry(.033,1.26,.027),new THREE.MeshStandardMaterial(),4);
+        for(const [i,x] of [-.63,-.3,.3,.63].entries())this.grille.setMatrixAt(i,new THREE.Matrix4().makeTranslation(x,1.75,BACK_WALL_Z+.146));
+        this.backWallGroup.add(this.grille);
+      }
+      this.grille.material.color.setHex(look.windowFrame===1?0x945833:0xfff2dc);
+    }
+    if(this.grille)this.grille.visible=!!look.windowFrame;
     this.finish.apply(look);
     const color=[0xffe2b0,0xffb66b,0xfff6e5,0xffb991][look.lamp];
     this.intensity=[1,1.45,1.7,.6][look.lamp];
@@ -497,6 +518,7 @@ export class OwnerRoomScene {
   }
 
   loadLook(look?: HomeLook) {
+    this.rest.invalidate();
     if(!look&&!this.savedLook)return;
     this.savedLook=look;
     this.layout.setEditing(true);
@@ -511,6 +533,7 @@ export class OwnerRoomScene {
   }
 
   setEditing(active: boolean) {
+    this.rest.invalidate(active);
     this.layout.setEditing(active);
     this.overhead.visible = !active;
     this.backWallGroup.visible = true;
@@ -547,7 +570,7 @@ export class OwnerRoomScene {
     if (this.lamp.intensity !== target) this.lamp.intensity = target;
     if (this.annexLamp && this.annexLamp.intensity !== target) this.annexLamp.intensity = target;
     for (const item of this.layout.items) {
-      if (item.sku !== 'lantern' && item.sku !== 'rattanLamp') continue;
+      if (!item.sku || !['lantern','rattanLamp','wallLight','bedLight','pendant','candle'].includes(item.sku)) continue;
       item.root.traverse(obj => {
         if (obj instanceof THREE.Mesh && obj.material.name === 'owner-lamp') {
           obj.material.emissiveIntensity = this.lampOn ? .82 * this.intensity : 0;

@@ -98,6 +98,7 @@ export interface PhoneCallbacks {
   onCancelInvestmentGoal?: () => void;
   onBuyKosTheme?: (themeId: KosThemeId) => void;
   onBuyYardDecor?: (decorId: YardDecorId) => void;
+  onVillageFund?: (level: number) => void;
   onRoomsMarkup?: (nextPct: number) => void;
   onRoomsRentDelta?: (roomIdx: number, step: number) => void;
   onRoomsInstall?: (roomIdx: number, itemId: FurnitureType) => void;
@@ -107,6 +108,7 @@ export interface PhoneCallbacks {
   onRoomsBulkMaintain?: () => void;
   /** D-35: pasang semua stok furnitur ke kamar yang belum memilikinya sekaligus. */
   onRoomsBulkInstall?: () => void;
+  onChooseWeekly?: (kind: string, week: number) => void;
   onClaimWeeklyChallenge?: () => void;
   onInviteAlumni?: (index: number, kind: 'reuni' | 'berbagi') => void;
   onFulfillCommunityOrder?: () => void;
@@ -125,6 +127,7 @@ export interface PhoneCallbacks {
   /** P4-05: klaim hadiah tantangan aktivitas harian late game. */
   onClaimDailyTaskChallenge?: () => void;
   /** P4-21/22: klaim hadiah target akhir (setelah fasilitas lengkap / pasca level maksimal). */
+  onLegacyPath?: (id: string) => void;
   onClaimEndgameGoal?: (id: EndgameGoalId) => void;
   onClose: () => void;
 }
