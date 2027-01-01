@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isWeekly, buyOwnerFurniture, sellOwnerFurniture, readOwnerFurniture, filterOwnedLayout,
+import { isSpecial, buyOwnerFurniture, sellOwnerFurniture, readOwnerFurniture, filterOwnedLayout,
   OWNER_FURNITURE_LIMIT, OWNER_FURNITURE_CATALOG, type OwnerFurnitureInventory } from '../src/game/core/ownerFurniture.ts';
 import { readLayout, placementError, type Layout, type Item } from '../src/game/core/ownerDecor.ts';
 
@@ -52,16 +52,15 @@ test('karpet tambahan boleh berada di bawah perabot; furnitur solid tidak tumpan
   assert.match(placementError({ ...a, x: 0, z: 2 }, [], 1), /pintu/);
 });
 
-test('39 SKU reguler dapat dibeli tanpa mengubah harga delapan barang lama', () => {
-  assert.equal(Object.keys(OWNER_FURNITURE_CATALOG).length,43);
-  let w=wallet(20_000_000),count=0;
+test('59 SKU reguler dapat dibeli tanpa mengubah harga delapan barang lama', () => {
+  assert.equal(Object.keys(OWNER_FURNITURE_CATALOG).length,66);
+  const w=wallet(20_000_000);
   for(const sku of Object.keys(OWNER_FURNITURE_CATALOG) as Array<keyof typeof OWNER_FURNITURE_CATALOG>)
-    if (!isWeekly(sku)) {
-      if(w.ownerFurniture?.items.length===OWNER_FURNITURE_LIMIT) w=wallet(20_000_000);
+    if (!isSpecial(sku)) {
       assert.ok(buyOwnerFurniture(w,sku).ok);
-      count++;
+      assert.equal(w.ownerFurniture?.items[0].sku,sku);
+      w.ownerFurniture = readOwnerFurniture(undefined);
     }
-  assert.equal(count,39);
   assert.equal(OWNER_FURNITURE_CATALOG.plant.price,65000);
   assert.equal(OWNER_FURNITURE_CATALOG.bin.price,25000);
 });

@@ -319,6 +319,7 @@ export class JuraganPhoneUI {
     }
     this.state = state;
     this.activeTab = tab;
+    if (tab === 'tugas') this.taskView = 'daily';
     if (tab === 'peta') this.lastRenderKey = null;
     if (tab === 'renovasi') this.renovasiFilter = 'kategori';
     if (tab === 'bank') this.bankTab = 'ringkasan';

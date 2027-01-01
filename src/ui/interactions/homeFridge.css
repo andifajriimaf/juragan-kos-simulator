@@ -1,0 +1,16 @@
+.home-fridge {
+  display:grid;gap:10px;position:relative;max-width:320px;margin:10px auto;
+  border:7px solid #83ad99;border-radius:18px;padding:12px;background:#effbf5;
+  box-shadow:inset 0 3px 10px #29584833;perspective:750px;
+}
+.home-fridge button {min-height:44px;box-shadow:0 4px #bedacf}
+.home-fridge button:first-child::before {content:'💧 '}
+.home-fridge button:last-child::before {content:'🍉 '}
+@media (prefers-reduced-motion:no-preference) {
+  .home-fridge.opening::after {
+    content:'';position:absolute;inset:-3px;border-radius:13px;pointer-events:none;
+    background:linear-gradient(#d5a557,#d5a557) 94% 50%/6px 44px no-repeat,linear-gradient(120deg,#b8d9be,#85b29b);
+    transform-origin:left;animation:open-home-fridge .38s ease-out forwards;
+  }
+}
+@keyframes open-home-fridge {to{transform:rotateY(-92deg);opacity:0}}

@@ -91,7 +91,17 @@ export class OwnerRoomAssets {
     template.traverse(obj => {
       if (!(obj instanceof THREE.Mesh)) return;
       const material = Array.isArray(obj.material) ? obj.material.map(m => m.clone()) : obj.material.clone();
-      const mesh = new THREE.InstancedMesh(obj.geometry.clone(), material, transforms.length);
+      const geometry:THREE.BufferGeometry=obj.geometry.clone();
+      // The continuous subfloor fills the plank seams. Keep the original coloured top faces.
+      if(id==='floor_wood' && geometry.index && geometry.index.count===90){
+        const pos=geometry.getAttribute('position'), idx=geometry.index, top:number[]=[];
+        for(let i=0;i<idx.count;i+=3){
+          const tri=[idx.getX(i),idx.getX(i+1),idx.getX(i+2)];
+          if(tri.every(v=>pos.getY(v)>.069))top.push(...tri);
+        }
+        if(top.length===30)geometry.setIndex(top);
+      }
+      const mesh = new THREE.InstancedMesh(geometry, material, transforms.length);
       for (let i = 0; i < transforms.length; i++) {
         transform.multiplyMatrices(transforms[i], obj.matrixWorld);
         mesh.setMatrixAt(i, transform);

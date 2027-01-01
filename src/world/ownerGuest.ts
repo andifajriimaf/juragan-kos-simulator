@@ -22,11 +22,11 @@ export class OwnerGuest {
   private generation = 0;
   private rig?: AnimatedFbxCharacter;
 
-  show(room: Group) {
+  show(room: Group, portrait: QuaterniusCharOptions=rtPortrait) {
     this.hide();
     const generation = this.generation;
     void quaterniusChars
-      .createAsync({ ...rtPortrait })
+      .createAsync({ ...portrait })
       .then((rig) => {
         if (generation !== this.generation) {
           rig.dispose?.();

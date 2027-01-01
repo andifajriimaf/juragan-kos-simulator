@@ -1,3 +1,4 @@
+import { refundUnboughtOrder, settleBuDewiDelivery } from '../../game/economy/buDewiErrand.ts';
 import { showLaundryKilatReport } from '../../game/economy/laundryService.ts';
 import { computeLaundryNetProfit } from '../../game/economy/laundryAudit.ts';
 import { closeLaundryShop } from '../../game/core/laundryShop.ts';
@@ -111,17 +112,31 @@ export function settleSideBusinessAndOvernight(ctx: AdvanceDayCtx): void {
     // Permintaan WA yang tidak dijawab sampai tidur dibersihkan tanpa penalti berat
     st.buDewiOrder = null;
   } else if (st.buDewiOrder && st.buDewiOrder.placedAtDoor) {
-    if (!st.buDewiOrder.notifiedViaWa) {
-      // Uang jastip sudah dibayar di muka saat pesan → yang masuk lagi hanya tipnya,
-      // sama seperti jalur antar manual (jangan sampai ongkosnya dibayar dua kali).
-      const totalBack = st.buDewiOrder.paidUpfront ? st.buDewiOrder.tip : st.buDewiOrder.cost + st.buDewiOrder.tip;
-      st.money += totalBack;
-      st.totalEarned += st.buDewiOrder.tip;
-      host.logBankTx(`Titip Beli Bu Dewi (${st.buDewiOrder.tenantName})`, totalBack, 'usaha');
+    const order = st.buDewiOrder;
+    const payout = settleBuDewiDelivery(st, order);
+    if (payout) {
+      host.logBankTx(`Titip Beli Bu Dewi (${order.tenantName})`, payout.totalBack, 'usaha');
+      host.recordWeeklyProgress('jastip_warung');
+      const tenant = rooms[order.roomIndex]?.tenant;
+      if (tenant) host.adjustTenantSatisfaction(tenant, payout.satisfactionDelta);
+      host.clampRating(payout.ratingDelta, 'satisfaction');
+      const pending = st.whatsappMessages?.find(m =>
+        m.id.startsWith('wa_bdpkg_' + order.day + '_') && m.roomIndex === order.roomIndex && !m.text);
+      if (pending) {
+        pending.text = `Makasih, Juragan! ${order.itemLabel} sudah saya ambil. Saya transfer ${formatRupiah(payout.totalBack)} ya!`;
+        pending.read = false;
+        pending.timeLabel = 'Pagi';
+      }
+      events.push(`Titipan ${order.itemLabel} sudah diambil. Tip ${formatRupiah(payout.effectiveTip)}.`);
     }
     st.buDewiOrder = null;
   } else if (st.buDewiOrder) {
     const missed = st.buDewiOrder;
+    const refund = refundUnboughtOrder(st, missed);
+    if (refund) {
+      host.logBankTx(`Kembalikan titipan Bu Dewi (${missed.tenantName})`, -refund, 'usaha');
+      events.push(`Uang titipan ${formatRupiah(refund)} dikembalikan ke ${missed.tenantName}.`);
+    }
     const missedRoom = rooms[missed.roomIndex];
     if (missedRoom?.tenant) {
       host.adjustTenantSatisfaction(missedRoom.tenant, -10);

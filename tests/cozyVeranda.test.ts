@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { balconyGarden, cozyStairs, porchPosts, walnutCanopy } from '../src/world/cozyVeranda.ts';
+import { balconyGarden, cozyStairs, porchPlanters, porchPosts, walnutCanopy } from '../src/world/cozyVeranda.ts';
 
 test('static porch assemblies stay in their mesh and triangle budgets', () => {
   const samples = [
@@ -32,5 +32,22 @@ test('one stair body and one emissive strip follow all 11 walkable treads', () =
     const ray = new THREE.Raycaster(new THREE.Vector3(-6.82, 5, z), new THREE.Vector3(0, -1, 0));
     const hit = ray.intersectObject(stairs, false)[0];
     assert.ok(hit && Math.abs(hit.point.y - y) < 1e-5);
+  }
+});
+
+test('porch pots stay beside the pillars in one static mesh per pair', () => {
+  for (const vip of [false, true]) {
+    const pots = porchPlanters(vip);
+    assert.equal(pots.children.length, 0);
+    assert.equal(pots.geometry.groups.length, 0);
+    assert.ok(pots.geometry.index && pots.geometry.index.count / 3 <= 300);
+    const positions = pots.geometry.getAttribute('position');
+    const sides = new Set<number>();
+    for (let i = 0; i < positions.count; i++) {
+      const x = positions.getX(i);
+      assert.ok(Math.abs(Math.abs(x) - 2) < 0.5);
+      sides.add(Math.sign(x));
+    }
+    assert.equal(sides.size, 2);
   }
 });

@@ -1,9 +1,10 @@
 import { construction } from './decorConstruction';
 import { wallDrag } from './decorWallDrag';
 import { createHomeStudio,decorPhoto,placementEffect } from './homeStudio';
+import { awardContest } from '../game/core/decorFestival.ts';
 import { awardDecor,readLook,readOwnerLife,roomStats,type HomeLook } from '../game/core/ownerLife.ts';
 import { createDecorShop, type DecorShopHost } from './ownerDecorShop';
-import { buyPlacedFurniture, layoutError, snapToRoom } from '../game/core/ownerDecorTrade.ts';
+import { buyCart, layoutError, snapFurniture } from '../game/core/ownerDecorTrade.ts';
 import { formatRp } from '../data/data.ts';
 import { createDecorGuides } from './decorGuides';
 import { decorCamera } from './decorCamera';
@@ -12,7 +13,7 @@ import { furnitureLabel, placementError, type Layout, type PieceId } from '../ga
 import { isPartitionId, PARTITION_LIMIT, type PartitionKind } from '../game/core/ownerPartitions.ts';
 import { ownerRoomSize } from '../game/core/ownerRoom.ts';
 import { roomSku } from '../game/core/ownerRoomProducts.ts';
-import { isWeekly, isOwnedId, OWNER_FURNITURE_CATALOG, type OwnedId, type OwnedFurniture, readOwnerFurniture, OWNER_FURNITURE_LIMIT } from '../game/core/ownerFurniture.ts';
+import { isRoomSku, isWeekly, isSpecial, isOwnedId, OWNER_FURNITURE_CATALOG, type OwnedId, type OwnedFurniture, readOwnerFurniture, OWNER_FURNITURE_LIMIT } from '../game/core/ownerFurniture.ts';
 import type { Furniture } from '../world/ownerLayout';
 import type { OwnerRoomScene } from '../world/ownerRoomScene';
 import { toStagePoint } from './interactions/touchPick';
@@ -21,10 +22,11 @@ import { createDecorToolbar } from './ownerDecorToolbar';
 import './ownerDecorEditor.css';
 
 export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, scene: THREE.Scene,
-  renderer: THREE.WebGLRenderer, host: DecorShopHost, finish: (layout?: Layout, next?: 'renovate' | 'visit') => void) {
+  renderer: THREE.WebGLRenderer, host: DecorShopHost, finish: (layout?: Layout, next?: 'renovate' | 'visit' | 'tenant') => void) {
   const layout = room.layout;
   const before = layout.snapshot();
   const life=readOwnerLife(host.wallet.ownerLife);
+  const initialLamp=room.lampEnabled;
   const initialLook=readLook(life.look);
   const effect=placementEffect();
   const day=host.wallet.day??1;
@@ -60,6 +62,12 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
   let pointerId = -1, dx = 0, dz = 0;
   let placeNext = false;
   let trial: OwnedFurniture | undefined;
+  const trials:OwnedFurniture[]=[];
+  const favorites=life.wishlist??=[];
+  const group=new Set<PieceId>();
+  let snapping=true, photoMode=false;
+  const total=()=>trials.reduce((sum,p)=>sum+OWNER_FURNITURE_CATALOG[p.sku].price,0);
+  const cartLabel=()=>trials.length>1?trials.length+' perabot':furnitureLabel(selected);
   let overhead = false;
 
   type Step = { pose: Layout; item: PieceId; look: HomeLook };
@@ -79,6 +87,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     effect.stop();
     layout.restore(step.pose);
     life.look=step.look;room.applyLook(life.look);
+    group.clear();
     selected = layout.items.find(p => p.id === step.item) ?? layout.get('bed');
     refreshItems();
     hasSelection = true;
@@ -111,7 +120,12 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     redo.disabled = !future.length;
     const mounted = !!selected.mount && selected.mount !== 'floor';
     contextual.hidden = !hasSelection || pointerId !== -1;
-    name.textContent = furnitureLabel(selected) + (trial ? '\n' + formatRp(OWNER_FURNITURE_CATALOG[trial.sku].price) : '');
+    diagonal.hidden=mounted || !isOwnedId(selected.id) || selected.sku==='bed' || selected.sku==='queenBed';
+    duplicate.hidden=!!trial || !selected.sku || isSpecial(selected.sku);
+    together.hidden=!!trial || mounted || isPartitionId(selected.id);
+    together.textContent=(group.has(selected.id)?'− Grup':'+ Grup')+(group.size?' ('+group.size+')':'');
+    fine.hidden=selected.mount!=='surface';
+    name.textContent = furnitureLabel(selected) + (trial ? '\n' + formatRp(total()) : '');
     buy.hidden = abort.hidden = !trial;
     const art = selected.mount === 'wall';
     place.hidden = mounted && !art;
@@ -125,9 +139,9 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     if (!mounted) selected.root.position.y = dragStart ? 0.14 : 0;
     const error = placementError(selected, layout.items, layout.house) ||
       layoutError(layout.items, layout.house, !dragStart);
-    const full = layout.inventory.items.length >= OWNER_FURNITURE_LIMIT;
+    const full = layout.inventory.items.length+trials.length > OWNER_FURNITURE_LIMIT;
     const paymentError = trial && (full ? 'Kapasitas furnitur penuh' :
-      host.wallet.money < OWNER_FURNITURE_CATALOG[trial.sku].price ? 'Saldo belum cukup' : '');
+      host.wallet.money < total() ? 'Saldo belum cukup' : '');
     buy.disabled = !!error || !!paymentError || !trial || pointerId !== -1;
     guides.update(selected, hasSelection, mounted, overhead, !!error);
     save.disabled = !!error || !!trial || pointerId !== -1;
@@ -177,9 +191,14 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
       refresh();
       return;
     }
-    const { x, z } = snapToRoom(selected, layout.house, point.x + dx, point.z + dz, layout.partitions,layout.items);
+    const { x, z } = snapFurniture(selected, layout.house, point.x + dx, point.z + dz, layout.partitions,layout.items,snapping,group);
     if (selected.x === x && selected.z === z) return;
     dragStart ??= layout.snapshot();
+    if(group.has(selected.id)) {
+      const tx=x-selected.x,tz=z-selected.z;
+      for(const item of layout.items) if(item!==selected && group.has(item.id))
+        layout.move(item,{x:item.x+tx,z:item.z+tz,turn:item.turn});
+    }
     layout.move(selected, { x, z, turn: selected.turn });
     refresh();
   }
@@ -214,6 +233,11 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
   }
   const studio=createHomeStudio({ui,room,life,day,selected:()=>selected,closePanels,
     build:beginBuild,
+    compare(){
+      guides.update(selected,false,false,false,false);
+      try {return [firstPhoto,photo()] as const}
+      finally {resize();refresh()}
+    },
     wallet:host.wallet,
     preview(look){room.applyLook(look);dirty=true},
     purchased(name,amount){
@@ -224,10 +248,51 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     valid:()=>layoutError(layout.items,layout.house),
     beforeChange:()=>record(layout.snapshot()),
     update(restored){
-      if(restored){selected=layout.get('bed');hasSelection=false;refreshItems()}
+      if(restored){group.clear();selected=layout.get('bed');hasSelection=false;refreshItems()}
       room.applyLook(life.look);refresh();
     },
   });
+  function tool(parent:Element,label:string,action:()=>void) {
+    const b=document.createElement('button'); b.type='button'; b.textContent=label;
+    b.onclick=action;parent.append(b);return b;
+  }
+  const options=ui.querySelector('.decor-options')!;
+  tool(options,'Undang penghuni',()=>{
+    if(!host.hasTenant){closePanels();status.textContent='Belum ada penghuni kos yang bisa diundang.';return}
+    closePanels();requestExit('tenant');
+  });
+  const snap=tool(options,'Magnet aktif',()=>{
+    snapping=!snapping;snap.textContent=snapping?'Magnet aktif':'Magnet mati';
+  });
+  tool(options,'Lepas grup',()=>{group.clear();closePanels();refresh()});
+  const diagonal=tool(contextual,'↻ 45°',()=>{
+    record(layout.snapshot());layout.move(selected,{x:selected.x,z:selected.z,turn:(selected.turn+.5)%4});refresh();
+  });
+  const together=tool(contextual,'+ Grup',()=>{
+    if(group.has(selected.id))group.delete(selected.id);else group.add(selected.id);
+    refresh();status.textContent='Tambahkan perabot lain, lalu seret salah satu anggota grup.';
+  });
+  const duplicate=tool(contextual,'Duplikat',()=>{if(selected.sku)shop.duplicate(selected.sku)});
+  const fine=document.createElement('span');contextual.append(fine);
+  for(const dir of [-1,1]) tool(fine,dir<0?'← 1 cm':'1 cm →',()=>{
+    const pose={...selected,offset:(selected.offset??0)+dir};
+    const why=placementError(pose,layout.items,layout.house);
+    if(why){status.textContent=why;return}
+    record(layout.snapshot());layout.move(selected,pose);refresh();
+  });
+  const shutter=document.createElement('div');shutter.className='interior-photo';ui.append(shutter);
+  function togglePhoto(){
+    closePanels();photoMode=!photoMode;ui.classList.toggle('photo-mode',photoMode);
+    hasSelection=false;refresh();
+  }
+  tool(options,'Mode foto',togglePhoto);
+  tool(shutter,'↶',()=>turn(-1));tool(shutter,'↷',()=>turn(1));
+  tool(shutter,'Simpan foto',()=>{
+    renderer.render(scene,camera);
+    const link=document.createElement('a');link.download='Rumah-Juragan-'+day+'.jpg';
+    link.href=renderer.domElement.toDataURL('image/jpeg',.94);link.click();
+  });
+  tool(shutter,'Selesai',togglePhoto);
   styles.onclick=()=>studio.open('Tema');
   dye.onclick=()=>studio.open('Warna');
   designs.onclick=()=>studio.open('Desain');
@@ -240,6 +305,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
   leftView.onclick = () => turn(-1);
   rightView.onclick = () => turn(1);
   ui.addEventListener('pointerdown', e => {
+    if(photoMode){if(e.target===ui)startPan();return}
     if(studio.visible){if(e.target===ui)studio.hide();return}
     effect.stop();
     if (!prompt.hidden || !shop.panel.hidden || e.target !== ui || pointerId !== -1 || e.button !== 0) return;
@@ -248,7 +314,10 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     if(builder.active) {builder.begin(e.pointerId,point);return}
     if (!placeNext) {
       const p = pick(ray);
-      if (trial && p !== selected) return startPan();
+      if (trial && p !== selected) {
+        if(!p || !trials.some(t=>t.id===p.id)) return startPan();
+        choose(p,true);
+      }
       if (!p) {
         if (!placementError(selected, layout.items, layout.house)) {
           hasSelection = false;
@@ -332,6 +401,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     stopDrag();
     if (trial || (!isOwnedId(selected.id) && !isPartitionId(selected.id))) return;
     record(layout.snapshot());
+    group.delete(selected.id);
     layout.store(selected.id);
     if(isPartitionId(selected.id)) {
       delete life.look.colors[selected.id];
@@ -373,6 +443,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     placeNext = false;
     stopDrag();
     record(layout.snapshot());
+    group.clear();
     layout.restore({});
     life.look=readLook();room.applyLook(life.look);
     selected = layout.get('bed');
@@ -381,7 +452,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     refresh();
     status.textContent = 'Posisi awal dipulihkan; barang belanja kembali ke gudang. Simpan untuk menerapkan.';
   };
-  function close(commit: boolean, next?: 'renovate' | 'visit') {
+  function close(commit: boolean, next?: 'renovate' | 'visit' | 'tenant') {
     if (closed) return;
     stopDrag();
     if (commit) {
@@ -394,6 +465,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
       }
     } else {
       layout.restore(before);
+      if(room.lampEnabled!==initialLamp)room.toggleLamp();
       room.applyLook(initialLook);
     }
     effect.stop();
@@ -410,7 +482,13 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
         const after=photo();
         if(after){life.album.unshift({day,before:firstPhoto,after});life.album.length=Math.min(3,life.album.length)}
       }
-      const reward=awardDecor(life,roomStats(pose,life.look,layout.inventory));
+      const stats=roomStats(pose,life.look,layout.inventory);
+      const reward=awardDecor(life,stats);
+      if(studio.entered && awardContest(host.wallet,life,stats)){
+        layout.savedInventory=host.wallet.ownerFurniture;
+        layout.inventory=readOwnerFurniture(layout.savedInventory);
+        host.prize?.();
+      }
       if(reward>0){host.wallet.money+=reward;host.reward?.(reward)}
       host.wallet.ownerLife=life;
       room.savedLook=life.look;
@@ -427,29 +505,38 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     layout.inventory = readOwnerFurniture(layout.savedInventory);
     refreshItems();
   }
-  const shop = createDecorShop(ui, layout, host, signal, async (sku, current) => {
+  const shop = createDecorShop(ui, layout, host, signal, favorites, async (list, current) => {
     const invalid = layoutError(layout.items, layout.house);
     if (invalid) return invalid;
-    if (!isWeekly(sku) && !roomSku(sku)) {
+    if(!list.length || list.length>OWNER_FURNITURE_LIMIT) return 'Keranjang penuh.';
+    for(const sku of new Set(list)) if (!isWeekly(sku) && !isRoomSku(sku) && !roomSku(sku)) {
       if (!room.catalogAssets) return 'Model tidak tersedia.';
       await room.catalogAssets.ensure(sku);
       if (!room.catalogAssets.has(sku)) return 'Model belum bisa dimuat.';
     }
     if (!current() || trial) return '';
-    const p = layout.preview(sku);
+    group.clear();
+    list.sort((a,b)=>Number(OWNER_FURNITURE_CATALOG[a].mount==='surface')-Number(OWNER_FURNITURE_CATALOG[b].mount==='surface'));
+    for(const sku of list) {
+    const p = layout.preview(sku,trials.length,list.length===1);
     if (!p || !isOwnedId(p.id)) {
+      for(const previous of trials.reverse()) layout.store(previous.id);
+      trials.length=0;
       const kind = OWNER_FURNITURE_CATALOG[sku].mount;
       return kind === 'surface' ? 'Perlu ruang kosong di meja, nakas atau rak.' :
         kind === 'floor' ? 'Belum ada ruang kosong yang cukup.' : 'Titik pemasangan tidak tersedia.';
     }
-    trial = { id: p.id, sku };
+    trials.push({id:p.id,sku});
+    }
+    trial=trials[0];
+    const p=layout.get(trial.id);
     room.applyLook(life.look);
     selected = p;
     hasSelection = true;
     placeNext = false;
     effect.start(p);
     ui.classList.add('decor-trying');
-    title.textContent = 'Mode coba';
+    title.textContent = trials.length>1?'Coba '+cartLabel():'Mode coba';
     cancel.setAttribute('aria-label', 'Kembali ke toko');
     wallet.textContent = formatRp(host.wallet.money);
     refreshItems();
@@ -467,7 +554,8 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
   function discardTrial() {
     if (!trial) return;
     stopDrag();
-    layout.store(trial.id);
+    for(const p of trials.reverse()) layout.store(p.id);
+    trials.length=0;
     trial = undefined;
     selected = layout.get('bed');
     hasSelection = placeNext = false;
@@ -479,26 +567,26 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
   }
   shopButton.onclick = openShop;
   abort.onclick = discardTrial;
-  let exit:'visit'|'renovate'='renovate';
+  let exit:'visit'|'tenant'|'renovate'='renovate';
   renovate.onclick = () => requestExit('renovate');
-  function requestExit(next:'visit'|'renovate') {
+  function requestExit(next:'visit'|'tenant'|'renovate') {
     exit=next;
     if (closed || trial || !shop.panel.hidden || !prompt.hidden) return;
     stopDrag();
     closePanels();
-    const changed = studio.slotChanged || JSON.stringify(life.look)!==JSON.stringify(initialLook) || layout.items.length !== Object.keys(before).length || layout.items.some(p => {
+    const changed = JSON.stringify(favorites)!==JSON.stringify(host.wallet.ownerLife?.wishlist??[]) || studio.entered || studio.slotChanged || JSON.stringify(life.look)!==JSON.stringify(initialLook) || layout.items.length !== Object.keys(before).length || layout.items.some(p => {
       const old = before[p.id];
       return !old || old.x !== p.x || old.z !== p.z || old.turn !== p.turn || old.anchor !== p.anchor || old.span !== p.span || (old.offset??0)!==(p.offset??0);
     });
-    if (!changed) return close(next==='visit',next);
+    if (!changed) return close(next!=='renovate',next);
     const error = layoutError(layout.items, layout.house);
     if (error) {
       status.textContent = error;
       status.classList.add('decor-error');
       return;
     }
-    summary.textContent = next==='visit'?'Simpan dekor dan undang Pak RT?':'Simpan dekor sebelum renovasi?';
-    info.textContent = next==='visit'?'Pak RT Hendra akan mampir melihat rumahmu.':'Biaya renovasi baru dikenakan setelah kamu memilih dan menyetujui upgrade.';
+    summary.textContent = next==='tenant'?'Simpan dan undang penghuni?':next==='visit'?'Simpan dekor dan undang Pak RT?':'Simpan dekor sebelum renovasi?';
+    info.textContent = next==='tenant'?'Satu penghuni akan mampir ke rumahmu.':next==='visit'?'Pak RT Hendra akan mampir melihat rumahmu.':'Biaya renovasi baru dikenakan setelah kamu memilih dan menyetujui upgrade.';
     accept.textContent = 'Simpan & lanjut';
     prompt.hidden = false;
     reject.focus();
@@ -507,8 +595,8 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     if (!trial || buy.disabled) return;
     info.textContent = 'Posisi baru dan perubahan dekor akan disimpan.';
     accept.textContent = 'Konfirmasi';
-    summary.textContent = 'Beli ' + furnitureLabel(selected) + ' seharga ' +
-      formatRp(OWNER_FURNITURE_CATALOG[trial.sku].price) + '?';
+    summary.textContent = 'Beli ' + cartLabel() + ' seharga ' +
+      formatRp(total()) + '?';
     prompt.hidden = false;
     reject.focus();
   };
@@ -517,7 +605,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     if (prompt.hidden || closed) return;
     prompt.hidden = true;
     if (!trial) return close(true, exit);
-    const result = buyPlacedFurniture(host.wallet, trial, layout.snapshot(), layout.items, layout.house);
+    const result = buyCart(host.wallet, trials, layout.snapshot(), layout.items, layout.house);
     if (!result.ok) {
       status.textContent = result.reason;
       status.classList.add('decor-error');
@@ -530,6 +618,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     close(true);
   };
   function back() {
+    if(photoMode){togglePhoto();return}
     if(builder.active)builder.stop();
     else if(studio.visible)studio.hide();
     else if (!prompt.hidden) prompt.hidden = true;
