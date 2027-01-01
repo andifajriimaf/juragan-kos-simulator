@@ -9,7 +9,7 @@ import { isMarketShopOpen } from './marketHours.ts';
 
 export type OwnerMarketShop = 'furniture' | 'electronics' | 'decor_material';
 const SHOP_CATEGORIES: Record<OwnerMarketShop, readonly string[]> = {
-  furniture: ['Furnitur'],
+  furniture: ['Furnitur','Kamar mandi','Dapur','Ruang keluarga','Kamar tidur'],
   electronics: ['Elektronik'],
   decor_material: ['Dekorasi', 'Dinding'],
 };

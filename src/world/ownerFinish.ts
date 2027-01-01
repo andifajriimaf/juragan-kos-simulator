@@ -1,3 +1,4 @@
+import { paintTile } from './ownerPaintTile';
 import { FloorZones } from './ownerFloorZones';
 import { paintPanel } from './ownerPartitionModel';
 import * as THREE from 'three';
@@ -124,19 +125,24 @@ class FinishLayer {
     private z: number,
     private yaw = 0,
   ) {}
-  set(id: number) {
+  set(id: number, shared?: THREE.Texture) {
     if (this.id === id) return;
     this.id = id;
     if (this.mesh) {
-      this.mesh.material.map?.dispose();
+      if (!this.mesh.userData.sharedPaint) this.mesh.material.map?.dispose();
       this.mesh.material.dispose();
       this.mesh.geometry.dispose();
       this.mesh.removeFromParent();
       this.mesh = undefined;
     }
     if (!id) return;
-    const mat = new THREE.MeshStandardMaterial({ map: pattern(this.floor, id, this.w, this.h), roughness: 0.86 });
+    const mat = new THREE.MeshStandardMaterial({ map: shared ?? pattern(this.floor, id, this.w, this.h), roughness: 0.86 });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(this.w, this.h), mat);
+    if(shared) {
+      this.mesh.userData.sharedPaint=true;
+      const uv=this.mesh.geometry.attributes.uv;
+      for(let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)*this.w,uv.getY(i)*this.h+.1);
+    }
     this.mesh.position.set(this.x, this.y, this.z);
     this.mesh.receiveShadow = true;
     this.mesh.rotation.set(this.floor ? -Math.PI / 2 : 0, this.yaw, 0);
@@ -148,6 +154,7 @@ export class RoomFinish {
   private zones: FloorZones;
   private layers: FinishLayer[];
   private floor: FinishLayer;
+  private paint?: THREE.CanvasTexture;
   current = readLook();
   constructor(
     private layout: OwnerLayout,
@@ -166,13 +173,24 @@ export class RoomFinish {
     ];
   }
   apply(look: HomeLook) {
+    if(this.current.wall!==look.wall) {
+      this.paint?.dispose();
+      this.paint=undefined;
+      if(look.wall>=7) {
+        const map=this.paint=new THREE.CanvasTexture(paintTile(look.wall));
+        map.colorSpace=THREE.SRGBColorSpace;
+        map.wrapS=map.wrapT=THREE.RepeatWrapping;
+        map.anisotropy=4;
+      }
+    }
     this.current = look;
-    this.layers.forEach((layer,i)=>layer.set(look.sides?.[['back','left','right'][i]] ?? look.wall));
+    this.layers.forEach((layer,i)=>layer.set(this.paint ? look.wall :
+      look.sides?.[['back','left','right'][i]] ?? look.wall,this.paint));
     this.zones.apply(look.rooms);
     this.floor.set(look.floor);
     for (const p of this.layout.items) {
       if (p.jamb || p.id.startsWith('partition-')) {
-        paintPanel(p.root,look.sides?.[p.id+'+'] ?? 0,look.sides?.[p.id+'-'] ?? 0);
+        paintPanel(p.root,look.sides?.[p.id+'+'] ?? 0,look.sides?.[p.id+'-'] ?? 0,this.paint);
       }
       const value = look.colors[p.id] ?? 0;
       if (value !== (p.root.userData.homeTone ?? 0)) tintFurniture(p.root, value);

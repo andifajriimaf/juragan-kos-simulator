@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { furnitureLabel, placementError, type Layout, type PieceId } from '../game/core/ownerDecor.ts';
 import { isPartitionId, PARTITION_LIMIT, type PartitionKind } from '../game/core/ownerPartitions.ts';
 import { ownerRoomSize } from '../game/core/ownerRoom.ts';
+import { roomSku } from '../game/core/ownerRoomProducts.ts';
 import { isWeekly, isOwnedId, OWNER_FURNITURE_CATALOG, type OwnedId, type OwnedFurniture, readOwnerFurniture, OWNER_FURNITURE_LIMIT } from '../game/core/ownerFurniture.ts';
 import type { Furniture } from '../world/ownerLayout';
 import type { OwnerRoomScene } from '../world/ownerRoomScene';
@@ -117,6 +118,8 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     place.setAttribute('aria-label',art ? 'Pindah ke dinding atau partisi' : 'Ketuk lantai untuk menaruh');
     place.textContent = placeNext ? 'Batal pindah' : 'Pindah';
     rotate.hidden = mounted;
+    move.textContent=selected.mount==='surface'?'Geser / pindah':'Pindah titik';
+    move.setAttribute('aria-label',move.textContent);
     move.hidden = art || !mounted || selected.mount === 'window';
     place.disabled = !hasSelection || (mounted && !art);
     if (!mounted) selected.root.position.y = dragStart ? 0.14 : 0;
@@ -129,7 +132,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     guides.update(selected, hasSelection, mounted, overhead, !!error);
     save.disabled = !!error || !!trial || pointerId !== -1;
     const partition = isPartitionId(selected.id);
-    dye.textContent=selected.id.startsWith('partition-window-') ? 'Ukuran & cat' : partition ? 'Cat sisi' : 'Warna';
+    dye.textContent=selected.id.startsWith('partition-window-') ? 'Ukuran & cat' : partition ? 'Cat rumah' : 'Warna';
     dye.setAttribute('aria-label',partition ? dye.textContent : 'Warna perabot');
     store.hidden = !!trial || (!partition && !isOwnedId(selected.id));
     store.textContent = partition ? 'Bongkar' : 'Ke gudang';
@@ -174,7 +177,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
       refresh();
       return;
     }
-    const { x, z } = snapToRoom(selected, layout.house, point.x + dx, point.z + dz, layout.partitions);
+    const { x, z } = snapToRoom(selected, layout.house, point.x + dx, point.z + dz, layout.partitions,layout.items);
     if (selected.x === x && selected.z === z) return;
     dragStart ??= layout.snapshot();
     layout.move(selected, { x, z, turn: selected.turn });
@@ -211,10 +214,11 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
   }
   const studio=createHomeStudio({ui,room,life,day,selected:()=>selected,closePanels,
     build:beginBuild,
-    showSide(turn){
-      view(false);
-      setView(false,'partition-face',turn);
-      focusItem(selected.x,selected.z);
+    wallet:host.wallet,
+    preview(look){room.applyLook(look);dirty=true},
+    purchased(name,amount){
+      wallet.textContent=formatRp(host.wallet.money);
+      host.paintBought?.(name,amount);
     },
     finishLook(){stopDrag();effect.stop();placeNext=false;refresh()},
     valid:()=>layoutError(layout.items,layout.house),
@@ -307,7 +311,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
       }
       const entry = layout.warehouse.find(q=>q.id===id);
       const kind = entry && OWNER_FURNITURE_CATALOG[entry.sku].mount;
-      status.textContent = kind === 'surface' ? 'Butuh meja/nakas belanja yang kosong dan cukup lebar.' :
+      status.textContent = kind === 'surface' ? 'Perlu ruang kosong di meja, nakas atau rak.' :
         kind === 'wall' || kind === 'window' ? 'Belum ada tempat di dinding atau jendela.' :
         'Belum ada ruang yang cukup. Geser perabot atau perluas rumah.';
       status.classList.add('decor-error');
@@ -426,7 +430,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
   const shop = createDecorShop(ui, layout, host, signal, async (sku, current) => {
     const invalid = layoutError(layout.items, layout.house);
     if (invalid) return invalid;
-    if (!isWeekly(sku)) {
+    if (!isWeekly(sku) && !roomSku(sku)) {
       if (!room.catalogAssets) return 'Model tidak tersedia.';
       await room.catalogAssets.ensure(sku);
       if (!room.catalogAssets.has(sku)) return 'Model belum bisa dimuat.';
@@ -435,7 +439,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     const p = layout.preview(sku);
     if (!p || !isOwnedId(p.id)) {
       const kind = OWNER_FURNITURE_CATALOG[sku].mount;
-      return kind === 'surface' ? 'Butuh meja atau nakas belanja yang kosong dan cukup lebar.' :
+      return kind === 'surface' ? 'Perlu ruang kosong di meja, nakas atau rak.' :
         kind === 'floor' ? 'Belum ada ruang kosong yang cukup.' : 'Titik pemasangan tidak tersedia.';
     }
     trial = { id: p.id, sku };
@@ -484,7 +488,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     closePanels();
     const changed = studio.slotChanged || JSON.stringify(life.look)!==JSON.stringify(initialLook) || layout.items.length !== Object.keys(before).length || layout.items.some(p => {
       const old = before[p.id];
-      return !old || old.x !== p.x || old.z !== p.z || old.turn !== p.turn || old.anchor !== p.anchor || old.span !== p.span;
+      return !old || old.x !== p.x || old.z !== p.z || old.turn !== p.turn || old.anchor !== p.anchor || old.span !== p.span || (old.offset??0)!==(p.offset??0);
     });
     if (!changed) return close(next==='visit',next);
     const error = layoutError(layout.items, layout.house);

@@ -19,7 +19,7 @@ export function bindMarketDestinationTabs(active: 'tenant' | 'owner', switchTab:
     ?.addEventListener('click', () => { sfx.playClick(); switchTab(); }, { once: true });
 }
 
-const mountLabel = { floor: 'Lantai', surface: 'Atas meja/nakas', wall: 'Dinding', window: 'Jendela utama' };
+const mountLabel = { floor: 'Lantai', surface: 'Meja, nakas atau rak', wall: 'Dinding', window: 'Jendela utama' };
 export function renderMarketOwnerFurnitureRows(state: GameState, shop: OwnerMarketShop, affordableOnly: boolean): string {
   const inventory = readOwnerFurniture(state.ownerFurniture);
   let category = '';
