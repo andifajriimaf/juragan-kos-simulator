@@ -1,4 +1,5 @@
 import { ColoredParts } from './coloredParts.ts';
+import { porchPlanters } from './cozyVeranda.ts';
 import * as THREE from 'three';
 import type { NightLampHalos } from './nightLampHalos.ts';
 
@@ -38,9 +39,10 @@ export interface BlockBLuxPolishHost {
 export const BLOCK_B_CENTER_X = 14.5;
 /** Bibir teras Lt.1 Blok B (z) dan titik gantung lampu di bawah kanopi. */
 export const BLOCK_B_VERANDA_EDGE_Z = -1.15;
-const PENDANT_Z = -2.1;
+// Gantung di depan jendela, dekat dinding agar tidak menutupi angka saat dilihat serong.
+const PENDANT_Z = -2.52;
 const PENDANT_TOP_Y = 3.0;
-const PENDANT_XS: readonly number[] = [-4.2, 0, 4.2];
+const PENDANT_XS: readonly number[] = [-3, 1, 5];
 /** Posisi pot marmer di kedua sisi undakan masuk. */
 const PLANTER_XS: readonly number[] = [-5.4, 5.4];
 const PLANTER_Z = -0.75;
@@ -69,6 +71,10 @@ export function buildBlockBLuxPolish(host: BlockBLuxPolishHost): void {
   }
   const leaves = foliage.finish();
   const green = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84 });
+  // Material sama agar batchBuildingParts menyatukannya dengan dedaunan di ujung teras.
+  const accents = porchPlanters(true, green);
+  accents.position.x = bx;
+  parent.add(accents);
   const pot = new THREE.CylinderGeometry(0.39, 0.29, 0.64, 10);
   const rim = new THREE.CylinderGeometry(0.42, 0.42, 0.05, 10, 1, true);
   for (const px of PLANTER_XS) {
