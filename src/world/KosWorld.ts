@@ -1,3 +1,7 @@
+import { WarungShift } from './warungShift.ts';
+import type { WarungLights } from './warungLights.ts';
+import { BU_DEWI_HOURS } from '../game/economy/businessHours.ts';
+import { WarungVisits } from './warungVisits.ts';
 import { laundryLoad } from './laundryTierProps.ts';
 import { deferHiddenVisual, markRoomInterior } from './kosTransforms.ts';
 import { seatedViews } from './roomSight.ts';
@@ -126,6 +130,8 @@ import {
   type VehicleFactoryHost,
 } from './vehicleFactory';
 import { WorldAtmosphereFx } from './atmosphereFx';
+import { villageProgress } from '../game/core/villageProjects.ts';
+import { syncVillageTrim } from './villageProjects.ts';
 import { buildEnvironmentWorld } from './environmentBuilder';
 import {
   buildRoomDecor as buildRoomDecorGroup,
@@ -537,9 +543,11 @@ export class KosWorld {
   private departingLaundryCustomers: DepartingLaundryCustomerEntry[] = [];
   private warungCustomersGroup = new THREE.Group();
   private warungTendaGroup = new THREE.Group();
+  private warungVisits?: WarungVisits;
   private warungBuDewi: THREE.Object3D | null = null;
   private warungEmbers: THREE.Object3D | null = null;
-  private warungClosedBadge: THREE.Object3D | null = null;
+  private readonly warungShift = new WarungShift();
+  private warungLights?: WarungLights;
   private warungTendaBuilt: 'none' | 'sign' | 'open' = 'none';
   private buDewiRig: AnimatedFbxCharacter | null = null;
   private motorCanopyGroup: THREE.Group | null = null;
@@ -592,7 +600,7 @@ export class KosWorld {
     { x: 7.25, y: 0.13, z: DEWI_SPAWN_Z }, // ikut trotoar sampai depan sisi timur Warung Pecel
     { x: 7.25, y: 0.0, z: southZ(20.95) }, // muter sisi timur warung (bebas collider maxX=6.55 & pohon x=8.5)
     { x: 4.6, y: 0.0, z: southZ(20.95) }, // ke belakang tenda warung
-    { x: 4.6, y: 0.0, z: southZ(19.85) }, // posisi jaga di balik meja pecel
+    { x: 4.6, y: 0.0, z: southZ(19.27) }, // posisi jaga di balik meja pecel
   ] as const;
   private readonly treeBatches: KosTreeBatches;
   private instances?: KosInstancePass;
@@ -667,7 +675,7 @@ export class KosWorld {
     zOffset: number;
     spawnT: number;
     kresekMesh: THREE.Group;
-    pecelPhase: 'walk' | 'to_warung' | 'waiting' | 'from_warung';
+    pecelPhase: StreetWalkerEntity['pecelPhase'];
     pecelTimer: number;
     pecelCooldown: number;
     poolIdx: number;
@@ -2497,7 +2505,16 @@ export class KosWorld {
     addPropContactShadow(grp, 0, 0, kind === 'maple' ? 0.75 : 0.55);
   }
 
+  private villageStage = -1;
+
   public syncState(state: GameState) {
+    const stage = villageProgress(state).stage;
+    if (stage !== this.villageStage) {
+      this.villageStage = stage;
+      syncVillageTrim(this.scene, 'kos', stage);
+      for (const lamp of this.streetLamps) lamp.color.setHex(stage >= 2 ? 0xffba59 : 0xffcf77);
+      for (const glow of this.streetLampGlowMats) glow.color.setHex(stage >= 2 ? 0xffbd70 : 0xffd9a0);
+    }
     const roomReloaded = this.syncOwnerRoomProgress(state.ownerHouse, state.ownerDecor, state.ownerFurniture, state.ownerLife?.look);
     const layout = this.ownerRoomScene.layout;
     // If a renovation made a purchased item's pose invalid, the item stays owned
@@ -3250,6 +3267,7 @@ export class KosWorld {
       isAndroidGpu: this.isAndroidGpu,
       get warungTendaBuilt() { return self.warungTendaBuilt; },
       set warungTendaBuilt(v) { self.warungTendaBuilt = v; },
+      installLights: lights => { self.warungLights = lights; },
       get buDewiRig() { return self.buDewiRig; },
       set buDewiRig(v) { self.buDewiRig = v; },
       removeInteractable: (obj) => this.removeInteractable(obj),
@@ -3258,7 +3276,7 @@ export class KosWorld {
   }
 
   private syncWarungVisuals(state: GameState) {
-    // Warung Tenda is operated by NPC Bu Dewi across the street (open 17:00 - 03:00); clear any legacy player-warung customers.
+    // Warung Tenda is operated by NPC Bu Dewi across the street; clear any legacy player-warung customers.
     if (this.warungCustomerVisuals.size > 0) {
       for (const [, vis] of this.warungCustomerVisuals.entries()) {
         this.removeInteractable(vis.root);
@@ -3266,8 +3284,6 @@ export class KosWorld {
       }
       this.warungCustomerVisuals.clear();
     }
-    const h = ((state.timeOfDay % 24) + 24) % 24;
-    const isOpen = h >= 17 || h < 3;
     // Resolve the named warung objects once and reuse them on every sync
     // (re-checking parentage guards against the group ever being rebuilt).
     if (!this.warungBuDewi || this.warungBuDewi.parent === null) {
@@ -3277,18 +3293,8 @@ export class KosWorld {
       this.warungEmbers = this.warungTendaGroup.getObjectByName('warung_embers') ?? null;
       this.warungCookingSteam = this.warungTendaGroup.getObjectByName('warung_cooking_steam') ?? null;
     }
-    if (!this.warungClosedBadge || this.warungClosedBadge.parent === null) {
-      this.warungClosedBadge = this.warungTendaGroup.getObjectByName('warung_closed_badge') ?? null;
-    }
-    if (this.warungBuDewi) this.warungBuDewi.visible = isOpen;
-    if (this.warungEmbers) this.warungEmbers.visible = isOpen && this.buDewiWalkState === 'present';
-    if (this.warungClosedBadge) this.warungClosedBadge.visible = !isOpen;
     const tag = this.warungTendaGroup.userData.interactable as { label?: string } | undefined;
-    if (tag) {
-      tag.label = isOpen
-        ? 'Warung Pecel Bu Dewi (Buka · Beli Makan / Titipan)'
-        : 'Warung Pecel Bu Dewi (TUTUP · Buka 17:00–03:00)';
-    }
+    if (tag) tag.label = 'Warung Pecel Bu Dewi (' + BU_DEWI_HOURS + ')';
   }
 
   private createLaundryBasketMesh(clean: boolean, clothesCount = 2): THREE.Group {
@@ -3973,6 +3979,8 @@ export class KosWorld {
     );
     this.updateAmbientWindAndSteam(dt, raining);
     if (this.ownerRoomActive) {
+      const room=this.ownerRoomScene;
+      room.rest.step(room.group,room.layout,!!state.hasPetCat,!!state.hasPetDog,dt);
       this.ownerRoomScene.setLampForHour(state.timeOfDay);
       this.ownerRoomScene.updateWallCutaway(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, dt);
       this.scene.showOwnerRoom(this.ownerRoomScene.group, this.playerRoot);
@@ -4006,16 +4014,17 @@ export class KosWorld {
       const steamOn = Boolean(this.warungEmbers?.visible);
       this.warungCookingSteam.visible = steamOn;
       if (steamOn) {
+        const frying = this.buDewiRig?.activeGesture === 'fry';
         const puffs = this.warungCookingSteam.children;
         for (let i = 0; i < puffs.length; i++) {
           const puff = puffs[i] as THREE.Mesh;
           const ph = ((t * 0.72 + (typeof puff.userData.phase === 'number' ? puff.userData.phase : i)) % 1.0);
-          puff.position.y = ph * 0.95;
+          puff.position.y = ph * (frying ? .82 : .56);
           puff.position.x = (i - 2) * 0.04 + Math.sin(t * 1.8 + i * 1.3) * 0.08 * ph;
           const sc = 0.65 + ph * 0.9;
           puff.scale.setScalar(sc);
           const m = puff.material as THREE.MeshBasicMaterial;
-          m.opacity = (1 - ph) * 0.34;
+          m.opacity = Math.sin(ph * Math.PI) * (frying ? .23 : .115);
         }
       }
     }
@@ -4079,7 +4088,7 @@ export class KosWorld {
   private buDewiRouteIdx = 0;
 
   /**
-   * Bu Dewi walks to her warung at opening (17:00) and walks home at closing (03:00)
+   * Bu Dewi walks to her warung before service and walks home after cleanup
    * instead of popping in/out. She follows the sidewalk up to Warung Pecel, then loops
    * around the east side behind the stall so she never clips through the warung counter.
    */
@@ -4101,10 +4110,12 @@ export class KosWorld {
       };
       this._buDewiWalkHost = host;
     }
-    updateBuDewiWalkState(host, dt, state);
-    if (this.warungEmbers) {
-      this.warungEmbers.visible = this.buDewiWalkState === 'present';
-    }
+    const shift = this.warungShift;
+    const onDuty = shift.update(dt, state.day, state.timeOfDay, host, !!this.warungVisits?.occupied);
+    updateBuDewiWalkState(host, dt, onDuty, shift.approachSpeed);
+    this.warungLights?.sync(shift, this.buDewiRig);
+    if (this.warungBuDewi) this.warungBuDewi.visible = onDuty;
+    if (this.warungEmbers) this.warungEmbers.visible = shift.heat;
   }
 
   private _mobilePerfHost: MobilePerfHost | null = null;
@@ -4291,11 +4302,21 @@ export class KosWorld {
         get walkers() { return self.streetWalkers; },
         get talkingStreetNpcId() { return self.talkingStreetNpcId; },
         get animFrameParity() { return self.animFrameParity; },
-        get buDewiPresent() { return self.buDewiWalkState === 'present'; },
+        get buDewiPresent() { return self.buDewiWalkState === 'present' && !self.warungVisits?.group.visible; },
         rotateStreetWalker: (w: StreetWalkerEntity, spawnX: number) =>
           self.rotateStreetWalker(w as (typeof self.streetWalkers)[number], spawnX),
       };
     }
+    const radius = this.warungVisits?.group.visible ? 15 : 12;
+    const near = (playerPos.x - 4.7) ** 2 + (playerPos.z - southZ(19.5)) ** 2 < radius * radius;
+    const shift = this.warungShift;
+    const serving = this.buDewiWalkState === 'present' && (shift.phase === 'open' || shift.phase === 'last');
+    if (!this.warungVisits && near && serving) {
+      this.warungVisits = new WarungVisits();
+      this.scene.add(this.warungVisits.group);
+    }
+    this.warungVisits?.update(dt, this.buDewiRig, serving, near, this.streetWalkers, this.isRaining,
+      GRAPHICS_PRESETS[this.graphicsPreset].maxStreetWalkers, this.talkingStreetNpcId, shift.admit, shift.heat);
     updateStreetWalkersSystem(
       this._streetWalkerCtx,
       dt,

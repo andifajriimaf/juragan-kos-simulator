@@ -1,3 +1,4 @@
+import { contest,prizeStatus } from '../game/core/decorFestival.ts';
 import { motifs } from '../game/core/ownerPaintCatalog.ts';
 import { buyPaint, wholeRoom } from '../game/core/ownerPaint.ts';
 import { paintTile } from '../world/ownerPaintTile';
@@ -30,6 +31,7 @@ interface Host {
   life: OwnerLife;
   day: number;
   selected(): Furniture;
+  compare():readonly [string,string];
   beforeChange(): void;
   update(restored: boolean): void;
   valid(): string;
@@ -40,7 +42,7 @@ interface Host {
   purchased(name:string,amount:number):void;
   preview(look:HomeLook):void;
 }
-const tabs = ['Tema', 'Dinding', 'Lantai', 'Lampu', 'Tantangan', 'Desain', 'Album'] as const;
+const tabs = ['Tema', 'Dinding', 'Lantai', 'Lampu', 'Tantangan', 'Desain', 'Album', 'Bandingkan'] as const;
 type Tab = (typeof tabs)[number] | 'Warna';
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, text = '') {
   const node = document.createElement(tag);
@@ -72,6 +74,7 @@ export function createHomeStudio(host: Host) {
   header.append(nav, button('Tutup', hide));
   panel.append(header, body, hint);
   ui.append(panel);
+  let entered=false;
   let roomOnly=false;
   let previewId:number|undefined;
   function clearPreview() {
@@ -215,6 +218,7 @@ export function createHomeStudio(host: Host) {
       body.append(row);
     });
   }
+  let part=-1;
   function render() {
     const scroll = nav.scrollLeft;
     nav.replaceChildren();
@@ -254,14 +258,26 @@ export function createHomeStudio(host: Host) {
           wallPicker();
           break;
         }
+        ['Semua','Kayu','Kain','Rangka'].forEach((label,i)=>nav.append(button(label,()=>{part=i-1;render()},part===i-1)));
+        const available=dyes.map((name,i)=>i===7&&!life.awards.includes('kitchenSet')||i===8&&!life.awards.includes('spa')?'🔒 '+name:name);
         choices(
-          dyes,
-          look.colors[id] ?? 0,
+          available,
+          part<0 ? look.colors[id] ?? 0 : look.parts?.[id]?.[part] ?? 0,
           (i) => {
+            if(available[i]!==dyes[i]) {hint.textContent='Selesaikan tantangan '+(i===7?'Dapur impian':'Spa di rumah');return}
+            const parts={...look.parts};
+            if(part>=0){
+              const tones=[...(parts[id]??[0,0,0])];
+              tones[part]=i;
+              parts[id]=tones;
+              apply({parts});
+              return;
+            }
+            delete parts[id];
             const colors = { ...look.colors };
             if (i) colors[id] = i;
             else delete colors[id];
-            apply({ colors });
+            apply({ colors,parts });
           },
           swatches,
         );
@@ -295,10 +311,13 @@ export function createHomeStudio(host: Host) {
           '#936142',
           '#e9e2d1',
           '#f5e1bd',
-          '#b7ab99',
+          '#b7ab99','#eee9df','#a37658','#d9c58d',
         ]);
         break;
       case 'Lampu':
+        body.append(button(look.openCurtains?'Tutup gorden':'Buka gorden',()=>apply({openCurtains:!look.openCurtains})));
+        choices(['Jendela asli','Kisi jati','Kisi putih'],look.windowFrame??0,windowFrame=>apply({windowFrame}));
+        body.append(button(room.lampEnabled?'Matikan lampu':'Nyalakan lampu',()=>{room.toggleLamp();host.update(false);render()}));
         choices(lights, look.lamp, (lamp) => apply({ lamp }), ['#ffe2b0', '#ffb66b', '#fff6e5', '#efac83']);
         if (!room.lampEnabled)
           hint.textContent = 'Saklar sedang mati. Nyalakan lampu rumah untuk melihat cahayanya.';
@@ -306,7 +325,23 @@ export function createHomeStudio(host: Host) {
       case 'Desain':
         designs();
         break;
-      case 'Tantangan':
+      case 'Tantangan': {
+        const result=contest(host.day,s);
+        const podium=el('div');
+        podium.className='hs-contest';
+        const prize=prizeStatus(host.wallet,life,result);
+        podium.append(el('strong','Lomba minggu '+result.week+' · '+result.theme),
+          el('span','Kamu '+result.points+' · Bu Sari '+result.rivals[0]+' · Pak Dedi '+result.rivals[1]),
+          el('span','Peringkat '+result.rank+' · '+(result.match?'✓ Bonus tema +20':'Tema cocok +20')+' · sampai hari '+result.week*7),
+          prize ? el('b',prize) : button(entered?'✓ Ikut saat simpan':'Ikut lomba',()=>{
+            entered=!entered;
+            render();
+          },entered));
+        const corners=el('div');
+        corners.append(el('strong','Tata ruang +'+s.corners.length*4),
+          el('span',s.corners.join(' · ')||'Dekatkan kursi ke meja atau nakas ke kasur.'),
+          el('b','+4 per pasangan berbeda'));
+        body.append(podium,corners);
         for (const c of challenges) {
           const card = el('div');
           const done = life.awards.includes(c.id);
@@ -317,9 +352,33 @@ export function createHomeStudio(host: Host) {
           );
           body.append(card);
         }
-        hint.textContent += ' · Hadiah satu kali saat menyimpan.';
+        hint.textContent += ' · Ikut lalu simpan untuk meraih puf eksklusif minggu ini.';
         break;
+      }
+      case 'Bandingkan': {
+        const [before,after]=host.compare();
+        if(!before || !after){
+          hint.textContent='Foto belum tersedia. Coba buka ulang editor.';
+          break;
+        }
+        const pane=el('div');
+        pane.className='hs-compare';
+        const image=el('img'), old=el('img'), slider=el('input');
+        image.src=after; image.alt='Sesudah';
+        old.src=before; old.alt='Sebelum';
+        slider.type='range';
+        slider.setAttribute('aria-label','Batas sebelum dan sesudah');
+        slider.value='50';
+        const slide=()=>{old.style.clipPath='inset(0 '+(100-Number(slider.value))+'% 0 0)'};
+        slider.oninput=slide;
+        slide();
+        pane.append(image,old,slider);
+        body.append(pane);
+        hint.textContent='Sebelum di kiri · Geser untuk membandingkan dengan dekor sekarang';
+        break;
+      }
       case 'Album':
+        body.append(button('Bandingkan sekarang',()=>switchTo('Bandingkan')));
         for (const photo of life.album) {
           const pair = el('div');
           pair.append(el('strong', 'Hari ' + photo.day));
@@ -354,6 +413,7 @@ export function createHomeStudio(host: Host) {
     get visible() {
       return !panel.hidden;
     },
+    get entered(){return entered},
     get slotChanged() {
       return slotChanged;
     },

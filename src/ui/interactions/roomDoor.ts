@@ -262,8 +262,11 @@ function handleKresekDoorDelivery(host: RoomDoorHost, st: GameState, room: GameS
               `
       );
       document.getElementById('btn-drop-kresek-door')?.addEventListener('click', () => {
+        if (st.buDewiOrder !== bdOrder || bdOrder.placedAtDoor) return;
         bdOrder.placedAtDoor = true;
-        bdOrder.notifiedViaWa = true;
+        bdOrder.deliveredHour = st.timeOfDay;
+        bdOrder.payoutReceived = false;
+        bdOrder.notifiedViaWa = false;
         host.recordDailyActivity?.();
         sfx.playPlace();
         host.playPlayerGesture('drop', 0.95);

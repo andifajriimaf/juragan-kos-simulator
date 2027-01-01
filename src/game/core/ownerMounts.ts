@@ -20,6 +20,13 @@ export function wallSlots(house: number): WallSlot[] {
   return slots;
 }
 export function mountChoices(p: Item, items: readonly Item[], house: number): MountPose[] {
+  if (p.mount === 'ceiling') {
+    const points:MountPose[]=[];
+    for(let x=-2;x<ownerRoomSize(house).right-.35;x+=2)
+      for(let z=1;z>ownerRoomSize(house).back+.35;z-=2)
+        points.push({anchor:'ceiling:'+x+':'+z,x,z,y:2.89-(p.height??0),turn:0,label:'Plafon · '+(points.length+1)});
+    return points;
+  }
   if (p.mount === 'window') return [{anchor:'window',x:0,z:ownerRoomSize(house).back + .22,y:1.04,turn:0,roomWall:'back',label:'Jendela utama'}];
   if (p.mount === 'wall') return wallSlots(house).filter(s=>p.width <= s.width && (p.height ?? 0) <= s.height);
   if (p.mount === 'surface') {

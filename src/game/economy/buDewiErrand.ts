@@ -87,6 +87,7 @@ export function trySpawnWaBuDewiRequest(
     viaWa: true,
     deadlineHour: BU_DEWI_DEFAULT_DEADLINE_HOUR,
     pickedUp: false,
+    payoutReceived: false,
     day: state.day,
   };
 
@@ -117,7 +118,8 @@ export interface AcceptWaResult {
 /** Juragan menyanggupi titipan WA → penghuni transfer uang makan di muka & misi aktif. */
 export function acceptWaBuDewiRequest(state: GameState, roomIndex: number): AcceptWaResult | null {
   const order = state.buDewiOrder;
-  if (!isBuDewiOrderPendingWa(order) || order.roomIndex !== roomIndex) return null;
+  if (!isBuDewiOrderPendingWa(order) || order.roomIndex !== roomIndex ||
+      order.day !== state.day || state.timeOfDay >= (order.deadlineHour ?? BU_DEWI_DEFAULT_DEADLINE_HOUR)) return null;
   const room = state.rooms[roomIndex];
   if (!room?.tenant) {
     state.buDewiOrder = null;
@@ -146,7 +148,8 @@ export function declineWaBuDewiRequest(
   roomIndex: number
 ): { tenantName: string; itemLabel: string; roomIndex: number } | null {
   const order = state.buDewiOrder;
-  if (!isBuDewiOrderPendingWa(order) || order.roomIndex !== roomIndex) return null;
+  if (!isBuDewiOrderPendingWa(order) || order.roomIndex !== roomIndex ||
+      order.day !== state.day || state.timeOfDay >= (order.deadlineHour ?? BU_DEWI_DEFAULT_DEADLINE_HOUR)) return null;
   const room = state.rooms[roomIndex];
   if (room?.tenant) {
     room.tenant.lastBuDewiDay = state.day;
@@ -227,8 +230,7 @@ export function evaluateBuDewiDeadline(state: GameState): DeadlineEvalResult {
   }
 
   if (!order.pickedUp && !order.placedAtDoor) {
-    const refund = order.paidUpfront ? Math.min(state.money, order.cost) : 0;
-    state.money -= refund;
+    const refund = refundUnboughtOrder(state, order);
     const res: DeadlineEvalResult = {
       kind: 'expired_unbought',
       roomIndex: order.roomIndex,
@@ -259,7 +261,7 @@ export interface BuDewiDeliveryPayout {
 /** Hitung imbalan serah terima titipan Bu Dewi (tepat waktu = 100% tip; lewat batas 21:30 = 50% tip). */
 export function computeBuDewiDeliveryPayout(order: BuDewiOrder, timeOfDay: number): BuDewiDeliveryPayout {
   const deadline = order.deadlineHour ?? BU_DEWI_DEFAULT_DEADLINE_HOUR;
-  const isLate = timeOfDay > deadline;
+  const isLate = (order.deliveredHour ?? timeOfDay) > deadline;
   const effectiveTip = isLate ? Math.max(1_000, Math.round((order.tip * 0.5) / 500) * 500) : order.tip;
   const totalBack = order.paidUpfront ? effectiveTip : order.cost + effectiveTip;
   return {
@@ -280,11 +282,33 @@ export function cleanupBuDewiOrderForVacatedRoom(
   if (!order || order.roomIndex !== roomIndex) {
     return { cleared: false, refunded: 0 };
   }
-  const refund = order.status !== 'pending_wa' && !order.pickedUp && order.paidUpfront ? Math.min(state.money, order.cost) : 0;
-  if (refund > 0) {
-    state.money -= refund;
-  }
+  const refund = refundUnboughtOrder(state, order);
   const itemLabel = order.itemLabel;
   state.buDewiOrder = null;
   return { cleared: true, refunded: refund, itemLabel };
+}
+
+// Save lama menandai WA terkirim juga saat penghuni masih tidur.
+// Balasan berisi teks menandakan transfer yang sudah benar-benar diterima.
+export function hasBuDewiPayout(state: GameState, order: BuDewiOrder): boolean {
+  return order.payoutReceived ?? Boolean(order.notifiedViaWa && state.whatsappMessages?.some(m =>
+    m.id.startsWith('wa_bdpkg_' + order.day + '_') && m.roomIndex === order.roomIndex && m.text));
+}
+
+export function settleBuDewiDelivery(state: GameState, order: BuDewiOrder) {
+  if (state.buDewiOrder !== order || !order.pickedUp || hasBuDewiPayout(state, order)) return null;
+  const payout = computeBuDewiDeliveryPayout(order, state.timeOfDay);
+  order.payoutReceived = true;
+  state.money += payout.totalBack;
+  state.totalEarned += payout.effectiveTip;
+  return payout;
+}
+
+/** Refund wajib saat tidur, termasuk bila uang muka sudah terpakai. */
+export function refundUnboughtOrder(state: GameState, order: BuDewiOrder): number {
+  if (state.buDewiOrder !== order || !isBuDewiOrderAccepted(order) ||
+      order.pickedUp || order.placedAtDoor || !order.paidUpfront) return 0;
+  order.paidUpfront = false;
+  state.money -= order.cost;
+  return order.cost;
 }

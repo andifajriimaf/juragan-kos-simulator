@@ -278,7 +278,8 @@ function buildKosVeranda(host: KosBuildingHost, darkWoodMat: THREE.Material): vo
   });
   host.porchBulbMats.push(lanternMat);
   const lanternGeo = new THREE.SphereGeometry(0.105, 8, 5);
-  for (const lx of [-4.0, 0.0, 4.0]) {
+  for (const roomX of [-4, 0, 4]) {
+    const lx = roomX + 1;
     const rod = new THREE.Mesh(rodGeo, lampMetalMat);
     rod.position.set(lx, 3.12, -1.6);
     pendants.add(rod);
@@ -291,9 +292,9 @@ function buildKosVeranda(host: KosBuildingHost, darkWoodMat: THREE.Material): vo
     pendants.add(lantern);
     host.nightLampHalos.add(host.scene, lx, 2.84, -1.6, 1.55);
 
-    if (!host.isMobileGpu || lx === 0) {
+    if (!host.isMobileGpu || roomX === 0) {
       const pLight = new THREE.PointLight(0xffb85c, 0.0, host.isMobileGpu ? 20 : 18, 1);
-      pLight.position.set(lx, 2.75, -1.6);
+      pLight.position.set(roomX, 2.75, -1.6);
       host.scene.add(pLight);
       host.porchLights.push(pLight);
     }

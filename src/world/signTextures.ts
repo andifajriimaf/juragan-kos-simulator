@@ -497,24 +497,10 @@ export function makeKosBannerTexture(themeId?: string | null): THREE.CanvasTextu
   });
 }
 
-/** Dark residence plaque shown on the building. */
+/** Identitas balkon Blok A memakai bingkai dan tipografi yang sama dengan Blok B. */
 export function makeResidenceSignTexture(name: string): THREE.CanvasTexture {
-  return makeCanvasTexture(512, 110, (ctx, w, h) => {
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.roundRect(0, 0, w, h, 16);
-    ctx.fill();
-    ctx.strokeStyle = '#f59e0b';
-    ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.roundRect(6, 6, w - 12, h - 12, 12);
-    ctx.stroke();
-    ctx.fillStyle = '#fde68a';
-    const label = `★ ${name.toUpperCase().slice(0, 14)} RESIDENCE ★`;
-    ctx.font = `bold ${label.length > 24 ? 26 : 32}px sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(label, w / 2, h / 2 + 2);
+  return makeCanvasTexture(512, 160, (ctx, w, h) => {
+    drawPaintedGateSign(ctx, w, h, { title: gateSignText(name).title, subtitle: 'BLOK A' }, 'vip');
   });
 }
 

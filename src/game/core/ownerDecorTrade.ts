@@ -65,6 +65,7 @@ const kitchen = new Set(['sink','counter','stove','refrigerator']);
 
 // Align neighbouring modules only while dragging. Their colliders remain independent.
 function joinModules(item:Item,x:number,z:number,items:readonly Item[]) {
+  if(!Number.isInteger(item.turn))return;
   const sofa=item.sku==='loungeSeat';
   if(!sofa && !kitchen.has(item.sku??'')) return;
   let best=.22**2, target;
@@ -92,4 +93,45 @@ export function snapToRoom(item: Item, house: number, x: number, z: number, pane
     z: snap(z, -depth - extraDepth, depth),
     turn: item.turn,
   };
+}
+
+// Simulate the complete transaction before committing money, stock and placement together.
+export function buyCart(wallet: Wallet, cart: readonly OwnedFurniture[], pose:Layout,items:readonly Item[], house:number) {
+  const staged={...wallet,ownerFurniture:readOwnerFurniture(wallet.ownerFurniture)};
+  const reason=layoutError(items,house);
+  if(reason || !cart.length) return {ok:false,reason:reason||'Keranjang kosong'} as const;
+  for(const entry of cart){
+    const p=items.find(q=>q.id===entry.id),saved=pose[entry.id];
+    if(!p || p.sku!==entry.sku || !saved || saved.x!==p.x || saved.z!==p.z || saved.turn!==p.turn ||
+      saved.anchor!==p.anchor || (saved.offset??0)!==(p.offset??0) || entry.id!=='owned-'+staged.ownerFurniture.nextId)
+      return {ok:false,reason:'Isi keranjang berubah. Coba lagi.'} as const;
+    const trade=buyOwnerFurniture(staged,entry.sku);
+    if(!trade.ok)return trade;
+  }
+  const amount=wallet.money-staged.money;
+  wallet.ownerFurniture=staged.ownerFurniture;
+  wallet.money=staged.money;
+  wallet.ownerDecor=pose;
+  return {ok:true,amount,name:'Paket '+cart.length+' perabot'} as const;
+}
+
+export function snapFurniture(item:Item,house:number,x:number,z:number,panels:readonly Item[],
+  items:readonly Item[],enabled:boolean,group:ReadonlySet<string>){
+  if(isPartitionId(item.id))return snapToRoom(item,house,x,z,panels,items);
+  if(!enabled)return {x:Math.round(x*100)/100,z:Math.round(z*100)/100};
+  const rest=group.has(item.id)?items.filter(p=>!group.has(p.id)):items;
+  const fallback=snapToRoom(item,house,x,z,panels,rest);
+  let best=.14**2,target:{x:number,z:number}=fallback;
+  function check(px:number,pz:number){
+    const dist=(px-x)**2+(pz-z)**2;
+    if(dist<best){best=dist;target={x:px,z:pz}}
+  }
+  for(const q of rest){
+    if(q.id===item.id||!q.solid||q.flat)continue;
+    const w=halfWidth(q)+halfWidth(item),d=halfDepth(q)+halfDepth(item);
+    if(Math.abs(x-q.x)>w+.14||Math.abs(z-q.z)>d+.14)continue;
+    check(q.x+(x<q.x?-w:w),Math.abs(z-q.z)<.09?q.z:z);
+    check(Math.abs(x-q.x)<.09?q.x:x,q.z+(z<q.z?-d:d));
+  }
+  return target!==fallback && !placementError({...item,...target},rest,house)?target:fallback;
 }

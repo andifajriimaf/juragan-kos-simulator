@@ -128,8 +128,7 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
     const ds = clickedBtn.dataset;
     const isNavOnly = Boolean(
       (ds.delivery && !ds.confirmPurchase) ||
-      ds.findApp !== undefined || ds.favoriteApp || ds.launch || ds.taskView ||
-      ds.weatherBack !== undefined || ds.mid || ds.roomFilter || clickedBtn.id === 'wa-back' || ds.openApp || ds.app || ds.waFilter || ds.shopCat || ds.shopRoom || ds.billingBlock || ds.bankTab || ds.rivalTab || ds.renovFilter || ds.calDate || ds.waOpen || ds.mapRoom || ds.mapPin || ds.mapPlace || ds.mapPinClose !== undefined || ds.mapExpand !== undefined || ds.mapDismiss !== undefined || clickedBtn.id === 'phone-go-home' || clickedBtn.id === 'btn-next-phone-guide' || clickedBtn.id === 'btn-prev-phone-guide' || clickedBtn.id === 'btn-dismiss-phone-guide' || clickedBtn.id === 'btn-open-phone-guide'
+      ds.launch || ds.findApp !== undefined || ds.favoriteApp || ds.taskView || ds.weatherBack !== undefined || ds.mid || ds.roomFilter || clickedBtn.id === 'wa-back' || ds.openApp || ds.app || ds.waFilter || ds.shopCat || ds.shopRoom || ds.billingBlock || ds.bankTab || ds.rivalTab || ds.renovFilter || ds.calDate || ds.waOpen || ds.mapRoom || ds.mapPin || ds.mapPlace || ds.mapPinClose !== undefined || ds.mapExpand !== undefined || ds.mapDismiss !== undefined || clickedBtn.id === 'phone-go-home' || clickedBtn.id === 'btn-next-phone-guide' || clickedBtn.id === 'btn-prev-phone-guide' || clickedBtn.id === 'btn-dismiss-phone-guide' || clickedBtn.id === 'btn-open-phone-guide'
     );
     if (!isNavOnly) {
       const tapKey = `${clickedBtn.id || ''}|${JSON.stringify(ds)}|${clickedBtn.textContent?.trim().slice(0, 24) || ''}`;
@@ -257,6 +256,13 @@ function handlePhoneHomeSection(ctx: PhoneClickCtx): boolean {
   if (pick('#hp-settings')) {
     click();
     host.cb.onSettings?.();
+    return true;
+  }
+  const legacy = pick('[data-legacy]')?.dataset.legacy;
+  if (legacy) {
+    host.cb.onLegacyPath?.(legacy);
+    host.render();
+    host.screenEl.querySelector('[data-legacy][aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' });
     return true;
   }
   const taskView = pick('[data-task-view]')?.dataset.taskView;
@@ -482,6 +488,13 @@ function handlePhoneWeatherSection(ctx: PhoneClickCtx): boolean {
 function handlePhoneMapSection(ctx: PhoneClickCtx): boolean {
   const { host, pick, click } = ctx;
   // ── Peta Kos ──
+  const project = pick('[data-village-project]');
+  if (project) {
+    click();
+    host.cb.onVillageFund?.(Number(project.dataset.villageProject));
+    host.render();
+    return true;
+  }
   const closePin = pick('[data-map-pin-close]');
   if (closePin) {
     click();

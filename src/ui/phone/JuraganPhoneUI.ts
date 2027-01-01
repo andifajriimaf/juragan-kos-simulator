@@ -98,6 +98,7 @@ export interface PhoneCallbacks {
   onCancelInvestmentGoal?: () => void;
   onBuyKosTheme?: (themeId: KosThemeId) => void;
   onBuyYardDecor?: (decorId: YardDecorId) => void;
+  onVillageFund?: (level: number) => void;
   onRoomsMarkup?: (nextPct: number) => void;
   onRoomsRentDelta?: (roomIdx: number, step: number) => void;
   onRoomsInstall?: (roomIdx: number, itemId: FurnitureType) => void;
@@ -126,6 +127,7 @@ export interface PhoneCallbacks {
   /** P4-05: klaim hadiah tantangan aktivitas harian late game. */
   onClaimDailyTaskChallenge?: () => void;
   /** P4-21/22: klaim hadiah target akhir (setelah fasilitas lengkap / pasca level maksimal). */
+  onLegacyPath?: (id: string) => void;
   onClaimEndgameGoal?: (id: EndgameGoalId) => void;
   onClose: () => void;
 }
@@ -319,6 +321,7 @@ export class JuraganPhoneUI {
     }
     this.state = state;
     this.activeTab = tab;
+    if (tab === 'tugas') this.taskView = 'daily';
     if (tab === 'peta') this.lastRenderKey = null;
     if (tab === 'renovasi') this.renovasiFilter = 'kategori';
     if (tab === 'bank') this.bankTab = 'ringkasan';

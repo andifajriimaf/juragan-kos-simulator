@@ -286,7 +286,7 @@ export function syncLayoutFacadeState(host: LayoutFacadeSyncHost, state: GameSta
   host.roofGroup.position.y = hasFloor2 ? 3.18 : 0;
   host.ceilingMesh.position.y = hasFloor2 ? 6.4 : 3.22;
   if (host.resSignMesh) {
-    host.resSignMesh.position.set(0, hasFloor2 ? 3.38 : 3.04, hasFloor2 ? -1.0 : -0.92);
+    host.resSignMesh.position.set(0, hasFloor2 ? 3.52 : 3.04, hasFloor2 ? -0.82 : -0.92);
   }
 
   const hasBlockB = Boolean(state.upgrades.lahan_baru);

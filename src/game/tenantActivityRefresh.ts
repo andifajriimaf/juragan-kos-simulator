@@ -1,3 +1,4 @@
+import { settleBuDewiDelivery } from './economy/buDewiErrand.ts';
 import { sfx } from '../audio';
 import { formatRp as formatRupiah } from '../data/data';
 import type { applyRatingDelta } from '../data/economyConfig';
@@ -102,7 +103,8 @@ export function refreshTenantActivitiesTick(host: TenantActivityRefreshHost): vo
       host.world.isTenantRigInsideRoom(doorKresek.roomIndex) &&
       !host.world.isTenantRigSleeping(doorKresek.roomIndex);
     if (kTenant && (kInsideAwake || (kTenant.activity !== 'sleeping' && kTenant.activity !== 'out'))) {
-      const totalBack = doorKresek.paidUpfront ? doorKresek.tip : doorKresek.cost + doorKresek.tip;
+      const payout = settleBuDewiDelivery(host.state, doorKresek);
+      const totalBack = payout?.totalBack ?? 0;
       const payNote = doorKresek.paidUpfront
         ? `tip ${formatRupiah(totalBack)}`
         : `${formatRupiah(totalBack)} (termasuk tip)`;
@@ -110,10 +112,7 @@ export function refreshTenantActivitiesTick(host: TenantActivityRefreshHost): vo
       const pendingWa = host.state.whatsappMessages.find(
         (m) => m.id.startsWith('wa_bdpkg_') && m.roomIndex === doorKresek.roomIndex && !m.text
       );
-      const alreadyPaidLegacy = host.state.whatsappMessages.some(
-        (m) => m.id.startsWith(`wa_bdpkg_${host.state.day}_`) && m.roomIndex === doorKresek.roomIndex && Boolean(m.text)
-      );
-      if (!alreadyPaidLegacy) {
+      if (payout) {
         const hh = String(Math.floor(host.state.timeOfDay) % 24).padStart(2, '0');
         const mm = String(Math.floor((host.state.timeOfDay % 1) * 60)).padStart(2, '0');
         const thankText = `Makasih banyak Juragan! Kresek ${doorKresek.itemLabel} di depan pintu sudah saya ambil masuk ke Kamar ${kRoom.id}. Ini saya transfer ${payNote} ya!`;
@@ -135,18 +134,16 @@ export function refreshTenantActivitiesTick(host: TenantActivityRefreshHost): vo
             read: false,
           });
         }
-        host.state.money += totalBack;
-        host.state.totalEarned += doorKresek.tip;
         host.logBankTx(`Titip Beli Bu Dewi Depan Pintu (${kTenant.name})`, totalBack, 'usaha');
         host.recordWeeklyProgress('jastip_warung', 1);
-        host.adjustTenantSatisfaction(kTenant, 12);
-        host.clampRating(0.06, 'satisfaction');
+        host.adjustTenantSatisfaction(kTenant, payout.satisfactionDelta);
+        host.clampRating(payout.ratingDelta, 'satisfaction');
         sfx.playCash();
       }
       const label = doorKresek.itemLabel;
       host.state.buDewiOrder = null;
       host.toast(
-        !alreadyPaidLegacy
+        payout
           ? `${kTenant.name} sudah mengambil kresek ${label} di depan pintu Kamar ${kRoom.id} & kirim WA makasih (+${formatRupiah(totalBack)})!`
           : `${kTenant.name} sudah mengambil kresek ${label} dari depan pintu masuk ke Kamar ${kRoom.id}!`
       );

@@ -242,3 +242,13 @@ test('Peta Kampung memakai potret HUD dan tiga jalan tertutup tanpa aksi perjala
   st.player.useIbuKosModel = true;
   assert.match(renderMapTab(st), /hud-ibu.webp/);
 });
+
+test('peta mengikuti jam Warung Bu Dewi tanpa mengunci perjalanan', () => {
+  const st = createInitialState();
+  for (const [hour, status] of [[16.5, 'Bersiap'], [17, 'Buka'], [22.9, 'Buka'], [23, 'Tutup']] as const) {
+    st.timeOfDay = hour;
+    const html = renderMapTab(st, { selectedPin: 'warung_pecel' });
+    assert.ok(html.includes(status + ' · 17.00–23.00'));
+    assert.ok(html.includes('data-fast-travel="warung_pecel">'));
+  }
+});
