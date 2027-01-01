@@ -6332,7 +6332,7 @@ class JuraganKosGame {
     if (!room || !t || !def) return;
     const sp = ensureStoryProgress(this.state);
     const originalState = this.state;
-    if (!getAvailableSideStoriesForTenant(sp.completedSideStories, t, sp.sideStoryChoices).includes(def)
+    if (!getAvailableSideStoriesForTenant(sp.completedSideStories, t, sp.sideStoryChoices, this.state).includes(def)
       || (t.lastSideStoryDay ?? -1) >= this.state.day || this.ensureDailySideStoryTopics().ids.has(def.id)) return;
     // Mark topic as discussed today & set per-tenant daily cooldown immediately so the same topic never repeats today!
     this.ensureDailySideStoryTopics().ids.add(def.id);

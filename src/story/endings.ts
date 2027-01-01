@@ -28,9 +28,9 @@ function getEndingOutcome(state: GameState): EndingSummary {
   if ((state.money < 0 && (state.risk?.loanBalance ?? 0) > 0) || state.risk?.criticalDebtStartDay) {
     return {
       id: 'bangkrut',
-      title: 'Ending Pahit: Kos Disita Penagih Utang',
-      subtitle: 'Kas Minus · Kepercayaan Warga Hilang',
-      body: `Utang yang dibiarkan menumpuk akhirnya menenggelamkan ${state.kosName}. Kamar satu per satu kosong, dan papan nama kos akhirnya diturunkan. Pelajaran mahal: jaga kas, tagih sewa tepat waktu, dan jangan pakai rentenir untuk menutup utang.`,
+      title: 'Ending Pahit: Kos Terancam Disita',
+      subtitle: 'Utang Mengancam Kelangsungan Kos',
+      body: `Utang mulai mengancam ${state.kosName}. Selama gerbangnya masih terbuka, kamu punya kesempatan untuk menagih sewa dan menata kembali keuangan kos.`,
     };
   }
 
@@ -39,8 +39,8 @@ function getEndingOutcome(state: GameState): EndingSummary {
     return {
       id: 'kalah_rival',
       title: 'Ending Rival: Kalah dari Kos Melati',
-      subtitle: 'Anak Kos Berpindah Seberang Jalan',
-      body: `Satu per satu penghuni ${state.kosName} pindah ke ${rival.rivalKosName} karena tarif dan pelayanan lebih menarik. Juragan Somad menang tanpa perlu sombong — kali ini kesabaran dan pelayanan yang menentukan.`,
+      subtitle: 'Kos Melati Sedang Unggul',
+      body: `Kali ini ${rival.rivalKosName} lebih unggul dari ${state.kosName}. Masih ada waktu untuk memperbaiki pelayanan dan membuat penghuni betah.`,
     };
   }
 
@@ -49,8 +49,8 @@ function getEndingOutcome(state: GameState): EndingSummary {
     return {
       id: 'sahabat',
       title: 'Ending Sahabat: Keluarga Besar Kos',
-      subtitle: '5 Arc & 8 Cerita Pribadi Tuntas',
-      body: `${state.kosName} bukan cuma bisnis — anak-anak kos punya cerita yang tuntas: skripsi, wisuda, sampai Mbah Darmi dan cucu-cucunya. Warga RT 04 menyebut kosmu sebagai rumah kedua sejati${boughtMelati ? ', bahkan Kos Melati ikut jadi bagian keluarga besar ini' : ''}.`,
+      subtitle: 'Kisah Penghuni dan Cerita Pribadi Tuntas',
+      body: `Di ${state.kosName}, kamu menemani penghuni melewati ${arcsDone} kisah panjang dan ${sideDone} cerita pribadi. Bagi warga RT 04, kosmu sudah jadi rumah kedua${boughtMelati ? ', bahkan Kos Melati ikut jadi bagian keluarga besar ini' : ''}.`,
     };
   }
 
@@ -60,7 +60,7 @@ function getEndingOutcome(state: GameState): EndingSummary {
       id: 'emas',
       title: 'Ending Emas: Juragan Panutan RT 04!',
       subtitle: 'Reputasi Tinggi · Dicintai Anak Kos & Warga',
-      body: `Berkat kebijaksanaanmu, ${state.kosName} bukan cuma sukses besar${boughtMelati ? ' dan berhasil mengakuisisi Kos Melati' : ' mengalahkan Kos Melati'}, tapi juga jadi rumah kedua yang dirindukan semua anak kos!`,
+      body: `Berkat perhatianmu pada penghuni, ${state.kosName} jadi rumah kedua yang dirindukan anak kos.${boughtMelati ? ' Kini Kos Melati juga kamu kelola.' : ''}`,
     };
   }
 
@@ -70,7 +70,7 @@ function getEndingOutcome(state: GameState): EndingSummary {
       id: 'bisnis',
       title: 'Ending Bisnis: Taipan Kos Bertangan Besi',
       subtitle: 'Kaya Raya · Tegas Tanpa Kompromi',
-      body: `Kosanmu merajai bisnis properti RT 04 dan ${boughtMelati ? 'membeli Kos Melati' : 'menumbangkan saingan'}, meski warga mengenalmu sebagai juragan yang super ketat soal uang — beberapa anak kos pergi dengan cerita kurang enak.`,
+      body: `Usaha ${state.kosName} berkembang pesat.${boughtMelati ? ' Kos Melati pun sudah kamu ambil alih.' : ''} Di balik angka yang terus naik, masih ada kepercayaan penghuni yang perlu kamu jaga.`,
     };
   }
 
@@ -79,7 +79,7 @@ function getEndingOutcome(state: GameState): EndingSummary {
     id: 'seimbang',
     title: 'Ending Seimbang: Juragan Properti Sukses!',
     subtitle: 'Bisnis Lancar · Reputasi Terjaga',
-    body: `Dari kos kumuh warisan, kamu berhasil membawa ${state.kosName} jadi kos idaman di RT 04${boughtMelati ? ' hingga mengambil alih Kos Melati' : ''}! Kamu tetap bisa lanjut bermain & ekspansi cabang baru.`,
+    body: `Dari kos kumuh warisan, kamu berhasil membawa ${state.kosName} jadi kos idaman di RT 04${boughtMelati ? ' hingga mengambil alih Kos Melati' : ''}! Perjalananmu di kampung masih berlanjut.`,
   };
 }
 
@@ -106,7 +106,7 @@ export const ENDING_CATALOG: EndingCatalogEntry[] = [
   { id: 'bisnis', title: 'Ending Bisnis: Taipan Bertangan Besi', hint: 'Reputasi < 40 atau 3 arc gagal; kas tidak minus dan pendapatan ≥ Rp 5 juta' },
   { id: 'sahabat', title: 'Ending Sahabat: Keluarga Besar Kos', hint: '5 cerita arc & 8 cerita pribadi tuntas' },
   { id: 'kalah_rival', title: 'Ending Kalah Rival: Kos Melati Unggul', hint: 'Kos Melati unggul & Rating < 3,4' },
-  { id: 'bangkrut', title: 'Ending Bangkrut: Kos Disita', hint: 'Kas minus dengan utang menumpuk' },
+  { id: 'bangkrut', title: 'Ending Pahit: Krisis Utang', hint: 'Kas minus dengan utang menumpuk' },
 ];
 
 export type EndingMilestone = 'rival' | 'epilogue' | 'bankruptcy';

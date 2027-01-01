@@ -289,7 +289,7 @@ export interface SeasonalNewspaperIssue {
 
 const SOMAD_FUNNY_HEADLINES: readonly string[] = [
   'Juragan Somad Kaget: Spanduk "Diskon 99%" Kos Melati Ternyata Syaratnya Harus Bawa Genteng Sendiri!',
-  'Warga RT 04 Geli: Juragan Somad Coba Ikut Mancing di Danau Lahan Kiri, Dapatnya Sepatu Bot Kiri-Kanan!',
+  'Warga RT 04 Geli: Juragan Somad Coba Ikut Mancing di Danau, Dapatnya Sepatu Bot Kiri-Kanan!',
   'Kos Melati Sepi Mendadak: Penghuni Pindah Haluan Setelah Cicipi Suasana Hangat Kos Juragan!',
   'Juragan Somad Protes ke Pak RT Hendra Gara-Gara Aroma Laundry Juragan Tercium Sampai Seberang Jalan!',
 ];

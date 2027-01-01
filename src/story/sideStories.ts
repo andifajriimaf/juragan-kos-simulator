@@ -118,7 +118,7 @@ export const TENANT_SIDE_STORIES: SideStoryDef[] = [
     title: 'Lanjutan: Naik Jabatan & Promosi Kos!',
     requiresCompleted: 'telat_gajian',
     intro: (name) =>
-      `"Juragan, makasih banget tempo hari dikasih kelonggaran gajian! Sekarang saya (${name}) baru aja naik jabatan jadi Supervisor, dan teman-teman kantor pada nanya kos yang nyaman kayak di sini."`,
+      `"Juragan, ingat waktu gajian saya terlambat? Sekarang saya (${name}) baru aja naik jabatan jadi Supervisor, dan teman-teman kantor pada nanya kos yang nyaman kayak di sini."`,
     optionA: {
       label: 'Traktir makan siang & titip brosur kos!',
       sublabel: 'Biaya Rp 25.000 · +Rp 120.000 bonus referensi · +0.30 Rating',
@@ -269,7 +269,7 @@ export const TENANT_SIDE_STORIES: SideStoryDef[] = [
     intro: (name) =>
       `"Juragan, akhir pekan ini cucian saya (${name}) numpuk banget. Bisa bantu prioritaskan mesin Laundry biar Senin sudah wangi?"`,
     optionA: {
-      label: 'Prioritaskan cucian & tambah staf lembur',
+      label: 'Prioritaskan cucian dan tambah jam layanan',
       sublabel: 'Biaya Rp 25.000 · +Rp 60.000 omset · +0.25 Rating',
       cost: 25_000,
       rewardMoney: 60_000,
@@ -331,14 +331,14 @@ export const TENANT_SIDE_STORIES: SideStoryDef[] = [
     id: 'alumni_kembali',
     title: 'Alumni Kos Mampir Bawa Teman Baru',
     intro: (name) =>
-      `"Juragan!! Saya (${name}) alumni kos yang dulu pernah ngekos di sini! Kamar saya dulu rapi & pelayanannya enak, jadi saya bawa teman cari kos baru ke sini. Masih ada kamar kosong?"`,
+      `"Juragan, tadi ada alumni kos mampir bawa teman yang sedang cari kamar. Saya (${name}) diminta menanyakan apa masih ada kamar kosong."`,
     optionA: {
-      label: 'Sambut hangat & tunjukkan kamar kosong',
+      label: 'Sambut hangat dan jelaskan pilihan kamar',
       sublabel: 'Gratis · +Rp 90.000 jastip alumni · +0.28 Rating · +Reputasi',
       rewardMoney: 90_000,
       rewardRating: 0.28,
       outcome: (name) =>
-        `Teman ${name} langsung ambil kamar yang kosong! Alumni yang baik tidak pernah lupa kos yang nyaman (+Rp 90.000 & +0.28 Rating).`,
+        `${name} ikut menyambut tamu. Teman alumni tadi tertarik dan meminta kabar saat ada kamar yang cocok (+Rp 90.000 & +0.28 Rating).`,
     },
     optionB: {
       label: 'Terima kunjungan & tawarkan promo mingguan',
@@ -384,7 +384,7 @@ export const TENANT_SIDE_STORIES: SideStoryDef[] = [
         `Ketemu di dekat rumput pagar! ${name} lega banget dan membelikan martabak untuk Juragan (+Rp 55.000 & +0.22 Rating).`,
     },
     optionB: {
-      label: 'Bantu cek rekaman CCTV gerbang',
+      label: 'Bantu telusuri jalan pulang dari gerbang',
       sublabel: 'Gratis · +0.15 Rating',
       rewardRating: 0.15,
       outcome: (name) =>
@@ -393,24 +393,24 @@ export const TENANT_SIDE_STORIES: SideStoryDef[] = [
   },
   {
     id: 'spanduk_somad_lahan_kiri',
-    title: 'Brosur Kos Melati di Portal Lahan Kiri',
+    title: 'Brosur Kos Melati di Gerbang Kebun',
     intro: (name) =>
-      `"Juragan! Tadi saya (${name}) lewat dekat plang Lahan Kiri, ada orang suruhan Juragan Somad nempelin brosur diskon Kos Melati di pagar kita. Mau langsung dibereskan?"`,
+      `"Juragan! Tadi saya (${name}) lewat dekat pintu kebun, masih ada brosur diskon Kos Melati menempel di pagar kita. Mau langsung dibereskan?"`,
     optionA: {
-      label: 'Ajak Kang Ujang copot sopan & pasang papan info kos',
+      label: 'Lepas brosur dan rapikan papan info kos',
       sublabel: 'Biaya Rp 20.000 · +Rp 50.000 efek pendaftar · +0.24 Rating',
       cost: 20_000,
       rewardMoney: 50_000,
       rewardRating: 0.24,
       outcome: (name) =>
-        `Bareng ${name} dan Kang Ujang, papan info kos jadi jauh lebih rapi! Beberapa pencari kos langsung mampir (+Rp 50.000 & +0.24 Rating).`,
+        `Bersama ${name}, kamu merapikan papan info kos! Beberapa pencari kos langsung mampir (+Rp 50.000 & +0.24 Rating).`,
     },
     optionB: {
       label: 'Foto buktinya & lapor santai ke Pak RT Hendra',
       sublabel: 'Gratis · +0.12 Rating',
       rewardRating: 0.12,
       outcome: (name) =>
-        `Pak RT Hendra langsung menegur halus Juragan Somad soal etika bertetangga. ${name} salut sama sikap tenangmu (+0.12 Rating).`,
+        `Pak RT Hendra mengingatkan warga agar minta izin sebelum memasang brosur. ${name} salut sama sikap tenangmu (+0.12 Rating).`,
     },
   },
   {
@@ -418,7 +418,7 @@ export const TENANT_SIDE_STORIES: SideStoryDef[] = [
     title: 'Lanjutan: Pelatihan Setrika Uap Mbak Rini',
     requiresCompleted: 'staf_mbak_rini_lembur',
     intro: (name) =>
-      `"Juragan, setelah kemarin kita bantu di Laundry, Mbak Rini cerita ada kursus singkat setrika uap di kelurahan biar kerjaannya 2x lebih cepat. Saya (${name}) rasa worth it banget kalau didukung!"`,
+      `"Juragan, setelah kemarin kita ngobrol soal lembur, Mbak Rini cerita ada kursus singkat setrika uap di kelurahan biar kerjaannya 2x lebih cepat. Saya (${name}) rasa worth it banget kalau didukung!"`,
     optionA: {
       label: 'Biayai kursus setrika uap Mbak Rini!',
       sublabel: 'Biaya Rp 40.000 · +Rp 110.000 omset Laundry · +0.28 Rating',
@@ -460,9 +460,9 @@ export const TENANT_SIDE_STORIES: SideStoryDef[] = [
   },
   {
     id: 'kebun_herbal_lahan_kiri',
-    title: 'Petak Sayur & Cabai di Lahan Kiri',
+    title: 'Petak Sayur & Cabai di Kebun',
     intro: (name) =>
-      `"Juragan, saya (${name}) lihat sudut Lahan Kiri kena sinar matahari pagi bagus banget! Boleh nggak anak kos bikin petak kecil buat tanam cabai & kangkung biar bisa panen bareng?"`,
+      `"Juragan, saya (${name}) lihat sudut kebun belakang kos kena sinar matahari pagi bagus banget! Boleh nggak anak kos bikin petak kecil buat tanam cabai & kangkung biar bisa panen bareng?"`,
     optionA: {
       label: 'Belikan bibit, polybag & pupuk organik!',
       sublabel: 'Biaya Rp 25.000 · +Rp 65.000 hasil panen · +0.25 Rating',
@@ -470,22 +470,22 @@ export const TENANT_SIDE_STORIES: SideStoryDef[] = [
       rewardMoney: 65_000,
       rewardRating: 0.25,
       outcome: (name) =>
-        `Pojok Lahan Kiri jadi hijau asri! Panen pertama ${name} dibagi ke anak kos & dapur Bu Dewi (+Rp 65.000 & +0.25 Rating).`,
+        `Pojok kebun belakang kos jadi hijau asri! Panen pertama ${name} dibagi ke anak kos & dapur Bu Dewi (+Rp 65.000 & +0.25 Rating).`,
     },
     optionB: {
       label: 'Boleh pakai pot bekas yang ada dulu',
       sublabel: 'Gratis · +0.11 Rating',
       rewardRating: 0.11,
       outcome: (name) =>
-        `${name} senang dapat izin dan mulai menata pot bekas rapi di pojok Lahan Kiri (+0.11 Rating).`,
+        `${name} senang dapat izin dan mulai menata pot bekas rapi di pojok kebun belakang kos (+0.11 Rating).`,
     },
   },
   {
     id: 'masak_panen_lahan_kiri',
-    title: 'Masak Bareng Hasil Panen Lahan Kiri',
+    title: 'Masak Bareng Hasil Panen Kebun',
     requiresCompleted: 'kebun_herbal_lahan_kiri',
     intro: (name) =>
-      `"Juragan! Sayur di Lahan Kiri lagi subur banget nih. Saya (${name}) dan anak kos pengen masak tumis kangkung & sambal cabai bareng di teras, sekalian ngajak Bu Dewi cicipi!"`,
+      `"Juragan! Sayur di kebun belakang kos lagi subur banget nih. Saya (${name}) dan anak kos pengen masak tumis kangkung & sambal cabai bareng di teras, sekalian ngajak Bu Dewi cicipi!"`,
     optionA: {
       label: 'Belikan lauk tempe-tahu & makan lesehan bareng!',
       sublabel: 'Biaya Rp 25.000 · +Rp 60.000 patungan · +0.26 Rating',
@@ -507,7 +507,7 @@ export const TENANT_SIDE_STORIES: SideStoryDef[] = [
     id: 'mancing_sore_pak_rt',
     title: 'Mancing Sore Bareng Pak RT Hendra & Kang Ujang',
     intro: (name) =>
-      `"Juragan, tadi saya (${name}) lihat Pak RT Hendra sama Kang Ujang lagi siap-siap mancing santai di kolam Lahan Kiri. Boleh kita ikut gabung sore ini?"`,
+      `"Juragan, tadi saya (${name}) lihat Pak RT Hendra sama Kang Ujang lagi siap-siap mancing santai di danau. Boleh kita ikut gabung sore ini?"`,
     optionA: {
       label: 'Beli umpan ekstra & ikut mancing bareng!',
       sublabel: 'Biaya Rp 20.000 · +Rp 55.000 hasil ikan · +0.24 Rating',
@@ -515,7 +515,7 @@ export const TENANT_SIDE_STORIES: SideStoryDef[] = [
       rewardMoney: 55_000,
       rewardRating: 0.24,
       outcome: (name) =>
-        `Sore yang adem di kolam Lahan Kiri! ${name}, Pak RT Hendra, & Kang Ujang pulang bawa ikan segar & tawa (+Rp 55.000 & +0.24 Rating).`,
+        `Sore yang adem di danau! ${name}, Pak RT Hendra, & Kang Ujang pulang bawa ikan segar & tawa (+Rp 55.000 & +0.24 Rating).`,
     },
     optionB: {
       label: 'Titip salam saja, biar mereka mancing tenang',
@@ -527,9 +527,9 @@ export const TENANT_SIDE_STORIES: SideStoryDef[] = [
   },
   {
     id: 'antar_ikan_bu_dewi',
-    title: 'Antar Ikan Segar Lahan Kiri ke Warung Bu Dewi',
+    title: 'Antar Ikan Segar dari Danau ke Warung Bu Dewi',
     intro: (name) =>
-      `"Juragan! Hasil mancing kolam Lahan Kiri hari ini lumayan banyak — saya (${name}) mau bantu antar ke Warung Bu Dewi biar dibakar pakai sambal kecap buat makan malam anak kos!"`,
+      `"Juragan! Hasil mancing di danau hari ini lumayan banyak — saya (${name}) mau bantu antar ke Warung Bu Dewi biar dibakar pakai sambal kecap buat makan malam anak kos!"`,
     optionA: {
       label: 'Sekalian pesan nasi hangat & lalapan di Bu Dewi!',
       sublabel: 'Biaya Rp 30.000 · +Rp 75.000 traktiran warga · +0.26 Rating',
@@ -537,7 +537,7 @@ export const TENANT_SIDE_STORIES: SideStoryDef[] = [
       rewardMoney: 75_000,
       rewardRating: 0.26,
       outcome: (name) =>
-        `Ikan bakar Lahan Kiri racikan Bu Dewi laris manis! ${name} & semua penghuni makan kenyang penuh tawa (+Rp 75.000 & +0.26 Rating).`,
+        `Ikan bakar racikan Bu Dewi laris manis! ${name} & semua penghuni makan kenyang penuh tawa (+Rp 75.000 & +0.26 Rating).`,
     },
     optionB: {
       label: 'Berikan ikannya saja sebagai tanda terima kasih ke Bu Dewi',

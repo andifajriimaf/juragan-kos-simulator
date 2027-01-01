@@ -278,7 +278,7 @@ function addSocialMissions(level: number, objective: string, lower: string, out:
     const count = Number(harvestMatch[1]);
     out.push({
       id: `l${level}_harvest`,
-      label: `Panen total ${count} sayur di Kebun Juragan (Lahan Kiri)`,
+      label: `Panen total ${count} sayur di Kebun Juragan di belakang kos`,
       progressText: (st) => `${Math.min(count, st.leftLotGarden?.totalHarvested ?? 0)}/${count}`,
       isDone: (st) => (st.leftLotGarden?.totalHarvested ?? 0) >= count,
     });
@@ -289,7 +289,7 @@ function addSocialMissions(level: number, objective: string, lower: string, out:
     const count = Number(fishingMatch[1]);
     out.push({
       id: `l${level}_fishing`,
-      label: `Pancing total ${count} ikan di Danau Lahan Kiri`,
+      label: `Pancing total ${count} ikan di Danau`,
       progressText: (st) => `${Math.min(count, st.leftLotFishing?.totalCaught ?? 0)}/${count}`,
       isDone: (st) => (st.leftLotFishing?.totalCaught ?? 0) >= count,
     });
@@ -300,7 +300,7 @@ function addSocialMissions(level: number, objective: string, lower: string, out:
     const count = Number(shippingMatch[1]);
     out.push({
       id: `l${level}_shipping`,
-      label: `Setor total ${count} hasil panen/mancing ke Kotak Kirim (Lahan Kiri)`,
+      label: `Setor total ${count} hasil panen/mancing ke Kotak Kirim di area Kebun & Danau`,
       progressText: (st) => `${Math.min(count, st.leftLotShippingBin?.totalShippedCount ?? 0)}/${count}`,
       isDone: (st) => (st.leftLotShippingBin?.totalShippedCount ?? 0) >= count,
     });
@@ -478,13 +478,13 @@ function buildMasterLevel(level: number): StoryChapter {
   };
   const mHarvest: StoryMission = {
     id: `l${level}_harvest`,
-    label: `Panen total ${targetHarvest} sayur di Kebun Juragan (Lahan Kiri)`,
+    label: `Panen total ${targetHarvest} sayur di Kebun Juragan di belakang kos`,
     progressText: (st) => `${Math.min(targetHarvest, st.leftLotGarden?.totalHarvested ?? 0)}/${targetHarvest}`,
     isDone: (st) => (st.leftLotGarden?.totalHarvested ?? 0) >= targetHarvest,
   };
   const mFish: StoryMission = {
     id: `l${level}_fishing`,
-    label: `Pancing total ${targetFish} ikan di Danau Lahan Kiri`,
+    label: `Pancing total ${targetFish} ikan di Danau`,
     progressText: (st) => `${Math.min(targetFish, st.leftLotFishing?.totalCaught ?? 0)}/${targetFish}`,
     isDone: (st) => (st.leftLotFishing?.totalCaught ?? 0) >= targetFish,
   };

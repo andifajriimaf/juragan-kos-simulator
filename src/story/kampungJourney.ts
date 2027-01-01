@@ -6,9 +6,9 @@ import { getDailyHotItem } from '../game/sideZone/shippingBinRules.ts';
 const chapters: [number, string, string][] = [
   [5, 'Pulang ke Kampung', 'Dulu Ayah membuka gerbang ini tiap pagi. Sekarang giliranmu menyambut penghuni.'],
   [10, 'Rumah Kedua', 'Kenali selera penghuni sebelum menambah kamar di lantai dua.'],
-  [15, 'Harapan Baru', 'Ajak warga merayakan hidupnya kembali kos keluarga.'],
-  [20, 'Tetangga dan Persaingan', 'Somad mulai melirik kosmu. Siapkan lahan Blok B.'],
-  [30, 'Merintis Usaha', 'Penghuni perlu tempat mencuci. Rintis laundry di dekat kos.'],
+  [15, 'Harapan Baru', 'Ikuti festival bersama warga untuk merayakan hidupnya kembali kos keluarga.'],
+  [20, 'Tetangga dan Persaingan', 'Siapkan lahan Blok B agar lebih banyak penghuni bisa tinggal di sini.'],
+  [30, 'Merintis Usaha', 'Pastikan penghuni Blok B bisa menggunakan layanan laundry.'],
   [40, 'Keluarga Besar Kos', 'Tambah ruang untuk tetangga baru di lantai dua Blok B.'],
   [50, 'Perubahan RT 04', 'Jadikan halaman tempat warga berkumpul di tepi kolam koi.'],
   [60, 'Juragan Terkenal', 'Pelanggan datang dari luar RT. Siapkan layanan laundry premium.'],

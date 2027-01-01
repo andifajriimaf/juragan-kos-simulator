@@ -1,3 +1,4 @@
+import { rivalrySettled } from './rivalContinuity.ts';
 import type { GameState } from '../types.ts';
 // Kartu dilema keputusan harian (1x per 1-2 hari, selalu 2 pilihan untung-rugi).
 // Dipindah dari story.ts supaya teks & angka kartu bisa diedit tanpa membuka logika cerita.
@@ -384,19 +385,19 @@ export const DILEMMA_CARDS: DilemmaCardDef[] = [
   },
   {
     id: 'lahan_kiri_parkir_liar',
-    title: 'Dilema Lahan Kiri: Parkir Liar Suruhan Somad',
+    title: 'Parkir Liar di Jalan Menuju Kebun',
     speaker: 'Kang Ujang',
-    role: 'Keamanan & Lahan Kiri',
-    text: '"Juragan, sejak kemarin Lahan Kiri mulai dipakai parkir liar & nongkrong malam sama rombongan suruhan Juragan Somad. Mau kita pasang patok + lampu sorot, atau tarik retribusi parkir harian aja?"',
+    role: 'Keamanan Kos',
+    text: '"Juragan, sejak kemarin jalan ke kebun dipakai parkir liar dan nongkrong malam. Mau kita pasang patok + lampu sorot, atau tarik retribusi parkir harian aja?"',
     minDay: 5,
     optionA: {
       label: 'Pasang patok batas & lampu sorot (−Rp 95.000)',
-      sublabel: 'Biaya Rp 95.000 · Lahan Kiri tertib · Rating +0,10★ · Reputasi +10',
+      sublabel: 'Biaya Rp 95.000 · Jalan tertib · Rating +0,10★ · Reputasi +10',
       moneyDelta: -95_000,
       ratingDelta: 0.1,
       satisfactionAllDelta: 8,
       reputationDelta: 10,
-      outcome: 'Lahan Kiri terang dan rapi! Rombongan suruhan Somad balik kanan, warga RT 04 memuji ketegasanmu.',
+      outcome: 'Jalan ke kebun terang dan rapi! Rombongan tadi balik kanan, warga RT 04 memuji ketegasanmu.',
     },
     optionB: {
       label: 'Tarik retribusi parkir harian (+Rp 85.000)',
@@ -405,15 +406,15 @@ export const DILEMMA_CARDS: DilemmaCardDef[] = [
       ratingDelta: -0.06,
       satisfactionAllDelta: -6,
       reputationDelta: -8,
-      outcome: 'Uang parkir masuk kantong, tapi suara knalpot malam di Lahan Kiri bikin anak kos sebelah agak terganggu.',
+      outcome: 'Uang parkir masuk kantong, tapi suara knalpot malam di jalan ke kebun bikin anak kos sebelah agak terganggu.',
     },
   },
   {
     id: 'lahan_kiri_tenda_bu_dewi',
-    title: 'Peluang Lahan Kiri: Lapak Pecel Sore Bu Dewi',
+    title: 'Peluang di Kebun: Lapak Pecel Sore Bu Dewi',
     speaker: 'Bu Dewi',
-    role: 'Usaha Sampingan · Lahan Kiri',
-    text: '"Juragan, sayang banget Lahan Kiri masih kosong pas sore! Gimana kalau saya buka lapak tenda pecel & wedang hangat di sana biar warga lewat pada mampir?"',
+    role: 'Usaha Sampingan · Kebun',
+    text: '"Juragan, sayang banget jalan ke kebun sepi pas sore! Gimana kalau saya buka lapak tenda pecel & wedang hangat di sana biar warga lewat pada mampir?"',
     minDay: 8,
     optionA: {
       label: 'Subsidi tenda & meja lipat (−Rp 110.000)',
@@ -422,7 +423,7 @@ export const DILEMMA_CARDS: DilemmaCardDef[] = [
       ratingDelta: 0.11,
       satisfactionAllDelta: 12,
       reputationDelta: 9,
-      outcome: 'Lapak sore Bu Dewi di Lahan Kiri langsung jadi spot nongkrong cozy! Anak kos dan warga makin betah.',
+      outcome: 'Lapak sore Bu Dewi di kebun belakang kos langsung jadi spot nongkrong cozy! Anak kos dan warga makin betah.',
     },
     optionB: {
       label: 'Izinkan pakai lahan sistem bagi hasil (+Rp 60.000)',
@@ -436,10 +437,10 @@ export const DILEMMA_CARDS: DilemmaCardDef[] = [
   },
   {
     id: 'syuting_konten_teras',
-    title: 'Dilema Kreator: Syuting Konten Malam di Lahan Kiri',
+    title: 'Dilema Kreator: Syuting Konten Malam di Kebun',
     speaker: 'Penghuni Kreator',
     role: 'Keputusan Juragan',
-    text: 'Anak kos kreator mau syuting video vlog sore sampai malam di teras & Lahan Kiri. Kalau dibantu lampu bisa bikin kos viral, tapi kalau kelamaan bisa ganggu jam istirahat.',
+    text: 'Anak kos kreator mau syuting video vlog sore sampai malam di teras & kebun belakang kos. Kalau dibantu lampu bisa bikin kos viral, tapi kalau kelamaan bisa ganggu jam istirahat.',
     minDay: 10,
     optionA: {
       label: 'Izinkan sampai jam 21.00 & bantu lampu (−Rp 30.000)',
@@ -461,10 +462,10 @@ export const DILEMMA_CARDS: DilemmaCardDef[] = [
   },
   {
     id: 'iuran_ronda_pak_rt',
-    title: 'Dilema Kampung: Iuran Ronda & Lampu Gang Lahan Kiri',
+    title: 'Dilema Kampung: Iuran Ronda & Lampu Gang Menuju Kebun',
     speaker: 'Pak RT Hendra',
     role: 'Keamanan RT 04',
-    text: '"Juragan, warga RT 04 lagi patungan perbaiki pos ronda & tambah lampu gang dekat Lahan Kiri biar makin aman malam hari. Kosanmu mau ikut iuran penuh atau sumbang kopi ronda aja?"',
+    text: '"Juragan, warga RT 04 lagi patungan perbaiki pos ronda & tambah lampu gang dekat kebun belakang kos biar makin aman malam hari. Kosanmu mau ikut iuran penuh atau sumbang kopi ronda aja?"',
     minDay: 12,
     optionA: {
       label: 'Ikut iuran penuh pos ronda & lampu (−Rp 75.000)',
@@ -473,7 +474,7 @@ export const DILEMMA_CARDS: DilemmaCardDef[] = [
       ratingDelta: 0.09,
       satisfactionAllDelta: 6,
       reputationDelta: 14,
-      outcome: 'Gang menuju Lahan Kiri kini terang benderang! Pak RT Hendra memuji kontribusimu di grup warga.',
+      outcome: 'Gang menuju kebun belakang kos kini terang benderang! Pak RT Hendra memuji kontribusimu di grup warga.',
     },
     optionB: {
       label: 'Sumbang kopi & gorengan ronda saja (−Rp 20.000)',
@@ -491,7 +492,7 @@ export function pickDilemmaForState(state: GameState): DilemmaCardDef | undefine
   const recent = state.story?.recentDilemmas ?? [];
   const eligible = DILEMMA_CARDS.filter(card =>
     state.day >= card.minDay &&
-    !(card.id === 'perang_harga_melati' && state.story?.kosMelatiBought) &&
+    !(card.id === 'perang_harga_melati' && rivalrySettled(state)) &&
     !(card.id === 'utang_vs_renovasi' && !(state.risk?.loanBalance && state.risk.loanBalance > 0)) &&
     !(card.id === 'tamu_malam_bayar' && !state.rooms.some(r => r.tenant))
   );

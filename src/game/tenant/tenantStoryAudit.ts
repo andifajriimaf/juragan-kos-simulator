@@ -5,6 +5,7 @@
 // Murni tanpa DOM/Three.js; semua data dibaca dari state & katalog cerita.
 
 import type { GameState, TenantData } from '../../types.ts';
+import { rivalrySettled } from '../../story/rivalContinuity.ts';
 import { TENANT_SIDE_STORIES } from '../../story/sideStories.ts';
 
 export const LONG_STAY_MIN_DAYS = 30;
@@ -37,10 +38,32 @@ export interface TenantStoriesAudit {
 export function getAvailableSideStoriesForTenant(
   completedSideStories: readonly string[],
   tenant: Pick<TenantData, 'name' | 'daysStayed'>,
-  choices: Readonly<Record<string, 'A' | 'B'>> = {}
+  choices: Readonly<Record<string, 'A' | 'B'>> = {},
+  state?: GameState
 ): typeof TENANT_SIDE_STORIES {
   const days = Math.max(0, Math.floor(tenant.daysStayed ?? 0));
   return TENANT_SIDE_STORIES.filter((s) => {
+    if (state) {
+      switch (s.id) {
+        case 'laundry_numpuk_akhir_pekan':
+          if (state.sideBusiness !== 'laundry') return false;
+          break;
+        case 'staf_mbak_rini_lembur':
+        case 'mbak_rini_kursus_setrika':
+          if (state.sideBusiness !== 'laundry' || !state.laundryStaffHired) return false;
+          break;
+        case 'staf_kang_ujang_libur':
+          if (!state.staffHired) return false;
+          break;
+        case 'alumni_kembali':
+        case 'reuni_alumni_kos':
+          if (!state.story?.alumni?.length) return false;
+          break;
+        case 'spanduk_somad_lahan_kiri':
+          if (rivalrySettled(state)) return false;
+          break;
+      }
+    }
     if (completedSideStories.includes(`${s.id}_${tenant.name}`)) return false;
     if (s.requiresCompleted) {
       const hasPrev = completedSideStories.includes(`${s.requiresCompleted}_${tenant.name}`);
@@ -67,7 +90,7 @@ export function evaluateTenantStories(state: GameState): TenantStoriesAudit {
     if (!t) continue;
     const daysStayed = Math.max(0, Math.floor(t.daysStayed ?? 0));
     const completedCount = completed.filter((id) => id.endsWith(`_${t.name}`)).length;
-    const available = getAvailableSideStoriesForTenant(completed, t, state.story?.sideStoryChoices);
+    const available = getAvailableSideStoriesForTenant(completed, t, state.story?.sideStoryChoices, state);
     const longStayAvailable = available.filter(
       (s) => (s.minDaysStayed ?? 0) >= LONG_STAY_MIN_DAYS
     ).length;
