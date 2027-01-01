@@ -1,4 +1,3 @@
-import './ui/modals/warungFocus.css';
 import { LAKE_MARKET_SPAWN, LAKE_KOS_SPAWN, LAKE_ROAD_NORTH_Z } from './game/sideZone/lakeMapLayout.ts';
 import { DeferredFrameWork } from './game/core/deferredFrameWork';
 import { FirstKosLoad } from './ui/firstKosLoad';
@@ -7,6 +6,7 @@ import { syncStageViewport } from './ui/stageViewport';
 import { APP_VERSION, titleFade, lockTitleLandscape, type FirstChoice } from './ui/titleBoot';
 import { recordRunActivity, recordRunTransaction } from './game/core/lifetimeStats.ts';
 import { rewardForLevel } from './game/core/questAgenda.ts';
+import './ui/modals/warungFocus.css';
 import './ui/phone/hub.css';
 import {
   createNotificationCenter,
