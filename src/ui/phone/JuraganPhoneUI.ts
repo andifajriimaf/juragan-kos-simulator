@@ -110,6 +110,7 @@ export interface PhoneCallbacks {
   onRoomsBulkInstall?: () => void;
   onChooseWeekly?: (kind: string, week: number) => void;
   onClaimWeeklyChallenge?: () => void;
+  onKosChoice?: (day: number, kind: string, choice: number) => void;
   onInviteAlumni?: (index: number, kind: 'reuni' | 'berbagi') => void;
   onFulfillCommunityOrder?: () => void;
   onClaimAlbumMilestone?: (milestoneId: 'half' | 'full') => void;

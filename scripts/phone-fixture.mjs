@@ -34,12 +34,12 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
   localStorage.setItem(PHONE_THEME_KEY, 'glass');
   const recipients = [];
   const notices = createNotificationCenter();
-  const { onMarkWaRead, onLaundryPermission } = createPhoneCallbacks({
+  const { onMarkWaRead, onKosChoice, onLaundryPermission } = createPhoneCallbacks({
     get state() { return phone.state; },
     markWaNoticesRead: (roomId, hasUnreadWa) => markWaNoticesRead(notices, roomId, hasUnreadWa),
     updateHUD() {}, save() {}, syncAndSave() {}, toast() {}, renderPhone: () => phone.render(),
   });
-  const phone = new JuraganPhoneUI({ onSendRentReminder(i) { recipients.push(i); }, onMarkWaRead, onLaundryPermission, onClose() { closed++; } });
+  const phone = new JuraganPhoneUI({ onSendRentReminder(i) { recipients.push(i); }, onMarkWaRead, onKosChoice, onLaundryPermission, onClose() { closed++; } });
   const body = document.getElementById('phone-screen-body');
   let back;
   const lifecycle = await initCapacitorLifecycle({
@@ -278,6 +278,16 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
     checkCompactApps(phone, body, check, checkSlim, back);
     checkLaundryWa(phone, body, check);
     checkPhoneAccess(phone, body, check, back);
+    const courtyard = createInitialState('normal');
+    courtyard.day = 5;
+    phone.open(courtyard, 'rival');
+    courtyard.story.courtyard = { kind: 'gerobak', day: 5, nextDay: 8 };
+    body.querySelector('[data-rival-tab="cerita"]').click();
+    const offers = [...body.querySelectorAll('[data-kos-choice]')];
+    check(offers.length === 2 && offers.every(b => b.offsetHeight >= 44 && b.scrollWidth <= b.clientWidth + 1), 'Pilihan kabar kos');
+    const seeds = courtyard.leftLotGarden?.seedStock?.tomat ?? 0;
+    offers[0].click();
+    check(courtyard.leftLotGarden?.seedStock?.tomat === seeds + 2 && !body.querySelector('[data-kos-choice]'), 'Kabar kos dan bibit');
     const paintState = createInitialState('normal');
     paintState.rooms[1].tenant = {
       name: 'Sari', archetypeLabel: 'Mahasiswa',

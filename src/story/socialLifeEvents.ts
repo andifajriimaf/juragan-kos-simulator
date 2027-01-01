@@ -39,7 +39,12 @@ export function tryCreateTenantReferralProspect(
   const lastDay = sp.lastReferralDay ?? -99;
   if (state.day - lastDay < 5) return { triggered: false };
 
-  const eligibleRoom = state.rooms.find((r) => {
+  // Bayu brings one campus friend after his final chapter, even without three hearts.
+  const ambassador = !state.testMode && sp.lastKosMomentDay !== state.day && sp.bayuReferralDay === undefined && state.rooms.find(({ tenant }) =>
+    tenant?.storyArcId === 'bayu' && tenant.storyArcDone && !tenant.storyArcFailed &&
+    (tenant.satisfaction ?? 75) >= 60 && !tenant.moveOutOnCycleEnd &&
+    (tenant.letterDueDay === undefined || state.day >= tenant.letterDueDay));
+  const eligibleRoom = ambassador || state.rooms.find((r) => {
     if (!r.tenant) return false;
     const sat = r.tenant.satisfaction ?? 75;
     if (sat < 85) return false;
@@ -63,9 +68,11 @@ export function tryCreateTenantReferralProspect(
   // Bonus kepuasan awal +10% karena direkomendasikan teman sendiri
   prospect.satisfaction = Math.min(100, Math.round((prospect.satisfaction ?? 76) + 10));
   sp.lastReferralDay = state.day;
+  if (ambassador) sp.bayuReferralDay = state.day;
 
-  const waMessage =
-    `Juragan! Aku baru cerita ke temanku (${prospect.name}) betapa nyamannya ngekos di sini. ` +
+  const waMessage = ambassador
+    ? `Juragan, ingat lomba kampus kemarin? Temanku ${prospect.name} penasaran sama kos kita. Sudah di gerbang, lho!`
+    : `Juragan! Aku baru cerita ke temanku (${prospect.name}) betapa nyamannya ngekos di sini. ` +
     `Dia tertarik banget dan sudah mampir di gerbang hari ini (kepuasan awal +10% lho)!`;
 
   return {

@@ -77,6 +77,7 @@ export function openBuDewiWarungModal(host: BuDewiWarungModalHost): void {
     ? `<p>🍽️ ${special.name} sudah tersaji. Terima kasih, Juragan!</p>`
     : `<div class="dialog-bubble"><b>🍽️ Pesanan hari ini · ${special.name}</b><br>
       ${special.ingredients} (kualitas biasa) · +${formatRupiah(special.price)} dan +2 kepuasan penghuni
+      ${special.recipeBonus ? '<br>Termasuk bonus resep Mbah Darmi +' + formatRupiah(special.recipeBonus) : ''}
       <button id="btn-supply-special" class="btn-success" style="width:100%" ${special.ready ? '' : 'disabled'}>
       ${special.ready ? 'Serahkan dari Tas' : 'Belum lengkap · ' + (special.fishCount < 1 ? 'Mancing di danau' : 'Panen di kebun')}</button></div>`;
 
