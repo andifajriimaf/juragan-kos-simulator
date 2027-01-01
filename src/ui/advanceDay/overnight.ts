@@ -1,3 +1,4 @@
+import { computeLaundryNetProfit } from '../../game/economy/laundryAudit.ts';
 import { closeLaundryShop } from '../../game/core/laundryShop.ts';
 import { recordMonthlyCareDay } from '../../game/core/monthlyGoals.ts';
 import { formatRp as formatRupiah } from '../../data/data.ts';
@@ -24,12 +25,16 @@ export function settleSideBusinessAndOvernight(ctx: AdvanceDayCtx): void {
     if (l.todayRevenue > (ctx.sp.bestLaundryDayRevenue ?? 0)) {
       ctx.sp.bestLaundryDayRevenue = l.todayRevenue;
     }
+    const report = computeLaundryNetProfit(st);
     events.push(
-      `Omzet Laundry kemarin: ${l.todayCustomersServed} pelanggan (${l.todayClothesWashed} pakaian) = ${formatRupiah(l.todayRevenue)} · Sisa deterjen: ${risk.laundrySupplies ?? 0} pcs`
+      `Omzet Laundry kemarin: ${l.todayCustomersServed} pelanggan (${l.todayClothesWashed} pakaian) = ${formatRupiah(l.todayRevenue)} · Sisa deterjen: ${risk.laundrySupplies ?? 0} pcs`,
+      `Biaya Laundry ${formatRupiah(report.totalCost)} · Bersih ${formatRupiah(report.netProfit)} · Kilat terlambat ${l.todayLate ?? 0}`
     );
     l.todayCustomersServed = 0;
     l.todayClothesWashed = 0;
     l.todayRevenue = 0;
+    l.todayRepairs = 0;
+    l.todayLate = 0;
     closeLaundryShop(l);
     l.machines.forEach((m, mIdx) => {
       // Laundry machine condition degrades faster

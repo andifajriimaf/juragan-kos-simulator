@@ -3,6 +3,7 @@
 // Teks, harga, urutan cek, dan angka TIDAK diubah — hanya sumber `this` diganti host.
 
 import type { FurnitureType, GameState, KosThemeId, RoomState, StaffId, WallPaintId, YardDecorId, DailyTaskFocusId, EndgameGoalId } from '../../types.ts';
+import { answerLaundryWa } from '../../game/economy/laundryWa.ts';
 import type { PhoneCallbacks } from './JuraganPhoneUI.ts';
 import type { FastTravelTargetId } from '../../game/core/kosMap.ts';
 import type { DailyTaskId } from '../../game/core/dailyTaskList.ts';
@@ -258,9 +259,17 @@ function phoneWaCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> {
       host.refreshPhone();
     },
     onBuDewiWaAction: (roomIdx, action) => host.handleBuDewiWaAction(roomIdx, action),
+    onLaundryPermission: (id, allow) => {
+      if (answerLaundryWa(host.state, id, allow)) {
+        syncPhoneBadgeSeen(host.state);
+        host.syncAndSave();
+        if (allow) host.toast(host.state.laundry?.acceptingOrders ? 'Mbak Rini sudah membuka Laundry.' : 'Mbak Rini sudah menutup Laundry.');
+      }
+      host.renderPhone();
+    },
     onQuickReplyWa: (msgId, replyText) => {
       const msg = (host.state.whatsappMessages || []).find((m) => m.id === msgId);
-      if (!msg || msg.replyText) return;
+      if (!msg || msg.replyText || msg.laundryPermission) return;
       msg.replyText = replyText;
       msg.read = true;
       syncPhoneBadgeSeen(host.state);
@@ -907,6 +916,7 @@ function phoneRepayCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
       host.state.money -= cost;
       if (kind === 'laundry') {
         risk.laundrySupplies = (risk.laundrySupplies ?? 0) + ECONOMY_CONFIG.sideBusiness.laundrySupplyPackUnits;
+        if (host.state.laundry) host.state.laundry.lowStockNotified = false;
         if (cost > 0) host.logBankTx('Beli Stok Deterjen & Pewangi Laundry', -cost, 'belanja');
         host.toast(`Stok deterjen bertambah +${ECONOMY_CONFIG.sideBusiness.laundrySupplyPackUnits} pakaian!`);
       } else {

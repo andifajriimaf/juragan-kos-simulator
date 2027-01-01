@@ -115,6 +115,11 @@
     background-clip: content-box; padding: 5px 0; border-radius: 20px; text-align: center;
     color: var(--pine); font-weight: 700; white-space: normal;
   }
+  & .rini-permission [data-wa-action="laundry-allow"] {
+    flex-grow: 1.5;
+    background-color: var(--pine);
+    color: var(--paper);
+  }
   @media (max-height: 380px) {
     & .shop-header + .slim-tools:has(+ .phone-shop-body > [data-purchase-preview]) { display: none; }
   }

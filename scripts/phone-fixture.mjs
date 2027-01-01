@@ -1,3 +1,4 @@
+import { checkLaundryDesk, checkLaundryWa } from './laundry-desk-checks.mjs';
 import { checkCompactApps } from './phone-compact-checks.mjs';
 import { checkPhoneOperations } from './phone-operations-checks.mjs';
 import { checkSlimApp } from './phone-slim-checks.mjs';
@@ -5,6 +6,7 @@ import { PHONE_THEME_KEY } from '../src/ui/phone/themeTab.ts';
 import { checkPhase8bPhone } from './phase8b-phone-checks.mjs';
 import '../src/ui/phone/hub.css';
 import '../src/style.css';
+import '../src/ui/modals/laundryDesk.css';
 import { createNotificationCenter, markWaNoticesRead, pushNotification } from '../src/ui/notifications/notificationCenter.ts';
 import { createPhoneCallbacks } from '../src/ui/phone/phoneCallbacks.ts';
 import { JuraganPhoneUI } from '../src/ui/phone/JuraganPhoneUI.ts';
@@ -31,12 +33,12 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
   localStorage.setItem(PHONE_THEME_KEY, 'glass');
   const recipients = [];
   const notices = createNotificationCenter();
-  const { onMarkWaRead } = createPhoneCallbacks({
+  const { onMarkWaRead, onLaundryPermission } = createPhoneCallbacks({
     get state() { return phone.state; },
     markWaNoticesRead: (roomId, hasUnreadWa) => markWaNoticesRead(notices, roomId, hasUnreadWa),
-    updateHUD() {}, save() {},
+    updateHUD() {}, save() {}, syncAndSave() {}, toast() {}, renderPhone: () => phone.render(),
   });
-  const phone = new JuraganPhoneUI({ onSendRentReminder(i) { recipients.push(i); }, onMarkWaRead, onClose() { closed++; } });
+  const phone = new JuraganPhoneUI({ onSendRentReminder(i) { recipients.push(i); }, onMarkWaRead, onLaundryPermission, onClose() { closed++; } });
   const body = document.getElementById('phone-screen-body');
   let back;
   const lifecycle = await initCapacitorLifecycle({
@@ -264,6 +266,7 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
     await checkPhase8bPhone(phone, st, body, check);
     checkPhoneOperations(phone, body, check, checkSlim, back, recipients);
     checkCompactApps(phone, body, check, checkSlim, back);
+    checkLaundryWa(phone, body, check);
     const paintState = createInitialState('normal');
     paintState.rooms[1].tenant = {
       name: 'Sari', archetypeLabel: 'Mahasiswa',
@@ -310,6 +313,7 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
     while (phone.visible && performance.now() < closeDeadline) await frame();
     await frame();
     check(!phone.visible && closed === 1, 'HP tidak tertutup tepat sekali');
+    checkLaundryDesk(check);
     return { count: ids.size };
   } finally {
     await lifecycle.dispose();

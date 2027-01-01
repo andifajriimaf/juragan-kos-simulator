@@ -28,9 +28,22 @@ export function checkCompactApps(phone, body, check, checkSlim, back) {
   tap('.renov-item summary');
   st.upgrades.lahan_baru = true;
   st.sideBusiness = 'laundry';
+  st.laundryStaffHired = true;
+  st.timeOfDay = 10;
+  st.laundry.customers.push({ id: '1', name: 'Sari', status: 'waiting_pickup', serviceTier: 'kilat', deadlineSeconds: 16, clothesCount: 2 });
+  Object.assign(st.laundry.machines[0], { status: 'drying', progress: 0.5, customerName: 'Sari', customerId: '1' });
   phone.open(st, 'usaha');
   check(body.querySelector('#phone-buy-supplies')?.offsetHeight >= 44, 'Beli stok tidak tersedia');
   tap('.agenda-body summary');
+  const sheet = () => body.querySelector('.agenda-sheet[open] .agenda-panel');
+  check(sheet().innerText.includes('50%') && sheet().innerText.includes('dtk') &&
+    sheet().querySelector('#phone-shop-side-biz')?.offsetHeight >= 44, 'Detail Laundry terpotong');
+  back();
+  tap('.agenda-body .agenda-sheet:nth-of-type(2) summary');
+  check(sheet().innerText.includes('Sari') && sheet().innerText.includes('16 dtk'), 'Antrean Kilat hilang');
+  back();
+  tap('.agenda-body .agenda-sheet:nth-of-type(3) summary');
+  check(sheet().innerText.includes('Total biaya') && sheet().innerText.includes('terlambat'), 'Rincian Laundry hilang');
   back();
   check(phone.activeTab === 'usaha', 'Back rincian mesin keluar dari Usaha');
 

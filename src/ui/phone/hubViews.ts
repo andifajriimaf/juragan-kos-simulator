@@ -1,9 +1,11 @@
+import { LOW_DETERGENT, riniStatus } from '../../game/economy/laundryOperations.ts';
+import { machineStatus } from '../laundryStatus.ts';
 import { agendaIcon, agendaSheet } from './agendaUi.ts';
 import type { GameState, FurnitureType } from '../../types.ts';
 import { formatRp, FURNITURE_CATALOG } from '../../data/data.ts';
 import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
 import { supplyPackCost } from '../../game/economy/supplyService.ts';
-import { computeLaundryNetProfit, getLaundryQueueCapacity } from '../../game/economy/laundryAudit.ts';
+import { computeLaundryNetProfit, evaluateLaundryQueue } from '../../game/economy/laundryAudit.ts';
 import { escapeHtml } from '../html.ts';
 import { businessSummary } from './hubData.ts';
 import { visibleSections } from './homeTab.ts';
@@ -88,25 +90,34 @@ export function renderBusiness(st: GameState) {
   const cost = st.testMode ? 0 : supplyPackCost('laundry', !!st.story?.ucokCourierActive);
   const stock = st.risk?.laundrySupplies ?? 0;
   const machines = st.laundry?.machines ?? [];
-  const queueCap = getLaundryQueueCapacity(st);
+  const { capacity: queueCap, waitingDropoff: waiting } = evaluateLaundryQueue(st);
   const profit = computeLaundryNetProfit(st);
   const active = machines.filter(m => m.status !== 'idle').length;
+  const queue = st.laundry?.customers ?? [];
   const open = st.sideBusiness === 'laundry';
   const laundry = open ? `
     <div class="hub-hero"><small>Laba bersih hari ini</small><strong>${formatRp(profit.netProfit)}</strong>
-      Laundry · ${st.laundry?.customers.length ?? 0}/${queueCap} pelanggan<br>
-      <small>${st.laundry?.acceptingOrders ? 'BUKA' : 'TUTUP'} · Ketuk papan di samping pintu untuk ${st.laundry?.acceptingOrders ? 'tutup' : 'buka'}.</small></div>
+      Laundry · ${queue.length}/${queueCap} pelanggan<br>
+      <small>${st.laundry?.acceptingOrders ? 'BUKA' : 'TUTUP'} · ${st.laundryStaffHired ? 'Izin via WA Rini' : 'Papan di pintu'}</small></div>
     <div class="supply-card">
-      <b>Deterjen untuk ${stock} pakaian</b>${stock < 8 ? '<small>Stok menipis</small>' : ''}
+      <b>Deterjen untuk ${stock} pakaian</b>${stock < LOW_DETERGENT ? '<small>Stok menipis</small>' : ''}
       <button id="phone-buy-supplies">Beli stok +${ECONOMY_CONFIG.sideBusiness.laundrySupplyPackUnits} · ${formatRp(cost)}</button>
     </div>
     ${agendaSheet('Laundry', hubRow('wash', 'Mesin laundry', `${active}/${machines.length} aktif`),
-      `<p>Mbak Rini ${st.laundryStaffHired ? 'direkrut' : 'belum direkrut'}</p>
-      ${machines.map((m,i) => `<p>Mesin ${i+1} · kondisi ${Math.round(m.condition ?? 100)}%</p>`).join('')}`)}
+      `<p><b>Mbak Rini</b><br>${escapeHtml(riniStatus(st))}</p>
+      ${machines.map((m,i) => `<p><b>Mesin ${i+1} · kondisi ${Math.round(m.condition ?? 100)}%</b><br>
+        ${escapeHtml(m.customerName ? m.customerName + ' · ' : '')}${machineStatus(st, m)}</p>`).join('')}
+      <button id="phone-shop-side-biz">Buka panel Laundry</button>`)}
+    ${agendaSheet('Antrean', hubRow('staff', 'Antrean', `${waiting} menunggu · ${queue.length - waiting} diterima`),
+      queue.map(c => `<p><b>${escapeHtml(c.name)}</b> · ${c.clothesCount} pakaian<br>
+      ${c.status === 'waiting_dropoff' ? 'Menunggu' : 'Diterima'} · ${c.serviceTier === 'kilat'
+        ? `Kilat ${Math.ceil(c.deadlineSeconds ?? 0)} dtk` : 'Reguler'}</p>`).join('') || '<p>Belum ada pelanggan.</p>')}
     ${agendaSheet('Laba hari ini', hubRow('chart', 'Rincian laba'), `
+      <p>${profit.customersServed} dilayani · ${st.laundry?.todayLate ?? 0} Kilat terlambat</p>
       <p>Omzet ${formatRp(profit.revenue)}</p>
       <p>Bahan ${formatRp(profit.supplyCost)}<br>Listrik ${formatRp(profit.electricityCost)}
-      <br>Air ${formatRp(profit.waterCost)}<br>Gaji ${formatRp(profit.wageCost)}</p>
+      <br>Air ${formatRp(profit.waterCost)}<br>Gaji ${formatRp(profit.wageCost)}
+      <br>Servis ${formatRp(profit.repairCost)}</p><p>Total biaya ${formatRp(profit.totalCost)}</p>
       <strong>Bersih ${formatRp(profit.netProfit)}</strong>`)}`
     : '<button data-app="renovasi" data-laundry-renov>Lihat renovasi Laundry</button>';
   return page('store', 'Usaha Saya', `Saldo ${formatRp(st.money)}`, `${laundry}

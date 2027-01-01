@@ -54,6 +54,7 @@ export interface PhoneCallbacks {
   onClaimWishReward: (roomIndex: number) => void;
   onOpenShop: () => void;
   onSendRentReminder: (roomIndex: number) => void;
+  onLaundryPermission?: (id: string, allow: boolean) => void;
   onQuickReplyWa?: (msgId: string, replyText: string) => void;
   onResolveRentNegotiation?: (roomIndex: number, decision: 'accept_offer' | 'counter_middle' | 'insist_full') => void;
   onBuDewiWaAction?: (roomIndex: number, action: 'accept' | 'decline' | 'cancel') => void;
@@ -317,6 +318,14 @@ export class JuraganPhoneUI {
     if (tab === 'wa') {
       this.cb.onMarkWaRead();
     }
+    this.render();
+  }
+
+  public openWaThread(key: string): void {
+    this.activeTab = 'wa';
+    this.waFilter = 'all';
+    this.activeWaMsgId = key;
+    this.cb.onMarkWaRead(key);
     this.render();
   }
 

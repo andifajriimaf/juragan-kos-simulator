@@ -1,0 +1,53 @@
+/* Panel konter tetap memakai jendela game dan satu area gulir. */
+#modal-body:has(> .laundry-desk) {
+  padding-top: 0 !important;
+  background: #fbf3e4;
+  scroll-padding-top: 56px;
+  overscroll-behavior: contain;
+}
+#modal-box:has(.laundry-desk) #modal-close { min-height: 44px; min-width: 44px; }
+#modal-body .laundry-desk {
+  flex: none;
+  color: #513927;
+  font-size: calc(13px * var(--ui-text-scale, 1));
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  & nav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0,1fr));
+    background: #fbf3e4;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    gap: 5px;
+    padding-block: 5px;
+  }
+  & button {
+    min-height: 44px;
+    padding: 6px 10px;
+    border: 1px solid #c1d6bd;
+    border-radius: 13px;
+    background: #dfedda;
+    color: #274f3a;
+    font: inherit;
+    font-weight: 750;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  & button[aria-pressed=true], & #btn-laundry-collect-all { background: #32604b; color: #fffdf6; }
+  & button:disabled { background: #f1eadd; color: #776854; border-color: #e5d8bf; cursor: default; }
+  & .laundry-info, & .laundry-report {
+    background: #f7e4be;
+    border-radius: 12px;
+    padding: 7px 10px;
+  }
+  & .laundry-list { display: grid; grid-template-columns: minmax(0,1fr); gap: 6px; margin-top: 6px; }
+  & .card-row { background: #fffdf6; border-color: #ead9bc; }
+  & .card-info { min-width: 0; }
+  & .card-info h3, & .card-meta, & .pill-tag { font-size: inherit !important; line-height: 1.4; }
+  & .card-meta { color: #36604a; }
+  & .card-row button { flex: none; max-width: 46%; }
+  & .card-actions { flex: none; max-width: 38%; }
+  & .card-actions button { max-width: 100%; }
+  & .card-row b { display: block; }
+}
