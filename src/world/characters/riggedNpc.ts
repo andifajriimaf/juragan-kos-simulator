@@ -654,11 +654,13 @@ export function createRiggedGlbNpc(
       // - Rain only: RIGHT hand holds umbrella up
       // - Procedural prop gestures (sweep, water, sip): natural two-hand/one-hand action poses
       const activePropGesture =
-        (!sitting || gestureKind === 'sip') &&
+        (!sitting || gestureKind === 'sip' || gestureKind === 'eat') &&
         !sleepEngaged &&
         gestureTimer > 0 &&
         (gestureKind === 'sweep' ||
           gestureKind === 'water' ||
+          gestureKind === 'eat' ||
+          gestureKind === 'fry' ||
           gestureKind === 'sip' ||
           gestureKind === 'serve_coffee' ||
           gestureKind === 'pet' ||
@@ -766,6 +768,21 @@ export function createRiggedGlbNpc(
         aimBoneToward(bForeR, bHandR, 0.48 + sw * 0.14, 0.18, 0.85, propWeight);
         aimBoneToward(bArmL, bForeL, 0.08 + sw * 0.16, -0.86, 0.48, propWeight);
         aimBoneToward(bForeL, bHandL, -0.42 + sw * 0.20, -0.48, 0.76, propWeight);
+      } else if (activePropGesture === 'fry') {
+        wasCarrying = true;
+        const a = gestureProgress * Math.PI * 5;
+        desiredSpineBend = .085 * propWeight;
+        desiredHeadPitch = .26 * propWeight;
+        aimBoneToward(bArmL,bForeL,.14,-.87,.48,propWeight);
+        aimBoneToward(bForeL,bHandL,.25,-.26,.94,propWeight);
+        aimBoneToward(bArmR,bForeR,-.14+.26*Math.sin(a),-.8,.57,propWeight);
+        aimBoneToward(bForeR,bHandR,.34*Math.sin(a),-.21+.21*Math.cos(a),.93,propWeight);
+      } else if (activePropGesture === 'eat') {
+        wasCarrying = true;
+        const lift = Math.sin(Math.PI * gestureProgress) ** 3;
+        desiredHeadPitch = (.24 - .13*lift) * propWeight;
+        aimBoneToward(bArmR,bForeR,-.16,-.78+.22*lift,.64+.18*lift,propWeight);
+        aimBoneToward(bForeR,bHandR,.18+.34*lift,.05+.84*lift,.92-.90*lift,propWeight);
       } else if (activePropGesture === 'sip') {
         wasCarrying = true;
         const progress = 1 - gestureTimer / Math.max(0.2, gestureDuration);

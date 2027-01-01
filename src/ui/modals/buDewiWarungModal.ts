@@ -1,3 +1,4 @@
+import { BU_DEWI_DEFAULT_DEADLINE_HOUR } from '../../game/economy/buDewiErrand.ts';
 import { supplySpecial, warungSpecial } from '../../game/sideZone/warungSpecial.ts';
 import { openWarungChat } from '../dialogue/warungChat.ts';
 import type { DialogueOpenConfig } from '../dialogue/NpcDialogueUI.ts';
@@ -113,16 +114,18 @@ export function openBuDewiWarungModal(host: BuDewiWarungModalHost): void {
           `
         : '';
 
-  const curEnergy = Math.round(st.energy ?? 100);
+  const curEnergy = Math.floor(st.energy ?? 100);
+  const full = curEnergy >= 100;
+  const validVisit = () => host.currentState() === st && st.day === specialDay && host.isBuDewiOpen();
   const itemsHtml = menu
     .map(
       (m) => `
           <div class="shop-item" style="padding:8px 10px;">
             <div>
               <strong>${m.label}</strong>
-              <div style="font-size:11.5px;color:#15803d;font-weight:700;">+${m.energy}⚡ Energi</div>
+              <div style="font-size:11.5px;color:#15803d;font-weight:700;">${full ? 'Energi penuh' : `+${Math.min(m.energy, 100 - curEnergy)}⚡ Energi`}</div>
             </div>
-            <button class="btn-primary btn-budewi-buy" data-id="${m.id}" style="padding:6px 10px;font-size:12px;">
+            <button class="btn-primary btn-budewi-buy" data-id="${m.id}" ${full ? 'disabled' : ''} style="padding:6px 10px;font-size:12px;">
               Beli (${formatRupiah(m.price)})
             </button>
           </div>
@@ -191,7 +194,11 @@ export function openBuDewiWarungModal(host: BuDewiWarungModalHost): void {
   });
 
   document.getElementById('btn-budewi-errand')?.addEventListener('click', () => {
-    if (!order || order.pickedUp) return;
+    if (!validVisit() || !order || st.buDewiOrder !== order || order.pickedUp || order.day !== st.day) return;
+    if (st.timeOfDay >= (order.deadlineHour ?? BU_DEWI_DEFAULT_DEADLINE_HOUR)) {
+      host.toast('Batas pembelian titipan sudah lewat.', 'warn');
+      return;
+    }
     const live = host.currentState();
     if (live.money < order.cost) {
       sfx.playAlert();
@@ -200,21 +207,11 @@ export function openBuDewiWarungModal(host: BuDewiWarungModalHost): void {
     }
     live.money -= order.cost;
     order.pickedUp = true;
+    host.logBankTx(`Beli titipan Bu Dewi (${order.tenantName})`, -order.cost, 'usaha');
     sfx.playSizzle('fry');
     sfx.playCash();
     host.playPlayerGesture('wave', 0.9);
-    const isPastBedtime = live.timeOfDay >= 21.5 || live.timeOfDay < 6;
-    if (isPastBedtime) {
-      const tRoom = live.rooms[order.roomIndex];
-      if (tRoom?.tenant) host.adjustTenantSatisfaction(tRoom.tenant, -4);
-      host.clampRating(-0.08, 'routine');
-      host.toast(
-        `Titipan ${order.tenantName} baru dibeli lewat jam tidur (21:30)! Rating turun (−0,08★). Tetap taruh di depan pintunya ya.`,
-        'warn'
-      );
-    } else {
-      host.toast(`Bu Dewi: "Ini bungkusannya Juragan!" Antar ${order.itemLabel} ke ${order.tenantName} sebelum jam tidur (21:30).`);
-    }
+    host.toast(`Bu Dewi: "Ini bungkusannya Juragan!" Antar ${order.itemLabel} ke ${order.tenantName} sebelum jam tidur (21:30).`);
     host.syncAndSave();
     host.closeModal();
   });
@@ -222,7 +219,9 @@ export function openBuDewiWarungModal(host: BuDewiWarungModalHost): void {
   host.elModalBody.querySelectorAll<HTMLButtonElement>('.btn-budewi-buy').forEach((btn) => {
     btn.addEventListener('click', () => {
       const item = menu.find((x) => x.id === btn.dataset.id);
-      if (!item) return;
+      if (!item || !validVisit() || !host.elModalBody.contains(btn)) return;
+      const gain = Math.min(item.energy, 100 - (st.energy ?? 100));
+      if (gain <= 0) return;
       const live = host.currentState();
       if (live.money < item.price) {
         sfx.playAlert();
@@ -231,13 +230,13 @@ export function openBuDewiWarungModal(host: BuDewiWarungModalHost): void {
       }
       live.money -= item.price;
       live.totalSpent = (live.totalSpent ?? 0) + item.price;
-      live.energy = Math.min(100, (live.energy ?? 100) + item.energy);
+      live.energy = (live.energy ?? 100) + gain;
       host.logBankTx(`Jajan Warung Bu Dewi: ${item.label}`, -item.price, 'belanja');
       sfx.playSizzle('fry');
       sfx.playBell();
       host.playPlayerGesture('celebrate', 0.85);
       host.spawnPlayerFeedback('sparkle');
-      host.toast(`Mantap! Makan ${item.label} di Warung Bu Dewi (+${item.energy}⚡ Energi -> ${Math.round(live.energy)}%).`);
+      host.toast(`Mantap! Makan ${item.label} di Warung Bu Dewi (+${Math.ceil(gain)}⚡ Energi -> ${Math.round(live.energy)}%).`);
       host.syncAndSave();
       host.openBuDewiWarungModal();
     });

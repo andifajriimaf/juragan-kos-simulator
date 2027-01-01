@@ -13,6 +13,8 @@ export type CharacterGesture =
   | 'celebrate'
   | 'sweep'
   | 'water'
+  | 'eat'
+  | 'fry'
   | 'sip'
   | 'serve_coffee'
   | 'pet';

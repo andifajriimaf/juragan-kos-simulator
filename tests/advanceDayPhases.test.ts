@@ -350,3 +350,25 @@ test('misi rating darurat tetap berjalan pada rating 1,5–1,99 hingga target 2,
   settleMorningSurprises(ctx);
   assert.match(ctx.bankruptcyTriggered ?? '', /Selamatkan Nama Kos/);
 });
+
+for (const [scenario, pickedUp, payoutReceived, delta] of [
+  ['unspent advance', false, false, -23_000],
+  ['sleeping recipient, late delivery', true, false, 2_500],
+  ['WA already paid', true, true, 0],
+] as const) {
+  test('overnight warung settlement: ' + scenario, () => {
+    const st = createInitialState();
+    st.money = 100_000;
+    st.rooms[0].tenant = makeTenant({ activity: 'sleeping' });
+    st.buDewiOrder = {
+      roomIndex: 0, tenantName: 'Budi', itemLabel: 'Pecel', cost: 23_000, tip: 4_500,
+      paidUpfront: true, status: 'accepted', day: st.day, pickedUp, placedAtDoor: pickedUp,
+      deliveredHour: pickedUp ? 22 : undefined, notifiedViaWa: pickedUp, payoutReceived,
+    };
+    const {ctx, calls} = createHarness(st);
+    settleSideBusinessAndOvernight(ctx);
+    assert.equal(st.money, 100_000 - ECONOMY_CONFIG.monthlyBills.dailyMinorOpCost + delta);
+    assert.deepEqual(calls.bankTxs.filter(tx => tx.title.includes('Bu Dewi')).map(tx => tx.amount), delta ? [delta] : []);
+    assert.equal(st.buDewiOrder, null);
+  });
+}
