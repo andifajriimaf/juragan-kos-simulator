@@ -13677,3 +13677,22 @@ body.village-cinematic-active #hud-obj-arrow { display: none !important; }
 #modal-box #modal-body .settings-shell .settings-tabs {
   position: sticky; top: 0; z-index: 2;
 }
+
+#laundry-serve-bar:not(.hidden) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 4px 3px 12px;
+}
+#laundry-serve-bar span { overflow: hidden; text-overflow: ellipsis; }
+#laundry-serve-bar button {
+  flex: none;
+  pointer-events: auto;
+  min-height: 36px;
+  border: 0;
+  border-radius: 24px;
+  padding: 0 12px;
+  font: inherit;
+  background: #d4f3e5;
+  color: #204945;
+}

@@ -9,7 +9,7 @@ export interface LaundryMachineInteractHost {
   ensureRisk(): NonNullable<GameState['risk']>;
   openLaundryMachinePrepModal(machineIdx: number, fromModal: boolean): void;
   openLaundryPanelModal(tab?: 'manage' | 'machines'): void;
-  focusLaundryCamera(target: 'counter' | 'machines'): void;
+  focusLaundryCamera(target: 'counter' | 'machines' | 'rack'): void;
   syncAndSave(): void;
   toast(msg: string, tone?: 'ok' | 'warn' | 'danger'): void;
 }
@@ -24,6 +24,7 @@ export function handleLaundryMachineInteractAction(
   const m = laundry.machines[machineIdx];
   if (!m) return;
   const held = laundry.held;
+  if (m.status !== 'done') host.focusLaundryCamera('machines');
 
   if ((m.status === 'idle' || m.status === 'prep_wash') && needsService(m)) {
     host.openLaundryPanelModal('manage');
@@ -103,6 +104,7 @@ export function handleLaundryMachineInteractAction(
     host.toast('Tangan masih penuh! Selesaikan cucian yang sedang kamu bawa dulu.', 'warn');
     return;
   }
+  host.focusLaundryCamera(host.state.upgrades.laundry_mewah ? 'rack' : 'machines');
   laundry.held = {
     customerId: m.customerId!,
     customerName: m.customerName,

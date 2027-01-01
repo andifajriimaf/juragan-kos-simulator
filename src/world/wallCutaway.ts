@@ -8,6 +8,9 @@ import { isPointInsideLaundryInterior, LAUNDRY_LOT } from './laundryBounds.ts';
 import { segmentIntersectsBox2D } from './kosUtils.ts';
 import type { RoomVisuals } from './KosWorld';
 
+// Link the two separate wall batches without serializing scene objects into userData.
+export const laundrySideWalls = new WeakMap<THREE.Object3D, THREE.Object3D>();
+
 /** Bagian KosWorld yang dibaca & ditulis cutaway dinding. */
 export interface WallCutawayHost {
   readonly currentSideBusiness: string;
@@ -37,6 +40,8 @@ export function updateWallCutawayState(
     if (host.laundryBackWall) {
       const blocksBack = segmentIntersectsBox2D(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, lcx - 5.0, lcx + 5.0, lcz - 3.9, lcz - 3.45);
       host.laundryBackWall.visible = !blocksBack;
+      const side = laundrySideWalls.get(host.laundryBackWall);
+      if (side) side.visible = !(playerInLaundryBounds && cameraPos.x < lcx - 4.75);
     }
     if (host.laundryRightWall) {
       const blocksRight = segmentIntersectsBox2D(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, lcx + 4.65, lcx + 5.1, lcz - 3.9, lcz + 3.85);

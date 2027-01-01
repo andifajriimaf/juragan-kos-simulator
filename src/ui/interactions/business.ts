@@ -137,6 +137,7 @@ export function performLaundryIroningInteraction(host: BusinessInteractionHost):
     return;
   }
   sfx.playClick();
+  host.setLaundryCamView('ironing');
   launchLaundryIronMinigame(host, held.customerName, (manual) => {
     held.ironed = true;
     if (manual) held.ironBonus = true;

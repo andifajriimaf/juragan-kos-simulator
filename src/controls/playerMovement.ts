@@ -28,6 +28,7 @@ export interface PlayerMovementHost extends CameraAutoAlignHost {
   readonly moveSpeed: number;
   readonly playerRadius: number;
   readonly playerPos: THREE.Vector3;
+  readonly movementYaw?: number;
   readonly laundryCamView: LaundryCamView;
   readonly canSprint: boolean;
   readonly hasBlockB: boolean;
@@ -88,7 +89,7 @@ export function advanceDepartureWalk(host: PlayerMovementHost, dt: number, out: 
 export function computeManualMoveVelocity(
   host: PlayerMovementHost,
   dt: number,
-  state: GameState,
+  _state: GameState,
   out: MoveVelocity
 ): MoveVelocity {
   out.vx = 0;
@@ -121,31 +122,10 @@ export function computeManualMoveVelocity(
     }
     const activeSpeed = wantsSprint ? host.moveSpeed * 1.38 : host.moveSpeed;
     host.isSprinting = wantsSprint;
-    if (host.isInsideLaundry(state) && host.laundryCamView !== 'free') {
-      // Align WASD / joystick directly to the active Laundry camera angle
-      let fwdX = 0;
-      let fwdZ = -1;
-      if (host.laundryCamView === 'overview') {
-        fwdX = 0.54;
-        fwdZ = -0.84;
-      } else if (host.laundryCamView === 'counter') {
-        fwdX = 0;
-        fwdZ = 1;
-      } else if (host.laundryCamView === 'machines') {
-        fwdX = 0;
-        fwdZ = -1;
-      } else if (host.laundryCamView === 'ironing') {
-        fwdX = 1;
-        fwdZ = 0;
-      }
-      const rightX = -fwdZ;
-      const rightZ = fwdX;
-      out.vx = (fwdX * forward + rightX * strafe) * activeSpeed * dt;
-      out.vz = (fwdZ * forward + rightZ * strafe) * activeSpeed * dt;
-    } else if (host.cameraMode === 'isometric') {
-      // Move aligned to current rotated isometric camera yaw (works inside Laundry 360° POV too!)
-      const fwdX = -Math.sin(host.isoYaw);
-      const fwdZ = -Math.cos(host.isoYaw);
+    if (host.cameraMode === 'isometric') {
+      const yaw = host.movementYaw ?? host.isoYaw;
+      const fwdX = -Math.sin(yaw);
+      const fwdZ = -Math.cos(yaw);
       const rightX = -fwdZ;
       const rightZ = fwdX;
       out.vx = (fwdX * forward + rightX * strafe) * activeSpeed * dt;
