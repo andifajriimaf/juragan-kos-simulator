@@ -1,3 +1,4 @@
+import { todayInvitation } from '../../game/tenant/courtyard.ts';
 import { renderKosLife } from './kosLifeCard.ts';
 import { agendaIcon } from './agendaUi.ts';
 // Layar Rival & Prestasi di HP Juragan (tab "rival"): perbandingan dengan Kos
@@ -64,7 +65,7 @@ export function renderRivalTab(st: GameState, view: RivalTabView): string {
       </div>
       <div class="compact-tabs">
         <button data-rival-tab="rival" aria-pressed="${view.rivalTab === 'rival'}">Rival</button>
-        <button data-rival-tab="cerita" aria-pressed="${view.rivalTab === 'cerita'}">Cerita</button>
+        <button data-rival-tab="cerita" aria-pressed="${view.rivalTab === 'cerita'}">Cerita${todayInvitation(st) ? ' •' : ''}</button>
         <button data-rival-tab="prestasi" aria-pressed="${view.rivalTab === 'prestasi'}">Prestasi</button>
       </div>
       <div class="phone-scroll-body agenda-body compact awards">

@@ -1,3 +1,4 @@
+import { offerInvitation } from '../../game/tenant/courtyard.ts';
 import { availableVisit, canSayGoodbye, kosLifeMorning } from '../../game/tenant/kosLife.ts';
 import { escapeHtml } from '../html.ts';
 import { recordTenantDeparture } from '../../game/tenant/tenantDeparture.ts';
@@ -208,6 +209,9 @@ export function settleMorningSurprises(ctx: AdvanceDayCtx): void {
     }
     if (alumniGift.summaryLine) events.push(alumniGift.summaryLine);
   }
+
+  const invitation = !alumniGift?.triggered && !ctx.bankruptcyTriggered && offerInvitation(st);
+  if (invitation) events.push('🌿 ' + invitation.title + ' · Hari ini di HP → Prestasi → Cerita. Boleh dilewati.');
 
   // #33 Jalur Referensi Teman: penghuni puas (≥85%) & ♥≥3 mengirim rekomendasi teman via WA
   const referral = tryCreateTenantReferralProspect(

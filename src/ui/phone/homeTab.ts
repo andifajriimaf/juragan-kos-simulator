@@ -1,3 +1,4 @@
+import { todayInvitation } from '../../game/tenant/courtyard.ts';
 // Layar Beranda HP Juragan: widget saldo/kamar, grid aplikasi dan panduan.
 
 import { getCurrentWeeklyChallenge } from '../../game/core/weeklyChallengeRules.ts';
@@ -312,7 +313,7 @@ function renderHomeApps(ctx: HomeSectionCtx): { primary: string; more: string } 
     shop: { color: 'shop', short: 'Toko', icon: svgShop },
     renovasi: { color: 'renov', short: 'Renov', icon: svgRenov },
     staf: { color: 'staff', short: 'Staf', icon: svgStaff },
-    rival: { color: 'rival', short: 'Prestasi', compact: 'Piala', icon: svgRival, count: claimableAchCount },
+    rival: { color: 'rival', short: 'Prestasi', compact: 'Piala', icon: svgRival, count: claimableAchCount + (todayInvitation(st) ? 1 : 0) },
     usaha: { color: 'shop', short: 'Usaha', icon: '🏪' },
     panduan: { color: 'map', short: 'Panduan', compact: 'Tips', icon: '📖' },
     theme: { color: 'theme', short: 'Tema HP', icon: svgTheme },

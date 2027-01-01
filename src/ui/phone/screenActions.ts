@@ -865,6 +865,13 @@ function handlePhoneRivalSection(ctx: PhoneClickCtx): boolean {
     host.cb.onClaimAchievement(claimAchBtn.dataset.claimAch!);
     return true;
   }
+  const offer = pick('[data-kos-choice]');
+  if (offer) {
+    click();
+    host.cb.onKosChoice?.(Number(offer.dataset.day), offer.dataset.offer ?? '', Number(offer.dataset.kosChoice));
+    host.render();
+    return true;
+  }
   const invite = pick('[data-invite-alumni]');
   if (invite) {
     const kind = invite.dataset.inviteAlumni;

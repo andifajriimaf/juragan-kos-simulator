@@ -1,3 +1,4 @@
+import { answerInvitation } from '../../game/tenant/courtyard.ts';
 // Callback aplikasi HP Juragan (WA, Toko, Staf, Tanaman, Pinjaman, Tema, Tugas).
 // Dipindah dari `main.ts` supaya orkestrator tidak lagi memegang aturan bisnis HP.
 // Teks, harga, urutan cek, dan angka TIDAK diubah — hanya sumber `this` diganti host.
@@ -1013,6 +1014,12 @@ function phoneThemeCallbacks(host: PhoneCallbacksHost): Partial<PhoneCallbacks> 
     },
     onClaimWeeklyChallenge: () => {
       host.claimWeeklyChallenge();
+    },
+    onKosChoice: (day, kind, choice) => {
+      const text = answerInvitation(host.state, host, day, kind, choice);
+      if (!text) return;
+      host.syncAndSave();
+      host.toast(text);
     },
     onInviteAlumni: (index, kind) => {
       if (!inviteAlumni(host.state, index, kind)) return;

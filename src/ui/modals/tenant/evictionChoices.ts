@@ -1,3 +1,4 @@
+import { leaveNote } from '../../../game/tenant/courtyard.ts';
 import { canSayGoodbye } from '../../../game/tenant/kosLife.ts';
 import { recordTenantDeparture } from '../../../game/tenant/tenantDeparture.ts';
 import { formatRp as formatRupiah } from '../../../data/data.ts';
@@ -46,9 +47,11 @@ export function addEvictionChoices(ctx: TenantChoiceCtx): void {
               (sp.tenantRosterDetails ??= {})[String(room.id)] = {
                 id: t.id, relationship: t.loyalty ?? 50, satisfaction: t.satisfaction ?? 80,
               };
+              leaveNote(st, t, room.id);
               room.tenant = null;
               host.syncAndSave();
               host.closeRpgDialogue();
+              host.toast('Ada surat perpisahan di HP → Prestasi → Cerita.');
             },
           },
         ],

@@ -159,6 +159,7 @@ export function openCharacterArcStepDialog(
         host.state.cariKosReviews = host.state.cariKosReviews.slice(0, 12);
       }
     }
+    if (arcId === 'dimas' && stepIdx === 0) t.dimasGrantedTime = !isB;
     if (!isB && arcId === 'dimas' && stepIdx === 0) {
       t.nextBillDay = (t.nextBillDay ?? nextRentBillDay(host.state.day)) + 3;
     }
@@ -172,6 +173,7 @@ export function openCharacterArcStepDialog(
       t.storyArcStep = stepIdx + 1;
       if (t.storyArcStep >= 3) {
         t.storyArcDone = true;
+        t.letterDueDay = host.state.day + 3;
         if (!sp.completedCharacterArcs?.includes(arcId)) sp.completedCharacterArcs?.push(arcId);
       }
     }

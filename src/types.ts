@@ -273,6 +273,8 @@ export interface TenantData {
   storyArcFailed?: boolean;
   storyArcOutcome?: string;
   storyArcReconciled?: boolean;
+  letterDueDay?: number;
+  dimasGrantedTime?: boolean;
   storyArcFollowupSeen?: boolean;
   politePayDay?: number; // Hari janji bayar jika ditagih baik-baik / dikasih tempo
   partialRentPaid?: number; // Cicilan 50% yang sudah dibayar agar pelunasan hanya menagih sisa
@@ -471,6 +473,7 @@ export interface RandomEventTrackerState {
 
 export interface AlumniEntry {
   name: string; roomId: number; day: number; archetype: string;
+  weddingLetterDay?: number;
   visit?: { kind: 'reuni' | 'berbagi'; day: number; completed: boolean };
   relationship?: number; reason?: 'pindah_baik' | 'tidak_diketahui';
 }
@@ -585,6 +588,9 @@ export interface StoryProgress {
   /** #41 Hari terakhir alumni mengirim kabar & oleh-oleh via WA. */
   kosFriends?: { a: string; b: string; since: number; stage: number }[];
   kosMoments?: { day: number; sender: string; text: string }[];
+  courtyard?: { day: number; kind: string; nextDay: number; answered?: boolean };
+  farewellNotes?: { day: number; sender: string; text: string }[];
+  bayuReferralDay?: number;
   lastKosMomentDay?: number;
   lastVisitDay?: number;
   lastAlumniGiftDay?: number;

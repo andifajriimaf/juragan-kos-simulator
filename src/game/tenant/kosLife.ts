@@ -1,3 +1,4 @@
+import { alumniWedding, residentLetter } from './courtyard.ts';
 import type { AlumniEntry, GameState, TenantData } from '../../types.ts';
 import { evaluateAllNeighborPairs } from './neighborChemistry.ts';
 
@@ -108,7 +109,7 @@ function sharedActivity(a: TenantData, b: TenantData) {
 export function kosLifeMorning(st: GameState): Moment | undefined {
   const sp = st.story;
   if (!sp || st.testMode || sp.lastKosMomentDay === st.day) return;
-  const moment = visitMorning(st) ?? neighbourMorning(st);
+  const moment = visitMorning(st) ?? residentLetter(st) ?? neighbourMorning(st) ?? alumniWedding(st);
   if (moment) {
     sp.lastKosMomentDay = st.day;
     const history = Array.isArray(sp.kosMoments) ? sp.kosMoments : [];

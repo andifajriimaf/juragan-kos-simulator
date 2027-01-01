@@ -1,3 +1,4 @@
+import { ECONOMY_CONFIG } from '../../data/economyConfig.ts';
 import type { GameState } from '../../types.ts';
 import { GARDEN_CROPS, getGardenHarvestBagStock } from './gardenRules.ts';
 import { FISHING_CATCHES, getFishBagStock } from './fishingRules.ts';
@@ -15,11 +16,12 @@ export function warungSpecial(st: GameState, day = st.day) {
   const [name, fish, crop] = specials[(Math.max(1, Math.floor(day)) - 1) % specials.length];
   const fishSpec = FISHING_CATCHES[fish];
   const veg = GARDEN_CROPS[crop];
-  const price = Math.round((fishSpec.sellPrice + veg.sellPrice) * 1.2);
+  const recipeBonus = st.story?.mbahDarmiRecipeUnlocked ? ECONOMY_CONFIG.sideBusiness.mbahDarmiRecipeBonusPerServe : 0;
+  const price = Math.round((fishSpec.sellPrice + veg.sellPrice) * 1.2) + recipeBonus;
   const fishCount = getFishBagStock(st)[fish] - (st.leftLotFishing?.trophyFishStock?.[fish] ?? 0);
   const vegCount = getGardenHarvestBagStock(st)[crop];
   const done = st.warungSpecialDay === day;
-  return { name, fish, crop, price, done, fishCount, vegCount,
+  return { name, fish, crop, price, recipeBonus, done, fishCount, vegCount,
     ingredients: '1 ' + fishSpec.shortName + ' + 1 ' + veg.name,
     ready: !done && fishCount >= 1 && vegCount >= 1 };
 }

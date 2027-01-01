@@ -1,3 +1,4 @@
+import { benefits, todayInvitation } from '../../game/tenant/courtyard.ts';
 import type { GameState } from '../../types.ts';
 import { alumniLetter, availableVisit } from '../../game/tenant/kosLife.ts';
 import { escapeHtml } from '../html.ts';
@@ -21,5 +22,17 @@ export function renderKosLife(st: GameState): string {
   const journal = history.length ? `<details class="mini-fold"><summary>💌 Kenangan kos (${history.length})</summary>
     ${history.slice(-8).reverse().map(m => `<p><b>Hari ${Number(m.day)} · ${escapeHtml(m.sender)}</b><br>${escapeHtml(m.text)}</p>`).join('')}
     </details>` : '';
-  return card + journal;
+  const notes = sp.farewellNotes ?? [];
+  const letters = notes.length ? `<details class="mini-fold"><summary>Surat perpisahan (${notes.length})</summary>
+    ${notes.slice(-12).reverse().map(n => `<p><b>Hari ${Number(n.day)} · ${escapeHtml(n.sender)}</b><br>${escapeHtml(n.text)}</p>`).join('')}
+    </details>` : '';
+  const item = todayInvitation(st);
+  const invitation = item ? `<div class="cal-detail-card"><b>🌿 ${item.title}</b> · Hari ini saja
+    <p>${item.prompt}</p>
+    <div style="display:flex;flex-wrap:wrap;gap:6px">
+      ${item.choices.map(([label, reward], i) => `<button class="${i ? 'btn-primary' : 'btn-success'}"
+        style="flex:1 1 138px;min-height:44px;white-space:normal" data-kos-choice="${i}" data-offer="${item.id}" data-day="${Number(st.day)}"
+        ${reward === 'akrab' && !st.rooms.some(r => r.tenant) ? 'disabled' : ''}>${label}<br>${benefits[reward]}</button>`).join('')}
+    </div><small>Boleh dilewati tanpa penalti.</small></div>` : '';
+  return invitation + card + journal + letters;
 }
