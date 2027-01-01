@@ -15,6 +15,23 @@ export function filterPhoneRows(root: HTMLElement, st: GameState) {
   const txQuery = value('txquery'), txSort = value('txsort'), waQuery = value('waquery');
   const includesWords = (haystack: string, needle: string) =>
     needle.split(/\s+/).every(word => haystack.toLowerCase().includes(word));
+  const catalogEmpty = root.querySelector<HTMLElement>('[data-empty-catalog]');
+  if (catalogEmpty) {
+    const mode = value('renov'), requested = value('need'), words = value('product');
+    let shown = 0;
+    root.querySelectorAll<HTMLElement>('.renov-item, .shop-grid-card').forEach(card => {
+      const name = card.dataset.productName ?? card.querySelector('b')?.textContent ?? '';
+      const buy = mode === 'buy' && card.querySelector('.buy:enabled') && card.dataset.owned !== 'true';
+      card.hidden = mode === 'buy' ? !buy : mode === 'new' ? card.classList.contains('installed')
+        : mode === '' && ((!!requested && !card.classList.contains('shop-requested')) ||
+          !includesWords(name + ' ' + (card.querySelector('summary b')?.textContent ?? ''), words));
+      if (!card.hidden) shown++;
+    });
+    catalogEmpty.hidden = shown > 0;
+    root.querySelectorAll<HTMLElement>('.phone-shop-body > .phone-sub-heading').forEach(heading => {
+      heading.hidden = !heading.nextElementSibling?.querySelector('.shop-grid-card:not([hidden])');
+    });
+  }
   const transactionHeader = root.querySelector('.bank-header .bank-sub');
   const search = root.querySelector('.agenda-search');
   if (transactionHeader && search) {
