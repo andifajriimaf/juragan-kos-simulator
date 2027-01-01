@@ -1,3 +1,4 @@
+import { deferAbsentVisual } from './marketTransforms.ts';
 import { bindPalmUmbrella, createPalmUmbrellaMesh } from '../handPropMeshes.ts';
 import { shadowInView } from './marketCaster.ts';
 import { Box3, Vector3, Camera, Group, MeshStandardMaterial, Frustum, InstancedMesh, Matrix4, Mesh, Object3D, Scene } from 'three';
@@ -30,6 +31,7 @@ export class MarketUmbrellas {
       this.template = group;
     }
     const holder = this.template.clone();
+    deferAbsentVisual(holder);
     const dome = holder.getObjectByName('marketUmbrellaDome');
     if (!(dome instanceof Mesh) || !(dome.parent instanceof Group) || !(dome.material instanceof MeshStandardMaterial)) {
       throw new Error('Invalid market umbrella template');
@@ -39,6 +41,7 @@ export class MarketUmbrellas {
     dome.material = fabric;
     return bindPalmUmbrella(holder, dome.parent, fabric);
   };
+  private readonly ranges: { start: number; count: number }[] = [];
   private readonly batches: InstancedMesh[] = [];
   private readonly shadowBounds = new Box3();
   private readonly corner = new Vector3();
@@ -76,6 +79,7 @@ export class MarketUmbrellas {
         batch.name = 'marketUmbrellaHardware';
         scene.add(batch);
         this.batches.push(batch);
+        this.ranges.push({ start: 0, count: 0 });
       }
     }
     if (parts.length === this.batches.length) this.sources.push({ root, holder, parts });
@@ -101,7 +105,14 @@ export class MarketUmbrellas {
     for (let i = 0; i < this.batches.length; i++) {
       const batch = this.batches[i];
       batch.visible = batch.count > 0;
-      if (batch.visible) batch.instanceMatrix.needsUpdate = true;
+      if (batch.visible) {
+        // Every live instance is rewritten above, even after a skipped draw.
+        const range = this.ranges[i];
+        range.count = batch.count * 16;
+        batch.instanceMatrix.clearUpdateRanges();
+        batch.instanceMatrix.updateRanges.push(range);
+        batch.instanceMatrix.needsUpdate = true;
+      }
     }
   }
 
@@ -151,6 +162,6 @@ export class MarketUmbrellas {
     this.owned.clear();
     this.template = undefined;
     this.dome = undefined;
-    this.domes.length = this.sources.length = this.batches.length = 0;
+    this.ranges.length = this.domes.length = this.sources.length = this.batches.length = 0;
   }
 }
