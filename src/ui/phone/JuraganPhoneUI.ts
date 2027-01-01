@@ -109,6 +109,7 @@ export interface PhoneCallbacks {
   onFulfillCommunityOrder?: () => void;
   onClaimAlbumMilestone?: (milestoneId: 'half' | 'full') => void;
   onPayLebaranThr?: () => void;
+  onFestivalToday?: () => void;
   onOpenRooms?: (roomId?: number) => void;
   /** Lompat cepat (fast travel) dari Peta Kos ke titik strategis. */
   onFastTravel?: (targetId: FastTravelTargetId) => void;

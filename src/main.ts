@@ -38,6 +38,7 @@ import {
 
 import * as THREE from 'three';
 import './style.css';
+import './ui/modals/festivalPlay.css';
 import './ui/modals/laundryDesk.css';
 import { bindAccessibility } from './ui/settings/accessibility';
 import { setMaxProceduralTextureSize, setTextureMaxAnisotropy, setTextureQualityScale } from './world/stylized';
@@ -262,6 +263,7 @@ import {
 } from './ui/dialogue/storyEpisodes';
 import type { VillageNpcId } from './story/friendship';
 import {
+  openFestivalToday,
   maybeTriggerDailyDramaDialog,
   maybeTriggerDilemmaOrWeeklyOrIncidentDialog,
   type DailyEventsHost,
@@ -1503,6 +1505,7 @@ class JuraganKosGame {
       claimWeeklyChallenge: () => this.claimWeeklyChallenge(),
       claimDailyTaskChallenge: () => this.claimDailyTaskChallenge(),
       claimEndgameGoal: (id) => this.handleClaimEndgameGoal(id),
+      openFestivalToday: () => openFestivalToday(this.getDailyEventsHost()),
       fulfillCommunityOrder: () => this.handleFulfillCommunityOrder(),
       claimAlbumMilestone: (milestoneId) => this.handleClaimAlbumMilestone(milestoneId),
       payLebaranThr: () => this.payLebaranThr(),
@@ -5253,6 +5256,7 @@ class JuraganKosGame {
 
   private getDailyEventsHost(): DailyEventsHost {
     return {
+      openModal: (title, html) => this.openModal(title, html),
       state: this.state,
       world: this.world,
       ensureRisk: () => this.ensureRisk(),

@@ -534,6 +534,7 @@ export interface StoryProgress {
   cheapRepairDueDay?: number;
   lastWeeklyEventDay?: number;
   seenWeeklyEvents?: string[];
+  festivalStamps?: Partial<Record<import('./game/core/seasons').SeasonId, string>>;
   seenSeasonalFestivals?: string[];
   lastIncidentDay?: number;
   kosMelatiBought?: boolean;
