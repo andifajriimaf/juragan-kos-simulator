@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { doorSides, accessError, halfDepth, halfWidth, placementError, readLayout, worldPoint,
   type Item, type Layout, type PieceId, type Placement } from '../game/core/ownerDecor.ts';
 import { ownerRoomSize, OWNER_ROOM_ANNEX_WIDTH, OWNER_ROOM_ORIGIN_X, OWNER_ROOM_ORIGIN_Z } from '../game/core/ownerRoom.ts';
-import { buildPartition } from './ownerPartitionModel';
-import { isPartitionId, nextPartitionId, PARTITIONS, partitionKind, type PartitionId, type PartitionKind } from '../game/core/ownerPartitions.ts';
+import { addDoorDetail, buildPartition } from './ownerPartitionModel';
+import { isDoor, panelSpan, isPartitionId, nextPartitionId, PARTITIONS, partitionKind, type PartitionId, type PartitionKind } from '../game/core/ownerPartitions.ts';
 import { batchDecor, batchOwnerHouseParts } from './ownerHouseBatch';
 import { mountChoices, resolveMount } from '../game/core/ownerMounts.ts';
 import { isOwnedId, OWNER_FURNITURE_CATALOG, readOwnerFurniture, type OwnedId, type OwnedFurniture, type OwnerFurnitureInventory, type FurnitureSku, type FurnitureSpec } from '../game/core/ownerFurniture.ts';
@@ -127,6 +127,14 @@ export class OwnerLayout {
       this.onWindowChanged?.(this.items.some(q => q.mount === 'window'));
       return;
     }
+    if (isPartitionId(item.id) && Object.hasOwn(p,'span')) {
+      const kind = partitionKind(item.id);
+      if (kind) {
+        item.span = panelSpan(kind,p.span);
+        item.width = item.span ?? PARTITIONS[kind].width;
+        item.root.scale.x = item.width / PARTITIONS[kind].width;
+      }
+    }
     item.x = p.x;
     item.z = p.z;
     item.turn = p.turn;
@@ -170,7 +178,7 @@ export class OwnerLayout {
 
   snapshot(): Layout {
     const layout: Layout = {};
-    for (const { id, x, z, turn, anchor } of this.items) layout[id] = { x, z, turn, ...(anchor ? { anchor } : {}) };
+    for (const { id, x, z, turn, anchor, span } of this.items) layout[id] = { x, z, turn, ...(span ? {span} : {}), ...(anchor ? { anchor } : {}) };
     return layout;
   }
 
@@ -194,20 +202,32 @@ export class OwnerLayout {
     const item = this.add(id, buildPartition(kind), pose.x, pose.z, 0, [spec.width, spec.depth]);
     item.label = spec.label;
     item.height = spec.height;
-    if (kind==='door') {
+    if (isDoor(kind)) {
       item.jamb={minX:0,maxX:0,minZ:0,maxZ:0};
       this.colliders.push(item.jamb);
-      const mat=new THREE.MeshStandardMaterial({color:0x618776,roughness:.8});
-      item.doors=[-1,1].map(dir=>{
-        const leaf=new THREE.Mesh(new THREE.BoxGeometry(.5,2.17,.08),mat);
-        leaf.position.set(dir*.75,1.085,0);
-        item.root.add(leaf);
-        return leaf;
-      });
+      if (kind !== 'arch') {
+        const glass = kind === 'glass';
+        const mat=new THREE.MeshStandardMaterial({color:glass ? 0xb4e0dc : kind === 'wood' ? 0xb37649 : 0x618776,
+          roughness:glass ? .17 : .8, transparent:glass, opacity:glass ? .5 : 1, depthWrite:!glass});
+        item.doors=[-1,1].map(dir=>{
+          const leaf=new THREE.Mesh(new THREE.BoxGeometry(.5,2.17,.08),mat);
+          leaf.position.set(dir*.75,1.085,0);
+          if (kind !== 'door') addDoorDetail(leaf,dir,glass);
+          item.root.add(leaf);
+          return leaf;
+        });
+      }
     }
     this.partitions.push(item);
     this.move(item, pose);
     return item;
+  }
+
+  drawWall(pose: Placement) {
+    const id = nextPartitionId('wall', this.partitions);
+    const span = panelSpan('wall',pose.span);
+    if (!id || !span) return;
+    return this.putPartition(id,'wall',{...pose,span});
   }
 
   installPartition(kind: PartitionKind) {
@@ -348,7 +368,10 @@ export class OwnerLayout {
       const sameModel = this.inventory.items.some(p => p.id === item.id && p.sku === item.sku);
       if (!sameModel || !layout[item.id] || (item.mount && item.mount !== 'floor')) this.store(item.id);
     }
-    for (const item of this.items) if (!item.mount || item.mount === 'floor') this.move(item, layout[item.id] ?? item.initial);
+    for (const item of this.items) if (!item.mount || item.mount === 'floor') {
+      const pose = layout[item.id] ?? item.initial;
+      this.move(item,isPartitionId(item.id) ? {...pose,span:pose.span} : pose);
+    }
     for (const item of this.items) if (item.mount === 'wall') this.move(item, layout[item.id] ?? item.initial);
     const warehouse = [...this.warehouse];
     for (const p of warehouse) {

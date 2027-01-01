@@ -581,9 +581,12 @@ export class OwnerRoomScene {
         panel.doors[0].position.x=-next;
         panel.doors[1].position.x=next;
       }
+      // Include the shoulders and release a little later to avoid flicker at corners.
+      // Only the rendered panel changes. The walkable opening stays the same.
+      const pad=panel.root.scale.y<1 ? .22 : .14;
       const blocked = segmentIntersectsBox2D(camX,camZ,playerX,playerZ,
-        jamb?Math.min(c.minX,jamb.minX):c.minX,jamb?Math.max(c.maxX,jamb.maxX):c.maxX,
-        jamb?Math.min(c.minZ,jamb.minZ):c.minZ,jamb?Math.max(c.maxZ,jamb.maxZ):c.maxZ);
+        (jamb?Math.min(c.minX,jamb.minX):c.minX)-pad,(jamb?Math.max(c.maxX,jamb.maxX):c.maxX)+pad,
+        (jamb?Math.min(c.minZ,jamb.minZ):c.minZ)-pad,(jamb?Math.max(c.maxZ,jamb.maxZ):c.maxZ)+pad);
       panel.root.scale.y = blocked ? 0.14 : 1;
       const art = panel.art;
       if (art) for (let n = 0; n < art.length; n++) art[n].visible = !blocked;

@@ -1,7 +1,7 @@
 import { builtInArt, manualAnchor, supportedBy } from './ownerWallFaces.ts';
 import { resolveMount } from './ownerMounts.ts';
 import { isOwnedId, type OwnedId, type FurnitureMount } from './ownerFurniture.ts';
-import { isPartitionId, PARTITION_LIMIT, PARTITIONS, partitionKind, type PartitionId } from './ownerPartitions.ts';
+import { isDoor, panelSpan, isPartitionId, PARTITION_LIMIT, PARTITIONS, partitionKind, type PartitionId } from './ownerPartitions.ts';
 import { ownerRoomSize, OWNER_ROOM_HALF_WIDTH, OWNER_ROOM_ANNEX_WIDTH, OWNER_ROOM_HALF_DEPTH, OWNER_ROOM_ORIGIN_X, OWNER_ROOM_ORIGIN_Z } from './ownerRoom.ts';
 
 export const furnitureNames = {
@@ -15,7 +15,7 @@ export const furnitureNames = {
 };
 export type PieceId = keyof typeof furnitureNames | OwnedId | PartitionId;
 export function isPieceId(id:string): id is PieceId { return Object.hasOwn(furnitureNames,id) || isOwnedId(id) || isPartitionId(id); }
-export interface Placement { x: number; z: number; turn: number; anchor?: string }
+export interface Placement { x: number; z: number; turn: number; anchor?: string; span?: number }
 export type Layout = Partial<Record<PieceId, Placement>>;
 export interface Item extends Placement {
   id: PieceId;
@@ -44,7 +44,8 @@ export function readLayout(raw: unknown): Layout {
         ((owned || Object.hasOwn(builtInArt,id)) && manualAnchor(anchor)) ||
         (owned && /^(window|(?:left|right|back|annex)-[1-3]|owned-[1-9]\d{0,8})$/.test(anchor))
       );
-      result[id] = { x, z, turn, ...(valid ? { anchor } : {}) };
+      const span = panelSpan(partitionKind(id),pose.span);
+      result[id] = { x, z, turn, ...(span ? {span} : {}), ...(valid ? { anchor } : {}) };
     }
   }
   return result;
@@ -67,6 +68,7 @@ export function worldPoint(p: Placement, dx: number, dz: number, yaw = 0) {
 
 const flat = (p: Item) => p.flat ?? (p.id === 'rug' || p.id === 'mat');
 export function furnitureLabel(p: Item) {
+  if (p.span) return (p.id.startsWith('partition-window-') ? 'Jendela ' : 'Tembok ') + p.span.toFixed(1) + ' m';
   if (p.label) return p.label;
   if (isOwnedId(p.id)) return 'Furnitur';
   if (isPartitionId(p.id)) {
@@ -138,7 +140,7 @@ export function accessError(items: readonly Item[], house: number, mode: 'edit' 
   const maxX = 3.15 + extraWidth, minZ = -2.2 - extraDepth;
   const solids: Item[] = [];
   for(const p of items) if(p.solid) {
-    if(p.id.startsWith('partition-door-')) solids.push(...doorSides(p));
+    if(isDoor(partitionKind(p.id))) solids.push(...doorSides(p));
     else solids.push(p);
   }
   const free = (x: number, z: number) => x >= -3.15 && x <= maxX && z >= minZ && z <= 2.3 &&
@@ -183,6 +185,13 @@ export function accessError(items: readonly Item[], house: number, mode: 'edit' 
   }
   if (!near(-3.3, 2, 1)) return 'Buka jalur ke saklar';
   for (const p of items) {
+    if (mode === 'edit' && isDoor(partitionKind(p.id))) {
+      for (const dz of [-.45,.45]) {
+        const stepOut = atOffset(p,0,dz);
+        if (!free(stepOut.x,stepOut.z) || !near(stepOut.x,stepOut.z,.2))
+          return 'Sisakan jalan di kedua sisi pintu';
+      }
+    }
     if (p.id === 'desk' && !near(p.x, p.z, 1.35)) return 'Buka jalur ke meja';
     if (p.id !== 'bed' && p.id !== 'chair') continue;
     const spot = atOffset(p, 0, p.id === 'bed' ? 1.49 : 0.76);

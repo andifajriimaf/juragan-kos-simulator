@@ -49,6 +49,7 @@ export function createDecorCatalog(close: () => void) {
   let tab: 'room' | 'warehouse' | 'partition' = 'room';
   let selected: PieceId | '' = '';
   let onChoose: (id: PieceId) => void = () => {};
+  let drawWall=()=>{};
   let onPartition: (kind: PartitionKind) => void = () => {};
   let onInstall: (id: OwnedId) => void = () => {};
 
@@ -82,6 +83,11 @@ export function createDecorCatalog(close: () => void) {
     if (tab === 'room') {
       for (const p of room) strip.append(card(p, () => onChoose(p.id), false));
     } else if (tab === 'partition') {
+      const draw = button('Tarik tembok');
+      draw.className='decor-furniture-card';
+      draw.prepend(decorThumbnail('room/partition-wall-1'));
+      draw.onclick=()=>{if(!isSwiping()) drawWall()};
+      strip.append(draw);
       for (const kind of PARTITION_KINDS) {
         const id = `partition-${kind}-1` as const;
         strip.append(card({ id, label: PARTITIONS[kind].label, thumbnail: 'room/' + id },
@@ -106,7 +112,8 @@ export function createDecorCatalog(close: () => void) {
 
   return {
     panel,
-    bind(choose: (id: PieceId) => void, install: (id: OwnedId) => void, add: (kind: PartitionKind) => void) {
+    bind(choose: (id: PieceId) => void, install: (id: OwnedId) => void, add: (kind: PartitionKind) => void, draw:()=>void) {
+      drawWall=draw;
       onChoose = choose; onInstall = install; onPartition = add;
     },
     render(items: readonly DecorCard[], stored: readonly DecorCard<OwnedId>[]) {

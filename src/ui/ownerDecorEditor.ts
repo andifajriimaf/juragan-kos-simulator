@@ -1,3 +1,4 @@
+import { construction } from './decorConstruction';
 import { wallDrag } from './decorWallDrag';
 import { createHomeStudio,decorPhoto,placementEffect } from './homeStudio';
 import { awardDecor,readLook,readOwnerLife,roomStats,type HomeLook } from '../game/core/ownerLife.ts';
@@ -89,6 +90,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
   let dragWall: ReturnType<typeof wallDrag>;
   let dragStart: Layout | undefined;
   function stopDrag() {
+    builder.interrupted();
     if (pointerId === -1) return;
     pointerId = -1;
     dragWall = undefined;
@@ -96,6 +98,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
       const start = dragStart[selected.id];
       if (start && (start.x !== selected.x || start.z !== selected.z || start.anchor !== selected.anchor)) {
         record(dragStart);
+        if(isPartitionId(selected.id)) room.applyLook(life.look);
         if(!placementError(selected,layout.items,layout.house))effect.start(selected);
       }
       dragStart = undefined;
@@ -126,6 +129,8 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     guides.update(selected, hasSelection, mounted, overhead, !!error);
     save.disabled = !!error || !!trial || pointerId !== -1;
     const partition = isPartitionId(selected.id);
+    dye.textContent=selected.id.startsWith('partition-window-') ? 'Ukuran & cat' : partition ? 'Cat sisi' : 'Warna';
+    dye.setAttribute('aria-label',partition ? dye.textContent : 'Warna perabot');
     store.hidden = !!trial || (!partition && !isOwnedId(selected.id));
     store.textContent = partition ? 'Bongkar' : 'Ke gudang';
     store.setAttribute('aria-label', store.textContent);
@@ -190,7 +195,27 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     setView(overhead, anchor, selected.turn);
     refresh();
   }
+  const builder=construction(ui,room,life,()=>record(layout.snapshot()),panel=>{
+    if(panel) {selected=panel;hasSelection=true;refreshItems()}
+    room.applyLook(life.look);
+    refresh();
+  },()=>{dirty=true});
+  function beginBuild(action:'wall'|number) {
+    if(trial) return;
+    stopDrag();
+    closePanels();
+    effect.stop();
+    placeNext=hasSelection=false;
+    view(true);
+    builder.start(action);
+  }
   const studio=createHomeStudio({ui,room,life,day,selected:()=>selected,closePanels,
+    build:beginBuild,
+    showSide(turn){
+      view(false);
+      setView(false,'partition-face',turn);
+      focusItem(selected.x,selected.z);
+    },
     finishLook(){stopDrag();effect.stop();placeNext=false;refresh()},
     valid:()=>layoutError(layout.items,layout.house),
     beforeChange:()=>record(layout.snapshot()),
@@ -216,6 +241,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     if (!prompt.hidden || !shop.panel.hidden || e.target !== ui || pointerId !== -1 || e.button !== 0) return;
     if (ui.classList.contains('decor-panel-open')) { closePanels(); return; }
     project(e);
+    if(builder.active) {builder.begin(e.pointerId,point);return}
     if (!placeNext) {
       const p = pick(ray);
       if (trial && p !== selected) return startPan();
@@ -251,14 +277,19 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     }
   }, { signal });
   ui.addEventListener('pointermove', e => {
+    if(builder.active) {project(e);builder.move(e.pointerId,point);return}
     if (e.pointerId !== pointerId) return;
     project(e);
     drag();
   }, { signal });
+  ui.addEventListener('pointerup',e=>{
+    if(builder.active && e.target===ui) {project(e);builder.end(e.pointerId,point)}
+  },{signal});
+  ui.addEventListener('pointercancel',()=>builder.interrupted(),{signal});
   ui.addEventListener('lostpointercapture', e => {
     if (e.pointerId === pointerId) stopDrag();
   }, { signal });
-  furnitureCatalog.bind(id => choose(layout.get(id)), install, install);
+  furnitureCatalog.bind(id => choose(layout.get(id)), install, install,()=>beginBuild('wall'));
   function install(id: OwnedId | PartitionKind) {
     stopDrag();
     if (layoutError(layout.items, layout.house)) {
@@ -298,7 +329,12 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     if (trial || (!isOwnedId(selected.id) && !isPartitionId(selected.id))) return;
     record(layout.snapshot());
     layout.store(selected.id);
-    if(isPartitionId(selected.id))delete life.look.colors[selected.id];
+    if(isPartitionId(selected.id)) {
+      delete life.look.colors[selected.id];
+      delete life.look.sides?.[selected.id+'+'];
+      delete life.look.sides?.[selected.id+'-'];
+      room.applyLook(life.look);
+    }
     selected = layout.get('bed');
     hasSelection = false;
     placeNext = false;
@@ -309,6 +345,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     stopDrag();
     record(layout.snapshot());
     layout.move(selected, { x: selected.x, z: selected.z, turn: (selected.turn + 1) % 4 });
+    if(isPartitionId(selected.id)) room.applyLook(life.look);
     refresh();
   };
   move.onclick = () => {
@@ -361,6 +398,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     listeners.abort();
     ui.remove();
     document.body.classList.remove('decor-open');
+    builder.dispose();
     guides.dispose();
     if(commit) {
       const pose=layout.snapshot();
@@ -446,7 +484,7 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     closePanels();
     const changed = studio.slotChanged || JSON.stringify(life.look)!==JSON.stringify(initialLook) || layout.items.length !== Object.keys(before).length || layout.items.some(p => {
       const old = before[p.id];
-      return !old || old.x !== p.x || old.z !== p.z || old.turn !== p.turn || old.anchor !== p.anchor;
+      return !old || old.x !== p.x || old.z !== p.z || old.turn !== p.turn || old.anchor !== p.anchor || old.span !== p.span;
     });
     if (!changed) return close(next==='visit',next);
     const error = layoutError(layout.items, layout.house);
@@ -488,7 +526,8 @@ export function openDecorEditor(room: OwnerRoomScene, player: THREE.Object3D, sc
     close(true);
   };
   function back() {
-    if(studio.visible)studio.hide();
+    if(builder.active)builder.stop();
+    else if(studio.visible)studio.hide();
     else if (!prompt.hidden) prompt.hidden = true;
     else if (trial) discardTrial();
     else if (!shop.panel.hidden) shop.close();

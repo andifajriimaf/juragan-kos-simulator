@@ -1,3 +1,4 @@
+import type { FloorSeed } from './ownerFloorPlan.ts';
 import type { GameState } from '../../types.ts';
 import { ownerHouseTier, type OwnerHouseTier } from './ownerHouseProgress.ts';
 import { readLayout, isPieceId, type Layout, type PieceId } from './ownerDecor.ts';
@@ -5,7 +6,7 @@ import { isOwnedId, type FurnitureSku, type OwnerFurnitureInventory } from './ow
 import { partitionKind } from './ownerPartitions.ts';
 
 export const paints = ['Asli', 'Kapur', 'Sage', 'Terracotta', 'Biru kabut', 'Kembang', 'Garis rotan'];
-export const floors = ['Asli', 'Parket madu', 'Kayu jati', 'Keramik', 'Tegel batik'];
+export const floors = ['Asli', 'Parket madu', 'Kayu jati', 'Keramik', 'Tegel batik', 'Batu alam'];
 export const lights = ['Asli', 'Senja', 'Baca', 'Temaram'];
 export const dyes = ['Asli', 'Gading', 'Hijau teh', 'Bata', 'Biru laut', 'Madu', 'Lavender'];
 export const swatches = ['#e9d7bd', '#fbefd7', '#91b897', '#da8466', '#85aeca', '#e8b364', '#c3addc'];
@@ -20,6 +21,8 @@ export interface HomeLook {
   wall: number;
   floor: number;
   lamp: number;
+  rooms?: FloorSeed[];
+  sides?: Record<string,number>;
   colors: Partial<Record<PieceId, number>>;
 }
 export interface HomeDesign {
@@ -58,7 +61,21 @@ export function readLook(raw?: unknown): HomeLook {
       if (isPieceId(id) && index(tone, dyes.length)) colors[id] = Number(tone);
     }
   }
+  const rooms: FloorSeed[] = [];
+  if (Array.isArray(value.rooms)) for (const seed of value.rooms.slice(-64)) {
+    if (record(seed) && typeof seed.x === 'number' && typeof seed.z === 'number' &&
+      Math.abs(seed.x)<=11 && Math.abs(seed.z)<=12 && index(seed.finish,floors.length))
+      rooms.push({x:seed.x,z:seed.z,finish:Number(seed.finish)});
+  }
+  const sides: Record<string,number> = {};
+  if (record(value.sides)) for (const [key,tone] of Object.entries(value.sides).slice(0,67)) {
+    const outer = ['left','right','back'].includes(key);
+    if ((outer || (/[+-]$/.test(key) && partitionKind(key.slice(0,-1)))) &&
+        index(tone,outer ? paints.length : dyes.length)) sides[key]=Number(tone);
+  }
   return {
+    ...(rooms.length ? {rooms} : {}),
+    ...(Object.keys(sides).length ? {sides} : {}),
     wall: index(value.wall, paints.length),
     floor: index(value.floor, floors.length),
     lamp: index(value.lamp, lights.length),
