@@ -363,6 +363,8 @@ export interface LaundryCustomer {
   name: string;
   clothesCount: number; // 1..4 pakaian (Rp 5.000 per pakaian)
   status: 'waiting_dropoff' | 'waiting_pickup';
+  /** Tarif per pakaian saat serah terima, tanpa tip atau bonus. */
+  acceptedPricePerItem?: number;
   machineIndex?: number;
   paymentMethod?: 'cash' | 'qris'; // Tunai (butuh kembalian) atau QRIS
   cashGiven?: number; // Uang tunai yang diserahkan pelanggan (misal Rp 20.000 / 50.000 / 100.000)

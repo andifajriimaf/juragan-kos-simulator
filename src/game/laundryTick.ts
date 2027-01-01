@@ -11,7 +11,8 @@ import {
   LAUNDRY_KILAT_ONTIME_TIP,
   applyTenantLaundryReward,
   getLaundrySpawnDelayMultiplier,
-  laundryPricePerItem,
+  acceptLaundryOrder,
+  laundryOrderRate,
 } from './economy/laundryService.ts';
 import { advanceLaundryArrivals, isRiniOnDuty } from './core/laundryShop.ts';
 import { getRiniLaundrySpeedMultiplier } from './core/automationUpgrades.ts';
@@ -225,7 +226,7 @@ function tickLaundryStaff(host: LaundryTickHost, laundry: ReturnType<LaundryTick
         const idleIdx = freeLaundryMachine(laundry);
         if (cust && idleIdx >= 0) {
           // Take dirty clothes from customer & carry dirty basket to the washing machine!
-          cust.status = 'waiting_pickup';
+          acceptLaundryOrder(host.state, cust);
           cust.machineIndex = idleIdx;
           // Reservasi di state yang ikut tersimpan sekalipun permainan ditutup saat Rini berjalan.
           Object.assign(laundry.machines[idleIdx], {
@@ -296,7 +297,7 @@ function tickLaundryStaff(host: LaundryTickHost, laundry: ReturnType<LaundryTick
         const count = job.clothesCount || 1;
         recordLaundryDelivery(laundry, deliveredCust, risk, host.state.testMode);
         const serviceTier = deliveredCust?.serviceTier ?? 'reguler';
-        const pricePerItem = laundryPricePerItem(Boolean(host.state.upgrades.laundry_mewah), serviceTier);
+        const pricePerItem = laundryOrderRate(host.state, deliveredCust);
         const kilatTip =
           serviceTier === 'kilat' && (deliveredCust?.deadlineSeconds ?? 0) > 0
             ? LAUNDRY_KILAT_ONTIME_TIP

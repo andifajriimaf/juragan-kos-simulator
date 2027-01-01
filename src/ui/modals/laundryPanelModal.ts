@@ -10,6 +10,7 @@ import type { DebtAndRiskState, GameState } from '../../types.ts';
 import { formatRp as formatRupiah } from '../../data/data.ts';
 import {
   LAUNDRY_KILAT_ONTIME_TIP,
+  laundryOrderRate,
   applyTenantLaundryReward,
   laundryPricePerItem,
 } from '../../game/economy/laundryService.ts';
@@ -51,7 +52,7 @@ export function collectAllDoneLaundryMachines(
     if (custIdx >= 0) {
       const cust = laundry.customers[custIdx];
       const serviceTier = cust.serviceTier ?? 'reguler';
-      const pricePerItem = laundryPricePerItem(Boolean(st.upgrades.laundry_mewah), serviceTier);
+      const pricePerItem = laundryOrderRate(st, cust);
       const kilatTip =
         serviceTier === 'kilat' && (cust.deadlineSeconds ?? 0) > 0 ? LAUNDRY_KILAT_ONTIME_TIP : 0;
       const bonusTip = (m.hasSoftener ? 2_000 : 0) + (m.stainBonus ? 2_000 : 0) + kilatTip;
@@ -128,7 +129,8 @@ function renderCustomers(st: GameState, laundry: Shop, isOpen: boolean): string 
       : laundry.customers
           .map(c => {
             const serviceTier = c.serviceTier ?? 'reguler';
-            const pricePerItem = laundryPricePerItem(Boolean(st.upgrades.laundry_mewah), serviceTier);
+            const pricePerItem = laundryOrderRate(st, c);
+            const originalRate = pricePerItem !== laundryPricePerItem(Boolean(st.upgrades.laundry_mewah), serviceTier);
             const pay = c.clothesCount * pricePerItem;
             const canHandBack = Boolean(held && held.clean && held.customerId === c.id);
             const methodTag = c.paymentMethod === 'qris' ? '📱 QRIS' : '💵 Tunai';
@@ -152,7 +154,7 @@ function renderCustomers(st: GameState, laundry: Shop, isOpen: boolean): string 
                 <div class="card-row">
                   <div class="card-info">
                     <h3>${escapeHtml(c.name)} ${tenantBadge} ${tierBadge} <span class="pill-tag">${c.clothesCount} Pakaian</span> <span class="pill-tag ${c.paymentMethod === 'qris' ? 'ok' : ''}">${methodTag}</span></h3>
-                    <div class="card-meta">Tarif: ${formatRupiah(pay)} (${c.clothesCount} × ${formatRupiah(pricePerItem)})${serviceTier === 'kilat' ? (c.deadlineSeconds ? ' · Tip tepat waktu +Rp 5.000' : ' · Waktu habis') : ''}${typeof c.tenantRoomId === 'number' ? ' · +Kepuasan penghuni' : ''}</div>
+                    <div class="card-meta">${originalRate ? 'Tarif awal' : 'Tarif'}: ${formatRupiah(pay)} (${c.clothesCount} × ${formatRupiah(pricePerItem)})${serviceTier === 'kilat' ? (c.deadlineSeconds ? ' · Tip tepat waktu +Rp 5.000' : ' · Waktu habis') : ''}${typeof c.tenantRoomId === 'number' ? ' · +Kepuasan penghuni' : ''}</div>
                   </div>
                   <div class="card-actions">${btnHtml}</div>
                 </div>

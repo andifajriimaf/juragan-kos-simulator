@@ -5,6 +5,7 @@
 import { LAUNDRY_PRICE_PER_ITEM } from '../../data/data.ts';
 import type { GameState, LaundryServiceTier } from '../../types.ts';
 import type { WeatherId } from '../core/seasons.ts';
+import type { LaundryCustomer } from '../../types.ts';
 
 /** Pengali tarif layanan Kilat / Wangi Ekstra (+45% dari tarif Reguler). */
 export const LAUNDRY_KILAT_RATE_MULTIPLIER = 1.45;
@@ -126,4 +127,18 @@ export function applyTenantLaundryReward(
     satisfactionAfter: t.satisfaction,
     rentImproved,
   };
+}
+
+/** Pelanggan yang masih mengantre melihat tarif toko saat ini. */
+export function laundryOrderRate(state: Pick<GameState, 'upgrades'>, customer: LaundryCustomer): number {
+  const rate = customer.acceptedPricePerItem;
+  if (customer.status === 'waiting_pickup' && typeof rate === 'number' &&
+      Number.isSafeInteger(rate) && rate > 0 && rate % 1000 === 0) return rate;
+  return laundryPricePerItem(Boolean(state.upgrades.laundry_mewah), customer.serviceTier);
+}
+
+/** Juragan dan Rini menyepakati tarif ketika menerima pakaian. */
+export function acceptLaundryOrder(state: Pick<GameState, 'upgrades'>, customer: LaundryCustomer): void {
+  customer.acceptedPricePerItem = laundryOrderRate(state, customer);
+  customer.status = 'waiting_pickup';
 }
