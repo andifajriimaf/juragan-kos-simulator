@@ -1,8 +1,4 @@
-// Modal Tas Pemain (🎒 Tas Lahan Kiri): menampilkan seluruh isi Tas
-// (ikan hasil mancing + hasil panen kebun + hasil panen ekspansi/olahan 2×),
-// indikator kapasitas Tas (X / Y), tombol setor ke Kotak Kirim, buang rongsokan,
-// & pintasan Upgrade Tas di Toko Online.
-
+// Tas Juragan mengelompokkan barang sejenis tanpa mengubah kapasitas.
 import type { ExpansionBagItemId, FishingCatchId, GameState, GardenCropId } from '../../types.ts';
 import {
   consumeFishFromBag,
@@ -51,190 +47,100 @@ const CROP_EMOJI: Readonly<Record<GardenCropId, string>> = {
   wortel: '🥕',
 };
 
+interface BagSlot {
+  kind: 'garden' | 'garden_gold' | 'fish' | 'expansion';
+  id: GardenCropId | FishingCatchId | ExpansionBagItemId;
+  name: string;
+  emoji: string;
+  qty: number;
+  label: string;
+  price: number | null;
+}
+
+function bagSlots(st: GameState): BagSlot[] {
+  const slots: BagSlot[] = [];
+  const garden = getGardenHarvestBagStock(st);
+  const gold = getGardenGoldHarvestBagStock(st);
+  for (const spec of GARDEN_CROP_LIST) {
+    const { id, name } = spec;
+    const crop = { id, name, emoji: CROP_EMOJI[id] };
+    if (garden[id]) slots.push({ ...crop, kind: 'garden', qty: garden[id], label: 'Kebun', price: spec.sellPrice });
+    if (gold[id]) slots.push({ ...crop, kind: 'garden_gold', qty: gold[id], label: '★ Emas · 1,5×', price: getGoldHarvestPrice(spec) });
+  }
+  const expansion = getExpansionHarvestBagStock(st);
+  for (const id of EXPANSION_BAG_ITEM_IDS) {
+    if (!expansion[id]) continue;
+    const { name, emoji, isProcessed } = EXPANSION_BAG_ITEM_SPECS[id];
+    slots.push({ kind: 'expansion', id, name, emoji, qty: expansion[id],
+      label: isProcessed ? 'Olahan 2×' : 'Ekspansi', price: getExpansionBagUnitPrice(st, id) });
+  }
+  const fish = getFishBagStock(st);
+  for (const spec of FISHING_CATCH_LIST) {
+    const { id, name, emoji } = spec;
+    if (fish[id]) slots.push({ kind: 'fish', id, name, emoji, qty: fish[id],
+      label: spec.isTrash ? 'Rongsokan' : spec.rarity, price: spec.isTrash ? null : spec.sellPrice });
+  }
+  return slots;
+}
+
 export function openLeftLotBagModal(host: LeftLotBagModalHost): void {
+  let selected: BagSlot | undefined;
   const render = () => {
     const st = host.currentState();
     const bag = getBagStatus(st);
-    const fishStock = getFishBagStock(st);
-    const gardenStock = getGardenHarvestBagStock(st);
-    const gardenGoldStock = getGardenGoldHarvestBagStock(st);
-    const expStock = getExpansionHarvestBagStock(st);
-
-    const fishEntries = FISHING_CATCH_LIST.filter((spec) => fishStock[spec.id] > 0);
-    const gardenEntries = GARDEN_CROP_LIST.filter(
-      (spec) => gardenStock[spec.id] > 0 || gardenGoldStock[spec.id] > 0
-    );
-    const expEntries = EXPANSION_BAG_ITEM_IDS.map((id) => EXPANSION_BAG_ITEM_SPECS[id]).filter(
-      (spec) => expStock[spec.id] > 0
-    );
-
+    const slots = bagSlots(st);
     const totalShippable = getTotalShippableInBag(st);
-    const capPct = Math.min(100, Math.round((bag.used / bag.capacity) * 100));
-    const capColor = bag.isFull ? '#dc2626' : capPct >= 80 ? '#d97706' : '#16a34a';
-
-    const sections: string[] = [];
-
-    if (gardenEntries.length > 0) {
-      const rowList: string[] = [];
-      for (let i = 0; i < gardenEntries.length; i++) {
-        const spec = gardenEntries[i];
-        const qty = gardenStock[spec.id];
-        if (qty > 0) {
-          const shipEst = getEstimatedShippingUnitPrice(spec.sellPrice);
-          rowList.push(`
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:10px;border:1px solid #bbf7d0;background:#ffffff;margin-bottom:5px;flex-wrap:wrap;">
-              <div style="min-width:140px;">
-                <div style="font-size:12.5px;font-weight:700;color:#0f172a;">
-                  ${CROP_EMOJI[spec.id]} ${spec.name} <span style="color:#15803d;">×${qty}</span>
-                  <span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:#dcfce7;color:#166534;margin-left:4px;">Kebun</span>
-                </div>
-                <div style="font-size:10.5px;color:#64748b;margin-top:2px;">
-                  Kotak Kirim ~${formatRp(shipEst)}/panen (+bonus borongan ≥3 item)
-                </div>
-              </div>
-              <button data-bag-kind="garden" data-bag-act="ship" data-bag-id="${spec.id}" class="btn-primary" style="padding:5px 8px;font-size:11px;">📦 Kotak Kirim</button>
-            </div>
-          `);
-        }
-        const gQty = gardenGoldStock[spec.id];
-        if (gQty > 0) {
-          const goldEst = getEstimatedShippingUnitPrice(getGoldHarvestPrice(spec));
-          rowList.push(`
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:10px;border:1px solid #fde047;background:#fefce8;margin-bottom:5px;flex-wrap:wrap;">
-              <div style="min-width:140px;">
-                <div style="font-size:12.5px;font-weight:700;color:#713f12;">
-                  ${CROP_EMOJI[spec.id]} ${spec.name} ★ Emas <span style="color:#a16207;">×${gQty}</span>
-                  <span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:#fef08a;color:#854d0e;margin-left:4px;">1,5× Harga</span>
-                </div>
-                <div style="font-size:10.5px;color:#854d0e;margin-top:2px;">
-                  Kotak Kirim ~${formatRp(goldEst)}/panen (+bonus Bang Ucok)
-                </div>
-              </div>
-              <button data-bag-kind="garden_gold" data-bag-act="ship" data-bag-id="${spec.id}" class="btn-primary" style="padding:5px 8px;font-size:11px;">📦 Kotak Kirim</button>
-            </div>
-          `);
-        }
-      }
-      const rows = rowList.join('');
-      sections.push(`
-        <div style="margin-bottom:6px;">
-          <div style="font-size:11px;font-weight:800;color:#166534;margin:2px 0 4px;">🥬 Hasil Kebun Juragan</div>
-          ${rows}
-        </div>
-      `);
-    }
-
-    if (expEntries.length > 0) {
-      const rows = expEntries
-        .map((spec) => {
-          const qty = expStock[spec.id];
-          const shipEst = getEstimatedShippingUnitPrice(getExpansionBagUnitPrice(st, spec.id));
-          return `
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:10px;border:1px solid #fed7aa;background:#ffffff;margin-bottom:5px;flex-wrap:wrap;">
-              <div style="min-width:140px;">
-                <div style="font-size:12.5px;font-weight:700;color:#0f172a;">
-                  ${spec.emoji} ${spec.name} <span style="color:#c2410c;">×${qty}</span>
-                  <span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:#ffedd5;color:#9a3412;margin-left:4px;">${spec.isProcessed ? 'Olahan 2×' : 'Ekspansi'}</span>
-                </div>
-                <div style="font-size:10.5px;color:#64748b;margin-top:2px;">
-                  Kotak Kirim ~${formatRp(shipEst)}/batch (+bonus Bang Ucok)
-                </div>
-              </div>
-              <button data-bag-kind="expansion" data-bag-act="ship" data-bag-id="${spec.id}" class="btn-primary" style="padding:5px 8px;font-size:11px;">📦 Kotak Kirim</button>
-            </div>
-          `;
-        })
-        .join('');
-      sections.push(`
-        <div style="margin-bottom:6px;">
-          <div style="font-size:11px;font-weight:800;color:#9a3412;margin:2px 0 4px;">🌾 Hasil Lahan Ekspansi & Olahan</div>
-          ${rows}
-        </div>
-      `);
-    }
-
-    if (fishEntries.length > 0) {
-      const rows = fishEntries
-        .map((spec) => {
-          const qty = fishStock[spec.id];
-          const shipEst = getEstimatedShippingUnitPrice(spec.sellPrice);
-          return `
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:10px;border:1px solid #cbd5e1;background:#ffffff;margin-bottom:5px;flex-wrap:wrap;">
-              <div style="min-width:140px;">
-                <div style="font-size:12.5px;font-weight:700;color:#0f172a;">
-                  ${spec.emoji} ${spec.name} <span style="color:#0369a1;">×${qty}</span>
-                  <span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:#f1f5f9;color:#475569;margin-left:4px;">${spec.rarity}</span>
-                </div>
-                <div style="font-size:10.5px;color:#64748b;margin-top:2px;">
-                  ${
-                    spec.isTrash
-                      ? 'Rongsokan danau — tidak laku dijual, buang untuk kosongkan Tas.'
-                      : `Kotak Kirim ~${formatRp(shipEst)}/ekor · Bingkisan warga`
-                  }
-                </div>
-              </div>
-              <div style="display:flex;gap:5px;flex-wrap:wrap;">
-                ${
-                  spec.isTrash
-                    ? `<button data-bag-kind="fish" data-bag-act="discard" data-bag-id="${spec.id}" class="btn-secondary" style="padding:5px 8px;font-size:11px;">🗑️ Buang 1</button>`
-                    : `<button data-bag-kind="fish" data-bag-act="ship" data-bag-id="${spec.id}" class="btn-primary" style="padding:5px 8px;font-size:11px;">📦 Kotak Kirim</button>`
-                }
-              </div>
-            </div>
-          `;
-        })
-        .join('');
-      sections.push(`
-        <div style="margin-bottom:6px;">
-          <div style="font-size:11px;font-weight:800;color:#0369a1;margin:2px 0 4px;">🐟 Hasil Mancing Danau</div>
-          ${rows}
-        </div>
-      `);
-    }
-
-    const rowsHtml =
-      sections.length > 0
-        ? `<div style="max-height:175px;overflow-y:auto;padding-right:2px;">${sections.join('')}</div>`
-        : `
-          <div style="padding:14px 10px;border-radius:10px;border:1px dashed #cbd5e1;background:#f8fafc;text-align:center;font-size:12px;color:#64748b;margin-bottom:8px;">
-            Tas masih kosong. Yuk panen Kebun Juragan, Lahan Ekspansi, atau mancing di Kebun &amp; Danau!
-          </div>
-        `;
-
-    const upgradeCardHtml = bag.nextLevel
-      ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:9px;background:#fffbeb;border:1px solid #fcd34d;margin-bottom:8px;font-size:11.5px;color:#92400e;">
-          <span>Ingin muat lebih banyak? <b>${bag.nextLevel.name}</b> (${bag.nextLevel.capacity} slot) tersedia di <b>Toko Pancing &amp; Tas Pasar RT 04</b> (${formatRp(bag.nextLevel.price)}).</span>
-          <button id="bag-open-shop" class="btn-primary modal-touch-btn" style="white-space:nowrap;">🏪 Pasar RT 04</button>
-        </div>`
-      : '';
-
+    const next = bag.nextLevel;
+    const cells = slots.map((slot) => `
+      <button class="bag-slot" aria-label="${slot.name}, ${slot.label}, ${slot.qty}">
+        ${slot.kind === 'garden_gold' ? '<b>★</b>' : ''}
+        ${slot.emoji}<span>×${slot.qty}</span>
+      </button>`).join('');
     const html = `
-      <div style="padding:8px 10px;border-radius:10px;background:#f0f9ff;border:1px solid #bae6fd;margin-bottom:8px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:4px;">
-          <span>🎒 <b>${bag.name}</b> (Lv.${bag.level})</span>
-          <span style="font-weight:800;color:${capColor};">${bag.used} / ${bag.capacity} item</span>
-        </div>
-        <div style="height:7px;border-radius:999px;background:#e2e8f0;overflow:hidden;">
-          <div style="height:100%;width:${capPct}%;background:${capColor};"></div>
-        </div>
-        <div style="font-size:10.5px;color:#475569;margin-top:5px;">
-          💡 Semua hasil panen kebun, lahan ekspansi, & ikan masuk Tas dulu — setor ke <b>Kotak Kirim</b> (cair besok pagi + bonus Bang Ucok) atau jadikan <b>bingkisan warga</b>.
-        </div>
+      <div class="bag-summary">
+        <strong>${bag.name} · Lv.${bag.level}</strong>
+        <progress value="${bag.used}" max="${bag.capacity}" aria-label="Isi tas"></progress>
+        <strong>${bag.isFull ? 'Penuh ' : ''}${bag.used}/${bag.capacity}</strong>
       </div>
-      ${upgradeCardHtml}
-      ${rowsHtml}
-      <div class="modal-sticky-footer">
-        ${
-          totalShippable > 0
-            ? `<button id="bag-ship-all" class="btn-primary modal-touch-btn" style="flex:1 1 auto;">📦 Setor Semua (${totalShippable})</button>`
-            : '<span></span>'
-        }
-        <button id="bag-close" class="btn-secondary modal-touch-btn">Tutup</button>
+      ${slots.length ? `
+        <div class="bag-content">
+          <div class="bag-grid">${cells}</div>
+          <div class="bag-detail">
+            <div aria-live="polite"></div>
+            <button data-bag-act=""></button>
+          </div>
+        </div>` : '<div class="bag-empty">Tas masih kosong. Yuk, panen atau mancing!</div>'}
+      <div class="modal-sticky-footer bag-footer">
+        ${next ? `<button id="bag-open-shop" class="btn-secondary" title="${next.name} · Pasar RT 04">Tas ${next.capacity} slot · ${formatRp(next.price)}</button>` : ''}
+        ${totalShippable ? `<button id="bag-ship-all" class="btn-primary">Setor Semua (${totalShippable})</button>` : ''}
+        <button id="bag-close" class="btn-secondary">Tutup</button>
       </div>
     `;
 
-    host.openModal('🎒 Tas Juragan · Hasil Panen & Mancing', html);
+    host.openModal('🎒 Tas Juragan', html);
     const el = document.getElementById('modal-body') ?? document;
+    const buttons = el.querySelectorAll<HTMLButtonElement>('.bag-slot');
+    const detail = el.querySelector('.bag-detail div');
+    const action = el.querySelector<HTMLButtonElement>('[data-bag-act]');
+    const select = (index: number) => {
+      const slot = slots[index];
+      if (!slot || !detail || !action) return;
+      selected = slot;
+      buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(index === i)));
+      const discard = slot.price === null;
+      const hint = slot.price === null ? 'Tidak bisa dijual' :
+        `~${formatRp(getEstimatedShippingUnitPrice(slot.price))}/item<br>Cair besok pagi`;
+      detail.innerHTML = `<small>${slot.label}</small><strong>${slot.name} ×${slot.qty}</strong>${hint}`;
+      action.dataset.bagKind = slot.kind;
+      action.dataset.bagId = slot.id;
+      action.dataset.bagAct = discard ? 'discard' : 'ship';
+      action.className = discard ? 'btn-secondary' : 'btn-primary';
+      action.textContent = discard ? 'Buang 1' : '📦 Setor 1';
+    };
+    buttons.forEach((button, i) => button.addEventListener('click', () => select(i)));
+    const current = slots.findIndex(slot => slot.kind === selected?.kind && slot.id === selected.id);
+    select(Math.max(0, current));
+    if (current > 0) buttons[current]?.scrollIntoView({ block: 'nearest' });
     el.querySelector<HTMLButtonElement>('#bag-close')?.addEventListener('click', () => {
       host.closeModal();
     });
