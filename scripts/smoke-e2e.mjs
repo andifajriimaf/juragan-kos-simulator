@@ -806,7 +806,7 @@ async function runStage(chromeBin, stage) {
     console.log('      Uji interior Rumah Juragan: masuk, zoom lebar, keluar...');
     await cdp.click('#btn-phone');
     await cdp.click('button.phone-app-icon[data-app="peta"]');
-    await cdp.click('[data-map-pin="rumah_juragan"]');
+    await cdp.click('dialog.village[open] [data-map-place="rumah_juragan"]');
     await cdp.click('[data-map-owner-room]');
     await cdp.waitFor("!document.getElementById('btn-owner-decor')?.classList.contains('hidden') && document.getElementById('phone-overlay')?.classList.contains('hidden')", 'masuk Rumah Juragan', 15_000);
     await sleep(800);
@@ -845,7 +845,7 @@ async function runStage(chromeBin, stage) {
     if (neutralRatio < 0.25) throw new Error('Backdrop krem interior tidak terlihat: ' + neutralRatio);
     await cdp.click('#btn-phone');
     await cdp.click('button.phone-app-icon[data-app="peta"]');
-    await cdp.click('[data-map-pin="gerbang"]');
+    await cdp.click('dialog.village[open] [data-map-place="gerbang"]');
     await cdp.click('.map-tooltip-go[data-fast-travel="gerbang"]');
     await cdp.waitFor("document.getElementById('btn-owner-decor')?.classList.contains('hidden') && document.getElementById('phone-overlay')?.classList.contains('hidden')", 'keluar Rumah Juragan', 15_000);
     await sleep(800);
@@ -1220,7 +1220,7 @@ async function runStage(chromeBin, stage) {
     // Real-game decor UI: compact default, progressive disclosure and existing history.
     await cdp.click('#btn-phone', 'HP untuk dekor rumah');
     await cdp.click('button.phone-app-icon[data-app="peta"]', 'Peta Kos');
-    await cdp.click('[data-map-pin="rumah_juragan"]', 'Pin Rumah Juragan');
+    await cdp.click('dialog.village[open] [data-map-place="rumah_juragan"]', 'Pin Rumah Juragan');
     await cdp.click('[data-map-owner-room]', 'Masuk Rumah Juragan');
     await cdp.waitFor("!document.getElementById('btn-owner-decor')?.classList.contains('hidden')", 'Dekor tersedia', 30_000);
     await cdp.waitFor("!document.getElementById('zone-transition-overlay')?.classList.contains('visible') && Number(getComputedStyle(document.getElementById('zone-transition-overlay')).opacity) === 0", 'Transisi rumah selesai', 30_000);

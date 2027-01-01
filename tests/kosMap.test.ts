@@ -152,8 +152,8 @@ test('layar Peta Kos menampilkan header, grid kamar berstatus, legenda, dan pena
 
   // Di halaman: penanda ada di pita halaman, bukan di denah lantai.
   const yardHtml = renderMapTab(st, { playerPos: { x: 0, y: 0, z: 4 } });
-  assert.match(yardHtml, /class="map-yard has-player"/);
-  assert.match(yardHtml, /map-yard-track/);
+  assert.match(yardHtml, /data-map-player/);
+  assert.match(yardHtml, /Posisi kamu sekarang/);
   assert.equal((yardHtml.match(/map-floor has-player/g) || []).length, 0);
   assert.equal((yardHtml.match(/data-map-player/g) || []).length, 1);
 
@@ -226,4 +226,19 @@ test('ketuk kamar di peta membuka Kamar Kos yang tersorot di kamar itu', () => {
   assert.equal(resolveRoomsModalFocusFilter(st.rooms, 'occupied', 101), 'occupied');
   assert.equal(resolveRoomsModalFocusFilter(st.rooms, 'occupied', 999), 'occupied');
   setActiveRoomFilter('all');
+});
+
+test('Peta Kampung memakai potret HUD dan tiga jalan tertutup tanpa aksi perjalanan', () => {
+  const st = createInitialState();
+  for (const gender of ['female', 'male'] as const) {
+    st.player.gender = gender;
+    st.player.useIbuKosModel = false;
+    const html = renderMapTab(st);
+    assert.ok(html.includes('hud-' + (gender === 'female' ? 'ibu' : 'bapak') + '.webp'));
+    assert.equal(html.match(/class="village-lock"/g)?.length, 3);
+    assert.equal(html.match(/data-map-place="/g)?.length, 4);
+    assert.equal(html.match(/data-map-player/g)?.length, 1);
+  }
+  st.player.useIbuKosModel = true;
+  assert.match(renderMapTab(st), /hud-ibu.webp/);
 });
