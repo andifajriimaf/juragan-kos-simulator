@@ -17,11 +17,11 @@ test('jam kerja Mbak Rini 08.00–18.00', () => {
   assert.equal(isRiniShiftTime(23), false);
 });
 
-test('jam buka yang melewati tengah malam: Warung Bu Dewi 17.00–03.00', () => {
+test('Warung Bu Dewi 17.00–23.00', () => {
   assert.equal(isBuDewiOpenTime(16.9), false);
   assert.equal(isBuDewiOpenTime(BU_DEWI_OPEN_HOUR), true);
-  assert.equal(isBuDewiOpenTime(23.5), true);
-  assert.equal(isBuDewiOpenTime(0), true);
+  assert.equal(isBuDewiOpenTime(23.5), false);
+  assert.equal(isBuDewiOpenTime(0), false);
   assert.equal(isBuDewiOpenTime(BU_DEWI_CLOSE_HOUR - 0.01), true);
   assert.equal(isBuDewiOpenTime(BU_DEWI_CLOSE_HOUR), false);
   assert.equal(isBuDewiOpenTime(9), false);

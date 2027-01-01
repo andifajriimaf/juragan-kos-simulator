@@ -24,6 +24,13 @@ function disk(p: ColoredParts, color: number, r: number, h: number, x: number, y
 // Positions follow the existing GLB table, stove and customer side of the counter.
 export function warungFurniture() {
   const p = new ColoredParts();
+  // Lantern frame shares the existing static vertex batch.
+  const lanternZ = southZ(18.37);
+  for (const dy of [-0.15, 0.15]) disk(p, 0x7b301c, 0.089, 0.041, 5.51, 1.65 + dy, lanternZ);
+  for (const dy of [-0.085, 0, 0.085])
+    disk(p, 0xb44321, dy === 0 ? 0.128 : 0.112, 0.011, 5.51, 1.65 + dy, lanternZ);
+  p.box(0x563624, 0.019, 0.18, 0.019, 5.51, 1.89, lanternZ);
+  disk(p, 0xb94421, 0.021, 0.089, 5.51, 1.446, lanternZ);
   for (const z of SEATS) {
     for (const side of [-1, 1]) {
       for (const leg of [-1, 1]) p.box(pine, 0.055, 0.42, 0.055, SEAT_X + leg * 0.145, 0.21, z + side * 0.145);
@@ -79,4 +86,12 @@ export function warungParcel() {
   p.box(0xf1c588, 0.148, 0.03, 0.163, 0, 0.051, 0);
   p.box(0x437956, 0.024, 0.122, 0.169, 0, 0.008, 0);
   return batch(p, 'Warung · nasi bungkus');
+}
+
+export function panCover() {
+  const p = new ColoredParts();
+  disk(p, steel, 0.246, 0.024, 0, 0, 0);
+  disk(p, 0x799b96, 0.142, 0.089, 0, 0.053, 0, 0.238);
+  disk(p, 0x523829, 0.048, 0.048, 0, 0.118, 0);
+  return batch(p, 'Warung · penutup wajan');
 }

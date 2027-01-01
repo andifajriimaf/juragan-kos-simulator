@@ -14,6 +14,7 @@ export type CharacterGesture =
   | 'sweep'
   | 'water'
   | 'eat'
+  | 'wipe'
   | 'fry'
   | 'sip'
   | 'serve_coffee'

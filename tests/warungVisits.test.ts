@@ -59,3 +59,21 @@ test('warung reuses parked walkers and table settings, respecting the mobile lim
     assert.ok(props.every((p, i) => p === service.group.children[i]));
   }
 });
+
+test('last diners finish eating and leave without admitting another customer', () => {
+  const service = new WarungVisits();
+  const walkers = ['first', 'second'].map(walker);
+  const dewi = walker('dewi').rig;
+  const tick = (admit: boolean) => service.update(1 / 30, dewi, true, true, walkers, false, 5, null, admit, admit);
+  tick(true);
+  assert.ok(service.occupied);
+  let ate = false;
+  for (let i = 0; i < 1200; i++) {
+    tick(false);
+    if (service.group.children.some((p) => p.name.includes('nasi pecel') && p.visible)) ate = true;
+    assert.equal(walkers[1].pecelPhase, 'walk');
+  }
+  assert.ok(ate);
+  assert.equal(service.occupied, false);
+  assert.equal(walkers[0].pecelPhase, 'walk');
+});

@@ -1,3 +1,4 @@
+import { BU_DEWI_HOURS, isBuDewiOpenTime, isBuDewiPreparing } from '../../game/economy/businessHours.ts';
 import { agendaIcon } from './agendaUi.ts';
 import { escapeHtml } from '../html.ts';
 import { activePin, pinTarget } from '../../game/core/questAgenda.ts';
@@ -109,14 +110,18 @@ function renderTooltipHtml(
   selectedPin: MapPinId | null,
   selectedSpot: FastTravelSpot | undefined,
   map: ReturnType<typeof buildKosMap>,
-  ownerRoom: boolean
+  ownerRoom: boolean,
+  hour: number
 ): string {
   if (!selectedPin) {
     return '<div class="map-hint">Pilih tujuan atau nomor kamar</div>';
   }
   if (selectedSpot) {
     const unlocked = selectedSpot.unlocked;
-    const subtitle = unlocked ? SPOT_DESCRIPTIONS[selectedSpot.id] : (selectedSpot.lockReason ?? 'Terkunci');
+    const status = isBuDewiOpenTime(hour) ? 'Buka' : isBuDewiPreparing(hour) ? 'Bersiap' : 'Tutup';
+    const subtitle = selectedSpot.id === 'warung_pecel'
+      ? status + ' · ' + BU_DEWI_HOURS
+      : unlocked ? SPOT_DESCRIPTIONS[selectedSpot.id] : (selectedSpot.lockReason ?? 'Terkunci');
     const action = `<button type="button" class="map-tooltip-go" data-fast-travel="${selectedSpot.id}"${unlocked ? '' : ' disabled'}>Lompat ke Sini</button>`;
     return renderTooltipCard(selectedSpot.label, subtitle, action);
   }
@@ -156,7 +161,7 @@ export function renderMapTab(st: GameState, view?: MapTabView): string {
     .map((spot) => renderFastPinHtml(spot, selectedPin, Boolean(pin?.gate)))
     .join('');
   const selectedSpot = selectedPin ? fastTravelSpots.find((spot) => spot.id === selectedPin) : undefined;
-  const tooltipHtml = renderTooltipHtml(selectedPin, selectedSpot, map, ownerRoom);
+  const tooltipHtml = renderTooltipHtml(selectedPin, selectedSpot, map, ownerRoom, st.timeOfDay);
   return `
     <div class="phone-app-header map-header" data-agenda="map">
       ${agendaIcon('map')}

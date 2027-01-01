@@ -1,7 +1,7 @@
 import { NEAR_CURB_Z, ROAD_CENTER_Z, FAR_CURB_Z, WALK_LIMIT_Z, southZ } from '../game/core/streetLayout.ts';
 import * as THREE from 'three';
 import type { GameState } from '../types';
-import { isBuDewiOpenTime } from '../game/economy/businessHours.ts';
+import { canStartWarungVisit } from '../game/economy/businessHours.ts';
 import { disposeSprite } from './kosUtils.ts';
 import {
   isPlayerOnZebraCross,
@@ -127,7 +127,7 @@ export function updateStreetWalkersSystem(
     w.spawnT = 0;
     w.kresekMesh.visible = false;
   }
-  const warungOpenNow = isBuDewiOpenTime(state.timeOfDay) && ctx.buDewiPresent;
+  const warungOpenNow = canStartWarungVisit(state.timeOfDay) && ctx.buDewiPresent;
   let warungOccupants = 0;
   if (warungOpenNow) {
     for (let k = 0; k < walkers.length; k++) {

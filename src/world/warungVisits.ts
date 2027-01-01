@@ -95,6 +95,9 @@ export class WarungVisits {
   private cursor = 0;
   private cooking = 0;
   private customer?: Guest;
+  get occupied() {
+    return Boolean(this.guests[0].actor || this.guests[1].actor);
+  }
   constructor() {
     this.group.name = 'Warung · pelayanan';
     this.group.add(this.spatula);
@@ -113,6 +116,8 @@ export class WarungVisits {
     rain: boolean,
     limit: number,
     talking: string | null,
+    admit = true,
+    cooking = true,
   ) {
     if (!dewi || !open || !near) {
       if (this.group.visible) {
@@ -126,7 +131,7 @@ export class WarungVisits {
     this.group.visible = true;
     this.cooldown -= dt;
     this.cooking -= dt;
-    if (!this.customer && this.cooldown <= 0 && walkers.length) {
+    if (admit && !this.customer && this.cooldown <= 0 && walkers.length) {
       this.cooldown = 0.6;
       let active = 0;
       for (const w of walkers) if (w.rig.group.visible) active++;
@@ -240,9 +245,13 @@ export class WarungVisits {
         g.bag.rotation.y = root.rotation.y;
       }
     }
+    if (!cooking && !this.customer) {
+      this.spatula.visible = false;
+      return;
+    }
     const serving = this.customer?.step === 'receive';
     turn(dewi.group, serving ? Math.PI : Math.PI + 0.38, dt);
-    if (!serving && this.cooking <= 0 && !dewi.activeGesture) {
+    if (cooking && !serving && this.cooking <= 0 && !dewi.activeGesture) {
       dewi.playGesture?.('fry', 2.5);
       this.cooking = 3.15;
     }

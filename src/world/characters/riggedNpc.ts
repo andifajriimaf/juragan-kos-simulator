@@ -660,6 +660,7 @@ export function createRiggedGlbNpc(
         (gestureKind === 'sweep' ||
           gestureKind === 'water' ||
           gestureKind === 'eat' ||
+          gestureKind === 'wipe' ||
           gestureKind === 'fry' ||
           gestureKind === 'sip' ||
           gestureKind === 'serve_coffee' ||
@@ -768,6 +769,13 @@ export function createRiggedGlbNpc(
         aimBoneToward(bForeR, bHandR, 0.48 + sw * 0.14, 0.18, 0.85, propWeight);
         aimBoneToward(bArmL, bForeL, 0.08 + sw * 0.16, -0.86, 0.48, propWeight);
         aimBoneToward(bForeL, bHandL, -0.42 + sw * 0.20, -0.48, 0.76, propWeight);
+      } else if (activePropGesture === 'wipe') {
+        wasCarrying = true;
+        const reach = Math.sin(gestureProgress * Math.PI * 4);
+        desiredSpineBend = 0.22 * propWeight;
+        desiredHeadPitch = 0.32 * propWeight;
+        aimBoneToward(bArmR, bForeR, -0.14 + 0.36 * reach, -0.82, 0.56, propWeight);
+        aimBoneToward(bForeR, bHandR, 0.31 + 0.29 * reach, -0.52, 0.83, propWeight);
       } else if (activePropGesture === 'fry') {
         wasCarrying = true;
         const a = gestureProgress * Math.PI * 5;
