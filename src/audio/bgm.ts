@@ -1,6 +1,6 @@
 import type { AudioBackgroundSource, AudioCore } from './core.ts';
 import type { AmbienceZone } from './ambience.ts';
-import { getBgmMelodyNote, getBgmPhaseConfig, type BgmPhase } from './bgmScore.ts';
+import { getBgmBar, getBgmMelodyNote, getBgmPhaseConfig, type BgmPhase } from './bgmScore.ts';
 export { getBgmPhaseConfig, type BgmPhase, type PhaseProgression } from './bgmScore.ts';
 
 /** Read-only view of the world state the music follows. */
@@ -181,41 +181,56 @@ export class BgmPlayer {
         }
         const phase = this.lastPhase;
         const prog = getBgmPhaseConfig(phase);
-        const bar = Math.floor(this.bgmStep / 4) % prog.chords.length;
+        const bar = getBgmBar(this.bgmStep);
+        const phraseBar = Math.floor(this.bgmStep / 4) % 8;
+        const bridge = this.bgmStep % 96 >= 64;
         const beat = this.bgmStep % 4;
         const chord = prog.chords[bar];
         const note = getBgmMelodyNote(prog, this.bgmStep);
         const soft = phase === 'night' || phase === 'rain' || phase === 'snow';
         const accent = beat === 0 ? 1 : beat === 2 ? 0.87 : 0.72;
-        const volume = prog.melVol * accent;
-        const leadDelay = delay + (beat % 2 === 1 ? 0.045 : 0.012);
+        const volume = prog.melVol * accent * (bridge ? 0.87 : 1);
+        // Move selected notes onto swung eighths without adding more voices.
+        const lively = phase === 'day' || phase === 'market' || phase === 'morning';
+        const pickup = lively && ((beat === 1 && phraseBar % 2 === 0) ||
+          (beat === 3 && phraseBar % 4 === 1));
+        const leadDelay = delay + (pickup ? prog.beatSec * 0.55 : beat % 2 === 1 ? 0.045 : 0.012);
 
         if (beat === 0) {
           this.playEpianoChord(chord, prog.padVol, prog.beatSec * 3.4, prog.padFilter, delay, soft ? 0.07 : 0.045);
-          this.playGentleBass(chord[0], prog.beatSec * 2.8, soft ? 0.029 : 0.036, delay, phase === 'night' && bar === 0);
+          this.playGentleBass(chord[0], prog.beatSec * (lively ? 1.9 : 2.8), soft ? 0.029 : 0.036, delay, phase === 'night' && bar === 0);
         }
 
         // Original melodic phrases breathe naturally instead of repeating a note every beat.
         if (phase === 'morning') {
           if (note > 0) {
-            if (beat === 3) this.playAngklungShimmer(note, volume, leadDelay, 0.20);
+            if (beat === 3 || (bridge && beat === 0)) this.playAngklungShimmer(note, volume, leadDelay, 0.20);
             else this.playKecapiPluck(note, volume, prog.melDur, leadDelay, -0.18);
           }
-          if (beat === 2) this.playMarimbaNote(chord[2], 0.015, 0.38, delay + 0.32, 0.23);
+          if (beat === 2) {
+            if (phraseBar % 2) this.playGentleBass(chord[1], 0.46, 0.022, delay);
+            else this.playMarimbaNote(chord[2], 0.015, 0.38, delay + prog.beatSec * 0.55, 0.23);
+          }
         } else if (phase === 'day' || phase === 'market') {
           // Interlocking cuk/cak and low kendang-like accents, restrained for long sessions.
-          if (beat === 1 || beat === 3) this.playCukChord(chord, delay + prog.beatSec * 0.52);
+          const turnaround = phraseBar % 4 === 3;
+          if ((beat === 1 || beat === 3) && !(bridge && beat === 1)) {
+            this.playCukChord(chord, delay + (pickup ? 0 : prog.beatSec * 0.55));
+          }
           if (beat === 2) this.playGentleBass(chord[1], 0.42, 0.024, delay);
-          if (beat === 0 || beat === 2) this.playKendang(beat === 0, delay + 0.018);
+          if (beat === 0) this.playKendang(true, delay + 0.018);
+          if (beat === (turnaround ? 3 : 2)) {
+            this.playKendang(false, delay + (phase === 'market' && !turnaround ? prog.beatSec * 0.55 : 0.018));
+          }
           if (note > 0) {
-            if (phase === 'market' && beat === 3) this.playAngklungShimmer(note, volume, leadDelay, 0.23);
+            if ((phase === 'market' && beat === 3) || (bridge && beat === 0)) this.playAngklungShimmer(note, volume, leadDelay, 0.23);
             else if (phase === 'market' || beat === 2) this.playMarimbaNote(note, volume, prog.melDur, leadDelay, 0.16);
             else this.playKecapiPluck(note, volume, prog.melDur, leadDelay, -0.18);
           }
         } else if (phase === 'sunset' || phase === 'left_lot') {
           if (beat === 1 || beat === 3) this.playKecapiPluck(chord[2], 0.014, 0.55, delay + 0.12, -0.22);
           if (note > 0) {
-            if (phase === 'left_lot' && bar % 2 === 0) this.playKecapiPluck(note, volume, prog.melDur, leadDelay, -0.18);
+            if ((phase === 'left_lot' && phraseBar % 2 === 0) || (bridge && beat !== 0)) this.playKecapiPluck(note, volume, prog.melDur, leadDelay, -0.18);
             else this.playSulingNote(note, volume, prog.melDur, leadDelay, 0.18);
           }
         } else if (phase === 'night') {
