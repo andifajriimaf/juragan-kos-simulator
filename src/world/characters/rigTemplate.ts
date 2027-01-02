@@ -1,3 +1,4 @@
+import { refineOwnerWalk } from './ownerWalk.ts';
 import type * as THREE from 'three';
 import type { RiggedGlbBundle } from './types.ts';
 import { computeSkinnedBox3 } from './modelUtils.ts';
@@ -43,6 +44,7 @@ function prepareTemplate(bundle: RiggedGlbBundle, clone: THREE.Group) {
   if (clipWalk) polishWalkClipVerticalBob(clipWalk);
   const hasSpecialClip = bundle.clips.some(c => /wave|lookphone|lookaround|talk|greet/i.test(c.name));
   const clipRun = prepareClip(bundle.clips.find(c => /^(run|jog)/i.test(c.name))) ?? (clipWalk ? createJogClip(clone, clipWalk) : null);
+  if (clipWalk) refineOwnerWalk(clipWalk, bundle.modelUrl);
   return { box, explicitIdle, clipWalk, clipRun, hasSpecialClip };
 }
 

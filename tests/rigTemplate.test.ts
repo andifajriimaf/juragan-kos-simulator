@@ -36,3 +36,42 @@ test('dua juragan berbagi data awal, tetapi pose dan waktu mixer independen', as
   assert.ok(action.time > 0);
   assert.notEqual(getRigTemplate({ scene, clips: animations }, second), template);
 });
+
+for (const model of ['pria', 'wanita']) {
+  test(`langkah pemilik ${model} lebih rapat tanpa silang atau mengubah lari dan diam`, async () => {
+    const modelUrl = `./models/characters/pemilik-${model}.glb?v=4`;
+    const bytes = Uint8Array.from(readFileSync(`public/models/characters/pemilik-${model}.glb`));
+    const loader = new GLTFLoader().register(() => ({
+      name: 'testTextures', loadTexture: async () => new THREE.Texture(),
+    }));
+    const { scene, animations: clips } = await loader.parseAsync(bytes.buffer, '');
+    const bundle = { scene, clips, modelUrl };
+    const owner = getRigTemplate(bundle, scene);
+    const npc = getRigTemplate({ scene, clips, modelUrl: 'warga.glb' }, scene);
+    assert.equal(getRigTemplate(bundle, scene), owner);
+    assert.deepEqual(owner.clipRun?.tracks, npc.clipRun?.tracks);
+    assert.deepEqual(owner.explicitIdle?.tracks, npc.explicitIdle?.tracks);
+    assert.ok(owner.clipWalk && npc.clipWalk);
+    assert.equal(owner.clipWalk.duration, npc.clipWalk.duration);
+    const hips = (clip: THREE.AnimationClip) => clip.tracks.find(t => t.name === 'Hips.position')!.values;
+    const original = hips(npc.clipWalk);
+    const adjusted = hips(owner.clipWalk);
+    for (let i = 0; i < original.length; i++) {
+      assert.ok(Math.abs(adjusted[i] - original[i] * (i % 3 === 0 ? 0.7 : 1)) < 1e-6);
+    }
+    function widths(clip: THREE.AnimationClip) {
+      const rig = clone(scene);
+      const mixer = new THREE.AnimationMixer(rig);
+      mixer.clipAction(clip).play();
+      const left = rig.getObjectByName('LeftFoot')!;
+      const right = rig.getObjectByName('RightFoot')!;
+      return Array.from({ length: 104 }, (_, i) => {
+        mixer.setTime(clip.duration * i / 104);
+        return left.getWorldPosition(new THREE.Vector3()).x - right.getWorldPosition(new THREE.Vector3()).x;
+      });
+    }
+    const before = widths(npc.clipWalk);
+    const after = widths(owner.clipWalk);
+    assert.ok(after.every((width, i) => width > 0.14 && width < before[i] - 0.04));
+  });
+}
