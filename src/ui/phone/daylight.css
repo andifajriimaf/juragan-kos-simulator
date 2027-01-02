@@ -87,12 +87,12 @@ div.phone-device[data-phone-theme="daylight"] {
   box-shadow: inset 0 -3px #52290626;
 }
 .theme-daylight .phone-app-glyph::after { display: none; }
-.theme-daylight :is([data-app="billing"], [data-app="laporan"], [data-app="renovasi"]) { --daylight-icon: #cd7950; }
-.theme-daylight :is([data-app="rooms"], [data-app="panduan"]) { --daylight-icon: #568891; }
-.theme-daylight :is([data-app="tugas"], [data-app="theme"]) { --daylight-icon: #9576a0; }
-.theme-daylight :is([data-app="bank"], [data-app="staf"], [data-app="cuaca"]) { --daylight-icon: #ca9039; }
-.theme-daylight :is([data-app="shop"], [data-app="calendar"], [data-app="rival"]) { --daylight-icon: #c16960; }
-.theme-daylight :is([data-app="peta"], [data-app="usaha"]) { --daylight-icon: #769553; }
+.theme-daylight :is([data-app="billing"], [data-launch="billing"], [data-app="laporan"], [data-launch="laporan"], [data-app="renovasi"], [data-launch="renovasi"]) { --daylight-icon: #cd7950; }
+.theme-daylight :is([data-app="rooms"], [data-launch="rooms"], [data-app="panduan"], [data-launch="panduan"]) { --daylight-icon: #568891; }
+.theme-daylight :is([data-app="tugas"], [data-launch="tugas"], [data-app="theme"], [data-launch="theme"]) { --daylight-icon: #9576a0; }
+.theme-daylight :is([data-app="bank"], [data-launch="bank"], [data-app="staf"], [data-launch="staf"], [data-app="cuaca"], [data-launch="cuaca"]) { --daylight-icon: #ca9039; }
+.theme-daylight :is([data-app="shop"], [data-launch="shop"], [data-app="calendar"], [data-launch="calendar"], [data-app="rival"], [data-launch="rival"]) { --daylight-icon: #c16960; }
+.theme-daylight :is([data-app="peta"], [data-launch="peta"], [data-app="usaha"], [data-launch="usaha"]) { --daylight-icon: #769553; }
 .theme-daylight .phone-app-badge { background: #bf4937; box-shadow: none; }
 
 @media (max-height: 600px) {

@@ -1,5 +1,5 @@
 import { todayInvitation } from '../../game/tenant/courtyard.ts';
-// Layar Beranda HP Juragan: widget saldo/kamar, grid aplikasi dan panduan.
+// Layar Beranda HP Juragan: ikon aplikasi dan panduan.
 
 import { getCurrentWeeklyChallenge } from '../../game/core/weeklyChallengeRules.ts';
 import { shortcuts } from './appShortcuts.ts';
@@ -199,7 +199,6 @@ export function renderHomeParts(st: GameState, view: HomeTabView) {
   const cal = getCalendarDate(st.day);
   const occCount = st.rooms.filter((r) => !!r.tenant).length;
   const totalRooms = st.rooms.length;
-  const weatherLabel = st.weather === 'rain' ? 'Hujan' : st.weather === 'cloudy' ? 'Mendung' : 'Cerah';
   const kosTitle = escapeHtml(st.kosName || 'Kos Berkah');
   const theme = view.phoneTheme;
 
@@ -233,31 +232,25 @@ export function renderHomeParts(st: GameState, view: HomeTabView) {
   const svgTheme = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M18 6a12 12 0 1 0 10.6 17.6c.7-1.4-.3-3.1-1.9-3.1h-2.2a2.5 2.5 0 0 1-2.5-2.5c0-.6.2-1.2.6-1.7A12 12 0 0 0 18 6Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/><circle cx="13" cy="14" r="1.7" fill="#fff"/><circle cx="18" cy="11.5" r="1.7" fill="#fff"/><circle cx="11.5" cy="19.5" r="1.7" fill="#fff"/><circle cx="15.5" cy="24" r="1.7" fill="#fff"/></svg>`;
   const svgRival = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M12 7h12v7a6 6 0 0 1-12 0V7Z" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.1"/><path d="M12 10H8.5a3 3 0 0 0 3.5 5M24 10h3.5a3 3 0 0 1-3.5 5M18 20v5.5M13 28.5h10" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/></svg>`;
 
-  const ctx: HomeSectionCtx = { st, theme, cal, weatherLabel, kosTitle, occCount, totalRooms, unreadWa, dueCount, claimableAchCount, tugasBadgeCount, highlightAppId: activeStep?.appId ?? null, svgWa, svgCal, svgBill, svgBank, svgShop, svgTheme, svgRival };
+  const ctx: HomeSectionCtx = { st, kosTitle, occCount, totalRooms, unreadWa, dueCount, claimableAchCount, tugasBadgeCount, highlightAppId: activeStep?.appId ?? null, svgWa, svgCal, svgBill, svgBank, svgShop, svgTheme, svgRival };
   const heroHtml = renderHomeHero(ctx);
   const apps = renderHomeApps(ctx);
 
-  const wrapper = `<div class="phone-home theme-${theme}${tourActive ? ' tour-active' : ''}">`;
+  const wrapper = `<div class="phone-home theme-${theme}${tourActive ? ' tour-active' : ''}">
+    ${tourActive ? '' : shortcuts(PHONE_GUIDE_STEPS)}
+    ${apps}
+    ${guideHtml}
+    <div class="phone-overview" hidden>`;
   const content = `
-        <div class="hp-tools"><button data-app="notices" aria-label="Notifikasi">🔔</button>
-          ${tourActive ? '' : '<button data-find-app aria-expanded="false" aria-label="Cari aplikasi dan atur favorit">Cari ☆</button>'}
-          <button id="hp-settings" aria-label="Setelan (Pengaturan)">⚙</button></div>
-        ${tourActive ? '' : shortcuts(PHONE_GUIDE_STEPS)}
-        ${apps.primary}
-        ${renderQuickActionsCard(st)}
-        ${renderActionRecommendationsCard(st)}
-        ${apps.more}
-        ${guideHtml}
-        <button type="button" class="phone-help-link" id="btn-open-phone-guide">Ulangi Panduan HP →</button>
-      </div>
-    `;
+      ${renderQuickActionsCard(st)}
+      ${renderActionRecommendationsCard(st)}
+    </div>
+  </div>`;
   return { wrapper, hero: heroHtml, content };
 }
+
 interface HomeSectionCtx {
   st: GameState;
-  theme: HomeTabView['phoneTheme'];
-  cal: ReturnType<typeof getCalendarDate>;
-  weatherLabel: string;
   kosTitle: string;
   occCount: number;
   totalRooms: number;
@@ -291,7 +284,7 @@ function renderHomeHero(ctx: HomeSectionCtx): string {
         `;
 }
 
-function renderHomeApps(ctx: HomeSectionCtx): { primary: string; more: string } {
+function renderHomeApps(ctx: HomeSectionCtx): string {
   const { st, unreadWa, dueCount, claimableAchCount, tugasBadgeCount, highlightAppId, svgWa, svgCal, svgBill, svgBank, svgShop, svgTheme, svgRival } = ctx;
   const svgRenov = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M7 18.5 18 8l11 10.5" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.5 16v13h15V16" fill="#fff" fill-opacity="0.2" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/><path d="M15.5 29v-6.5h5V29M22.5 9.5h4v4" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const svgStaff = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><circle cx="15" cy="13" r="4.5" fill="#fff" fill-opacity="0.22" stroke="#fff" stroke-width="2.1"/><path d="M7.5 27.5c.8-4.2 3.8-6.5 7.5-6.5s6.7 2.3 7.5 6.5" fill="#fff" fill-opacity="0.2" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/><circle cx="24.5" cy="14.5" r="3.2" stroke="#fff" stroke-width="1.9"/><path d="M23.5 21.3c2.5.4 4.5 2.1 5.2 5.2" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></svg>`;
@@ -327,21 +320,35 @@ function renderHomeApps(ctx: HomeSectionCtx): { primary: string; more: string } 
     const displayLabel = compact
       ? `<span class="phone-label-regular">${regular}</span><span class="phone-label-compact">${compact}</span>`
       : regular;
+    const fresh = newApp(st, id);
     const isSpot = highlightAppId === id;
     return `
-      <button type="button" class="phone-app-icon${isSpot ? ' tour-spotlight' : ''}" data-app="${id}" aria-label="${name}${newApp(st, id) ? ' baru' : ''}${count > 0 ? ` (${count})` : ''}">
-        ${newApp(st, id) ? '<span class="hp-new">Baru</span>' : ''}
+      <button type="button" class="phone-app-icon${isSpot ? ' tour-spotlight' : ''}" data-app="${id}" aria-label="${name}${fresh ? ' baru' : ''}${count > 0 ? ` (${count})` : ''}">
+        ${fresh && !count ? '<span class="hp-new" aria-hidden="true"></span>' : ''}
         <span class="phone-app-glyph app-${color}" aria-hidden="true">${icon}</span>
         <span class="phone-app-label" aria-hidden="true">${displayLabel}</span>
         ${count > 0 ? `<span class="phone-app-badge" aria-hidden="true">${Math.min(count, 99)}${count > 99 ? '+' : ''}</span>` : ''}
       </button>`;
   };
-  const groups = visibleSections.map(({ title, apps }) => {
-    if (!apps.length) return '';
-    return `<div class="phone-app-section">
-      <div class="phone-app-section-title" aria-hidden="true">${escapeHtml(title)}</div>
-      <div class="phone-app-grid hp-four">${apps.map(renderApp).join('')}</div>
-    </div>`;
-  });
-  return { primary: groups.slice(0, 2).join(''), more: groups.slice(2).join('') };
+  const rows = visibleSections.map(({ apps }) => apps.map(renderApp));
+  const tool = (attrs: string, name: string, label: string, color: string, path: string) =>
+    `<button type="button" class="phone-app-icon phone-tool" ${attrs} aria-label="${name}">
+      <span class="phone-app-glyph" style="--daylight-icon:${color}" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>
+      </span>
+      <span class="phone-app-label" aria-hidden="true">${label}</span>
+    </button>`;
+  if (!highlightAppId) {
+    const tools = [
+      tool('data-app="notices"', 'Notifikasi', 'Notif', '#c16960', 'M5 17h14l-2-3V9a5 5 0 0 0-10 0v5z M10 20q2 2 4 0'),
+      tool('data-overview aria-expanded="false"', 'Ringkasan kos dan aksi cepat', 'Kos', '#528f73', 'M4 21V4h12v17M16 10h4v11M2 21h20M8 8h1m3 0h1M8 12h1m3 0h1M9 21v-5h3v5'),
+      tool('data-find-app aria-expanded="false"', 'Cari aplikasi dan atur favorit', 'Cari', '#568891', 'M16 10a6 6 0 1 1-12 0 6 6 0 1 1 12 0M15 15l6 6'),
+      tool('id="btn-open-phone-guide"', 'Ulangi Panduan HP', 'Tur', '#ca9039', 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 9a3 3 0 1 1 4 3q-1 .5-1 2M12 17h.01'),
+      tool('id="hp-settings"', 'Setelan (Pengaturan)', 'Atur', '#9576a0', 'M4 6h4m4 0h8M4 12h9m4 0h3M4 18h2m4 0h10M10 4v4m5 2v4m-7 2v4'),
+    ];
+    const last = rows[rows.length - 1];
+    last.push(...tools.splice(0, 4 - last.length));
+    rows.push(tools);
+  }
+  return rows.map(row => `<div class="phone-app-grid hp-four">${row.join('')}</div>`).join('');
 }

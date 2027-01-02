@@ -23,6 +23,8 @@ export function checkPhoneAccess(phone, body, check, back) {
   for (const id of ['bank', 'wa', 'shop']) tap('[data-favorite-app="' + id + '"]');
   check(get('[data-favorite-app="rooms"]').disabled, 'Batas empat favorit');
   back();
+  check(body.querySelectorAll('.hp-pins .phone-app-glyph + .phone-app-label').length === 4,
+    'Favorit harus berupa ikon dengan nama di bawahnya');
   tap('.hp-pins [data-launch="renovasi"]');
   tap('.renov-tiles [data-renov-filter="all"]');
   input('[data-hp-filter="renov"]', 'buy');

@@ -44,7 +44,7 @@
 }
 [data-wa-search][hidden], [data-room-card][hidden], [data-flow][hidden], [data-hp-empty][hidden] {display:none !important}
 /* Penanda "Baru": menempel di pojok kanan-atas ikon & digambar di atas glyph. */
-.hp-new {position:absolute; top:-2px; right:calc(50% - 23px); z-index:2; font-size:10px; font-weight:800; line-height:1.1; white-space:nowrap; background:#ffda76; color:#503600; padding:2px 4px; border-radius:6px; box-shadow:0 1px 4px rgba(15,23,42,0.25)}
+.hp-new { position:absolute; right: 5%; top: 0; z-index: 2; width: 7px; height: 7px; border-radius: 50%; background: #bf4937; border: 1px solid white; }
 
 .task-agenda .task-row {height:auto; min-height:52px; text-align:left}
 .task-agenda .task-row-hint {white-space:normal; overflow:visible; display:block; overflow-wrap:anywhere; -webkit-line-clamp:unset}
@@ -169,35 +169,18 @@
   body #phone-screen-body .phone-home.theme-daylight .phone-hero-bal {
     font-size: calc(14px * var(--ui-text-scale)) !important;
   }
-  #phone-screen-body .phone-home > .hp-tools {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
-  }
-  @media (max-height: 335px) {
-    #phone-screen-body .phone-home .phone-hero-widget { padding-block: 2px !important; }
-    #phone-screen-body .phone-home.theme-daylight { gap: 1px; }
-  }
-  #phone-screen-body .phone-home > .hp-tools button {
-    overflow-wrap: normal; min-height: 44px; letter-spacing: -.2px;
-    font-size: calc(10px * var(--ui-text-scale));
-    padding: 2px 1px;
-    border-radius: 11px;
-  }
-  #phone-screen-body .phone-home .phone-app-section-title {
-    font-size: calc(10px * var(--ui-text-scale));
-    padding-inline: 4px;
-  }
   #phone-screen-body .phone-home .phone-app-glyph {
-    width: 26px;
-    height: 26px;
+    width: 30px;
+    height: 30px;
     border-radius: 10px;
   }
-  #phone-screen-body .phone-home .phone-app-glyph svg { width: 16px; height: 16px; }
+  #phone-screen-body .phone-home .phone-app-glyph svg { width: 20px; height: 20px; }
   #phone-screen-body .phone-home.theme-daylight .phone-app-label {
     font-size: min(calc(10.5px * var(--ui-text-scale)), 11px);
     letter-spacing: -0.45px;
     line-height: 1.2;
   }
-  #phone-screen-body .phone-home .hp-new { font-size: 8px; padding: 1px 3px; }
+
   #phone-screen-body .phone-home :is(.hp-new, .phone-app-badge) { right: 0; top: 0; }
 }
 
@@ -208,21 +191,19 @@
 .phone-home.tour-active .phone-rec-card { display: none; }
 
 #phone-screen-body {
-  & .phone-home > .hp-tools:has([data-find-app]) {
-    display: grid; grid-template-columns: 44px 1fr 44px; gap: 4px;
-  }
-  & .phone-home > .hp-tools button { min-height: 44px; }
-  & .hp-pins { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; }
+  & .phone-home:has(.phone-overview:not([hidden])) > :not(.phone-overview) { display: none !important; }
+  & .phone-home .phone-app-grid { flex: none; }
+  & .hp-pins { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); max-width: 248px; width: 100%; margin: 0 auto; border-bottom: 1px solid #e8d3ae; }
   & .hp-pins:empty, & :is(.phone-home,.task-body,.remodel,.phone-shop-body) [hidden], & .phone-home:has(.app-finder:not([hidden])) > :not(.app-finder,.hp-tools) { display: none !important; }
   & .app-finder, & .hp-pins { font-size: calc(11px * var(--ui-text-scale)); }
   & [data-app-row] { display: grid; grid-template-columns: minmax(0,1fr) 44px; gap: 4px; margin-block: 4px; }
-  & :is(.hp-pins,.app-finder) button, & .app-finder input, & .catalog-options > *, & .renov-options {
+  & .app-finder button, & .app-finder input, & .catalog-options > *, & .renov-options {
     border: 1px solid #e3d4b7; background: #fffaf0; color: #305b49;
     border-radius: 11px; padding: 4px; font: inherit; min-height: 44px; min-width: 0;
     width: 100%; box-sizing: border-box; overflow-wrap: anywhere;
   }
   & .app-finder [data-favorite-app] { font-size: 20px; color: #965221; }
-  & .app-finder [aria-pressed=true], & .hp-pins button { background: #e3efd8; }
+  & .app-finder [aria-pressed=true] { background: #e3efd8; }
   & .app-finder button:disabled { opacity: .45; }
   & .catalog-options { display: grid; gap: 4px; margin-bottom: 5px; }
   & .task-switch { display: flex; gap: 2px; flex: none; background: var(--paper); }

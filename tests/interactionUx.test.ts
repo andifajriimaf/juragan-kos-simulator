@@ -392,12 +392,12 @@ test('UX-56: ikon HP Juragan dikelompokkan per fungsi tanpa menghilangkan aplika
   const html = renderHomeTab(createInitialState(), { phoneTheme: 'daylight', showPhoneGuide: false });
   assert.ok(!html.includes('data-app="theme"'));
   assert.ok(!PHONE_GUIDE_STEPS.some(step => step.appId === 'theme'));
-  assert.ok(html.includes('phone-app-section-title'), 'bagian ikon per fungsi harus ada');
+  assert.doesNotMatch(html, /phone-app-section-title/);
+  assert.match(html, /class="phone-overview" hidden/);
   for (const app of ['wa', 'calendar', 'billing', 'rooms', 'tugas', 'peta', 'bank', 'laporan', 'cuaca', 'shop', 'renovasi', 'staf', 'rival']) {
     assert.ok(html.includes(`data-app="${app}"`), `aplikasi ${app} harus tetap ada di beranda HP`);
   }
-  const css = readFileSync(resolve('src/style.css'), 'utf8');
-  assert.ok(css.includes('.phone-app-section-title {'));
+
 });
 
 test('Warung Bu Dewi bukan usaha Juragan: state & logika usaha warung pemain sudah dihapus', () => {
