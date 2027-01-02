@@ -121,6 +121,11 @@ export function pushNotification(
     shownAtMs: 0,
     ...(action ? { action } : {}),
   };
+  // Keep the newest routine notices under bursts. Never discard payments or alerts.
+  if (level === 'info' && !action && center.queue.length >= 4) {
+    const stale = center.queue.findIndex(e => e.level === 'info' && !e.incomeLabel && !e.action);
+    if (stale >= 0) center.queue.splice(stale, 1);
+  }
   center.queue.push(entry);
   rememberHistory(center, entry);
   return entry;

@@ -78,7 +78,9 @@ async function waitForHttp(url, timeoutMs = 20_000) {
   throw new Error(`Timeout menunggu server siap di ${url}`);
 }
 
-const COMMAND_TIMEOUT_MS = 45_000;
+// Opt in only on CPU-bound software renderers. Keep default CI budgets and all assertions.
+const waitScale = Math.min(4, Math.max(1, Number(process.env.SMOKE_WAIT_SCALE) || 1));
+const COMMAND_TIMEOUT_MS = 45_000 * waitScale;
 const SHUTDOWN_MS = 2_000;
 
 export class CdpClient {
@@ -156,7 +158,7 @@ export class CdpClient {
   }
 
   async waitFor(predicateExpr, label, timeoutMs = 15_000, intervalMs = 150) {
-    const deadline = Date.now() + timeoutMs;
+    const deadline = Date.now() + timeoutMs * waitScale;
     while (Date.now() < deadline) {
       try {
         const ok = await this.eval(`Boolean(${predicateExpr})`, Math.max(1, deadline - Date.now()), label);
@@ -507,8 +509,8 @@ async function runStage(chromeBin, stage) {
     // The actual Three LoadingManager balances starts/ends through model parse +
     // embedded textures; use that lifecycle, not raw network request IDs.
     const waitForAssets = async () => {
-      const stallLimitMs = 45_000;
-      const hardLimitMs = 120_000;
+      const stallLimitMs = 45_000 * waitScale;
+      const hardLimitMs = 120_000 * waitScale;
       const quietMs = 2_000;
       const startedAt = Date.now();
       let nextLogAt = startedAt + 10_000;
@@ -632,7 +634,7 @@ async function runStage(chromeBin, stage) {
     // jadi setiap tombol lewati/tekan ditekan bergantian sampai HUD halaman Kos benar-benar aktif.
     // Runner CI bisa lambat (SwiftShader): beri waktu longgar & simpan snapshot terakhir untuk diagnosis.
     const fullIntro = process.argv.includes('--full-intro');
-    const introDeadline = Date.now() + (fullIntro ? 300_000 : 150_000);
+    const introDeadline = Date.now() + waitScale * (fullIntro ? 300_000 : 150_000);
     const homeSteps = new Set();
     let clickedStartWalk = false;
     let enteredGame = false;
@@ -697,6 +699,10 @@ async function runStage(chromeBin, stage) {
         })()`);
       } else if (snapshot.home === 'letter') {
         await cdp.click('#hc-keep', 'Simpan surat di meja');
+        // The DOM follows the simulation on the next rendered frame. Don't press
+        // the disappearing button twice when SwiftShader takes longer than 200 ms.
+        await cdp.waitFor("document.querySelector('.homecoming')?.dataset.step === 'choices'",
+          'Pilihan muncul setelah menyimpan surat');
       } else if (snapshot.startWalk && !clickedStartWalk) {
         // Phase 9: pilihan motivasi wajib ada, tersimpan, dan tidak menghalangi skip.
         const introChoice = await cdp.eval(`(() => {

@@ -1,4 +1,5 @@
 import './homeKitchen.css';
+import { playActionJuice } from '../hud/actionJuice.ts';
 import type { GameState } from '../../types.ts';
 import type { Layout } from '../../game/core/ownerDecor.ts';
 import { cookAtHome, kitchenMenu } from '../../game/core/homeCooking.ts';
@@ -66,6 +67,7 @@ export function openHomeKitchen(host: KitchenHost) {
       const result = cookAtHome(state, layout.snapshot(), day, item.recipe.id, mode);
       if (!result) return show(selected, listOffset);
       host.save();
+      playActionJuice({ text: mode === 'eat' ? '+' + result.energy + ' energi' : 'Makan bersama', tone: 'harvest', hapticMs: 14 });
       const reward = mode === 'eat' ? 'Energi +' + result.energy + ' · ' + state.energy + '/100'
         : 'Dibagi ke penghuni · Kepuasan +' + result.happiness + ' (maks. 100)';
       const collection = result.cooked ? '' : count + 1 === menu.length
@@ -73,6 +75,7 @@ export function openHomeKitchen(host: KitchenHost) {
         : 'Resep baru tercatat · ' + (count + 1) + '/' + menu.length;
       host.open(item.recipe.icon + ' ' + item.recipe.name,
         `<div class="kitchen-served"><b>${reward}</b><p>${item.recipe.note}</p>
+          ${result.sharedHarvest ? '<p>Hasil kebun atau danau dibagikan · Loyalitas +2 hari ini dan besok (maks. 100)</p>' : ''}
           ${collection ? `<p>✓ ${collection}</p>` : ''}
           <button id="recipe-return">Buku resep</button> <button id="home-done">Selesai</button>
         </div>`);

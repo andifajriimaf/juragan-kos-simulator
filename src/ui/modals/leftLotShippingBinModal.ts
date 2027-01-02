@@ -60,6 +60,7 @@ export function openLeftLotShippingBinModal(host: LeftLotShippingBinModalHost): 
   const st = host.currentState();
   const bin = ensureLeftLotShippingBin(st);
   const hotItem = getDailyHotItem(st.day, st);
+  const tomorrow = getDailyHotItem(st.day + 1, st);
   const albumRate = getAlbumCollectorBonusRate(st);
   const quote = calculateShippingBinPayout(bin, st.day, albumRate, st);
   const bag = getBagStatus(st);
@@ -199,6 +200,7 @@ export function openLeftLotShippingBinModal(host: LeftLotShippingBinModalHost): 
       <div style="display:flex;flex-direction:column;gap:8px;">
         <div style="padding:6px 9px;border-radius:9px;background:#fff7ed;border:1px solid #fdba74;font-size:11.5px;color:#9a3412;">
           🔥 <b>Hot Item Bang Ucok Hari Ini:</b> ${hotItem.emoji} <b>${escapeHtml(hotItem.label)}</b> — bonus <b>+35%</b> ekstra saat cair pagi!
+          <br>Perkiraan besok · ${tomorrow.emoji} ${escapeHtml(tomorrow.label)} +35% jika disetor besok.
         </div>
         <div style="font-size:11.5px;color:#78716c;">
           Total terkirim: <b>${bin.totalShippedCount} item</b> (${formatRupiah(bin.totalShippedEarned)})${lastPayoutNote}

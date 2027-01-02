@@ -3,7 +3,7 @@ import { agendaIcon, agendaMenu } from './agendaUi.ts';
 
 import type { GameState } from '../../types.ts';
 import { formatRp } from '../../data/data.ts';
-import { buildWeeklyReport } from '../../game/core/weeklyReport.ts';
+import { buildWeeklyReport, compareWeeklyProgress } from '../../game/core/weeklyReport.ts';
 import { getCalendarDate } from './calendarTab.ts';
 import { escapeHtml } from '../html.ts';
 import { renderUiState } from '../uiStates.ts';
@@ -27,6 +27,9 @@ export function renderReportTab(st: GameState, view: ReportTabView): string {
   const ratingPct = report.ratingChange;
   const ratingText = `${ratingPct > 0 ? '+' : ratingPct < 0 ? '−' : ''}${Math.abs(ratingPct).toFixed(2)}★`;
 
+  const trend = compareWeeklyProgress(st, report.startDay);
+  const comparison = trend ? `<p>Vs minggu lalu · ${trend.pairs} hari sepadan<br>
+      Tugas selesai ${trend.tasks > 0 ? '+' : ''}${trend.tasks} · Rata-rata rating ${trend.rating > 0 ? '+' : ''}${trend.rating.toFixed(2)}★</p>` : '';
   const net = report.incomeTotal - report.expenseTotal;
   const start = getCalendarDate(report.startDay);
   const end = getCalendarDate(lastDayInView);
@@ -87,6 +90,7 @@ export function renderReportTab(st: GameState, view: ReportTabView): string {
         </div>
         <div class="week-stats"><span>${agendaIcon('task')} ${report.tasksDoneTotal}/${taskSlots} tugas</span>
           <span>${ratingText.replace('.', ',')}</span></div>
+        ${comparison}
         ${dayCards}` : renderUiState('empty', 'Belum ada data laporan minggu ini.', {
           hint: 'Pemasukan dan pengeluaran akan direkap otomatis.',
           extraClass: 'phone-empty',

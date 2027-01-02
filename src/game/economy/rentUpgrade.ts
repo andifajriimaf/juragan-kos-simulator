@@ -265,6 +265,9 @@ export function applyRoomUpgradeRentAdjustment(
       satisfactionDelta: 0,
     };
   }
+  if (opts?.wallPaint || opts?.furnitureId) {
+    tenant.recentRenovation = { day: st.day, paint: opts.wallPaint, furniture: opts.furnitureId };
+  }
   const targetRent = scaleMonthlyRentForContract(baseTargetRent, tenant.contractType, st.day);
 
   const currentRent = tenant.agreedRent || computeRoomRent(

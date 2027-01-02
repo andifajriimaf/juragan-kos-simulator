@@ -6778,8 +6778,11 @@ class JuraganKosGame {
             !this.pakRtIntroLocked && !this.zoneTransitioning && !this.dialogue.visible &&
             !this.modalOpen && !this.controls.movementLocked && !this.isSleepingWalk) {
           const index = this.world.nearbyResidentIndex(this.controls.playerPos);
-          const line = this.yardGreetings.take(this.state, this.elapsed, index, this.state.rooms[index]?.tenant?.activity === 'out');
-          if (line) this.toast(line);
+          if (index >= 0 && !this._notifications.active.length && !this._notifications.queue.length) {
+            const line = this.yardGreetings.take(this.state, this.elapsed, index,
+              this.state.rooms[index]?.tenant?.activity === 'out', this.world.nearbyCompanionIndex(index));
+            if (line) this.appendToastEl('info', line);
+          }
         }
       }
 

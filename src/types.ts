@@ -291,6 +291,8 @@ export interface TenantData {
   birthdayDate?: number;
   /** P4-30: loyalitas penghuni 0..100 (opsional agar save lama tetap kompatibel). */
   loyalty?: number;
+  sharedHarvestDay?: number;
+  recentRenovation?: { day: number; paint?: WallPaintId; furniture?: FurnitureType };
   /** C-23: hari terakhir ngobrol & bantu tetangga kamar (maks. 1×/hari, opsional). */
   lastInteractionDay?: number;
 }

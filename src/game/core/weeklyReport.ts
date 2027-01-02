@@ -187,3 +187,21 @@ export function buildWeeklyReport(state: WeeklyReportInput, weekOffset = 0): Wee
     key: `${weekIndex}:${lastDay}:${incomeTotal}:${expenseTotal}:${tasksDoneTotal}:${complaintsResolvedTotal}:${ratingChange}:${days.map(d => `${d.tasksDone}/${d.tasksTotal}`).join(",")}:${hasData}`,
   };
 }
+
+/** Compare only finished days with a matching snapshot exactly one week earlier. */
+export function compareWeeklyProgress(state: GameState, startDay: number) {
+  if (startDay <= REPORT_DAYS || !state.dailyReportHistory?.length) return;
+  const days = new Map(state.dailyReportHistory.map(d => [d.day, d]));
+  let pairs = 0;
+  let tasks = 0;
+  let rating = 0;
+  for (let d = startDay; d < startDay + REPORT_DAYS && d < state.day; d++) {
+    const now = days.get(d);
+    const last = days.get(d - REPORT_DAYS);
+    if (!now || !last || ![now.rating, last.rating, now.tasksDone, last.tasksDone].every(Number.isFinite)) continue;
+    pairs++;
+    tasks += now.tasksDone - last.tasksDone;
+    rating += now.rating - last.rating;
+  }
+  if (pairs) return { pairs, tasks, rating: Math.round(100 * rating / pairs) / 100 };
+}

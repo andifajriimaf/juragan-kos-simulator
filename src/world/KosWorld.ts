@@ -108,7 +108,7 @@ import {
 import { approachStreetCrowdLevelsInto, computeStreetCrowdLevelsInto, type StreetCrowdLevels } from './streetCrowdSchedule';
 import { computeKosLiveliness } from './kosLiveliness';
 import {
-  nearbyResident,
+  nearbyResident, nearbyCompanion,
   updateTenantRoamStep,
   type TenantRoamHost,
   type TenantRoamState,
@@ -1663,6 +1663,10 @@ export class KosWorld {
     this.pakRtOnLeft = onLeft;
     this.pakRtLeftNotified = false;
     this.pakRtRig.setWalking(true);
+  }
+
+  public nearbyCompanionIndex(index: number): number {
+    return nearbyCompanion(this.rooms, index);
   }
 
   public nearbyResidentIndex(player: THREE.Vector3): number {
