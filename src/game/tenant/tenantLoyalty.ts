@@ -227,6 +227,8 @@ export function computeTenantLoyalty(state: GameState, roomId: number, tenant: T
   score -= Math.min(15, Math.max(0, tenant.missedPayments ?? 0) * 3);
   score += decisionLoyaltyBonus(state, tenant.name, roomId);
   if (state.kosIdentity === 'keluarga') score += 5;
+  // Sharing renews the two-day boost, never stacks it.
+  if (tenant.sharedHarvestDay && [0, 1].includes(state.day - tenant.sharedHarvestDay)) score += 2;
 
   return clampLoyalty(score);
 }

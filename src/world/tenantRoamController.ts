@@ -684,6 +684,24 @@ function buildToRoomWaypointsForRoam(host: TenantRoamHost, rv: TenantRoamRoomVis
 
 
 /** Only residents actually standing in the same outdoor space can greet the player. */
+export function nearbyCompanion(rooms: readonly TenantRoamRoomVisual[], index: number): number {
+  const speaker = rooms[index];
+  if (speaker?.tenantRoam?.mode !== 'hangout' || !speaker.tenantRig?.group.visible) return -1;
+  const pos = speaker.tenantRig.group.position;
+  let closest = -1;
+  let limit = 1.9 ** 2;
+  for (let i = 0; i < rooms.length; i++) {
+    if (i === index) continue;
+    const { tenantRig, tenantRoam } = rooms[i];
+    if (tenantRoam?.mode !== 'hangout' || !tenantRig?.group.visible) continue;
+    const p = tenantRig.group.position;
+    if (p.z < -3.2 || Math.abs(pos.y - p.y) > 0.9) continue;
+    const distance = (pos.x - p.x) ** 2 + (pos.z - p.z) ** 2;
+    if (distance < limit) { closest = i; limit = distance; }
+  }
+  return closest;
+}
+
 export function nearbyResident(rooms: readonly TenantRoamRoomVisual[], player: THREE.Vector3): number {
   if (player.z < -3.2 || player.y > 1) return -1;
   let best = -1;

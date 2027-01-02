@@ -1,3 +1,4 @@
+import { roomLitterChance } from '../../game/tenant/yardLife.ts';
 import { refreshIdentity } from '../../game/core/kosIdentity.ts';
 import { recordTenantDeparture } from '../../game/tenant/tenantDeparture.ts';
 import type { GameState, RoomState } from '../../types.ts';
@@ -313,7 +314,7 @@ function settleRoomRentDay(
   } else if (dirtyCount >= 3) {
     host.adjustTenantSatisfaction(t, -4);
   }
-  if (Math.random() < t.messiness * 0.65) {
+  if (Math.random() < roomLitterChance(t)) {
     let spot = trashSpots.find((s) => s.roomIndex === rIdx);
     if (!spot) {
       const pos = getFrontOfRoomTrashCoords(r);

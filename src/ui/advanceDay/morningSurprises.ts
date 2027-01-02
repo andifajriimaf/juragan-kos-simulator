@@ -1,3 +1,4 @@
+import { yardLitterChance } from '../../game/tenant/yardLife.ts';
 import { offerInvitation } from '../../game/tenant/courtyard.ts';
 import { availableVisit, canSayGoodbye, kosLifeMorning } from '../../game/tenant/kosLife.ts';
 import { escapeHtml } from '../html.ts';
@@ -72,7 +73,7 @@ export function settleMorningSurprises(ctx: AdvanceDayCtx): void {
   if (
     (!st.staffHired || isStaffOnStrike(st, 'ujang', st.day)) &&
     canTriggerNegativeEvent(sp, st.day) &&
-    Math.random() < 0.6
+    Math.random() < yardLitterChance(st)
   ) {
     const yardSpots = trashSpots.filter((s) => s.roomIndex === null && !s.active);
     if (yardSpots.length > 0) {

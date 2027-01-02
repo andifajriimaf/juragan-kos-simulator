@@ -69,5 +69,9 @@ export function cookAtHome(st: GameState, layout: Layout, day: number, id: strin
   if (recipe.crop && crops && cropQty) crops[recipe.crop] = cropQty - 1;
   if (recipe.fish && fish && fishQty) fish[recipe.fish] = fishQty - 1;
   if (!item.cooked) (st.cookedRecipes ??= []).push(recipe.id);
-  return item;
+  const sharedHarvest = mode === 'share' && !!(recipe.crop || recipe.fish);
+  if (sharedHarvest) {
+    for (const { tenant } of st.rooms) if (tenant) tenant.sharedHarvestDay = day;
+  }
+  return { ...item, sharedHarvest };
 }

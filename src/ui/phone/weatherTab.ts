@@ -1,3 +1,4 @@
+import { isPlotReadyToHarvest } from '../../game/sideZone/gardenRules.ts';
 import { agendaIcon, agendaMenu } from './agendaUi.ts';
 import type { GameState } from '../../types.ts';
 import { formatClock, getTimePhaseLabel } from '../../data/data.ts';
@@ -23,6 +24,11 @@ export function renderWeatherApp(st: GameState): string {
   const forecast = buildWeatherForecast(st.day, st.timeOfDay, undefined, st.weather, st.activeSeasonEvent?.kind === 'hujan_ekstrem');
   const effects = getWeatherKosEffects(st.timeOfDay, st.weather);
 
+  const growing = st.leftLotGarden?.plots.filter(p => p.unlocked && p.crop && !isPlotReadyToHarvest(p)) ?? [];
+  const dry = growing.filter(p => !p.wateredToday).length;
+  const gardenNote = st.weather === 'rain' ? 'Hujan menyiram tanaman kebun otomatis.'
+    : !dry ? 'Tanaman kebun sudah tersiram.' : st.toolUpgrades?.autoSprinkler
+      ? 'Penyiram otomatis bekerja saat ganti hari.' : dry + ' tanaman kebun masih perlu disiram.';
   const hourCards = forecast
     .map((f) => {
       const tone = f.weather === 'rain' ? ' rain' : f.weather === 'cloudy' ? ' cloudy' : '';
@@ -36,7 +42,8 @@ export function renderWeatherApp(st: GameState): string {
 
   const info = `<p>${season.icon} ${escapeHtml(season.label)} · Hari ${st.day}</p>
     <p>${cal.dayName}, ${cal.date} ${cal.monthName} ${cal.year}</p>
-    <p>${effects.terraceLightsOn ? '💡' : '☀️'} ${escapeHtml(effects.note)}</p>`;
+    <p>${effects.terraceLightsOn ? '💡' : '☀️'} ${escapeHtml(effects.note)}</p>
+    ${growing.length ? '<p>🌱 ' + gardenNote + '</p>' : ''}`;
   return `
     <div class="phone-app-header weather-header" data-agenda="weather">
       <button type="button" data-weather-back aria-label="Kembali">${agendaIcon('back')}</button>

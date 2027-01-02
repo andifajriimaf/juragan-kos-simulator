@@ -74,7 +74,10 @@ export function getDailyHotItem(day: number, state?: GameState | null): DailyHot
     if (locked) return locked;
   }
   const idx = (safeDay - 1) % pool.length;
-  return pool[idx];
+  // Alternate the order after a full round. Each item keeps one turn per round,
+  // and the first item stays fixed to avoid repeats across the boundary.
+  const reverse = Math.floor((safeDay - 1) / pool.length) % 2 === 1;
+  return pool[reverse && idx > 0 ? pool.length - idx : idx];
 }
 
 /** Cek apakah item Kotak Kirim (termasuk varian Kualitas Emas `:gold` & Ikan Babon `:trophy`) cocok dengan Hot Item harian. */

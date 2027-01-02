@@ -14,6 +14,7 @@ export interface SomadRecord {
     baseline: number;
     points: number;
     checked: number;
+    advanced?: boolean;
   };
 }
 
@@ -58,9 +59,10 @@ export function somadView(st: GameState) {
   if (st.testMode || st.story?.kosMelatiBought || st.day < 4) return;
   const record = somadRecord(st);
   const a = record.active;
+  const advanced = a ? a.advanced === true : record.wins >= 2;
   const theme = a?.theme ?? Math.floor((st.day - 4) / 5) % themes.length;
   return { record, theme, offer: themes[theme], friendly: !!st.story?.kosMelatiDefeated || record.projects >= 3,
-    ready: ready(st, theme), progress: a ? Math.max(0, contributions(st) - a.baseline) : 0,
+    advanced, ready: ready(st, theme) && (!advanced || st.rooms.every(r => !r.tenant?.complaint || r.tenant.complaint.resolved)), progress: a ? Math.max(0, contributions(st) - a.baseline) : 0,
     canStart: !a && st.day >= record.nextDay };
 }
 
@@ -68,6 +70,7 @@ export function startSomad(st: GameState, path: Path): boolean {
   const v = somadView(st);
   if (!v?.canStart || (path !== 'team' && path !== 'duel')) return false;
   ensureStoryProgress(st).somad = { ...v.record, active: {
+    advanced: path === 'duel' && v.advanced,
     path, theme: v.theme, start: st.day, baseline: contributions(st), points: 0, checked: st.day - 1,
   }};
   return true;
@@ -90,11 +93,11 @@ export function closeSomadDay(st: GameState) {
     message = a.path === 'duel' ? 'Kali ini Melati unggul. Lain kali kita tanding lagi, ya!' : 'Kegiatan RT belum selesai. Kita coba lagi kapan-kapan, ya.';
   } else if (a.path === 'duel') {
     rec.wins++;
-    message = 'Saya akui, kamu menang di ' + v.offer.title + '! Anak kosmu boleh bangga. +0,05★';
+    message = 'Saya akui, kamu menang di ' + v.offer.title + '! Anak kosmu boleh bangga. ' + (v.advanced ? '+0,08★' : '+0,05★');
   } else {
     rec.projects++;
     message = (stories[rec.projects - 1] ?? 'Kerja bakti lancar lagi. Terima kasih sudah bantu warga!') + ' +3 kepuasan penghuni · +0,02★';
   }
   rec.result = message;
-  return { message, rating: !won ? 0 : a.path === 'duel' ? 0.05 : 0.02, happiness: won && a.path === 'team' ? 3 : 0 };
+  return { message, rating: !won ? 0 : a.path === 'duel' ? (v.advanced ? 0.08 : 0.05) : 0.02, happiness: won && a.path === 'team' ? 3 : 0 };
 }
