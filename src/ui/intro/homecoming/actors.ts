@@ -1,3 +1,4 @@
+import { introWalkClip } from './walk';
 import * as T from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { RiggedGlbBundle } from '../../../world/characters/types';
@@ -26,7 +27,7 @@ export class Actor {
     this.shadow = attachContactShadow(this.root);
     this.mixer = new T.AnimationMixer(this.root);
     this.idle = this.mixer.clipAction(bundle.clips[0]).play();
-    this.walk = this.mixer.clipAction(bundle.clips[1]).play();
+    this.walk = this.mixer.clipAction(owner ? introWalkClip(bundle.clips[1]) : bundle.clips[1]).play();
     this.root.traverse((o) => {
       if (o instanceof T.Bone) this.bones.set(o.name, o);
       if (!(o instanceof T.SkinnedMesh)) return;
@@ -88,10 +89,15 @@ export class Actor {
   bone(name: string) {
     return this.bones.get(name)!;
   }
-  pose(t: number, walking = 0) {
+  pose(t: number, walking = 0, distance?: number) {
     this.idle.weight = 1 - walking;
     this.walk.weight = walking;
-    this.mixer.setTime(t);
+    // Sample by distance so the feet follow the shot even after a skipped frame.
+    const stride = 1.32;
+    const duration = this.walk.getClip().duration;
+    this.idle.time = t % this.idle.getClip().duration;
+    this.walk.time = distance === undefined ? t % duration : ((distance / stride) % 1) * duration;
+    this.mixer.update(0);
     const indoors = t >= 11 && t < 35;
     for (const piece of this.hair) piece.mesh.geometry = t < 6.12 ? piece.tucked : piece.normal;
     for (const shoe of this.shoes) shoe.visible = !indoors;
