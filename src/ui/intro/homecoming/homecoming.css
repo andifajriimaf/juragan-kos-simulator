@@ -259,3 +259,20 @@ body.hc-active
     }
   }
 }
+.hc-message {
+  position:absolute; inset:0; z-index:12; overflow:auto;
+  background:radial-gradient(ellipse at 70% 100%,#40594f,transparent 70%),#142536;
+  display:grid; place-items:center;
+  font-size:clamp(14px,4.3cqh,20px); line-height:1.4;
+}
+.hc-message article { width:min(82%,34em); padding:4cqh 0; }
+.hc-message small { color:#b0dfca; letter-spacing:.09em; }
+.hc-message p { font-weight:500; margin:.65em 0 1em; }
+.hc-message blockquote {
+  background:#f9f5e7; color:#243b37; border-radius:0 16px 16px;
+  margin:0 7% .7em 0; padding:.8em 1em; font-weight:500;
+}
+.hc-message strong { display:block; color:#207055; margin-bottom:.22em; }
+.hc-message footer { display:flex; justify-content:space-between; align-items:center; }
+.hc-message button:first-child { color:#fff; background:transparent; }
+.hc-message button:last-child { background:#b4ebce; color:#14392e; }

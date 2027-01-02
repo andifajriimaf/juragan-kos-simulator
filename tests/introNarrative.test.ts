@@ -88,3 +88,22 @@ test('lokasi intro akurat, singkat, escape nama, dan janji kembali pada ending',
   assert.ok(buildIntroClosingMonologueText('Kos Tes').includes(INTRO_PROMISE));
   assert.match(getEndingSummary(st).body, /Ayah, Ibu/);
 });
+
+test('surat keluarga dan tur membedakan warisan dari danau kampung', () => {
+  const st = createInitialState();
+  ensureStoryProgress(st).prologueSeen = true;
+  const journal = renderIntroJournal(st);
+  assert.match(journal, /merantau/);
+  assert.match(journal, /Pak RT Hendra/);
+  assert.match(journal, /Tiga kamar ini dan kebun/);
+  assert.doesNotMatch(journal, /danau/i);
+  assert.match(buildPakRtNameReactionText('Melur', 'Ayu'), /Danau milik kampung/);
+  assert.match(getIntroMemory('lampu').text, /103/);
+});
+
+test('sapaan keluarga memakai nama pribadi atau panggilan sayang', () => {
+  for (const name of ['Pria', 'Wanita', '  ']) {
+    assert.match(renderIntroLetterModalHtml(name, 'ramah'), /Untuk anak kami tersayang/);
+  }
+  assert.match(renderIntroLetterModalHtml('Andi', 'ramah'), /Untuk Andi tersayang/);
+});

@@ -1,5 +1,5 @@
 import type { GameState } from '../../types.ts';
-import { INTRO_LETTER, INTRO_MEMORY, INTRO_PROMISE, INTRO_MOTIVATIONS, getIntroMemory } from '../../story/introNarrative.ts';
+import { HENDRA_MESSAGE, INTRO_LETTER, INTRO_MEMORY, INTRO_PROMISE, INTRO_MOTIVATIONS, getIntroMemory } from '../../story/introNarrative.ts';
 import { escapeHtml } from '../html.ts';
 
 /** Bacaan ulang tanpa menjalankan ulang cutscene, bonus, atau tutorial. */
@@ -14,7 +14,7 @@ export function renderIntroJournal(state: GameState): string {
   return `<div class="bill-card cerita-card">
     <div class="cerita-card-title">📖 Jurnal Warisan</div>
     <details><summary><b>Prolog — Pulang ke RT 04</b></summary>
-      <p>${escapeHtml(INTRO_MEMORY)}</p>
+      <p>${escapeHtml(INTRO_MEMORY)}</p><p>Pak RT Hendra — “${escapeHtml(HENDRA_MESSAGE)}”</p>
       ${motivation ? `<p>${escapeHtml(motivation.line)}</p>` : ''}
       <p>${escapeHtml(INTRO_PROMISE)}</p>
     </details>

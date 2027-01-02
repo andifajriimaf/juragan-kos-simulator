@@ -19,13 +19,13 @@ export const VILLAGE_SHOTS: readonly Shot[] = [
     text: 'Dulu ibumu merawat kebun ini. Sekarang kamu bisa tanam dan panen sendiri, Nak.',
     from: [2, 7, 7], to: [-2, 6, 6], look: [-2, 0, -2.5], seconds: 6 },
   { zone: 'left_lot', title: 'Danau',
-    text: 'Mau santai sebentar? Coba mancing di dermaga, Nak.',
+    text: 'Danau ini milik kampung. Dulu orang tuamu ikut merawatnya. Masih ingat cara mancing?',
     from: [1, 5, 5], to: [4, 5.5, 4], look: [13, 0, -6], seconds: 6 },
   { zone: 'market', title: 'Pasar RT 04',
-    text: 'Di sini kamu bisa belanja keperluan kos. Cek jam buka rukonya, ya.',
+    text: 'Kalau belanja di sini, sapa pedagangnya, ya. Banyak yang masih ingat kamu.',
     from: [-14, 6, 12], to: [-7, 5, 12], look: [0, 2, 2], seconds: 6 },
   { zone: 'kos', title: 'Kembali ke kos',
-    text: 'Pelan-pelan saja, Nak. Selamat pulang.',
+    text: 'Dengar? Engselnya masih bunyi. Persis waktu kamu kecil, Nak.',
     from: [2.8, 2.1, 6.4], to: [2.2, 1.8, 5.9], look: [0, 1.2, 3.4], seconds: 4 },
 ];
 

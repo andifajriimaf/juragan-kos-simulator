@@ -1,5 +1,5 @@
 import type { StarterTraitId } from '../../types';
-import { INTRO_LETTER, INTRO_MOTIVATIONS, type IntroMotivation } from '../../story/introNarrative.ts';
+import { introName, INTRO_LETTER, INTRO_MOTIVATIONS, type IntroMotivation } from '../../story/introNarrative.ts';
 
 export interface StarterTraitOption {
   id: StarterTraitId;
@@ -26,14 +26,14 @@ export function renderIntroLetterModalHtml(
 ): string {
   return `
     <section class="hc-letter" aria-label="Surat Ayah dan Ibu">
-      <div class="hc-page"><h2>Untuk ${escapeHtml(playerName.trim() || 'Nak')} tersayang,</h2>
-        <p>Selamat pulang, Nak.</p><p>${escapeHtml(INTRO_LETTER[0])}</p>
+      <div class="hc-page"><h2>Untuk ${escapeHtml(introName(playerName, 'anak kami'))} tersayang,</h2>
+        <p>${escapeHtml(INTRO_LETTER[0])}</p>
         <p>${escapeHtml(INTRO_LETTER[1])}</p>
       </div>
       <div class="hc-page"><h2>Pesan kami</h2>
-        <p>${escapeHtml(INTRO_LETTER[2])}</p><p>Kalau sudah siap, temui Pak RT Hendra di luar.</p>
+        <p>${escapeHtml(INTRO_LETTER[2])}</p><p>${escapeHtml(INTRO_LETTER[3])}</p>
         <p class="hc-sign">Ayah &amp; Ibu ♡</p>
-        <button id="hc-keep" type="button">Simpan surat</button>
+        <button id="hc-keep" type="button" aria-label="Simpan surat titipan Pak RT Hendra">Simpan surat</button>
       </div>
     </section>
     <section class="hc-choices" aria-label="Catatan pertama">
