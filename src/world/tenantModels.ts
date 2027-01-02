@@ -1,6 +1,12 @@
 // Pool of detailed GLB character models used by tenants, street NPCs and laundry customers.
 // Kept in its own module so the selection logic can be unit-tested without loading THREE.
 
+export function defaultNpcModel(gender: 'male' | 'female') {
+  return gender === 'female'
+    ? { gender, glb: './models/smooth/karyawati.glb', height: 1.62 }
+    : { gender, glb: './models/smooth/mahasiswa.glb', height: 1.68 };
+}
+
 export const SMOOTH_FEMALE_GLBS = [
   './models/npcs/sari.glb',
   './models/smooth/gadis-hijab.glb',
@@ -62,6 +68,15 @@ export function pickDynamicTenantGlb(
     }
   }
   return preferred;
+}
+
+/** Same fallback for the world and for a conversation opened before the visitor spawns. */
+export function pickProspectiveGlb(rooms: readonly RoomTenantGlbRef[], name: string, female: boolean, archetype?: string) {
+  const used = new Set<string>();
+  rooms.forEach((room, index) => {
+    if (room.tenant) used.add(pickUniqueTenantGlbForRoom(rooms, index).url);
+  });
+  return pickDynamicTenantGlb(name, female, archetype, used);
 }
 
 export interface RoomTenantGlbRef {

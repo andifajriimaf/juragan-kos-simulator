@@ -1042,6 +1042,7 @@ export type MarketShopId =
 
 /** Model 3D NPC yang berdiri di dunia; dipakai juga oleh potret dialog agar sama persis dengan NPC-nya. */
 export interface NpcModelLook {
+  tint?: number;
   glb: string;
   height: number;
   gender: 'male' | 'female';

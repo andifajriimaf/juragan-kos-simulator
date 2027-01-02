@@ -8,7 +8,8 @@ import {
   getMarketSellerGreeting,
 } from '../src/game/sideZone/marketSellerTalk.ts';
 import { MARKET_DAILY_PROMO_POOL, getDailyMarketPromo } from '../src/game/sideZone/marketRules.ts';
-import { applyNpcModelToPortrait } from '../src/ui/dialogue/rpgDialogueLauncher.ts';
+import { defaultNpcModel } from '../src/world/tenantModels.ts';
+import { applyNpcModelToPortrait, resolveDialoguePortrait } from '../src/ui/dialogue/rpgDialogueLauncher.ts';
 import type { QuaterniusCharOptions } from '../src/world/QuaterniusCharacterLoader.ts';
 import { createInitialState } from '../src/game/save/saveState.ts';
 import { performStreetNpcInteraction, type PlantsPetsAndNpcsHost } from '../src/ui/interactions/plantsPetsAndNpcs.ts';
@@ -115,7 +116,7 @@ test('warga pasar yang berjalan tetap bisa dibantu dan diajak promosi kos', () =
 
 test('potret dialog penjual Pasar RT 04 mengikuti model 3D NPC yang berdiri di depannya', () => {
   // NPC pasar membawa model V4-nya sendiri di data interaksi...
-  assert.match(villagers, /npcModel: \{ glb: marketV4NpcUrl\(spec\.asset\), height: spec\.height, gender: spec\.gender \}/);
+  assert.match(villagers, /npcModel: release\s*\? \{ glb: marketV4NpcUrl\(spec\.asset\), height: spec\.height, gender: spec\.gender \}/);
   // ...dan dialog penjual memakai model itu, bukan model acak hasil tebakan nama.
   assert.match(interactions, /applyNpcModelToPortrait\(host\.portraitForStreetNpc\(npcName\), target\.npcModel\)/);
 
@@ -142,7 +143,12 @@ test('potret dialog penjual Pasar RT 04 mengikuti model 3D NPC yang berdiri di d
   // Warga lain tanpa model NPC tetap memakai potret lamanya.
   assert.equal(applyNpcModelToPortrait(base, undefined), base);
 
-  // Bila GLB NPC gagal dimuat, dialog jatuh ke karakter bawaan gender (sama seperti fallback dunia).
+  // A failed world spawn must also select the fallback for the portrait.
+  assert.match(villagers, /: defaultNpcModel\(spec.gender\)/);
+  const fallback = applyNpcModelToPortrait(base, defaultNpcModel('female'))!;
+  const player = { name: 'Bu Tarmi', gender: 'male' as const, useIbuKosModel: false };
+  assert.equal(resolveDialoguePortrait('Bu Tarmi', 'Pedagang', fallback, player).customGlbUrl,
+    './models/smooth/karyawati.glb');
   const dialogueUi = readFileSync(resolve('src/ui/dialogue/NpcDialogueUI.ts'), 'utf8');
-  assert.match(dialogueUi, /createAsync\(\{ \.\.\.opts, customGlbUrl: undefined, customGlbHeight: undefined \}\)/);
+  assert.doesNotMatch(dialogueUi, /createAsync\(\{ \.\.\.opts, customGlbUrl: undefined/);
 });

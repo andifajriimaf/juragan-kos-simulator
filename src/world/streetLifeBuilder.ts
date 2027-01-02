@@ -3,6 +3,7 @@ import { setRigBounds } from './rigBounds.ts';
 import { ROAD_CENTER_Z, FAR_CURB_Z, NEAR_WALK_Z } from '../game/core/streetLayout.ts';
 import * as THREE from 'three';
 import { mountCozyVehicle } from './cozyVehicles';
+import { defaultNpcModel } from './tenantModels';
 import { STREET_WALKER_POOL } from './streetWalkers';
 import type { StreetWalkerEntity, TrafficVehicleEntity } from './streetTrafficSystem';
 import { type AnimatedFbxCharacter, quaterniusChars } from './QuaterniusCharacterLoader';
@@ -64,7 +65,7 @@ function buildStreetPedestrians(host: StreetLifeHost): void {
     ...lane,
     poolIdx: idx,
   }));
-  const mountWalker = (rig: AnimatedFbxCharacter, w: (typeof walkerSpecs)[number], idx: number) => {
+  const mountWalker = (rig: AnimatedFbxCharacter, w: (typeof walkerSpecs)[number], idx: number, useGlb: boolean) => {
     host.applyWalkerTint(rig.group, w.tint);
     rig.group.visible = false;
     rig.group.rotation.y = w.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
@@ -76,6 +77,9 @@ function buildStreetPedestrians(host: StreetLifeHost): void {
       label: `Ngobrol dengan ${w.name} (${w.role})`,
       npcName: w.name,
       npcRole: w.role,
+      npcModel: useGlb
+        ? { gender: w.gender, glb: w.glb, height: w.glbHeight, tint: w.tint }
+        : { ...defaultNpcModel(w.gender), tint: w.tint },
     });
     const umbrellaColors = [0xf38f7b, 0x81bfd7, 0xf4c36e, 0x79c6a4];
     const umbrellaColor = umbrellaColors[idx % umbrellaColors.length];
@@ -118,7 +122,7 @@ function buildStreetPedestrians(host: StreetLifeHost): void {
         pantsColor: 0x334155,
         ...(useGlb ? { customGlbUrl: w.glb, customGlbHeight: w.glbHeight } : {}),
       })
-      .then((rig) => mountWalker(rig, w, idx))
+      .then((rig) => mountWalker(rig, w, idx, useGlb))
       .catch(() => {
         if (!useGlb) return;
         // A missing/broken GLB must never make the NPC disappear silently.

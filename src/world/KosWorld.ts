@@ -1154,12 +1154,12 @@ export class KosWorld {
     this.talkingStreetNpcId = npcId;
   }
 
-  public getTenantGlbForRoom(roomIdx: number): { url: string; height: number } | null {
-    return this.tenantGlbByRoom[roomIdx] ?? null;
+  public getTenantGlbForRoom(roomIdx: number, tenantId: string): { url: string; height: number } | null {
+    return this.tenantIds[roomIdx] === tenantId ? this.tenantGlbByRoom[roomIdx] ?? null : null;
   }
 
-  public getProspectiveGlb(): { url: string; height: number } | null {
-    return this.prospectiveGlb;
+  public getProspectiveGlb(tenantId: string): { url: string; height: number } | null {
+    return this.prospectiveId === tenantId ? this.prospectiveGlb : null;
   }
 
   public setTalkingTenantRoom(roomIndex: number | null) {
