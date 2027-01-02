@@ -39,13 +39,21 @@ export interface BuDewiWarungModalHost {
   openBuDewiStoryEpisode(ep: number): void;
   /** Dialog kasih bingkisan & Heart Events Bu Dewi. */
   openBuDewiGiftDialogue(): void;
-  playPlayerGesture(gesture: 'wave' | 'celebrate', duration?: number): void;
+  playWarungAction?(action: 'meal' | 'drink' | 'takeaway'): boolean;
   spawnPlayerFeedback(kind: 'sparkle'): void;
 }
 
 /** Panel Warung Pecel Bu Dewi: tutup di luar jam buka, titipan, & menu jajan. */
 export function openBuDewiWarungModal(host: BuDewiWarungModalHost): void {
   const st = host.currentState();
+  const showAction = (action: 'meal' | 'drink' | 'takeaway') => {
+    if (!host.playWarungAction?.(action)) return false;
+    host.elModalBody.innerHTML = '<button class="btn-primary" id="warung-skip">Lewati ›</button>';
+    const skip = host.elModalBody.querySelector<HTMLButtonElement>('#warung-skip');
+    skip?.addEventListener('click', () => host.closeModal());
+    skip?.focus({ preventScroll: true });
+    return true;
+  };
   if (!host.isBuDewiOpen()) {
     const preparing = isBuDewiPreparing(st.timeOfDay);
     const tonight = st.timeOfDay >= BU_DEWI_CLOSE_HOUR;
@@ -163,10 +171,10 @@ export function openBuDewiWarungModal(host: BuDewiWarungModalHost): void {
           <small style="display:block;margin-bottom:5px">Buka ${BU_DEWI_HOURS}${st.timeOfDay >= BU_DEWI_CLOSE_HOUR - 0.5 ? ' · Sebentar lagi tutup' : ''}</small>
           <b>Bu Dewi:</b> "Monggo Juragan! Baru goreng ayam & bakar sate usus hangat nih. Mau makan buat isi energi (sekarang <b>${curEnergy}%⚡</b>) atau beli titipan anak kos?"
         </div>
+        ${errandHtml}
         <button id="btn-budewi-chat" class="btn-success" style="width:100%;margin-bottom:10px;">Ngobrol sebentar sama Bu Dewi</button>
         ${dewiStoryHtml}
         ${dewiGiftHtml}
-        ${errandHtml}
         ${supplyHtml}
         <div style="font-size:12px;font-weight:800;color:#9a3412;margin-bottom:6px;">🍽️ Jajan Sendiri (Isi Energi Juragan):</div>
         <div class="shop-list">${itemsHtml}</div>
@@ -215,10 +223,10 @@ export function openBuDewiWarungModal(host: BuDewiWarungModalHost): void {
     host.logBankTx(`Beli titipan Bu Dewi (${order.tenantName})`, -order.cost, 'usaha');
     sfx.playSizzle('fry');
     sfx.playCash();
-    host.playPlayerGesture('wave', 0.9);
+
     host.toast(`Bu Dewi: "Ini bungkusannya Juragan!" Antar ${order.itemLabel} ke ${order.tenantName} sebelum jam tidur (21:30).`);
     host.syncAndSave();
-    host.closeModal();
+    if (!showAction('takeaway')) host.closeModal();
   });
 
   host.elModalBody.querySelectorAll<HTMLButtonElement>('.btn-budewi-buy').forEach((btn) => {
@@ -239,11 +247,13 @@ export function openBuDewiWarungModal(host: BuDewiWarungModalHost): void {
       host.logBankTx(`Jajan Warung Bu Dewi: ${item.label}`, -item.price, 'belanja');
       sfx.playSizzle('fry');
       sfx.playBell();
-      host.playPlayerGesture('celebrate', 0.85);
-      host.spawnPlayerFeedback('sparkle');
+
       host.toast(`Mantap! Makan ${item.label} di Warung Bu Dewi (+${Math.ceil(gain)}⚡ Energi -> ${Math.round(live.energy)}%).`);
       host.syncAndSave();
-      host.openBuDewiWarungModal();
+      if (!showAction(['esteh', 'kopi', 'susu'].includes(item.id) ? 'drink' : 'meal')) {
+        host.spawnPlayerFeedback('sparkle');
+        host.openBuDewiWarungModal();
+      }
     });
   });
 }

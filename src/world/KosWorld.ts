@@ -1,3 +1,4 @@
+import { WarungPlayer, type WarungAction } from './warungPlayer.ts';
 import { WarungShift } from './warungShift.ts';
 import type { WarungLights } from './warungLights.ts';
 import { BU_DEWI_HOURS } from '../game/economy/businessHours.ts';
@@ -544,6 +545,17 @@ export class KosWorld {
   private warungCustomersGroup = new THREE.Group();
   private warungTendaGroup = new THREE.Group();
   private warungVisits?: WarungVisits;
+  readonly warungPlayer = new WarungPlayer();
+
+  focusWarung(camera: THREE.PerspectiveCamera, overlay: HTMLElement) {
+    if (!this.playerRig || !this.buDewiRig || !this.warungVisits?.group.visible || this.playerRig.isSitting) return;
+    this.warungPlayer.begin(camera, overlay, this.playerRoot, this.playerRig, this.buDewiRig, this.warungVisits, this.playerCarryingProp);
+  }
+
+  playWarungAction(action: WarungAction) {
+    return this.warungPlayer.play(action, this.playerCarryKresekGroup);
+  }
+
   private warungBuDewi: THREE.Object3D | null = null;
   private warungEmbers: THREE.Object3D | null = null;
   private readonly warungShift = new WarungShift();
@@ -3904,7 +3916,7 @@ export class KosWorld {
     this.animFrameCounter = (this.animFrameCounter + 1) & 7;
     this.animFrameParity = this.animFrameCounter & 1;
     this.refreshActorPositions();
-    if (!this.playerRig?.isSitting) {
+    if (!this.warungPlayer.active && !this.playerRig?.isSitting) {
       this.resolvePlayerActorCollisions(playerPos, state);
     }
     this.updateElevator(dt, playerPos);
@@ -3940,6 +3952,7 @@ export class KosWorld {
     this.updateDramaBadge(state, elapsed);
     const raining = this.updateWeather(dt, elapsed, state, playerPos);
     this.updateStreetWalkers(dt, state, playerPos);
+    if (this.warungPlayer.active) this.warungPlayer.props();
     this.updateWifiAlert(elapsed, state);
     this.updateRouterInstallFx(dt);
     this.clouds.drift(dt);
@@ -4208,7 +4221,7 @@ export class KosWorld {
       get sunShaftMats() { return self.roomAmbient.sunShaftMats; },
       get vehicleHeadlightMats() { return self.vehicleHeadlightMats; },
       get clouds() { return self.clouds; },
-      get playerRig() { return self.playerRig; },
+      get playerRig() { return self.warungPlayer.active ? null : self.playerRig; },
       get streetWalkers() { return self.streetWalkers; },
       get laundryCustomerVisuals() { return self.laundryCustomerVisuals; },
       get departingLaundryCustomers() { return self.departingLaundryCustomers; },
@@ -4922,7 +4935,7 @@ export class KosWorld {
   ) {
     // Universal Camera-to-Juragan Raycast Occlusion Fade:
     // Any 3D object (wall, fence, pillar, roof, tree, awning, kiosk) standing between camera & Juragan turns translucent automatically!
-    this.updateCameraOcclusionFade(cameraPos, playerPos, dt > 0);
+    this.updateCameraOcclusionFade(cameraPos, this.warungPlayer.active ? this.playerRoot.position : playerPos, dt > 0);
 
     if (this.playerRig) {
       // Postur lari tetap tegak lurus (tanpa condong miring ke depan).
