@@ -259,8 +259,8 @@ async function connectCdp(cdpPort, targetId, commandTimeout) {
   }
 }
 
-async function sampleCanvasNonBlack(cdp) {
-  // Baca sampel piksel langsung dari WebGL canvas (via toDataURL → 2D canvas) atau PNG screenshot
+async function sampleCanvasNonBlack(cdp, scene) {
+  // Periksa konteks WebGL sebelum membaca hasil komposisi layar.
   const stats = await cdp.eval(`(async () => {
     const canvas = document.querySelector('#game-container canvas') || document.querySelector('canvas');
     if (!canvas || canvas.width < 100 || canvas.height < 100) {
@@ -282,8 +282,12 @@ async function sampleCanvasNonBlack(cdp) {
     throw new Error(`WebGL error terdeteksi: glError=${stats.glError}`);
   }
 
-  // Ambil screenshot halaman 844x390 via CDP lalu verifikasi piksel tidak hitam pekat/kosong
-  const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+  // SwiftShader dapat menunggu beberapa frame saat transisi. Batasi hanya
+  // pembacaan layar ini, tanpa memperpanjang timeout klik dan navigasi.
+  const started = Date.now();
+  const shot = await cdp.send('Page.captureScreenshot',
+    { format: 'png', optimizeForSpeed: true }, 150_000, scene);
+  console.log(`      PNG ${scene}: ${Date.now() - started} ms`);
   const pixelStats = await cdp.eval(`(async () => {
     const img = new Image();
     img.src = 'data:image/png;base64,' + ${JSON.stringify(shot.data)};
@@ -294,12 +298,15 @@ async function sampleCanvasNonBlack(cdp) {
     const ctx = c.getContext('2d');
     ctx.drawImage(img, 0, 0, c.width, c.height);
     const data = ctx.getImageData(0, 0, c.width, c.height).data;
+    let neutral = 0;
     let sumLum = 0;
     let nonBlack = 0;
     const total = c.width * c.height;
     let minLum = 255;
     let maxLum = 0;
     for (let i = 0; i < data.length; i += 4) {
+      const r = data[i], g = data[i + 1], b = data[i + 2];
+      if (r >= 185 && r - g >= 0 && r - g <= 25 && g - b >= 0 && g - b <= 32 && b >= 155) neutral++;
       const lum = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
       sumLum += lum;
       if (lum > 10) nonBlack++;
@@ -307,6 +314,7 @@ async function sampleCanvasNonBlack(cdp) {
       if (lum > maxLum) maxLum = lum;
     }
     return {
+      neutralRatio: neutral / total,
       meanLum: +(sumLum / total).toFixed(2),
       nonBlackRatio: +(nonBlack / total).toFixed(3),
       contrast: +(maxLum - minLum).toFixed(1),
@@ -624,7 +632,7 @@ async function runStage(chromeBin, stage) {
 
     await waitForKos();
     await waitForAssets();
-    const canvasCheck = await sampleCanvasNonBlack(cdp);
+    const canvasCheck = await sampleCanvasNonBlack(cdp, 'prolog');
     console.log(`      ✓ ?selftest=1 lolos (${selfTestSummary.passCount} cek), glError=${canvasCheck.glError}, meanLum=${canvasCheck.meanLum}, nonBlack=${canvasCheck.nonBlackRatio}`);
 
     // Kepulangan → meja → surat → pilihan → pintu → Pak RT → tur lingkungan
@@ -686,7 +694,9 @@ async function runStage(chromeBin, stage) {
         homeSteps.add(snapshot.home);
         console.log('      ✓ Prolog: ' + snapshot.home);
       }
-      if (snapshot.home === 'desk' || snapshot.home === 'door') {
+      if (snapshot.home === 'message') {
+        await press('hc-reply');
+      } else if (snapshot.home === 'desk' || snapshot.home === 'door') {
         // Langkah bisa berubah di antara snapshot dan klik pada runner lambat.
         const button = snapshot.home === 'desk' ? '#hc-target' : '#hc-action';
         await cdp.eval(`(() => {
@@ -760,7 +770,7 @@ async function runStage(chromeBin, stage) {
     if (!introSaved) throw new Error('Prolog selesai atau pilihan motivasi tidak tersimpan.');
 
     // Pastikan kanvas 3D in-game juga render dengan baik (tidak hitam pekat)
-    const inGameCanvas = await sampleCanvasNonBlack(cdp);
+    const inGameCanvas = await sampleCanvasNonBlack(cdp, 'halaman kos');
     console.log(`      ✓ Masuk Kos utama (meanLum=${inGameCanvas.meanLum}, glError=${inGameCanvas.glError})`);
 
     // --- CHECK 3: Buka HP Juragan, cek aplikasi utama, tutup HP ---
@@ -825,24 +835,8 @@ async function runStage(chromeBin, stage) {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     }
     await sleep(900);
-    const ownerCanvas = await sampleCanvasNonBlack(cdp);
-    const roomShot = await cdp.send('Page.captureScreenshot', { format: 'png' });
-    const neutralRatio = await cdp.eval(`(async () => {
-      const img = new Image();
-      img.src = 'data:image/png;base64,' + ${JSON.stringify(roomShot.data)};
-      await img.decode();
-      const canvas = document.createElement('canvas');
-      canvas.width = 160; canvas.height = 74;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0, 160, 74);
-      const data = ctx.getImageData(0, 0, 160, 74).data;
-      let neutral = 0;
-      for (let i = 0; i < data.length; i += 4) {
-        const r = data[i], g = data[i + 1], b = data[i + 2];
-        if (r >= 185 && r - g >= 0 && r - g <= 25 && g - b >= 0 && g - b <= 32 && b >= 155) neutral++;
-      }
-      return neutral / (160 * 74);
-    })()`);
+    const ownerCanvas = await sampleCanvasNonBlack(cdp, 'Rumah Juragan');
+    const { neutralRatio } = ownerCanvas;
     if (neutralRatio < 0.25) throw new Error('Backdrop krem interior tidak terlihat: ' + neutralRatio);
     await cdp.click('#btn-phone');
     await cdp.click('button.phone-app-icon[data-app="peta"]');
@@ -850,7 +844,7 @@ async function runStage(chromeBin, stage) {
     await cdp.click('.map-tooltip-go[data-fast-travel="gerbang"]');
     await cdp.waitFor("document.getElementById('btn-owner-decor')?.classList.contains('hidden') && document.getElementById('phone-overlay')?.classList.contains('hidden')", 'keluar Rumah Juragan', 15_000);
     await sleep(800);
-    await sampleCanvasNonBlack(cdp);
+    await sampleCanvasNonBlack(cdp, 'kembali ke gerbang');
     console.log('      ✓ Diorama Rumah Juragan OK (backdrop=' + neutralRatio.toFixed(2) + ', glError=' + ownerCanvas.glError + ')');
 
     // --- CHECK 4: Simpan & Muat Ulang Save (FINAL-03) ---

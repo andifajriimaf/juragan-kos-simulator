@@ -2,27 +2,34 @@
 import type { GameState, StarterTraitId } from '../types.ts';
 
 export const INTRO_MOTIVATIONS = [
-  { id: 'warisan', label: 'Menjaga warisan', line: 'Aku ingin meneruskan impian Ayah dan Ibu.' },
-  { id: 'sukses', label: 'Membangun usaha', line: 'Aku ingin membuktikan usahaku bisa berhasil.' },
-  { id: 'awal_baru', label: 'Memulai hidup baru', line: 'Aku ingin menemukan tempat yang bisa kusebut rumah.' },
+  { id: 'warisan', label: 'Menjaga warisan', line: 'Aku ingin menyambut penghuni seperti dulu Ibu menyambutku.' },
+  { id: 'sukses', label: 'Membangun usaha', line: 'Aku mau usaha keluarga kita bisa menghidupi lebih banyak orang.' },
+  { id: 'awal_baru', label: 'Memulai hidup baru', line: 'Mungkin aku juga bisa merasa di rumah lagi.' },
 ] as const;
 export type IntroMotivation = typeof INTRO_MOTIVATIONS[number]['id'];
 
 export const INTRO_PROMISE = 'Aku akan membuat tempat ini kembali penuh dengan kehidupan.';
-export const FAMILY_MESSAGE = 'Kos yang baik bukan hanya tempat tinggal, tetapi tempat seseorang merasa diterima.';
-export const INTRO_MEMORY = 'Dulu Ayah membenahi kamar, Ibu menyambut penghuni. Kini aku pulang tanpa mereka.';
+
+export function introName(raw: string, fallback: string): string {
+  const name = raw.trim();
+  return !name || /^(Pria|Wanita)$/i.test(name) ? fallback : name;
+}
+
+export const INTRO_MEMORY = 'Sudah bertahun-tahun aku merantau di kota. Sejak Ayah dan Ibu meninggal, tiap mau pulang aku selalu membayangkan rumah yang sepi. Tiketnya tak pernah jadi kubeli.';
+export const HENDRA_MESSAGE = 'Nak, tadi Bapak lewat kos. Melati ibumu berbunga lagi. Bapak taruh surat titipan mereka di meja kamarmu. Kalau sudah siap, pulanglah.';
 export const INTRO_LETTER = [
-  'Kami titip tiga kamar di RT 04, kebun di belakang kos, dan danau.',
-  'Jaga penghuni dan tetanggamu, ya. ' + FAMILY_MESSAGE,
-  'Kami selalu bangga padamu, Nak.',
+  'Ingat waktu kamu kecil, selalu berebut membukakan gerbang kalau ada yang pulang?',
+  'Tiga kamar ini dan kebun di belakang kos kami titipkan padamu. Kalau ada yang datang kemalaman, sisakan lampu untuknya.',
+  'Di sela buku catatan Ibu ada foto lama. Coba tebak siapa yang paling kecil di depan gerbang itu?',
+  'Makan dulu, ya. Urusan kos bisa menunggu.',
 ] as const;
 
 const MEMORIES = {
-  halaman: { title: 'Halaman yang kembali bersih', text: 'Dulu Ayah menyapu halaman ini sebelum penghuni bangun. Hari ini aku meneruskan kebiasaannya.' },
-  lampu: { title: 'Cahaya Kamar 103', text: 'Ayah selalu bilang, perbaikan kecil bisa membuat seseorang merasa nyaman.' },
-  penghuni: { title: 'Penghuni pertama', text: 'Akhirnya ada yang mempercayakan tempat tinggalnya kepadaku. Semoga mereka merasa diterima di sini.' },
+  halaman: { title: 'Halaman yang kembali bersih', text: 'Dulu aku suka menginjak tumpukan daun yang baru Ayah sapu. Sekarang giliranku menyapu.' },
+  lampu: { title: 'Cahaya Kamar 103', text: 'Lampu 103 menyala lagi. Dulu tugasku memegangi tangga Ayah.' },
+  penghuni: { title: 'Penghuni pertama', text: 'Tadi aku hampir bilang “Anggap saja rumah sendiri.” Persis seperti Ibu.' },
   kebun: { title: 'Kebun Ibu', text: 'Ibu suka merawat tanaman di kebun belakang kos. Rasanya seperti bertemu kenangan lama.' },
-  danau: { title: 'Danau penuh kenangan', text: 'Ayah pernah mengajakku menikmati sore di danau. Sekarang aku bisa memancing di sini.' },
+  danau: { title: 'Danau penuh kenangan', text: 'Di danau milik kampung ini, Ayah mengajariku memancing. Kami lebih sering pulang membawa cerita daripada ikan.' },
   pasar: { title: 'Pasar RT 04', text: 'Kehidupan kampung terasa dekat lagi. Aku bisa berbelanja dan berkenalan dengan pedagang di sini.' },
   pagar: { title: 'Wajah baru kos', text: 'Cat baru mengingatkanku pada kos semasa kecil. Pelan-pelan bangunan ini hidup kembali.' },
   lampu_hias: { title: 'Teras bercahaya', text: 'Sudah lama teras ini tidak sehangat ini. Semoga penghuni betah berkumpul di sini.' },

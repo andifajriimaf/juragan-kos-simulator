@@ -3,6 +3,7 @@ import type { BankTransaction, GameState, StarterTraitId } from '../../types.ts'
 import { sfx } from '../../audio/index.ts';
 import { renderIntroLetterModalHtml } from '../modals/introLetterModal.ts';
 import {
+  HENDRA_MESSAGE, INTRO_MEMORY,
   isIntroMotivation,
   isStarterTrait,
   selectIntroStart,
@@ -83,7 +84,28 @@ export class Homecoming {
     this.action.onclick = this.target.onclick = () => this.advance(this.clock.step);
     this.book.onclick = (event) => this.choose(event);
     this.timeout = window.setTimeout(() => this.fallback(), 9000);
+    if (!selected) this.showMessage();
     void this.load();
+  }
+
+  private showMessage() {
+    const message = document.createElement('section');
+    message.className = 'hc-message';
+    message.innerHTML = `<article><small>DI PERANTAUAN · SORE ITU</small>
+      <p>${INTRO_MEMORY}</p>
+      <blockquote><strong>Pak RT Hendra · WhatsApp</strong>${HENDRA_MESSAGE}</blockquote>
+      <footer><button type="button">Lewati</button><button type="button" id="hc-reply">Pak, saya pulang malam ini.</button></footer></article>`;
+    this.panel.dataset.step = 'message';
+    this.skip.hidden = this.target.hidden = this.action.hidden = true;
+    message.onclick = event => {
+      const button = event.target;
+      if (!(button instanceof HTMLButtonElement)) return;
+      if (!button.id) this.clock.advance('arrival');
+      message.remove();
+      this.panel.dataset.step = 'loading';
+      this.skip.hidden = this.clock.step !== 'arrival';
+    };
+    this.panel.append(message);
   }
 
   private async load() {
@@ -161,7 +183,7 @@ export class Homecoming {
     this.skip.hidden = step !== 'arrival' && step !== 'approach' && step !== 'departure';
     this.target.hidden = this.action.hidden = this.objective.hidden = !quest;
     if (quest) {
-      this.objective.textContent = desk ? 'Baca surat di meja' : 'Keluar dari kamar';
+      this.objective.textContent = desk ? 'Surat titipan Pak RT di meja' : 'Temui Pak RT di luar';
       this.action.textContent = desk ? 'Baca surat' : 'Keluar';
       this.target.setAttribute('aria-label', this.objective.textContent);
     }
@@ -193,7 +215,7 @@ export class Homecoming {
       opacity = ease((t - 15.36) / 0.6) * ease((18 - t) / 0.4);
     } else if (t >= 37.08 && t < CUES.greeting) {
       title = 'Pak RT Hendra';
-      line = 'Lho, sudah pulang, Nak?';
+      line = 'Pagi, Nak. Tidurmu nyenyak?';
     }
     if (this.line !== line) {
       this.line = line;
@@ -215,7 +237,7 @@ export class Homecoming {
   }
 
   update(seconds: number, aspect: number) {
-    if (this.disposed || this.pending) return;
+    if (this.disposed || this.pending || this.panel.dataset.step === 'message') return;
     const clock = this.clock;
     if (!this.director && (clock.step === 'departure' || clock.step === 'approach')) clock.advance(clock.step);
     clock.tick(seconds);

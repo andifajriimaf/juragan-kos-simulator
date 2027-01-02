@@ -279,7 +279,7 @@ import type { HelpTab } from './ui/help/helpContent';
 import { renderSettingsModalHtml, type SettingsTab } from './ui/settings/settingsContent';
 import { escapeHtml } from './ui/html';
 import { renderBankruptcyModalHtml } from './ui/modals/bankruptcyModal';
-import { collectIntroMilestones, getIntroMemory, unlockIntroMemory, type IntroMemoryId } from './story/introNarrative';
+import { introName, collectIntroMilestones, getIntroMemory, unlockIntroMemory, type IntroMemoryId } from './story/introNarrative';
 import {
   buildIntroClosingMonologueText,
   buildPakRtNameReactionText,
@@ -5353,7 +5353,7 @@ class JuraganKosGame {
     }
     this.updateHUD();
     const newMemories = collectIntroMilestones(this.state);
-    if (newMemories.length) this.toast('Kenangan baru tercatat di HP Juragan → Rival & Prestasi → Cerita.');
+    if (newMemories.length) this.toast(getIntroMemory(newMemories[0], this.state).text);
     this.save();
     this.checkStoryMilestones();
     this.checkExpansionReminders();
@@ -5515,7 +5515,7 @@ class JuraganKosGame {
       onClose: () => this.skipPrologueFlow(),
       choices: [
         {
-          label: 'Tentukan Nama Kosan Sekarang',
+          label: 'Terima kasih, Pak. Saya sudah punya nama.',
           sublabel: 'Nama kos akan langsung terpasang di papan gerbang depan',
           tone: 'success',
           onSelect: () => {
@@ -5635,7 +5635,7 @@ class JuraganKosGame {
           this.openRpgDialogue({
             speakerName: 'Pak RT Hendra',
             speakerRole: 'Ketua RT 04',
-            text: 'Di belakang kos ada kebun. Ada juga danau untuk memancing dan Pasar RT 04 untuk berbelanja. Jelajahi saat siap, ya!',
+            text: 'Di belakang kos ada kebun. Ada juga danau milik kampung untuk memancing dan Pasar RT 04 untuk berbelanja. Jelajahi saat siap, ya!',
             choices: [{ label: 'Terima kasih, Pak!', onSelect: () => this.showIntroClosingMonologue() }],
             onClose: () => this.skipPrologueFlow(),
           });
@@ -5849,7 +5849,7 @@ class JuraganKosGame {
         ? './portraits/hud-ibu.webp'
         : './portraits/hud-bapak.webp';
     this.openRpgDialogue({
-      speakerName: p.name,
+      speakerName: introName(p.name, 'Aku'),
       speakerRole: `Pemilik ${this.state.kosName || 'Kos Berkah'}`,
       portraitImage,
       portrait: {
@@ -5866,7 +5866,7 @@ class JuraganKosGame {
       onClose: () => this.skipPrologueFlow(),
       choices: [
         {
-          label: 'Ayo Mulai Kelola Kosan!',
+          label: 'Mulai dari halaman dulu.',
           sublabel: 'Mulai Bab 1: Warisan Kos Terbengkalai',
           tone: 'success',
           onSelect: () => {
