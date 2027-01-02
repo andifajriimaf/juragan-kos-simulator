@@ -45,7 +45,8 @@ export interface TenantDecisionMemory {
 export function getTenantDecisionMemory(
   state: GameState,
   roomId: number,
-  tenantName: string
+  tenantName: string,
+  sinceDay?: number
 ): TenantDecisionMemory {
   const log = getTenantDecisionLog(state);
   const byKind: Partial<Record<TenantDecisionKind, number>> = {};
@@ -56,6 +57,7 @@ export function getTenantDecisionMemory(
   let lastKind: TenantDecisionKind | null = null;
   let lastLoyaltyDelta = 0;
   for (const entry of log) {
+    if (sinceDay !== undefined && (entry.day < sinceDay || entry.day > state.day)) continue;
     if (entry.roomId !== roomId || entry.tenantName !== tenantName) continue;
     total += 1;
     byKind[entry.kind] = (byKind[entry.kind] ?? 0) + 1;

@@ -27,7 +27,7 @@ export const INTRO_LETTER = [
 const MEMORIES = {
   halaman: { title: 'Halaman yang kembali bersih', text: 'Dulu aku suka menginjak tumpukan daun yang baru Ayah sapu. Sekarang giliranku menyapu.' },
   lampu: { title: 'Cahaya Kamar 103', text: 'Lampu 103 menyala lagi. Dulu tugasku memegangi tangga Ayah.' },
-  penghuni: { title: 'Penghuni pertama', text: 'Tadi aku hampir bilang “Anggap saja rumah sendiri.” Persis seperti Ibu.' },
+  penghuni: { title: 'Penghuni pertama', text: 'Saat menyambut penghuni pertama, aku hampir bilang “Anggap saja rumah sendiri.” Persis seperti Ibu.' },
   kebun: { title: 'Kebun Ibu', text: 'Ibu suka merawat tanaman di kebun belakang kos. Rasanya seperti bertemu kenangan lama.' },
   danau: { title: 'Danau penuh kenangan', text: 'Di danau milik kampung ini, Ayah mengajariku memancing. Kami lebih sering pulang membawa cerita daripada ikan.' },
   pasar: { title: 'Pasar RT 04', text: 'Kehidupan kampung terasa dekat lagi. Aku bisa berbelanja dan berkenalan dengan pedagang di sini.' },
@@ -85,15 +85,17 @@ export function collectIntroMilestones(state: GameState): IntroMemoryId[] {
   if (!state.introNarrative || state.testMode || !state.story?.prologueSeen) return [];
   const newMemories: IntroMemoryId[] = [];
   const unlock = (id: IntroMemoryId) => { if (unlockIntroMemory(state, id)) newMemories.push(id); };
+  if (state.day > 1 && !state.introNarrative.memories.includes('malam')) {
+    const memories = state.introNarrative.memories;
+    state.introNarrative.firstDayNote = memories.includes('penghuni') ? 'penghuni' :
+      memories.includes('halaman') || memories.includes('lampu') ? 'rapi' : 'mulai';
+  }
   if (state.trashSpots.every((spot) => spot.roomIndex !== null || !spot.active)) unlock('halaman');
   if (state.rooms.some((room) => room.id === 103 && !room.lampBroken)) unlock('lampu');
   if (state.rooms.some((room) => room.tenant !== null) || state.tenantsServed > 0) unlock('penghuni');
   if ((state.exteriorPaint && state.exteriorPaint !== 'default') || state.upgrades.fasad_mewah) unlock('pagar');
   if (state.yardDecor?.lampu_hias) unlock('lampu_hias');
   if (state.day > 1 && !state.introNarrative.memories.includes('malam')) {
-    const memories = state.introNarrative.memories;
-    state.introNarrative.firstDayNote = memories.includes('penghuni') ? 'penghuni' :
-      memories.includes('halaman') || memories.includes('lampu') ? 'rapi' : 'mulai';
     unlock('malam');
   }
   return newMemories;
@@ -101,9 +103,9 @@ export function collectIntroMilestones(state: GameState): IntroMemoryId[] {
 
 export function getIntroMemory(id: IntroMemoryId, state?: GameState): { title: string; text: string } {
   if (id === 'malam' && state?.introNarrative) {
-    const note = state.introNarrative.firstDayNote === 'penghuni' ? ' Hari ini aku bahkan sudah menyambut penghuni.' :
+    const note = state.introNarrative.firstDayNote === 'penghuni' ? ' Di hari pertama itu aku sudah menyambut penghuni.' :
       state.introNarrative.firstDayNote === 'rapi' ? ' Sedikit demi sedikit, kos mulai terawat.' :
-      ' Besok aku akan mencoba lagi, dari hal kecil.';
+      ' Aku akan mencoba lagi, dari hal kecil.';
     return { ...MEMORIES.malam, text: MEMORIES.malam.text + note };
   }
   return MEMORIES[id];

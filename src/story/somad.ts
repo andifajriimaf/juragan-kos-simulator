@@ -61,7 +61,18 @@ export function somadView(st: GameState) {
   const a = record.active;
   const advanced = a ? a.advanced === true : record.wins >= 2;
   const theme = a?.theme ?? Math.floor((st.day - 4) / 5) % themes.length;
-  return { record, theme, offer: themes[theme], friendly: !!st.story?.kosMelatiDefeated || record.projects >= 3,
+  const friendly = !!st.story?.kosMelatiDefeated || record.projects >= 3;
+  const topic = themes[theme];
+  const line = friendly
+    ? ['Terasmu dan teras Melati sama-sama perlu disapu. Kita mulai dari depan, yuk.',
+       'Saya cek lampu dan WiFi Melati. Kamu cek di sana, ya. Biar semua bisa istirahat.',
+       'Saya ingin belajar darimu. Apa yang bikin anak kos betah?'][theme]
+    : record.wins + record.projects > 0
+      ? ['Saya penasaran caramu merawat halaman. Teras siapa yang lebih rapi hari ini?',
+         'Kamu teliti juga. Bagaimana kalau kali ini kita cek lampu dan WiFi?',
+         'Boleh juga caramu mengurus kos. Kita lihat siapa yang paling paham penghuninya.'][theme]
+      : topic.line;
+  return { record, theme, offer: { ...topic, line }, friendly,
     advanced, ready: ready(st, theme) && (!advanced || st.rooms.every(r => !r.tenant?.complaint || r.tenant.complaint.resolved)), progress: a ? Math.max(0, contributions(st) - a.baseline) : 0,
     canStart: !a && st.day >= record.nextDay };
 }
@@ -93,7 +104,7 @@ export function closeSomadDay(st: GameState) {
     message = a.path === 'duel' ? 'Kali ini Melati unggul. Lain kali kita tanding lagi, ya!' : 'Kegiatan RT belum selesai. Kita coba lagi kapan-kapan, ya.';
   } else if (a.path === 'duel') {
     rec.wins++;
-    message = 'Saya akui, kamu menang di ' + v.offer.title + '! Anak kosmu boleh bangga. ' + (v.advanced ? '+0,08★' : '+0,05★');
+    message = (v.friendly || rec.wins >= 2 ? 'Kamu menang di ' + v.offer.title + '. Besok ajari saya caranya, ya! ' : 'Saya akui, kamu menang di ' + v.offer.title + '! Anak kosmu boleh bangga. ') + (v.advanced ? '+0,08★' : '+0,05★');
   } else {
     rec.projects++;
     message = (stories[rec.projects - 1] ?? 'Kerja bakti lancar lagi. Terima kasih sudah bantu warga!') + ' +3 kepuasan penghuni · +0,02★';

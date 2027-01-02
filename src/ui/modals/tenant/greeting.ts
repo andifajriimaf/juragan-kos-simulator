@@ -29,7 +29,7 @@ import type { Tenant } from './context.ts';
 
 const DECISION_REPLIES: Partial<Record<import('../../../game/tenant/tenantLoyalty.ts').TenantDecisionKind, string>> = {
   kasih_tempo: 'Makasih sudah kasih waktu tambahan, Juragan. Saya jadi bisa atur uang dulu.',
-  tagih_penuh: 'Kemarin harus bayar penuh, jadi saya mesti lebih hemat minggu ini.',
+  tagih_penuh: 'Waktu itu saya harus bayar penuh, jadi saya mesti lebih hemat minggu ini.',
   turunkan_tarif: 'Sejak sewanya turun, saya bisa sisihkan uang buat kebutuhan lain.',
   naikkan_tarif: 'Saya masih hitung anggaran buat tarif baru, Juragan.',
   selesaikan_keluhan: 'Makasih sudah menangani keluhan saya. Kamar ini jadi lebih nyaman.',
@@ -183,16 +183,17 @@ export function tenantGreeting(
   const partialPaid = Math.max(0, t.partialRentPaid ?? 0);
   const remainingDue = computeRemainingCycleDue(rent, partialPaid);
   const partialNote = partialPaid > 0 ? ` (sisa ${formatRupiah(remainingDue)})` : '';
-  const memory = getTenantDecisionMemory(st, room.id, t.name);
+  const memory = getTenantDecisionMemory(st, room.id, t.name, t.movedInDay ?? Math.max(1, st.day - t.daysStayed));
   const recent = memory.lastDay !== null && st.day >= memory.lastDay && st.day - memory.lastDay < 3;
   const reply = recent && memory.lastKind ? DECISION_REPLIES[memory.lastKind] : undefined;
   // 6.5.2 & 6.5.7: suasana hati dari kondisi nyata + kalimat yang tidak berulang.
   const mood = resolveTenantMoodForRoom(st, Math.max(0, st.rooms.findIndex((candidate) => candidate.id === room.id)));
   const lineKey = tenantLineMemoryKey(room.id, t.name);
+  const spoken = getRecentTenantLines(st, lineKey);
   const moodLine = pickRotatingLine(
     contextualTenantLines(t, mood.mood, st.timeOfDay ?? 8, st.weather),
     tenantLineSeed(t.name, st.day, st.timeOfDay ?? 8),
-    getRecentTenantLines(st, lineKey)
+    spoken
   );
   let text = '';
   if (t.rentStatus === 'due') {
@@ -205,12 +206,13 @@ export function tenantGreeting(
     text = '"Juragan, lampu WiFi di teras merah. Boleh minta tolong restart routernya?"';
   } else if (room.lampBroken) {
     text = '"Lampu kamar saya mati, Juragan. Tadi cari charger sampai pakai senter HP. Bisa tolong dicek?"';
-  } else if (t.lastFavoriteMealDay === st.day || t.lastFavoriteMealDay === st.day - 1) {
+  } else if (t.lastFavoriteMealDay != null && t.lastFavoriteMealDay > 0 &&
+      (t.lastFavoriteMealDay === st.day || t.lastFavoriteMealDay === st.day - 1) && !spoken.some(line => line.includes(favoriteRecipe(t).name))) {
     const meal = favoriteRecipe(t).name;
     text = sat < 45 ? '“Makasih sudah masak ' + meal + '. Saya masih kurang nyaman di sini, boleh cerita?”'
       : (t.loyalty ?? 0) >= 70 ? '“' + meal + ' lagi kapan, Juragan? Kalau ada lagi, saya mau ikut makan bareng.”'
       : '“' + meal + ' itu kesukaan saya. Makasih sudah berbagi, Juragan!”';
-  } else if (reply) {
+  } else if (reply && !spoken.includes(reply)) {
     text = '“' + reply + '”';
   } else {
     text = '“' + moodLine + '”';
@@ -234,5 +236,5 @@ export function tenantGreeting(
     const nego = getTenantNegotiationInsight(st, room.id);
     if (nego) metaHtml += `<br/><span style="font-size:10px;color:#5eead4;">${nego.line}</span>`;
   }
-  return { text, metaHtml, lineKey, moodId: mood.mood.id, line: text === "“" + moodLine + "”" ? moodLine : "" };
+  return { text, metaHtml, lineKey, moodId: mood.mood.id, line: text.startsWith("“") ? text.slice(1, -1) : "" };
 }

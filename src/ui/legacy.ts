@@ -6,15 +6,20 @@ import { escapeHtml } from './html.ts';
 export function letter(st: GameState) {
   const memory = st.story?.finale;
   const line = st.introNarrative?.motivation === 'sukses'
-    ? 'Dulu aku ingin membuktikan usahaku bisa berhasil. Tadi Bu Dewi titip nasi untuk anak kos yang baru pulang kerja. Rasanya itu juga layak masuk buku untung kita.'
+    ? 'Dulu aku ingin membuktikan usahaku bisa berhasil. Sekarang, tiap menutup buku kas, aku ingat untuk siapa kita menyalakan lampu teras.'
     : st.introNarrative?.motivation === 'awal_baru'
-      ? 'Dulu aku pulang mencari tempat untuk memulai lagi. Malam ini, waktu ada yang berseru “Aku pulang!” dari gerbang, aku ikut menjawab dari teras.'
+      ? 'Dulu aku pulang mencari tempat untuk memulai lagi. Dulu membayangkan rumah sepi saja membuatku takut pulang. Sekarang, di sinilah aku merasa di rumah.'
       : 'Kunci yang kalian tinggalkan masih kusimpan. Dulu kupikir tugasku menjaga tiga kamar. Ternyata yang paling kurindukan justru suara sandal di depan pintunya.';
+  const first = st.introNarrative?.firstDayNote;
+  const reply = first === 'penghuni' ? 'Sejak hari pertama menyambut penghuni, aku mulai mengerti perasaan Ibu.'
+    : first === 'rapi' ? 'Hari pertama, aku baru sanggup merapikan sedikit demi sedikit.'
+    : first === 'mulai' ? 'Di surat pertamaku, aku cuma berani berjanji akan mencoba lagi.'
+    : 'Aku masih ingat pesan kalian supaya menyisakan lampu untuk yang pulang kemalaman.';
   const stats = memory
     ? 'Hari ke-' + memory.day + ' · ' + memory.served + ' penghuni terlayani · ' + memory.alumni + ' alumni · ' + memory.stories + ' kisah tuntas'
     : '100 bab tuntas · ' + st.tenantsServed + ' penghuni terlayani sejauh ini';
   return `<div class="dialog-bubble"><b>Surat dari ${escapeHtml(String(memory?.name || st.kosName))}</b>
-    <p>Ayah, Ibu,</p><p>${line}</p><p>Ada yang sudah pindah, ada yang masih di sini. Besok pagi gerbang ini akan kubuka lagi, seperti yang kalian ajarkan.</p>
+    <p>Ayah, Ibu,</p><p>${line}</p><p>${reply} Masih ingat aku yang dulu berebut membukakan gerbang? Besok pagi, aku yang akan membukanya lagi.</p>
     <small>${escapeHtml(stats)}</small></div>`;
 }
 
