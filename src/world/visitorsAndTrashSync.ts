@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { GameState } from '../types';
 import { quaterniusChars, type AnimatedFbxCharacter } from './QuaterniusCharacterLoader';
-import { pickDynamicTenantGlb, pickUniqueTenantGlbForRoom } from './tenantModels';
+import { pickProspectiveGlb } from './tenantModels';
 import { clearTenantVisualSlot } from './tenantVisualState';
 import { disposeSprite, makeBadgeSprite, tagInteractable } from './kosUtils';
 import { buildTrashPileMesh } from './trashPileMesh';
@@ -166,11 +166,7 @@ function syncProspectiveVisual(host: VisitorsAndTrashSyncHost, state: GameState)
       const bodyBuild = 20 + ((pt.name.length * 17) % 68);
       const heightRatio = 30 + ((pt.name.charCodeAt(0) * 13) % 55);
       const entryDir: -1 | 1 = Math.random() < 0.5 ? -1 : 1;
-      const usedRoomGlbs = new Set<string>();
-      state.rooms.forEach((rm, rIdx) => {
-        if (rm.tenant) usedRoomGlbs.add(pickUniqueTenantGlbForRoom(state.rooms, rIdx).url);
-      });
-      const customGlb = pickDynamicTenantGlb(pt.name, female, pt.archetype, usedRoomGlbs);
+      const customGlb = pickProspectiveGlb(state.rooms, pt.name, female, pt.archetype);
       host.prospectiveGlb = customGlb;
       quaterniusChars
         .createKosNpc({

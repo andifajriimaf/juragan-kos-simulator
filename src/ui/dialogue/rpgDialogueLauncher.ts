@@ -1,7 +1,7 @@
 import { sfx } from '../../audio/index.ts';
 import type { GameState, NpcModelLook } from '../../types.ts';
-import { isFemaleTenantName, pickDynamicTenantGlb } from '../../world/tenantModels.ts';
-import { makeSpeakerIconDataUrl, resolveNonHumanSpeakerIcon } from '../../world/streetWalkers.ts';
+import { pickDynamicTenantGlb } from '../../world/tenantModels.ts';
+import { makeSpeakerIconDataUrl, resolveNonHumanSpeakerIcon, signatureSpeakerModel } from '../../world/streetWalkers.ts';
 import type { NpcDialogueUI } from './NpcDialogueUI.ts';
 import type { QuaterniusCharOptions } from '../../world/QuaterniusCharacterLoader.ts';
 
@@ -27,109 +27,25 @@ export function resolveDialoguePortrait(
   portrait: QuaterniusCharOptions,
   player: Pick<GameState['player'], 'name' | 'gender' | 'useIbuKosModel'>
 ): QuaterniusCharOptions {
-  const spName = (speakerName || '').toLowerCase();
-  const spRole = (speakerRole || '').toLowerCase();
-  const isSomad = spName.includes('somad') || spRole.includes('kos melati');
-  const isPlayerOrObjectDialog =
-    !isSomad &&
-    (spName.startsWith('saklar') ||
-      spName.startsWith('pintu') ||
-      spName.startsWith('kamar ') ||
-      spName.startsWith('kejadian') ||
-      spName.startsWith('info') ||
-      spName.startsWith('notifikasi') ||
-      spName.startsWith('mesin') ||
-      spName.startsWith('sapu') ||
-      spName.includes('ibu kos') ||
-      spName.includes('bapak kos') ||
-      spName.includes('pemilik wanita') ||
-      spName.includes('pemilik pria') ||
-      spName === 'wanita' ||
-      spName === 'pria' ||
-      spName.includes('juragan') ||
-      spRole.includes('saklar') ||
-      spRole.includes('insiden') ||
-      spRole.includes('juragan') ||
-      spName === (player.name || '').toLowerCase());
-
-  const p: QuaterniusCharOptions = { ...portrait };
-  const isPakRt =
-    !spName.includes('kolega') &&
-    (spName.includes('pak rt') || spName.includes('pak rw') || (spName.includes('hendra') && spRole.includes('rt')));
-  const isMbakRini =
-    spName.includes('mbak rini') || (spRole.includes('staf laundry') && !isPlayerOrObjectDialog);
-  const isKangUjang = spName.includes('kang ujang') || spRole.includes('montir');
-  const isNightGuest =
-    spName.includes('tamu jam malam') ||
-    spName.includes('tamu tengah malam') ||
-    spName.includes('tamu berbayar malam') ||
-    spName.includes('tamu asing') ||
-    spRole.includes('tamu jam malam') ||
-    spRole.includes('jam malam');
-
-  // Guarantee signature NPCs always render their official 3D GLB portrait & matching gender across every dialog.
-  if (spName.includes('bu dewi')) {
-    p.customGlbUrl = './models/smooth/bu-dewi.glb';
-    p.customGlbHeight = 1.62;
-    p.gender = 'female';
-  } else if (isSomad) {
-    p.customGlbUrl = './models/smooth/juragan-somad.glb';
-    p.customGlbHeight = 1.74;
-    p.gender = 'male';
-  } else if (isPakRt) {
-    p.isPakRw = true;
-    p.customGlbUrl = undefined;
-    p.gender = 'male';
-  } else if (isMbakRini) {
-    p.customGlbUrl = './models/smooth/laundry-staff.glb';
-    p.customGlbHeight = 1.62;
-    p.gender = 'female';
-  } else if (isKangUjang) {
-    p.customGlbUrl = './models/smooth/montir-staff.glb';
-    p.customGlbHeight = 1.7;
-    p.gender = 'male';
-  } else if (isNightGuest) {
-    p.customGlbUrl = './models/smooth/tamu-malam.glb';
-    p.customGlbHeight = 1.68;
-    p.gender = 'male';
+  // Room, visitor and interaction models are authoritative even when names overlap.
+  if (portrait.customGlbUrl || portrait.isPakRw || portrait.isOjol || portrait.isIbuKos || portrait.isBapakKos) {
+    return portrait;
   }
-
-  if (!p.customGlbUrl && !p.isPakRw && !p.isOjol && !p.isIbuKos && !p.isBapakKos) {
-    if (isPlayerOrObjectDialog) {
-      if (player.useIbuKosModel || player.gender === 'female') {
-        p.isIbuKos = true;
-        p.gender = 'female';
-      } else {
-        p.isBapakKos = true;
-        p.gender = 'male';
-      }
-    } else if (isPakRt) {
-      p.isPakRw = true;
-      p.gender = 'male';
-    } else if (spName.includes('ojol') || spRole.includes('kurir') || spRole.includes('ojol') || spRole.includes('ojek')) {
-      p.isOjol = true;
-      p.gender = 'male';
-    } else if (spName.includes('bu dewi') || spRole.includes('warung')) {
-      p.customGlbUrl = './models/smooth/bu-dewi.glb';
-      p.customGlbHeight = 1.62;
-      p.gender = 'female';
-    } else if (spName.includes('kang ujang') || spRole.includes('penjaga kos')) {
-      p.customGlbUrl = './models/smooth/montir-staff.glb';
-      p.customGlbHeight = 1.7;
-      p.gender = 'male';
-    } else if (isMbakRini) {
-      p.customGlbUrl = './models/smooth/laundry-staff.glb';
-      p.customGlbHeight = 1.62;
-      p.gender = 'female';
-    } else {
-      const female = p.gender === 'female' || (!p.gender && isFemaleTenantName(speakerName || ''));
-      p.gender = female ? 'female' : 'male';
-      const glb = pickDynamicTenantGlb(speakerName || 'Warga', female);
-      p.customGlbUrl = glb.url;
-      p.customGlbHeight = glb.height;
-    }
+  const name = speakerName.trim().toLowerCase();
+  const known = signatureSpeakerModel(name);
+  if (known) {
+    if (known.glb.endsWith('/pak-rt-hendra.glb')) return { ...portrait, gender: 'male', isPakRw: true };
+    return { ...portrait, gender: known.gender, customGlbUrl: known.glb, customGlbHeight: known.glbHeight };
   }
-  return p;
+  if (name === player.name?.trim().toLowerCase() || /^(saklar|pintu|kamar|ibu kos|bapak kos|juragan)\b/.test(name)) {
+    const ibu = Boolean(player.useIbuKosModel) || player.gender === 'female';
+    return { ...portrait, gender: ibu ? 'female' : 'male', isIbuKos: ibu, isBapakKos: !ibu };
+  }
+  if (/\b(ojol|kurir|ojek)\b/i.test(name + ' ' + speakerRole)) {
+    return { ...portrait, isOjol: true, gender: 'male' };
+  }
+  const glb = pickDynamicTenantGlb(speakerName || 'Warga', portrait.gender === 'female');
+  return { ...portrait, customGlbUrl: glb.url, customGlbHeight: glb.height };
 }
 
 /**
@@ -147,6 +63,7 @@ export function applyNpcModelToPortrait(
     outfitStyle: model.gender === 'female' ? 'polo' : 'shirt',
     customGlbUrl: model.glb,
     customGlbHeight: model.height,
+    walkerTint: model.tint,
   };
 }
 
@@ -167,7 +84,8 @@ export function launchRpgDialogue(
     cfg.onClose?.();
   };
 
-  const nonHumanIcon = resolveNonHumanSpeakerIcon(cfg.speakerName || '');
+  const nonHumanIcon = cfg.portrait?.isIbuKos || cfg.portrait?.isBapakKos
+    ? null : resolveNonHumanSpeakerIcon(cfg.speakerName || '');
   if (nonHumanIcon) {
     host.dialogue.open({
       ...cfg,

@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { introName } from '../src/story/introNarrative.ts';
+import { quaterniusOptsFromPlayer } from '../src/world/characters/playerOptions.ts';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -10,6 +13,7 @@ import {
   SMOOTH_MALE_GLBS,
   isFemaleTenantName,
   pickDynamicTenantGlb,
+  pickProspectiveGlb,
 } from '../src/world/tenantModels.ts';
 import {
   STREET_WALKER_POOL,
@@ -22,7 +26,7 @@ import { createNamedArcTenant } from '../src/story/story.ts';
 import { DILEMMA_CARDS } from '../src/story/dilemmas.ts';
 import { SEASONAL_FESTIVALS, WEEKLY_EVENTS } from '../src/story/events.ts';
 import { makeUniqueNpcAvatar } from '../src/ui/dialogue/npcAvatar.ts';
-import { resolveDialoguePortrait } from '../src/ui/dialogue/rpgDialogueLauncher.ts';
+import { applyNpcModelToPortrait, resolveDialoguePortrait } from '../src/ui/dialogue/rpgDialogueLauncher.ts';
 import type { QuaterniusCharOptions } from '../src/world/QuaterniusCharacterLoader.ts';
 
 function basePortrait(gender?: 'male' | 'female'): QuaterniusCharOptions {
@@ -183,6 +187,54 @@ describe('Character name ↔ gender ↔ 3D model consistency', () => {
 
 describe('Dialogue speaker ↔ portrait & non-human icon consistency', () => {
   const malePlayer = { name: 'Andi', gender: 'male' as const, useIbuKosModel: false };
+
+  it('retains the player model when the prologue changes Pria or Wanita to Aku after Pak RT', () => {
+    const main = readFileSync('src/main.ts', 'utf8');
+    const closing = main.slice(main.indexOf('private showIntroClosingMonologue()'));
+    assert.match(closing.split('text: buildIntroClosingMonologueText')[0], /portrait: quaterniusOptsFromPlayer\(p\)/);
+    for (const gender of ['male', 'female'] as const) {
+      const player = { ...basePortrait(gender), hairStyle: 'short' as const, gender, name: gender === 'male' ? 'Pria' : 'Wanita', useIbuKosModel: false };
+      const name = introName(player.name, 'Aku');
+      assert.equal(name, 'Aku');
+      const actor = quaterniusOptsFromPlayer(player);
+      const resolved = resolveDialoguePortrait(name, 'Pemilik Kos Melati', actor, player);
+      assert.equal(resolved.isBapakKos, gender === 'male');
+      assert.equal(resolved.isIbuKos, gender === 'female');
+      assert.equal(resolved.customGlbUrl, undefined);
+      assert.equal(resolved.isPakRw, undefined);
+    }
+  });
+
+  it('keeps the mounted actor even when speaker labels overlap with staff or the player', () => {
+    const tenant = { ...basePortrait('female'), customGlbUrl: './models/npcs/sari.glb', customGlbHeight: 1.62 };
+    for (const name of ['Mbak Rini', 'Bu Dewi', 'Pak RT Hendra', 'Andi', 'Tamu Tengah Malam']) {
+      assert.deepEqual(resolveDialoguePortrait(name, 'Montir · Jam Malam', tenant, malePlayer), tenant);
+    }
+    const player = { ...basePortrait(), isBapakKos: true };
+    assert.deepEqual(resolveDialoguePortrait('Bu Dewi', 'Pemilik Kos Melati', player, malePlayer), player);
+    for (const walker of STREET_WALKER_POOL) {
+      const p = applyNpcModelToPortrait(basePortrait(), {
+        gender: walker.gender, glb: walker.glb, height: walker.glbHeight, tint: walker.tint,
+      })!;
+      const result = resolveDialoguePortrait(walker.name, walker.role, p, malePlayer);
+      assert.equal(result.customGlbUrl, walker.glb);
+      assert.equal(result.walkerTint, walker.tint);
+    }
+  });
+
+  it('uses the same unoccupied model for a prospective tenant before the world finishes loading', () => {
+    const tenant = { name: 'Ardi', archetype: 'gamer', gender: 'male' as const };
+    const next = pickProspectiveGlb([{ tenant }], 'Andi', false, 'gamer');
+    assert.notEqual(next.url, './models/smooth/gamer.glb');
+    assert.deepEqual(next, pickDynamicTenantGlb('Andi', false, 'gamer', new Set(['./models/smooth/gamer.glb'])));
+  });
+
+  it('assigns official models even when daily events start with a street profile', () => {
+    for (const [name, file] of [['Pak RT Hendra', 'pak-rt-hendra'], ['Bu Dewi', 'bu-dewi'],
+      ['Kang Ujang', 'montir-staff'], ['Mbak Rini', 'laundry-staff'], ['Tamu Tengah Malam', 'tamu-malam']]) {
+      assert.ok(resolveStreetNpcPortraitProfile(name).glb.endsWith('/' + file + '.glb'));
+    }
+  });
 
   it('signature NPCs always resolve to their official GLB & matching gender', () => {
     const buDewi = resolveDialoguePortrait('Bu Dewi', 'Warung Pecel', basePortrait('male'), malePlayer);

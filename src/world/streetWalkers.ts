@@ -61,6 +61,23 @@ export function makeSpeakerIconDataUrl(emoji: string, bg: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
+export function signatureSpeakerModel(name: string): Pick<StreetWalkerSpec, 'gender' | 'glb' | 'glbHeight'> | undefined {
+  switch (name.trim().toLowerCase()) {
+    case 'pak rt': case 'pak rw': case 'pak rt hendra':
+      return { gender: 'male', glb: './models/npcs/pak-rt-hendra.glb', glbHeight: 1.68 };
+    case 'juragan somad': case 'somad':
+      return { gender: 'male', glb: './models/smooth/juragan-somad.glb', glbHeight: 1.74 };
+    case 'bu dewi':
+      return { gender: 'female', glb: './models/smooth/bu-dewi.glb', glbHeight: 1.62 };
+    case 'mbak rini':
+      return { gender: 'female', glb: './models/smooth/laundry-staff.glb', glbHeight: 1.62 };
+    case 'kang ujang':
+      return { gender: 'male', glb: './models/smooth/montir-staff.glb', glbHeight: 1.7 };
+    case 'tamu jam malam': case 'tamu tengah malam': case 'tamu berbayar malam': case 'tamu asing':
+      return { gender: 'male', glb: './models/smooth/tamu-malam.glb', glbHeight: 1.68 };
+  }
+}
+
 export function resolveStreetNpcPortraitProfile(name: string): {
   gender: 'male' | 'female';
   shirt: number;
@@ -76,6 +93,8 @@ export function resolveStreetNpcPortraitProfile(name: string): {
       glbHeight: exact.glbHeight,
     };
   }
+  const signature = signatureSpeakerModel(name);
+  if (signature) return { ...signature, shirt: signature.gender === 'female' ? 0xec4899 : 0x0ea5e9 };
   const female = isFemaleTenantName(name);
   const picked = pickDynamicTenantGlb(name || 'Warga', female);
   return {

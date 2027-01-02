@@ -1,3 +1,4 @@
+import { applyWalkerTintColor, disposeWalkerTint } from '../../world/streetWalkerSwap';
 import { escapeHtml } from '../html';
 import {
   describeDecisionConsequence,
@@ -61,6 +62,7 @@ export class NpcDialogueUI {
   private camera: THREE.PerspectiveCamera;
   private activeRig: AnimatedFbxCharacter | null = null;
   private loadSeq = 0;
+  private tinted = false;
   private rafId = 0;
   private timer = new THREE.Timer();
   private isOpen = false;
@@ -294,13 +296,14 @@ export class NpcDialogueUI {
     }
 
     this.rootEl.classList.remove('hidden');
+    this.resetPortrait();
     // Always prefer the live 3D GLB portrait matching the exact in-world character model!
     if (this.renderer && cfg.portrait) {
       this.portraitImg.classList.add('hidden');
       this.portraitCanvas.classList.remove('hidden');
       this.loadPortrait(cfg.portrait);
       this.startLoop();
-    } else if (cfg.portraitImage) {
+    } else if (cfg.portraitImage && !cfg.portrait?.customGlbUrl) {
       this.portraitImg.src = cfg.portraitImage;
       this.portraitImg.classList.remove('hidden');
       this.portraitCanvas.classList.add('hidden');
@@ -318,6 +321,7 @@ export class NpcDialogueUI {
     this.stopTyping();
     this.rootEl.classList.add('hidden');
     this.stopLoop();
+    this.resetPortrait();
     const cb = this.onCloseCb;
     this.onCloseCb = null;
     if (!silent) cb?.();
@@ -355,30 +359,30 @@ export class NpcDialogueUI {
     this.textEl.textContent = this.fullText;
   }
 
-  private clearPortraitRig() {
-    if (this.activeRig) {
-      this.scene.remove(this.activeRig.group);
-      this.activeRig = null;
-      if (this.renderer) {
-        this.renderer.render(this.scene, this.camera);
-      }
-    }
+  private resetPortrait() {
+    ++this.loadSeq;
+    if (!this.activeRig) return;
+    this.scene.remove(this.activeRig.group);
+    this.activeRig.dispose?.();
+    if (this.tinted) disposeWalkerTint(this.activeRig.group);
+    this.tinted = false;
+    this.activeRig = null;
+    this.renderer?.clear();
   }
 
   private loadPortrait(opts: QuaterniusCharOptions) {
-    const seq = ++this.loadSeq;
-    this.clearPortraitRig();
+    const seq = this.loadSeq;
     quaterniusChars
       .createAsync(opts)
-      .catch(() => {
-        // Model khusus (mis. NPC Pasar V4) gagal dimuat → pakai karakter bawaan sesuai gender,
-        // sama seperti NPC cadangan di dunia, supaya potret dialog tidak kosong.
-        if (!opts.customGlbUrl) return null;
-        return quaterniusChars.createAsync({ ...opts, customGlbUrl: undefined, customGlbHeight: undefined });
-      })
       .then((rig) => {
-        if (!rig || seq !== this.loadSeq) return;
-        this.clearPortraitRig();
+        if (seq !== this.loadSeq) {
+          rig.dispose?.();
+          return;
+        }
+        if (opts.walkerTint !== undefined) {
+          applyWalkerTintColor(rig.group, opts.walkerTint);
+          this.tinted = true;
+        }
         rig.group.position.set(0, 0, 0);
         // Angle slightly toward the dialogue box (3/4 bust portrait like RPG/VN games!)
         rig.group.rotation.y = 0.28;
@@ -394,7 +398,12 @@ export class NpcDialogueUI {
           this.camera.lookAt(0, headY - 0.02, 0);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (seq !== this.loadSeq) return;
+        this.stopLoop();
+        this.resetPortrait();
+        this.portraitCanvas.classList.add('hidden');
+      });
   }
 
   private startLoop() {
@@ -426,6 +435,7 @@ export class NpcDialogueUI {
 
   public dispose() {
     this.stopLoop();
+    this.resetPortrait();
     if (this.renderer) {
       this.renderer.dispose();
       this.renderer.forceContextLoss();

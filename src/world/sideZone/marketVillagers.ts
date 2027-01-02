@@ -19,6 +19,7 @@ import { tagInteractable } from '../kosUtils';
 import type { AABB } from '../KosWorld';
 import { getMarketGroundY, MARKET_NORTH_SELLER_Z, MARKET_SOUTH_SELLER_Z } from './marketGround';
 import { isMarketShopOpen } from '../../game/sideZone/marketHours';
+import { defaultNpcModel } from '../tenantModels';
 import { loadMarketV4Npc, marketV4NpcUrl } from './marketV4Assets';
 
 export interface MarketVillagerHost {
@@ -398,7 +399,9 @@ export function buildMarketVillagers(host: MarketVillagerHost): MarketVillagers 
         : `Ngobrol dengan ${spec.name} (${spec.role})`,
       npcName: spec.name,
       npcRole: spec.role,
-      npcModel: { glb: marketV4NpcUrl(spec.asset), height: spec.height, gender: spec.gender },
+      npcModel: release
+        ? { glb: marketV4NpcUrl(spec.asset), height: spec.height, gender: spec.gender }
+        : defaultNpcModel(spec.gender),
       ...(spec.marketShop ? { marketShop: spec.marketShop } : {}),
     });
     const umbrellaColor = UMBRELLA_COLORS[index % UMBRELLA_COLORS.length];

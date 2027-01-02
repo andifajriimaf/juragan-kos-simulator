@@ -5,6 +5,7 @@ import { applyGltfTextureBudget, getGltfTextureMaxSize } from './gltfTextureBudg
 import { AsyncLoadCache } from './asyncLoadCache.ts';
 import type { AnimatedFbxCharacter, QuaterniusCharOptions, RiggedGlbBundle } from './characters/types';
 import { attachContactShadow } from './characters/contactShadow';
+import { defaultNpcModel } from './tenantModels';
 import { applyTextureFallbacks } from './characters/modelUtils';
 import { createRiggedGlbNpc } from './characters/riggedNpc';
 
@@ -162,11 +163,9 @@ class QuaterniusCharacterManager {
       ch = createRiggedGlbNpc(ibuBundle, 1.62, pixarSitPose);
     } else {
       // Fallback to lightweight smooth GLB characters instead of legacy 18 MB FBX assets
-      const fallbackUrl =
-        opts.gender === 'female' ? './models/smooth/karyawati.glb' : './models/smooth/mahasiswa.glb';
-      const fallbackHeight = opts.gender === 'female' ? 1.62 : 1.68;
-      const bundle = await this.loadRiggedGlb(fallbackUrl);
-      ch = createRiggedGlbNpc(bundle, fallbackHeight, pixarSitPose, umbrella);
+      const fallback = defaultNpcModel(opts.gender);
+      const bundle = await this.loadRiggedGlb(fallback.glb);
+      ch = createRiggedGlbNpc(bundle, fallback.height, pixarSitPose, umbrella);
     }
     if (!ch.group.getObjectByName('__contactShadow')) {
       attachContactShadow(ch.group, 0.42, 0.42, 0.022);

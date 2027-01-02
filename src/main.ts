@@ -251,7 +251,8 @@ import { bindMainHudButtons, bindPauseMenuButtons, type HudBindingsHost } from '
 import { bindCameraPresetButtons, bindHudTopButtons, syncCameraPresetUi, type HudTopBindingsHost } from './ui/hudTopBindings';
 import { bindKeyboardShortcuts, bindTouchButtons, bindWorldClick, type WorldInputBindingsHost } from './ui/worldInputBindings';
 import { confirmNewGame, bindTitleScreenButtons, type TitleScreenBindingsHost } from './ui/titleScreenBindings';
-import { QuaterniusCharOptions } from './world/QuaterniusCharacterLoader';
+import { pickProspectiveGlb } from './world/tenantModels';
+import { QuaterniusCharOptions, quaterniusOptsFromPlayer } from './world/QuaterniusCharacterLoader';
 import { playCinematic } from './ui/dialogue/cinematic';
 import {
   openBuDewiStoryEpisode as openBuDewiStoryEpisodeDialog,
@@ -3019,12 +3020,12 @@ class JuraganKosGame {
           ? this.state.rooms.findIndex((r) => r.tenant && r.tenant.id === t.id)
           : this.state.rooms.findIndex((r) => r.tenant && r.tenant.name === t.name);
     const isProspective = Boolean(t.id && this.state.prospectiveTenant?.id === t.id);
-    const glb =
-      (roomIdx >= 0 ? this.world.getTenantGlbForRoom(roomIdx) : null) ??
-      (isProspective ? this.world.getProspectiveGlb() : null) ??
-      (roomIdx >= 0
-        ? pickUniqueTenantGlbForRoom(this.state.rooms, roomIdx)
-        : pickDynamicTenantGlb(t.name, female, t.archetype));
+    const occupant = this.state.rooms[roomIdx]?.tenant;
+    const glb = isProspective && t.id
+      ? this.world.getProspectiveGlb(t.id) ?? pickProspectiveGlb(this.state.rooms, t.name, female, t.archetype)
+      : occupant && (t.id ? occupant.id === t.id : occupant.name === t.name)
+        ? this.world.getTenantGlbForRoom(roomIdx, occupant.id) ?? pickUniqueTenantGlbForRoom(this.state.rooms, roomIdx)
+        : pickDynamicTenantGlb(t.name, female, t.archetype);
     return {
       gender,
       outfitStyle: gender === 'female' ? 'polo' : 'shirt',
@@ -3041,6 +3042,13 @@ class JuraganKosGame {
   }
 
   private portraitForStreetNpc(name: string): QuaterniusCharOptions {
+    // An event can refer to an existing resident without naming a room.
+    if (['Anak Kos Lantai 1', 'Penghuni Kreator', 'Penghuni Kos', 'Perwakilan Anak Kos'].includes(name)) {
+      const room = this.state.rooms.find(r => r.tenant &&
+        (name !== 'Anak Kos Lantai 1' || r.floor === 1) &&
+        (name !== 'Penghuni Kreator' || r.tenant.archetype === 'kreator'));
+      if (room?.tenant) return this.portraitForTenant(room.tenant);
+    }
     const m = resolveStreetNpcPortraitProfile(name);
     return {
       gender: m.gender,
@@ -5498,19 +5506,10 @@ class JuraganKosGame {
   }
 
   private showStoryPrologue() {
-    const pakRtPortrait: QuaterniusCharOptions = {
-      gender: 'male',
-      outfitStyle: 'batik',
-      skinColor: 0xd9a074,
-      hairColor: 0x334155,
-      shirtColor: 0x7c2d12,
-      pantsColor: 0x1e293b,
-      accessory: 'peci',
-    };
     this.openRpgDialogue({
       speakerName: 'Pak RT Hendra',
       speakerRole: 'Ketua RT 04 · Prolog Cerita',
-      portrait: pakRtPortrait,
+      portrait: rtPortrait,
       text: buildPakRtPrologueText(this.state.player.name),
       onClose: () => this.skipPrologueFlow(),
       choices: [
@@ -5521,7 +5520,7 @@ class JuraganKosGame {
           onSelect: () => {
             this.closeModal();
             this.returnToKosGate();
-            this.openKosNameIntroModal(pakRtPortrait);
+            this.openKosNameIntroModal();
           },
         },
       ],
@@ -5558,7 +5557,7 @@ class JuraganKosGame {
     this.startHudOnboardingTour();
   }
 
-  private openKosNameIntroModal(pakRtPortrait: QuaterniusCharOptions) {
+  private openKosNameIntroModal() {
     this.openModal(
       'Beri Nama Kosanmu',
       `
@@ -5583,7 +5582,7 @@ class JuraganKosGame {
       this.world.playPlayerGesture('nod', 0.9);
       this.closeModal();
       this.toast(`Papan nama "${chosen}" terpasang di gerbang depan!`, 'ok');
-      this.showPakRtNameReaction(chosen, pakRtPortrait);
+      this.showPakRtNameReaction(chosen);
     };
     document.getElementById('btn-confirm-intro-kos')?.addEventListener('click', confirm, { once: true });
     inp?.addEventListener('keydown', (e) => {
@@ -5591,7 +5590,7 @@ class JuraganKosGame {
     });
   }
 
-  private showPakRtNameReaction(chosenName: string, pakRtPortrait: QuaterniusCharOptions) {
+  private showPakRtNameReaction(chosenName: string) {
     const finishPakRtIntro = () => {
       sfx.playClick();
       this.closeModal();
@@ -5602,7 +5601,7 @@ class JuraganKosGame {
     this.openRpgDialogue({
       speakerName: 'Pak RT Hendra',
       speakerRole: 'Ketua RT 04 · Kenal lingkungan',
-      portrait: pakRtPortrait,
+      portrait: rtPortrait,
       text: buildPakRtNameReactionText(chosenName, this.state.player.name, this.state.starterTrait, !isReducedMotionActive()),
       onClose: () => this.skipPrologueFlow(),
       choices: [
@@ -5635,6 +5634,7 @@ class JuraganKosGame {
           this.openRpgDialogue({
             speakerName: 'Pak RT Hendra',
             speakerRole: 'Ketua RT 04',
+            portrait: rtPortrait,
             text: 'Di belakang kos ada kebun. Ada juga danau milik kampung untuk memancing dan Pasar RT 04 untuk berbelanja. Jelajahi saat siap, ya!',
             choices: [{ label: 'Terima kasih, Pak!', onSelect: () => this.showIntroClosingMonologue() }],
             onClose: () => this.skipPrologueFlow(),
@@ -5852,16 +5852,7 @@ class JuraganKosGame {
       speakerName: introName(p.name, 'Aku'),
       speakerRole: `Pemilik ${this.state.kosName || 'Kos Berkah'}`,
       portraitImage,
-      portrait: {
-        gender: p.gender,
-        outfitStyle: p.outfitStyle,
-        skinColor: p.skinColor,
-        hairColor: p.hairColor,
-        shirtColor: p.shirtColor,
-        pantsColor: p.pantsColor,
-        accessory: p.accessory,
-        isIbuKos: Boolean(p.useIbuKosModel),
-      },
+      portrait: quaterniusOptsFromPlayer(p),
       text: buildIntroClosingMonologueText(this.state.kosName || 'Kos Berkah', this.state.introNarrative?.motivation),
       onClose: () => this.skipPrologueFlow(),
       choices: [

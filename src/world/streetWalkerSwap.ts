@@ -53,6 +53,14 @@ export function applyWalkerTintColor(root: THREE.Object3D, tintHex: number): voi
   });
 }
 
+export function disposeWalkerTint(root: THREE.Object3D): void {
+  root.traverse(obj => {
+    if (!(obj instanceof THREE.Mesh) || !obj.material) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const mat of mats) if (mat.userData.__walkerTintClone) mat.dispose();
+  });
+}
+
 /** Ganti rig satu warga trotoar dengan spesimen pool berikutnya (dibatasi sekali per 35 detik). */
 export function rotateStreetWalkerFor(host: StreetWalkerSwapHost, w: StreetWalkerEntity, spawnX: number): void {
   if (w.swapping || host.talkingStreetNpcId === w.id) return;
@@ -109,14 +117,7 @@ export function rotateStreetWalkerFor(host: StreetWalkerSwapHost, w: StreetWalke
         umbrella.removeFromParent();
         disposeObject3D(umbrella);
       }
-      oldGroup.traverse((obj) => {
-        if (obj instanceof THREE.Mesh && obj.material && obj.name !== '__contactShadow') {
-          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-          mats.forEach((m) => {
-            if (m.userData?.__walkerTintClone) m.dispose();
-          });
-        }
-      });
+      disposeWalkerTint(oldGroup);
 
       newRig.group.position.set(spawnX, 0.12, w.laneZ);
       newRig.group.rotation.y = w.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
@@ -129,6 +130,7 @@ export function rotateStreetWalkerFor(host: StreetWalkerSwapHost, w: StreetWalke
         label: `Ngobrol dengan ${spec.name} (${spec.role})`,
         npcName: spec.name,
         npcRole: spec.role,
+        npcModel: { gender: spec.gender, glb: spec.glb, height: spec.glbHeight, tint: spec.tint },
       });
       newRig.group.add(w.kresekMesh);
       host.scene.add(newRig.group);
