@@ -55,6 +55,7 @@ interface Host {
   sit(active: boolean): void;
   sleep(bed:Placement):void;
   warn(message:string):void;
+  sendMealThanks(index: number, text: string): void;
   save(): void;
   open(title: string, html: string): void;
   close(): void;

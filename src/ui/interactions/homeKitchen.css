@@ -31,6 +31,8 @@
   & .recipe-stock { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px; }
   & small { display: block; margin-top: 4px; }
   & .recipe-detail button { width: 100%; margin-top: 4px; }
+  & .recipe-party { color: #80401f; font-weight: 700; overflow-wrap: anywhere; }
+  & [data-meal="celebrate"] { background: #87412b; color: #fff8e9; }
   & [data-meal="share"] { background: #f7dfb6; color: #694020; }
 }
 .kitchen-served {

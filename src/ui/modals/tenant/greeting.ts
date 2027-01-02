@@ -1,3 +1,4 @@
+import { getCalendarDateNumber, getTenantBirthdayDate } from '../../../story/socialLifeEvents.ts';
 import { favoriteRecipe } from '../../../game/core/homeCooking.ts';
 import type { GameState, RoomState } from '../../../types.ts';
 import { formatRp as formatRupiah } from '../../../data/data.ts';
@@ -205,6 +206,11 @@ export function tenantGreeting(
     text = '"Juragan, lampu WiFi di teras merah. Boleh minta tolong restart routernya?"';
   } else if (room.lampBroken) {
     text = '"Lampu kamar saya mati, Juragan. Tadi cari charger sampai pakai senter HP. Bisa tolong dicek?"';
+  } else if (getTenantBirthdayDate(t) === getCalendarDateNumber(st.day)) {
+    const meal = favoriteRecipe(t).name;
+    text = t.lastFavoriteMealDay === st.day
+      ? `“${meal} pas ulang tahunku! Rasanya kayak dirayain di rumah. Makasih, Juragan.”`
+      : `“Hari ini ulang tahunku, Juragan. Jadi kangen ${meal.toLowerCase()} buatan rumah.”`;
   } else if (t.lastFavoriteMealDay === st.day || t.lastFavoriteMealDay === st.day - 1) {
     const meal = favoriteRecipe(t).name;
     text = sat < 45 ? '“Makasih sudah masak ' + meal + '. Saya masih kurang nyaman di sini, boleh cerita?”'

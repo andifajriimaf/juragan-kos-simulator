@@ -38,6 +38,12 @@ export const homeRecipes: readonly Recipe[] = [
     unlock: { hint: 'Dapatkan resep rahasia dari cerita Mbah Darmi.', ready: st => !!st.story?.mbahDarmiRecipeUnlocked } },
 ];
 
+export function favoriteRecipe(tenant: { id: string; name: string }) {
+  let key = 0;
+  for (const char of tenant.id || tenant.name || '') key = (key * 31 + char.charCodeAt(0)) >>> 0;
+  return homeRecipes[key % homeRecipes.length];
+}
+
 export function readCookedRecipes(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
   return homeRecipes.filter(recipe => raw.includes(recipe.id)).map(recipe => recipe.id);
