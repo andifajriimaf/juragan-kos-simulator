@@ -45,13 +45,14 @@ test('6.1.7: kotak surat & pot hias ditambahkan di halaman, pot punya collider s
     const colliders: YardAmbientCollider[] = [];
     const host: YardAmbientHost = {
       scene,
-      colliders,
+      colliders, interactables: [],
     };
 
     buildYardAmbientDetails(host);
 
     const mailbox = scene.children.find((c) => c.name === 'yard_mailbox');
     assert.ok(mailbox, 'kotak surat harus ada di halaman');
+    assert.equal(host.interactables?.filter(o => o.userData.interactable.kind === 'yard_chore').length, YARD_PLANT_SPOTS.length);
     assert.equal(mailbox.position.x, YARD_MAILBOX_POS.x);
     assert.equal(mailbox.position.y, YARD_MAILBOX_POS.y);
     assert.equal(mailbox.position.z, YARD_MAILBOX_POS.z);

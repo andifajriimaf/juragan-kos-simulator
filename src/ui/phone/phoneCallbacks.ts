@@ -1,3 +1,4 @@
+import { taskStep } from '../../game/core/questAgenda.ts';
 import { answerInvitation } from '../../game/tenant/courtyard.ts';
 import { selectPath } from '../../story/legacy.ts';
 // Callback aplikasi HP Juragan (WA, Toko, Staf, Tanaman, Pinjaman, Tema, Tugas).
@@ -143,7 +144,6 @@ export interface PhoneCallbacksHost {
   playerPos(): { x: number; z: number };
   playPlayerGesture(gesture: 'celebrate', duration?: number): void;
   spawnPlayerFeedback(kind: 'cash'): void;
-  performYardChore(): void;
   startCarryingPlant(kind: 'bonsai' | 'maple'): void;
   triggerExpansionConstruction(kind: string, label: string, duration?: number): void;
   triggerRenovationSpot(
@@ -181,40 +181,16 @@ export interface PhoneCallbacksHost {
   upgradeBag(): void;
 }
 
-/** Ketuk baris Tugas Harian: langsung kerjakan atau arahkan ke lokasinya. */
+// Tugas halaman hanya memberi petunjuk. Tombol Lacak tetap pilihan terpisah.
 function handleDailyTaskTap(host: PhoneCallbacksHost, taskId: DailyTaskId): void {
   const st = host.state;
+  if (taskId === 'sweep' || taskId === 'water') {
+    const step = taskStep(st, taskId);
+    if (step.status === 'Tersedia') host.closePhone();
+    host.toast(step.hint);
+    return;
+  }
   const chores = host.ensureDailyChores();
-  if (taskId === 'sweep') {
-    if (chores.sweptMorning) {
-      sfx.playClick();
-      host.toast('Sapu halaman pagi sudah beres hari ini ✓');
-      return;
-    }
-    if (st.timeOfDay >= 14) {
-      sfx.playAlert();
-      host.toast('Sapu halaman dikerjakan pagi (sebelum 14.00) — besok pagi ya!', 'warn');
-      return;
-    }
-    host.closePhone();
-    host.performYardChore();
-    return;
-  }
-  if (taskId === 'water') {
-    if (chores.wateredAfternoon) {
-      sfx.playClick();
-      host.toast('Siram tanaman & rapikan teras sore sudah beres hari ini ✓');
-      return;
-    }
-    if (st.timeOfDay < 14) {
-      sfx.playAlert();
-      host.toast('Siram tanaman & rapikan teras bisa dikerjakan sore (mulai 14.00).', 'warn');
-      return;
-    }
-    host.closePhone();
-    host.performYardChore();
-    return;
-  }
   // Antar paket Ojol/COD ke kamar penghuni.
   if (chores.codDelivered) {
     sfx.playClick();

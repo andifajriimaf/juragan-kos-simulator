@@ -571,8 +571,26 @@ function buildMasterLevel(level: number): StoryChapter {
   })();
 
   const beatMissions = beat ? buildBeatMissions(level, beat.objective) : [];
+  const cycle = Math.floor((level - 41) / 6);
+  const menus = level >= 41 && cycle % 2 === 0;
+  const alternate = level < 41 ? undefined : menus
+    ? (variedMissions.includes(mHarvest) ? mHarvest : mFish)
+    : (variedMissions.includes(mTenants) ? mTenants : mReputation);
+  const skillTarget = (menus ? 4 : 5) + Math.floor(cycle / 2);
   // Alternate routes only for rotating objectives. Retain the original IDs for saved progress.
   const missions = beatMissions.length > 0 ? beatMissions : variedMissions.map((mission) => {
+    if (mission === alternate) {
+      const target = skillTarget;
+      const count = (st: GameState) => menus ? (st.cookedRecipes?.length ?? 0) :
+        st.rooms.filter(r => r.tenant && (r.tenant.satisfaction ?? 0) >= 85).length;
+      return {
+        ...mission,
+        label: mission.label + ' atau ' + (menus ? `masak ${target} resep berbeda di rumah` :
+          `jaga kepuasan ${target} penghuni minimal 85%`),
+        progressText: (st: GameState) => mission.progressText(st) + ' atau ' + Math.min(target, count(st)) + '/' + target,
+        isDone: (st: GameState) => mission.isDone(st) || count(st) >= target,
+      };
+    }
     if (mission !== mDays && mission !== mServed && mission !== mGreet && mission !== mShip) return mission;
     const cooking = mission === mDays || mission === mShip;
     const target = cooking ? 2 + Math.floor(lateStep / 5) : 2 + Math.floor(lateStep / 10);
@@ -595,6 +613,12 @@ function buildMasterLevel(level: number): StoryChapter {
     `Omzet Rp ${targetIncome / 1_000_000} juta · ${targetFestivals} festival · ${targetTenants} penghuni`,
     `${targetHarvest} panen · ${targetFish} ikan · reputasi ${targetReputation}`,
   ];
+  if (alternate && variedMissions.includes(alternate)) {
+    const before = alternate === mFish ? `${targetFish} ikan` : alternate === mHarvest ? `${targetHarvest} panen`
+      : alternate === mTenants ? `${targetTenants} penghuni` : `reputasi ${targetReputation}`;
+    const option = menus ? `${skillTarget} resep` : `${skillTarget} puas`;
+    summaries[level % 6] = summaries[level % 6].replace(before, before + ' atau ' + option);
+  }
   const rewardMoney = 300_000 + Math.min(2_500_000, step * 50_000);
   return makeChapter({
     id: level,

@@ -72,7 +72,9 @@ export function updateTenantActivities(
     const departHour = routine ? routine.departHour : 7.5 + tenantRand(baseSeed + 4) * 2.3; // 07:30 .. 09:48
     const returnHour = routine ? routine.returnHour : 13.5 + tenantRand(baseSeed + 5) * 2.5; // 13:30 .. 16:00
     const outChance = routine ? routine.outChance : 0.38;
-    const shopChance = routine ? routine.shopChance : 0.18;
+    const mealTime = (h >= 11.5 && h < 13.5) || (h >= 17 && h < 19);
+    const ateFavorite = t.lastFavoriteMealDay === day;
+    const shopChance = (routine ? routine.shopChance : 0.18) + (mealTime ? 0.12 : 0);
     const benchChance = routine ? routine.benchChance : 0.36;
     const chatChance = routine ? routine.chatChance : 0.54;
     const outWindowOpen = h >= departHour && h < returnHour;
@@ -94,9 +96,9 @@ export function updateTenantActivities(
     } else if (
       !badWeather &&
       yardCount < maxYardTenants &&
-      shoppingCount < 1 &&
+      !ateFavorite && shoppingCount < 1 &&
       state.upgrades.lahan_baru &&
-      roll < (isEveningPeak ? 0.28 : shopChance)
+      roll < (isEveningPeak ? Math.max(0.28, shopChance) : shopChance)
     ) {
       next = 'shopping_kios';
       shoppingCount++;

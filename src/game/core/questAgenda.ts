@@ -18,11 +18,13 @@ export function taskStep(st: GameState, id: DailyTaskId): Step {
   if (done) return {status:'Selesai',hint:'Sudah beres hari ini ✓'};
   if (id === 'sweep' || id === 'water') {
     const mins = 840 - Math.floor((st.timeOfDay ?? 0)*60);
+    if (id === 'sweep' && st.trashSpots && !st.trashSpots.some(t => t.active && t.roomIndex === null))
+      return {status:'Menunggu', hint:'Halaman bersih. Belum ada sampah untuk disapu.'};
     if (id === 'sweep') return mins > 0
-      ? {status:'Tersedia', hint:`Sapu sebelum 14.00 · Sisa ${Math.floor(mins/60)} j ${mins%60} mnt`}
+      ? {status:'Tersedia', hint:`Cari sampah di halaman sebelum 14.00 · Sisa ${Math.floor(mins/60)} j ${mins%60} mnt`}
       : {status:'Terlewat',hint:'Lewat batas 14.00. Coba besok pagi.'};
     return mins > 0 ? {status:'Menunggu', hint:'Mulai 14.00 · Siram tanaman sore'}
-      : {status:'Tersedia',hint:'Siram tanaman dan rapikan teras'};
+      : {status:'Tersedia',hint:'Dekati satu pot di sudut pagar kos lalu tekan Interaksi.'};
   }
   const o = st.ojolOrder;
   if (!o?.active) return {status:'Menunggu',hint:'Menunggu pesanan Ojol/COD di gerbang.'};
@@ -87,7 +89,7 @@ export function fillPinTarget(st: GameState, out: MutablePinTarget): boolean {
       const trashSpots = st.trashSpots;
       for (let i = 0; i < trashSpots.length; i++) {
         const spot = trashSpots[i];
-        if (spot.active) {
+        if (spot.active && spot.roomIndex === null) {
           out.x = spot.x;
           out.y = 0.6;
           out.z = spot.z;
@@ -95,11 +97,12 @@ export function fillPinTarget(st: GameState, out: MutablePinTarget): boolean {
           return true;
         }
       }
+      return false;
     }
-    out.x = 0;
+    out.x = -7.25;
     out.y = 0.9;
-    out.z = 1.5;
-    out.label = 'Halaman & Teras';
+    out.z = 5.25;
+    out.label = 'Pot sudut pagar';
     return true;
   }
   return false;

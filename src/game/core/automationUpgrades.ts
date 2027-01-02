@@ -105,6 +105,14 @@ export function buyStaffAutomation(state: GameState, id: StaffAutomationId): Upg
   return { ok: true, cost };
 }
 
+export function toolOffer(state: GameState, id: ToolUpgradeId): ToolUpgradeSpec {
+  const spec = TOOL_UPGRADE_CATALOG[id];
+  if (id !== 'autoSprinkler') return spec;
+  const earned = (state.leftLotGarden?.totalHarvested ?? 0) >= 12;
+  return { ...spec, price: earned ? spec.price * 0.9 : spec.price,
+    description: spec.description + (earned ? ' Diskon petani 10% aktif.' : ' Diskon 10% setelah 12 panen.') };
+}
+
 export function canBuyToolUpgrade(
   state: GameState,
   id: ToolUpgradeId
@@ -112,7 +120,7 @@ export function canBuyToolUpgrade(
   if (isToolUpgradeOwned(state, id)) {
     return { ok: false, reason: 'Upgrade alat ini sudah terpasang.' };
   }
-  const spec = TOOL_UPGRADE_CATALOG[id];
+  const spec = toolOffer(state, id);
   if (!state.testMode && state.money < spec.price) {
     return { ok: false, reason: 'Saldo belum cukup.' };
   }
@@ -122,7 +130,7 @@ export function canBuyToolUpgrade(
 export function buyToolUpgrade(state: GameState, id: ToolUpgradeId): UpgradePurchaseResult {
   const check = canBuyToolUpgrade(state, id);
   if (!check.ok) return { ok: false, reason: check.reason, cost: 0 };
-  const spec = TOOL_UPGRADE_CATALOG[id];
+  const spec = toolOffer(state, id);
   const cost = state.testMode ? 0 : spec.price;
   if (cost > 0) {
     state.money -= cost;

@@ -122,7 +122,7 @@ export interface PhoneCallbacks {
   onFastTravel?: (targetId: FastTravelTargetId) => void;
   /** Masuk ke Rumah Juragan (Kamar Pemilik) dari pin Peta Kos. */
   onOpenOwnerRoom?: () => void;
-  /** Ketuk baris tugas di aplikasi Tugas (langsung kerjakan / diarahkan ke lokasinya). */
+  /** Ketuk baris tugas di aplikasi Tugas (lihat petunjuk lokasi). */
   onTapDailyTask?: (taskId: DailyTaskId) => void;
   /** P4-03: pilih fokus target aktivitas harian (seimbang / bersih / sosial). */
   onSelectDailyTaskFocus?: (focusId: DailyTaskFocusId) => void;
@@ -359,7 +359,7 @@ export class JuraganPhoneUI {
       this.lastRenderKey = null;
     }
     this.state = state;
-    if (this.visible) this.render();
+    if (this.visible && !this.closeTimer) this.render();
   }
 
   private isTourLocked(): boolean {
@@ -379,16 +379,26 @@ export class JuraganPhoneUI {
     // Status game (kontrol, modal, pengingat) pulih lebih dulu supaya pemanggil yang langsung
     // membuka modal lain tidak ditimpa 140 ms kemudian; overlay HP hanya memutar animasi tutup.
     this.cb.onClose();
+    const release = () => {
+      if (this.lastRenderKey) this.viewMemory.capture(this.screenEl, this.lastRenderKey);
+      this.lastRenderKey = null;
+      this.lastHome = null;
+      this.transition?.cancel();
+      this.transition = undefined;
+      this.screenEl.replaceChildren();
+    };
     if (dev && !reduced) {
       dev.classList.add('phone-closing');
       this.closeTimer = window.setTimeout(() => {
         this.closeTimer = 0;
         dev.classList.remove('phone-closing');
         this.overlay.classList.add('hidden');
+        release();
       }, 140);
       return;
     }
     this.overlay.classList.add('hidden');
+    release();
   }
 
   private readonly viewMemory = new PhoneViewMemory();

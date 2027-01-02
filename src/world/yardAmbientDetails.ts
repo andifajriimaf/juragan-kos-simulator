@@ -4,6 +4,7 @@ import { buildMailbox, buildTropicalPot, YardPalette } from './tropicalYard.ts';
 // tidak bisa menembusnya; tanpa cast shadow berlebih, geometri/material dibagi
 // supaya ringan di HP.
 
+import { tagInteractable } from './kosUtils.ts';
 import * as THREE from 'three';
 import { addPropContactShadow } from './buildingContactShadows.ts';
 
@@ -18,6 +19,7 @@ export interface YardAmbientCollider {
 }
 
 export interface YardAmbientHost {
+  readonly interactables?: THREE.Object3D[];
   readonly scene: THREE.Scene;
   readonly colliders: YardAmbientCollider[];
   /** Grup pot hias di bawah tangga luar; disembunyikan setelah Lantai 2 berdiri. */
@@ -67,6 +69,10 @@ export function buildYardAmbientDetails(host: YardAmbientHost, palette = new Yar
     g.add(plant.clone());
     g.scale.setScalar(spot.scale);
     addPropContactShadow(g, 0, 0, 0.42);
+    tagInteractable(g, {
+      id: `corner_pot_${spot.x}_${spot.z}`, kind: 'yard_chore', label: 'Siram pot · mulai 14.00',
+    });
+    host.interactables?.push(g);
     scene.add(g);
     if (spot.underStairs) host.yardUnderStairsPot = g;
     const half = YARD_POT_COLLIDER_HALF * spot.scale;

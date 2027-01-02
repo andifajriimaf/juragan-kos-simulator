@@ -143,14 +143,14 @@ export function renderTasksTab(st: GameState, view = 'daily'): string {
       const cls = task.done ? 'task-row done' : 'task-row';
       const checkCls = task.done ? 'task-row-check done' : 'task-row-check';
       const title = escapeHtml(task.title);
-      const hint = pinned ? 'Dilacak' + (step.room ? ' · ' + step.room : task.id === 'water' ? ' · Taman' : '')
+      const hint = pinned ? 'Dilacak' + (step.room ? ' · ' + step.room : task.id === 'water' ? ' · Pot sudut' : '')
         : step.status === 'Tersedia' && task.id === 'sweep' ? 'Sebelum 14.00'
         : step.status === 'Menunggu' && task.id === 'water' ? 'Mulai 14.00'
         : step.status;
       const action = task.done ? 'Selesai'
-        : task.id === 'package' ? 'Cek paket' : task.id === 'sweep' ? 'Sapu halaman' : 'Siram tanaman';
+        : task.id === 'package' ? 'Cek paket' : task.id === 'sweep' ? 'Cari sampah' : 'Cari pot';
       const baseReward = !task.done && (task.id === 'sweep' || task.id === 'water') && step.status !== 'Terlewat'
-        ? `<p>Dasar ${formatRp(rewardForLevel(2500, chapter?.id ?? 6))} + bonus bila ada sampah</p>` : '';
+        ? `<p>Dasar ${formatRp(rewardForLevel(2500, chapter?.id ?? 6))}${task.id === 'sweep' ? ' + Rp 15.000 per tumpukan' : ''}</p>` : '';
       return agendaSheet(title, `
         <span class="${cls}" data-pinned="${pinned}">
           <span class="agenda-tile ${task.id}">${agendaIcon(task.id)}</span>

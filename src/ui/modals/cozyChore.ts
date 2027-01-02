@@ -16,7 +16,7 @@ const scenes: Record<Chore, [number, number, string]> = {
   jug: [1, 1, 'Tahan keran sampai air mencapai garis'],
   screws: [0, 2, 'Ketuk tiap baut untuk memutar obeng'],
   sweep: [1, 2, 'Usap atau ketuk empat titik sampah'],
-  water: [0, 3, 'Ketuk tiap pot untuk menyiram'],
+  water: [0, 3, 'Ketuk tiga titik untuk menyiram'],
 };
 
 export function openChore(host: ChoreHost,

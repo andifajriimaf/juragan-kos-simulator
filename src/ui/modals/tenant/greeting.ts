@@ -1,3 +1,4 @@
+import { favoriteRecipe } from '../../../game/core/homeCooking.ts';
 import type { GameState, RoomState } from '../../../types.ts';
 import { formatRp as formatRupiah } from '../../../data/data.ts';
 import {
@@ -121,6 +122,7 @@ function pickNonRepeating(key: string, options: string[]): string {
   const pool = clean.length > 1 ? clean.filter((s) => s !== last) : clean;
   const picked = pool[(Math.abs(hashText(key + '|' + (last ?? ''))) + pool.length) % pool.length] ?? clean[0];
   recentGreetingByTenant.set(key, picked);
+  if (recentGreetingByTenant.size > 48) recentGreetingByTenant.delete(recentGreetingByTenant.keys().next().value!);
   return picked;
 }
 
@@ -203,6 +205,11 @@ export function tenantGreeting(
     text = '"Juragan, lampu WiFi di teras merah. Boleh minta tolong restart routernya?"';
   } else if (room.lampBroken) {
     text = '"Lampu kamar saya mati, Juragan. Tadi cari charger sampai pakai senter HP. Bisa tolong dicek?"';
+  } else if (t.lastFavoriteMealDay === st.day || t.lastFavoriteMealDay === st.day - 1) {
+    const meal = favoriteRecipe(t).name;
+    text = sat < 45 ? '“Makasih sudah masak ' + meal + '. Saya masih kurang nyaman di sini, boleh cerita?”'
+      : (t.loyalty ?? 0) >= 70 ? '“' + meal + ' lagi kapan, Juragan? Kalau ada lagi, saya mau ikut makan bareng.”'
+      : '“' + meal + ' itu kesukaan saya. Makasih sudah berbagi, Juragan!”';
   } else if (reply) {
     text = '“' + reply + '”';
   } else {
