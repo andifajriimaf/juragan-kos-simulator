@@ -1,3 +1,4 @@
+import { walkProgress } from './walk';
 import * as T from 'three';
 import { disposeObject3D } from '../../../world/disposeObject';
 import { quaterniusChars } from '../../../world/QuaterniusCharacterLoader';
@@ -51,7 +52,7 @@ export class HomecomingDirector {
       rider.root.position.y = 0.155 + 0.005 * Math.sin(t * 24);
       rider.bone('Head').rotation.y = -0.99 * ease((t - 4) / 0.85) * (1 - ease((t - 6.4) / 0.6));
     }
-    const walk = ease((t - 7.6) / 3.9);
+    const walk = walkProgress((t - 7.6) / 3.9);
     if (t < 6.12) {
       const fall = ease((t - 4.9) / 1.12),
         swing = Math.sin(fall * Math.PI);
@@ -72,7 +73,7 @@ export class HomecomingDirector {
         helmet.rotation.y = -0.35;
       }
       const u = ease((t - 7.2) / 0.64);
-      owner.pose(t, clamp(walk * 22));
+      owner.pose(t, ease(walk / 0.07) * ease((1 - walk) / 0.07), 4.99 * walk);
       owner.place(
         set.street,
         -1.49 + 0.32 * walk,
@@ -82,9 +83,9 @@ export class HomecomingDirector {
       );
       owner.bone('Head').rotation.x = -0.11 - 0.08 * Math.sin(t * 4);
     } else if (t >= 35) {
-      const u = ease((t - 35) / 1.46),
+      const u = walkProgress((t - 35) / 1.46),
         v = ease((t - 36) / 1.96);
-      owner.pose(t, 4 * u * (1 - u));
+      owner.pose(t, ease(9 * u * (1 - u)), 1.59 * u);
       owner.place(
         set.street,
         -1.16 - 0.33 * u,
@@ -180,8 +181,8 @@ export class HomecomingDirector {
         36 - 5 * v,
       );
     } else if (t < CUES.leave) {
-      const u = ease((t - 20.96) / 3.17);
-      owner.pose(t, clamp(7 * u * (1 - u)));
+      const u = walkProgress((t - 20.96) / 3.17);
+      owner.pose(t, ease(12 * u * (1 - u)), 2.41 * u);
       owner.place(set.room, -1.26 + 2.4 * u, 0, -1.13 - 0.23 * u ** 3, 1.56 + 0.96 * u ** 3);
       owner.bone('Head').rotation.x = 0.51 * ease((u - 0.76) / 0.24);
       // Follow the gaze from the seated-height camera down to the book.
@@ -196,14 +197,14 @@ export class HomecomingDirector {
         42 - 6 * u - 4 * focus,
       );
     } else {
-      const u = ease((t - 32.01) / 3.31);
-      owner.pose(t * 1.13, clamp(8 * u * (1 - u)));
+      const u = walkProgress((t - 32.01) / 3.31);
+      owner.pose(t, ease(14 * u * (1 - u)), 3.54 * u);
       owner.place(
         set.room,
         1.14 - 1.14 * u,
         0,
         -1.36 + 3.35 * u,
-        2.52 * (1 - ease((t - 31.93) / 0.63)) - 0.31 * ease((t - 32.2) / 0.42),
+        2.52 * (1 - ease((t - 31.72) / 0.52)) - 0.31 * ease((t - 32.07) / 0.29),
       );
       this.view(-2.59 + 0.67 * u, 2.03, -2.3 + 0.86 * u, 0.44, 0.98, 0.44 + u * 1.34, 47 - 8 * u);
     }
