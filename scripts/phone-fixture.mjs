@@ -73,7 +73,11 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
       'Area ketuk navigasi HP terlalu kecil');
     const homeWidth = device.offsetWidth;
     check(device.offsetWidth <= device.offsetHeight * 0.65, 'Beranda HP terlalu lebar');
-    const buttons = [...body.querySelectorAll('.phone-app-icon[data-app], .hp-tools [data-app]')];
+    const buttons = [...body.querySelectorAll('.phone-app-icon[data-app]')];
+    check(!body.querySelector('.phone-app-section-title, .phone-help-link, .phone-home > .hp-tools'),
+      'Beranda masih memuat judul atau tombol teks');
+    check(body.querySelectorAll('.phone-app-grid .phone-app-glyph + .phone-app-label').length === 20,
+      'Ikon atau nama aplikasi tidak lengkap');
     const ids = new Set(buttons.map(b => b.dataset.app));
     for (const grid of body.querySelectorAll('.phone-app-grid.hp-four')) {
       const icons = [...grid.querySelectorAll('.phone-app-icon')];
@@ -102,7 +106,7 @@ window.testPhone = async (large, expectedWidth, expectedHeight) => {
     checkLabels();
     for (const label of labels) label.style.removeProperty('font-family');
     for (const id of ids) {
-      const button = body.querySelector(`.phone-app-icon[data-app="${id}"], .hp-tools [data-app="${id}"]`);
+      const button = body.querySelector(`.phone-app-icon[data-app="${id}"]`);
       check(button?.offsetWidth && button.offsetHeight, 'Ikon tersembunyi: ' + id);
       button.scrollIntoView({ block: 'center', behavior: 'instant' });
       await frame();

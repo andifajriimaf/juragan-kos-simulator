@@ -1,4 +1,4 @@
-import { setFinder, toggleFavorite } from './appShortcuts.ts';
+import { setFinder, setOverview, toggleFavorite } from './appShortcuts.ts';
 import { closeSlimMenu } from './slimControls.ts';
 import { approvePurchase, dismissPurchasePreview, furniturePurchasePreview, plantPurchasePreview, upgradePurchasePreview, maintenancePurchasePreview } from './purchasePreview.ts';
 import { getRoomBlock } from '../../game/economy/roomRent.ts';
@@ -128,7 +128,7 @@ export function handlePhoneScreenClick(ev: MouseEvent, host: PhoneScreenHost): v
     const ds = clickedBtn.dataset;
     const isNavOnly = Boolean(
       (ds.delivery && !ds.confirmPurchase) ||
-      ds.launch || ds.findApp !== undefined || ds.favoriteApp || ds.taskView || ds.weatherBack !== undefined || ds.mid || ds.roomFilter || clickedBtn.id === 'wa-back' || ds.openApp || ds.app || ds.waFilter || ds.shopCat || ds.shopRoom || ds.billingBlock || ds.bankTab || ds.rivalTab || ds.renovFilter || ds.calDate || ds.waOpen || ds.mapRoom || ds.mapPin || ds.mapPlace || ds.mapPinClose !== undefined || ds.mapExpand !== undefined || ds.mapDismiss !== undefined || clickedBtn.id === 'phone-go-home' || clickedBtn.id === 'btn-next-phone-guide' || clickedBtn.id === 'btn-prev-phone-guide' || clickedBtn.id === 'btn-dismiss-phone-guide' || clickedBtn.id === 'btn-open-phone-guide'
+      ds.launch || ds.overview !== undefined || ds.findApp !== undefined || ds.favoriteApp || ds.taskView || ds.weatherBack !== undefined || ds.mid || ds.roomFilter || clickedBtn.id === 'wa-back' || ds.openApp || ds.app || ds.waFilter || ds.shopCat || ds.shopRoom || ds.billingBlock || ds.bankTab || ds.rivalTab || ds.renovFilter || ds.calDate || ds.waOpen || ds.mapRoom || ds.mapPin || ds.mapPlace || ds.mapPinClose !== undefined || ds.mapExpand !== undefined || ds.mapDismiss !== undefined || clickedBtn.id === 'phone-go-home' || clickedBtn.id === 'btn-next-phone-guide' || clickedBtn.id === 'btn-prev-phone-guide' || clickedBtn.id === 'btn-dismiss-phone-guide' || clickedBtn.id === 'btn-open-phone-guide'
     );
     if (!isNavOnly) {
       const tapKey = `${clickedBtn.id || ''}|${JSON.stringify(ds)}|${clickedBtn.textContent?.trim().slice(0, 24) || ''}`;
@@ -304,6 +304,10 @@ function handlePhoneHomeSection(ctx: PhoneClickCtx): boolean {
       }
     }
     host.render();
+    return true;
+  }
+  if (pick('[data-overview]')) {
+    setOverview(host.screenEl, true);
     return true;
   }
   const finder = pick('[data-find-app]');

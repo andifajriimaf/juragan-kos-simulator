@@ -10,7 +10,7 @@ test('8.01: empat aplikasi harian paling relevan tampil pertama tanpa menghilang
   const ids = [...html.matchAll(/class="phone-app-icon[^"]*" data-app="([^"]+)"/g)].map(m => m[1]);
   assert.deepEqual(ids.slice(0, 4), ['wa', 'billing', 'rooms', 'tugas']);
   const expected = ['wa', 'billing', 'rooms', 'tugas', 'bank', 'laporan', 'calendar', 'peta',
-    'shop', 'renovasi', 'staf', 'usaha', 'rival', 'cuaca', 'panduan'];
+    'shop', 'renovasi', 'staf', 'usaha', 'rival', 'cuaca', 'panduan', 'notices'];
   assert.deepEqual(ids.sort(), expected.sort());
 });
 

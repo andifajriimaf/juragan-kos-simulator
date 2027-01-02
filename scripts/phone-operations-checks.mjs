@@ -15,9 +15,10 @@ export function checkPhoneOperations(phone, body, check, checkSlim, back, recipi
   phone.open(st);
   const quick = '[data-phone-section="quick-actions"]';
   const grid = body.querySelector('.phone-app-grid');
-  const secondRow = body.querySelectorAll('.phone-app-grid')[1];
-  check(secondRow.getBoundingClientRect().bottom <= body.querySelector(quick).getBoundingClientRect().top,
-    'Aksi cepat menyela dua baris utama');
+  check(!body.querySelector('.phone-hero-bal').offsetHeight && !body.querySelector(quick).offsetHeight,
+    'Ringkasan atau aksi tampil di antara ikon');
+  tap('[data-overview]');
+  check(body.querySelector('.phone-hero-bal').offsetHeight && !grid.offsetHeight, 'Ringkasan gagal terbuka');
   const balance = body.querySelector('.phone-hero-bal').textContent;
   check(!body.querySelector(quick).open, 'Aksi cepat harus terlipat saat pertama dibuka');
   tap(quick + ' summary');
@@ -27,6 +28,8 @@ export function checkPhoneOperations(phone, body, check, checkSlim, back, recipi
   check(body.querySelector('.phone-app-grid') === grid, 'Grid dibuat ulang ketika saldo berubah');
   check(body.querySelector(quick).open, 'Aksi cepat tertutup saat refresh');
   tap(quick + ' summary');
+  back();
+  check(grid.offsetHeight, "Kembali dari ringkasan gagal");
   st.money -= 1000;
   st.rooms[0].tenant.complaint = { kind: 'mati_lampu', message: 'Lampu mati', resolved: false };
   tap('.phone-app-icon[data-app="panduan"]');

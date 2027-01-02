@@ -2,7 +2,7 @@ import type { DeliveryMode } from '../../game/sideZone/marketRules.ts';
 import { dismissPurchasePreview } from './purchasePreview.ts';
 import { closeSlimMenu } from './slimControls.ts';
 import { PhoneViewMemory } from './viewMemory.ts';
-import { filterApps, setFinder } from './appShortcuts.ts';
+import { filterApps, renderPinnedIcons, setFinder, setOverview } from './appShortcuts.ts';
 import { filterPhoneRows } from './hubFilters.ts';
 import { renderPhoneErrorState } from '../uiStates.ts';
 import { visitApp } from './hubData.ts';
@@ -188,6 +188,10 @@ export class JuraganPhoneUI {
   public navigateBack(): void {
     if (this.isTourLocked()) return;
     sfx.playClick();
+    if (this.screenEl.querySelector('.phone-overview:not([hidden])')) {
+      setOverview(this.screenEl, false);
+      return;
+    }
     if (this.screenEl.querySelector('.app-finder:not([hidden])')) {
       setFinder(this.screenEl, false);
       return;
@@ -487,8 +491,11 @@ export class JuraganPhoneUI {
         this.lastHome = next;
         return;
       }
+      const keepOverview = sameView && this.screenEl.querySelector('.phone-overview:not([hidden])');
       this.lastHome = next;
       this.screenEl.innerHTML = next.wrapper + next.hero + next.content;
+      renderPinnedIcons(this.screenEl);
+      if (keepOverview) setOverview(this.screenEl, true);
       const spot = this.screenEl.querySelector<HTMLElement>('.phone-app-icon.tour-spotlight');
       if (spot && typeof spot.scrollIntoView === 'function') {
         spot.scrollIntoView({ block: 'start' });

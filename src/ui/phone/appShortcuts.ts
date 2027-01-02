@@ -20,7 +20,7 @@ export function shortcuts(apps: readonly App[]): string {
       <button data-favorite-app="${appId}" aria-label="Favorit ${label}" aria-pressed="${active}" ${!active && pinned.length >= limit ? 'disabled' : ''}>${active ? '★' : '☆'}</button>
     </div>`;
   }).join('');
-  return `<div class="hp-pins">${pinned.map(id => `<button data-launch="${id}">${escapeHtml(list.find(app => app.appId === id)!.title)}</button>`).join('')}</div>
+  return `<div class="hp-pins hp-four" role="group" aria-label="Favorit"></div>
     <div class="app-finder" hidden>
       <input type="search" data-app-query aria-label="Cari aplikasi" placeholder="Cari aplikasi">
       <small>★ Favorit · <span data-pin-count>${pinned.length}</span>/4</small>
@@ -38,6 +38,16 @@ export function filterApps(input: HTMLInputElement) {
     if (!row.hidden) count++;
   });
   finder.querySelector('p')!.hidden = count > 0;
+}
+
+export function setOverview(root: HTMLElement, open: boolean) {
+  const panel = root.querySelector<HTMLElement>('.phone-overview');
+  const trigger = root.querySelector<HTMLButtonElement>('[data-overview]');
+  if (!panel || !trigger) return;
+  panel.hidden = !open;
+  trigger.setAttribute('aria-expanded', String(open));
+  if (open) root.scrollTop = 0;
+  else trigger.focus();
 }
 
 export function setFinder(root: HTMLElement, open: boolean) {
@@ -62,6 +72,20 @@ export function toggleFavorite(root: HTMLElement, id: string) {
     btn.textContent = active ? '★' : '☆';
     btn.disabled = !active && pinned.length >= limit;
   });
-  const links = Array.from(root.querySelectorAll<HTMLButtonElement>('.app-finder [data-launch]'));
-  root.querySelector('.hp-pins')!.replaceChildren(...pinned.map(item => links.find(b => b.dataset.launch === item)!.cloneNode(true)));
+  renderPinnedIcons(root);
+}
+
+export function renderPinnedIcons(root: HTMLElement) {
+  const row = root.querySelector('.hp-pins');
+  if (!row) return;
+  const icons = [];
+  for (const id of pinned) {
+    const app = root.querySelector<HTMLButtonElement>(`.phone-app-icon[data-app="${id}"]`);
+    if (!app) continue;
+    const icon = app.cloneNode(true) as HTMLButtonElement;
+    delete icon.dataset.app;
+    icon.dataset.launch = id;
+    icons.push(icon);
+  }
+  row.replaceChildren(...icons);
 }
