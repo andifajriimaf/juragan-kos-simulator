@@ -29,7 +29,8 @@ function isBadWeather(weather: GameState['weather'] | undefined): boolean {
  * Returns true if any tenant activity changed.
  */
 export function updateTenantActivities(
-  state: Pick<GameState, 'timeOfDay' | 'day' | 'rooms' | 'upgrades' | 'sideBusiness'> & { weather?: GameState['weather'] }
+  state: Pick<GameState, 'timeOfDay' | 'day' | 'rooms' | 'upgrades' | 'sideBusiness'> & { weather?: GameState['weather'] },
+  commuteOnly = false
 ): boolean {
   const h = state.timeOfDay;
   const day = state.day;
@@ -77,6 +78,17 @@ export function updateTenantActivities(
     const chatChance = routine ? routine.chatChance : 0.54;
     const outWindowOpen = h >= departHour && h < returnHour;
 
+    const commuting = outWindowOpen && tenantRand(baseSeed + 6) < outChance;
+    // Between hourly rolls only change work/school trips. Never reroll the yard or interrupt a delivery.
+    if (commuteOnly) {
+      if (prev === 'waiting_ojol' || isJustMovedIn || h < wakeHour || h >= sleepHour) return;
+      if (commuting !== (prev === 'out')) {
+        t.activity = commuting ? 'out' : 'in_room';
+        changed = true;
+      }
+      return;
+    }
+
     let next: TenantActivity = prev;
     if (h >= sleepHour || (h < wakeHour && !isJustMovedIn)) {
       next = 'sleeping';
@@ -88,9 +100,11 @@ export function updateTenantActivities(
       } else {
         next = prev;
       }
-    } else if (outWindowOpen && tenantRand(baseSeed + 6) < outChance) {
+    } else if (commuting) {
       // Jadwal kerja/kuliah tetap dihormati; hanya aktivitas opsional di taman dibatasi.
       next = 'out';
+    } else if (prev === 'out') {
+      next = 'in_room';
     } else if (
       !badWeather &&
       yardCount < maxYardTenants &&
@@ -115,7 +129,9 @@ export function updateTenantActivities(
       chattingCount < (isEveningPeak ? (hasLuxuryYard ? 3 : 2) : 1) &&
       roll < (isEveningPeak ? (hasLuxuryYard ? 0.94 : Math.max(0.78, chatChance)) : chatChance)
     ) {
-      next = 'chatting_yard';
+      // A solitary stroll suits quieter residents. Keep space for a conversation partner.
+      next = t.trait !== 'ramah' && chattingCount === 0 && tenantRand(baseSeed + slot + 13) < 0.35
+        ? 'strolling_yard' : 'chatting_yard';
       chattingCount++;
       yardCount++;
     } else if (badWeather && yardCount < maxYardTenants && h >= 16.0 && h < 20.0 && roll < Math.min(0.22, chatChance * 0.35)) {

@@ -108,6 +108,7 @@ import {
 import { approachStreetCrowdLevelsInto, computeStreetCrowdLevelsInto, type StreetCrowdLevels } from './streetCrowdSchedule';
 import { computeKosLiveliness } from './kosLiveliness';
 import {
+  nearbyResident,
   updateTenantRoamStep,
   type TenantRoamHost,
   type TenantRoamState,
@@ -1662,6 +1663,10 @@ export class KosWorld {
     this.pakRtOnLeft = onLeft;
     this.pakRtLeftNotified = false;
     this.pakRtRig.setWalking(true);
+  }
+
+  public nearbyResidentIndex(player: THREE.Vector3): number {
+    return nearbyResident(this.rooms, player);
   }
 
   /** Physical truth for "is the tenant inside this room right now": rig visible and within the room bounds. */

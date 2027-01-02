@@ -280,7 +280,16 @@ export function syncTenantPlacementState(
       else syncTenantBadgeFor(host, state, rState, rv, act, hasBrokenItem, hasRepairComplaint);
       return;
     }
+    const wasOut = host.tenantPlacementKeys[idx]?.startsWith('out|');
     host.tenantPlacementKeys[idx] = placementKey;
+    // Resume at the end of the actual exit route, then use the existing gate/stairs path home.
+    if (wasOut && act === 'in_room' && !rv.tenantRig.group.visible && !rv.tenantRoam &&
+        rv.tenantRig.group.position.z > 5.9) {
+      rv.tenantRoam = {
+        mode: 'walking_to_room', waypoints: [], wpIdx: 0,
+        timer: 0, faceYaw: 0, doorAutoClose: false,
+      };
+    }
 
     // Dynamic tenant activity placement (in_room, sleeping, out, garden_bench, shopping_kios, chatting_yard, strolling_yard, waiting_ojol)
     let walkingBackToRoom = false;

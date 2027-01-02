@@ -24,6 +24,8 @@ export interface TenantRoamState {
   stuckCount?: number;
   gestureCooldown?: number;
   lastGesture?: CharacterGesture;
+  peerCheckIn?: number;
+  peerIndex?: number;
 }
 
 export interface TenantRoamRoomVisual {
@@ -162,19 +164,29 @@ function updateRoamIdleMode(host: TenantRoamHost, rv: TenantRoamRoomVisual, idx:
       let targetYaw = atBenchSeat ? roam.benchSeat![2] : roam.faceYaw;
       // F6-15: saat santai dekat penghuni lain, sesekali saling hadap untuk interaksi kecil.
       let socialPeer = false;
-      for (let o = 0; o < host.rooms.length; o++) {
-        if (o === idx) continue;
-        const other = host.rooms[o];
-        if (!other.tenantRig?.group.visible || other.tenantRoam?.mode !== 'hangout') continue;
-        if (Math.abs(other.tenantRig.group.position.y - pos.y) > 0.8) continue;
-        const ox = other.tenantRig.group.position.x;
-        const oz = other.tenantRig.group.position.z;
-        const d = Math.hypot(ox - pos.x, oz - pos.z);
-        if (d < 2.8 && d > 0.25) {
-          socialPeer = true;
-          if (!atBenchSeat) targetYaw = Math.atan2(ox - pos.x, oz - pos.z);
-          break;
+      // Cache the room index only. Read the live pose for smooth turns between scans.
+      roam.peerCheckIn = (roam.peerCheckIn ?? 0) - dt;
+      if (roam.peerCheckIn <= 0) {
+        roam.peerCheckIn = 0.45 + (idx % 3) * 0.05;
+        roam.peerIndex = undefined;
+        for (let o = 0; o < host.rooms.length; o++) {
+          if (o === idx) continue;
+          const other = host.rooms[o];
+          if (!other.tenantRig?.group.visible || other.tenantRoam?.mode !== 'hangout') continue;
+          const peer = other.tenantRig.group.position;
+          if (Math.abs(peer.y - pos.y) > 0.8) continue;
+          const d2 = (peer.x - pos.x) ** 2 + (peer.z - pos.z) ** 2;
+          if (d2 < 2.8 ** 2 && d2 > 0.25 ** 2) {
+            roam.peerIndex = o;
+            break;
+          }
         }
+      }
+      const other = roam.peerIndex === undefined ? undefined : host.rooms[roam.peerIndex];
+      if (other?.tenantRig?.group.visible && other.tenantRoam?.mode === 'hangout') {
+        socialPeer = true;
+        const peer = other.tenantRig.group.position;
+        if (!atBenchSeat) targetYaw = Math.atan2(peer.x - pos.x, peer.z - pos.z);
       }
       let diff = targetYaw - rig.group.rotation.y;
       while (diff > Math.PI) diff -= Math.PI * 2;
@@ -670,3 +682,23 @@ function buildToRoomWaypointsForRoam(host: TenantRoamHost, rv: TenantRoamRoomVis
     return wps;
 }
 
+
+/** Only residents actually standing in the same outdoor space can greet the player. */
+export function nearbyResident(rooms: readonly TenantRoamRoomVisual[], player: THREE.Vector3): number {
+  if (player.z < -3.2 || player.y > 1) return -1;
+  let best = -1;
+  let limit = 2.2 ** 2;
+  for (let i = 0; i < rooms.length; i++) {
+    const { tenantRoam, tenantRig } = rooms[i];
+    if (!tenantRig?.group.visible || !tenantRoam ||
+        (tenantRoam.mode !== 'hangout' && tenantRoam.mode !== 'walking_out_gate')) continue;
+    const p = tenantRig.group.position;
+    if (p.z < -3.2 || Math.abs(p.y - player.y) > 0.9) continue;
+    const d2 = (p.x - player.x) ** 2 + (p.z - player.z) ** 2;
+    if (d2 < limit) {
+      best = i;
+      limit = d2;
+    }
+  }
+  return best;
+}

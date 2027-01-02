@@ -372,6 +372,7 @@ import { staffGoingHomeWaMessages } from './game/economy/staffHomeWa';
 import { openExportSaveModal, openImportSaveModal } from './ui/modals/saveModals';
 import { sendRentReminderWaAction } from './ui/interactions/rentReminderWa';
 import { handleLaundryMachineInteractAction } from './ui/interactions/laundryMachineInteract';
+import { YardGreetings } from './game/tenant/yardGreeting';
 import { refreshTenantActivitiesTick } from './game/tenantActivityRefresh';
 import { tickTenantReactions, type TenantReactionHost } from './game/tenant/tenantReactionTick';
 import { openFurnitureRepairModalDialog } from './ui/modals/furnitureRepairModal';
@@ -4549,6 +4550,8 @@ class JuraganKosGame {
     });
   }
 
+  private readonly yardGreetings = new YardGreetings();
+
   private refreshTenantActivities() {
     const self = this;
     refreshTenantActivitiesTick({
@@ -6755,7 +6758,10 @@ class JuraganKosGame {
     if (!photoModeNow) this.elapsed += dt;
 
     if (this.started && !this.modalOpen && !photoModeNow) {
+      const previousSlot = Math.floor(this.state.timeOfDay * 12);
       const { prevHour, curHour } = this.tickGameClock(dt);
+      if (prevHour === curHour && previousSlot !== Math.floor(this.state.timeOfDay * 12) &&
+          updateTenantActivities(this.state, true)) this.world.syncState(this.state);
       this.tickLaundry(dt);
       this.tickProspectiveArrival(dt);
       this.tickSpontaneousComplaint(dt);
@@ -6768,6 +6774,13 @@ class JuraganKosGame {
       if (this.onboardingGuideCheckTimer <= 0) {
         this.onboardingGuideCheckTimer = 0.5;
         this.maybeShowOnboardingGuide();
+        if (this.activeZone === 'kos' && !this.ownerRoomActive && !this.ownerRoomTransitioning &&
+            !this.pakRtIntroLocked && !this.zoneTransitioning && !this.dialogue.visible &&
+            !this.modalOpen && !this.controls.movementLocked && !this.isSleepingWalk) {
+          const index = this.world.nearbyResidentIndex(this.controls.playerPos);
+          const line = this.yardGreetings.take(this.state, this.elapsed, index, this.state.rooms[index]?.tenant?.activity === 'out');
+          if (line) this.toast(line);
+        }
       }
 
       this.dailyAlertsTimer -= dt;
