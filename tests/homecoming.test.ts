@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CUES, HomecomingTimeline } from '../src/ui/intro/homecoming/timeline.ts';
+import { arrivalCamera, CUES, HomecomingTimeline } from '../src/ui/intro/homecoming/timeline.ts';
 import { renderIntroLetterModalHtml } from '../src/ui/modals/introLetterModal.ts';
 
 test('Kepulangan: jam sinematik menunggu ketukan di meja, surat, pilihan, dan pintu', () => {
   const film = new HomecomingTimeline(false, false);
   const watch = () => {
-    for (let i = 0; i < 120; ++i) film.tick(0.25);
+    for (let i = 0; i < 900; ++i) film.tick(1 / 30);
   };
   assert.equal(film.step, 'arrival');
   watch();
@@ -62,4 +62,36 @@ test('Buku menampilkan surat sebelum bakat dan alasan pulang, tanpa tombol lama'
   assert.match(html, /Rani &lt;b&gt;/);
   assert.ok(html.indexOf('Simpan surat') < html.indexOf('data-trait'));
   assert.doesNotMatch(html, /Masuk ke Halaman Kos/);
+});
+
+test('Kamera kedatangan bergerak kontinu sampai teras termasuk saat ojol pergi', () => {
+  const a: number[] = [], b: number[] = [];
+  for (let i = 1; i <= 660; i++) {
+    arrivalCamera((i - 1) / 60, a);
+    arrivalCamera(i / 60, b);
+    for (const j of [0, 3]) {
+      assert.ok(Math.hypot(b[j] - a[j], b[j + 1] - a[j + 1], b[j + 2] - a[j + 2]) < 0.1);
+    }
+    assert.ok(Math.abs(b[6] - a[6]) < 0.1);
+  }
+});
+
+test('Intro mengikuti waktu layar normal dan membatasi loncatan setelah render macet', () => {
+  for (const fps of [24, 30, 60, 120]) {
+    const film = new HomecomingTimeline(false, false);
+    for (let i = 0; i < fps * 5; i++) film.tick(1 / fps);
+    assert.ok(Math.abs(film.time - 5) < 1e-9);
+    film.tick(0.8);
+    assert.ok(film.time > 5 && film.time < 5.067);
+  }
+});
+
+test('FPS rendah berkelanjutan tetap mengikuti durasi adegan setelah satu frame', () => {
+  const film = new HomecomingTimeline(false, false);
+  for (let i = 0; i < 50; i++) film.tick(0.1);
+  assert.ok(film.time > 4.96 && film.time <= 5);
+  film.advance('arrival');
+  film.advance('desk');
+  film.tick(0.5);
+  assert.ok(film.time < CUES.wake + 0.067);
 });

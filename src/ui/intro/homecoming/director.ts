@@ -5,13 +5,14 @@ import type { RiggedGlbBundle } from '../../../world/characters/types';
 import { Actor } from './actors';
 import { Scenery } from './scenery';
 import { passengerHelmet } from './helmet';
-import { clamp, ease, CUES } from './timeline';
+import { arrivalCamera, approachOffset, clamp, ease, CUES } from './timeline';
 
 export async function loadCast(female: boolean) {
   return quaterniusChars.loadHomecomingCast(female);
 }
 
 export class HomecomingDirector {
+  private readonly shot: [number, number, number, number, number, number, number] = [0, 0, 0, 0, 0, 0, 0];
   private readonly camera = new T.PerspectiveCamera(36, 16 / 9, 0.035, 90);
   private readonly set: Scenery;
   private readonly owner: Actor;
@@ -39,7 +40,7 @@ export class HomecomingDirector {
 
   private outside(t: number) {
     const { owner, rider, rt, set, helmet } = this;
-    const x = -2.06 + 13 * clamp(1 - t / 4.9) ** 2 - 3.2 * Math.max(0, t - 7.05) ** 2;
+    const x = -2.06 + approachOffset(t) - 3.2 * Math.max(0, t - 7.05) ** 2;
     set.daylight(ease((t - 15) / 2.65), Math.max(-2, x));
     set.bike.visible = t < 9;
     rt.root.visible = t >= 36;
@@ -56,7 +57,7 @@ export class HomecomingDirector {
       const fall = ease((t - 4.9) / 1.12),
         swing = Math.sin(fall * Math.PI);
       owner.pose(t);
-      owner.place(set.bike, 1.235 * fall, 0.11 + 0.038 * swing - 0.02 * fall, -0.435 - 0.12 * fall, -1.4 * fall);
+      owner.place(set.bike, 1.24 * fall, 0.11 + 0.038 * swing - 0.02 * fall, -0.435 - 0.135 * fall, (Math.PI / 2 - 2.63) * fall);
       owner.ride(1 - fall);
       owner.bone('LeftUpLeg').rotation.z += 0.32 * swing;
       owner.bone('RightLeg').rotation.x += 0.81 * swing;
@@ -72,7 +73,7 @@ export class HomecomingDirector {
         helmet.rotation.y = -0.35;
       }
       const u = ease((t - 7.2) / 0.64);
-      owner.pose(t, clamp(walk * 22));
+      owner.pose(t, ease((t - 7.6) / 0.55) * (1 - ease((t - 10.75) / 0.75)));
       owner.place(
         set.street,
         -1.49 + 0.32 * walk,
@@ -101,48 +102,13 @@ export class HomecomingDirector {
         rt.bone('Head').rotation.x = 0.078 * Math.sin(t * 5);
       }
     }
-    this.streetCamera(t, x, walk);
+    this.streetCamera(t);
   }
 
-  // V2 shot list: wheels, side tracking, stop, dismount, farewells, porch, dawn and Pak RT.
-  private streetCamera(t: number, x: number, walk: number) {
-    if (t < 1.84) {
-      const u = ease(t / 1.84);
-      this.view(
-        x - 1.437 - 0.78 * u,
-        0.275 + 0.67 * u,
-        13.97 - 0.7 * u,
-        x - 0.47,
-        0.48 + 0.87 * u,
-        15.62,
-        26 + 7 * u,
-      );
-    } else if (t < 3.81) {
-      const u = (t - 1.84) / 1.97;
-      this.view(
-        x - 0.68 + 0.92 * u,
-        1.43 + 0.23 * u,
-        13.22 + 0.22 * u,
-        x + 0.27 - 0.15 * u,
-        1.542,
-        15.72,
-        25.7 + 1.6 * u,
-      );
-    } else if (t < 5.03) {
-      const u = t - 3.81;
-      this.view(x - 1.78 + 0.6 * u, 1.23 + 0.25 * u, 11.25 - 0.15 * u, x + 0.18, 1.103, 15.77, 33);
-    } else if (t < 6.12) {
-      const u = (t - 5.03) / 1.09;
-      this.view(-0.14 + 0.27 * u, 0.33 + 0.11 * u, 15.49, -1.49, 0.49 - 0.12 * u, 15.84 + 0.91 * u, 30);
-    } else if (t < 7.55) {
-      const u = (t - 6.12) / 1.43;
-      this.view(0.48 - 0.21 * u, 1.51, 14.42, -1.79, 1.28, 16.36, 30);
-    } else if (t < 8.92) {
-      const u = (t - 7.55) / 1.37;
-      this.view(1.04 - 0.75 * u, 1.31 + 0.15 * u, 14.33 + 0.9 * u, -1.57, 1.34, 18.8 + walk, 35);
-    } else if (t < 15) {
-      const u = (t - 8.92) / 2.08;
-      this.view(-2.66 + 0.87 * u, 1.48 + 0.17 * u, 15.41 + 1.17 * u, -1.33, 1.73, 21.9, 37);
+  private streetCamera(t: number) {
+    if (t < 15) {
+      arrivalCamera(t, this.shot);
+      this.view(...this.shot);
     } else if (t < 18) {
       const u = (t - 15) / 3;
       this.view(
@@ -154,11 +120,10 @@ export class HomecomingDirector {
         21.9,
         37 - 6 * u,
       );
-    } else if (t < 37) {
-      this.view(0.66 - 0.5 * (t - 35), 1.55, 16.38, -1.35, 1.22, 20.86, 33);
     } else {
-      const u = (t - 37) / 3;
-      this.view(-3.63 + 0.38 * u, 1.6, 17.11, -1.04, 1.16, 19.93, 30);
+      const u = ease((t - 35) / (CUES.greeting - 35));
+      this.view(0.66 - 3.95 * u, 1.55 + 0.05 * u, 16.38 + 0.73 * u,
+        -1.35 + 0.31 * u, 1.22 - 0.06 * u, 20.86 - 0.93 * u, 33 - 3 * u);
     }
   }
 
