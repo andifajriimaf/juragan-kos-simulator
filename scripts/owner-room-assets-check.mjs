@@ -223,10 +223,15 @@ try {
   const { OWNER_FURNITURE_CATALOG, isWeekly, isRoomSku } = await vite.ssrLoadModule('/src/game/core/ownerFurniture.ts');
   const { createCatalogModel } = await vite.ssrLoadModule('/src/world/ownerCatalogModels.ts');
   const { roomSku } = await vite.ssrLoadModule('/src/game/core/ownerRoomProducts.ts');
-  assert.equal(Object.keys(OWNER_FURNITURE_CATALOG).length,109);
+  assert.equal(Object.keys(OWNER_FURNITURE_CATALOG).length,111);
   for (const [sku,spec] of Object.entries(OWNER_FURNITURE_CATALOG)) {
     if(isWeekly(sku)) continue;
     const model = createCatalogModel(sku,assets);
+    if(['fan','ceilingFan','aquarium','linen','floral','sheer','curtains'].includes(sku)){
+      let animated=false;
+      model.traverse(mesh=>{if(Object.hasOwn(mesh,'onBeforeRender'))animated=true});
+      assert.ok(animated,sku+' visible-only motion');
+    }
     assert.ok(roomBudget(model).triangles <= 4000, sku + ' shop budget');
     if(!roomSku(sku) && !isRoomSku(sku)) assert.ok(model.getObjectByName('cozy_'+sku),sku+' actual GLB');
     const b = new Box3().setFromObject(model), size=b.getSize(new Vector3());
@@ -243,7 +248,7 @@ try {
     studio.setEditing(true);
     const layout=studio.layout;
     const initial=layout.snapshot();
-    for(const [name,kit] of Object.entries({...kits,...showcases,beranda:['porchSeat','gardenLight','palm'],kopi:['island','brewer','cups'],mandi:['tub','screenGlass'],plafon:['ceilingFan','chandelier','ivy'],rak:['wall_shelf','cactus','fruit'],pajangan:['writingDesk','aquarium','coralLamp','jadePot'],festival:['crescentMat','fireworkMat','championSeat']})) {
+    for(const [name,kit] of Object.entries({...kits,...showcases,beranda:['porchSeat','gardenLight','palm'],kopi:['island','brewer','cups'],mandi:['tub','screenGlass'],plafon:['ceilingFan','chandelier','ivy'],rak:['wall_shelf','cactus','fruit'],pajangan:['writingDesk','aquarium','coralLamp','jadePot'],lampu:['gardenLight','gardenLight'],komputer:['writingDesk','monitor'],hariRaya:['ketupatMat','pineMat'],festival:['crescentMat','fireworkMat','championSeat']})) {
       const trial=[];
       for(const sku of kit) {
         const item=layout.preview(sku,trial.length,false);
@@ -251,6 +256,20 @@ try {
         trial.push(item);
       }
       assert.equal(kitError(layout.items,house),'','Lv'+house+' '+name);
+      if(name==='lampu'){
+        const [a,b]=trial;
+        studio.applyLook({wall:0,floor:0,lamp:3,colors:{},lamps:{[a.id]:[1,0],[b.id]:[4,1]}});
+        assert.equal(a.root.children[0].material.emissiveIntensity,0);
+        assert.ok(b.root.children[0].material.emissiveIntensity>0);
+      }
+      if(name==='komputer'){
+        const [desk,monitor]=trial;
+        assert.equal(monitor.anchor,desk.id);
+        assert.equal(monitor.collider,undefined);
+        studio.setEditing(false);
+        assert.ok(layout.indoorTargets.includes(monitor.root));
+        studio.setEditing(true);
+      }
       if(name==='plafon'){
         const lamp=trial[1];
         const mat=lamp.root.children[0].material;
@@ -382,7 +401,7 @@ try {
   partial.dispose();
   assets.dispose();
   assert.ok(!assets.ready && !assets.has('bed'));
-  console.log('PASS: all 36 GLBs / 109 regular, seasonal and prize models, 6 movable pieces, 4 interaction roots, collision, rotation, lamp, instancing, all tiers, partial load fallback, purchased items, warehouse, restore, persistence and disposal');
+  console.log('PASS: all 36 GLBs / 111 regular, seasonal and prize models, 6 movable pieces, 4 interaction roots, collision, rotation, lamp, instancing, all tiers, partial load fallback, purchased items, warehouse, restore, persistence and disposal');
 } finally {
   await vite.close();
   delete globalThis.document;

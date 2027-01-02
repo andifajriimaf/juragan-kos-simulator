@@ -2,6 +2,7 @@ import { readGroups,readStyle,type StudioStyle } from './studioDesign.ts';
 import { finishes,bulbs,type Gift } from './ownerCollections.ts';
 import { cozyCorners } from './decorFestival.ts';
 import { motifs } from './ownerPaintCatalog.ts';
+import {remarks,type Change} from './homeVisit.ts';
 import {recovery,type HomeAction} from './ownerActivities.ts';
 import type { FloorSeed } from './ownerFloorPlan.ts';
 import type { GameState } from '../../types.ts';
@@ -53,6 +54,7 @@ export interface HomePhoto {
 }
 export {activityFor,activityLabels,type HomeAction} from './ownerActivities.ts';
 export interface OwnerLife {
+  lastChange?:Change;
   groups?:Layout[];
   trophy?:boolean;
   gifts?:Gift[];
@@ -146,7 +148,7 @@ export function readOwnerLife(input?: unknown): OwnerLife {
     }
   const lastUse: OwnerLife['lastUse'] = {};
   if (record(raw.lastUse))
-    for (const action of ['sofa', 'read', 'cook', 'tv','bath','drink'] as const) {
+    for (const action of ['sofa', 'read', 'cook', 'tv','bath','drink','play'] as const) {
       if (day(raw.lastUse[action])) lastUse[action] = day(raw.lastUse[action]);
     }
   const awards = challenges.filter((c) => Array.isArray(raw.awards) && raw.awards.includes(c.id)).map((c) => c.id);
@@ -155,7 +157,7 @@ export function readOwnerLife(input?: unknown): OwnerLife {
     (s):s is FurnitureSku=>typeof s==='string' && Object.hasOwn(OWNER_FURNITURE_CATALOG,s)))] : [];
   const gifts:Gift[]=(['jadePot','coralLamp'] as const).filter(id=>Array.isArray(raw.gifts)&&raw.gifts.includes(id));
   const groups=readGroups(raw.groups);
-  return { ...(raw.trophy===true?{trophy:true}:{}),...(groups.length?{groups}:{}), ...(gifts.length?{gifts}:{}), ...(day(raw.wonWeek)?{wonWeek:day(raw.wonWeek)}:{}), ...(wishlist.length ? {wishlist} : {}), ...(ownedPaint.length ? {ownedPaint} : {}), look: readLook(raw.look), designs, album, lastUse, awards, visits: day(raw.visits) };
+  return { ...(typeof raw.lastChange==='string'&&Object.hasOwn(remarks,raw.lastChange)?{lastChange:raw.lastChange as Change}:{}), ...(raw.trophy===true?{trophy:true}:{}),...(groups.length?{groups}:{}), ...(gifts.length?{gifts}:{}), ...(day(raw.wonWeek)?{wonWeek:day(raw.wonWeek)}:{}), ...(wishlist.length ? {wishlist} : {}), ...(ownedPaint.length ? {ownedPaint} : {}), look: readLook(raw.look), designs, album, lastUse, awards, visits: day(raw.visits) };
 }
 export function roomStats(layout: Layout, look: HomeLook, inventory?: OwnerFurnitureInventory) {
   const ids = Object.keys(layout);

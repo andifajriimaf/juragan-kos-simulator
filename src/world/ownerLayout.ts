@@ -73,7 +73,7 @@ export class OwnerLayout {
       for (const item of this.items) {
         const action = activityFor(item.id, item.sku);
         if (!action) continue;
-        tagInteractable(item.root, { id: 'home-' + item.id, kind: 'owner_room_activity', label: activityLabels[action] });
+        tagInteractable(item.root, { id: 'home-' + item.id, kind: 'owner_room_activity', label: item.sku==='tub'?'Berendam':activityLabels[action] });
         this.indoorTargets.push(item.root);
       }
       this.unbatch = batchDecor(this.staticRoot);

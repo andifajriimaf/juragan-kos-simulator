@@ -70,14 +70,24 @@ export function roomProductModel(sku:RoomSku) {
       }
       disk(ivory,0,.445,0,.03,.01);
       break;
+    case 'ketupatMat':case 'pineMat':
     case 'crescentMat':
     case 'fireworkMat': {
-      const bg=sku==='crescentMat'?deep:0x38486e;
+      const bg=sku==='pineMat'?0x923c43:sku==='fireworkMat'?0x38486e:deep;
       box(brass,0,.007,0,w,.014,d,.007);
       box(bg,0,.015,0,w-.05,.004,d-.05);
       for(const side of [-1,1]) for(let j=-3;j<=3;j++)
         add(new THREE.BoxGeometry(.048,.003,.048).rotateY(Math.PI/4),j%2?ivory:brass,side*.53,.019,j*.1);
-      if(sku==='crescentMat'){
+      if(sku==='ketupatMat'){
+        for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)
+          add(new THREE.BoxGeometry(.085,.003,.085).rotateY(Math.PI/4),(i+j)%2?brass:0xb9dc88,(i-j)*.062,.02,(i+j)*.062);
+        for(const sign of [-1,1])add(new THREE.BoxGeometry(.04,.003,.095).rotateY(sign*.45),ivory,sign*.04,.02,.335);
+      }else if(sku==='pineMat'){
+        for(let i=0;i<7;i++)box(i%2?0x63a782:deep,0,.02,-.18+i*.064,.08+.07*i,.003,.065);
+        box(brass,0,.02,.27,.06,.004,.09);
+        for(let i=0;i<3;i++)add(new THREE.BoxGeometry(.03,.002,.13).rotateY(i*Math.PI/3),brass,0,.021,-.265);
+        for(let i=0;i<6;i++)disk(ivory,(i%2?1:-1)*(.025+.022*i),.023,-.12+i*.06,.016,.002);
+      }else if(sku==='crescentMat'){
         disk(brass,-.055,.019,0,.25,.003);
         disk(bg,.018,.022,-.045,.226,.003);
         for(let i=0;i<8;i++) {

@@ -399,6 +399,7 @@ import {
   getOwnerRoomWalkBounds,
 } from './game/core/ownerRoom';
 import { useHomeItem } from './ui/interactions/ownerActivity';
+import { remarks } from './game/core/homeVisit.ts';
 import { guestComment, roomStats } from './game/core/ownerLife.ts';
 import { rtPortrait } from './world/ownerGuest';
 import { openDecorEditor } from './ui/ownerDecorEditor';
@@ -7639,7 +7640,7 @@ class JuraganKosGame {
           ],
           tenantName:this.state.rooms.find(r=>r.tenant)?.tenant?.name,
           collectionPrize:name=>this.toast(name+' masuk gudang!', 'ok'),
-          prize:()=>this.toast('Juara lomba dekor! Puf Teratai Emas masuk gudang.', 'ok'),
+          prize:()=>this.toast('Juara lomba dekor! Bangku Teratai Emas masuk gudang.', 'ok'),
           reward: amount => {
             this.logBankTx('Hadiah dekor', amount, 'lainnya');
             this.toast('Tantangan dekor selesai! +' + formatRupiah(amount), 'ok');
@@ -7670,10 +7671,13 @@ class JuraganKosGame {
               const tenants=this.state.rooms.flatMap(r=>r.tenant?[r.tenant]:[]);
               const visitor=next==='tenant'&&tenants.length?tenants[life.visits%tenants.length]:undefined;
               const portrait=visitor?this.portraitForTenant(visitor):rtPortrait;
+              const reaction=visitor&&life.lastChange?remarks[life.lastChange]:undefined;
+              if(reaction)delete life.lastChange;
+              const visit=life.visits++;
               room.guest.show(room.group,portrait);
               this.openRpgDialogue({
                 speakerName: visitor?.name??'Pak RT Hendra', speakerRole: 'Bertamu di Rumah Juragan', portrait,
-                text: guestComment(roomStats(layout, life.look, this.state.ownerFurniture), life.visits++),
+                text: reaction??guestComment(roomStats(layout, life.look, this.state.ownerFurniture), visit),
                 onClose: () => room.guest.hide(),
                 choices: [{ label: visitor?'Makasih sudah mampir!':'Terima kasih, Pak!', onSelect: () => this.closeModal() }],
               });

@@ -1,4 +1,6 @@
+import {runBath} from '../../world/homeBath';
 import './homeFridge.css';
+import {playComputer} from './homeComputer';
 import type { GameState } from '../../types.ts';
 import { openHomeKitchen } from './homeKitchen.ts';
 import { watchProgram } from '../../world/ownerTelevision';
@@ -17,8 +19,9 @@ import type { OwnerLayout } from '../../world/ownerLayout';
 
 const programs: Record<Exclude<HomeAction, 'cook'>, string[]> = {
   read: ['Baca buku berkebun', 'Baca majalah interior'],
-  tv: ['Nonton kabar RT 04', 'Nonton acara kuliner'],
-  sofa: ['Duduk santai'],
+  play:['Kebun Kembar'],
+  tv: ['Nonton kabar RT 04', 'Nonton acara kuliner', 'Nonton langit malam'],
+  sofa: ['Duduk santai','Istirahat sambil membaca'],
   bath:['Mandi air hangat','Mandi air sejuk'], toilet:['Gunakan dan siram toilet'],
   wash:['Cuci tangan pakai sabun'],dry:['Keringkan tangan'],tidy:['Lap meja sampai bersih'],
   dishes:['Cuci dan tiriskan piring'],drink:['Ambil air dingin','Ambil potongan semangka'],mirror:['Rapikan rambut','Coba senyum di cermin'],
@@ -30,9 +33,11 @@ const lines: Record<Exclude<HomeAction, 'cook'>, string[]> = {
     '“Mulailah dari kebun kecil. Siram tanamanmu dan lihat apa yang tumbuh besok.”',
     '“Coba letakkan rak buku dekat lampu. Sisakan ruang di depannya untuk duduk.”',
   ],
+  play:['Tiga pasangan lengkap. Kebun kecilmu kembali rimbun!'],
   tv: [
     '“Dari tepi danau, warga menikmati sore sambil memancing di dermaga.”',
     '“Rahasia nasi goreng yang harum? Tumis dulu bawang putih sampai keemasan.”',
+    'Bulan muncul di atas danau. Cahaya bintang berkilau di permukaan air.',
   ],
   bath:['Uap hangat membuat bahu terasa ringan.','Segar sekali setelah seharian mengurus kos.'],
   toilet:['Toilet sudah disiram. Jangan lupa cuci tangan.'],wash:['Busa sabun sudah terbilas bersih.'],
@@ -41,7 +46,7 @@ const lines: Record<Exclude<HomeAction, 'cook'>, string[]> = {
   mirror:['Rambut rapi, siap menyapa penghuni.','Senyummu menular. Yuk, sapa tetangga!'],clothes:['Baju sudah terlipat rapi di lemari.'],
   work:['Catatan pemasukan hari ini sudah rapi.','Jadwal perawatan kos sudah tersusun.'],
   sit:['Duduk sebentar sambil menyusun rencana.'],notes:['Rencana besok sudah tercatat.',''],sleep:[],
-  sofa: ['Sebentar saja, biarkan urusan kos menunggu. Empuk juga sofa ini.'],
+  sofa: ['Sebentar saja, biarkan urusan kos menunggu. Empuk juga sofa ini.','Satu bab selesai. Rasanya betah membaca di sini.'],
 };
 interface Host {
   controls: PlayerControls;
@@ -82,14 +87,17 @@ export function useHomeItem(host: Host, id: string) {
   if (action === 'cook') return openHomeKitchen(host);
   const seated=action==='sofa' || action==='sit';
   const yaw = controls.charFacingYaw;
-  const title = activityLabels[action];
-  let stopTV:(()=>void)|undefined;
+  const tub=piece.sku==='tub';
+  const title = tub?'Berendam':activityLabels[action];
+  const menu=tub?['Berendam air hangat','Berendam dengan aroma melati']:programs[action];
+  let stopEffect:(()=>void)|undefined;
   const perform = (i: number) => {
     if (seated) {
       controls.sitDownAt(spot.x, 0, spot.z, spot.facingYaw);
       host.sit(true);
     }
-    if(action==="tv"){stopTV?.();stopTV=watchProgram(piece,i,isReducedMotionActive())}
+    if(action==="tv"){stopEffect?.();stopEffect=watchProgram(piece,i,isReducedMotionActive())}
+    if(tub){stopEffect?.();stopEffect=runBath(piece,i===1)}
     const gain = restAtHome(state, action, layout.snapshot());
     if (gain) host.save();
     const result = gain
@@ -98,9 +106,9 @@ export function useHomeItem(host: Host, id: string) {
         ? 'Energi sudah penuh.'
         : 'Besok kamu bisa memulihkan energi di sini lagi.';
     host.open(
-      programs[action][i],
+      menu[i],
       '<p>' +
-        (action==='notes' && i===1
+        (tub ? (i?'Wangi melati masih terasa setelah berendam.':'Air hangat membuat tubuh terasa rileks.') : action==='notes' && i===1
           ? 'Kalau menyisihkan 10% saldo untuk dekor hari ini, anggaranmu Rp'+Math.floor(state.money/10).toLocaleString('id-ID')+'. Saldo tetap utuh.'
           : lines[action][i]) +
         '</p>' + (recovery[action] ? '<p><strong>'+result+'</strong></p>' : '') +
@@ -110,14 +118,18 @@ export function useHomeItem(host: Host, id: string) {
     );
     document.getElementById('home-done')!.onclick = host.close;
   };
-  if (seated) {
+  if(action==='play'){
+    playComputer((name,html)=>host.open(name,html),()=>perform(0));
+    return;
+  }
+  if (action==='sit') {
     perform(0);
     return () => {
       controls.standUpAt(x, y, z, yaw);
       host.sit(false);
     };
   }
-  const choices=programs[action].map((label,i)=>
+  const choices=menu.map((label,i)=>
     '<button class="btn btn-primary" id="home-program-'+i+'">'+label+'</button>').join(' ');
   host.open(
     title,
@@ -126,8 +138,14 @@ export function useHomeItem(host: Host, id: string) {
         ? '<div class="home-fridge'+(isReducedMotionActive()?'':' opening')+'">'+choices+'</div>'
         : choices),
   );
-  programs[action].forEach((_, i) => {
+  menu.forEach((_, i) => {
     document.getElementById('home-program-' + i)!.onclick = () => perform(i);
   });
-  return ()=>stopTV?.();
+  return ()=>{
+    stopEffect?.();
+    if(seated&&controls.isSitting){
+      controls.standUpAt(x,y,z,yaw);
+      host.sit(false);
+    }
+  };
 }

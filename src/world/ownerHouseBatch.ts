@@ -68,7 +68,7 @@ function batchStaticParts(root: THREE.Group, mode: 'room' | 'annex' | 'building'
     if (mode === 'room' && !isStaticRoomPart(obj, root)) return;
     if (obj.geometry.morphAttributes.position?.length || obj.geometry.morphAttributes.normal?.length) return;
     const mat=obj.material;
-    if(obj.name==='studio-extra')return;
+    if(obj.name==='studio-extra'||Object.hasOwn(obj,'onBeforeRender'))return;
     const bake=editable && !mat.userData.decorFinish && mat instanceof THREE.MeshStandardMaterial && !mat.vertexColors &&
       !mat.emissive.getHex() && !mat.normalMap && !mat.alphaMap && !mat.metalness;
     if(bake)palette.add(obj);
@@ -126,7 +126,7 @@ function batchStaticParts(root: THREE.Group, mode: 'room' | 'annex' | 'building'
 export function batchFurniturePalette(root:THREE.Group) {
   const groups=new Map<string,THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>[]>();
   for(const m of root.children){
-    if(!(m instanceof THREE.Mesh) || m.children.length || m instanceof THREE.InstancedMesh ||
+    if(!(m instanceof THREE.Mesh) || Object.hasOwn(m,'onBeforeRender') || m.children.length || m instanceof THREE.InstancedMesh ||
       !(m.material instanceof THREE.MeshStandardMaterial)) continue;
     const a=m.material;
     if(a.transparent||a.vertexColors||a.emissive.getHex()||a.normalMap||a.alphaMap||a.metalness>.1)continue;

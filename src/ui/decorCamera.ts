@@ -7,7 +7,23 @@ export function decorCamera(room: OwnerRoomScene, width: number, depth: number, 
   stopDrag: () => void) {
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 80);
   const target = center.clone();
-  const tilt = Math.PI / 5;
+  let tilt = Math.PI / 5;
+  let saved:{tilt:number;yaw:number;plan:boolean;zoom:number;target:THREE.Vector3}|undefined;
+  function photoView(mode:'Masuk'|'Detail'|'Lebar'|'Rendah'|'Keluar'){
+    stopDrag();
+    if(mode==='Masuk')saved={tilt,yaw,plan,zoom:camera.zoom,target:target.clone()};
+    if(mode==='Keluar'&&saved){
+      ({tilt,yaw,plan}=saved);
+      target.copy(saved.target);
+      camera.zoom=saved.zoom;
+      saved=undefined;
+    }else{
+      plan=false;
+      tilt=mode==='Rendah'?.31:mode==='Lebar'?.81:Math.PI/5;
+      if(mode!=='Masuk')camera.zoom=mode==='Detail'?2.65:mode==='Lebar'?1.32:1.85;
+    }
+    resize();
+  }
   let yaw = Math.PI / 12;
   let plan = false;
   function resize() {
@@ -41,7 +57,7 @@ export function decorCamera(room: OwnerRoomScene, width: number, depth: number, 
     if (plan) {
       camera.zoom = THREE.MathUtils.clamp(camera.zoom + direction * 0.5, 1, 3);
       if (camera.zoom === 1) target.copy(center);
-    } else yaw += direction * Math.PI / 4;
+    } else yaw += direction * Math.PI / (saved?18:4);
     resize();
   }
   const fingers = new Map<number, THREE.Vector2>();
@@ -118,5 +134,5 @@ export function decorCamera(room: OwnerRoomScene, width: number, depth: number, 
     if(camera.zoom===1)target.copy(center);
     resize();
   },{passive:false,signal});
-  return { camera, focus, turn, resize, setView, startPan: () => { pan = true; } };
+  return { photoView,camera, focus, turn, resize, setView, startPan: () => { pan = true; } };
 }
