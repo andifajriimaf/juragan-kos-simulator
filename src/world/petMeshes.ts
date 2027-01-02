@@ -139,6 +139,29 @@ function makeLeg(
   return leg;
 }
 
+function petBadge(name: string, color: string, y: number): THREE.Sprite {
+  const badge = makeBadgeSprite(name.slice(0, 8).toUpperCase(), color);
+  badge.name = 'pet-name';
+  badge.position.set(0, y, 0);
+  badge.material.sizeAttenuation = false;
+  badge.material.depthWrite = false;
+  badge.scale.set(name.length > 3 ? 0.078 : 0.045, 0.04, 1);
+  return badge;
+}
+
+/** Keep the animated rig and its location when a guest receives a new name. */
+export function updatePetName(group: THREE.Group, name: string): void {
+  if (group.userData.petName === name) return;
+  const old = group.getObjectByName('pet-name');
+  if (!(old instanceof THREE.Sprite)) return;
+  const badge = petBadge(name, '#f97316', old.position.y);
+  badge.userData.interactable = group.userData.interactable;
+  group.remove(old);
+  old.material.dispose(); // Sprite geometry and badge textures are shared.
+  group.add(badge);
+  group.userData.petName = name;
+}
+
 function finishPet(
   g: THREE.Group,
   petName: string,
@@ -146,11 +169,8 @@ function finishPet(
   badgeY: number,
   parts: PetParts
 ): THREE.Group {
-  const badge = makeBadgeSprite(petName.slice(0, 8).toUpperCase(), badgeColor);
-  badge.position.set(0, badgeY, 0);
-  badge.material.sizeAttenuation = false;
-  badge.material.depthWrite = false;
-  badge.scale.set(petName.length > 3 ? 0.078 : 0.045, 0.04, 1);
+  const badge = petBadge(petName, badgeColor, badgeY);
+  g.userData.petName = petName;
   g.add(badge);
   g.userData.petParts = parts;
   return g;

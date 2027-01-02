@@ -3576,6 +3576,9 @@ class JuraganKosGame {
       spawnPlayerFeedback: (kind) => this.world.spawnPlayerFeedback(kind),
       playStaffGesture: (gesture, duration) => this.world.playStaffGesture(gesture, duration),
       spawnFeedbackBurst: (position, kind) => this.world.spawnFeedbackBurst(position, kind),
+      openCatMenu: (title, html) => this.openModal(title, html),
+      feedPetCat: () => this.world.feedPetCat(),
+      inviteVisitingCat: () => this.openAdoptPetModal('cat', 0),
       petCatPos: () => this.world.getPetCatPos(),
       petDogPos: () => this.world.getPetDogPos(),
       triggerPetHappy: (kind) => this.world.triggerPetHappy(kind, this.controls.playerPos),
@@ -7159,6 +7162,7 @@ class JuraganKosGame {
   private tickHourChangeEvents(prevHour: number, curHour: number): void {
       if (curHour !== prevHour) {
         this.refreshTenantActivities();
+        if (curHour === 16 || curHour === 18 || curHour === 20) this.world.syncPets(this.state);
         // 6.5.3 & 6.5.4: reaksi penghuni terhadap fasilitas baru, kebersihan, & kerusakan.
         this.tickTenantReactionEvents();
         // Aturan 4: staf yang pulang kerja mengabari lewat WA — Mbak Rini (18.00, ikut jam tutup Laundry)

@@ -1,3 +1,4 @@
+import { visitsUnlocked } from '../../game/core/visitingCat.ts';
 import { agendaIcon, agendaMenu } from './agendaUi.ts';
 import { phoneIcon, slimMenu } from './slimControls.ts';
 import { evaluateRentVsOperationalCosts } from '../../game/economy/economyBalanceAudit.ts';
@@ -887,7 +888,9 @@ function renderShopPetSection(ctx: ShopSectionCtx): string {
           <div class="phone-shop-card ${catOwned ? 'installed' : ''}">
             <span class="phone-renov-tag tag-pet">Peliharaan</span>
             <div class="phone-shop-card-name">${catOwned && st.petCatName ? `Kucing (${escapeHtml(st.petCatName)})` : 'Kucing Peliharaan'}</div>
-            <div class="phone-shop-card-meta">Elus +Rating &amp; Energi</div>
+            <div class="phone-shop-card-meta">${visitsUnlocked(st)
+              ? (st.catVisits?.meals === 3 ? 'Ajak Oyen di halaman · 16–20' : `Oyen · Beri makan 16–20 · ${st.catVisits?.meals ?? 0}/3`)
+              : catOwned ? 'Rumah Juragan · Halaman 16–18' : 'Elus +Rating &amp; Energi'}</div>
             <button id="phone-adopt-cat" class="phone-shop-btn ${catOwned ? 'done' : canBuyCat ? 'buy' : 'locked'}" ${canBuyCat ? '' : 'disabled'}>
               ${catOwned ? 'Diadopsi' : formatRp(150_000)}
             </button>

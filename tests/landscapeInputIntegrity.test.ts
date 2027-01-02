@@ -256,3 +256,22 @@ test('mancing mengunci gerak sejak panel dibuka sampai ✕, X atau Esc ditekan',
     assert.ok(pause.classList.contains('hidden'));
   }
 });
+
+test('Rumah Juragan: sentuhan pada kucing di depan pintu tidak membuat pemain keluar', t => {
+  const { host, events } = worldFixture(t);
+  replaceGlobal(t, 'document', { body: new ElementStub() });
+  host.isCameraModeIsometric = true;
+  host.canvasEl.getBoundingClientRect = () => ({ top: 0, left: 0, width: 800, height: 360 } as DOMRect);
+  const door = new THREE.Mesh(new THREE.BoxGeometry());
+  door.position.z = -1;
+  door.updateMatrixWorld();
+  door.userData.interactable = { id: 'exit', kind: 'owner_room_exit', label: 'Keluar' };
+  host.interactables.push(door);
+  host.performInteraction = info => events.push(info.kind);
+  const tap = () => host.canvasEl.dispatchEvent(Object.assign(new Event('click'), { clientX: 400, clientY: 180 }));
+  host.pickTouchInteractableAt = () => ({ id: 'oyen', kind: 'pet_cat', label: 'Elus' });
+  tap();
+  host.pickTouchInteractableAt = () => null;
+  tap();
+  assert.deepEqual(events, ['pet_cat', 'owner_room_exit']);
+});

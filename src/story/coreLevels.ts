@@ -206,8 +206,8 @@ export const CORE_LEVELS: StoryChapter[] = [
       },
       {
         id: 'l5_pet',
-        label: 'Adopsi 1 peliharaan kos (Kucing / Anjing) di HP → Toko Online → Peliharaan atau Pasar RT 04 → Pet Shop',
-        progressText: (st) => (st.hasPetCat || st.hasPetDog ? '1/1' : '0/1'),
+        label: 'Adopsi Kucing / Anjing di HP atau Pasar. Bisa juga beri makan Oyen 3 sore di halaman (16.00–20.00), lalu ajak menetap.',
+        progressText: (st) => (st.hasPetCat || st.hasPetDog ? '1/1' : st.catVisits ? (st.catVisits.meals === 3 ? 'Ajak Oyen menetap' : `Oyen · ${st.catVisits.meals}/3`) : '0/1'),
         isDone: (st) => Boolean(st.hasPetCat || st.hasPetDog),
       },
       {

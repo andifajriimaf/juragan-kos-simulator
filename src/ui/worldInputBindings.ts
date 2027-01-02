@@ -113,7 +113,10 @@ export function bindWorldClick(host: WorldInputBindingsHost): void {
               ? 5.5
               : 3.6;
           if (dist <= maxDist && dy <= 2.2) {
-            host.performInteraction(info);
+            // Pintu depan bisa menutupi kucing dari sudut kamera isometrik.
+            const nearby = info.kind === 'owner_room_exit'
+              ? host.pickTouchInteractableAt?.(e.clientX, e.clientY) : null;
+            host.performInteraction(nearby?.kind === 'pet_cat' ? nearby : info);
           }
           return;
         }

@@ -1,3 +1,5 @@
+import { catRoutine } from '../game/core/homeCat.ts';
+import { catPrompt, catVisiting } from '../game/core/visitingCat.ts';
 import { WarungPlayer, type WarungAction } from './warungPlayer.ts';
 import { WarungShift } from './warungShift.ts';
 import type { WarungLights } from './warungLights.ts';
@@ -59,7 +61,7 @@ import {
   makeOmelanSprite as makeOmelanSpriteImpl,
   makeResidenceSignTexture as makeResidenceSignTextureImpl,
 } from './signTextures';
-import { buildPetCatMesh, buildPetDogMesh } from './petMeshes';
+import { updatePetName, buildPetCatMesh, buildPetDogMesh } from './petMeshes';
 import { createFurnitureSlotBox } from './propMeshes';
 import { buildOjolScooterMesh, disposeOjolScooterTextures } from './ojolScooterMesh';
 import {
@@ -573,6 +575,9 @@ export class KosWorld {
   private pakRtOnArrived: (() => void) | null = null;
   private pakRtOnLeft: (() => void) | null = null;
   private pakRtLeftNotified = false;
+  // Move a carrier, never the rig itself: removing the rig releases its GLB and mixer.
+  private readonly catCarrier = new THREE.Group();
+  private get yardCat() { return this.catCarrier.parent === this.scene ? this.petCatGroup : null; }
   private petCatGroup: THREE.Group | null = null;
   private petCatTail: THREE.Object3D | null = null;
   private petCatLegs: THREE.Object3D[] = [];
@@ -1617,7 +1622,12 @@ export class KosWorld {
   }
 
   public getPetCatPos(): THREE.Vector3 | null {
-    return this.petCatGroup ? this.petCatGroup.position.clone() : null;
+    return this.petCatGroup ? this.petCatGroup.getWorldPosition(new THREE.Vector3()) : null;
+  }
+
+  public feedPetCat() {
+    if (this.petCatGroup && !this.yardCat) this.petCatGroup.userData.mealPending = true;
+    else this.triggerPetHappy('cat');
   }
 
   public getPetDogPos(): THREE.Vector3 | null {
@@ -2674,26 +2684,51 @@ export class KosWorld {
     syncLayoutFacadeState(host, state);
   }
 
-  private syncPets(state: GameState) {
+  public syncPets(state: GameState) {
     // Sync 3D Kucing Peliharaan
-    if (state.hasPetCat && !this.petCatGroup) {
-      const catName = state.petCatName || 'Kucing';
+    const visiting = catVisiting(state);
+    const showCat = state.hasPetCat || visiting;
+    const catName = visiting ? 'Oyen' : state.petCatName || 'Kucing';
+    if (showCat && !this.petCatGroup) {
       const cat = this.buildPetCat3D(catName);
-      cat.position.set(-1.6, 0.02, 2.2);
+      cat.position.set(-1.6, 0.02, visiting ? 3.6 : 2.2);
       tagInteractable(cat, {
         id: 'pet_cat_oyen',
         kind: 'pet_cat',
-        label: `Elus ${catName} (Kucing Kos)`,
+        label: catPrompt(state),
       });
-      this.interactables.push(cat);
-      this.scene.add(cat);
+      this.catCarrier.add(cat);
       this.petCatGroup = cat;
-    } else if (!state.hasPetCat && this.petCatGroup) {
+    } else if (showCat && this.petCatGroup) {
+      this.petCatGroup.userData.interactable.label = catPrompt(state);
+      updatePetName(this.petCatGroup, catName);
+    } else if (this.petCatGroup) {
       this.removeInteractable(this.petCatGroup);
-      removeAndDispose(this.scene, this.petCatGroup);
+      this.ownerRoomScene.rest.invalidate();
+      removeAndDispose(this.catCarrier, this.petCatGroup);
+      this.catCarrier.removeFromParent();
       this.petCatGroup = null;
       this.petCatTail = null;
       this.petCatLegs = [];
+    }
+
+    const cat = this.petCatGroup;
+    if (cat) {
+      const outdoors = visiting || catRoutine(state.timeOfDay) === 'yard';
+      const parent = outdoors ? this.scene : this.ownerRoomEffects;
+      if (this.catCarrier.parent !== parent) {
+        this.ownerRoomScene.rest.leave();
+        parent.add(this.catCarrier);
+        cat.visible = outdoors;
+        cat.userData.petHappyTimer = 0;
+        delete cat.userData.mealPending;
+        if (outdoors) {
+          cat.position.set(-1.6, .02, visiting ? 3.6 : 2.2);
+          cat.rotation.set(0, 0, 0);
+          cat.scale.setScalar(1);
+          this.interactables.push(cat);
+        } else this.removeInteractable(cat);
+      }
     }
 
     // Sync 3D Anjing Pug Peliharaan
@@ -3605,7 +3640,7 @@ export class KosWorld {
         get buDewiRig() { return self.buDewiRig; },
         get departingProspective() { return self.departingProspective; },
         get departingNightGuest() { return self.departingNightGuest; },
-        get petCatGroup() { return self.petCatGroup; },
+        get petCatGroup() { return self.yardCat; },
         get petDogGroup() { return self.petDogGroup; },
         get streetWalkers() { return self.streetWalkers; },
         get laundryCustomerVisuals() { return self.laundryCustomerVisuals; },
@@ -3750,7 +3785,7 @@ export class KosWorld {
     this.pushActorPooled(this.buDewiRig?.group);
     this.pushActorPooled(this.departingProspective?.rig.group);
     this.pushActorPooled(this.departingNightGuest?.rig.group);
-    this.pushActorPooled(this.petCatGroup ?? undefined);
+    this.pushActorPooled(this.yardCat ?? undefined);
     this.pushActorPooled(this.petDogGroup ?? undefined);
     for (const vis of this.warungCustomerVisuals.values()) this.pushActorPooled(vis.rig?.group ?? vis.root);
     for (let i = 0; i < this.departingWarungCustomers.length; i++) this.pushActorPooled(this.departingWarungCustomers[i].root);
@@ -3907,6 +3942,7 @@ export class KosWorld {
 
   public exitOwnerRoom(): void {
     if (!this.ownerRoomActive) return;
+    this.ownerRoomScene.rest.leave();
     this.scene.showExterior();
     this.treeBatches.setSuspended(false);
     this.scene.background = this.weatherSky.currentSky;
@@ -3948,7 +3984,7 @@ export class KosWorld {
     this.updateOutdoorSeparation(state);
     this.updatePakRtIntro(dt, elapsed, playerPos, state);
     this.updateBuDewiWalk(dt, state);
-    this.updatePets(dt, elapsed, state);
+    if (!this.ownerRoomActive) this.updatePets(dt, elapsed, state);
     this.updateStaff(dt, elapsed, state, playerPos);
     this.updateProspectiveFlow(dt, state);
     this.updateOjol(dt);
@@ -4002,7 +4038,7 @@ export class KosWorld {
     this.updateAmbientWindAndSteam(dt, raining);
     if (this.ownerRoomActive) {
       const room=this.ownerRoomScene;
-      room.rest.step(room.group,room.layout,!!state.hasPetCat,!!state.hasPetDog,dt);
+      room.rest.step(room.group, room.layout, this.yardCat ? null : this.petCatGroup, state, dt);
       this.ownerRoomScene.setLampForHour(state.timeOfDay);
       this.ownerRoomScene.updateWallCutaway(cameraPos.x, cameraPos.z, playerPos.x, playerPos.z, dt);
       this.scene.showOwnerRoom(this.ownerRoomScene.group, this.playerRoot);
@@ -5100,7 +5136,7 @@ export class KosWorld {
     if (!host) {
       const self = this;
       host = {
-        get petCatGroup() { return self.petCatGroup; },
+        get petCatGroup() { return self.yardCat; },
         get petDogGroup() { return self.petDogGroup; },
         get actorPositions() { return self.actorPositions; },
         get colliders() { return self.colliders; },
@@ -5112,7 +5148,7 @@ export class KosWorld {
   }
 
   private stepTenantPetWarmReactions(dt: number, state: GameState): void {
-    const hasCat = Boolean(this.petCatGroup && this.petCatGroup.visible);
+    const hasCat = Boolean(state.hasPetCat && this.yardCat?.visible);
     const hasDog = Boolean(this.petDogGroup && this.petDogGroup.visible);
     if (!hasCat && !hasDog) return;
     for (let i = 0; i < this.petGreetCooldownByRoom.length; i++) {
@@ -5352,6 +5388,8 @@ export class KosWorld {
   /** Disposes scene GPU resources and clears runtime collections when tearing down the world. */
   public dispose(): void {
     this.ownerRoomScene.guest.hide();
+    this.ownerRoomScene.rest.leave();
+    if (this.petCatGroup) removeAndDispose(this.catCarrier, this.petCatGroup);
     this.ownerRoomAssets.dispose();
     this._gameStarted = false;
     for (const room of this.rooms) room.tenantRig?.dispose?.();

@@ -939,9 +939,13 @@ export interface GameState {
     celebratedAllDone?: boolean;
   };
   happyStreakDays?: number;
+  catVisits?: { meals: number; lastDay: number };
   hasPetCat?: boolean; // 3D Kucing Peliharaan
   petCatName?: string;
   petCatPettedDay?: number;
+  catFedDay?: number;
+  catBed?: boolean;
+  catBowl?: boolean;
   hasPetDog?: boolean; // 3D Anjing Pug
   petDogName?: string;
   petDogPettedDay?: number;
