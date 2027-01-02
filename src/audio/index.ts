@@ -30,6 +30,10 @@ class SoundEngine {
     this.effects.playFootstep(surface);
   }
 
+  playCatPurr() {
+    this.effects.playCatPurr();
+  }
+
   playKnock() {
     this.effects.playKnock();
   }

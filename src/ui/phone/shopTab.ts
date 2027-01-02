@@ -890,7 +890,7 @@ function renderShopPetSection(ctx: ShopSectionCtx): string {
             <div class="phone-shop-card-name">${catOwned && st.petCatName ? `Kucing (${escapeHtml(st.petCatName)})` : 'Kucing Peliharaan'}</div>
             <div class="phone-shop-card-meta">${visitsUnlocked(st)
               ? (st.catVisits?.meals === 3 ? 'Ajak Oyen di halaman · 16–20' : `Oyen · Beri makan 16–20 · ${st.catVisits?.meals ?? 0}/3`)
-              : 'Elus +Rating &amp; Energi'}</div>
+              : catOwned ? 'Rumah Juragan · Halaman 16–18' : 'Elus +Rating &amp; Energi'}</div>
             <button id="phone-adopt-cat" class="phone-shop-btn ${catOwned ? 'done' : canBuyCat ? 'buy' : 'locked'}" ${canBuyCat ? '' : 'disabled'}>
               ${catOwned ? 'Diadopsi' : formatRp(150_000)}
             </button>

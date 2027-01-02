@@ -81,7 +81,8 @@ export function openAdoptPetModal(host: PetAdoptModalHost, kind: 'cat' | 'dog', 
     if (invite) sfx.playBell();
     else sfx.playCash();
     host.petHeartFeedback();
-    host.toast(`${chosen} resmi jadi peliharaan kos! Cari dia di halaman & elus tiap hari!`);
+    host.toast(isCat ? `${chosen} tinggal di Rumah Juragan. Pukul 16–18 main di halaman!` :
+      `${chosen} menjaga halaman kos. Jangan lupa dielus, ya!`);
     host.closeModal();
     host.syncAndSave();
     host.refreshPhone();

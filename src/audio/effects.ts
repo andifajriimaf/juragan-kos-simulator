@@ -374,6 +374,14 @@ export class SoundEffects {
     this.core.noiseBurst(0.018, 0.014 * v, 'bandpass', 2000 * pitch, 2.8, 0.17);
   }
 
+  // Short, gently pulsing filtered noise, released by the existing SFX bus.
+  playCatPurr() {
+    for (let i = 0; i < 3; i++) {
+      this.core.noiseBurst(.38, .18, 'bandpass', 155 + i * 9, 1.4, i * .29, false, 'sfx', 0, 25 + i);
+      this.core.tone(53 + i, .36, 'triangle', .068, i * .29, 46, false, 240, 'sfx', 0, .065);
+    }
+  }
+
   playBell() {
     triggerHaptic('tap');
     this.core.tone(784, 0.17, 'sine', 0.105, 0, undefined, false, 2800, 'sfx', -0.06, 0.005, true);

@@ -482,7 +482,8 @@ export class AudioCore {
     delay = 0,
     isBgm = false,
     busOverride?: AudioBus,
-    pan?: number
+    pan?: number,
+    pulseHz?: number
   ) {
     const bus: AudioBus = busOverride ?? (isBgm ? 'bgm' : 'sfx');
     const vol =
@@ -505,7 +506,13 @@ export class AudioCore {
     flt.Q.setValueAtTime(q, now);
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(vol, now + Math.min(0.018, safeDur * 0.25));
+    if (pulseHz && pulseHz > 0) {
+      for (let i = 0; i + 1 <= safeDur * pulseHz; i++) {
+        const level = vol * Math.sin(Math.PI * (i + .5) / (safeDur * pulseHz));
+        gain.gain.linearRampToValueAtTime(level, now + (i + .32) / pulseHz);
+        gain.gain.linearRampToValueAtTime(level * .18, now + (i + .95) / pulseHz);
+      }
+    } else gain.gain.linearRampToValueAtTime(vol, now + Math.min(0.018, safeDur * 0.25));
     gain.gain.exponentialRampToValueAtTime(0.0001, now + safeDur);
     src.connect(flt);
     flt.connect(gain);

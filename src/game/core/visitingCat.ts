@@ -22,7 +22,7 @@ export function canInviteCat(state: GameState): boolean {
 }
 
 export function catPrompt(state: GameState): string {
-  if (state.hasPetCat) return `Elus ${state.petCatName || 'Kucing'} (Kucing Kos)`;
+  if (state.hasPetCat) return `Elus ${state.petCatName || 'Kucing'} · Rawat`;
   if (canInviteCat(state)) return 'Ajak Oyen menetap';
   if (state.catVisits?.lastDay === state.day) return 'Sapa Oyen';
   return `Beri makan Oyen · ${state.catVisits?.meals ?? 0}/${CAT_MEALS}`;
