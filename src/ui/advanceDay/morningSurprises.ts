@@ -173,7 +173,8 @@ export function settleMorningSurprises(ctx: AdvanceDayCtx): void {
   const todayBirthdays = getBirthdaysForDate(st, getCalendarDateNumber(st.day));
   if (todayBirthdays.length > 0) {
     const names = todayBirthdays.map((b) => b.name).join(', ');
-    events.push(`🎂 Hari ini ulang tahun ${names}! Beri bingkisan untuk 2× ♥, WA spesial, & kartu kenangan Album RT 04.`);
+    const mealHint = todayBirthdays.some(b => b.roomId !== undefined) ? ' Cek menu favorit di Kalender.' : '';
+    events.push(`🎂 Ulang tahun ${names}! Bingkisan hari ini memberi 2× ♥.${mealHint}`);
   }
 
   const moment = kosLifeMorning(st);

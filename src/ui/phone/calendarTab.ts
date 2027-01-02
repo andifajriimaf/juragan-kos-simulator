@@ -1,3 +1,4 @@
+import { favoriteRecipe } from '../../game/core/homeRecipes.ts';
 import { agendaIcon, agendaMenu, agendaSheet } from './agendaUi.ts';
 import { escapeHtml } from '../html.ts';
 import type { GameState } from '../../types.ts';
@@ -234,17 +235,21 @@ export function renderCalendarTab(st: GameState, selectedCalDate: number | null)
   let selBodyHtml = '';
   if (selBirthdays.length > 0) {
     selBodyHtml += selBirthdays
-      .map(
-        (b) => `
+      .map((b) => {
+        const tenant = b.roomId === undefined ? null : st.rooms.find(r => r.id === b.roomId)?.tenant;
+        const dish = tenant && favoriteRecipe(tenant);
+        const meal = dish ? `<div class="cal-detail-desc">${dish.icon} Favorit · <b>${dish.name}</b> · Bagikan dari dapur Rumah Juragan.</div>` : '';
+        return `
           <div class="cal-detail-item event">
             <div class="cal-detail-top">
               <strong>🎂 Ulang Tahun ${escapeHtml(b.name)} (${b.role})</strong>
               <span class="cal-pill event">Ultah 2× ♥</span>
             </div>
-            <div class="cal-detail-desc">Beri bingkisan di hari H untuk 2× poin kedekatan, balasan WA spesial, & kartu kenangan di Album RT 04!</div>
+            <div class="cal-detail-desc">Bingkisan saat ultah memberi 2× kedekatan dan kenangan di Album RT 04.</div>
+            ${meal}
           </div>
-        `
-      )
+        `;
+      })
       .join('');
   }
   if (selEvents.length > 0) {

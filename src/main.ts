@@ -3636,6 +3636,7 @@ class JuraganKosGame {
         useOwnerFurniture: () => {
           if (!this.ownerRoomActive || this.modalOpen || this.ownerRoomTransitioning) return;
           this.finishHomeAction = useHomeItem({
+            sendMealThanks: (index, text) => this.pushWaSimple(index, text),
             sleep: bed=>this.startSleepSequence(false,bed),
             warn: message=>this.toast(message,'warn'),
             controls: this.controls, state: this.state, layout: this.world.ownerInterior.layout,

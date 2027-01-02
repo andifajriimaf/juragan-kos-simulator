@@ -89,6 +89,7 @@ export function tryCreateTenantReferralProspect(
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface BirthdayEntry {
+  readonly roomId?: number;
   readonly key: AffinityKey;
   readonly name: string;
   readonly role: string;
@@ -141,6 +142,7 @@ export function getBirthdaysForDate(state: BirthdayState, dateInMonth: number): 
     const bDate = getTenantBirthdayDate(room.tenant);
     if (bDate === dateInMonth) {
       result.push({
+        roomId: room.id,
         key: `tenant:${room.tenant.name}`,
         name: room.tenant.name,
         role: `Penghuni Kamar ${room.id}`,
