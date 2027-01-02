@@ -42,7 +42,7 @@ function pickTenantGesture(roomIndex: number, hasUnresolvedComplaint: boolean, m
   const options: ('wave' | 'nod' | 'shake')[] = hasUnresolvedComplaint
     ? ['shake', 'nod', 'shake']
     : mood < 45
-      ? ['nod', 'wave', 'shake']
+      ? ['nod', 'shake']
       : mood > 80
         ? ['wave', 'nod', 'wave']
         : ['wave', 'nod'];
@@ -60,8 +60,10 @@ export function performTenantInteraction(host: TenantsAndGuestsHost, roomIndex: 
   sfx.playClick();
   host.setTalkingTenantRoom(roomIndex);
   const hasUnresolvedComplaint = Boolean(room.tenant.complaint && !room.tenant.complaint.resolved);
-  host.playPlayerGesture(hasUnresolvedComplaint ? 'nod' : 'wave', 1.0);
-  host.playTenantGesture(roomIndex, pickTenantGesture(roomIndex, hasUnresolvedComplaint, room.tenant.satisfaction ?? 74), 1.2);
+  const concerned = hasUnresolvedComplaint || room.tenant.rentStatus === 'late' || !!room.lampBroken ||
+    !!(host.currentState().wifiBroken && room.tenant.wifiSensitive);
+  host.playPlayerGesture(concerned || (room.tenant.satisfaction ?? 74) < 45 ? 'nod' : 'wave', 1.0);
+  host.playTenantGesture(roomIndex, pickTenantGesture(roomIndex, concerned, room.tenant.satisfaction ?? 74), 1.2);
   host.openTenantModal(roomIndex);
 }
 

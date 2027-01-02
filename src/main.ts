@@ -279,7 +279,8 @@ import type { HelpTab } from './ui/help/helpContent';
 import { renderSettingsModalHtml, type SettingsTab } from './ui/settings/settingsContent';
 import { escapeHtml } from './ui/html';
 import { renderBankruptcyModalHtml } from './ui/modals/bankruptcyModal';
-import { introName, collectIntroMilestones, getIntroMemory, unlockIntroMemory, type IntroMemoryId } from './story/introNarrative';
+import { MemoryPacing } from './story/memoryPacing';
+import { introName, collectIntroMilestones, unlockIntroMemory, type IntroMemoryId } from './story/introNarrative';
 import {
   buildIntroClosingMonologueText,
   buildPakRtNameReactionText,
@@ -3615,7 +3616,7 @@ class JuraganKosGame {
   private rememberIntroVisit(id: IntroMemoryId) {
     if (!unlockIntroMemory(this.state, id)) return;
     this.save();
-    this.toast(getIntroMemory(id).text);
+    this.memoryPacing.add(this.state, [id]);
   }
 
   private performInteraction(target: InteractableInfo) {
@@ -4560,6 +4561,7 @@ class JuraganKosGame {
     });
   }
 
+  private readonly memoryPacing = new MemoryPacing();
   private readonly yardGreetings = new YardGreetings();
 
   private refreshTenantActivities() {
@@ -5352,8 +5354,7 @@ class JuraganKosGame {
       this.marketZone.syncDailyPromo(this.state.day);
     }
     this.updateHUD();
-    const newMemories = collectIntroMilestones(this.state);
-    if (newMemories.length) this.toast(getIntroMemory(newMemories[0], this.state).text);
+    this.memoryPacing.add(this.state, collectIntroMilestones(this.state));
     this.save();
     this.checkStoryMilestones();
     this.checkExpansionReminders();
@@ -6785,11 +6786,14 @@ class JuraganKosGame {
       if (this.onboardingGuideCheckTimer <= 0) {
         this.onboardingGuideCheckTimer = 0.5;
         this.maybeShowOnboardingGuide();
-        if (this.activeZone === 'kos' && !this.ownerRoomActive && !this.ownerRoomTransitioning &&
+        if (!this.ownerRoomActive && !this.ownerRoomTransitioning &&
             !this.pakRtIntroLocked && !this.zoneTransitioning && !this.dialogue.visible &&
-            !this.modalOpen && !this.controls.movementLocked && !this.isSleepingWalk) {
-          const index = this.world.nearbyResidentIndex(this.controls.playerPos);
-          if (index >= 0 && !this._notifications.active.length && !this._notifications.queue.length) {
+            !this.modalOpen && !this.controls.movementLocked && !this.isSleepingWalk &&
+            !this._notifications.active.length && !this._notifications.queue.length) {
+          const memory = this.memoryPacing.take(this.state, this.elapsed, this.activeZone);
+          if (memory) this.toast(memory);
+          const index = !memory && this.activeZone === 'kos' ? this.world.nearbyResidentIndex(this.controls.playerPos) : -1;
+          if (index >= 0) {
             const line = this.yardGreetings.take(this.state, this.elapsed, index,
               this.state.rooms[index]?.tenant?.activity === 'out', this.world.nearbyCompanionIndex(index));
             if (line) this.appendToastEl('info', line);

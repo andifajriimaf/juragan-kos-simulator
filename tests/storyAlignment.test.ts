@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialState } from '../src/game/save/saveState.ts';
 import { getAvailableSideStoriesForTenant } from '../src/game/tenant/tenantStoryAudit.ts';
-import { createNamedArcTenant, STORY_CHAPTERS } from '../src/story/story.ts';
+import { createNamedArcTenant, ensureStoryProgress, STORY_CHAPTERS } from '../src/story/story.ts';
 import { letter } from '../src/ui/legacy.ts';
 import type { TenantProfile } from '../src/story/tenantTopics.ts';
 
@@ -27,7 +27,11 @@ test('Bab 45, 55, 65, 95 dan surat akhir mengikuti aktivitas yang tersedia', () 
   assert.match(chapter(55).narrative, /memanen/);
   assert.match(chapter(65).narrative, /memancing/);
   assert.match(chapter(95).narrative, /alumni/);
-  assert.match(letter(createInitialState()), /sudah pindah/);
+  const st = createInitialState();
+  assert.doesNotMatch(letter(st), /sudah pindah|Bu Dewi titip nasi/);
+  assert.match(letter(st), /membukakan gerbang/);
+  ensureStoryProgress(st).finale = { day: 100, name: st.kosName, served: 20, alumni: 8, stories: 4 };
+  assert.match(letter(st), /8 alumni/);
   for (const id of [45, 55, 65, 95]) {
     const c = chapter(id);
     assert.doesNotMatch(c.title + c.narrative, /tawaran|kenaikan upah|bagi hasil|generasi kedua/i);

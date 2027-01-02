@@ -43,11 +43,20 @@ export function alumniWedding(st: GameState) {
 export function leaveNote(st: GameState, t: TenantData, roomId: number) {
   const sp = st.story;
   if (!sp) return;
-  const grateful = t.dimasGrantedTime || sp.tenantDecisionLog?.some(d => d.tenantName === t.name && d.roomId === roomId &&
-    d.day >= (t.movedInDay ?? st.day - t.daysStayed) && d.kind === 'kasih_tempo');
-  const text = grateful ? 'Kutitip amplop kecil berisi bunga kering. Dulu waktu uang sewa belum cukup, Juragan mau menunggu. Aku ingat itu.'
-    : t.storyArcId === 'dimas' || t.storyArcId === 'fajar' ? 'Foto wisuda ini buat Juragan. Di kamar inilah aku menulis halaman terakhir skripsiku.'
-    : 'Ini sketsa pintu kamar ' + roomId + '. Dulu aku datang bawa satu tas, sekarang pulang bawa banyak cerita.';
+  const since = t.movedInDay ?? Math.max(1, st.day - t.daysStayed);
+  const decisions = sp.tenantDecisionLog?.filter(d => d.tenantName === t.name && d.roomId === roomId &&
+    d.day >= since && d.day <= st.day).map(d => d.kind) ?? [];
+  const memory = t.dimasGrantedTime || decisions.includes('kasih_tempo')
+    ? 'Waktu uang sewa belum cukup, Juragan mau menunggu. Aku ingat itu.'
+    : decisions.includes('selesaikan_keluhan') ? 'Terima kasih sudah mendengarkan waktu aku mengeluh soal kamar.'
+    : decisions.includes('turunkan_tarif') ? 'Waktu sewanya turun, rasanya lega sekali. Terima kasih, Juragan.'
+    : t.storyArcDone && t.storyArcId === 'dimas' ? 'Kalau lihat foto wisuda, aku pasti ingat teras kos ini.'
+    : t.storyArcDone && t.storyArcId === 'fajar' ? 'Nanti kalau buka catatan skripsi, aku pasti ingat kamar ini.'
+    : 'Sketsa pintu ini kutinggalkan buat Juragan.';
+  const opening = t.daysStayed >= 30
+    ? 'Sudah ' + t.daysStayed + ' hari aku di sini. Besok pasti aneh rasanya lewat pintu kamar ' + roomId + ' tanpa masuk.'
+    : 'Aku pamit dari kamar ' + roomId + ', Juragan.';
+  const text = opening + ' ' + memory + ((t.loyalty ?? 50) >= 70 ? ' Kalau lewat sini, boleh mampir lagi, kan?' : '');
   sp.farewellNotes = [...(sp.farewellNotes ?? []).slice(-11), { day: st.day, sender: t.name, text }];
 }
 
