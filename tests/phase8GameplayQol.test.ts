@@ -47,7 +47,7 @@ test('8.10: siram punya penunjuk meski tidak ada sampah; kamar B tetap benar', (
   st.timeOfDay = 15;
   st.trashSpots = [];
   togglePin(st, 'water');
-  assert.equal(pinTarget(st)?.label, 'Halaman & Teras');
+  assert.equal(pinTarget(st)?.label, 'Pot sudut pagar');
   const room = createRoom(301, 1, 'B', true, false);
   room.tenant = {name:'B', satisfaction:50} as TenantData;
   st.rooms.push(room);

@@ -217,6 +217,7 @@ export interface LateGameInvestmentState {
 }
 
 export interface TenantData {
+  lastFavoriteMealDay?: number;
   id: string;
   name: string;
   gender?: 'male' | 'female';
@@ -811,6 +812,7 @@ export interface GameState {
   ownerFurniture?: import("./game/core/ownerFurniture.ts").OwnerFurnitureInventory;
   ownerDecor?: import("./game/core/ownerDecor.ts").Layout;
   cookedRecipes?: string[];
+  lastOutdoorDay?: Partial<Record<'lake_fish' | 'garden_crop', number>>;
   ownerLife?: import("./game/core/ownerLife.ts").OwnerLife;
   player: PlayerAppearance;
   money: number;

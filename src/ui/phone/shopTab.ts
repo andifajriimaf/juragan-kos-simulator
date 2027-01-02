@@ -44,7 +44,7 @@ import {
 import {
   canBuyToolUpgrade,
   isToolUpgradeOwned,
-  TOOL_UPGRADE_CATALOG,
+  toolOffer,
   type ToolUpgradeId,
 } from '../../game/core/automationUpgrades.ts';
 import {
@@ -854,7 +854,7 @@ function renderShopRenovasiSection(ctx: ShopSectionCtx): string {
           </details>
           ${(['autoSprinkler'] as ToolUpgradeId[])
             .map((tid) => {
-              const spec = TOOL_UPGRADE_CATALOG[tid];
+              const spec = toolOffer(st, tid);
               const owned = isToolUpgradeOwned(st, tid);
               const check = canBuyToolUpgrade(st, tid);
               return `

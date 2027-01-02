@@ -129,7 +129,7 @@ export function dispatchWorldInteraction(
       break;
     }
     case 'yard_chore': {
-      performYardChoreInteraction(host.yardTrashHost());
+      performYardChoreInteraction(host.yardTrashHost(), target.id);
       break;
     }
     case 'zone_portal_left': {

@@ -4,6 +4,7 @@
 // dari `advanceToNextDay` di `main.ts` supaya modal punya modul sendiri; teks,
 // warna, & urutan kartunya tidak diubah.
 
+import { activityRecap } from '../../game/core/activityRecap.ts';
 import type { GameState } from '../../types.ts';
 import { formatRp as formatRupiah } from '../../data/data.ts';
 import { getRatingTierInfo } from '../../data/economyConfig.ts';
@@ -109,6 +110,7 @@ export function openDaySummaryModal(
       return `<span style="display:inline-block;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:3px 7px;margin:2px;font-size:11.5px;"><b>${t.name}</b> (${r.id}): ${t.satisfaction ?? 74}% (${dStr})</span>`;
     })
     .join('');
+  const highlight = activityRecap(st);
   const targetsHtml = getTomorrowTargets(st)
     .map((tg) => `<li>${tg}</li>`)
     .join('');
@@ -142,6 +144,7 @@ export function openDaySummaryModal(
             <div class="ds-val">${formatRupiah(st.money)} &bull; ★${st.rating.toFixed(2)}</div>
           </div>
         </div>
+        ${highlight ? `<div class="ds-bill-note">${escapeHtml(highlight)}</div>` : ''}
         ${moneyChangeHtml}
         <div class="ds-bill-note" style="border-left:4px solid ${tierFinal.badgeColor};background:#f8fafc;">
           <b style="color:${tierFinal.badgeColor};">${tierFinal.label}</b> — ${tierFinal.effectsSummary}

@@ -66,7 +66,7 @@ export function recordDailyReportSnapshot(state: DailyReportRecordInput): void {
     tasks: summary.tasks.map(({ id, title, done }) => ({ id, title, done })),
     completedTaskIds: summary.tasks.filter(t => t.done).map(t => t.id),
     taskReceipts: (state.bankHistory ?? []).filter(t => t.day === day && t.amount > 0 &&
-      /^(Kebersihan Pagi|Bonus Kebersihan Pagi|Bonus Perawatan Teras Sore)/.test(t.title))
+      /^(Sapu pagi|Sampah bersih|Siram pot sore|Kebersihan Pagi|Bonus Kebersihan Pagi|Bonus Perawatan Teras Sore)/.test(t.title))
       .map(({title,amount})=>({title,amount})),
     complaintsTotal: state.story?.complaintsResolvedCount ?? 0,
     rating: state.rating,

@@ -1,3 +1,4 @@
+import { isPlotReadyToHarvest } from '../sideZone/gardenRules.ts';
 // Variasi tugas harian (P4-01..P4-05): rotasi varian harian dari 3 aktivitas
 // (sapu, siram, paket), tugas tambahan sesuai level & fasilitas yang
 // dimiliki, pilihan fokus pemain, evaluasi waktu kosong saat menunggu
@@ -19,6 +20,11 @@ import {
 export type DailyTaskPlanState = Partial<
   Pick<
     GameState,
+    | 'trashSpots'
+    | 'lastOutdoorDay'
+    | 'ownerLife'
+    | 'leftLotFishing'
+    | 'leftLotGarden'
     | 'timeOfDay'
     | 'dailyChores'
     | 'dailyTaskFocus'
@@ -101,7 +107,7 @@ export const DAILY_TASK_VARIANTS: Readonly<Record<DailyTaskId, readonly DailyTas
       activity: 'sweep',
       icon: '🧹',
       title: 'Sapu Halaman',
-      hint: 'Ketuk di sini atau sapu halaman pagi (sebelum 14.00)',
+      hint: 'Dekati sampah di halaman (sebelum 14.00)',
       bonusPct: 0,
       bonusBeforeHour: 0,
     },
@@ -118,7 +124,7 @@ export const DAILY_TASK_VARIANTS: Readonly<Record<DailyTaskId, readonly DailyTas
       id: 'sweep_tuntas',
       activity: 'sweep',
       icon: '🧹',
-      title: 'Sapu Tuntas Halaman',
+      title: 'Sapu Sampah Halaman',
       hint: 'Sapu halaman sebelum 14.00 · bonus +20% bila sebelum 12.00',
       bonusPct: 20,
       bonusBeforeHour: 12,
@@ -127,8 +133,8 @@ export const DAILY_TASK_VARIANTS: Readonly<Record<DailyTaskId, readonly DailyTas
       id: 'sweep_teras',
       activity: 'sweep',
       icon: '🧹',
-      title: 'Sapu Teras & Halaman',
-      hint: 'Sapu halaman & teras sebelum 14.00 · bonus +15% bila sebelum 13.00',
+      title: 'Sapu Sampah Pagi',
+      hint: 'Sapu satu tumpukan sebelum 14.00 · bonus +15% bila sebelum 13.00',
       bonusPct: 15,
       bonusBeforeHour: 13,
     },
@@ -139,7 +145,7 @@ export const DAILY_TASK_VARIANTS: Readonly<Record<DailyTaskId, readonly DailyTas
       activity: 'water',
       icon: '🌿',
       title: 'Siram Tanaman',
-      hint: 'Ketuk di sini atau siram tanaman sore (≥14.00)',
+      hint: 'Dekati pot sudut pagar (≥14.00)',
       bonusPct: 0,
       bonusBeforeHour: 0,
     },
@@ -156,7 +162,7 @@ export const DAILY_TASK_VARIANTS: Readonly<Record<DailyTaskId, readonly DailyTas
       id: 'water_teras',
       activity: 'water',
       icon: '🌿',
-      title: 'Siram & Rapikan Teras',
+      title: 'Siram Pot Sudut',
       hint: 'Siram tanaman sore (≥14.00) · bonus +25% bila sebelum 18.00',
       bonusPct: 25,
       bonusBeforeHour: 18,
@@ -321,7 +327,7 @@ export function getDailyTaskBonusPct(state: DailyTaskVarietyState, activity: Dai
 
 // ── P4-02: tugas tambahan sesuai level & fasilitas ──────────────────────────
 
-export type DailyExtraTaskId = 'laundry' | 'dispenser' | 'pet' | 'street';
+export type DailyExtraTaskId = 'cook' | 'lake_fish' | 'garden_crop' | 'laundry' | 'dispenser' | 'pet' | 'street';
 export type DailyTaskAnyId = DailyTaskId | DailyExtraTaskId;
 
 export interface DailyExtraTaskItem {
@@ -342,6 +348,22 @@ export function buildDailyExtraTasks(state: DailyTaskVarietyState): DailyExtraTa
   const upgrades = state.upgrades;
   const level = getDailyTaskLevel(state);
   const out: DailyExtraTaskItem[] = [];
+
+  // Satu selingan per hari, sesuai alat yang dimiliki. Jangan minta panen sebelum siap.
+  if (level >= 3) {
+    const fish = state.leftLotFishing;
+    if (day % 3 === 1 && (fish?.ownedFishingRod ?? ((fish?.totalCaught ?? 0) > 0))) {
+      out.push({ id: 'lake_fish', icon: '🎣', title: 'Mancing di Danau',
+        hint: 'Tangkap satu ikan dari dermaga antara 06.00 dan 18.00.', done: state.lastOutdoorDay?.lake_fish === day });
+    } else if (day % 3 === 2 && (state.lastOutdoorDay?.garden_crop === day ||
+        state.leftLotGarden?.plots.some(plot => plot.unlocked && isPlotReadyToHarvest(plot)))) {
+      out.push({ id: 'garden_crop', icon: '🌱', title: 'Panen Sayur',
+        hint: 'Petik satu sayur matang di belakang kos.', done: state.lastOutdoorDay?.garden_crop === day });
+    } else if (state.ownerLife) {
+      out.push({ id: 'cook', icon: '🍳', title: 'Masak di Rumah',
+        hint: 'Di dapur rumah, masak untuk diri sendiri atau bagikan ke penghuni.', done: state.ownerLife.lastUse?.cook === day });
+    }
+  }
 
   // 1) Laundry Kiloan (fasilitas: Blok B + usaha Laundry sudah dibuka).
   if (upgrades?.lahan_baru && state.sideBusiness === 'laundry') {
@@ -403,7 +425,7 @@ export function buildDailyExtraTasks(state: DailyTaskVarietyState): DailyExtraTa
 
 /** Apakah id tugas termasuk tugas tambahan (bukan 3 aktivitas inti)? */
 export function isDailyExtraTaskId(value: unknown): value is DailyExtraTaskId {
-  return value === 'laundry' || value === 'dispenser' || value === 'pet' || value === 'street';
+  return value === 'cook' || value === 'lake_fish' || value === 'garden_crop' || value === 'laundry' || value === 'dispenser' || value === 'pet' || value === 'street';
 }
 
 // ── P4-05: tantangan aktivitas harian late game ─────────────────────────────
@@ -524,7 +546,7 @@ export interface IdleWaitInfo {
 function pendingTaskLabels(state: DailyTaskVarietyState, day: number, hour: number): string[] {
   const chores = state.dailyChores && state.dailyChores.day === day ? state.dailyChores : undefined;
   const labels: string[] = [];
-  if (!chores?.sweptMorning && hour < 14) labels.push('Sapu halaman');
+  if (!chores?.sweptMorning && hour < 14 && (!state.trashSpots || state.trashSpots.some(t => t.active && t.roomIndex === null))) labels.push('Sapu halaman');
   if (!chores?.wateredAfternoon && hour >= 14) labels.push('Siram tanaman');
   if (!chores?.codDelivered && state.ojolOrder?.active) labels.push('Antar paket');
   const extras = buildDailyExtraTasks(state);

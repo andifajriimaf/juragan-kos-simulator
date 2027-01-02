@@ -69,7 +69,7 @@ import {
   getMarketKeeperDialogue,
 } from '../../game/sideZone/marketRules.ts';
 import {
-  TOOL_UPGRADE_CATALOG,
+  toolOffer,
   buyToolUpgrade,
   canBuyToolUpgrade,
   isToolUpgradeOwned,
@@ -687,7 +687,7 @@ export function openMarketElectronicsShopModal(host: MarketShopModalHost): void 
     .filter(Boolean)
     .join('');
 
-  const sprinkler = TOOL_UPGRADE_CATALOG.autoSprinkler;
+  const sprinkler = toolOffer(st, 'autoSprinkler');
   const sprinklerOwned = isToolUpgradeOwned(st, 'autoSprinkler');
   const sprinklerCheck = canBuyToolUpgrade(st, 'autoSprinkler');
   const showSprinkler = !affordableOnly || (!sprinklerOwned && sprinklerCheck.ok);

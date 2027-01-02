@@ -490,7 +490,7 @@ import type { TenantsAndGuestsHost } from './ui/interactions/tenantsAndGuests';
 import type { OutdoorHost } from './ui/interactions/outdoor';
 import type { BusinessInteractionHost } from './ui/interactions/business';
 import type { PlantsPetsAndNpcsHost } from './ui/interactions/plantsPetsAndNpcs';
-import { performYardChoreInteraction, type YardTrashHost } from './ui/interactions/yardTrash';
+import type { YardTrashHost } from './ui/interactions/yardTrash';
 import type { KioskHost } from './ui/interactions/kiosk';
 import type { TerraceNoticeHost } from './ui/interactions/terraceNotice';
 import { computeTerraceNotice } from './game/core/terraceNotice';
@@ -1495,7 +1495,6 @@ class JuraganKosGame {
       playerPos: () => ({ x: this.controls.playerPos.x, z: this.controls.playerPos.z }),
       playPlayerGesture: (gesture, duration) => this.world.playPlayerGesture(gesture, duration),
       spawnPlayerFeedback: (kind) => this.world.spawnPlayerFeedback(kind),
-      performYardChore: () => performYardChoreInteraction(this.yardTrashHost()),
       startCarryingPlant: (kind) => this.startCarryingPlant(kind),
       triggerExpansionConstruction: (kind, label, duration) =>
         this.triggerExpansionConstruction(kind as ConstructionKind, label, duration),
@@ -3362,8 +3361,19 @@ class JuraganKosGame {
   }
 
   /** Bagian kelas yang dipakai interaksi sampah & tugas halaman. */
+  private isNearKosObject(id: string): boolean {
+    if (this.activeZone !== 'kos' || this.ownerRoomActive || this.zoneTransitioning) return false;
+    const obj = this.world.interactables.find(o => o.userData.interactable?.id === id);
+    if (!obj?.visible) return false;
+    const pos = this.controls.playerPos;
+    const target = obj.getWorldPosition(new THREE.Vector3());
+    return Math.abs(pos.y - target.y) < 1.8 && Math.hypot(pos.x - target.x, pos.z - target.z) <= 2.2;
+  }
+
   private yardTrashHost(): YardTrashHost {
     return {
+      nearObject: id => this.isNearKosObject(id),
+      showReward: amount => playActionJuice({ text: '+' + formatRupiah(amount), tone: 'money', hapticMs: 16 }),
       currentState: () => this.state,
       ensureDailyChores: () => this.ensureDailyChores(),
       toast: (msg, variant) => this.toast(msg, variant),
@@ -6556,6 +6566,7 @@ class JuraganKosGame {
   }
 
   private isInteractableSkipped(info: InteractableInfo, worldPos?: THREE.Vector3, dist?: number): boolean {
+    if ((info.kind === 'yard_chore' || info.kind === 'trash') && dist !== undefined && dist > 2.2) return true;
     return isInteractionSkipped(info, this.state, this.fillSkipProbe(worldPos, dist));
   }
 

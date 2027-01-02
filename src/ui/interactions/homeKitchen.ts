@@ -30,6 +30,7 @@ function detail(item: Menu[number]) {
       <p>${reason}</p>
       ${!served && ready ? `<button data-meal="eat" ${energy ? '' : 'disabled'}>${energy ? 'Masak & makan · +' + energy + ' energi' : 'Energi penuh'}</button>
         ${guests ? `<button data-meal="share">Bagikan · +${happiness} kepuasan</button>` : ''}` : ''}
+      ${item.favorites.length ? '<small>Favorit K. ' + item.favorites.join(', ') + ' · +2 kepuasan ekstra</small>' : ''}
       ${item.cooked ? `<small>✓ ${recipe.note}</small>` : ''}`}
   </section>`;
 }
@@ -67,7 +68,7 @@ export function openHomeKitchen(host: KitchenHost) {
       if (!result) return show(selected, listOffset);
       host.save();
       const reward = mode === 'eat' ? 'Energi +' + result.energy + ' · ' + state.energy + '/100'
-        : 'Dibagi ke penghuni · Kepuasan +' + result.happiness + ' (maks. 100)';
+        : 'Dibagi ke penghuni · Kepuasan +' + result.happiness + (result.favorites.length ? ' · favorit +2 ekstra' : '') + ' (maks. 100)';
       const collection = result.cooked ? '' : count + 1 === menu.length
         ? 'Buku resep lengkap! Semua menu sudah dicoba.'
         : 'Resep baru tercatat · ' + (count + 1) + '/' + menu.length;

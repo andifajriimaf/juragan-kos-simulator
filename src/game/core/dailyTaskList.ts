@@ -109,6 +109,7 @@ export function computeDailyTaskSummary(state: DailyTaskSummaryInput): DailyTask
     },
   ];
 
+  if (!sweepDone && state.trashSpots && !state.trashSpots.some(t => t.active && t.roomIndex === null)) tasks.shift();
   const extras = buildDailyExtraTasks(state);
   for (let i = 0; i < extras.length; i++) {
     tasks.push({
@@ -128,7 +129,7 @@ export function computeDailyTaskSummary(state: DailyTaskSummaryInput): DailyTask
   const total = tasks.length;
   const focusId = getDailyTaskFocus(state);
   let extraKey = '';
-  for (let i = 0; i < extras.length; i++) extraKey += extras[i].done ? '1' : '0';
+  for (let i = 0; i < extras.length; i++) extraKey += extras[i].id + (extras[i].done ? '1' : '0');
   return {
     tasks,
     doneCount,
@@ -136,7 +137,7 @@ export function computeDailyTaskSummary(state: DailyTaskSummaryInput): DailyTask
     percent: total > 0 ? Math.round((doneCount / total) * 100) : 0,
     key: `${sweepDone ? 1 : 0}${waterDone ? 1 : 0}${packageDone ? 1 : 0}|${
       chores?.day ?? 0
-    }|${sweepVariant.id},${waterVariant.id},${packageVariant.id}|${focusId}|${extraKey}`,
+    }|${sweepVariant.id},${waterVariant.id},${packageVariant.id}|${focusId}|${extraKey}|${total}`,
   };
 }
 
@@ -184,6 +185,7 @@ export interface TaskHistoryDay {
 // Laporan lama tanpa daftar tugas lengkap masih memakai empat tugas inti.
 const LEGACY_CORE_IDS = ['sweep', 'water', 'coffee', 'package'] as const;
 const EXTRA_TITLES: Record<DailyExtraTaskId, string> = {
+  cook: 'Masak di Rumah', lake_fish: 'Mancing di Danau', garden_crop: 'Panen Sayur',
   laundry: 'Layani Laundry', dispenser: 'Isi Galon Bersama',
   pet: 'Main dengan Peliharaan', street: 'Bantu Warga RT 04',
 };

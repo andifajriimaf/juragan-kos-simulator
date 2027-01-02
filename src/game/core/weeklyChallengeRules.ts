@@ -380,6 +380,7 @@ export function chooseWeeklyAlternative(st: GameState, kind: string, week: numbe
 }
 
 export function recordOutdoorActivity(st: GameState, kind: 'lake_fish' | 'garden_crop') {
+  (st.lastOutdoorDay ??= {})[kind] = st.day;
   const active = getCurrentWeeklyChallenge(st);
   if (active?.kind === kind && !active.claimed && active.progress < active.target) active.progress++;
 }

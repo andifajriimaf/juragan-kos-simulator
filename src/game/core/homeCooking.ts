@@ -7,6 +7,12 @@ import { FISHING_CATCHES, getFishBagStock } from '../sideZone/fishingRules.ts';
 import { GARDEN_CROPS, getGardenHarvestBagStock } from '../sideZone/gardenRules.ts';
 import { applySatisfactionChange } from '../tenant/tenantRules.ts';
 
+export function favoriteRecipe(tenant: { id: string; name: string }) {
+  let key = 0;
+  for (const char of tenant.id || tenant.name || '') key = (key * 31 + char.charCodeAt(0)) >>> 0;
+  return homeRecipes[key % homeRecipes.length];
+}
+
 export function kitchenMenu(st: GameState, layout: Layout) {
   const life = st.ownerLife ?? readOwnerLife();
   const base = (recovery.cook ?? 0) + roomStats(layout, life.look, st.ownerFurniture).bonus;
@@ -29,7 +35,8 @@ export function kitchenMenu(st: GameState, layout: Layout) {
     const ready = !hint && ingredients.every(i => i.count >= 1);
     const energy = Math.max(0, Math.min(100 - (st.energy ?? 100), base + recipe.extra));
     const happiness = recipe.fish ? 4 : recipe.crop ? 3 : 1;
-    return { recipe, ingredients, cooked, hint, ready, served, energy, happiness, guests };
+    const favorites = st.rooms.filter(r => r.tenant && favoriteRecipe(r.tenant).id === recipe.id).map(r => r.id);
+    return { recipe, favorites, ingredients, cooked, hint, ready, served, energy, happiness, guests };
   });
 }
 
@@ -52,7 +59,9 @@ export function cookAtHome(st: GameState, layout: Layout, day: number, id: strin
     (st.ownerLife ??= readOwnerLife()).lastUse.cook = day;
     for (const { tenant } of st.rooms) {
       if (!tenant) continue;
-      const change = applySatisfactionChange(tenant.satisfaction, happiness);
+      const loved = favoriteRecipe(tenant).id === id;
+      if (loved) tenant.lastFavoriteMealDay = day;
+      const change = applySatisfactionChange(tenant.satisfaction, happiness + (loved ? 2 : 0));
       tenant.satisfaction = change.satisfaction;
       tenant.lastSatisfactionDelta = (tenant.lastSatisfactionDelta ?? 0) + change.applied;
     }

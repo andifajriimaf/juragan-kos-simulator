@@ -66,12 +66,12 @@ export function getQuickActions(state: GameState, favorites: readonly DailyTaskI
   const out: QuickAction[] = [];
   const chores = choresForToday(state);
 
-  if (!chores.sweptMorning && state.timeOfDay < 14) {
+  if (!chores.sweptMorning && state.timeOfDay < 14 && taskStep(state, 'sweep').status === 'Tersedia') {
     out.push({
       id: 'sweep',
       icon: '🧹',
       label: 'Sapu',
-      hint: 'Sapu halaman pagi — langsung jalan ke halaman',
+      hint: 'Cari sampah di halaman pagi',
     });
   }
   if (!chores.wateredAfternoon && state.timeOfDay >= 14) {
@@ -79,7 +79,7 @@ export function getQuickActions(state: GameState, favorites: readonly DailyTaskI
       id: 'water',
       icon: '💧',
       label: 'Siram',
-      hint: 'Siram tanaman sore — langsung jalan ke halaman',
+      hint: 'Dekati pot di sudut pagar mulai 14.00',
     });
   }
   const order = state.ojolOrder;

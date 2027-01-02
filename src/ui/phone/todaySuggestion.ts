@@ -1,3 +1,4 @@
+import { nextLocalActivity } from '../../game/core/activityRecap.ts';
 import { renderFavoriteTasks } from './favoriteTasks.ts';
 import type { GameState } from '../../types.ts';
 import { evaluateFirst30Minutes } from '../../game/core/firstSessionAudit.ts';
@@ -25,6 +26,8 @@ function card(id: string, title: string, hint: string): string {
 
 /** Satu langkah relevan, tanpa mengubah fokus atau mengklaim hadiah otomatis. */
 function renderTodaySuggestionCard(st: GameState): string {
+  const tip = nextLocalActivity(st);
+  if (tip && st.story?.claimedChapters?.length) return card(tip.id, tip.title, tip.hint);
   if (st.rooms.length >= 12 && st.sideBusiness === 'laundry') {
     const choices = evaluateLateGameActivities(st).rows.filter(r => r.unlocked && (routes[r.id] || r.id === 'community_order'));
     const pick = choices.length ? choices[(st.day - 1) % choices.length] : undefined;
