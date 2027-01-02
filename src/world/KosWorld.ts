@@ -1,3 +1,4 @@
+import { catPrompt, catVisiting } from '../game/core/visitingCat.ts';
 import { WarungPlayer, type WarungAction } from './warungPlayer.ts';
 import { WarungShift } from './warungShift.ts';
 import type { WarungLights } from './warungLights.ts';
@@ -59,7 +60,7 @@ import {
   makeOmelanSprite as makeOmelanSpriteImpl,
   makeResidenceSignTexture as makeResidenceSignTextureImpl,
 } from './signTextures';
-import { buildPetCatMesh, buildPetDogMesh } from './petMeshes';
+import { updatePetName, buildPetCatMesh, buildPetDogMesh } from './petMeshes';
 import { createFurnitureSlotBox } from './propMeshes';
 import { buildOjolScooterMesh, disposeOjolScooterTextures } from './ojolScooterMesh';
 import {
@@ -2674,21 +2675,26 @@ export class KosWorld {
     syncLayoutFacadeState(host, state);
   }
 
-  private syncPets(state: GameState) {
+  public syncPets(state: GameState) {
     // Sync 3D Kucing Peliharaan
-    if (state.hasPetCat && !this.petCatGroup) {
-      const catName = state.petCatName || 'Kucing';
+    const visiting = catVisiting(state);
+    const showCat = state.hasPetCat || visiting;
+    const catName = visiting ? 'Oyen' : state.petCatName || 'Kucing';
+    if (showCat && !this.petCatGroup) {
       const cat = this.buildPetCat3D(catName);
-      cat.position.set(-1.6, 0.02, 2.2);
+      cat.position.set(-1.6, 0.02, visiting ? 3.6 : 2.2);
       tagInteractable(cat, {
         id: 'pet_cat_oyen',
         kind: 'pet_cat',
-        label: `Elus ${catName} (Kucing Kos)`,
+        label: catPrompt(state),
       });
       this.interactables.push(cat);
       this.scene.add(cat);
       this.petCatGroup = cat;
-    } else if (!state.hasPetCat && this.petCatGroup) {
+    } else if (showCat && this.petCatGroup) {
+      this.petCatGroup.userData.interactable.label = catPrompt(state);
+      updatePetName(this.petCatGroup, catName);
+    } else if (this.petCatGroup) {
       this.removeInteractable(this.petCatGroup);
       removeAndDispose(this.scene, this.petCatGroup);
       this.petCatGroup = null;

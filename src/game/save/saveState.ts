@@ -1,3 +1,4 @@
+import { normalizeCatVisits } from '../core/visitingCat.ts';
 import { isIdentity } from '../core/kosIdentity.ts';
 import { readOwnerLife } from '../core/ownerLife.ts';
 import { readCookedRecipes } from '../core/homeRecipes.ts';
@@ -299,6 +300,7 @@ export function migrateSave(raw: string): GameState | null {
     const unknownParsed: unknown = JSON.parse(stateJson);
     if (!isPlausibleGameState(unknownParsed)) return null;
     const parsed = unknownParsed;
+    normalizeCatVisits(parsed);
     if (!Array.isArray(parsed.rooms) || parsed.rooms.length < 3) return null;
     const fromVersion = detectSaveVersion(parsed);
     if (!Number.isSafeInteger(parsed.warungSpecialDay) || (parsed.warungSpecialDay ?? 0) > parsed.day) delete parsed.warungSpecialDay;

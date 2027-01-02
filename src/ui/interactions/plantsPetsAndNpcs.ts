@@ -1,3 +1,4 @@
+import { shareCatMeal } from '../../game/core/visitingCat.ts';
 // Interaksi tanaman hias, peliharaan, staf, rival, dan warga trotoar:
 // angkat tanaman ke stok gudang, elus kucing/pug, obrolan Kang Ujang & rival
 // Somad, serta promosi kos + bantu warga jalan. Dipindah dari
@@ -43,6 +44,7 @@ export interface PlantsPetsAndNpcsHost {
   spawnPlayerFeedback(kind: 'sparkle'): void;
   playStaffGesture(gesture: 'nod', duration?: number): void;
   spawnFeedbackBurst(position: THREE.Vector3, kind: 'heart'): void;
+  inviteVisitingCat(): void;
   petCatPos(): THREE.Vector3 | null;
   petDogPos(): THREE.Vector3 | null;
   openRpgDialogue(cfg: DialogueOpenConfig): void;
@@ -105,6 +107,9 @@ export function performPlacedPlantInteraction(host: PlantsPetsAndNpcsHost, targe
 /** Kucing peliharaan: elus sekali sehari (+Rating & energi). */
 export function performPetCatInteraction(host: PlantsPetsAndNpcsHost): void {
   const st = host.currentState();
+  const meal = st.hasPetCat ? undefined : shareCatMeal(st);
+  if (meal === 'away') return;
+  if (meal === 'invite') return host.inviteVisitingCat();
   host.playPlayerGesture('pet', 1.45);
   host.triggerPetHappy('cat');
   const catPos = host.petCatPos();
@@ -113,6 +118,18 @@ export function performPetCatInteraction(host: PlantsPetsAndNpcsHost): void {
     host.spawnFeedbackBurst(catPos, 'heart');
   }
   sfx.playBell();
+  if (meal === 'full') {
+    host.toast('Oyen sudah kenyang. Besok sore main lagi, ya!');
+    return;
+  }
+  if (meal === 'fed') {
+    host.syncAndSave();
+    if (st.catVisits?.meals === 3) host.inviteVisitingCat();
+    else host.toast(st.catVisits?.meals === 1
+      ? 'Oyen mencicipi makanannya pelan-pelan. Besok sore mampir lagi, ya! (1/3)'
+      : 'Oyen mulai manja. Satu kali makan lagi, yuk! (2/3)');
+    return;
+  }
   const catName = st.petCatName || 'Kucing';
   if (st.petCatPettedDay !== st.day) {
     st.petCatPettedDay = st.day;

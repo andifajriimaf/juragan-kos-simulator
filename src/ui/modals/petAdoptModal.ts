@@ -1,3 +1,4 @@
+import { canInviteCat } from '../../game/core/visitingCat.ts';
 // Modal "Beri Nama Peliharaan" untuk adopsi Kucing / Anjing Pug: pilih nama
 // (saran nama lucu atau ketik sendiri), bayar, lalu pasang peliharaan ke kos.
 // Dipindah dari `main.ts` supaya modal punya modul sendiri; perilakunya sama.
@@ -27,7 +28,9 @@ export interface PetAdoptModalHost {
 export function openAdoptPetModal(host: PetAdoptModalHost, kind: 'cat' | 'dog', price: number): void {
   const st = host.currentState();
   const isCat = kind === 'cat';
-  const suggestions = isCat
+  const invite = isCat && price === 0;
+  if (invite && !canInviteCat(st)) return;
+  const suggestions = invite ? ['Oyen', 'Mochi', 'Milo', 'Luna', 'Cimol'] : isCat
     ? ['Mochi', 'Milo', 'Luna', 'Chiko', 'Cimol']
     : ['Bruno', 'Boby', 'Milo', 'Roki', 'Ciko'];
   const label = isCat ? 'Kucing Peliharaan' : 'Anjing Pug';
@@ -35,15 +38,16 @@ export function openAdoptPetModal(host: PetAdoptModalHost, kind: 'cat' | 'dog', 
     .map((n) => `<button type="button" class="shop-tab pet-name-chip" data-name="${n}">${n}</button>`)
     .join('');
   host.openModal(
-    `Beri Nama ${label}`,
+    invite ? 'Oyen betah di sini' : `Beri Nama ${label}`,
     `
       <div style="display:flex;flex-direction:column;gap:10px;">
         <p style="margin:0;font-size:13px;color:#57534e;">
-          Ketik nama panggilan atau pilih saran nama lucu buat <b>${label}</b> barumu sebelum diadopsi (${formatRupiah(price)}):
+          ${invite ? 'Tiga sore makan bareng, sekarang Oyen menunggumu di teras. Mau ajak dia tinggal? Pilih nama panggilannya, yuk.' :
+            `Ketik nama panggilan atau pilih saran nama lucu buat <b>${label}</b> barumu sebelum diadopsi (${formatRupiah(price)}):`}
         </p>
         <input id="input-pet-name" type="text" maxlength="14" value="${suggestions[0]}" placeholder="Ketik nama peliharaan..." style="width:100%;padding:10px 12px;border-radius:10px;border:1.5px solid #d6d3d1;font-size:14px;font-weight:700;box-sizing:border-box;" />
         <div class="shop-tabs" style="margin:0;">${chipsHtml}</div>
-        <button id="btn-confirm-adopt-pet" class="btn-primary" style="width:100%;">Adopsi Sekarang (${formatRupiah(price)})</button>
+        <button id="btn-confirm-adopt-pet" class="btn-primary" style="width:100%;">${invite ? 'Ajak menetap · Gratis' : `Adopsi Sekarang (${formatRupiah(price)})`}</button>
       </div>
       `
   );
@@ -54,8 +58,9 @@ export function openAdoptPetModal(host: PetAdoptModalHost, kind: 'cat' | 'dog', 
     });
   });
   document.getElementById('btn-confirm-adopt-pet')?.addEventListener('click', () => {
+    if (host.currentState() !== st || (isCat ? st.hasPetCat : st.hasPetDog) || (invite && !canInviteCat(st))) return;
     const chosen = (inputEl?.value || '').trim().slice(0, 14) || suggestions[0];
-    if (st.money < price) {
+    if (!invite && st.money < price) {
       sfx.playAlert();
       host.toast('Saldo belum cukup untuk adopsi!', 'warn');
       host.closeModal();
@@ -65,14 +70,16 @@ export function openAdoptPetModal(host: PetAdoptModalHost, kind: 'cat' | 'dog', 
     if (isCat) {
       st.hasPetCat = true;
       st.petCatName = chosen;
-      host.logBankTx(`Adopsi Kucing "${chosen}"`, -price, 'belanja');
+      delete st.catVisits;
+      if (!invite) host.logBankTx(`Adopsi Kucing "${chosen}"`, -price, 'belanja');
     } else {
       st.hasPetDog = true;
       st.petDogName = chosen;
       host.logBankTx(`Adopsi Anjing Pug "${chosen}"`, -price, 'belanja');
     }
     host.clampRating(0.15);
-    sfx.playCash();
+    if (invite) sfx.playBell();
+    else sfx.playCash();
     host.petHeartFeedback();
     host.toast(`${chosen} resmi jadi peliharaan kos! Cari dia di halaman & elus tiap hari!`);
     host.closeModal();
